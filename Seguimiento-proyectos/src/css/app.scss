@@ -538,8 +538,8 @@ $curva-salida: cubic-bezier(0.23, 1, 0.32, 1);
 
 /*
  * Pestañas con píldora deslizante (`v-pestanas-deslizantes`, `utils/pestanasDeslizantes.js`): fondo
- * gris redondeado y, detrás de la pestaña activa, una píldora con una barra arriba y otra abajo que se
- * desliza al cambiar. Con mouse, la píldora se asoma bajo la pestaña de debajo del puntero.
+ * gris redondeado y, detrás de la pestaña activa, un fondo y una barra arriba y otra abajo que se
+ * deslizan al cambiar. Con mouse, solo el fondo se asoma bajo la pestaña de debajo del puntero.
  */
 .pestanas-deslizantes {
   padding: 4px 8px;
@@ -585,38 +585,43 @@ $curva-salida: cubic-bezier(0.23, 1, 0.32, 1);
   pointer-events: none;
 }
 
-.pestanas-deslizantes__pildora::before,
-.pestanas-deslizantes__pildora::after {
+/* Mientras el mouse está sobre otra pestaña el fondo se ve en gris: aún no es la activa */
+.pestanas-deslizantes__pildora--vista-previa {
+  background: var(--dg-borde);
+}
+
+/* Las barras son una capa aparte: siempre marcan la pestaña activa, también durante el hover */
+.pestanas-deslizantes__barras {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pestanas-deslizantes__barras::before,
+.pestanas-deslizantes__barras::after {
   content: '';
   position: absolute;
   left: 0;
   right: 0;
   height: 4px;
   background: var(--q-primary);
-  transition: opacity 250ms $curva-salida;
 }
 
-.pestanas-deslizantes__pildora::before {
-  top: -4px;
+.pestanas-deslizantes__barras::before {
+  top: 0;
   border-radius: 0 0 9999px 9999px;
 }
 
-.pestanas-deslizantes__pildora::after {
-  bottom: -4px;
+.pestanas-deslizantes__barras::after {
+  bottom: 0;
   border-radius: 9999px 9999px 0 0;
 }
 
-/* Mientras el mouse está sobre otra pestaña la píldora se ve en gris y sin barras: aún no es la activa */
-.pestanas-deslizantes__pildora--vista-previa {
-  background: var(--dg-borde);
-}
-
-.pestanas-deslizantes__pildora--vista-previa::before,
-.pestanas-deslizantes__pildora--vista-previa::after {
-  opacity: 0;
-}
-
-.pestanas-deslizantes--colocada .pestanas-deslizantes__pildora {
+.pestanas-deslizantes--colocada .pestanas-deslizantes__pildora,
+.pestanas-deslizantes--colocada .pestanas-deslizantes__barras {
   opacity: 1;
 }
 
@@ -627,8 +632,15 @@ $curva-salida: cubic-bezier(0.23, 1, 0.32, 1);
     background-color 250ms $curva-salida;
 }
 
+.pestanas-deslizantes--animada .pestanas-deslizantes__barras {
+  transition:
+    left 450ms $curva-salida,
+    width 450ms $curva-salida;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pestanas-deslizantes--animada .pestanas-deslizantes__pildora,
+  .pestanas-deslizantes--animada .pestanas-deslizantes__barras,
   .pestanas-deslizantes .q-tab {
     transition: none;
   }

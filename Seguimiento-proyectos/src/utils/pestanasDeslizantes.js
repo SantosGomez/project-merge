@@ -1,8 +1,9 @@
 /*
  * Píldora deslizante para un `q-tabs`: `v-pestanas-deslizantes` (junto con la clase global
- * `pestanas-deslizantes` de `app.scss`) agrega detrás de las pestañas una píldora con una barra arriba
- * y otra abajo. Se coloca bajo la pestaña activa (`.q-tab--active`), se desliza al cambiar y, con
- * mouse, sigue a la pestaña que está debajo del puntero y vuelve a la activa al salir. El `q-tabs`
+ * `pestanas-deslizantes` de `app.scss`) agrega detrás de las pestañas dos capas: las barras (una
+ * arriba y otra abajo), que siempre marcan la pestaña activa (`.q-tab--active`), y el fondo, que con
+ * mouse se asoma bajo la pestaña de debajo del puntero y vuelve a la activa al salir. Las dos se
+ * deslizan al cambiar de pestaña. El `q-tabs`
  * conserva su teclado, su accesibilidad y su desplazamiento horizontal: la píldora va dentro de
  * `.q-tabs__content`, así se desplaza con las pestañas. La animación es de CSS (`left`/`width`) y se
  * apaga con «reducir movimiento».
@@ -27,28 +28,49 @@ export const posicionDePildora = (pestana) => {
  */
 export const destinoDePildora = ({ activa, bajoElMouse }) => bajoElMouse ?? activa
 
+/**
+ * Posiciones del fondo (sigue al mouse) y de las barras (siempre en la activa, nunca desaparecen).
+ * @param {{ activa: *, bajoElMouse: * }} pestanas - elementos `.q-tab`.
+ * @returns {{ fondo: { left: number, width: number } | null, barras: { left: number, width: number } | null }}
+ */
+export const posicionesDePestanas = ({ activa, bajoElMouse }) => ({
+  fondo: posicionDePildora(destinoDePildora({ activa, bajoElMouse })),
+  barras: posicionDePildora(activa),
+})
+
+const crearCapa = (clase) => {
+  const capa = document.createElement('span')
+  capa.className = clase
+  capa.setAttribute('aria-hidden', 'true')
+  return capa
+}
+
+const ubicar = (capa, posicion) => {
+  capa.style.left = px(posicion.left)
+  capa.style.width = px(posicion.width)
+}
+
 export const vPestanasDeslizantes = {
   mounted(el) {
     const contenido = el.querySelector('.q-tabs__content')
     if (!contenido) return
 
-    const pildora = document.createElement('span')
-    pildora.className = 'pestanas-deslizantes__pildora'
-    pildora.setAttribute('aria-hidden', 'true')
-    contenido.prepend(pildora)
+    const pildora = crearCapa('pestanas-deslizantes__pildora')
+    const barras = crearCapa('pestanas-deslizantes__barras')
+    contenido.prepend(pildora, barras)
 
     let bajoElMouse = null
     let cuadro = 0
 
     const colocar = () => {
       const activa = contenido.querySelector('.q-tab--active')
-      const posicion = posicionDePildora(destinoDePildora({ activa, bajoElMouse }))
-      if (!posicion) {
+      const { fondo, barras: posicionBarras } = posicionesDePestanas({ activa, bajoElMouse })
+      if (!fondo || !posicionBarras) {
         el.classList.remove('pestanas-deslizantes--colocada')
         return
       }
-      pildora.style.left = px(posicion.left)
-      pildora.style.width = px(posicion.width)
+      ubicar(pildora, fondo)
+      ubicar(barras, posicionBarras)
       pildora.classList.toggle(
         'pestanas-deslizantes__pildora--vista-previa',
         bajoElMouse !== null && bajoElMouse !== activa,
@@ -96,6 +118,7 @@ export const vPestanasDeslizantes = {
       contenido.removeEventListener('pointerover', alEntrar)
       contenido.removeEventListener('pointerleave', alSalir)
       pildora.remove()
+      barras.remove()
       el.classList.remove('pestanas-deslizantes--colocada', 'pestanas-deslizantes--animada')
     }
   },

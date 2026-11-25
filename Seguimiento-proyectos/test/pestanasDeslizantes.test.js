@@ -6,7 +6,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
-import { destinoDePildora, posicionDePildora } from '../src/utils/pestanasDeslizantes.js'
+import {
+  destinoDePildora,
+  posicionDePildora,
+  posicionesDePestanas,
+} from '../src/utils/pestanasDeslizantes.js'
 
 const leer = (ruta) => readFileSync(new URL(ruta, import.meta.url), 'utf8')
 
@@ -34,6 +38,35 @@ describe('destinoDePildora', () => {
 
   it('sin el mouse encima, la píldora vuelve a la activa', () => {
     assert.equal(destinoDePildora({ activa, bajoElMouse: null }), activa)
+  })
+})
+
+describe('posicionesDePestanas', () => {
+  const activa = { offsetLeft: 0, offsetWidth: 103 }
+  const otra = { offsetLeft: 103, offsetWidth: 130 }
+
+  it('con el mouse sobre otra pestaña, el fondo va a esa y las barras se quedan en la activa', () => {
+    assert.deepEqual(posicionesDePestanas({ activa, bajoElMouse: otra }), {
+      fondo: { left: 103, width: 130 },
+      barras: { left: 0, width: 103 },
+    })
+  })
+
+  it('sin el mouse encima, fondo y barras van a la activa', () => {
+    assert.deepEqual(posicionesDePestanas({ activa, bajoElMouse: null }), {
+      fondo: { left: 0, width: 103 },
+      barras: { left: 0, width: 103 },
+    })
+  })
+})
+
+describe('las barras no desaparecen con el hover', () => {
+  const app = leer('../src/css/app.scss')
+
+  it('las barras son un elemento propio y la vista previa no las oculta', () => {
+    assert.match(app, /\.pestanas-deslizantes__barras::before/)
+    assert.match(app, /\.pestanas-deslizantes__barras::after/)
+    assert.doesNotMatch(app, /vista-previa::before|vista-previa::after/)
   })
 })
 
