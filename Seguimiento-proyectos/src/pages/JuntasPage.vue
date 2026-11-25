@@ -56,11 +56,7 @@
           label="Nueva junta"
           aria-haspopup="dialog"
           @click="abrirNueva()"
-        >
-          <q-tooltip max-width="320px"
-            >Abre el formulario para crear una junta e invitar a personas del equipo.</q-tooltip
-          >
-        </q-btn>
+        />
       </template>
 
       <template #opciones>
@@ -132,11 +128,7 @@
         aria-haspopup="dialog"
         class="boton-presionable"
         @click="abrirNueva()"
-      >
-        <q-tooltip max-width="320px"
-          >Abre el formulario para crear una junta e invitar a personas del equipo.</q-tooltip
-        >
-      </q-btn>
+      />
     </q-page-sticky>
 
     <q-banner

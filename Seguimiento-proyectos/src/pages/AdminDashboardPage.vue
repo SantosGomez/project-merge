@@ -233,9 +233,6 @@
                         <template #prepend>
                           <q-icon name="search" aria-hidden="true" />
                         </template>
-                        <q-tooltip
-                          >Escribe parte del nombre; no importan mayúsculas ni acentos.</q-tooltip
-                        >
                       </q-input>
                       <div class="counter-search__resultado" aria-live="polite">
                         <span
@@ -252,13 +249,7 @@
                           :label="`Filtrando: ${ETIQUETAS_KPI[filtroKpi]}`"
                           remove-aria-label="Quitar el filtro de la lista"
                           @remove="filtroKpi = null"
-                        >
-                          <q-tooltip
-                            >Solo se ven los contadores con casos importantes de este tipo, de más a
-                            menos. Quita el filtro con el botón del chip para ver a todos. Las tarjetas y
-                            la gráfica de arriba también filtran esta lista.</q-tooltip
-                          >
-                        </q-chip>
+                        />
                       </div>
 
                       <p

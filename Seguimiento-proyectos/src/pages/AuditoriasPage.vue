@@ -90,6 +90,8 @@
               :transition-duration="180"
               label="Ordenar por"
               class="auditorias-page__orden selector-moderno"
+              @popup-show="selectorAbierto = true"
+              @popup-hide="selectorAbierto = false"
             >
               <template #prepend>
                 <q-icon name="sort" />
@@ -107,7 +109,9 @@
                   </q-item-section>
                 </q-item>
               </template>
-              <q-tooltip>Por urgencia: primero lo vencido y lo que vence antes.</q-tooltip>
+              <q-tooltip v-if="!selectorAbierto"
+                >Por urgencia: primero lo vencido y lo que vence antes.</q-tooltip
+              >
             </q-select>
           </div>
           <div class="auditorias-page__filtro-grupo">
@@ -137,9 +141,7 @@
             label="Limpiar filtros"
             class="auditorias-page__limpiar control-touch boton-presionable"
             @click="limpiarFiltros"
-          >
-            <q-tooltip>Vuelve a mostrar todas las auditorías.</q-tooltip>
-          </q-btn>
+          />
         </section>
 
         <div v-if="auditoriasFiltradas.length === 0" class="sin-resultados" role="status">
@@ -182,11 +184,7 @@
         aria-label="Registrar auditoría"
         aria-haspopup="dialog"
         @click="abrirRegistro"
-      >
-        <q-tooltip anchor="center left" self="center right"
-          >Registrar una auditoría nueva.</q-tooltip
-        >
-      </q-btn>
+      />
     </q-page-sticky>
 
     <AuditoriaFormDialog
@@ -233,6 +231,9 @@ import { useSessionStore } from '../stores/session.js'
 const $q = useQuasar()
 const router = useRouter()
 const session = useSessionStore()
+
+// Con una lista de filtro abierta no se muestra su tooltip: en celular quedaba pegado sobre las opciones.
+const selectorAbierto = ref(false)
 
 const auditorias = ref([])
 // Contadores asignables: solo los necesita el administrador para registrar y reasignar.

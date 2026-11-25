@@ -378,6 +378,8 @@
               :error="!!errorDeCampo('contador_required')"
               :error-message="errorDeCampo('contador_required')"
               @update:model-value="clearFormError('contador_required')"
+              @popup-show="selectorAbierto = true"
+              @popup-hide="selectorAbierto = false"
             >
               <template #prepend>
                 <q-icon name="person_search" />
@@ -398,7 +400,7 @@
                   </q-item-section>
                 </q-item>
               </template>
-              <q-tooltip>El caso aparecerá en «Mis casos» de esta persona y se le enviará un aviso.</q-tooltip>
+              <q-tooltip v-if="!selectorAbierto">El caso aparecerá en «Mis casos» de esta persona y se le enviará un aviso.</q-tooltip>
             </q-select>
             <p id="contador-help" class="form-help">Contador que atenderá el caso.</p>
           </div>
@@ -504,6 +506,8 @@ import { useSessionStore } from '../stores/session.js'
  * El store actualiza la lista local, así que la pantalla se entera al cerrar.
  */
 const dialogoAbierto = defineModel({ type: Boolean, default: false })
+// Con la lista de contadores abierta no se muestra su tooltip: en celular quedaba pegado sobre las opciones.
+const selectorAbierto = ref(false)
 
 const props = defineProps({
   /** Caso del store a editar; null para registrar uno nuevo. */

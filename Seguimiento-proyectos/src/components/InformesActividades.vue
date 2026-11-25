@@ -125,8 +125,10 @@
               transition-hide="jump-up"
               :transition-duration="180"
               class="selector-moderno"
+              @popup-show="selectorAbierto = true"
+              @popup-hide="selectorAbierto = false"
             >
-              <q-tooltip>Muestra solo el tiempo de un cliente. Incluye los desactivados.</q-tooltip>
+              <q-tooltip v-if="!selectorAbierto">Muestra solo el tiempo de un cliente. Incluye los desactivados.</q-tooltip>
             </q-select>
           </div>
 
@@ -147,8 +149,10 @@
               transition-hide="jump-up"
               :transition-duration="180"
               class="selector-moderno"
+              @popup-show="selectorAbierto = true"
+              @popup-hide="selectorAbierto = false"
             >
-              <q-tooltip
+              <q-tooltip v-if="!selectorAbierto"
                 >Muestra solo el tiempo de un tipo de actividad. Incluye los
                 desactivados.</q-tooltip
               >
@@ -440,6 +444,9 @@ import { SCREEN_STATES } from '../utils/screenState.js'
 
 const $q = useQuasar()
 const cronometro = useCronometroStore()
+
+// Con una lista de filtro abierta no se muestra su tooltip: en celular quedaba pegado sobre las opciones.
+const selectorAbierto = ref(false)
 
 const TODOS = 'todos'
 const SIN_DATO = '—'

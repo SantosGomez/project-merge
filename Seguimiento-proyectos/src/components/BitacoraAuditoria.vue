@@ -67,6 +67,8 @@
               @filter="filtrarEventos"
               @input-value="escribirEvento"
               @update:model-value="elegirEvento"
+              @popup-show="selectorAbierto = true"
+              @popup-hide="selectorAbierto = false"
             >
               <template #prepend>
                 <q-icon name="event_note" />
@@ -84,7 +86,7 @@
                   </q-item-section>
                 </q-item>
               </template>
-              <q-tooltip
+              <q-tooltip v-if="!selectorAbierto"
                 >Al elegir un evento de la lista se propone su fase; puedes cambiarla.</q-tooltip
               >
             </q-select>

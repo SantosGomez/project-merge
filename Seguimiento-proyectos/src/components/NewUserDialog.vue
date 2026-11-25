@@ -169,6 +169,8 @@
               :error="!!errores.rol"
               :error-message="errores.rol"
               @update:model-value="alEditar('rol')"
+              @popup-show="selectorAbierto = true"
+              @popup-hide="selectorAbierto = false"
             >
               <template #prepend>
                 <q-icon name="badge" aria-hidden="true" />
@@ -186,7 +188,7 @@
                   </q-item-section>
                 </q-item>
               </template>
-              <q-tooltip>{{
+              <q-tooltip v-if="!selectorAbierto">{{
                 esCuentaPropia
                   ? 'No puedes cambiar tu propio rol; pídeselo a otro usuario de sistema.'
                   : 'El rol decide qué pantallas verá la persona al iniciar sesión.'
@@ -227,9 +229,11 @@
               :disable="guardando || cargandoContador || contadorSinCargar"
               :loading="cargandoContador"
               aria-describedby="nuevo-contadores-ayuda"
+              @popup-show="selectorAbierto = true"
+              @popup-hide="selectorAbierto = false"
             >
               <template #prepend><q-icon name="groups" aria-hidden="true" /></template>
-              <q-tooltip>Elige a quién apoyará (solo un contador); también puedes hacerlo después desde el directorio.</q-tooltip>
+              <q-tooltip v-if="!selectorAbierto">Elige a quién apoyará (solo un contador); también puedes hacerlo después desde el directorio.</q-tooltip>
             </q-select>
             <p v-if="contadorSinCargar" class="form-help">
               No se pudo cargar el contador que apoya; al guardar no se cambiará. Puedes cambiarlo
@@ -295,6 +299,8 @@ import { formatearRol } from '../utils/formateadores.js'
 import { validarAltaUsuario, validarEdicionUsuario } from '../utils/validators.js'
 
 const dialogoAbierto = defineModel({ type: Boolean, default: false })
+// Con una lista de roles o contadores abierta no se muestra su tooltip: en celular quedaba pegado sobre las opciones.
+const selectorAbierto = ref(false)
 
 const props = defineProps({
   /** Contadores del directorio `{ id, nombre }`, para vincular a un auxiliar al crearlo. */
