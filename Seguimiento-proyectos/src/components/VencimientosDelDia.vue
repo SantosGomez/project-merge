@@ -18,12 +18,13 @@
 
     <q-tabs
       v-model="pestana"
+      v-pestanas-deslizantes
       no-caps
       inline-label
       align="left"
       active-color="primary"
       indicator-color="primary"
-      class="venc__tabs"
+      class="venc__tabs pestanas-deslizantes"
     >
       <q-tab
         name="casos"
@@ -143,6 +144,7 @@ import {
   urgenciaDe,
 } from '../utils/calendarioAdministrador.js'
 import { tituloDeDia } from '../utils/actividades.js'
+import { vPestanasDeslizantes } from '../utils/pestanasDeslizantes.js'
 
 /*
  * Modo día / rango del dashboard del administrador: lo que vence un día (o lo que abre una cifra
@@ -296,11 +298,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', alTeclear))
 
 .venc__chip {
   margin: 0;
-}
-
-.venc__tabs {
-  border-bottom: 1px solid var(--dg-borde);
-  color: var(--dg-texto-secundario);
 }
 
 .venc__cuerpo {

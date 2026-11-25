@@ -2,12 +2,13 @@
   <q-page class="my-cases-page">
     <q-tabs
       v-model="pestana"
+      v-pestanas-deslizantes
       no-caps
       inline-label
       align="left"
       active-color="primary"
       indicator-color="primary"
-      class="my-cases-page__tabs"
+      class="my-cases-page__tabs pestanas-deslizantes"
     >
       <q-tab name="casos" icon="list_alt" label="Mis casos">
         <q-tooltip>Los casos que registraste o te asignaron.</q-tooltip>
@@ -278,6 +279,7 @@ import {
   ubicarCaso,
 } from '../utils/filtrosCasos.js'
 import { armarEquipoParaPasar, textoDestino } from '../utils/pasarCaso.js'
+import { vPestanasDeslizantes } from '../utils/pestanasDeslizantes.js'
 import { SCREEN_STATES, screenState } from '../utils/screenState.js'
 
 const cases = useCasesStore()
@@ -599,8 +601,6 @@ onBeforeUnmount(() => dejarDeEscuchar.forEach((dejar) => dejar()))
 
 .my-cases-page__tabs {
   margin-bottom: 4px;
-  border-bottom: 1px solid var(--dg-borde);
-  color: var(--dg-texto-secundario);
 }
 
 .my-cases-page__paneles {

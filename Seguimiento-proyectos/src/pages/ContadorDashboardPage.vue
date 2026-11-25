@@ -67,12 +67,13 @@
       <q-tabs
         v-model="pestana"
         v-aparecer="{ orden: 1 }"
+        v-pestanas-deslizantes
         no-caps
         inline-label
         align="left"
         active-color="primary"
         indicator-color="primary"
-        class="dashboard-page__tabs"
+        class="dashboard-page__tabs pestanas-deslizantes"
       >
         <q-tab name="casos" icon="assignment" label="Casos">
           <q-tooltip>Resumen de tus casos por estado.</q-tooltip>
@@ -173,6 +174,7 @@ import { useSessionStore } from '../stores/session.js'
 import { STATUS_LABELS } from '../utils/constants.js'
 import { agendaCasos, hoyLocal } from '../utils/filtrosCasos.js'
 import { reproducirAparicion, vAparecer } from '../utils/aparecer.js'
+import { vPestanasDeslizantes } from '../utils/pestanasDeslizantes.js'
 import { resumenDeAuxiliares, resumenMisCasos } from '../utils/resumenMisCasos.js'
 
 /*
@@ -376,8 +378,6 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', actualiza
 
 .dashboard-page__tabs {
   margin-bottom: 4px;
-  border-bottom: 1px solid var(--dg-borde);
-  color: var(--dg-texto-secundario);
 }
 
 .dashboard-page__paneles {

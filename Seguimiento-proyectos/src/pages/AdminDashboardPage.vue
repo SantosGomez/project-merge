@@ -150,12 +150,13 @@
             <q-tabs
               v-model="pestana"
               v-aparecer="{ orden: 3 }"
+              v-pestanas-deslizantes
               no-caps
               inline-label
               align="left"
               active-color="primary"
               indicator-color="primary"
-              class="dashboard-page__tabs"
+              class="dashboard-page__tabs pestanas-deslizantes"
             >
               <q-tab name="casos" icon="assignment" label="Casos">
                 <q-tooltip>Casos de cada contador por estado.</q-tooltip>
@@ -440,6 +441,7 @@ import {
   paginar,
   textoCifraKpi,
 } from '../utils/filtrosCasos.js'
+import { vPestanasDeslizantes } from '../utils/pestanasDeslizantes.js'
 import { SCREEN_STATES } from '../utils/screenState.js'
 
 /*
@@ -925,8 +927,6 @@ onMounted(async () => {
 
 .dashboard-page__tabs {
   margin-bottom: 4px;
-  border-bottom: 1px solid var(--dg-borde);
-  color: var(--dg-texto-secundario);
 }
 
 .dashboard-page__paneles {

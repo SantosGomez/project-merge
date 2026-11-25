@@ -535,3 +535,102 @@ $curva-salida: cubic-bezier(0.23, 1, 0.32, 1);
     animation: none;
   }
 }
+
+/*
+ * Pestañas con píldora deslizante (`v-pestanas-deslizantes`, `utils/pestanasDeslizantes.js`): fondo
+ * gris redondeado y, detrás de la pestaña activa, una píldora con una barra arriba y otra abajo que se
+ * desliza al cambiar. Con mouse, la píldora se asoma bajo la pestaña de debajo del puntero.
+ */
+.pestanas-deslizantes {
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: var(--dg-neutro-fondo);
+  color: var(--dg-texto-secundario);
+}
+
+.pestanas-deslizantes .q-tabs__content {
+  position: relative;
+}
+
+/* El indicador de Quasar se reemplaza por la píldora: así no se ven dos subrayados */
+.pestanas-deslizantes .q-tab__indicator {
+  display: none;
+}
+
+.pestanas-deslizantes .q-tab {
+  position: relative;
+  z-index: 1;
+  border-radius: 6px;
+  transition: color 250ms $curva-salida;
+}
+
+/* La píldora ya marca el paso del mouse: sin el velo gris de Quasar encima */
+.pestanas-deslizantes .q-tab .q-focus-helper {
+  display: none;
+}
+
+.pestanas-deslizantes .q-tab:focus-visible {
+  outline: 3px solid var(--dg-foco);
+  outline-offset: -3px;
+}
+
+.pestanas-deslizantes__pildora {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  z-index: 0;
+  border-radius: 6px;
+  background: var(--dg-fondo-seleccion);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pestanas-deslizantes__pildora::before,
+.pestanas-deslizantes__pildora::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--q-primary);
+  transition: opacity 250ms $curva-salida;
+}
+
+.pestanas-deslizantes__pildora::before {
+  top: -4px;
+  border-radius: 0 0 9999px 9999px;
+}
+
+.pestanas-deslizantes__pildora::after {
+  bottom: -4px;
+  border-radius: 9999px 9999px 0 0;
+}
+
+/* Mientras el mouse está sobre otra pestaña la píldora se ve en gris y sin barras: aún no es la activa */
+.pestanas-deslizantes__pildora--vista-previa {
+  background: var(--dg-borde);
+}
+
+.pestanas-deslizantes__pildora--vista-previa::before,
+.pestanas-deslizantes__pildora--vista-previa::after {
+  opacity: 0;
+}
+
+.pestanas-deslizantes--colocada .pestanas-deslizantes__pildora {
+  opacity: 1;
+}
+
+.pestanas-deslizantes--animada .pestanas-deslizantes__pildora {
+  transition:
+    left 450ms $curva-salida,
+    width 450ms $curva-salida,
+    background-color 250ms $curva-salida;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pestanas-deslizantes--animada .pestanas-deslizantes__pildora,
+  .pestanas-deslizantes .q-tab {
+    transition: none;
+  }
+}
+/* fin pestanas-deslizantes */

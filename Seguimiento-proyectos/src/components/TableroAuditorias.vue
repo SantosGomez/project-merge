@@ -33,13 +33,14 @@
       <q-tabs
         v-model="vista"
         v-aparecer="{ orden: 1 }"
+        v-pestanas-deslizantes
         dense
         no-caps
         inline-label
         align="left"
         active-color="primary"
         indicator-color="primary"
-        class="tablero__tabs"
+        class="tablero__tabs pestanas-deslizantes"
       >
         <q-tab name="resumen" icon="insights" label="Resumen">
           <q-tooltip>{{
@@ -352,6 +353,7 @@ import { claseSemaforo, etiquetaSemaforo, textoDiasPlazo } from '../utils/semafo
 import { fechaParaFormulario } from '../utils/fechasCaso.js'
 import { hoyLocal } from '../utils/filtrosCasos.js'
 import { reproducirAparicion, vAparecer } from '../utils/aparecer.js'
+import { vPestanasDeslizantes } from '../utils/pestanasDeslizantes.js'
 
 defineProps({
   /** Textos para el contador («Mi resumen»): la API ya le entrega solo sus auditorías. */
@@ -485,11 +487,6 @@ const imprimirReporte = () => window.print()
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.tablero__tabs {
-  border-bottom: 1px solid var(--dg-borde);
-  color: var(--dg-texto-secundario);
 }
 
 .tablero__paneles {
