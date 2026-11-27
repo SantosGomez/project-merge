@@ -140,6 +140,23 @@ async function limpiarDatosDePrueba() {
     await query(`DELETE FROM auditorias WHERE CreadoPor IN (${marcas})`, idsUsuarios);
     await query(`DELETE FROM auditoria_dtl WHERE Contador_id IN (${marcas})`, idsUsuarios);
     await query(`DELETE FROM aud_conta WHERE IdContador IN (${marcas})`, idsUsuarios);
+    // Vínculos cliente-contador de los usuarios de prueba (antes de borrar usuarios).
+    await query(`DELETE FROM cliente_contador WHERE usuario_id IN (${marcas})`, idsUsuarios);
+    // Clientes de prueba que ya no están vinculados a nadie. Solo se borran los que
+    // claramente son de prueba (nombre/clave zz_test_) para no tocar clientes reales.
+    await query(
+      `DELETE doc FROM documentos doc
+       INNER JOIN clientes c ON c.id = doc.cliente_id
+       LEFT JOIN cliente_contador cc ON cc.cliente_id = c.id
+       WHERE cc.cliente_id IS NULL
+         AND (c.nombre LIKE 'zz\\_test\\_%' OR c.clave LIKE 'zz\\_test%')`,
+    );
+    await query(
+      `DELETE c FROM clientes c
+       LEFT JOIN cliente_contador cc ON cc.cliente_id = c.id
+       WHERE cc.cliente_id IS NULL
+         AND (c.nombre LIKE 'zz\\_test\\_%' OR c.clave LIKE 'zz\\_test%')`,
+    );
     await query(`DELETE FROM sesiones WHERE usuario_id IN (${marcas})`, idsUsuarios);
     await query(`DELETE FROM usuarios WHERE id IN (${marcas})`, idsUsuarios);
   }

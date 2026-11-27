@@ -4,21 +4,20 @@
       <div class="mis-clientes__texto">
         <h2 id="mis-clientes-titulo" class="mis-clientes__titulo">Mis clientes</h2>
         <p class="mis-clientes__ayuda">
-          Los clientes con los que haces actividades. Solo tú los ves. Si desactivas uno, deja de
-          ofrecerse, pero no se borra y puedes reactivarlo.
+          Para agregar o quitar clientes de tu cartera, usa Mi perfil. Los datos de un cliente los
+          cambia administración.
         </p>
       </div>
       <q-btn
-        color="primary"
+        outline
         no-caps
-        unelevated
-        icon="add_business"
-        label="Agregar cliente"
+        color="primary"
+        icon="person"
+        label="Ir a Mi perfil"
+        to="/perfil"
         class="control-touch boton-presionable"
-        aria-haspopup="dialog"
-        @click="abrirAlta"
       >
-        <q-tooltip>Abre el formulario para agregar un cliente nuevo.</q-tooltip>
+        <q-tooltip>Abre Mi perfil para vincular o quitar clientes de tu cartera.</q-tooltip>
       </q-btn>
     </q-card-section>
 
@@ -36,9 +35,9 @@
       <EmptyState
         v-else-if="estado === SCREEN_STATES.empty"
         title="Todavía no tienes clientes"
-        message="Agrega el primero con «Agregar cliente». Cada actividad que registres después será de uno de tus clientes."
-        action-label="Agregar cliente"
-        @action="abrirAlta"
+        message="Para agregar o quitar clientes de tu cartera, usa Mi perfil."
+        action-label="Ir a Mi perfil"
+        @action="irAPerfil"
       />
 
       <q-list v-else separator class="mis-clientes__lista" aria-label="Tus clientes">
@@ -55,76 +54,34 @@
             </q-item-label>
             <q-item-label v-if="!cliente.activo">
               <q-badge outline color="dg-texto-tenue" label="Desactivado">
-                <q-tooltip>No se ofrece al registrar actividades. Puedes reactivarlo.</q-tooltip>
+                <q-tooltip
+                  >No se ofrece al registrar actividades. Pide a administración que lo
+                  reactive.</q-tooltip
+                >
               </q-badge>
             </q-item-label>
-          </q-item-section>
-
-          <q-item-section side class="mis-clientes__acciones">
-            <div class="mis-clientes__botones">
-              <q-btn
-                flat
-                no-caps
-                color="primary"
-                icon="edit"
-                label="Editar"
-                class="control-touch boton-presionable"
-                :aria-label="`Editar el cliente ${cliente.nombre}`"
-                :disable="cambiandoId === cliente.id"
-                @click="abrirEdicion(cliente)"
-              >
-                <q-tooltip>Cambia el nombre o el RFC de este cliente.</q-tooltip>
-              </q-btn>
-              <q-btn
-                flat
-                no-caps
-                color="primary"
-                :icon="cliente.activo ? 'visibility_off' : 'visibility'"
-                :label="cliente.activo ? 'Desactivar' : 'Reactivar'"
-                class="control-touch boton-presionable"
-                :aria-label="`${cliente.activo ? 'Desactivar' : 'Reactivar'} el cliente ${cliente.nombre}`"
-                :loading="cambiandoId === cliente.id"
-                :disable="cambiandoId !== null"
-                @click="alternarActivo(cliente)"
-              >
-                <q-tooltip>{{
-                  cliente.activo
-                    ? 'Deja de ofrecer este cliente. No se borra: puedes reactivarlo.'
-                    : 'Vuelve a ofrecer este cliente.'
-                }}</q-tooltip>
-              </q-btn>
-            </div>
           </q-item-section>
         </q-item>
       </q-list>
     </q-card-section>
-
-    <ClienteFormDialog v-model="dialogoAbierto" :cliente="clienteEnEdicion" @guardado="alGuardar" />
   </q-card>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useQuasar } from 'quasar'
+import { useRouter } from 'vue-router'
 
-import ClienteFormDialog from './ClienteFormDialog.vue'
 import EmptyState from './EmptyState.vue'
 import ErrorState from './ErrorState.vue'
 import ScreenLoader from './ScreenLoader.vue'
-import { actualizarCliente, listarClientes } from '../services/clienteService.js'
-import { mezclarEnLista } from '../utils/actividades.js'
+import { listarClientes } from '../services/clienteService.js'
 import { SCREEN_STATES, screenState } from '../utils/screenState.js'
 
-const $q = useQuasar()
+const router = useRouter()
 
 const clientes = ref([])
 const cargando = ref(true)
 const error = ref(null)
-
-const dialogoAbierto = ref(false)
-const clienteEnEdicion = ref(null)
-// Cliente al que se le está cambiando «activo»; solo esa fila queda ocupada.
-const cambiandoId = ref(null)
 
 const estado = computed(() =>
   screenState({ loading: cargando.value, error: error.value, rows: clientes.value }),
@@ -142,58 +99,8 @@ const cargar = async () => {
   }
 }
 
-const abrirAlta = () => {
-  clienteEnEdicion.value = null
-  dialogoAbierto.value = true
-}
-
-const abrirEdicion = (cliente) => {
-  clienteEnEdicion.value = cliente
-  dialogoAbierto.value = true
-}
-
-const alGuardar = (cliente, fueEdicion) => {
-  clientes.value = mezclarEnLista(clientes.value, cliente)
-  $q.notify({
-    type: 'positive',
-    message: fueEdicion
-      ? 'Cambios del cliente guardados.'
-      : `Cliente «${cliente.nombre}» agregado.`,
-  })
-}
-
-// Desactivar y reactivar son un clic y se pueden deshacer, así que no piden confirmación.
-const alternarActivo = async (cliente) => {
-  if (cambiandoId.value !== null) return
-  const activar = !cliente.activo
-  cambiandoId.value = cliente.id
-  try {
-    const actualizado = await actualizarCliente(cliente.id, { activo: activar })
-    clientes.value = mezclarEnLista(clientes.value, actualizado)
-    $q.notify({
-      type: 'positive',
-      message: activar
-        ? `Cliente «${cliente.nombre}» reactivado.`
-        : `Cliente «${cliente.nombre}» desactivado.`,
-    })
-  } catch (fallo) {
-    $q.notify({
-      type: 'negative',
-      message: `No se pudo ${activar ? 'reactivar' : 'desactivar'} a ${cliente.nombre}.`,
-      caption: fallo?.mensaje ?? 'Revisa tu conexión y vuelve a intentarlo.',
-      timeout: 8000,
-      actions: [
-        {
-          label: 'Reintentar',
-          color: 'dg-texto-claro',
-          noCaps: true,
-          handler: () => alternarActivo(cliente),
-        },
-      ],
-    })
-  } finally {
-    cambiandoId.value = null
-  }
+const irAPerfil = () => {
+  router.push('/perfil')
 }
 
 onMounted(cargar)

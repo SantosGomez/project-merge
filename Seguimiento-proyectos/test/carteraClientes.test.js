@@ -1,9 +1,13 @@
 // Pruebas de la cartera de clientes de «Mi perfil»: se deriva de los casos propios.
 
-import test from 'node:test'
+import test, { describe } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { carteraDeClientes } from '../src/utils/carteraClientes.js'
+import {
+  carteraDeClientes,
+  combinarCarteraConCasos,
+  filtrarClientes,
+} from '../src/utils/carteraClientes.js'
 
 const caso = (cliente, estado, extra = {}) => ({
   contador_id: 7,
@@ -27,7 +31,13 @@ test('agrupa los casos propios por cliente sin distinguir mayúsculas, acentos n
 
   const cartera = carteraDeClientes(casos, 7)
 
-  assert.deepEqual(cartera.map((c) => [c.clave, c.total]), [['acme', 3], ['beta sur', 2]])
+  assert.deepEqual(
+    cartera.map((c) => [c.clave, c.total]),
+    [
+      ['acme', 3],
+      ['beta sur', 2],
+    ],
+  )
 })
 
 test('compara el contador como número', () => {
@@ -72,7 +82,9 @@ test('importante es true solo si hay un caso abierto marcado como importante', (
     caso('Gama', 'en_proceso', { importante: true }),
   ]
 
-  const porClave = Object.fromEntries(carteraDeClientes(casos, 7).map((c) => [c.clave, c.importante]))
+  const porClave = Object.fromEntries(
+    carteraDeClientes(casos, 7).map((c) => [c.clave, c.importante]),
+  )
 
   assert.deepEqual(porClave, { acme: true, beta: false, gama: true })
 })
@@ -92,4 +104,89 @@ test('ordena: más abiertos primero, empate por nombre en español y sin abierto
     carteraDeClientes(casos, 7).map((c) => c.nombre),
     ['Álamo', 'Ñandú', 'Zeta', 'Beta', 'Omega'],
   )
+})
+
+describe('combinarCarteraConCasos (rebanada 56d)', () => {
+  const cliente = (id, nombre, extra = {}) => ({
+    id,
+    clave: `C${id}`,
+    nombre,
+    activo: true,
+    ...extra,
+  })
+
+  test('lista la cartera real y suma las cifras de casos por nombre normalizado', () => {
+    const catalogo = [cliente(1, 'Ácme'), cliente(2, 'Beta  Sur')]
+    const casos = [
+      caso('acme', 'pendiente'),
+      caso('ACME', 'finalizado'),
+      caso('beta sur', 'en_proceso', { importante: 1 }),
+      caso('Ajeno', 'pendiente'),
+    ]
+
+    const cartera = combinarCarteraConCasos(catalogo, casos, 7)
+
+    assert.deepEqual(
+      cartera.map((c) => [c.nombre, c.abiertos, c.finalizados, c.total, c.importante]),
+      [
+        ['Ácme', 1, 1, 2, false],
+        ['Beta  Sur', 1, 0, 1, true],
+      ],
+    )
+  })
+
+  test('los casos que no coinciden con ningún cliente del catálogo no aparecen', () => {
+    const cartera = combinarCarteraConCasos([cliente(1, 'Acme')], [caso('Otro', 'pendiente')], 7)
+
+    assert.deepEqual(
+      cartera.map((c) => [c.nombre, c.total]),
+      [['Acme', 0]],
+    )
+  })
+
+  test('incluye clientes inactivos, los deja al final y conserva su clave nula', () => {
+    const catalogo = [cliente(1, 'Zeta', { activo: false, clave: null }), cliente(2, 'Alfa')]
+
+    const cartera = combinarCarteraConCasos(catalogo, [], 7)
+
+    assert.deepEqual(
+      cartera.map((c) => [c.nombre, c.activo, c.clave]),
+      [
+        ['Alfa', true, 'C2'],
+        ['Zeta', false, null],
+      ],
+    )
+  })
+
+  test('ordena por abiertos y luego por nombre dentro de los activos', () => {
+    const catalogo = [cliente(1, 'Zeta'), cliente(2, 'Alfa'), cliente(3, 'Beta')]
+    const casos = [caso('Alfa', 'pendiente'), caso('Alfa', 'en_proceso')]
+
+    const cartera = combinarCarteraConCasos(catalogo, casos, 7)
+
+    assert.deepEqual(
+      cartera.map((c) => c.nombre),
+      ['Alfa', 'Beta', 'Zeta'],
+    )
+  })
+})
+
+describe('filtrarClientes (rebanada 56d)', () => {
+  const clientes = [{ nombre: 'Ácme' }, { nombre: 'Beta Sur' }, { nombre: 'Gama' }]
+
+  test('filtra sin distinguir acentos ni mayúsculas', () => {
+    assert.deepEqual(
+      filtrarClientes(clientes, 'ACME').map((c) => c.nombre),
+      ['Ácme'],
+    )
+  })
+
+  test('sin texto devuelve todos y no modifica la lista', () => {
+    const resultado = filtrarClientes(clientes, '')
+    assert.deepEqual(
+      resultado.map((c) => c.nombre),
+      ['Ácme', 'Beta Sur', 'Gama'],
+    )
+    assert.notEqual(resultado, clientes)
+  })
 })

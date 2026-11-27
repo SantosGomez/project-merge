@@ -91,7 +91,7 @@ describe('Módulo «Mis actividades» por usuario', () => {
   });
 
   test('las escrituras también se bloquean para quien no está habilitado', async () => {
-    const crear = await peticion(servidor.puerto, 'POST', '/clientes', { nombre: 'zz_test cliente' }, tokens.sinModulo.token);
+    const crear = await peticion(servidor.puerto, 'POST', '/tipos-actividad', { nombre: 'zz_test tipo' }, tokens.sinModulo.token);
     assert.strictEqual(crear.statusCode, 403);
     const marcar = await peticion(servidor.puerto, 'POST', '/jornadas/hoy/marcar', { paso: 'entrada' }, tokens.sinModulo.token);
     assert.strictEqual(marcar.statusCode, 403);

@@ -9,6 +9,7 @@ const {
 const { iniciarServidor, peticion, iniciarSesion } = require('../soporte-pruebas/http');
 const { query } = require('../src/config/db');
 const { seedDatabase } = require('../src/utils/seed');
+const ClienteModel = require('../src/models/ClienteModel');
 
 /**
  * Pruebas de integración de la lista del mes (rebanada 11): `GET /actividades?mes=AAAA-MM` y
@@ -33,11 +34,17 @@ let secuencia = 0;
 
 async function nuevoCliente(token, nombre, rfc) {
   secuencia += 1;
-  const cuerpo = { nombre: nombre ?? `Cliente mes ${secuencia}` };
-  if (rfc !== undefined) cuerpo.rfc = rfc;
-  const respuesta = await peticion(servidor.puerto, 'POST', '/clientes', cuerpo, token);
-  assert.strictEqual(respuesta.statusCode, 201);
-  return respuesta.body.cliente;
+  const usuarioId = token === tokenOtroContador ? otroContador.id : token === tokenAuxiliar ? auxiliar.id : contador.id;
+  return ClienteModel.crearEnCatalogo(
+    {
+      clave: `ZA${String(secuencia).padStart(2, '0')}`,
+      nombre: nombre ?? `zz_test Cliente mes ${secuencia}`,
+      rfc: rfc ?? null,
+      email: null,
+      telefono: null,
+    },
+    [usuarioId]
+  );
 }
 
 async function nuevoTipo(token, nombre, vencimiento = {}) {
@@ -86,8 +93,8 @@ async function testListaUnRenglonPorTipoYClienteAgrupadoPorTipoYOrdenado() {
   const tipoB = await nuevoTipo(tokenAuxiliar, 'Beta lista');
   const tipoA = await nuevoTipo(tokenAuxiliar, 'Alfa lista');
   const sinCartera = await nuevoTipo(tokenAuxiliar, 'Sin cartera lista');
-  const zeta = await nuevoCliente(tokenAuxiliar, 'Zeta cliente');
-  const arbol = await nuevoCliente(tokenAuxiliar, 'Árbol cliente');
+  const zeta = await nuevoCliente(tokenAuxiliar, 'zz_test Zeta cliente');
+  const arbol = await nuevoCliente(tokenAuxiliar, 'zz_test Árbol cliente');
   await asignar(tokenAuxiliar, tipoB, [zeta, arbol]);
   await asignar(tokenAuxiliar, tipoA, [zeta]);
 
@@ -96,7 +103,7 @@ async function testListaUnRenglonPorTipoYClienteAgrupadoPorTipoYOrdenado() {
   assert.strictEqual(respuesta.body.mes, MES);
   assert.deepStrictEqual(
     respuesta.body.actividades.map((r) => `${r.tipo}|${r.cliente}`),
-    ['Alfa lista|Zeta cliente', 'Beta lista|Árbol cliente', 'Beta lista|Zeta cliente']
+    ['Alfa lista|zz_test Zeta cliente', 'Beta lista|zz_test Árbol cliente', 'Beta lista|zz_test Zeta cliente']
   );
   const primero = respuesta.body.actividades[0];
   assert.deepStrictEqual(
@@ -113,7 +120,7 @@ async function testCadaReglaDaSuFechaDeVencimientoEnElMes() {
   const fijo = await nuevoTipo(tokenContador, undefined, { regla_vencimiento: 'dia_del_mes', dia_del_mes: 7 });
   const fin = await nuevoTipo(tokenContador, undefined, { regla_vencimiento: 'fin_de_mes' });
   const diecisiete = await nuevoTipo(tokenContador, undefined, { regla_vencimiento: 'dia_17_rfc' });
-  const cliente = await nuevoCliente(tokenContador, undefined, 'ABCD260105AB1');
+  const cliente = await nuevoCliente(tokenContador, 'zz_test Cliente vence 2026-11', 'ABCD260105AB1');
   for (const tipo of [sinRegla, fijo, fin, diecisiete]) await asignar(tokenContador, tipo, [cliente]);
 
   const noviembre = (await listar(tokenContador, '2026-11')).body;
@@ -235,7 +242,7 @@ async function testLoHechoSeConservaAunqueSaleDeLaCartera() {
     servidor.puerto, 'PUT', `/tipos-actividad/${tipo.id}/clientes`,
     { quitar: [quitado.id, pendiente.id] }, tokenContador
   );
-  await peticion(servidor.puerto, 'PATCH', `/clientes/${desactivado.id}`, { activo: false }, tokenContador);
+  await ClienteModel.actualizarEnCatalogo(desactivado.id, { activo: false });
 
   const lista = (await listar(tokenContador)).body;
   const hechoQuitado = renglon(lista, quitado, tipo);
@@ -261,7 +268,7 @@ async function testPendientesDeClientesOTiposDesactivadosNoSalen() {
   const clienteInactivo = await nuevoCliente(tokenContador);
   await asignar(tokenContador, tipo, [cliente, clienteInactivo]);
   await asignar(tokenContador, tipoInactivo, [cliente]);
-  await peticion(servidor.puerto, 'PATCH', `/clientes/${clienteInactivo.id}`, { activo: false }, tokenContador);
+  await ClienteModel.actualizarEnCatalogo(clienteInactivo.id, { activo: false });
   await peticion(servidor.puerto, 'PATCH', `/tipos-actividad/${tipoInactivo.id}`, { activo: false }, tokenContador);
 
   const lista = (await listar(tokenContador)).body;
@@ -275,7 +282,7 @@ async function testSoloSePuedeMarcarLoDeLaCarteraActiva() {
   const cliente = await nuevoCliente(tokenContador);
   const inactivo = await nuevoCliente(tokenContador);
   await asignar(tokenContador, tipo, [inactivo]);
-  await peticion(servidor.puerto, 'PATCH', `/clientes/${inactivo.id}`, { activo: false }, tokenContador);
+  await ClienteModel.actualizarEnCatalogo(inactivo.id, { activo: false });
 
   const fueraDeCartera = await marcar(tokenContador, cliente, tipo, true);
   assert.strictEqual(fueraDeCartera.statusCode, 400);

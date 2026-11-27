@@ -10,6 +10,7 @@ const { iniciarServidor, peticion, iniciarSesion } = require('../soporte-pruebas
 const { query } = require('../src/config/db');
 const { seedDatabase } = require('../src/utils/seed');
 const { formatearFechaISO } = require('../src/utils/dateUtils');
+const ClienteModel = require('../src/models/ClienteModel');
 
 /**
  * Pruebas de integración de la jornada (rebanada 15): `/jornadas` y sus ajustes. Requiere MariaDB en marcha
@@ -65,9 +66,10 @@ async function borrarJornadasDe(usuario) {
 
 async function nuevoRenglon(token) {
   secuencia += 1;
-  const cliente = (
-    await peticion(servidor.puerto, 'POST', '/clientes', { nombre: `Cliente jornada ${secuencia}` }, token)
-  ).body.cliente;
+  const cliente = await ClienteModel.crearEnCatalogo(
+    { clave: `ZJ${String(secuencia).padStart(2, '0')}`, nombre: `zz_test Cliente jornada ${secuencia}`, rfc: null, email: null, telefono: null },
+    [contador.id]
+  );
   const tipo = (
     await peticion(servidor.puerto, 'POST', '/tipos-actividad', { nombre: `Tipo jornada ${secuencia}` }, token)
   ).body.tipo;

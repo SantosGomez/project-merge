@@ -112,41 +112,6 @@ describe('clienteService', () => {
       return true
     })
   })
-
-  it('crearCliente envía nombre recortado y RFC en mayúsculas (null si va vacío)', async () => {
-    const api = crearApiFalsa((metodo, url, cuerpo) => ({
-      data: { cliente: { id: 7, ...cuerpo } },
-    }))
-    const servicio = crearClienteService({ api })
-    const cliente = await servicio.crearCliente({ nombre: '  Abarrotes ', rfc: ' abc010101xy1 ' })
-    assert.deepEqual(api.llamadas[0], {
-      metodo: 'post',
-      url: '/clientes',
-      cuerpo: { nombre: 'Abarrotes', rfc: 'ABC010101XY1' },
-    })
-    assert.equal(cliente.id, 7)
-    await servicio.crearCliente({ nombre: 'Sin RFC', rfc: '  ' })
-    assert.deepEqual(api.llamadas[1].cuerpo, { nombre: 'Sin RFC', rfc: null })
-  })
-
-  it('actualizarCliente envía PATCH /clientes/:id solo con los cambios recibidos', async () => {
-    const api = crearApiFalsa(() => ({ data: { cliente: { id: 3, activo: false } } }))
-    const servicio = crearClienteService({ api })
-    const cliente = await servicio.actualizarCliente(3, { activo: false })
-    assert.deepEqual(api.llamadas[0], {
-      metodo: 'patch',
-      url: '/clientes/3',
-      cuerpo: { activo: false },
-    })
-    assert.equal(cliente.activo, false)
-    await servicio.actualizarCliente(3, { nombre: ' Nuevo ', rfc: ' xyz020202ab3' })
-    assert.deepEqual(api.llamadas[1].cuerpo, { nombre: 'Nuevo', rfc: 'XYZ020202AB3' })
-  })
-
-  it('crearCliente falla si la respuesta no trae el cliente', async () => {
-    const api = crearApiFalsa(() => ({ data: {} }))
-    await assert.rejects(crearClienteService({ api }).crearCliente({ nombre: 'A', rfc: '' }))
-  })
 })
 
 describe('tipoActividadService', () => {
@@ -207,11 +172,20 @@ describe('menú y pestañas de «Mi trabajo»', () => {
     const plantilla = plantillaDe(pagina)
     assert.match(plantilla, /<q-tabs/)
     assert.match(plantilla, /<q-tab\s+name="casos"[^>]*label="Mis casos"/)
-    assert.match(plantilla, /<q-tab\s+v-if="session\.actividadesHabilitadas"\s+name="actividades"[^>]*label="Mis actividades"/)
-    assert.match(plantilla, /<q-tab-panel\s+v-if="session\.actividadesHabilitadas"\s+name="actividades"/)
+    assert.match(
+      plantilla,
+      /<q-tab\s+v-if="session\.actividadesHabilitadas"\s+name="actividades"[^>]*label="Mis actividades"/,
+    )
+    assert.match(
+      plantilla,
+      /<q-tab-panel\s+v-if="session\.actividadesHabilitadas"\s+name="actividades"/,
+    )
     assert.match(plantilla, /<MisActividades\s*\/>/)
     assert.match(pagina, /route\.query\.tab/)
-    assert.match(pagina, /session\.actividadesHabilitadas \? \['casos', 'actividades'\] : \['casos'\]/)
+    assert.match(
+      pagina,
+      /session\.actividadesHabilitadas \? \['casos', 'actividades'\] : \['casos'\]/,
+    )
     assert.match(pagina, /router\.replace\(\{ query: \{ \.\.\.route\.query, tab: valor \} \}\)/)
   })
 
@@ -234,7 +208,6 @@ describe('«Mis actividades»', () => {
     '../src/components/MisActividades.vue',
     '../src/components/MisClientes.vue',
     '../src/components/MisTiposActividad.vue',
-    '../src/components/ClienteFormDialog.vue',
     '../src/components/TipoActividadFormDialog.vue',
   ]
 
@@ -242,17 +215,19 @@ describe('«Mis actividades»', () => {
     for (const archivo of archivos) assert.ok(existsSync(ruta(archivo)), archivo)
   })
 
-  it('tiene las secciones «Mis clientes» y «Mis tipos de actividad» con alta, edición y desactivar/reactivar', () => {
+  it('«Mis clientes» es de solo lectura con enlace a «Mi perfil», y «Mis tipos de actividad» conserva alta, edición y estado', () => {
     const actividades = plantillaDe(leer('../src/components/MisActividades.vue'))
     assert.match(actividades, /<MisClientes\s*\/>/)
     assert.match(actividades, /<MisTiposActividad\s*\/>/)
 
     const clientes = plantillaDe(leer('../src/components/MisClientes.vue'))
     assert.match(clientes, /Mis clientes/)
-    assert.match(clientes, /Agregar cliente/)
-    assert.match(clientes, /Editar/)
-    assert.match(clientes, /Desactivar/)
-    assert.match(clientes, /Reactivar/)
+    assert.match(clientes, /Ir a Mi perfil/)
+    assert.match(clientes, /Para agregar o quitar clientes de tu cartera, usa Mi perfil/)
+    assert.ok(!/Agregar cliente/.test(clientes), 'no debe ofrecer Agregar cliente')
+    assert.ok(!/label="Editar"/.test(clientes), 'no debe ofrecer Editar')
+    assert.ok(!/Desactivar/.test(clientes), 'no debe ofrecer Desactivar')
+    assert.ok(!/<ClienteFormDialog/.test(clientes), 'no debe montar ClienteFormDialog')
     assert.match(clientes, /Reintentar|@retry/, 'estado de error con reintentar')
     assert.match(clientes, /<ScreenLoader/)
     assert.match(clientes, /<EmptyState/)
@@ -269,10 +244,7 @@ describe('«Mis actividades»', () => {
   })
 
   it('los diálogos siguen las convenciones del proyecto', () => {
-    for (const archivo of [
-      '../src/components/ClienteFormDialog.vue',
-      '../src/components/TipoActividadFormDialog.vue',
-    ]) {
+    for (const archivo of ['../src/components/TipoActividadFormDialog.vue']) {
       const fuente = leer(archivo)
       assert.match(fuente, /:persistent="guardando \|\| hayDatosSinGuardar"/, archivo)
       assert.match(fuente, /@shake="pedirDescartar"/, archivo)

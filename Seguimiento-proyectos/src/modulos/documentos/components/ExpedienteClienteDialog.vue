@@ -99,22 +99,26 @@
             </q-item>
           </q-list>
         </template>
+
+        <p v-if="expediente" class="text-caption text-grey-8 q-mt-md q-mb-none">
+          Para cambiar los datos o los contadores de este cliente, pide el cambio a administración.
+        </p>
       </q-card-section>
 
       <q-separator />
 
       <q-card-actions align="right" class="q-pa-md">
         <q-btn
-          v-if="puedeEditar && expediente"
-          unelevated
+          v-if="puedeIrAAjustes && expediente"
+          outline
           no-caps
           color="primary"
-          icon="edit"
-          label="Editar"
+          icon="settings"
+          label="Ir a Ajustes"
+          to="/ajustes?tab=clientes"
           class="control-touch boton-presionable"
-          @click="dialogoEditar = true"
         >
-          <q-tooltip>Corregir los datos de este cliente</q-tooltip>
+          <q-tooltip>Abre Ajustes para editar los datos o contadores de este cliente</q-tooltip>
         </q-btn>
         <q-btn
           v-close-popup
@@ -128,42 +132,32 @@
         </q-btn>
       </q-card-actions>
     </q-card>
-
-    <NuevoClienteDialog
-      v-if="expediente"
-      v-model="dialogoEditar"
-      :cliente="expediente.cliente"
-      @guardado="alGuardar"
-    />
   </q-dialog>
 </template>
 
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
-import NuevoClienteDialog from '@/modulos/documentos/components/NuevoClienteDialog.vue'
 import { obtenerExpedienteCliente } from '@/modulos/documentos/servicios/api.js'
 import { mensajeParaUsuario } from '@/modulos/documentos/servicios/cliente.js'
 import { estiloDeEstadoDocumento } from '@/modulos/documentos/composables/estadoDocumentoVista.js'
 import { formatearFecha, formatearPeriodo } from '@/modulos/documentos/composables/fechas.js'
-import { useSesion } from '@/modulos/documentos/composables/sesion.js'
-import { hayAcceso } from '@/modulos/documentos/permisos.js'
+import { useSessionStore } from '@/stores/session.js'
+import { puedeEditarClientes } from '@/utils/modulos.js'
 
 const props = defineProps({
   // Id del cliente cuyo expediente se consulta.
   clienteId: { type: Number, default: null },
 })
 const dialogoAbierto = defineModel({ type: Boolean, default: false })
-const emit = defineEmits(['actualizado'])
 
 const $q = useQuasar()
-const sesion = useSesion()
-const puedeEditar = computed(() => hayAcceso(sesion.usuario.value?.rol, 'crear_cliente'))
+const session = useSessionStore()
+const puedeIrAAjustes = computed(() => puedeEditarClientes(session.rol))
 
 const expediente = ref(null)
 const cargando = ref(false)
 const error = ref('')
-const dialogoEditar = ref(false)
 
 const SIN_CAPTURAR = 'Sin capturar'
 
@@ -228,12 +222,6 @@ async function cargar() {
   } finally {
     cargando.value = false
   }
-}
-
-async function alGuardar() {
-  $q.notify({ type: 'positive', message: 'Cambios guardados', position: 'top-right' })
-  await cargar()
-  emit('actualizado')
 }
 </script>
 

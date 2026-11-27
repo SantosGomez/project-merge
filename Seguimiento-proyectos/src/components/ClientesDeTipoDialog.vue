@@ -41,8 +41,8 @@
         </div>
 
         <p v-else-if="activos.length === 0" class="clientes-tipo__vacio">
-          Todavía no tienes clientes activos. Agrégalos en «Clientes y tipos», en la sección «Mis
-          clientes», y vuelve aquí para asignarlos a este tipo.
+          Todavía no tienes clientes activos. Vincúlalos desde «Mi perfil» y vuelve aquí para
+          asignarlos a este tipo.
         </p>
 
         <template v-else>

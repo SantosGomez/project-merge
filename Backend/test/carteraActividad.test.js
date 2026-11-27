@@ -9,6 +9,7 @@ const {
 const { iniciarServidor, peticion, iniciarSesion } = require('../soporte-pruebas/http');
 const { query } = require('../src/config/db');
 const { seedDatabase } = require('../src/utils/seed');
+const ClienteModel = require('../src/models/ClienteModel');
 
 /**
  * Pruebas de integración de la cartera por tipo (rebanada 11): `GET/PUT /tipos-actividad/:id/clientes`
@@ -29,9 +30,17 @@ let contadorSecuencia = 0;
 
 async function nuevoCliente(token) {
   contadorSecuencia += 1;
-  const respuesta = await peticion(servidor.puerto, 'POST', '/clientes', { nombre: `Cliente cartera ${contadorSecuencia}` }, token);
-  assert.strictEqual(respuesta.statusCode, 201);
-  return respuesta.body.cliente;
+  const usuarioId = token === tokenOtroContador ? otroContador.id : token === tokenAuxiliar ? auxiliar.id : contador.id;
+  return ClienteModel.crearEnCatalogo(
+    {
+      clave: `ZC${String(contadorSecuencia).padStart(2, '0')}`,
+      nombre: `zz_test Cliente cartera ${contadorSecuencia}`,
+      rfc: null,
+      email: null,
+      telefono: null,
+    },
+    [usuarioId]
+  );
 }
 
 async function nuevoTipo(token) {
@@ -104,7 +113,7 @@ async function testTotalClientesCuentaSoloClientesActivosYSeVeEnTodasLasRespuest
   await asignar(tokenContador, tipo.id, { agregar: [a.id, b.id] });
   assert.strictEqual(await totalDe(tokenContador, tipo.id), 2);
 
-  await peticion(servidor.puerto, 'PATCH', `/clientes/${b.id}`, { activo: false }, tokenContador);
+  await ClienteModel.actualizarEnCatalogo(b.id, { activo: false });
   assert.strictEqual(await totalDe(tokenContador, tipo.id), 1, 'un cliente desactivado no cuenta');
 
   const editado = await peticion(
@@ -138,7 +147,7 @@ async function testNoSeAsignaUnClienteOUnTipoDesactivado() {
   const tipo = await nuevoTipo(tokenContador);
   const activo = await nuevoCliente(tokenContador);
   const inactivo = await nuevoCliente(tokenContador);
-  await peticion(servidor.puerto, 'PATCH', `/clientes/${inactivo.id}`, { activo: false }, tokenContador);
+  await ClienteModel.actualizarEnCatalogo(inactivo.id, { activo: false });
 
   const conInactivo = await asignar(tokenContador, tipo.id, { agregar: [activo.id, inactivo.id] });
   assert.strictEqual(conInactivo.statusCode, 400);

@@ -1,8 +1,8 @@
 // Clave de agrupación: sin acentos, en minúsculas y con un solo espacio entre palabras.
-const claveDeCliente = (texto) =>
+export const claveDeCliente = (texto) =>
   String(texto ?? '')
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim()
@@ -52,4 +52,72 @@ export const carteraDeClientes = (casos, usuarioId) => {
       total,
       importante,
     }))
+}
+
+/**
+ * Combina la cartera real del catálogo (`GET /clientes/mi-cartera`) con las cifras aproximadas
+ * de casos propios por coincidencia de nombre normalizado. Los casos cuyo texto no coincide con
+ * ningún cliente de la cartera no se incluyen.
+ * @param {Array<{ id: number, clave: string|null, nombre: string, activo: boolean }>} clientesCatalogo
+ * @param {Array<Object>} casos
+ * @param {number|string} usuarioId
+ * @returns {Array<{ id: number, clave: string|null, nombre: string, activo: boolean, abiertos: number, finalizados: number, total: number, importante: boolean }>}
+ */
+export const combinarCarteraConCasos = (clientesCatalogo, casos, usuarioId) => {
+  const cifrasPorNombre = new Map()
+  for (const caso of casos ?? []) {
+    if (Number(caso.contador_id) !== Number(usuarioId)) continue
+    const claveNombre = claveDeCliente(caso.cliente)
+    if (!claveNombre) continue
+    const grupo = cifrasPorNombre.get(claveNombre) ?? {
+      abiertos: 0,
+      finalizados: 0,
+      total: 0,
+      importante: false,
+    }
+    grupo.total += 1
+    if (caso.estado === 'finalizado') grupo.finalizados += 1
+    else {
+      grupo.abiertos += 1
+      if (caso.importante) grupo.importante = true
+    }
+    cifrasPorNombre.set(claveNombre, grupo)
+  }
+
+  return (clientesCatalogo ?? [])
+    .map((cliente) => {
+      const cifras = cifrasPorNombre.get(claveDeCliente(cliente.nombre)) ?? {
+        abiertos: 0,
+        finalizados: 0,
+        total: 0,
+        importante: false,
+      }
+      return {
+        id: cliente.id,
+        clave: cliente.clave ?? null,
+        nombre: cliente.nombre,
+        activo: Boolean(cliente.activo),
+        abiertos: cifras.abiertos,
+        finalizados: cifras.finalizados,
+        total: cifras.total,
+        importante: cifras.importante,
+      }
+    })
+    .sort(
+      (a, b) =>
+        Number(b.activo) - Number(a.activo) ||
+        b.abiertos - a.abiertos ||
+        a.nombre.localeCompare(b.nombre, 'es'),
+    )
+}
+
+/**
+ * Filtra clientes por nombre (sin acentos ni mayúsculas).
+ * @param {Array<{ nombre: string }>} clientes
+ * @param {string} texto
+ * @returns {Array<Object>}
+ */
+export const filtrarClientes = (clientes, texto) => {
+  const buscado = claveDeCliente(texto)
+  return clientes.filter((cliente) => claveDeCliente(cliente.nombre).includes(buscado))
 }

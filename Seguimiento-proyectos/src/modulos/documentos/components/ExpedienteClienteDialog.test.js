@@ -51,15 +51,18 @@ describe('ExpedienteClienteDialog — ficha de solo lectura del cliente', () => 
     assert.match(PLANTILLA, /Este cliente aún no tiene recepciones registradas\./)
   })
 
-  test('«Editar» solo con el permiso crear_cliente y abre el formulario con el cliente', () => {
-    assert.match(COMPONENTE, /hayAcceso\(sesion\.usuario\.value\?\.rol, 'crear_cliente'\)/)
-    assert.match(PLANTILLA, /v-if="puedeEditar && expediente"/)
-    assert.match(PLANTILLA, /<NuevoClienteDialog[^>]*:cliente="expediente\.cliente"/)
-  })
-
-  test('al guardar avisa «Cambios guardados», recarga y avisa a la tabla', () => {
-    assert.match(COMPONENTE, /Cambios guardados/)
-    assert.match(COMPONENTE, /emit\('actualizado'\)/)
+  test('el expediente es de solo lectura, avisa dónde pedir cambios y muestra «Ir a Ajustes» solo a admin y sistemas', () => {
+    assert.ok(!/<NuevoClienteDialog/.test(PLANTILLA), 'no debe montar NuevoClienteDialog')
+    assert.ok(!/label="Editar"/.test(PLANTILLA), 'no debe mostrar botón Editar')
+    assert.ok(
+      PLANTILLA.includes(
+        'Para cambiar los datos o los contadores de este cliente, pide el cambio a administración.',
+      ),
+      'debe avisar dónde se cambian los datos',
+    )
+    assert.match(COMPONENTE, /puedeEditarClientes\(/)
+    assert.match(PLANTILLA, /label="Ir a Ajustes"/)
+    assert.match(PLANTILLA, /to="\/ajustes\?tab=clientes"/)
   })
 
   test('los botones son táctiles, llevan tooltip y las fechas no se leen con new Date', () => {

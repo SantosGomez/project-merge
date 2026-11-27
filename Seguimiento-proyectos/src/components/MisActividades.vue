@@ -18,8 +18,8 @@
     >
       <q-tooltip>
         «Lista del mes» muestra lo que te toca hacer este mes. «Calendario» muestra qué vence cada
-        día. «Clientes y tipos» es donde armas tus clientes, tus tipos de actividad y a quién le
-        haces cada uno. «Informes» muestra cuántas horas dedicaste a cada cliente y tipo de
+        día. «Clientes y tipos» es donde ves tus clientes y armas tus tipos de actividad con a quién
+        le haces cada uno. «Informes» muestra cuántas horas dedicaste a cada cliente y tipo de
         actividad en un periodo, y descarga el detalle en CSV.
       </q-tooltip>
     </q-btn-toggle>
@@ -35,9 +35,9 @@
 
     <template v-else>
       <p class="mis-actividades__lead">
-        Arma aquí tu propio catálogo: tus clientes y las actividades que repites cada mes. Con el
-        botón «Clientes» de cada tipo eliges a quién le haces esa actividad, y con eso se arma tu
-        lista del mes. Solo tú ves esta información.
+        Aquí ves tus clientes y armas las actividades que repites cada mes. Tus clientes se vinculan
+        desde «Mi perfil»; con el botón «Clientes» de cada tipo eliges a quién le haces esa
+        actividad, y con eso se arma tu lista del mes. Solo tú ves esta información.
       </p>
 
       <div class="mis-actividades__secciones">

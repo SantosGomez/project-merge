@@ -319,6 +319,13 @@ describe('módulo de documentos: recepción de punta a punta', () => {
     const consulta = await pedir('contador', 'GET', `/doc/clientes/${clienteId}/requeridos?periodo=${PERIODO}`);
     assert.strictEqual(consulta.statusCode, 200, JSON.stringify(consulta.body));
   });
+
+  test('POST y PATCH /doc/clientes responden 404 porque el alta y edición pasaron a Ajustes (56d)', async () => {
+    const post = await pedir('admin', 'POST', '/doc/clientes', { razonSocial: 'zz_test_ doc retirado', clave: 'ZZ9' });
+    assert.strictEqual(post.statusCode, 404);
+    const patch = await pedir('admin', 'PATCH', `/doc/clientes/${clienteId}`, { razonSocial: 'zz_test_ doc edit' });
+    assert.strictEqual(patch.statusCode, 404);
+  });
 });
 
 describe('módulo de documentos: quién entra y con qué rol', () => {

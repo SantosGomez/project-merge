@@ -173,8 +173,6 @@ describe('tooltips de los campos: no tapan el error ni lo que está debajo', () 
     ['TiempoRegistradoDialog', 'tiempo-minutos', 'erroresCampo.minutos'],
     ['TipoActividadFormDialog', 'tipo-dia', 'erroresCampo.dia_del_mes'],
     ['TipoActividadFormDialog', 'tipo-nombre', 'erroresCampo.nombre'],
-    ['ClienteFormDialog', 'cliente-nombre', 'erroresCampo.nombre'],
-    ['ClienteFormDialog', 'cliente-rfc', 'erroresCampo.rfc'],
   ]
   for (const [archivo, campo, error] of casos) {
     it(`${archivo}: el tooltip de ${campo} sale arriba y se quita si hay error`, () => {

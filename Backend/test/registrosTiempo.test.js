@@ -9,6 +9,7 @@ const {
 const { iniciarServidor, peticion, iniciarSesion } = require('../soporte-pruebas/http');
 const { query } = require('../src/config/db');
 const { seedDatabase } = require('../src/utils/seed');
+const ClienteModel = require('../src/models/ClienteModel');
 
 /**
  * Pruebas de integración del cronómetro y los bloques de tiempo (rebanada 14): `/tiempo` y los
@@ -33,11 +34,17 @@ let secuencia = 0;
 
 async function nuevoCliente(token, nombre) {
   secuencia += 1;
-  const respuesta = await peticion(
-    servidor.puerto, 'POST', '/clientes', { nombre: nombre ?? `Cliente tiempo ${secuencia}` }, token
+  const usuarioId = token === tokenOtroContador ? otroContador.id : token === tokenAuxiliar ? auxiliar.id : contador.id;
+  return ClienteModel.crearEnCatalogo(
+    {
+      clave: `ZR${String(secuencia).padStart(2, '0')}`,
+      nombre: nombre ?? `zz_test Cliente tiempo ${secuencia}`,
+      rfc: null,
+      email: null,
+      telefono: null,
+    },
+    [usuarioId]
   );
-  assert.strictEqual(respuesta.statusCode, 201);
-  return respuesta.body.cliente;
 }
 
 async function nuevoTipo(token, extra = {}) {
@@ -241,7 +248,7 @@ async function testHistorialSigueAunqueElClienteSalgaDeLaCartera() {
     'solo en el mes donde se registró el tiempo'
   );
 
-  await peticion(servidor.puerto, 'PATCH', `/clientes/${renglon.cliente.id}`, { activo: false }, tokenContador);
+  await ClienteModel.actualizarEnCatalogo(renglon.cliente.id, { activo: false });
   await peticion(servidor.puerto, 'PATCH', `/tipos-actividad/${renglon.tipo.id}`, { activo: false }, tokenContador);
   const desactivado = renglonDe((await listarMes(tokenContador)).body, renglon);
   assert.ok(desactivado);

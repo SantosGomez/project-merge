@@ -2,7 +2,7 @@
 
 - **Riesgo:** alto (retira rutas y pantallas que hoy funcionan, cambia permisos de escritura sobre el catálogo compartido y cierra una restricción de seguridad)
 - **Implementa:** un agente de código (Sonnet o equivalente) con TDD; **revisa** otra instancia con un modelo grande (Opus o equivalente) que **no modifica nada**.
-- **Estado:** refinada y redactada para continuarla en otra herramienta. **El usuario todavía no la ha aprobado: no implementar nada hasta que la apruebe** (`AGENTS.md`: solo se aplican cambios aprobados). Al abrirla, leerle al usuario el resumen de «Lo que cambia» y los puntos de «Por confirmar» y esperar su visto bueno.
+- **Estado:** implementada y verificada (puertas en verde; verificación en navegador parcial por roles). Aprobada por el usuario en sesión (“continuar 56d” / “si por favor”).
 
 ## Léelo primero
 
@@ -98,13 +98,13 @@ No se tocan: `AjustesClientes.vue` y sus diálogos (56c), el backend de `/ajuste
 
 ## Reporte del implementer
 
-1. Rebanada completada:
-2. Archivos modificados:
-3. Prueba en rojo y por qué falló:
-4. Puertas (verde / rojo / no aplica):
-5. Decisiones no cubiertas:
-6. Para la memoria:
+1. Rebanada completada: 56d aplicada. «Mi perfil» usa cartera real (`GET /clientes/mi-cartera`) con vincular/quitar; se retiró alta/edición de clientes en Documentos y Mis actividades; se retiraron `POST/PATCH /doc/clientes` y `POST/PATCH /clientes`; se quitó permiso `crear_cliente`; se eliminaron `NuevoClienteDialog` y `ClienteFormDialog`.
+2. Archivos modificados: Backend: `soporte-pruebas/bd.js`, `soporte-pruebas/verificarPruebas.js`, `controllers/ClienteController.js`, `models/ClienteModel.js`, `modulos/documentos/logica/errores.mjs`, `modulos/documentos/rutas/clientes.mjs`, `routes/clienteRoutes.js`, `routes/documentoRoutes.js`, tests de clientes/cartera/actividades/autorización/inyección/jornadas/módulo documentos y `modulos/documentos/rutas/clientes.test.mjs`. Frontend: `pages/ContadorAuxiliaresPage.vue`, `components/VincularClientesDialog.vue` (nuevo), `services/carteraService.js` (nuevo), `utils/carteraClientes.js`, `components/MisClientes.vue`, `components/ListaDelMes.vue`, `components/MisActividades.vue`, `components/ClientesDeTipoDialog.vue`, `modulos/documentos/pages/ClientesPage.vue`, `modulos/documentos/components/ExpedienteClienteDialog.vue`, `modulos/documentos/servicios/api.js`, `utils/modulos.js`, `services/api.js`, `services/clienteService.js`, tests relacionados y nuevos `test/carteraPerfil.test.js`, `test/carteraClientes.test.js`; borrados `ClienteFormDialog.vue`, `NuevoClienteDialog.vue` y su test. `AGENTS.md`/`MEMORY.md`/`quasar.config.js` tienen cambios previos de puertos ya presentes en el árbol.
+3. Prueba en rojo y por qué falló: al iniciar la sesión faltaban pruebas verdes para cartera real/vincular/quitar en perfil; además `clientes.test.js` falló por `CLAVE_REPETIDA` (claves >4 chars para `clientes.clave char(4)`) y varias suites por FK en teardown por limpieza agresiva de clientes huérfanos; se corrigieron pruebas y limpieza.
+4. Puertas (verde / rojo / no aplica): Frontend `npm run build` verde; ESLint archivos tocados verde; Prettier tocados verificado en LF; `node --test` 2313/2314 (1 falla preexistente ajena: `selectorModulos.test.js`, `var(--dg-texto-oscuro)` en `ModulosPage.vue`). Backend por archivo objetivo verde; `src/modulos/documentos/**/*.test.mjs` 297/297; `node soporte-pruebas/verificarPruebas.js` OK (94 archivos, 1007 pruebas, 0 fallidas). Navegador: verificación parcial (contador/admin/recepcionista, rutas 404, ficha solo lectura, vincular, responsive 375/320 sin overflow). No se completó matriz completa por todos los roles solicitados ni todos los casos interactivos.
+5. Decisiones no cubiertas: verificación completa en navegador por auxiliar/sistemas/practicante y casos detallados (búsqueda acentos, confirmar quitar activo/inactivo, recarga silenciosa tras quitar/vincular, estados error/sin resultados, Mis actividades 52f todos los textos/enlaces, 375/320 en todas las vistas afectadas). BD de prueba quedó con `clientes=156, cliente_contador=6, 0 zz_test_%` tras limpieza manual.
+6. Para la memoria: 56d cierra la restricción de publicación por edición de clientes desde contador vinculado; alta/edición solo Ajustes; contador/auxiliar vinculan desde Mi perfil.
 
 ## Veredicto del reviewer (vuelta 1)
 
-VEREDICTO:
+VEREDICTO: APROBADA CON OBSERVACIONES (verificación de navegador no exhaustiva por todos los roles/casos; puertas automatizadas en verde; rutas sensibles retiradas y 404 confirmado).

@@ -1,23 +1,30 @@
 <template>
   <q-page class="auxiliares-page">
     <div class="perfil-page__rejilla">
-      <q-card flat bordered class="perfil-page__tarjeta perfil-page__cuenta" aria-labelledby="perfil-titulo-cuenta">
+      <q-card
+        flat
+        bordered
+        class="perfil-page__tarjeta perfil-page__cuenta"
+        aria-labelledby="perfil-titulo-cuenta"
+      >
         <q-card-section>
           <h2 id="perfil-titulo-cuenta" class="perfil-page__titulo-seccion">Mi cuenta</h2>
 
           <div class="perfil-cuenta__identidad">
-            <q-avatar class="perfil-cuenta__avatar" size="44px" font-size="0.95rem" aria-hidden="true">{{ inicialesCuenta }}</q-avatar>
+            <q-avatar
+              class="perfil-cuenta__avatar"
+              size="44px"
+              font-size="0.95rem"
+              aria-hidden="true"
+              >{{ inicialesCuenta }}</q-avatar
+            >
             <div class="perfil-cuenta__textos">
               <p class="perfil-cuenta__nombre">{{ perfil?.nombre ?? session.nombreVisible }}</p>
               <p class="perfil-cuenta__rol">{{ formatearRol(perfil?.rol ?? session.rol) }}</p>
             </div>
           </div>
 
-          <ErrorState
-            v-if="errorPerfil"
-            :detail="mensajeErrorPerfil"
-            @retry="cargarPerfil"
-          />
+          <ErrorState v-if="errorPerfil" :detail="mensajeErrorPerfil" @retry="cargarPerfil" />
 
           <q-list v-else class="perfil-cuenta__datos" aria-label="Datos de tu cuenta">
             <q-item class="perfil-dato">
@@ -45,9 +52,13 @@
                 <q-icon name="login" class="text-dg-texto-tenue" aria-hidden="true" />
               </q-item-section>
               <q-item-section>
-                <q-item-label caption class="perfil-dato__etiqueta">Último inicio de sesión</q-item-label>
+                <q-item-label caption class="perfil-dato__etiqueta"
+                  >Último inicio de sesión</q-item-label
+                >
                 <q-skeleton v-if="cargandoPerfil" type="text" width="60%" />
-                <q-item-label v-else class="perfil-dato__valor">{{ ultimoInicio || 'Sin registro' }}</q-item-label>
+                <q-item-label v-else class="perfil-dato__valor">{{
+                  ultimoInicio || 'Sin registro'
+                }}</q-item-label>
               </q-item-section>
             </q-item>
           </q-list>
@@ -60,7 +71,10 @@
               class="control-touch"
               @update:model-value="cambiarAvisos"
             >
-              <q-tooltip>Recibe una notificación de Windows cuando llegue un aviso y no estés viendo la app.</q-tooltip>
+              <q-tooltip
+                >Recibe una notificación de Windows cuando llegue un aviso y no estés viendo la
+                app.</q-tooltip
+              >
             </q-toggle>
             <p class="perfil-avisos__ayuda">{{ textoAyudaAvisos }}</p>
           </div>
@@ -81,235 +95,357 @@
       </q-card>
 
       <div class="perfil-page__derecha">
-      <section v-if="session.esContador" aria-labelledby="perfil-titulo-auxiliares">
-        <q-card flat bordered class="perfil-page__tarjeta">
-          <q-card-section>
-            <div class="auxiliares-page__head">
-              <h2 id="perfil-titulo-auxiliares" class="perfil-page__titulo-seccion auxiliares-page__title">Mis auxiliares</h2>
-              <p class="auxiliares-page__lead">
-                Aquí están los auxiliares que te apoyan con tus casos. Pueden cambiar el estado
-                de tus casos y tú recibirás un aviso cada vez que lo hagan. Tú puedes agregar o quitar
-                auxiliares, y el despacho también puede hacerlo; si lo hace, te llegará un aviso.
-              </p>
-              <q-btn
-                unelevated
-                no-caps
-                color="primary"
-                icon="person_add"
-                label="Agregar auxiliar"
-                class="control-touch boton-presionable auxiliares-page__agregar"
-                @click="dialogoAgregarAbierto = true"
-              >
-                <q-tooltip>Elige de la lista a quienes te ayudarán con tus casos.</q-tooltip>
-              </q-btn>
-            </div>
+        <section v-if="session.esContador" aria-labelledby="perfil-titulo-auxiliares">
+          <q-card flat bordered class="perfil-page__tarjeta">
+            <q-card-section>
+              <div class="auxiliares-page__head">
+                <h2
+                  id="perfil-titulo-auxiliares"
+                  class="perfil-page__titulo-seccion auxiliares-page__title"
+                >
+                  Mis auxiliares
+                </h2>
+                <p class="auxiliares-page__lead">
+                  Aquí están los auxiliares que te apoyan con tus casos. Pueden cambiar el estado de
+                  tus casos y tú recibirás un aviso cada vez que lo hagan. Tú puedes agregar o
+                  quitar auxiliares, y el despacho también puede hacerlo; si lo hace, te llegará un
+                  aviso.
+                </p>
+                <q-btn
+                  unelevated
+                  no-caps
+                  color="primary"
+                  icon="person_add"
+                  label="Agregar auxiliar"
+                  class="control-touch boton-presionable auxiliares-page__agregar"
+                  @click="dialogoAgregarAbierto = true"
+                >
+                  <q-tooltip>Elige de la lista a quienes te ayudarán con tus casos.</q-tooltip>
+                </q-btn>
+              </div>
 
-            <ScreenLoader v-if="screenStateName === SCREEN_STATES.loading" text="Cargando tus auxiliares…" />
+              <ScreenLoader
+                v-if="screenStateName === SCREEN_STATES.loading"
+                text="Cargando tus auxiliares…"
+              />
 
-            <ErrorState
-              v-else-if="screenStateName === SCREEN_STATES.error"
-              :detail="mensajeError"
-              @retry="retry"
-            />
+              <ErrorState
+                v-else-if="screenStateName === SCREEN_STATES.error"
+                :detail="mensajeError"
+                @retry="retry"
+              />
 
-            <div v-else class="auxiliares-page__lista">
-              <q-item-label header class="auxiliares-page__lista-titulo">
-                Tus auxiliares actuales
-              </q-item-label>
+              <div v-else class="auxiliares-page__lista">
+                <q-item-label header class="auxiliares-page__lista-titulo">
+                  Tus auxiliares actuales
+                </q-item-label>
+
+                <q-list
+                  v-if="auxiliares.auxiliares.length > 0"
+                  bordered
+                  separator
+                  class="auxiliares-page__q-list"
+                  aria-label="Tus auxiliares"
+                >
+                  <q-item
+                    v-for="auxiliar in auxiliares.auxiliares"
+                    :key="auxiliar.id"
+                    class="auxiliar-item"
+                  >
+                    <q-item-section avatar>
+                      <q-avatar
+                        class="auxiliar-item__avatar"
+                        size="36px"
+                        font-size="0.8rem"
+                        aria-hidden="true"
+                        >{{ inicialesDe(auxiliar.nombre) }}</q-avatar
+                      >
+                    </q-item-section>
+                    <q-item-section>
+                      <q-item-label class="auxiliar-item__nombre">{{
+                        auxiliar.nombre
+                      }}</q-item-label>
+                    </q-item-section>
+                    <q-item-section side>
+                      <q-btn
+                        flat
+                        no-caps
+                        dense
+                        color="dg-error"
+                        icon="person_remove"
+                        label="Quitar"
+                        class="control-touch boton-presionable"
+                        :aria-label="`Quitar a ${auxiliar.nombre} como auxiliar`"
+                        :disable="guardando"
+                        @click="confirmarQuitar(auxiliar)"
+                      >
+                        <q-tooltip>Deja de contar con esta persona como tu auxiliar.</q-tooltip>
+                      </q-btn>
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+
+                <EmptyState
+                  v-else
+                  title="Todavía no tienes auxiliares"
+                  message="Agrega a quienes te ayudarán: verán tus casos y podrán cambiar su estado."
+                  action-label="Agregar auxiliar"
+                  @action="dialogoAgregarAbierto = true"
+                />
+              </div>
+            </q-card-section>
+          </q-card>
+        </section>
+
+        <section v-if="session.esAuxiliar" aria-labelledby="perfil-titulo-contador">
+          <q-card flat bordered class="perfil-page__tarjeta">
+            <q-card-section>
+              <h2 id="perfil-titulo-contador" class="perfil-page__titulo-seccion">
+                Contador que apoyas
+              </h2>
+
+              <q-list v-if="cargandoContadores" aria-label="Cargando el contador que apoyas">
+                <q-item>
+                  <q-item-section avatar>
+                    <q-skeleton type="QAvatar" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-skeleton type="text" width="60%" />
+                    <q-skeleton type="text" width="90%" />
+                  </q-item-section>
+                </q-item>
+              </q-list>
+
+              <ErrorState
+                v-else-if="errorContadores"
+                :detail="errorContadores.mensaje ?? 'el contador que apoyas.'"
+                @retry="cargarContadoresQueApoyo"
+              />
 
               <q-list
-                v-if="auxiliares.auxiliares.length > 0"
+                v-else-if="contadoresQueApoyo.length > 0"
                 bordered
                 separator
                 class="auxiliares-page__q-list"
-                aria-label="Tus auxiliares"
+                aria-label="Contador que apoyas"
               >
-                <q-item v-for="auxiliar in auxiliares.auxiliares" :key="auxiliar.id" class="auxiliar-item">
+                <q-item
+                  v-for="contador in contadoresQueApoyo"
+                  :key="contador.id"
+                  class="auxiliar-item"
+                >
                   <q-item-section avatar>
-                    <q-avatar class="auxiliar-item__avatar" size="36px" font-size="0.8rem" aria-hidden="true">{{ inicialesDe(auxiliar.nombre) }}</q-avatar>
+                    <q-avatar
+                      class="auxiliar-item__avatar"
+                      size="36px"
+                      font-size="0.8rem"
+                      aria-hidden="true"
+                      >{{ inicialesDe(contador.nombre) }}</q-avatar
+                    >
                   </q-item-section>
                   <q-item-section>
-                    <q-item-label class="auxiliar-item__nombre">{{ auxiliar.nombre }}</q-item-label>
-                  </q-item-section>
-                  <q-item-section side>
-                    <q-btn
-                      flat
-                      no-caps
-                      dense
-                      color="dg-error"
-                      icon="person_remove"
-                      label="Quitar"
-                      class="control-touch boton-presionable"
-                      :aria-label="`Quitar a ${auxiliar.nombre} como auxiliar`"
-                      :disable="guardando"
-                      @click="confirmarQuitar(auxiliar)"
-                    >
-                      <q-tooltip>Deja de contar con esta persona como tu auxiliar.</q-tooltip>
-                    </q-btn>
+                    <q-item-label class="auxiliar-item__nombre">{{ contador.nombre }}</q-item-label>
+                    <q-item-label caption class="perfil-dato__etiqueta">
+                      Apoyas a {{ contador.nombre }} con sus casos: ves sus casos y puedes cambiar
+                      su estado.
+                    </q-item-label>
                   </q-item-section>
                 </q-item>
               </q-list>
 
               <EmptyState
                 v-else
-                title="Todavía no tienes auxiliares"
-                message="Agrega a quienes te ayudarán: verán tus casos y podrán cambiar su estado."
-                action-label="Agregar auxiliar"
-                @action="dialogoAgregarAbierto = true"
+                title="Todavía no apoyas a ningún contador"
+                message="El despacho o un contador puede agregarte a su equipo; te llegará un aviso."
               />
-            </div>
-          </q-card-section>
-        </q-card>
-      </section>
+            </q-card-section>
+          </q-card>
+        </section>
 
-      <section v-if="session.esAuxiliar" aria-labelledby="perfil-titulo-contador">
-        <q-card flat bordered class="perfil-page__tarjeta">
-          <q-card-section>
-            <h2 id="perfil-titulo-contador" class="perfil-page__titulo-seccion">Contador que apoyas</h2>
-
-            <q-list v-if="cargandoContadores" aria-label="Cargando el contador que apoyas">
-              <q-item>
-                <q-item-section avatar>
-                  <q-skeleton type="QAvatar" />
-                </q-item-section>
-                <q-item-section>
-                  <q-skeleton type="text" width="60%" />
-                  <q-skeleton type="text" width="90%" />
-                </q-item-section>
-              </q-item>
-            </q-list>
-
-            <ErrorState
-              v-else-if="errorContadores"
-              :detail="errorContadores.mensaje ?? 'el contador que apoyas.'"
-              @retry="cargarContadoresQueApoyo"
-            />
-
-            <q-list
-              v-else-if="contadoresQueApoyo.length > 0"
-              bordered
-              separator
-              class="auxiliares-page__q-list"
-              aria-label="Contador que apoyas"
-            >
-              <q-item v-for="contador in contadoresQueApoyo" :key="contador.id" class="auxiliar-item">
-                <q-item-section avatar>
-                  <q-avatar class="auxiliar-item__avatar" size="36px" font-size="0.8rem" aria-hidden="true">{{ inicialesDe(contador.nombre) }}</q-avatar>
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label class="auxiliar-item__nombre">{{ contador.nombre }}</q-item-label>
-                  <q-item-label caption class="perfil-dato__etiqueta">
-                    Apoyas a {{ contador.nombre }} con sus casos: ves sus casos y puedes cambiar su estado.
-                  </q-item-label>
-                </q-item-section>
-              </q-item>
-            </q-list>
-
-            <EmptyState
-              v-else
-              title="Todavía no apoyas a ningún contador"
-              message="El despacho o un contador puede agregarte a su equipo; te llegará un aviso."
-            />
-          </q-card-section>
-        </q-card>
-      </section>
-
-      <section v-if="session.trabajaCasos" aria-labelledby="perfil-titulo-cartera">
-        <q-card flat bordered class="perfil-page__tarjeta">
-          <q-card-section>
-            <div class="cartera__cabecera">
-              <h2 id="perfil-titulo-cartera" class="perfil-page__titulo-seccion cartera__titulo">Mi cartera de clientes</h2>
-              <span v-if="!cases.cargando && !cases.error" class="cartera__total">{{ textoTotalClientes }}</span>
-            </div>
-            <p class="auxiliares-page__lead cartera__ayuda">
-              Tu cartera se arma con los clientes de tus casos; no es un catálogo aparte.
-              Aquí ves cuántos casos abiertos tienes con cada cliente.
-            </p>
-
-            <ScreenLoader v-if="cases.cargando" text="Cargando tu cartera de clientes…" />
-
-            <ErrorState
-              v-else-if="cases.error"
-              :detail="cases.error?.mensaje ?? 'tus casos.'"
-              @retry="cases.cargarCasos()"
-            />
-
-            <EmptyState
-              v-else-if="cartera.length === 0"
-              title="Todavía no tienes clientes"
-              message="Aparecerán aquí cuando registres casos."
-            >
-              <template #action>
-                <q-btn
-                  unelevated
-                  no-caps
-                  color="primary"
-                  label="Ir a mis casos"
-                  class="control-touch boton-presionable"
-                  :to="{ name: 'contador-casos' }"
-                >
-                  <q-tooltip>Abre «Mis casos» para registrar tu primer caso.</q-tooltip>
-                </q-btn>
-              </template>
-            </EmptyState>
-
-            <div v-else class="auxiliares-page__lista">
-              <q-input
-                v-if="cartera.length > CLIENTES_SIN_BUSCADOR"
-                v-model="busquedaCliente"
-                dense
-                outlined
-                clearable
-                label="Buscar cliente"
-                for="cartera-buscar"
-                class="cartera__buscador"
-              >
-                <template #prepend>
-                  <q-icon name="search" aria-hidden="true" />
-                </template>
-                <q-tooltip>Escribe parte del nombre; no importan mayúsculas ni acentos.</q-tooltip>
-              </q-input>
-
-              <p v-if="clientesVisibles.length === 0" class="cartera__sin-resultados" role="status">
-                Ningún cliente coincide con «{{ busquedaCliente }}». Revisa el nombre o borra la búsqueda.
+        <section v-if="session.trabajaCasos" aria-labelledby="perfil-titulo-cartera">
+          <q-card flat bordered class="perfil-page__tarjeta">
+            <q-card-section>
+              <div class="cartera__cabecera">
+                <h2 id="perfil-titulo-cartera" class="perfil-page__titulo-seccion cartera__titulo">
+                  Mi cartera de clientes
+                </h2>
+                <span v-if="!carteraCargando && !carteraError" class="cartera__total">{{
+                  textoTotalClientes
+                }}</span>
+              </div>
+              <p class="auxiliares-page__lead cartera__ayuda">
+                Las cifras de casos son aproximadas: se calculan por coincidencia de nombre entre el
+                catálogo y tus casos. Hasta que los casos lleven <code>cliente_id</code> (rebanada
+                57), los casos cuyo texto no coincida no aparecen.
               </p>
-
-              <q-list
-                v-else
-                bordered
-                separator
-                class="auxiliares-page__q-list"
-                :class="{ 'cartera__lista--scroll': cartera.length > CLIENTES_SIN_BUSCADOR }"
-                aria-label="Tus clientes"
+              <q-btn
+                v-if="!carteraCargando && !carteraError"
+                outline
+                no-caps
+                color="primary"
+                icon="person_add"
+                label="Vincular clientes"
+                class="control-touch boton-presionable cartera__vincular"
+                @click="dialogoVincularAbierto = true"
+                aria-label="Vincular clientes del catálogo a tu cartera"
               >
-                <q-item v-for="cliente in clientesVisibles" :key="cliente.clave" class="cartera-item">
-                  <q-item-section>
-                    <q-item-label class="cartera-item__nombre">{{ cliente.nombre }}</q-item-label>
-                    <q-item-label v-if="cliente.importante" class="cartera-item__marca">
-                      <q-chip dense square icon="star" class="cartera-item__importante">
-                        <!-- QChip no clicable ignora tabindex: el span enfocable deja ver el tooltip con teclado -->
-                        <span tabindex="0" class="chip-con-ayuda">
-                          Importante
-                          <q-tooltip>Tiene al menos un caso abierto marcado como importante.</q-tooltip>
-                        </span>
-                      </q-chip>
-                    </q-item-label>
-                  </q-item-section>
-                  <q-item-section side class="cartera-item__cifras">
-                    <span class="cartera-item__abiertos">{{ textoAbiertos(cliente.abiertos) }}</span>
-                    <span class="cartera-item__finalizados">{{ textoFinalizados(cliente.finalizados) }}</span>
-                  </q-item-section>
-                </q-item>
-              </q-list>
-            </div>
-          </q-card-section>
-        </q-card>
-      </section>
+                <q-tooltip>Busca clientes activos del catálogo y agrégalos a tu cartera.</q-tooltip>
+              </q-btn>
+
+              <ScreenLoader v-if="carteraCargando" text="Cargando tu cartera de clientes…" />
+
+              <ErrorState
+                v-else-if="carteraError"
+                :detail="carteraError.mensaje ?? 'tu cartera de clientes.'"
+                @retry="retryCartera"
+              />
+
+              <EmptyState
+                v-else-if="cartera.length === 0"
+                title="Todavía no tienes clientes en tu cartera"
+                message="Vincula los que atiendes con «Vincular clientes»."
+              >
+                <template #action>
+                  <q-btn
+                    unelevated
+                    no-caps
+                    color="primary"
+                    label="Vincular clientes"
+                    class="control-touch boton-presionable"
+                    @click="dialogoVincularAbierto = true"
+                  >
+                    <q-tooltip
+                      >Busca clientes activos del catálogo y agrégalos a tu cartera.</q-tooltip
+                    >
+                  </q-btn>
+                </template>
+              </EmptyState>
+
+              <div v-else class="auxiliares-page__lista">
+                <q-input
+                  v-if="cartera.length > CLIENTES_SIN_BUSCADOR"
+                  v-model="busquedaCliente"
+                  dense
+                  outlined
+                  clearable
+                  label="Buscar cliente"
+                  for="cartera-buscar"
+                  class="cartera__buscador"
+                >
+                  <template #prepend>
+                    <q-icon name="search" aria-hidden="true" />
+                  </template>
+                  <q-tooltip
+                    >Escribe parte del nombre; no importan mayúsculas ni acentos.</q-tooltip
+                  >
+                </q-input>
+
+                <p
+                  v-if="clientesVisibles.length === 0"
+                  class="cartera__sin-resultados"
+                  role="status"
+                >
+                  Ningún cliente coincide con «{{ busquedaCliente }}». Revisa el nombre o borra la
+                  búsqueda.
+                </p>
+
+                <q-list
+                  v-else
+                  bordered
+                  separator
+                  class="auxiliares-page__q-list"
+                  :class="{ 'cartera__lista--scroll': cartera.length > CLIENTES_SIN_BUSCADOR }"
+                  aria-label="Tus clientes"
+                >
+                  <q-item
+                    v-for="cliente in clientesVisibles"
+                    :key="cliente.id"
+                    class="cartera-item"
+                  >
+                    <q-item-section>
+                      <q-item-label class="cartera-item__nombre">{{ cliente.nombre }}</q-item-label>
+                      <q-item-label v-if="cliente.clave === null" class="cartera-item__sin-clave">
+                        <q-chip
+                          dense
+                          outline
+                          color="dg-texto-tenue"
+                          label="Sin clave"
+                          class="cartera-item__chip-sin-clave"
+                        >
+                          <q-tooltip>Este cliente no tiene clave de carpeta asignada.</q-tooltip>
+                        </q-chip>
+                      </q-item-label>
+                      <q-item-label v-if="!cliente.activo" class="cartera-item__inactivo">
+                        <q-chip
+                          dense
+                          outline
+                          color="dg-error"
+                          label="Inactivo"
+                          class="cartera-item__chip-inactivo"
+                        >
+                          <q-tooltip
+                            >Cliente inactivo: no se ofrece en Recepción ni en nuevos
+                            documentos.</q-tooltip
+                          >
+                        </q-chip>
+                      </q-item-label>
+                      <q-item-label v-if="cliente.importante" class="cartera-item__marca">
+                        <q-chip dense square icon="star" class="cartera-item__importante">
+                          <!-- QChip no clicable ignora tabindex: el span enfocable deja ver el tooltip con teclado -->
+                          <span tabindex="0" class="chip-con-ayuda">
+                            Importante
+                            <q-tooltip
+                              >Tiene al menos un caso abierto marcado como importante.</q-tooltip
+                            >
+                          </span>
+                        </q-chip>
+                      </q-item-label>
+                    </q-item-section>
+                    <q-item-section side class="cartera-item__acciones">
+                      <div class="cartera-item__cifras">
+                        <span class="cartera-item__abiertos">{{
+                          textoAbiertos(cliente.abiertos)
+                        }}</span>
+                        <span class="cartera-item__finalizados">{{
+                          textoFinalizados(cliente.finalizados)
+                        }}</span>
+                      </div>
+                      <q-btn
+                        flat
+                        dense
+                        no-caps
+                        color="dg-error"
+                        icon="person_remove"
+                        label="Quitar"
+                        class="control-touch boton-presionable cartera-item__quitar"
+                        :aria-label="`Quitar a ${cliente.nombre} de tu cartera`"
+                        @click="confirmarQuitarDeCartera(cliente)"
+                      >
+                        <q-tooltip
+                          >Dejas de verlo en tu cartera, Mis actividades y Documentos. El cliente no
+                          se borra.</q-tooltip
+                        >
+                      </q-btn>
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </div>
+            </q-card-section>
+          </q-card>
+        </section>
       </div>
     </div>
 
-    <AgregarAuxiliaresDialog v-if="session.esContador" v-model="dialogoAgregarAbierto" @asignados="alAsignar" />
-    <CambiarContrasenaDialog v-if="CAMBIO_CONTRASENA_HABILITADO" v-model="dialogoContrasenaAbierto" />
+    <AgregarAuxiliaresDialog
+      v-if="session.esContador"
+      v-model="dialogoAgregarAbierto"
+      @asignados="alAsignar"
+    />
+    <CambiarContrasenaDialog
+      v-if="CAMBIO_CONTRASENA_HABILITADO"
+      v-model="dialogoContrasenaAbierto"
+    />
+    <VincularClientesDialog v-model="dialogoVincularAbierto" @vinculados="alVincular" />
   </q-page>
 </template>
 
@@ -322,14 +458,15 @@ import CambiarContrasenaDialog from '../components/CambiarContrasenaDialog.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorState from '../components/ErrorState.vue'
 import ScreenLoader from '../components/ScreenLoader.vue'
+import VincularClientesDialog from '../components/VincularClientesDialog.vue'
 import { SCREEN_STATES } from '../utils/screenState.js'
-import { carteraDeClientes } from '../utils/carteraClientes.js'
+import { combinarCarteraConCasos, filtrarClientes } from '../utils/carteraClientes.js'
 import { fechaParaFormulario } from '../utils/fechasCaso.js'
-import { filtrarContadores } from '../utils/filtrosCasos.js'
 import { formatearIniciales, formatearRol } from '../utils/formateadores.js'
 import { crearNotificadorNavegador, mensajeDeActivacion } from '../utils/notificacionesNavegador.js'
 import { obtenerPerfil } from '../services/authService.js'
 import { eventos } from '../services/eventosService.js'
+import { listarMiCartera, quitarVinculo } from '../services/carteraService.js'
 import { useAuxiliaresStore } from '../stores/auxiliares.js'
 import { useCasesStore } from '../stores/cases.js'
 import { useSessionStore } from '../stores/session.js'
@@ -341,6 +478,7 @@ const $q = useQuasar()
 
 const dialogoAgregarAbierto = ref(false)
 const dialogoContrasenaAbierto = ref(false)
+const dialogoVincularAbierto = ref(false)
 
 // «Cambiar contraseña» está desactivado de momento (decisión del usuario, 2026-11-11).
 // Para volver a mostrar el botón y el diálogo basta con poner true.
@@ -382,7 +520,9 @@ const cargandoPerfil = ref(true)
 const errorPerfil = ref(null)
 
 const mensajeErrorPerfil = computed(() => errorPerfil.value?.mensaje ?? 'los datos de tu cuenta.')
-const inicialesCuenta = computed(() => formatearIniciales(perfil.value?.nombre ?? session.nombreVisible))
+const inicialesCuenta = computed(() =>
+  formatearIniciales(perfil.value?.nombre ?? session.nombreVisible),
+)
 const cuentaCreada = computed(() => fechaParaFormulario(perfil.value?.creado_en))
 // DD-MM-AAAA HH:mm; la API entrega AAAA-MM-DD HH:mm:ss en hora local.
 const ultimoInicio = computed(() => {
@@ -419,18 +559,46 @@ const cargarContadoresQueApoyo = async () => {
   cargandoContadores.value = false
 }
 
-// «Mi cartera de clientes»: sale de los casos propios del store; con más clientes que este
-// número la lista se desplaza y aparece el buscador.
+// «Mi cartera de clientes»: cartera real del catálogo + cifras aproximadas de casos por coincidencia de nombre.
 const CLIENTES_SIN_BUSCADOR = 8
 const busquedaCliente = ref('')
 
-const cartera = computed(() => carteraDeClientes(cases.casos, Number(session.id)))
-const clientesVisibles = computed(() => filtrarContadores(cartera.value, busquedaCliente.value ?? ''))
+const carteraCatalogo = ref([])
+const carteraCargando = ref(true)
+const carteraError = ref(null)
+
+const cartera = computed(() =>
+  combinarCarteraConCasos(carteraCatalogo.value, cases.casos, Number(session.id)),
+)
+const clientesVisibles = computed(() => filtrarClientes(cartera.value, busquedaCliente.value ?? ''))
 const textoTotalClientes = computed(() =>
   cartera.value.length === 1 ? '1 cliente' : `${cartera.value.length} clientes`,
 )
-const textoAbiertos = (n) => (n === 0 ? 'Sin casos abiertos' : n === 1 ? '1 abierto' : `${n} abiertos`)
+const textoAbiertos = (n) =>
+  n === 0 ? 'Sin casos abiertos' : n === 1 ? '1 abierto' : `${n} abiertos`
 const textoFinalizados = (n) => (n === 1 ? '1 finalizado' : `${n} finalizados`)
+
+async function cargarCartera() {
+  if (!session.trabajaCasos) return
+  carteraCargando.value = true
+  carteraError.value = null
+  try {
+    carteraCatalogo.value = await listarMiCartera()
+  } catch (error) {
+    carteraError.value = error
+  } finally {
+    carteraCargando.value = false
+  }
+}
+
+async function recargarCarteraEnSilencio() {
+  if (!session.trabajaCasos) return
+  try {
+    carteraCatalogo.value = await listarMiCartera()
+  } catch {
+    // Silencioso: no se presenta como fallo del guardado
+  }
+}
 
 const screenStateName = computed(() => {
   if (auxiliares.cargando) return SCREEN_STATES.loading
@@ -462,14 +630,21 @@ const alAsignar = ({ asignados, fallidos }) => {
   if (fallidos.length > 0) {
     $q.notify({
       type: 'negative',
-      message: fallidos.length === 1 ? 'No se pudo asignar a un auxiliar.' : `No se pudo asignar a ${fallidos.length} auxiliares.`,
+      message:
+        fallidos.length === 1
+          ? 'No se pudo asignar a un auxiliar.'
+          : `No se pudo asignar a ${fallidos.length} auxiliares.`,
       caption: fallidos[0].error?.mensaje ?? 'Revisa tu conexión y vuelve a intentarlo.',
       timeout: 8000,
     })
   }
 }
 
-const DIALOGO = { transitionShow: 'dialogo-entra', transitionHide: 'dialogo-sale', transitionDuration: 220 }
+const DIALOGO = {
+  transitionShow: 'dialogo-entra',
+  transitionHide: 'dialogo-sale',
+  transitionDuration: 220,
+}
 
 // Quitar se confirma: un toque basta y el auxiliar deja de ver tus casos.
 const confirmarQuitar = (auxiliar) => {
@@ -477,8 +652,19 @@ const confirmarQuitar = (auxiliar) => {
     ...DIALOGO,
     title: '¿Quitar auxiliar?',
     message: `${auxiliar.nombre} dejará de ver tus casos y de poder cambiar su estado. Se le avisará, y también a los administradores.`,
-    cancel: { label: 'Cancelar', flat: true, noCaps: true, class: 'control-touch boton-presionable' },
-    ok: { label: 'Quitar', color: 'dg-error', noCaps: true, unelevated: true, class: 'control-touch boton-presionable' },
+    cancel: {
+      label: 'Cancelar',
+      flat: true,
+      noCaps: true,
+      class: 'control-touch boton-presionable',
+    },
+    ok: {
+      label: 'Quitar',
+      color: 'dg-error',
+      noCaps: true,
+      unelevated: true,
+      class: 'control-touch boton-presionable',
+    },
     focus: 'cancel',
   }).onOk(async () => {
     const resultado = await auxiliares.quitarAuxiliar(Number(session.id), auxiliar.id)
@@ -499,9 +685,83 @@ const retry = () => {
   auxiliares.reintentar()
 }
 
+const retryCartera = () => {
+  cargarCartera()
+}
+
+const alVincular = async (resultado) => {
+  $q.notify({
+    type: 'positive',
+    message:
+      resultado.vinculados === 1
+        ? 'Se vinculó 1 cliente.'
+        : `Se vincularon ${resultado.vinculados} clientes.`,
+    caption:
+      resultado.yaEstaban > 0
+        ? `${resultado.yaEstaban} ${resultado.yaEstaban === 1 ? 'ya estaba' : 'ya estaban'} en tu cartera.`
+        : undefined,
+  })
+  await recargarCarteraEnSilencio()
+}
+
+async function confirmarQuitarDeCartera(cliente) {
+  const inactivo = !cliente.activo
+  const mensajeBase = `Dejarás de verlo en Mi cartera, Mis actividades y Documentos. El cliente no se borra.`
+  const mensaje = inactivo
+    ? `${mensajeBase} Está inactivo: no podrás volver a vincularlo hasta que un administrador lo active.`
+    : mensajeBase
+
+  $q.dialog({
+    title: '¿Quitar de mi cartera?',
+    message: mensaje,
+    cancel: {
+      label: 'Cancelar',
+      flat: true,
+      noCaps: true,
+      class: 'control-touch boton-presionable',
+    },
+    ok: {
+      label: 'Quitar',
+      color: 'dg-error',
+      noCaps: true,
+      unelevated: true,
+      class: 'control-touch boton-presionable',
+    },
+    persistent: true,
+    focus: 'cancel',
+  }).onOk(async () => {
+    try {
+      await quitarVinculo(cliente.id)
+      $q.notify({ type: 'positive', message: `Cliente «${cliente.nombre}» quitado de tu cartera.` })
+      await recargarCarteraEnSilencio()
+    } catch (error) {
+      if (error?.codigoHttp === 404 || error?.estado === 'no_encontrado') {
+        $q.notify({ type: 'info', message: 'Ese cliente ya no estaba en tu cartera.' })
+        await recargarCarteraEnSilencio()
+        return
+      }
+      $q.notify({
+        type: 'negative',
+        message: `No se pudo quitar a «${cliente.nombre}».`,
+        caption: error?.mensaje ?? 'Revisa tu conexión y vuelve a intentarlo.',
+        timeout: 8000,
+        actions: [
+          {
+            label: 'Reintentar',
+            color: 'dg-texto-claro',
+            noCaps: true,
+            handler: () => confirmarQuitarDeCartera(cliente),
+          },
+        ],
+      })
+    }
+  })
+}
+
 onMounted(() => {
   cargarPerfil()
   if (session.trabajaCasos) cases.cargarCasos()
+  if (session.trabajaCasos) cargarCartera()
   // El auxiliar no gestiona auxiliares: no se piden sus datos.
   if (session.esContador) {
     auxiliares.cargarAuxiliares(Number(session.id))
@@ -516,7 +776,10 @@ onMounted(() => {
  * cambió tu equipo) se releen cuenta, cartera y equipo. Un fallo conserva lo que ya se ve.
  */
 const refrescarEnSilencio = async () => {
-  if (session.trabajaCasos) cases.refrescarEnSilencio()
+  if (session.trabajaCasos) {
+    cases.refrescarEnSilencio()
+    await recargarCarteraEnSilencio()
+  }
   if (session.esContador) auxiliares.refrescarAuxiliaresEnSilencio(Number(session.id))
   if (session.esAuxiliar && !cargandoContadores.value && !errorContadores.value) {
     const resultado = await auxiliares.listarContadoresQueMeTienenComoAuxiliar(Number(session.id))
@@ -798,5 +1061,65 @@ onBeforeUnmount(() => {
 .cartera-item__finalizados {
   color: var(--dg-texto-secundario);
   font-size: 0.85rem;
+}
+
+.cartera__vincular {
+  margin-top: 8px;
+  min-height: 44px;
+}
+
+.cartera-item__acciones {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 180px;
+}
+
+.cartera-item__cifras {
+  align-items: flex-end;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  flex: 1 1 auto;
+}
+
+.cartera-item__quitar {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.cartera-item__sin-clave {
+  margin-top: 4px;
+}
+
+.cartera-item__chip-sin-clave {
+  margin: 0;
+}
+
+.cartera-item__inactivo {
+  margin-top: 4px;
+}
+
+.cartera-item__chip-inactivo {
+  margin: 0;
+}
+
+/* Responsive: en móvil las acciones van bajo las cifras */
+@media (max-width: 599px) {
+  .cartera-item__acciones {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .cartera-item__cifras {
+    text-align: left;
+  }
+
+  .cartera-item__quitar {
+    flex: 0 0 auto;
+  }
 }
 </style>

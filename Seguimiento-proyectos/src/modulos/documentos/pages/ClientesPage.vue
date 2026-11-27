@@ -13,15 +13,6 @@
         </div>
         <div class="col-12 col-sm-auto row q-gutter-sm">
           <q-btn
-            v-if="puedeCrearCliente"
-            icon="person_add"
-            color="primary"
-            label="Nuevo Cliente"
-            @click="nuevoCliente"
-          >
-            <q-tooltip>Registrar un nuevo cliente en el sistema</q-tooltip>
-          </q-btn>
-          <q-btn
             icon="download"
             flat
             color="primary"
@@ -239,19 +230,13 @@
         </q-card-section>
       </q-card>
 
-      <NuevoClienteDialog v-model="dialogoNuevoCliente" @guardado="alGuardarCliente" />
-      <ExpedienteClienteDialog
-        v-model="dialogoExpediente"
-        :cliente-id="clienteDelExpediente"
-        @actualizado="cargarClientes"
-      />
+      <ExpedienteClienteDialog v-model="dialogoExpediente" :cliente-id="clienteDelExpediente" />
     </SeccionAnimada>
   </q-page>
 </template>
 
 <script setup>
 import SeccionAnimada from '@/modulos/documentos/components/SeccionAnimada.vue'
-import NuevoClienteDialog from '@/modulos/documentos/components/NuevoClienteDialog.vue'
 import ExpedienteClienteDialog from '@/modulos/documentos/components/ExpedienteClienteDialog.vue'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useQuasar } from 'quasar'
@@ -260,13 +245,8 @@ import { mensajeParaUsuario } from '@/modulos/documentos/servicios/cliente.js'
 import { claseDeSemaforo } from '@/modulos/documentos/composables/semaforoVista.js'
 import { textoRfc } from '@/modulos/documentos/composables/clientesVista.js'
 import { periodoDe, ultimosPeriodos } from '@/modulos/documentos/composables/fechas.js'
-import { useSesion } from '@/modulos/documentos/composables/sesion.js'
-import { hayAcceso } from '@/modulos/documentos/permisos.js'
 
 const $q = useQuasar()
-const sesion = useSesion()
-const puedeCrearCliente = computed(() => hayAcceso(sesion.usuario.value?.rol, 'crear_cliente'))
-const dialogoNuevoCliente = ref(false)
 const dialogoExpediente = ref(false)
 const clienteDelExpediente = ref(null)
 
@@ -399,19 +379,6 @@ onMounted(() => {
 })
 
 // Acciones
-const nuevoCliente = () => {
-  dialogoNuevoCliente.value = true
-}
-
-const alGuardarCliente = (cliente) => {
-  $q.notify({
-    type: 'positive',
-    message: `Cliente "${cliente.razonSocial}" registrado correctamente.`,
-    position: 'top-right',
-  })
-  cargarClientes()
-}
-
 const exportarReporte = () => {
   $q.notify({
     type: 'positive',

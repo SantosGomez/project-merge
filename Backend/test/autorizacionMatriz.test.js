@@ -17,6 +17,7 @@ const { query } = require('../src/config/db');
 const { JWT_SECRET } = require('../src/config/jwt');
 const { eventos } = require('../src/utils/eventos');
 const { asignarAuxiliar } = require('../src/models/AuxiliarModel');
+const ClienteModel = require('../src/models/ClienteModel');
 
 /**
  * Matriz de autorización rol × endpoint y acceso a recursos ajenos (S5).
@@ -88,8 +89,6 @@ const MATRIZ = [
   ['POST', '/auditorias/:x/mensajes', [ADMIN, CONTADOR], {}],
   // clientes, tipos y cartera
   ['GET', '/clientes', CONTADOR_O_AUXILIAR],
-  ['POST', '/clientes', CONTADOR_O_AUXILIAR, {}],
-  ['PATCH', '/clientes/:x', CONTADOR_O_AUXILIAR, {}],
   ['GET', '/tipos-actividad', CONTADOR_O_AUXILIAR],
   ['POST', '/tipos-actividad', CONTADOR_O_AUXILIAR, {}],
   ['PATCH', '/tipos-actividad/:x', CONTADOR_O_AUXILIAR, {}],
@@ -146,9 +145,7 @@ const MATRIZ = [
   ['GET', '/doc/documentos/:x/archivos/:x', [ADMIN]],
   ['GET', '/doc/clientes/frecuentes', [ADMIN]],
   ['GET', '/doc/clientes', [ADMIN]],
-  ['POST', '/doc/clientes', [ADMIN], {}],
   ['GET', '/doc/clientes/:x', [ADMIN]],
-  ['PATCH', '/doc/clientes/:x', [ADMIN], {}],
   ['GET', '/doc/clientes/:x/requeridos', [ADMIN]],
   ['POST', '/doc/clientes/:x/requeridos', [ADMIN], {}],
   ['GET', '/doc/seguimiento', [ADMIN]],
@@ -235,7 +232,10 @@ async function crearDatosDeA() {
     return r.body;
   };
   secuencia += 1;
-  const cliente = (await api('POST', '/clientes', { nombre: `zz_test cliente A ${secuencia}` })).cliente;
+  const cliente = await ClienteModel.crearEnCatalogo(
+    { clave: `ZA${String(secuencia).padStart(2, '0')}`, nombre: `zz_test cliente A ${secuencia}`, rfc: null, email: null, telefono: null },
+    [contadorA.id]
+  );
   const tipo = (await api('POST', '/tipos-actividad', { nombre: `zz_test tipo A ${secuencia}` })).tipo;
   await api('PUT', `/tipos-actividad/${tipo.id}/clientes`, { agregar: [cliente.id] });
   const mes = new Date().toISOString().slice(0, 7);
@@ -457,12 +457,7 @@ describe('IDOR: el contador B no toca los recursos del contador A', () => {
     assert.ok(!JSON.stringify(lista.body).includes('zz_test caso de A'));
   });
 
-  test('clientes: B no los lee ni los modifica', async () => {
-    const r = await peticion(servidor.puerto, 'PATCH', `/clientes/${datosA.cliente.id}`, { nombre: 'robado', activo: false }, tokenB);
-    noEsExito(r, 'PATCH cliente ajeno');
-    const [fila] = await consultar('SELECT nombre, activo FROM clientes WHERE id = ?', [datosA.cliente.id]);
-    assert.strictEqual(fila.nombre, datosA.cliente.nombre);
-    assert.strictEqual(Number(fila.activo), 1);
+  test('clientes: B no los lee en su cartera', async () => {
     const lista = await peticion(servidor.puerto, 'GET', '/clientes', null, tokenB);
     assert.ok(!JSON.stringify(lista.body).includes(datosA.cliente.nombre));
   });
@@ -485,7 +480,10 @@ describe('IDOR: el contador B no toca los recursos del contador A', () => {
   test('cartera: B no puede meter clientes de A en su propio tipo ni clientes suyos en el tipo de A', async () => {
     secuencia += 1;
     const tipoB = (await peticion(servidor.puerto, 'POST', '/tipos-actividad', { nombre: `zz_test tipo B ${secuencia}` }, tokenB)).body.tipo;
-    const clienteB = (await peticion(servidor.puerto, 'POST', '/clientes', { nombre: `zz_test cliente B ${secuencia}` }, tokenB)).body.cliente;
+    const clienteB = await ClienteModel.crearEnCatalogo(
+      { clave: `ZB${String(secuencia).padStart(2, '0')}`, nombre: `zz_test cliente B ${secuencia}`, rfc: null, email: null, telefono: null },
+      [contadorB.id]
+    );
     await peticion(servidor.puerto, 'PUT', `/tipos-actividad/${tipoB.id}/clientes`, { agregar: [datosA.cliente.id] }, tokenB);
     assert.deepStrictEqual(await consultar('SELECT * FROM cartera_actividad WHERE tipo_id = ?', [tipoB.id]), []);
     await peticion(servidor.puerto, 'PUT', `/tipos-actividad/${datosA.tipo.id}/clientes`, { agregar: [clienteB.id] }, tokenB);

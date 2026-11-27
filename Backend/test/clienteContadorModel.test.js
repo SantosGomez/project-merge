@@ -182,79 +182,16 @@ describe('ClienteContadorModel (rebanada 55a)', () => {
     assert.deepStrictEqual(sinPareja, []);
   });
 
-  describe('alta y edición de clientes de documentos con la base real (rebanada 55a)', () => {
-    let ruta;
-    const idsDocumentos = [];
-
-    async function darRolContador(usuarioId) {
-      await query(
-        "INSERT INTO usuario_modulos (usuario_id, modulo, rol) VALUES (?, 'documentos', 'contador') ON DUPLICATE KEY UPDATE rol = VALUES(rol)",
-        [usuarioId]
-      );
-    }
-
-    before(async () => {
-      await darRolContador(a.id);
-      await darRolContador(b.id);
-      ruta = await import('../src/modulos/documentos/rutas/clientes.mjs');
-    });
-
-    after(async () => {
-      if (idsDocumentos.length > 0) {
-        const marcas = idsDocumentos.map(() => '?').join(', ');
-        await query(`DELETE FROM clientes WHERE id IN (${marcas})`, idsDocumentos);
-      }
-    });
-
-    test('el alta deja el conjunto en [contadorId]', async () => {
-      const respuesta = await ruta.rutaCrearCliente(pool, { razonSocial: 'zz_test_ Docs alta', contadorId: a.id });
-      assert.strictEqual(respuesta.status, 201);
-      idsDocumentos.push(respuesta.body.cliente.id);
-      assert.deepStrictEqual(await estadoDe(respuesta.body.cliente.id), { filas: [a.id], principal: a.id });
-    });
-
-    test('el alta sin contador no deja filas', async () => {
-      const respuesta = await ruta.rutaCrearCliente(pool, { razonSocial: 'zz_test_ Docs alta sin contador' });
-      assert.strictEqual(respuesta.status, 201);
-      idsDocumentos.push(respuesta.body.cliente.id);
-      assert.deepStrictEqual(await estadoDe(respuesta.body.cliente.id), { filas: [], principal: null });
-    });
-
-    test('la edición reemplaza el conjunto completo y también puede dejarlo vacío', async () => {
-      const alta = await ruta.rutaCrearCliente(pool, { razonSocial: 'zz_test_ Docs edición', contadorId: a.id });
-      const id = alta.body.cliente.id;
-      idsDocumentos.push(id);
-      await ClienteContadorModel.agregarContador(id, b.id); // un segundo contador asignado por otra vía
-
-      const cambio = await ruta.rutaEditarCliente(pool, id, { razonSocial: 'zz_test_ Docs edición', contadorId: b.id });
-      assert.strictEqual(cambio.status, 200);
-      assert.deepStrictEqual(await estadoDe(id), { filas: [b.id], principal: b.id });
-
-      const sin = await ruta.rutaEditarCliente(pool, id, { razonSocial: 'zz_test_ Docs edición', contadorId: null });
-      assert.strictEqual(sin.status, 200);
-      assert.deepStrictEqual(await estadoDe(id), { filas: [], principal: null });
-    });
-
-    test('un fallo de la edición (razón social repetida del contador) no cambia el conjunto', async () => {
-      const uno = await ruta.rutaCrearCliente(pool, { razonSocial: 'zz_test_ Docs repetida uno', contadorId: a.id });
-      const dos = await ruta.rutaCrearCliente(pool, { razonSocial: 'zz_test_ Docs repetida dos', contadorId: b.id });
-      idsDocumentos.push(uno.body.cliente.id, dos.body.cliente.id);
-
-      const choque = await ruta.rutaEditarCliente(pool, dos.body.cliente.id, {
-        razonSocial: 'zz_test_ Docs repetida uno',
-        contadorId: a.id,
-      });
-      assert.strictEqual(choque.status, 409);
-      assert.deepStrictEqual(await estadoDe(dos.body.cliente.id), { filas: [b.id], principal: b.id });
-    });
-  });
-
   describe('lecturas con varios contadores (rebanada 55b)', () => {
     let clienteId;
     let principal;
     let secundario;
 
     before(async () => {
+      await query(
+        "INSERT INTO usuario_modulos (usuario_id, modulo, rol) VALUES (?, 'documentos', 'contador'), (?, 'documentos', 'contador') ON DUPLICATE KEY UPDATE rol = VALUES(rol)",
+        [a.id, b.id]
+      );
       clienteId = await crearCliente('zz_test_ lectura dos contadores');
       await ClienteContadorModel.reemplazarContadores(clienteId, [a.id, b.id]);
       // Un empate de fecha lo gana el menor id: el otro es el secundario.
@@ -270,14 +207,6 @@ describe('ClienteContadorModel (rebanada 55a)', () => {
       }
       assert.ok(!(await ClienteModel.listarDeUsuario(c.id)).some((cliente) => cliente.id === clienteId));
       assert.strictEqual(await ClienteModel.buscarDeUsuario(clienteId, c.id), null);
-    });
-
-    test('cualquiera de sus contadores lo edita, no solo el principal; un ajeno no puede', async () => {
-      const editado = await ClienteModel.actualizar(clienteId, secundario, { rfc: 'XAXX010101000' });
-      assert.strictEqual(editado.rfc, 'XAXX010101000');
-      assert.strictEqual(await ClienteModel.actualizar(clienteId, c.id, { rfc: 'MALO010101000' }), null);
-      const [fila] = await query('SELECT rfc FROM clientes WHERE id = ?', [clienteId]);
-      assert.strictEqual(fila.rfc, 'XAXX010101000');
     });
 
     test('la cartera de actividades lo reconoce como cliente de cada uno de ellos', async () => {

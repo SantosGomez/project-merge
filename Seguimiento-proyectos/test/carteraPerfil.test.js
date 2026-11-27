@@ -1,0 +1,224 @@
+// Rebanada 56d: «Mi perfil» vincula clientes del catálogo real. Cubre el servicio de cartera
+// (con api inyectada), el diálogo «Vincular clientes» y la sección «Mi cartera de clientes».
+
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+import { crearCarteraService } from '../src/services/carteraService.js'
+
+const ruta = (relativa) => fileURLToPath(new URL(relativa, import.meta.url))
+const leer = (relativa) => readFileSync(ruta(relativa), 'utf8')
+const plantillaDe = (fuente) => fuente.split('<script')[0]
+
+// Api falsa: registra cada llamada y responde con el manejador recibido.
+const crearApiFalsa = (responder) => {
+  const llamadas = []
+  const registrar = (metodo) => async (url, config) => {
+    llamadas.push({ metodo, url, config })
+    return responder(metodo, url, config)
+  }
+  return {
+    llamadas,
+    get: registrar('get'),
+    post: registrar('post'),
+    delete: registrar('delete'),
+  }
+}
+
+describe('carteraService', () => {
+  it('listarMiCartera pide GET /clientes/mi-cartera y devuelve la lista', async () => {
+    const clientes = [{ id: 1, nombre: 'Ácme', clave: 'C1', activo: true }]
+    const api = crearApiFalsa(() => ({ data: { clientes } }))
+
+    assert.deepEqual(await crearCarteraService({ api }).listarMiCartera(), clientes)
+    assert.deepEqual(api.llamadas, [
+      { metodo: 'get', url: '/clientes/mi-cartera', config: undefined },
+    ])
+  })
+
+  it('listarMiCartera falla con error de respuesta inesperada si no trae la lista', async () => {
+    const api = crearApiFalsa(() => ({ data: {} }))
+    await assert.rejects(crearCarteraService({ api }).listarMiCartera(), (error) => {
+      assert.equal(error.estado, 'respuesta_inesperada')
+      return true
+    })
+  })
+
+  it('buscarEnCatalogo pide GET /clientes/catalogo con el texto y el límite', async () => {
+    const api = crearApiFalsa(() => ({ data: { clientes: [{ id: 2, vinculado: false }] } }))
+    const servicio = crearCarteraService({ api })
+
+    const lista = await servicio.buscarEnCatalogo({ q: '  Ácme ', limite: 10 })
+
+    assert.deepEqual(lista, [{ id: 2, vinculado: false }])
+    assert.deepEqual(api.llamadas[0], {
+      metodo: 'get',
+      url: '/clientes/catalogo',
+      config: { params: { q: '  Ácme ', limite: 10 } },
+    })
+  })
+
+  it('buscarEnCatalogo usa el texto vacío y 25 por omisión', async () => {
+    const api = crearApiFalsa(() => ({ data: { clientes: [] } }))
+    await crearCarteraService({ api }).buscarEnCatalogo()
+
+    assert.deepEqual(api.llamadas[0].config, { params: { q: '', limite: 25 } })
+  })
+
+  it('vincularClientes envía POST /clientes/vinculos y devuelve los conteos', async () => {
+    const api = crearApiFalsa(() => ({ data: { vinculados: 2, yaEstaban: 1 } }))
+
+    const resultado = await crearCarteraService({ api }).vincularClientes([4, 5])
+
+    assert.deepEqual(resultado, { vinculados: 2, yaEstaban: 1 })
+    assert.deepEqual(api.llamadas[0], {
+      metodo: 'post',
+      url: '/clientes/vinculos',
+      config: { clienteIds: [4, 5] },
+    })
+  })
+
+  it('vincularClientes falla si la respuesta no trae el número de vinculados', async () => {
+    const api = crearApiFalsa(() => ({ data: {} }))
+    await assert.rejects(crearCarteraService({ api }).vincularClientes([1]), (error) => {
+      assert.equal(error.estado, 'respuesta_inesperada')
+      return true
+    })
+  })
+
+  it('quitarVinculo pide DELETE /clientes/vinculos/:id', async () => {
+    const api = crearApiFalsa(() => ({ data: { desvinculado: true } }))
+
+    const resultado = await crearCarteraService({ api }).quitarVinculo(9)
+
+    assert.deepEqual(resultado, { desvinculado: true })
+    assert.deepEqual(api.llamadas[0], {
+      metodo: 'delete',
+      url: '/clientes/vinculos/9',
+      config: undefined,
+    })
+  })
+
+  it('quitarVinculo trata el 404 como ya hecho', async () => {
+    const api = crearApiFalsa(() => {
+      throw { estado: 'no_encontrado', codigoHttp: 404 }
+    })
+
+    assert.deepEqual(await crearCarteraService({ api }).quitarVinculo(9), {
+      desvinculado: true,
+    })
+  })
+
+  it('quitarVinculo propaga los demás errores', async () => {
+    const error = { estado: 'red', mensaje: 'No hay conexión' }
+    const api = crearApiFalsa(() => {
+      throw error
+    })
+
+    await assert.rejects(crearCarteraService({ api }).quitarVinculo(9), error)
+  })
+})
+
+describe('diálogo «Vincular clientes»', () => {
+  const archivo = '../src/components/VincularClientesDialog.vue'
+
+  it('existe y usa los servicios de cartera', () => {
+    assert.ok(existsSync(ruta(archivo)))
+    const fuente = leer(archivo)
+    assert.match(fuente, /buscarEnCatalogo/)
+    assert.match(fuente, /listarMiCartera/)
+    assert.match(fuente, /vincularClientes/)
+  })
+
+  it('busca con retraso y no antes de 2 caracteres', () => {
+    const fuente = leer(archivo)
+    assert.match(fuente, /setTimeout\(buscarCatalogo, 300\)/)
+    assert.match(fuente, /busqueda\.length >= 2/)
+    assert.match(fuente, /limite: 25/)
+  })
+
+  it('marca los que ya están en la cartera como «Ya en tu cartera» y los deshabilita', () => {
+    const fuente = leer(archivo)
+    assert.match(fuente, /Ya en tu cartera/)
+    assert.match(fuente, /:disable="cliente\.vinculado"/)
+  })
+
+  it('sigue las convenciones de diálogos: descarte, reentrada, foco y movimiento', () => {
+    const fuente = leer(archivo)
+    assert.match(fuente, /:persistent="guardando \|\| hayDatosSinGuardar"/)
+    assert.match(fuente, /@shake="pedirDescartar"/)
+    assert.match(fuente, /¿Descartar los cambios\?/)
+    assert.match(fuente, /focus: 'cancel'/)
+    assert.match(fuente, /dialogo-entra/)
+    assert.match(fuente, /dialogo-sale/)
+    assert.match(fuente, /guardando\.value = true/)
+    assert.match(fuente, /<q-tooltip>/)
+  })
+
+  it('usa componentes de Quasar y la paleta, sin hexadecimales ni transition: all', () => {
+    const fuente = leer(archivo)
+    assert.doesNotMatch(fuente, /#[0-9a-fA-F]{3,8}\b/)
+    assert.doesNotMatch(fuente, /transition:\s*all/)
+    assert.match(plantillaDe(fuente), /<q-dialog/)
+    assert.match(plantillaDe(fuente), /<q-checkbox/)
+  })
+})
+
+describe('«Mi perfil»: sección «Mi cartera de clientes»', () => {
+  const archivo = '../src/pages/ContadorAuxiliaresPage.vue'
+  const fuente = leer(archivo)
+  const plantilla = plantillaDe(fuente)
+
+  it('lista la cartera real del catálogo y combina las cifras de los casos', () => {
+    assert.match(fuente, /listarMiCartera/)
+    assert.match(fuente, /combinarCarteraConCasos\(carteraCatalogo\.value, cases\.casos/)
+    assert.match(fuente, /filtrarClientes\(cartera\.value/)
+  })
+
+  it('solo la ve quien trabaja casos y avisa que las cifras son aproximadas', () => {
+    assert.match(
+      plantilla,
+      /<section v-if="session\.trabajaCasos" aria-labelledby="perfil-titulo-cartera">/,
+    )
+    assert.match(plantilla, /Mi cartera de clientes/)
+    assert.match(plantilla, /aproximadas/)
+  })
+
+  it('ofrece «Vincular clientes» y «Quitar» con tooltip y control táctil', () => {
+    assert.match(plantilla, /label="Vincular clientes"/)
+    assert.match(plantilla, /label="Quitar"/)
+    assert.match(plantilla, /class="control-touch boton-presionable cartera__vincular"/)
+    assert.match(plantilla, /aria-label="Vincular clientes del catálogo a tu cartera"/)
+    assert.match(plantilla, /:aria-label="`Quitar a \$\{cliente\.nombre\} de tu cartera`"/)
+    assert.match(plantilla, /<VincularClientesDialog/)
+  })
+
+  it('muestra clave, inactivo, importante y las cifras de casos', () => {
+    assert.match(plantilla, /Sin clave/)
+    assert.match(plantilla, /label="Inactivo"/)
+    assert.match(plantilla, /Importante/)
+    assert.match(plantilla, /textoAbiertos\(cliente\.abiertos\)/)
+    assert.match(plantilla, /textoFinalizados\(cliente\.finalizados\)/)
+  })
+
+  it('tiene estados de carga, error con reintentar y vacío con la acción de vincular', () => {
+    assert.match(plantilla, /<ScreenLoader v-if="carteraCargando"/)
+    assert.match(plantilla, /<ErrorState[\s\S]{0,240}@retry="retryCartera"/)
+    assert.match(plantilla, /Todavía no tienes clientes en tu cartera/)
+    assert.match(plantilla, /Vincula los que atiendes con «Vincular clientes»/)
+  })
+
+  it('recarga en silencio tras vincular o quitar, sin presentar el fallo como del guardado', () => {
+    assert.match(fuente, /async function recargarCarteraEnSilencio/)
+    assert.match(fuente, /await recargarCarteraEnSilencio\(\)/)
+    const silencio = fuente.slice(fuente.indexOf('async function recargarCarteraEnSilencio'))
+    assert.match(silencio, /catch \{[\s\S]{0,120}Silencioso/)
+  })
+
+  it('no deja hexadecimales sueltos en sus estilos', () => {
+    const estilos = fuente.slice(fuente.indexOf('<style'))
+    assert.doesNotMatch(estilos, /#[0-9a-fA-F]{3,8}\b/)
+  })
+})

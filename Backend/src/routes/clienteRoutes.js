@@ -4,8 +4,6 @@ const { authenticateToken } = require('../middlewares/authMiddleware');
 const { requireContadorOAuxiliar, requireLlevaClientes } = require('../middlewares/roleMiddleware');
 const {
   listarMisClientes,
-  crearCliente,
-  actualizarCliente,
   miCartera,
   buscarCatalogo,
   vincularClientes,
@@ -16,12 +14,6 @@ const { asyncHandler } = require('../utils/asyncHandler');
 
 // GET /clientes — Clientes propios del contador o auxiliar
 router.get('/', authenticateToken, requireContadorOAuxiliar, requireModuloActividades, asyncHandler(listarMisClientes));
-
-// POST /clientes — Agrega un cliente a la cartera propia
-router.post('/', authenticateToken, requireContadorOAuxiliar, requireModuloActividades, asyncHandler(crearCliente));
-
-// PATCH /clientes/:id — Edita, desactiva o reactiva un cliente propio
-router.patch('/:id', authenticateToken, requireContadorOAuxiliar, requireModuloActividades, asyncHandler(actualizarCliente));
 
 // Cartera propia: la ve y la cambia quien puede llevar clientes. No lleva requireModuloActividades
 // porque «Mi perfil» lo ve todo el que trabaja casos.

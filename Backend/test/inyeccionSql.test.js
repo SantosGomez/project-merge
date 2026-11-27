@@ -128,8 +128,6 @@ const ENDPOINTS = [
   ['POST', '/contadores/{P}/casos', 'administrador', true],
   ['GET', '/contadores/{P}/auxiliares', 'contador', false],
   ['GET', '/clientes', 'contador', false],
-  ['POST', '/clientes', 'contador', true],
-  ['PATCH', '/clientes/{P}', 'contador', true],
   ['GET', '/tipos-actividad', 'contador', false],
   ['POST', '/tipos-actividad', 'contador', true],
   ['PATCH', '/tipos-actividad/{P}', 'contador', true],

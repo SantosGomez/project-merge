@@ -102,61 +102,6 @@ async function buscarDeUsuario(id, usuarioId) {
 }
 
 /**
- * Crea un cliente activo para el usuario.
- * @param {number} usuarioId - Dueño.
- * @param {{ nombre: string, rfc: string|null }} datos - Datos ya validados.
- * @returns {Promise<Object>} El cliente creado.
- * @throws {Error} NOMBRE_REPETIDO si el usuario ya tiene un cliente con ese nombre.
- */
-async function crear(usuarioId, { nombre, rfc }) {
-  try {
-    // El cliente y su fila en cliente_contador se guardan juntos (la unicidad por contador y nombre
-    // sigue apoyándose en usuario_id, que el modelo de contadores mantiene como principal).
-    const resultado = await conTransaccion(async (ejecutar) => {
-      const insertado = await ejecutar(
-        'INSERT INTO clientes (usuario_id, nombre, rfc, activo, creado_en) VALUES (?, ?, ?, 1, ?)',
-        [usuarioId, nombre, rfc, formatLocalDate(nowLocal())]
-      );
-      await agregarContador(insertado.insertId, usuarioId, ejecutar);
-      return insertado;
-    });
-    return await buscarDeUsuario(resultado.insertId, usuarioId);
-  } catch (error) {
-    return traducirDuplicado(error);
-  }
-}
-
-/**
- * Actualiza solo los campos recibidos de un cliente del usuario.
- * @param {number} id - Id del cliente.
- * @param {number} usuarioId - Dueño.
- * @param {{ nombre?: string, rfc?: string|null, activo?: boolean }} cambios - Campos ya validados.
- * @returns {Promise<Object|null>} El cliente actualizado, o null si no es del usuario.
- * @throws {Error} NOMBRE_REPETIDO si el nuevo nombre lo tiene otro cliente del usuario.
- */
-async function actualizar(id, usuarioId, cambios) {
-  const campos = [];
-  const valores = [];
-  for (const campo of ['nombre', 'rfc']) {
-    if (cambios[campo] !== undefined) {
-      campos.push(`${campo} = ?`);
-      valores.push(cambios[campo]);
-    }
-  }
-  if (cambios.activo !== undefined) {
-    campos.push('activo = ?');
-    valores.push(cambios.activo ? 1 : 0);
-  }
-
-  try {
-    await query(`UPDATE clientes SET ${campos.join(', ')} WHERE id = ? AND ${ES_CONTADOR_DEL_CLIENTE}`, [...valores, id, usuarioId]);
-  } catch (error) {
-    return traducirDuplicado(error);
-  }
-  return buscarDeUsuario(id, usuarioId);
-}
-
-/**
  * Convierte el rechazo de una clave única del catálogo en un error con código CLAVE_REPETIDA o
  * NOMBRE_REPETIDO (también cuando lo rechaza `uq_clientes_usuario_nombre`).
  * @param {Error} error - Error de la base de datos.
@@ -377,8 +322,6 @@ module.exports = {
   listarDeUsuario,
   listarTodos,
   buscarDeUsuario,
-  crear,
-  actualizar,
   buscarDelCatalogo,
   crearEnCatalogo,
   actualizarEnCatalogo,

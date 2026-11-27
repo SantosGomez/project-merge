@@ -9,6 +9,7 @@ const {
 const { iniciarServidor, peticion, iniciarSesion } = require('../soporte-pruebas/http');
 const { query } = require('../src/config/db');
 const { seedDatabase } = require('../src/utils/seed');
+const ClienteModel = require('../src/models/ClienteModel');
 
 /**
  * Pruebas de integración de los informes de horas (rebanada 16): `GET /informes/tiempo`.
@@ -45,11 +46,17 @@ const informe = (token, { desde = DESDE, hasta = HASTA, cliente_id: clienteId, t
 
 async function nuevoRenglon(token, { cobrable = false, nombreCliente, nombreTipo } = {}) {
   secuencia += 1;
-  const cliente = (
-    await peticion(
-      servidor.puerto, 'POST', '/clientes', { nombre: nombreCliente ?? `Cliente informe ${secuencia}` }, token
-    )
-  ).body.cliente;
+  const usuarioId = token === tokenOtroContador ? otroContador.id : contador.id;
+  const cliente = await ClienteModel.crearEnCatalogo(
+    {
+      clave: `ZI${String(secuencia).padStart(2, '0')}`,
+      nombre: nombreCliente ?? `zz_test Cliente informe ${secuencia}`,
+      rfc: null,
+      email: null,
+      telefono: null,
+    },
+    [usuarioId]
+  );
   const tipo = (
     await peticion(
       servidor.puerto, 'POST', '/tipos-actividad', { nombre: nombreTipo ?? `Tipo informe ${secuencia}`, cobrable }, token
@@ -135,9 +142,11 @@ async function testPorClienteYPorTipoOrdenadosYConPorcentajesQueSuman() {
   await bloque(contador, c2, '2026-10-02 10:00:00', 10);
   await bloque(contador, c3, '2026-10-02 11:00:00', 10);
   // Un cuarto cliente con más tiempo va primero; un segundo bloque suma al mismo cliente y tipo.
-  const clienteD = (
-    await peticion(servidor.puerto, 'POST', '/clientes', { nombre: 'zz Cliente D' }, tokenContador)
-  ).body.cliente;
+  secuencia += 1;
+  const clienteD = await ClienteModel.crearEnCatalogo(
+    { clave: `ZD${String(secuencia).padStart(2, '0')}`, nombre: `zz_test Cliente D ${secuencia}`, rfc: null, email: null, telefono: null },
+    [contador.id]
+  );
   const c4 = { cliente: clienteD, tipo: c1.tipo };
   await bloque(contador, c4, '2026-10-03 09:00:00', 30);
   await bloque(contador, c1, '2026-10-03 12:00:00', 20);
@@ -147,7 +156,12 @@ async function testPorClienteYPorTipoOrdenadosYConPorcentajesQueSuman() {
   // Clientes: B=30, D=30, A=10, C=10 (empate: por nombre)
   assert.deepStrictEqual(
     body.por_cliente.map((f) => [f.cliente, f.minutos]),
-    [['zz Cliente B', 30], ['zz Cliente D', 30], ['zz Cliente A', 10], ['zz Cliente C', 10]]
+    [
+      ['zz Cliente B', 30],
+      [clienteD.nombre, 30],
+      ['zz Cliente A', 10],
+      ['zz Cliente C', 10],
+    ]
   );
   // Tipos: X=60 (B y D), Y=10, Z=10
   assert.deepStrictEqual(
@@ -217,7 +231,7 @@ async function testBloquesMasRecientesPrimeroConSuFormato() {
   await bloque(contador, r, '2026-10-14 08:00:00', 10);
   // Cambiar el tipo después no cambia la marca guardada en el bloque
   await peticion(servidor.puerto, 'PATCH', `/tipos-actividad/${r.tipo.id}`, { cobrable: false }, tokenContador);
-  await peticion(servidor.puerto, 'PATCH', `/clientes/${r.cliente.id}`, { activo: false }, tokenContador);
+  await ClienteModel.actualizarEnCatalogo(r.cliente.id, { activo: false });
 
   const { body } = await informe(tokenContador, { cliente_id: r.cliente.id });
   assert.deepStrictEqual(

@@ -84,7 +84,7 @@
         :title="textoVacio.titulo"
         :message="textoVacio.mensaje"
         :action-label="textoVacio.accion"
-        @action="emit('ir-a-catalogos')"
+        @action="accionEstadoVacio"
       />
 
       <div v-else class="lista-mes__grupos">
@@ -298,9 +298,8 @@ const estado = computed(() =>
 const TEXTOS_VACIO = {
   'sin-clientes': {
     titulo: 'Todavía no tienes clientes',
-    mensaje:
-      'Para armar tu lista del mes primero agrega tus clientes en «Clientes y tipos», en la sección «Mis clientes».',
-    accion: 'Ir a Clientes y tipos',
+    mensaje: 'Para armar tu lista del mes primero vincula tus clientes desde «Mi perfil».',
+    accion: 'Ir a Mi perfil',
   },
   'sin-tipos': {
     titulo: 'Todavía no tienes tipos de actividad',
@@ -321,9 +320,17 @@ const TEXTOS_VACIO = {
     accion: 'Ir a Clientes y tipos',
   },
 }
-const textoVacio = computed(
-  () => TEXTOS_VACIO[diagnosticoVacio({ clientes: clientes.value, tipos: tipos.value })],
+const motivoVacio = computed(() =>
+  diagnosticoVacio({ clientes: clientes.value, tipos: tipos.value }),
 )
+const textoVacio = computed(() => TEXTOS_VACIO[motivoVacio.value])
+const accionEstadoVacio = () => {
+  if (motivoVacio.value === 'sin-clientes') {
+    router.push('/perfil')
+    return
+  }
+  emit('ir-a-catalogos')
+}
 
 const claveDe = (renglon) => `${renglon.tipo_id}-${renglon.cliente_id}`
 const estaGuardando = (renglon) => guardandoClaves.has(claveDe(renglon))
