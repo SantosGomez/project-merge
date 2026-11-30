@@ -198,13 +198,19 @@ describe('«Mi perfil»: sección «Mi cartera de clientes»', () => {
     assert.match(fuente, /filtrarClientes\(cartera\.value/)
   })
 
-  it('solo la ve quien trabaja casos y avisa que las cifras son aproximadas', () => {
+  it('solo la ve quien trabaja casos y avisa que solo los casos sin cliente del catálogo se cuentan por nombre', () => {
     assert.match(
       plantilla,
       /<section v-if="session\.trabajaCasos" aria-labelledby="perfil-titulo-cartera">/,
     )
     assert.match(plantilla, /Mi cartera de clientes/)
-    assert.match(plantilla, /aproximadas/)
+    const ayuda = plantilla.replace(/\s+/g, ' ')
+    assert.match(
+      ayuda,
+      /Los casos sin cliente del catálogo se cuentan por nombre y pueden no aparecer/,
+    )
+    assert.doesNotMatch(plantilla, /aproximadas/)
+    assert.doesNotMatch(plantilla, /rebanada\s+57/)
   })
 
   it('ofrece «Vincular clientes» y «Quitar» con tooltip y control táctil', () => {

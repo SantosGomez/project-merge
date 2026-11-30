@@ -4,6 +4,7 @@ const {
   prepararBaseDeDatos,
   crearUsuarioDePrueba,
   crearCasoDePrueba,
+  crearClienteDePrueba,
   limpiarDatosDePrueba,
   cerrarBaseDeDatos,
 } = require('../soporte-pruebas/bd');
@@ -28,6 +29,7 @@ let tokenAdmin;
 let tokenDueno;
 let tokenAuxiliar;
 let tokenAjeno;
+let clienteNuevoDelDueno;
 
 const misCasos = (token) => peticion(servidor.puerto, 'GET', '/casos/mis-casos', undefined, token);
 const patch = (casoId, cuerpo, token) => peticion(servidor.puerto, 'PATCH', `/casos/${casoId}`, cuerpo, token);
@@ -46,6 +48,7 @@ describe('«Mis casos» en equipo: dueño y auxiliar', () => {
     auxiliar = await crearUsuarioDePrueba('auxiliar');
     ajeno = await crearUsuarioDePrueba('contador');
     await asignarAuxiliar(dueno.id, auxiliar.id);
+    clienteNuevoDelDueno = await crearClienteDePrueba(dueno.id);
     servidor = await iniciarServidor();
     tokenAdmin = await iniciarSesion(servidor.puerto, admin.correo, admin.password);
     tokenDueno = await iniciarSesion(servidor.puerto, dueno.correo, dueno.password);
@@ -93,11 +96,11 @@ describe('«Mis casos» en equipo: dueño y auxiliar', () => {
   test('el dueño edita cliente y prioridad de un caso de su auxiliar', async () => {
     const casoId = await crearCasoDePrueba(auxiliar.id, { cliente: 'zz_test antes', prioridad: 'Baja' });
 
-    const respuesta = await patch(casoId, { cliente: 'zz_test después', prioridad: 'Alta' }, tokenDueno);
+    const respuesta = await patch(casoId, { cliente_id: clienteNuevoDelDueno.id, prioridad: 'Alta' }, tokenDueno);
 
     assert.strictEqual(respuesta.statusCode, 200, JSON.stringify(respuesta.body));
     const guardado = await casoGuardado(casoId);
-    assert.strictEqual(guardado.cliente, 'zz_test después');
+    assert.strictEqual(guardado.cliente, clienteNuevoDelDueno.nombre);
     assert.strictEqual(guardado.prioridad, 'Alta');
   });
 

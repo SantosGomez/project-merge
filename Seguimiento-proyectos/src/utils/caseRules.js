@@ -100,14 +100,15 @@ const textoLimpio = (valor) => (typeof valor === 'string' ? valor.trim() : '')
  * solo lo que cambió, listo para `actualizarCaso`. Los espacios en los extremos no
  * cuentan como cambio; un texto vaciado se envía como '' para borrarlo.
  * @param {Object} caso - caso interno del store (`cliente`, `estado`, `prioridad`, `fecha_inicio`...).
- * @param {{ cliente: string, estado: string, prioridad: string, fechaInicio: string,
+ * @param {{ clienteId: number|null, estado: string, prioridad: string, fechaInicio: string,
  *   fechaVencimiento: string, descripcion: string, observaciones: string, importante: boolean }} formulario - valores del formulario (fecha en DD-MM-AAAA).
- * @returns {Object} campos cambiados: cliente, estado, prioridad, fecha_inicio, fecha_vencimiento, descripcion, observaciones, importante.
+ * @returns {Object} campos cambiados: cliente_id, estado, prioridad, fecha_inicio, fecha_vencimiento, descripcion, observaciones, importante.
  */
 export const cambiosDelCaso = (caso, formulario) => {
   const cambios = {}
   const comparar = [
-    ['cliente', textoLimpio(caso.cliente), textoLimpio(formulario.cliente)],
+    // El cliente es el del catálogo (id); el texto antiguo de un caso sin cliente_id no cuenta como cambio.
+    ['cliente_id', caso.cliente_id ?? null, formulario.clienteId ?? null],
     ['estado', caso.estado, formulario.estado],
     ['prioridad', caso.prioridad, formulario.prioridad],
     ['fecha_inicio', fechaParaFormulario(caso.fecha_inicio), textoLimpio(formulario.fechaInicio)],

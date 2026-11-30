@@ -1,6 +1,7 @@
 const JuntaModel = require('../models/JuntaModel');
 const NotificacionModel = require('../models/NotificacionModel');
 const UserModel = require('../models/UserModel');
+const { validarClienteElegible } = require('../models/ClienteModel');
 const { buildError } = require('../utils/errorUtils');
 const { eventos } = require('../utils/eventos');
 const { parseCounterId } = require('../utils/validationUtils');
@@ -211,9 +212,11 @@ async function buscarComoOrganizador(req, res) {
  * @param {Object} req - Petición Express.
  * @param {Object} res - Respuesta Express.
  * @param {number} organizadorId - Quien organiza la junta (no puede invitarse a sí mismo).
+ * @param {number|null} [clienteIdActual] - Al editar, el `cliente_id` que ya tiene la junta: si llega el mismo no se
+ *   revalida (un cliente desactivado o fuera de la cartera no impide editar otros datos).
  * @returns {Promise<Object|null>} Los datos limpios, o null si ya se respondió el error.
  */
-async function leerDatosDeJunta(req, res, organizadorId) {
+async function leerDatosDeJunta(req, res, organizadorId, clienteIdActual = null) {
   const datos = validarJunta(req.body, organizadorId);
   if (datos.error) {
     res.status(400).json(datos.error);
@@ -223,6 +226,15 @@ async function leerDatosDeJunta(req, res, organizadorId) {
   if (validos.length !== datos.valor.participantes.length) {
     res.status(400).json(ERROR_INVITADOS_NO_VALIDOS);
     return null;
+  }
+  // Rebanada 63b-1: un `cliente_id` enviado (distinto de null, que lo quita) se valida con la regla única.
+  const mismoCliente = clienteIdActual !== null && datos.valor.cliente_id === clienteIdActual;
+  if (datos.valor.cliente_id !== undefined && datos.valor.cliente_id !== null && !mismoCliente) {
+    const cliente = await validarClienteElegible(datos.valor.cliente_id, req.user);
+    if (cliente.error) {
+      res.status(400).json(cliente.error);
+      return null;
+    }
   }
   return datos.valor;
 }
@@ -303,7 +315,7 @@ async function actualizarJunta(req, res) {
   if (!existente) return undefined;
   const consultante = consultanteDe(req);
   const organizadorId = existente.creado_por.id;
-  const datos = await leerDatosDeJunta(req, res, organizadorId);
+  const datos = await leerDatosDeJunta(req, res, organizadorId, existente.cliente_id ?? null);
   if (!datos) return undefined;
   const cambioElHorario = datos.inicio !== existente.inicio || datos.fin !== existente.fin;
   const siguen = existente.participantes.map((p) => p.id).filter((id) => datos.participantes.includes(id));

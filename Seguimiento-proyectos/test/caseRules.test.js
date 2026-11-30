@@ -355,6 +355,7 @@ test('ninguna función muta el arreglo de entrada', () => {
 const casoGuardado = {
   id: 7,
   cliente: 'Gamesa',
+  cliente_id: 5,
   estado: 'pendiente',
   prioridad: 'media',
   fecha_inicio: '2026-12-31 00:00:00',
@@ -363,7 +364,7 @@ const casoGuardado = {
 }
 
 const formularioSinCambios = {
-  cliente: 'Gamesa',
+  clienteId: 5,
   estado: 'pendiente',
   prioridad: 'media',
   fechaInicio: '31-12-2026',
@@ -374,7 +375,7 @@ const formularioSinCambios = {
 test('cambiosDelCaso devuelve un objeto vacío si nada cambió (espacios en los extremos no cuentan)', () => {
   assert.deepEqual(cambiosDelCaso(casoGuardado, formularioSinCambios), {})
   assert.deepEqual(
-    cambiosDelCaso(casoGuardado, { ...formularioSinCambios, cliente: '  Gamesa ', descripcion: 'Declaración anual  ' }),
+    cambiosDelCaso(casoGuardado, { ...formularioSinCambios, descripcion: 'Declaración anual  ' }),
     {},
   )
 })
@@ -382,14 +383,14 @@ test('cambiosDelCaso devuelve un objeto vacío si nada cambió (espacios en los 
 test('cambiosDelCaso devuelve solo los campos cambiados, con el texto recortado', () => {
   const cambios = cambiosDelCaso(casoGuardado, {
     ...formularioSinCambios,
-    cliente: ' Gamesa Norte ',
+    clienteId: 8,
     prioridad: 'alta',
     fechaInicio: '05-01-2027',
     observaciones: 'Llamar al cliente',
   })
 
   assert.deepEqual(cambios, {
-    cliente: 'Gamesa Norte',
+    cliente_id: 8,
     prioridad: 'alta',
     fecha_inicio: '05-01-2027',
     observaciones: 'Llamar al cliente',

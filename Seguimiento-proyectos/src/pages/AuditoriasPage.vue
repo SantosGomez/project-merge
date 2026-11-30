@@ -19,6 +19,37 @@
       </q-btn>
     </div>
 
+    <!-- Aviso del mapeo (63c): lo antiguo se liga con un cliente del catálogo, sin cambiar su texto. -->
+    <q-banner
+      v-if="auditoriasSinCliente.length > 0"
+      rounded
+      dense
+      class="auditorias-page__aviso bg-dg-aviso-fondo text-dg-aviso-texto"
+      role="status"
+    >
+      <template #avatar><q-icon name="link_off" aria-hidden="true" /></template>
+      Tienes {{ auditoriasSinCliente.length }}
+      {{ auditoriasSinCliente.length === 1 ? 'auditoría' : 'auditorías' }} sin cliente del catálogo.
+      {{ auditoriasSinCliente.length === 1 ? 'Lígala' : 'Lígalas' }} al catálogo de clientes; el
+      texto no cambia.
+      <template #action>
+        <q-btn
+          flat
+          no-caps
+          icon="link"
+          label="Ligar con un cliente"
+          aria-haspopup="dialog"
+          class="control-touch boton-presionable"
+          @click="ligarAbierto = true"
+        >
+          <q-tooltip
+            >Elige el cliente del catálogo de cada auditoría sin cliente; el texto no
+            cambia.</q-tooltip
+          >
+        </q-btn>
+      </template>
+    </q-banner>
+
     <!-- Esqueleto con la forma de la lista; el texto se anuncia a los lectores de pantalla. -->
     <div v-if="cargando" class="auditorias-page__carga" role="status">
       <q-skeleton v-for="n in 3" :key="n" type="rect" height="88px" class="auditorias-page__skeleton" />
@@ -198,6 +229,13 @@
       @guardada="alGuardar"
     />
 
+    <LigarClientesDialog
+      v-model="ligarAbierto"
+      tipo="auditorias"
+      :registros="auditoriasSinCliente"
+      @ligado="cargarAuditoriasSinCliente"
+    />
+
     <ChatAuditoria
       v-if="chatAbierto"
       :model-value="Boolean(chatAbierto)"
@@ -219,9 +257,11 @@ import ChatAuditoria from '../components/ChatAuditoria.vue'
 import AuditoriasTabla from '../components/AuditoriasTabla.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorState from '../components/ErrorState.vue'
+import LigarClientesDialog from '../components/LigarClientesDialog.vue'
 import { listarAuditorias } from '../services/auditoriaService.js'
 import { listCounters } from '../services/counterService.js'
 import { eventos } from '../services/eventosService.js'
+import { listarSinCliente } from '../services/mapeoClientesService.js'
 import {
   contarPorSemaforo,
   filtrarAuditorias,
@@ -237,6 +277,17 @@ const session = useSessionStore()
 const auditorias = ref([])
 // Contadores asignables: solo los necesita el administrador para registrar y reasignar.
 const contadores = ref([])
+
+// Auditorías que creó la cuenta y aún no tienen cliente del catálogo (mapeo de la 63c).
+const auditoriasSinCliente = ref([])
+const ligarAbierto = ref(false)
+const cargarAuditoriasSinCliente = async () => {
+  try {
+    auditoriasSinCliente.value = await listarSinCliente('auditorias')
+  } catch {
+    // En silencio: el aviso solo ayuda; un fallo al leer no es un fallo de lo que se acaba de ligar.
+  }
+}
 
 const cargando = ref(true)
 const errorCarga = ref(null)
@@ -331,6 +382,7 @@ const cargar = async () => {
 }
 
 onMounted(cargar)
+onMounted(cargarAuditoriasSinCliente)
 
 // Relee la lista sin esqueleto (al volver a la ventana o cuando otro cambia una auditoría).
 const refrescarEnSilencio = async () => {
@@ -340,6 +392,7 @@ const refrescarEnSilencio = async () => {
   } catch {
     // Se conserva la lista que ya se ve; la siguiente visita la actualiza.
   }
+  cargarAuditoriasSinCliente()
 }
 
 // Al volver a la ventana (por ejemplo, al día siguiente) el semáforo y los días se refrescan.
@@ -374,6 +427,7 @@ const abrirEdicion = (id) => {
 
 const alRegistrar = (auditoria) => {
   auditorias.value = [auditoria, ...auditorias.value]
+  cargarAuditoriasSinCliente()
   // Si los filtros la ocultan, se dice por qué y se ofrece quitarlos.
   const oculta = !auditoriasFiltradas.value.some((a) => a.id === auditoria.id)
   $q.notify({
@@ -386,6 +440,8 @@ const alRegistrar = (auditoria) => {
 const alGuardar = (auditoria) => {
   auditorias.value = auditorias.value.map((a) => (a.id === auditoria.id ? auditoria : a))
   $q.notify({ type: 'positive', message: 'Cambios de la auditoría guardados.' })
+  // Editar una auditoría antigua la liga con su cliente: el aviso se pone al día.
+  cargarAuditoriasSinCliente()
 }
 
 const reintentar = () => cargar()

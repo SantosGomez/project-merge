@@ -151,7 +151,7 @@ describe('/juntas', () => {
     const junta = r.body.junta;
     assert.deepStrictEqual(
       Object.keys(junta).sort(),
-      ['cliente', 'creado_por', 'descripcion', 'estado', 'fin', 'id', 'inicio', 'lugar', 'modalidad', 'participantes', 'privada', 'puede_editar', 'responder_por', 'soy_organizador', 'titulo']
+      ['cliente', 'cliente_id', 'creado_por', 'descripcion', 'estado', 'fin', 'id', 'inicio', 'lugar', 'modalidad', 'participantes', 'privada', 'puede_editar', 'responder_por', 'soy_organizador', 'titulo']
     );
     assert.strictEqual(junta.privada, false);
     assert.strictEqual(junta.titulo, 'Cierre de mes');

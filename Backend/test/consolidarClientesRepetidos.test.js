@@ -3,6 +3,7 @@ const { describe, test, before, after } = require('node:test');
 const {
   prepararBaseDeDatos,
   crearUsuarioDePrueba,
+  crearClienteDePrueba,
   limpiarDatosDePrueba,
   cerrarBaseDeDatos,
 } = require('../soporte-pruebas/bd');
@@ -500,6 +501,128 @@ describe('rebanada 56e: consolidar clientes repetidos', () => {
     assert.strictEqual(descartado.campos, 'clave');
     assert.ok(eventos.some((e) => e.evento === 'consolidar_clientes_grupo'), 'cada grupo aplicado se registra');
     await query('DELETE FROM clientes WHERE id = ?', [conservar]);
+  });
+
+  describe('rebanada 63d: las filas ligadas por id se mueven con el cliente', () => {
+    const canonicoId = `ZZ TEST POR ID ${SUFIJO} SA DE CV`;
+    const varianteId = `zz test por id ${SUFIJO}, S.A. de C.V.`;
+    const canonicoSoloNulos = `ZZ TEST POR ID B ${SUFIJO} SA DE CV`;
+    const varianteSoloNulos = `zz test por id b ${SUFIJO}, S.A. de C.V.`;
+    const canonicoRen = `ZZ TEST REN ID ${SUFIJO} SA DE CV`;
+    const varianteRen = `zz test ren id ${SUFIJO}, S.A. de C.V.`;
+    const tituloJunta = `ZZ TEST JUNTA 63D ${SUFIJO}`;
+    const expediente = `ZZ63D-${SUFIJO}`;
+
+    const insertarCliente = async (nombre) =>
+      (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [nombre])).insertId;
+    const insertarCaso = async (contadorId, texto, clienteId) =>
+      (await query('INSERT INTO casos (contador_id, cliente, cliente_id, estado, prioridad) VALUES (?, ?, ?, ?, ?)', [contadorId, texto, clienteId, 'Pendiente', 'Media'])).insertId;
+    const insertarAuditoria = async (contadorId, texto, clienteId) =>
+      (
+        await query(
+          `INSERT INTO auditorias (Cliente, cliente_id, No_Expediente, Dependencia, TipoAud, Estatal, FechaPeriodo_inicio, FechaPeriodo_final,
+             FechaInicio, FechaVencimiento, CreadoPor, CreadoEn, ActualizadoEn)
+           VALUES (?, ?, ?, 'Dep', 'Fiscal', 0, '2026-01-01', '2026-06-30', '2026-07-01', '2026-08-01', ?, NOW(), NOW())`,
+          [texto, clienteId, expediente, contadorId]
+        )
+      ).insertId;
+    const insertarJunta = async (contadorId, texto, clienteId) =>
+      (
+        await query(
+          'INSERT INTO juntas (titulo, inicio, fin, creado_por, creado_en, actualizado_en, cliente, cliente_id) VALUES (?, NOW(), NOW(), ?, NOW(), NOW(), ?, ?)',
+          [tituloJunta, contadorId, texto, clienteId]
+        )
+      ).insertId;
+    const filaDe = async (tabla, columnaId, columnaTexto, id) =>
+      (await query(`SELECT ${columnaTexto} AS texto, cliente_id FROM ${tabla} WHERE ${columnaId} = ?`, [id]))[0];
+    const TABLAS = [
+      ['casos', 'id', 'cliente'],
+      ['auditorias', 'IdAuditoria', 'Cliente'],
+      ['juntas', 'id', 'cliente'],
+    ];
+
+    after(async () => {
+      const nombres = [canonicoId, varianteId, canonicoSoloNulos, varianteSoloNulos, canonicoRen, varianteRen];
+      await query('DELETE FROM juntas WHERE titulo = ?', [tituloJunta]);
+      await query('DELETE FROM auditorias WHERE No_Expediente = ?', [expediente]);
+      await query(`DELETE FROM clientes WHERE nombre IN (${nombres.map(() => '?').join(', ')})`, nombres);
+    });
+
+    test('al fusionar, casos, auditorías y juntas con cliente_id pasan al conservado aunque su texto sea distinto', async () => {
+      const contador = await crearUsuarioDePrueba('contador');
+      const conservar = await insertarCliente(canonicoId);
+      const fusionar = await insertarCliente(varianteId);
+      const ids = [
+        await insertarCaso(contador.id, 'texto libre que no coincide', fusionar),
+        await insertarAuditoria(contador.id, 'texto libre que no coincide', fusionar),
+        await insertarJunta(contador.id, 'texto libre que no coincide', fusionar),
+      ];
+
+      await consolidarClientes({
+        canonicos: [canonicoId],
+        aplicar: true,
+        aprobar: async () => true,
+        limitarA: [conservar, fusionar],
+      });
+
+      for (const [indice, [tabla, columnaId, columnaTexto]] of TABLAS.entries()) {
+        const fila = await filaDe(tabla, columnaId, columnaTexto, ids[indice]);
+        assert.strictEqual(Number(fila.cliente_id), conservar, `${tabla}: cliente_id pasa al conservado`);
+        assert.strictEqual(fila.texto, canonicoId, `${tabla}: la copia del nombre queda con el nombre del conservado`);
+      }
+    });
+
+    test('el texto solo se reescribe en filas sin cliente_id; una fila ligada a otro cliente no se toca', async () => {
+      const contador = await crearUsuarioDePrueba('contador');
+      const otroCliente = await crearClienteDePrueba(contador.id);
+      const conservar = await insertarCliente(canonicoSoloNulos);
+      const fusionar = await insertarCliente(varianteSoloNulos);
+      const sinLigar = await insertarCaso(contador.id, varianteSoloNulos, null);
+      const deOtro = await insertarCaso(contador.id, varianteSoloNulos, otroCliente.id);
+
+      await consolidarClientes({
+        canonicos: [canonicoSoloNulos],
+        aplicar: true,
+        aprobar: async () => true,
+        limitarA: [conservar, fusionar],
+      });
+
+      const fila = await filaDe('casos', 'id', 'cliente', sinLigar);
+      assert.strictEqual(fila.texto, canonicoSoloNulos, 'el texto de la fila sin ligar se actualiza');
+      assert.strictEqual(fila.cliente_id, null, 'sigue sin cliente_id: solo la persona decide ligarla');
+      const ajena = await filaDe('casos', 'id', 'cliente', deOtro);
+      assert.strictEqual(ajena.texto, varianteSoloNulos, 'la fila ligada a otro cliente no se reescribe');
+      assert.strictEqual(Number(ajena.cliente_id), otroCliente.id);
+    });
+
+    test('al renombrar al conservado, sus filas ligadas por id siguen ligadas y su copia del nombre se actualiza', async () => {
+      const contador = await crearUsuarioDePrueba('contador');
+      const unico = await insertarCliente(varianteRen);
+      const ids = [
+        await insertarCaso(contador.id, 'texto antiguo distinto', unico),
+        await insertarAuditoria(contador.id, 'texto antiguo distinto', unico),
+        await insertarJunta(contador.id, 'texto antiguo distinto', unico),
+      ];
+      const sinLigar = await insertarCaso(contador.id, varianteRen, null);
+
+      await consolidarClientes({
+        canonicos: [canonicoRen],
+        aplicar: true,
+        aprobar: async () => true,
+        limitarA: [unico],
+      });
+
+      const [cliente] = await query('SELECT nombre FROM clientes WHERE id = ?', [unico]);
+      assert.strictEqual(cliente.nombre, canonicoRen);
+      for (const [indice, [tabla, columnaId, columnaTexto]] of TABLAS.entries()) {
+        const fila = await filaDe(tabla, columnaId, columnaTexto, ids[indice]);
+        assert.strictEqual(Number(fila.cliente_id), unico, `${tabla}: sigue ligado por id`);
+        assert.strictEqual(fila.texto, canonicoRen, `${tabla}: la copia del nombre sigue al cliente`);
+      }
+      const huerfano = await filaDe('casos', 'id', 'cliente', sinLigar);
+      assert.strictEqual(huerfano.texto, canonicoRen, 'la fila sin ligar se actualiza por nombre, como antes');
+      assert.strictEqual(huerfano.cliente_id, null);
+    });
   });
 
   test('correrlo otra vez no cambia nada', async () => {

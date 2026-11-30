@@ -3,6 +3,7 @@ const { describe, test, before, after } = require('node:test');
 const {
   prepararBaseDeDatos,
   crearUsuarioDePrueba,
+  crearClienteDePrueba,
   limpiarDatosDePrueba,
   cerrarBaseDeDatos,
 } = require('../soporte-pruebas/bd');
@@ -21,11 +22,13 @@ let administrador;
 let tokenContador;
 let tokenOtroContador;
 let tokenAdmin;
+let clienteDelContador;
+let clienteDelOtroContador;
 
 // Datos mínimos de una auditoría válida, en el formato del formulario (DD-MM-AAAA).
 function auditoriaValida(cambios = {}) {
   return {
-    cliente: 'Cliente Ejemplo A, S.A. de C.V.',
+    cliente_id: clienteDelContador.id,
     no_expediente: 'VDM-EJEMPLO-001/2026',
     dependencia: 'SAT – ADAF',
     tipo_auditoria: 'Visita Domiciliaria',
@@ -48,7 +51,8 @@ async function testContadorRegistraYQuedaAsignado() {
   assert.strictEqual(respuesta.statusCode, 201, 'debe responder 201 al registrar');
   const { auditoria } = respuesta.body;
   assert.ok(Number.isInteger(auditoria.id) && auditoria.id > 0, 'debe devolver el id');
-  assert.strictEqual(auditoria.cliente, 'Cliente Ejemplo A, S.A. de C.V.');
+  assert.strictEqual(auditoria.cliente, clienteDelContador.nombre);
+  assert.strictEqual(auditoria.cliente_id, clienteDelContador.id);
   assert.strictEqual(auditoria.no_expediente, 'VDM-EJEMPLO-001/2026');
   assert.strictEqual(auditoria.tipo_auditoria, 'Visita Domiciliaria');
   assert.strictEqual(auditoria.estatal, false);
@@ -99,14 +103,16 @@ async function testCamposObligatorios() {
     fecha_vencimiento: /fecha de vencimiento/,
   };
   for (const [campo, mensaje] of Object.entries(obligatorios)) {
-    const respuesta = await registrar(auditoriaValida({ [campo]: '' }), tokenContador);
+    // Sin cliente_id el cliente queda vacío; los demás campos se vacían directamente
+    const cambios = campo === 'cliente' ? { cliente_id: undefined, cliente: '' } : { [campo]: '' };
+    const respuesta = await registrar(auditoriaValida(cambios), tokenContador);
     assert.strictEqual(respuesta.statusCode, 400, `sin ${campo} debe responder 400`);
     assert.match(respuesta.body.mensaje, mensaje, `el mensaje debe nombrar ${campo}`);
   }
 }
 
 async function testTextoDemasiadoLargo() {
-  const respuesta = await registrar(auditoriaValida({ cliente: 'x'.repeat(101) }), tokenContador);
+  const respuesta = await registrar(auditoriaValida({ cliente_id: undefined, cliente: 'x'.repeat(101) }), tokenContador);
 
   assert.strictEqual(respuesta.statusCode, 400);
   assert.match(respuesta.body.mensaje, /cliente.*100/);
@@ -157,8 +163,8 @@ async function listar(token) {
 }
 
 async function testCadaQuienVeLoQueLeToca() {
-  const propia = (await registrar(auditoriaValida({ cliente: 'Propia' }), tokenContador)).body.auditoria;
-  const ajena = (await registrar(auditoriaValida({ cliente: 'Ajena' }), tokenOtroContador)).body.auditoria;
+  const propia = (await registrar(auditoriaValida(), tokenContador)).body.auditoria;
+  const ajena = (await registrar(auditoriaValida({ cliente_id: clienteDelOtroContador.id }), tokenOtroContador)).body.auditoria;
 
   const delContador = await listar(tokenContador);
   assert.strictEqual(delContador.statusCode, 200);
@@ -245,12 +251,12 @@ async function testContadorNoReasigna() {
 }
 
 async function testObtenerUnaAuditoria() {
-  const original = await registrarDelContador({ cliente: 'Ficha' });
+  const original = await registrarDelContador();
   const obtener = (id, token) => peticion(servidor.puerto, 'GET', `/auditorias/${id}`, null, token);
 
   const propia = await obtener(original.id, tokenContador);
   assert.strictEqual(propia.statusCode, 200);
-  assert.strictEqual(propia.body.auditoria.cliente, 'Ficha');
+  assert.strictEqual(propia.body.auditoria.cliente, clienteDelContador.nombre);
   assert.ok(propia.body.auditoria.fase_actual, 'trae el seguimiento calculado');
   assert.strictEqual(propia.body.auditoria.semaforo, 'En tiempo');
 
@@ -266,6 +272,8 @@ describe('Rutas de auditorías', () => {
     contador = await crearUsuarioDePrueba('contador');
     otroContador = await crearUsuarioDePrueba('contador');
     administrador = await crearUsuarioDePrueba('administrador');
+    clienteDelContador = await crearClienteDePrueba(contador.id);
+    clienteDelOtroContador = await crearClienteDePrueba(otroContador.id);
     tokenContador = await iniciarSesion(servidor.puerto, contador.correo, contador.password);
     tokenOtroContador = await iniciarSesion(servidor.puerto, otroContador.correo, otroContador.password);
     tokenAdmin = await iniciarSesion(servidor.puerto, administrador.correo, administrador.password);

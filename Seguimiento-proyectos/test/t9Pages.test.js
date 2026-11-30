@@ -91,7 +91,7 @@ describe('T9 — registro de caso en diálogo (P-4, RF-19 a RF-25, RF-43)', () =
   it('el diálogo pide cliente y prioridad y muestra estado y contador de solo lectura (RF-19, RF-20)', () => {
     assert.match(caseFormSource, /<q-dialog/)
     assert.match(caseFormSource, /Registrar caso/)
-    assert.match(caseFormSource, /v-model="client"/)
+    assert.match(caseFormSource, /<SelectorCliente[\s\S]*?v-model="clienteId"/)
     assert.match(caseFormSource, /v-model="priority"/)
     assert.match(caseFormSource, /PriorityTag/)
 
@@ -109,17 +109,15 @@ describe('T9 — registro de caso en diálogo (P-4, RF-19 a RF-25, RF-43)', () =
 
   it('valida con los códigos de CASE_ERROR_CODES y mensajes en español (RF-22 a RF-24)', () => {
     assert.match(caseFormSource, /CASE_ERROR_CODES\.clientRequired/)
-    assert.match(caseFormSource, /CASE_ERROR_CODES\.clientTooLong/)
     assert.match(caseFormSource, /CASE_ERROR_CODES\.priorityRequired/)
-    assert.match(caseFormSource, /El cliente es obligatorio\./)
-    assert.match(caseFormSource, /El cliente supera los 80 caracteres permitidos\./)
+    assert.match(caseFormSource, /Elige un cliente del catálogo\./)
     assert.match(caseFormSource, /Elige una prioridad\./)
   })
 
   it('registra con el store, limpia y cierra el diálogo al confirmar (RF-21)', () => {
     assert.match(caseFormSource, /cases\.crearCaso\(/)
     // Sin caso (registro) el formulario vuelve a quedar vacío.
-    assert.match(caseFormSource, /client\.value = caso\?\.cliente \?\? ''/)
+    assert.match(caseFormSource, /clienteId\.value = caso\?\.cliente_id \?\? null/)
     assert.match(caseFormSource, /priority\.value = caso\?\.prioridad \?\? ''/)
     assert.match(caseFormSource, /dialogoAbierto\.value = false/)
     assert.match(caseFormSource, /emit\('registrado'/)

@@ -1,11 +1,12 @@
 const express = require('express');
 const router = express.Router();
 const { authenticateToken } = require('../middlewares/authMiddleware');
-const { requireContadorOAuxiliar, requireLlevaClientes } = require('../middlewares/roleMiddleware');
+const { requireContadorOAuxiliar, requireLlevaClientes, requireElegirCliente } = require('../middlewares/roleMiddleware');
 const {
   listarMisClientes,
   miCartera,
   buscarCatalogo,
+  listarElegibles,
   vincularClientes,
   desvincularCliente,
 } = require('../controllers/ClienteController');
@@ -23,6 +24,9 @@ router.get('/mi-cartera', authenticateToken, requireLlevaClientes, asyncHandler(
 
 // GET /clientes/catalogo — Busca clientes activos del catálogo para vincularlos
 router.get('/catalogo', authenticateToken, requireLlevaClientes, asyncHandler(buscarCatalogo));
+
+// GET /clientes/elegibles — Clientes activos que quien consulta puede elegir en casos, auditorías y juntas
+router.get('/elegibles', authenticateToken, requireElegirCliente, asyncHandler(listarElegibles));
 
 // POST /clientes/vinculos — Vincula clientes del catálogo a la cartera propia (todo o nada)
 router.post('/vinculos', authenticateToken, requireLlevaClientes, asyncHandler(vincularClientes));

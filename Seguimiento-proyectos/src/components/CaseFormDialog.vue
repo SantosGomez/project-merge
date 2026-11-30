@@ -26,28 +26,18 @@
             <label for="client-field" class="form-label"
               >Cliente <span aria-hidden="true" class="required-mark">*</span></label
             >
-            <q-input
+            <SelectorCliente
               ref="clienteInput"
-              for="client-field"
-              v-model="client"
-              type="text"
-              placeholder="Nombre del cliente"
-              maxlength="80"
-              outlined
-              dense
-              counter
-              class="input-moderno"
-              aria-required="true"
-              aria-describedby="client-help"
-              :error="!!errorDeCampo('client_required', 'client_too_long')"
-              :error-message="errorDeCampo('client_required', 'client_too_long')"
-              @update:model-value="clearFormError('client_required', 'client_too_long')"
-            >
-              <template #prepend>
-                <q-icon name="person" />
-              </template>
-            </q-input>
-            <p id="client-help" class="form-help">Máximo 80 caracteres visibles.</p>
+              v-model="clienteId"
+              input-id="client-field"
+              :actual="clienteActual"
+              :antes="clienteAntes"
+              requerido
+              describedBy="client-help"
+              :error="errorDeCampo('client_required')"
+              @update:model-value="clearFormError('client_required')"
+            />
+            <p id="client-help" class="form-help">{{ ayudaCliente }}</p>
           </div>
 
           <div class="form-group">
@@ -482,13 +472,13 @@ import { computed, nextTick, ref, watch } from 'vue'
 
 import ErrorState from './ErrorState.vue'
 import PriorityTag from './PriorityTag.vue'
+import SelectorCliente from './SelectorCliente.vue'
 import { CASE_ERROR_CODES, cambiosDelCaso } from '../utils/caseRules.js'
 import { diaPermitidoParaVencimiento, fechaADominioBackend, fechaParaFormulario } from '../utils/fechasCaso.js'
 import { PRIORITIES, PRIORITY_LABELS, STATUS_LABELS, STATUSES, MAX_DESCRIPCION_LENGTH, MAX_OBSERVACIONES_LENGTH } from '../utils/constants.js'
 import { prioridadABackend } from '../utils/traduccionBackend.js'
 import { hoyLocal } from '../utils/filtrosCasos.js'
 import {
-  validarCliente,
   validarFechaInicio,
   validarFechaVencimiento,
   validarPrioridad,
@@ -608,7 +598,8 @@ const textos = computed(() => {
 const cases = useCasesStore()
 const session = useSessionStore()
 
-const client = ref('')
+// Id del cliente del catálogo elegido en el selector (null mientras no se elige).
+const clienteId = ref(null)
 const priority = ref('')
 // Errores de validación por código de campo: { client_required: 'El cliente es obligatorio.', … }.
 const erroresCampo = ref({})
@@ -620,6 +611,22 @@ const confirmacionAbierta = ref(false)
 const assignedCounter = computed(() =>
   session.nombreVisible ? { id: session.id, name: session.nombreVisible } : null,
 )
+
+// Al editar, el cliente que ya tiene el caso (se muestra aunque ya no sea elegible) y, si es un caso
+// antiguo sin cliente del catálogo, su texto anterior.
+const clienteActual = computed(() =>
+  modoEdicion.value && props.caso?.cliente_id
+    ? { id: props.caso.cliente_id, nombre: props.caso.cliente }
+    : null,
+)
+const clienteAntes = computed(() =>
+  modoEdicion.value && !props.caso?.cliente_id ? String(props.caso?.cliente ?? '') : '',
+)
+const ayudaCliente = computed(() => {
+  if (modoAsignacion.value) return 'Elige uno de los clientes activos del catálogo.'
+  if (session.esAuxiliar) return 'Elige un cliente de tu cartera o de la de tu contador.'
+  return 'Elige un cliente de tu cartera.'
+})
 
 const priorityOptions = computed(() =>
   PRIORITIES.map((p) => ({ label: PRIORITY_LABELS[p], value: p })),
@@ -652,7 +659,7 @@ const mesInicialVencimiento = computed(() => {
 const cambios = computed(() =>
   modoEdicion.value
     ? cambiosDelCaso(props.caso, {
-        cliente: client.value,
+        clienteId: clienteId.value,
         estado: estado.value,
         prioridad: priority.value,
         fechaInicio: fechaInicio.value,
@@ -669,9 +676,10 @@ const hayCambios = computed(() => Object.keys(cambios.value).length > 0)
 // Hay algo que se perdería al cerrar: en edición, un cambio; en registro, cualquier dato escrito.
 const hayDatosSinGuardar = computed(() => {
   if (modoEdicion.value) return hayCambios.value
-  const campos = [client, priority, fechaInicio, fechaVencimiento, descripcion, observaciones]
+  const campos = [priority, fechaInicio, fechaVencimiento, descripcion, observaciones]
   return (
     campos.some((campo) => String(campo.value ?? '').trim() !== '') ||
+    clienteId.value !== null ||
     importante.value ||
     contadorId.value !== null
   )
@@ -709,7 +717,7 @@ const enfocarPrimerError = () =>
 // Registro: formulario vacío. Edición: los valores actuales del caso.
 const reiniciarFormulario = () => {
   const caso = props.caso
-  client.value = caso?.cliente ?? ''
+  clienteId.value = caso?.cliente_id ?? null
   priority.value = caso?.prioridad ?? ''
   estado.value = caso?.estado ?? ''
   fechaInicio.value = fechaParaFormulario(caso?.fecha_inicio)
@@ -761,16 +769,11 @@ const MENSAJES_VENCIMIENTO = {
 }
 
 /** Todos los errores del formulario de una vez, por código de campo ({} si todo está bien). */
-const validarFormulario = (clienteLimpio, prioridadBackend, fechaLimpia) => {
+const validarFormulario = (prioridadBackend, fechaLimpia) => {
   const errores = {}
 
-  const validacionCliente = validarCliente(clienteLimpio)
-  if (!validacionCliente.valido) {
-    if (validacionCliente.error === 'cliente_requerido') {
-      errores[CASE_ERROR_CODES.clientRequired] = 'El cliente es obligatorio.'
-    } else {
-      errores[CASE_ERROR_CODES.clientTooLong] = 'El cliente supera los 80 caracteres permitidos.'
-    }
+  if (clienteId.value === null) {
+    errores[CASE_ERROR_CODES.clientRequired] = 'Elige un cliente del catálogo.'
   }
 
   if (!validarPrioridad(prioridadBackend).valido) {
@@ -830,12 +833,11 @@ const submitCase = async () => {
 
   errorGuardado.value = null
 
-  const clienteLimpio = client.value.trim()
   const prioridadBackend = prioridadABackend(priority.value)
   const fechaLimpia = fechaInicio.value.trim()
 
   // Se revisan todos los campos a la vez: el contador ve juntos todos los errores.
-  erroresCampo.value = validarFormulario(clienteLimpio, prioridadBackend, fechaLimpia)
+  erroresCampo.value = validarFormulario(prioridadBackend, fechaLimpia)
   if (Object.keys(erroresCampo.value).length > 0) {
     enfocarPrimerError()
     return
@@ -856,7 +858,7 @@ const submitCase = async () => {
   }
 
   const datosDelCaso = {
-    cliente: clienteLimpio,
+    cliente_id: clienteId.value,
     prioridad: prioridadBackend,
     fecha_inicio: fechaLimpia || undefined,
     descripcion: descripcion.value || undefined,
@@ -869,17 +871,18 @@ const submitCase = async () => {
     : modoAuxiliar.value
       ? await auxiliares.crearCasoComoAuxiliar(props.contadorDuenioId, datosDelCaso)
       : modoAsignacion.value
-      ? await cases.asignarCaso(contadorId.value, [
-          datosDelCaso.cliente,
+      ? await cases.asignarCaso(
+          contadorId.value,
+          datosDelCaso.cliente_id,
           datosDelCaso.prioridad,
           datosDelCaso.fecha_inicio,
           datosDelCaso.descripcion,
           datosDelCaso.observaciones,
           datosDelCaso.importante,
           datosDelCaso.fecha_vencimiento,
-        ])
+        )
       : await cases.crearCaso(
-          datosDelCaso.cliente,
+          datosDelCaso.cliente_id,
           datosDelCaso.prioridad,
           datosDelCaso.fecha_inicio,
           datosDelCaso.descripcion,

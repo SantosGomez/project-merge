@@ -239,6 +239,31 @@ async function requireCalendario(req, res, next) {
   next();
 }
 
+/**
+ * Middleware para elegir un cliente del catálogo al registrar casos, auditorías o juntas: permite a
+ * administrador, contador, auxiliar y recepcionista (usuarios_de_sistema no registra nada de eso).
+ * @param {Object} req - Objeto de petición (debe contener req.user con rol).
+ * @param {Object} res - Objeto de respuesta.
+ * @param {Function} next - Función siguiente del middleware.
+ */
+async function requireElegirCliente(req, res, next) {
+  if (!req.user) {
+    res.status(403).json(
+      buildError('Acceso denegado', 'usuario autenticado', 'Inicia sesión para elegir un cliente')
+    );
+    return;
+  }
+
+  if (!['administrador', 'contador', 'auxiliar', 'recepcionista'].includes(req.user.rol)) {
+    res.status(403).json(
+      buildError('Rol insuficiente', 'usuario autenticado', 'Se requiere rol de administrador, contador, auxiliar o recepcionista para elegir un cliente')
+    );
+    return;
+  }
+
+  next();
+}
+
 module.exports = {
   requireAdmin,
   requireAdminOrSistema,
@@ -249,4 +274,5 @@ module.exports = {
   requireAltaClientes,
   requireLlevaClientes,
   requireCalendario,
+  requireElegirCliente,
 };

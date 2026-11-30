@@ -3,6 +3,7 @@ const { describe, test, before, after, beforeEach } = require('node:test');
 const {
   prepararBaseDeDatos,
   crearUsuarioDePrueba,
+  crearClienteDePrueba,
   limpiarDatosDePrueba,
   cerrarBaseDeDatos,
 } = require('../soporte-pruebas/bd');
@@ -23,7 +24,8 @@ let tokenAdmin;
 let tokenDueno;
 let tokenAuxiliar;
 
-const CASO_NUEVO = { cliente: 'zz_test_ caso nuevo', prioridad: 'Media', fecha_vencimiento: '2099-12-31' };
+// `cliente_id` se llena en `before` con un cliente del catálogo de la cartera del contador.
+const CASO_NUEVO = { cliente_id: undefined, prioridad: 'Media', fecha_vencimiento: '2099-12-31' };
 
 async function crearCaso(contadorId, datos = {}) {
   const resultado = await query(
@@ -44,6 +46,7 @@ describe('Escalar casos de un auxiliar', () => {
     dueno = await crearUsuarioDePrueba('contador');
     auxiliar = await crearUsuarioDePrueba('auxiliar');
     await asignarAuxiliar(dueno.id, auxiliar.id);
+    CASO_NUEVO.cliente_id = (await crearClienteDePrueba(dueno.id)).id;
     servidor = await iniciarServidor();
     tokenAdmin = await iniciarSesion(servidor.puerto, admin.correo, admin.password);
     tokenDueno = await iniciarSesion(servidor.puerto, dueno.correo, dueno.password);

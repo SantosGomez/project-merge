@@ -1,6 +1,7 @@
 const { query, conTransaccion } = require('../config/db');
 const { agregarContador, quitarContador, reemplazarContadores, contadoresDe, SQL_PRINCIPAL_DE_C } = require('./ClienteContadorModel');
 const { formatLocalDate, nowLocal } = require('../utils/dateUtils');
+const { buildError } = require('../utils/errorUtils');
 
 /**
  * Clientes propios de cada contador o auxiliar («Mi trabajo > Mis actividades»).
@@ -332,7 +333,146 @@ async function nombreDe(clienteId, ejecutar = query) {
   return filas[0].nombre;
 }
 
+/**
+ * Condición SQL (sobre la tabla `clientes`, sin alias) que dice qué clientes puede elegir quien hace la petición
+ * para ligarlos a un caso, auditoría o junta. Es la regla única de elegibilidad por rol (rebanadas 63b-1 y
+ * 63b-2): la usan tanto `validarClienteElegible` como `listarElegibles`, para que la lista y la validación
+ * nunca discrepen. Administrador y recepcionista: cualquiera; contador: su cartera (`cliente_contador`);
+ * auxiliar: su cartera o la del contador al que apoya (`contador_auxiliar`); otro rol: ninguno.
+ * No incluye el filtro de «activo»: eso lo pide cada consulta.
+ * @param {{ id: number|string, rol: string }} usuario - `req.user`.
+ * @returns {{ sql: string, params: Array<number> }} Fragmento listo para un `AND` y sus parámetros.
+ */
+function condicionDeElegibles(usuario) {
+  const usuarioId = Number(usuario.id);
+  if (usuario.rol === 'administrador' || usuario.rol === 'recepcionista') return { sql: '1 = 1', params: [] };
+  if (usuario.rol === 'contador') {
+    return { sql: ES_CONTADOR_DEL_CLIENTE, params: [usuarioId] };
+  }
+  if (usuario.rol === 'auxiliar') {
+    return {
+      sql: `EXISTS (SELECT 1 FROM cliente_contador cc WHERE cc.cliente_id = clientes.id
+              AND (cc.usuario_id = ? OR cc.usuario_id IN (SELECT contador_id FROM contador_auxiliar WHERE auxiliar_id = ?)))`,
+      params: [usuarioId, usuarioId],
+    };
+  }
+  return { sql: '1 = 0', params: [] };
+}
+
+/**
+ * Decide si quien hace la petición puede ligar un cliente del catálogo a un caso, auditoría o junta
+ * (rebanada 63b-1). El cliente debe venir como entero positivo, existir y estar activo, y cumplir
+ * `condicionDeElegibles` según el rol.
+ * @param {*} valor - Lo que llegó como `cliente_id`.
+ * @param {{ id: number|string, rol: string }} usuario - `req.user`.
+ * @param {Function} [ejecutar] - `query` o la función de una transacción.
+ * @returns {Promise<{ valor: number, nombre: string }|{ error: { mensaje: string } }>} El cliente elegible o el
+ *   error en tres partes (sobre `cliente`) listo para responder 400.
+ */
+async function validarClienteElegible(valor, usuario, ejecutar = query) {
+  if (!Number.isSafeInteger(valor) || valor <= 0) {
+    return { error: buildError('Dato inválido', 'cliente', 'Elige un cliente del catálogo') };
+  }
+  const filas = await ejecutar('SELECT nombre, activo FROM clientes WHERE id = ?', [valor]);
+  if (filas.length === 0 || !filas[0].activo) {
+    return { error: buildError('El cliente no está disponible', 'cliente', 'Elige un cliente activo del catálogo') };
+  }
+  const condicion = condicionDeElegibles(usuario);
+  const enSuCartera = await ejecutar(`SELECT 1 FROM clientes WHERE id = ? AND ${condicion.sql}`, [valor, ...condicion.params]);
+  if (enSuCartera.length === 0) {
+    return { error: buildError('Ese cliente no está en tu cartera', 'cliente', 'Vincúlalo en Mi perfil o elige otro') };
+  }
+  return { valor, nombre: filas[0].nombre };
+}
+
+/**
+ * Clientes activos que quien hace la petición puede elegir para un caso, auditoría o junta (rebanada 63b-2),
+ * con la misma regla que `validarClienteElegible`. La búsqueda por nombre o clave no distingue mayúsculas ni
+ * acentos (colación de la tabla).
+ * @param {{ id: number|string, rol: string }} usuario - `req.user`.
+ * @param {string} texto - Texto buscado (puede ir vacío).
+ * @param {number} limite - Máximo de resultados (ya validado por el controlador).
+ * @returns {Promise<Array<{ id: number, clave: string|null, nombre: string }>>}
+ */
+async function listarElegibles(usuario, texto, limite) {
+  const condicion = condicionDeElegibles(usuario);
+  const patron = `%${escaparComodines(texto)}%`;
+  // El límite es un entero que ya validó el controlador, por eso va en el texto y no como parámetro.
+  const filas = await query(
+    `SELECT id, clave, nombre FROM clientes
+     WHERE activo = 1 AND ${condicion.sql} AND (nombre LIKE ? OR clave LIKE ?)
+     ORDER BY nombre ASC, id ASC
+     LIMIT ${Number(limite)}`,
+    [...condicion.params, patron, patron]
+  );
+  return filas.map((fila) => ({ id: fila.id, clave: fila.clave, nombre: fila.nombre }));
+}
+
+// Palabras que no ayudan a reconocer a un cliente (artículos y tipos de sociedad).
+const PALABRAS_SIN_PESO = new Set(['del', 'las', 'los', 'cv', 'sapi', 'sas']);
+const MAX_SUGERENCIAS = 3;
+// El catálogo completo cabe de sobra (cientos de clientes); este tope solo evita una lectura sin fin.
+const MAX_CLIENTES_PARA_SUGERIR = 5000;
+
+/**
+ * Palabras de un texto de cliente para compararlo: sin acentos, en minúsculas, de 3 letras o más y sin
+ * artículos ni tipos de sociedad. Misma idea que `claveDeCliente` del frontend, pero por palabras.
+ * @param {*} texto - Nombre escrito a mano o del catálogo.
+ * @returns {Array<string>} Palabras sin repetir.
+ */
+function palabrasDeCliente(texto) {
+  const palabras = String(texto ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((palabra) => palabra.length >= 3 && !PALABRAS_SIN_PESO.has(palabra));
+  return [...new Set(palabras)];
+}
+
+/**
+ * Hasta tres clientes que se parecen a un texto: igual, o con al menos la mitad de las palabras del más corto
+ * en común. Primero el que más palabras comparte.
+ * @param {string} texto - Texto escrito a mano en el caso o la auditoría.
+ * @param {Array<{ id: number, clave: string|null, nombre: string }>} elegibles - Clientes que la persona puede elegir.
+ * @returns {Array<{ id: number, clave: string|null, nombre: string }>}
+ */
+function sugerirClientes(texto, elegibles) {
+  const buscadas = palabrasDeCliente(texto);
+  if (buscadas.length === 0) return [];
+  const clave = buscadas.join(' ');
+  const puntuados = [];
+  for (const cliente of elegibles) {
+    const propias = palabrasDeCliente(cliente.nombre);
+    const compartidas = propias.filter((palabra) => buscadas.includes(palabra)).length;
+    if (compartidas === 0) continue;
+    const mitad = Math.min(buscadas.length, propias.length) / 2;
+    if (compartidas < mitad) continue;
+    const exacto = propias.join(' ') === clave;
+    puntuados.push({ cliente, puntos: (exacto ? 1000 : 0) + compartidas * 10 + compartidas / propias.length });
+  }
+  puntuados.sort((a, b) => b.puntos - a.puntos || a.cliente.nombre.localeCompare(b.cliente.nombre, 'es'));
+  return puntuados.slice(0, MAX_SUGERENCIAS).map(({ cliente }) => cliente);
+}
+
+/**
+ * Agrega a cada fila (con su texto en `cliente`) las sugerencias entre los clientes que quien consulta puede
+ * elegir (rebanada 63c). Lee la lista de elegibles una sola vez.
+ * @param {{ id: number|string, rol: string }} usuario - `req.user`.
+ * @param {Array<{ cliente: string }>} filas - Casos o auditorías sin `cliente_id`.
+ * @returns {Promise<Array<Object>>} Las mismas filas con `sugerencias`.
+ */
+async function agregarSugerencias(usuario, filas) {
+  if (filas.length === 0) return [];
+  const elegibles = await listarElegibles(usuario, '', MAX_CLIENTES_PARA_SUGERIR);
+  return filas.map((fila) => ({ ...fila, sugerencias: sugerirClientes(fila.cliente, elegibles) }));
+}
+
 module.exports = {
+  validarClienteElegible,
+  listarElegibles,
+  agregarSugerencias,
+  sugerirClientes,
   nombreDe,
   listarCartera,
   buscarParaCartera,

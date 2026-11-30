@@ -28,6 +28,9 @@ const LIMITE_POR_OMISION = 25;
 const LONGITUD_MAX_BUSQUEDA = 150;
 
 const ERROR_LIMITE = buildError('El límite no es válido', 'límite', `Envía un número entero de 1 a ${MAX_CLIENTES_POR_VINCULO}`);
+const LIMITE_ELEGIBLES_POR_OMISION = 50;
+const MAX_ELEGIBLES = 200;
+const ERROR_LIMITE_ELEGIBLES = buildError('El límite no es válido', 'límite', `Envía un número entero de 1 a ${MAX_ELEGIBLES}`);
 const ERROR_BUSQUEDA = buildError(
   'El texto buscado es demasiado largo',
   'búsqueda',
@@ -92,6 +95,28 @@ async function buscarCatalogo(req, res) {
 }
 
 /**
+ * GET /clientes/elegibles?q=&limite= — Clientes activos que la persona puede elegir para un caso, auditoría o
+ * junta (misma regla que `ClienteModel.validarClienteElegible`; la lista del selector de los formularios).
+ * @param {Object} req - Petición Express.
+ * @param {Object} res - Respuesta Express.
+ */
+async function listarElegibles(req, res) {
+  const texto = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (texto.length > LONGITUD_MAX_BUSQUEDA) return res.status(400).json(ERROR_BUSQUEDA);
+
+  let limite = LIMITE_ELEGIBLES_POR_OMISION;
+  if (req.query.limite !== undefined) {
+    const pedido = typeof req.query.limite === 'string' ? parseCounterId(req.query.limite) : null;
+    if (pedido === null) return res.status(400).json(ERROR_LIMITE_ELEGIBLES);
+    if (pedido > MAX_ELEGIBLES) return res.status(400).json(ERROR_LIMITE_ELEGIBLES);
+    limite = pedido;
+  }
+
+  const clientes = await ClienteModel.listarElegibles(req.user, texto, limite);
+  return res.status(200).json({ clientes });
+}
+
+/**
  * POST /clientes/vinculos — Vincula a la cuenta como contador de clientes activos del catálogo.
  * @param {Object} req - Petición Express.
  * @param {Object} res - Respuesta Express.
@@ -129,6 +154,7 @@ module.exports = {
   listarMisClientes,
   miCartera,
   buscarCatalogo,
+  listarElegibles,
   vincularClientes,
   desvincularCliente,
 };

@@ -228,17 +228,16 @@ describe('cliente, modalidad y lugar (rebanada 43)', () => {
       plantillaForm,
       /for="junta-(cliente|modalidad|lugar)"[^>]*>[^<]*<span[^>]*required-mark/,
     )
-    assert.match(plantillaForm, /:maxlength="MAX_CLIENTE"/)
+    // El cliente ya no se escribe: lo elige SelectorCliente (con el mismo `for` que su etiqueta).
+    assert.match(plantillaForm, /<SelectorCliente[^>]*input-id="junta-cliente"/)
     assert.match(plantillaForm, /:maxlength="MAX_LUGAR"/)
   })
 
-  it('«Elegir de mis clientes» solo se ofrece con «Mis actividades» y la lista sale de listarClientes', () => {
-    assert.match(plantillaForm, /Elegir de mis clientes/)
-    assert.match(plantillaForm, /v-if="puedeElegirClientes"/)
-    assert.match(formulario, /session\.actividadesHabilitadas/)
-    assert.match(formulario, /listarClientes/)
-    assert.match(formulario, /Aún no tienes clientes activos en tu cartera\./)
-    assert.match(plantillaForm, /Reintentar/)
+  it('el cliente de la junta se elige del catálogo con el selector (opcional, se puede quitar) y ya no hay «Elegir de mis clientes»', () => {
+    assert.match(plantillaForm, /<SelectorCliente[\s\S]*?v-model="clienteId"[\s\S]*?limpiable/)
+    assert.doesNotMatch(plantillaForm, /Elegir de mis clientes|puedeElegirClientes/)
+    assert.doesNotMatch(formulario, /listarClientes|session\.actividadesHabilitadas/)
+    assert.match(plantillaForm, /Opcional\./)
   })
 
   it('la modalidad es Presencial / Virtual y el lugar cambia de ejemplo según ella', () => {
@@ -254,10 +253,10 @@ describe('cliente, modalidad y lugar (rebanada 43)', () => {
       formulario.indexOf('const fotoDelFormulario'),
       formulario.indexOf('const hayDatosSinGuardar'),
     )
-    for (const campo of ['cliente.value', 'modalidad.value', 'lugar.value']) {
+    for (const campo of ['clienteId.value', 'modalidad.value', 'lugar.value']) {
       assert.ok(foto.includes(campo), `${campo} no está en la foto`)
     }
-    assert.match(formulario, /cliente\.value = j\?\.cliente \?\? ''/)
+    assert.match(formulario, /clienteId\.value = j\?\.cliente_id \?\? null/)
     assert.match(formulario, /modalidad\.value = j\?\.modalidad \?\? null/)
     assert.match(formulario, /lugar\.value = j\?\.lugar \?\? ''/)
     assert.match(formulario, /cliente: 'cliente'/)

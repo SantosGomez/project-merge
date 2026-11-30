@@ -22,26 +22,18 @@
 
             <div class="form-group">
               <label for="aud-cliente" class="form-label">Cliente <span aria-hidden="true" class="required-mark">*</span></label>
-              <q-input
+              <SelectorCliente
                 ref="clienteInput"
-                v-model="cliente"
-                for="aud-cliente"
-                type="text"
-                placeholder="Nombre del cliente auditado"
-                maxlength="100"
-                outlined
-                dense
-                counter
-                class="input-moderno"
-                aria-required="true"
-                :error="!!errorDeCampo('cliente')"
-                :error-message="errorDeCampo('cliente')"
+                v-model="clienteId"
+                input-id="aud-cliente"
+                :actual="clienteActual"
+                :antes="clienteAntes"
+                requerido
+                describedBy="aud-cliente-help"
+                :error="errorDeCampo('cliente')"
                 @update:model-value="clearError('cliente')"
-              >
-                <template #prepend>
-                  <q-icon name="person" />
-                </template>
-              </q-input>
+              />
+              <p id="aud-cliente-help" class="form-help">{{ ayudaCliente }}</p>
             </div>
 
             <div class="form-group">
@@ -409,6 +401,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 
 import ErrorState from './ErrorState.vue'
+import SelectorCliente from './SelectorCliente.vue'
 import { actualizarAuditoria, registrarAuditoria } from '../services/auditoriaService.js'
 import { fechaADominioBackend } from '../utils/fechasCaso.js'
 import { etiquetaEstado } from '../utils/semaforoAuditoria.js'
@@ -491,7 +484,6 @@ const CAMPOS_FECHA = [
 
 // Campos de texto obligatorios y su mensaje, en el orden del formulario (el foco va al primero).
 const CAMPOS_TEXTO = [
-  ['cliente', 'Escribe el nombre del cliente.'],
   ['noExpediente', 'Escribe el no. de expediente u orden.'],
   ['dependencia', 'Escribe la dependencia que audita.'],
   ['tipoAud', 'Elige o escribe el tipo de auditoría.'],
@@ -501,7 +493,8 @@ const textos = computed(() => (modoEdicion.value ? TEXTOS_EDICION : TEXTOS_REGIS
 
 const guardando = ref(false)
 
-const cliente = ref('')
+// Id del cliente del catálogo elegido en el selector (null mientras no se elige).
+const clienteId = ref(null)
 const noExpediente = ref('')
 const dependencia = ref('')
 const tipoAud = ref('')
@@ -514,7 +507,7 @@ const contadoresSeleccionados = ref([])
 
 const clienteInput = ref(null)
 const tarjeta = ref(null)
-// Errores de validación por campo: { cliente: 'Escribe el nombre del cliente.', … }.
+// Errores de validación por campo: { cliente: 'Elige un cliente del catálogo.', … }.
 const erroresCampo = ref({})
 const errorGuardado = ref(null)
 const confirmacionAbierta = ref(false)
@@ -523,6 +516,22 @@ const fotoInicial = ref('')
 
 const opcionesEstado = ['Pendiente', 'En Proceso', 'Completado', 'Aplazado por acta']
 const opcionesTipo = ref([...TIPOS_AUDITORIA])
+
+// Al editar, el cliente que ya tiene la auditoría (se muestra aunque ya no sea elegible) y, si es una
+// auditoría antigua sin cliente del catálogo, su texto anterior.
+const clienteActual = computed(() =>
+  modoEdicion.value && props.auditoria?.clienteId
+    ? { id: props.auditoria.clienteId, nombre: props.auditoria.cliente }
+    : null,
+)
+const clienteAntes = computed(() =>
+  modoEdicion.value && !props.auditoria?.clienteId ? String(props.auditoria?.cliente ?? '') : '',
+)
+const ayudaCliente = computed(() =>
+  props.esAdmin
+    ? 'Elige uno de los clientes activos del catálogo.'
+    : 'Elige un cliente de tu cartera.',
+)
 
 const opcionesContador = computed(() =>
   (props.contadores ?? []).map((c) => ({ label: c.nombre, value: c.id })),
@@ -555,7 +564,7 @@ const enfocarPrimerError = () =>
 
 const fotoDelFormulario = () =>
   JSON.stringify([
-    cliente.value,
+    clienteId.value,
     noExpediente.value,
     dependencia.value,
     tipoAud.value,
@@ -592,7 +601,7 @@ const elegirTipo = (valor) => {
 
 const reiniciarFormulario = () => {
   const a = props.auditoria
-  cliente.value = a?.cliente ?? ''
+  clienteId.value = a?.clienteId ?? null
   noExpediente.value = a?.noExpediente ?? ''
   dependencia.value = a?.dependencia ?? ''
   tipoAud.value = a?.tipoAud ?? ''
@@ -640,7 +649,8 @@ const vacio = (valor) => !valor || String(valor).trim() === ''
 /** Todos los errores a la vez, por campo ({} si todo está bien). */
 const validarFormulario = () => {
   const errores = {}
-  const textos = { cliente, noExpediente, dependencia, tipoAud }
+  if (clienteId.value === null) errores.cliente = 'Elige un cliente del catálogo.'
+  const textos = { noExpediente, dependencia, tipoAud }
   for (const [campo, mensaje] of CAMPOS_TEXTO) {
     if (vacio(textos[campo].value)) errores[campo] = mensaje
   }
@@ -675,7 +685,7 @@ const submit = async () => {
   guardando.value = true
   try {
     const datos = {
-      cliente: cliente.value.trim(),
+      clienteId: clienteId.value,
       noExpediente: noExpediente.value.trim(),
       dependencia: dependencia.value.trim(),
       tipoAud: tipoAud.value.trim(),

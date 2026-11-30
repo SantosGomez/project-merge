@@ -5,6 +5,7 @@ const { seedDatabase } = require('../src/utils/seed');
 const UserModel = require('../src/models/UserModel');
 const CaseModel = require('../src/models/CaseModel');
 const { hashPassword } = require('../src/utils/passwordUtils');
+const { agregarContador } = require('../src/models/ClienteContadorModel');
 
 /**
  * Apoyos de base de datos para las pruebas de integración.
@@ -22,6 +23,7 @@ const PASSWORD_PRUEBA = 'PruebaClave123';
 const usuariosCreados = [];
 const correosRegistrados = [];
 const casosCreados = [];
+const clientesCreados = [];
 
 /**
  * Ejecuta el seed de datos maestros serializado con un cerrojo de MariaDB, para
@@ -87,6 +89,25 @@ async function crearCasoDePrueba(
 }
 
 /**
+ * Crea un cliente de prueba `zz_test_cliente_*` en el catálogo y, si se indica una cuenta, lo pone en su
+ * cartera (`cliente_contador`). Se registra para que la limpieza lo borre. Desde la rebanada 63b-2 los casos
+ * y las auditorías creados por la API exigen `cliente_id`: las pruebas lo obtienen de aquí.
+ * @param {number|null} [usuarioId] - Cuenta (contador o auxiliar) que lo lleva; sin cuenta queda sin contador.
+ * @param {{ activo?: boolean }} [opciones] - `activo: false` lo crea desactivado.
+ * @returns {Promise<{ id: number, nombre: string }>} Id y nombre del cliente creado.
+ */
+async function crearClienteDePrueba(usuarioId = null, { activo = true } = {}) {
+  const nombre = `zz_test_cliente_${crypto.randomBytes(5).toString('hex')}`;
+  const insertado = await query(
+    'INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, ?, NOW())',
+    [nombre, activo ? 1 : 0]
+  );
+  clientesCreados.push(insertado.insertId);
+  if (usuarioId !== null) await agregarContador(insertado.insertId, usuarioId);
+  return { id: insertado.insertId, nombre };
+}
+
+/**
  * Envejece la última actividad de una sesión para probar la inactividad (RF-25).
  * La sesión se identifica por el jti propio del token (RF-41).
  * @param {string} token - Token de acceso emitido por el login.
@@ -127,6 +148,12 @@ async function limpiarDatosDePrueba() {
   if (idsCasos.length > 0) {
     const marcas = idsCasos.map(() => '?').join(', ');
     await query(`DELETE FROM casos WHERE id IN (${marcas})`, idsCasos);
+  }
+
+  if (clientesCreados.length > 0) {
+    const marcasClientes = clientesCreados.map(() => '?').join(', ');
+    await query(`DELETE FROM cliente_contador WHERE cliente_id IN (${marcasClientes})`, clientesCreados);
+    await query(`DELETE FROM clientes WHERE id IN (${marcasClientes})`, clientesCreados);
   }
 
   if (idsUsuarios.length > 0) {
@@ -184,6 +211,7 @@ async function limpiarDatosDePrueba() {
   usuariosCreados.length = 0;
   correosRegistrados.length = 0;
   casosCreados.length = 0;
+  clientesCreados.length = 0;
 }
 
 /**
@@ -199,6 +227,7 @@ module.exports = {
   crearUsuarioDePrueba,
   registrarUsuarioCreado,
   crearCasoDePrueba,
+  crearClienteDePrueba,
   envejecerSesion,
   limpiarDatosDePrueba,
   cerrarBaseDeDatos,

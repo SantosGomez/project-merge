@@ -3,6 +3,7 @@ const { describe, test, before, after } = require('node:test');
 const {
   prepararBaseDeDatos,
   crearUsuarioDePrueba,
+  crearClienteDePrueba,
   limpiarDatosDePrueba,
   cerrarBaseDeDatos,
 } = require('../soporte-pruebas/bd');
@@ -22,6 +23,7 @@ let tokenContador;
 let tokenOtroContador;
 let tokenAdmin;
 let auditoria;
+let clienteDelContador;
 
 async function registrarAuditoria(token, cambios = {}) {
   const respuesta = await peticion(
@@ -29,7 +31,7 @@ async function registrarAuditoria(token, cambios = {}) {
     'POST',
     '/auditorias',
     {
-      cliente: 'Cliente Ejemplo A, S.A. de C.V.',
+      cliente_id: clienteDelContador.id,
       no_expediente: 'VDM-EJEMPLO-001/2026',
       dependencia: 'SAT – ADAF',
       tipo_auditoria: 'Visita Domiciliaria',
@@ -232,6 +234,7 @@ describe('Bitácora de auditorías', () => {
     contador = await crearUsuarioDePrueba('contador');
     otroContador = await crearUsuarioDePrueba('contador');
     administrador = await crearUsuarioDePrueba('administrador');
+    clienteDelContador = await crearClienteDePrueba(contador.id);
     tokenContador = await iniciarSesion(servidor.puerto, contador.correo, contador.password);
     tokenOtroContador = await iniciarSesion(servidor.puerto, otroContador.correo, otroContador.password);
     tokenAdmin = await iniciarSesion(servidor.puerto, administrador.correo, administrador.password);

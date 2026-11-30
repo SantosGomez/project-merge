@@ -8,6 +8,7 @@ const {
   crearUsuarioDePrueba,
   registrarUsuarioCreado,
   crearCasoDePrueba,
+  crearClienteDePrueba,
   envejecerSesion,
   limpiarDatosDePrueba,
   cerrarBaseDeDatos,
@@ -48,6 +49,8 @@ const MATRIZ = [
   ['POST', '/casos/para-auxiliar', CONTADOR_O_AUXILIAR, {}],
   ['POST', '/casos/para-mi-auxiliar', [CONTADOR], {}],
   ['PATCH', '/casos/:x', CONTADOR_O_AUXILIAR, {}],
+  ['GET', '/casos/sin-cliente', CONTADOR_O_AUXILIAR],
+  ['PUT', '/casos/:x/cliente', CONTADOR_O_AUXILIAR, {}],
   ['PATCH', '/casos/:x/prioridad', [ADMIN], {}],
   ['PATCH', '/casos/:x/responsable', [CONTADOR], {}],
   ['GET', '/casos/mis-casos', TODOS],
@@ -77,6 +80,8 @@ const MATRIZ = [
   // auditorías
   ['GET', '/auditorias', [ADMIN, CONTADOR]],
   ['GET', '/auditorias/calendario', [ADMIN]],
+  ['GET', '/auditorias/sin-cliente', [ADMIN, CONTADOR]],
+  ['PUT', '/auditorias/:x/cliente', [ADMIN, CONTADOR], {}],
   ['POST', '/auditorias', [ADMIN, CONTADOR], {}],
   ['GET', '/auditorias/fases', [ADMIN, CONTADOR]],
   ['GET', '/auditorias/:x', [ADMIN, CONTADOR]],
@@ -132,6 +137,8 @@ const MATRIZ = [
   ['GET', '/clientes/catalogo', CONTADOR_O_AUXILIAR],
   ['POST', '/clientes/vinculos', CONTADOR_O_AUXILIAR, {}],
   ['DELETE', '/clientes/vinculos/:x', CONTADOR_O_AUXILIAR],
+  // lista de clientes elegibles en los formularios de casos, auditorías y juntas (rebanada 63b-2)
+  ['GET', '/clientes/elegibles', CALENDARIO],
   // módulo de documentos (unión, fase 3): entra quien tiene el módulo; aquí solo el administrador
   // lo tiene por su rol. Los permisos por rol dentro del módulo están en documentosModulo.test.js.
   ['GET', '/doc/catalogos', [ADMIN]],
@@ -245,7 +252,7 @@ async function crearDatosDeA() {
   const casoId = await crearCasoDePrueba(contadorA.id, { cliente: 'zz_test caso de A' });
   const auditoria = (
     await api('POST', '/auditorias', {
-      cliente: 'zz_test cliente auditoría A',
+      cliente_id: cliente.id,
       no_expediente: 'ZZ-TEST-A/2026',
       dependencia: 'SAT – ADAF',
       tipo_auditoria: 'Visita Domiciliaria',
@@ -558,9 +565,10 @@ describe('IDOR: el contador B no toca los recursos del contador A', () => {
 
   test('auditorías: un evento de otra auditoría no se toca usando una auditoría propia', async () => {
     secuencia += 1;
+    const clienteDeB = await crearClienteDePrueba(contadorB.id);
     const propia = (
       await peticion(servidor.puerto, 'POST', '/auditorias', {
-        cliente: `zz_test propia B ${secuencia}`,
+        cliente_id: clienteDeB.id,
         no_expediente: 'ZZ-TEST-B/2026',
         dependencia: 'SAT – ADAF',
         tipo_auditoria: 'Visita Domiciliaria',
@@ -598,7 +606,7 @@ describe('IDOR: el contador B no toca los recursos del contador A', () => {
     // El administrador le asigna un caso a A: genera un aviso nuevo (la matriz ya marcó como leídos los anteriores)
     const asignar = await peticion(
       servidor.puerto, 'POST', `/contadores/${contadorA.id}/casos`,
-      { cliente: 'zz_test asignado a A', prioridad: 'Media', fecha_vencimiento: '31-12-2030' }, tokens[ADMIN]
+      { cliente_id: datosA.cliente.id, prioridad: 'Media', fecha_vencimiento: '31-12-2030' }, tokens[ADMIN]
     );
     assert.strictEqual(asignar.statusCode, 201, JSON.stringify(asignar.body));
     const deA = await peticion(servidor.puerto, 'GET', '/notificaciones', null, tokenA);

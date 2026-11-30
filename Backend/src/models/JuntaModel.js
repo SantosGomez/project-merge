@@ -71,6 +71,7 @@ async function armarJuntas(filas, consultante) {
       participantes,
       privada: fila.privada === 1,
       cliente: fila.cliente,
+      cliente_id: fila.cliente_id ?? null,
       modalidad: fila.modalidad,
       lugar: fila.lugar,
       estado: calcularEstado(participantes),
@@ -80,7 +81,7 @@ async function armarJuntas(filas, consultante) {
   });
 }
 
-const SELECT_JUNTA = `SELECT j.id, j.titulo, j.descripcion, j.inicio, j.fin, j.privada, j.cliente, j.modalidad, j.lugar, j.creado_por, u.nombre AS creador_nombre, u.rol AS creador_rol
+const SELECT_JUNTA = `SELECT j.id, j.titulo, j.descripcion, j.inicio, j.fin, j.privada, j.cliente, j.cliente_id, j.modalidad, j.lugar, j.creado_por, u.nombre AS creador_nombre, u.rol AS creador_rol
                         FROM juntas j JOIN usuarios u ON u.id = j.creado_por`;
 
 /**

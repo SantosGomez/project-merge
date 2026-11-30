@@ -97,6 +97,36 @@
       </q-select>
     </div>
 
+    <!-- Aviso del mapeo (63c): lo antiguo se liga con un cliente del catálogo, sin cambiar su texto. -->
+    <q-banner
+      v-if="casosSinCliente.length > 0"
+      rounded
+      dense
+      class="my-cases-page__aviso bg-dg-aviso-fondo text-dg-aviso-texto"
+      role="status"
+    >
+      <template #avatar><q-icon name="link_off" aria-hidden="true" /></template>
+      Tienes {{ casosSinCliente.length }}
+      {{ casosSinCliente.length === 1 ? 'caso' : 'casos' }} sin cliente del catálogo.
+      {{ casosSinCliente.length === 1 ? 'Lígalo' : 'Lígalos' }} al catálogo de clientes; el texto no cambia.
+      <template #action>
+        <q-btn
+          flat
+          no-caps
+          icon="link"
+          label="Ligar con un cliente"
+          aria-haspopup="dialog"
+          class="control-touch boton-presionable"
+          @click="ligarAbierto = true"
+        >
+          <q-tooltip
+            >Elige el cliente del catálogo de cada caso sin cliente; el texto no
+            cambia.</q-tooltip
+          >
+        </q-btn>
+      </template>
+    </q-banner>
+
     <ScreenLoader v-if="screenStateName === SCREEN_STATES.loading" text="Cargando tus casos…" />
 
     <ErrorState
@@ -221,6 +251,12 @@
       @registrado="alRegistrar"
       @guardado="alGuardarEdicion"
     />
+    <LigarClientesDialog
+      v-model="ligarAbierto"
+      tipo="casos"
+      :registros="casosSinCliente"
+      @ligado="cargarCasosSinCliente"
+    />
     <CasoDetalleDialog
       v-if="casoEnDetalle"
       v-model="detalleAbierto"
@@ -246,9 +282,11 @@ import CasoItem from '../components/CasoItem.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorState from '../components/ErrorState.vue'
 import FiltrosCasos from '../components/FiltrosCasos.vue'
+import LigarClientesDialog from '../components/LigarClientesDialog.vue'
 import MisActividades from '../components/MisActividades.vue'
 import ScreenLoader from '../components/ScreenLoader.vue'
 import { eventos } from '../services/eventosService.js'
+import { listarSinCliente } from '../services/mapeoClientesService.js'
 import { useCasesStore } from '../stores/cases.js'
 import { useAuxiliaresStore } from '../stores/auxiliares.js'
 import { useSessionStore } from '../stores/session.js'
@@ -361,6 +399,7 @@ const actualizarHoy = () => {
   hoy.value = hoyLocal()
   // Además se relee la lista: un cambio hecho mientras la ventana estaba oculta puede no haber llegado.
   cases.refrescarEnSilencio()
+  cargarCasosSinCliente()
 }
 
 const paginacion = computed(() =>
@@ -391,6 +430,17 @@ const screenStateName = computed(() =>
     rows: cases.casos,
   }),
 )
+
+// Casos propios sin cliente del catálogo (mapeo de la 63c) y el diálogo para ligarlos.
+const casosSinCliente = ref([])
+const ligarAbierto = ref(false)
+const cargarCasosSinCliente = async () => {
+  try {
+    casosSinCliente.value = await listarSinCliente('casos')
+  } catch {
+    // En silencio: el aviso solo ayuda; un fallo al leer no es un fallo de lo que se acaba de ligar.
+  }
+}
 
 const dialogoRegistroAbierto = ref(false)
 const casoEnEdicion = ref(null)
@@ -489,10 +539,13 @@ watch(
 
 const alGuardarEdicion = () => {
   $q.notify({ type: 'positive', message: 'Cambios guardados.' })
+  // Editar un caso antiguo lo liga con su cliente: el aviso se pone al día.
+  cargarCasosSinCliente()
 }
 
 const alRegistrar = async () => {
   $q.notify({ type: 'positive', message: 'Caso registrado.' })
+  cargarCasosSinCliente()
 
   // Si la lista no había cargado, se recarga para que el caso nuevo quede visible.
   if (cases.error) {
@@ -558,6 +611,7 @@ onBeforeUnmount(() => clearTimeout(temporizadorResaltado))
 
 onMounted(async () => {
   cases.cargarCasos()
+  cargarCasosSinCliente()
   document.addEventListener('visibilitychange', actualizarHoy)
 
   const idPropio = Number(session.id)

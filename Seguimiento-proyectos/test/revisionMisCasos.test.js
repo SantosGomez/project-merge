@@ -74,8 +74,10 @@ describe('Grupo A: textos de «Mis casos»', () => {
 
   it('contadores de caracteres coherentes y ayudas que sí informan', () => {
     const plantilla = plantillaDe(formulario)
-    const cliente = plantilla.slice(plantilla.indexOf('v-model="client"'), plantilla.indexOf('</q-input>', plantilla.indexOf('v-model="client"')))
-    assert.match(cliente, /maxlength="80"/)
+    // El cliente ya no se escribe: se elige del catálogo, así que no hay texto libre ni su límite de 80 caracteres.
+    const cliente = plantilla.slice(plantilla.indexOf('<SelectorCliente'), plantilla.indexOf('/>', plantilla.indexOf('<SelectorCliente')))
+    assert.match(cliente, /v-model="clienteId"/)
+    assert.doesNotMatch(plantilla, /v-model="client"|maxlength="80"/)
     for (const campo of ['fechaInicio', 'fechaVencimiento']) {
       const inicio = plantilla.indexOf(`v-model="${campo}"`)
       const bloque = plantilla.slice(inicio, plantilla.indexOf('<template #append>', inicio))

@@ -83,7 +83,7 @@ describe('Rebanada 6, A: textos', () => {
   it('cada campo obligatorio tiene su mensaje en tú (sin «es obligatorio» armado ni usted)', () => {
     assert.doesNotMatch(dialogo, /es obligatorio\.`|Seleccione/)
     for (const mensaje of [
-      'Escribe el nombre del cliente.',
+      'Elige un cliente del catálogo.',
       'Escribe el no. de expediente u orden.',
       'Escribe la dependencia que audita.',
       'Elige o escribe el tipo de auditoría.',
@@ -156,8 +156,13 @@ describe('Rebanada 6, C: accesibilidad y paleta', () => {
     assert.doesNotMatch(plantilla, /<label class="form-label">/)
     for (const id of ['aud-cliente', 'aud-expediente', 'aud-dependencia', 'aud-tipo']) {
       assert.match(plantilla, new RegExp(`<label for="${id}"`))
+    }
+    for (const id of ['aud-expediente', 'aud-dependencia', 'aud-tipo']) {
       assert.match(plantilla, new RegExp(`<q-(input|select)\\s[^>]*for="${id}"`))
     }
+    // El cliente lo pinta SelectorCliente, que pone el mismo id en su campo con `:for="inputId"`.
+    assert.match(plantilla, /<SelectorCliente[^>]*input-id="aud-cliente"/)
+    assert.match(plantillaDe(leer('../src/components/SelectorCliente.vue')), /:for="inputId"/)
     assert.doesNotMatch(plantilla, /<span class="required-mark">/)
     assert.match(plantilla, /:aria-label="`Abrir calendario: \$\{campo\.etiqueta\}`"/)
   })

@@ -278,7 +278,7 @@ describe('rebanada 63a: cliente_id en casos, auditorías y juntas', () => {
       const otra = await filaDe('juntas', 'id', sinId.id);
       assert.strictEqual(otra.cliente_id, null);
       assert.strictEqual(otra.cliente, 'texto cualquiera');
-      assert.strictEqual('cliente_id' in creada, false, 'la API de juntas no cambia todavía');
+      assert.strictEqual(creada.cliente_id, clienteA, 'desde la 63b-1 la vista completa de la junta devuelve cliente_id');
     });
 
     test('actualizar: mismo texto conserva el vínculo, otro texto lo quita y cliente_id lo cambia', async () => {

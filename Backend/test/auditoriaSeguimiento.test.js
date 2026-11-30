@@ -3,6 +3,7 @@ const { describe, test, before, after } = require('node:test');
 const {
   prepararBaseDeDatos,
   crearUsuarioDePrueba,
+  crearClienteDePrueba,
   limpiarDatosDePrueba,
   cerrarBaseDeDatos,
 } = require('../soporte-pruebas/bd');
@@ -18,6 +19,7 @@ const { formatearFechaISO } = require('../src/utils/dateUtils');
 let servidor;
 let contador;
 let token;
+let clienteDelContador;
 
 // Fecha local de hoy más `dias`, en AAAA-MM-DD.
 function enDias(dias) {
@@ -31,7 +33,7 @@ async function registrarAuditoria(cambios = {}) {
     'POST',
     '/auditorias',
     {
-      cliente: 'Cliente Semáforo',
+      cliente_id: clienteDelContador.id,
       no_expediente: 'VDM-SEMAFORO/2026',
       dependencia: 'SAT – ADAF',
       tipo_auditoria: 'Revisión de Gabinete',
@@ -146,6 +148,7 @@ describe('Seguimiento calculado de auditorías', () => {
     await prepararBaseDeDatos();
     servidor = await iniciarServidor();
     contador = await crearUsuarioDePrueba('contador');
+    clienteDelContador = await crearClienteDePrueba(contador.id);
     token = await iniciarSesion(servidor.puerto, contador.correo, contador.password);
   });
 

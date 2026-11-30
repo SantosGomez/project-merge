@@ -103,7 +103,7 @@ function validarParticipantes(valor, creadorId) {
 
 /**
  * Valida el cuerpo para crear o reemplazar una junta.
- * @param {*} cuerpo - Cuerpo recibido: `{ titulo, descripcion?, inicio, fin, participantes, privada?, cliente?, modalidad?, lugar? }`.
+ * @param {*} cuerpo - Cuerpo recibido: `{ titulo, descripcion?, inicio, fin, participantes, privada?, cliente?, cliente_id?, modalidad?, lugar? }`.
  * @param {number} creadorId - Cuenta que organiza la junta (no puede invitarse).
  * @returns {{ valor?: { titulo: string, descripcion: string|null, inicio: string, fin: string, participantes: number[], privada: boolean, cliente: string|null, modalidad: 'presencial'|'virtual'|null, lugar: string|null }, error?: { mensaje: string } }}
  */
@@ -130,7 +130,9 @@ function validarJunta(cuerpo, creadorId) {
     return errorDeCampo('La marca de junta privada no es válida', 'privada', 'Envía privada como true o false');
   }
 
-  const cliente = validarTexto(datos.cliente, 'cliente', LONGITUD_MAX_CLIENTE, false);
+  // Con `cliente_id` el cliente es el del catálogo (lo valida el controlador) y el texto enviado se ignora.
+  const conClienteId = datos.cliente_id !== undefined && datos.cliente_id !== null;
+  const cliente = conClienteId ? { valor: null } : validarTexto(datos.cliente, 'cliente', LONGITUD_MAX_CLIENTE, false);
   if (cliente.error) return cliente;
   const lugar = validarTexto(datos.lugar, 'lugar', LONGITUD_MAX_LUGAR, false);
   if (lugar.error) return lugar;
@@ -148,6 +150,8 @@ function validarJunta(cuerpo, creadorId) {
       participantes: participantes.valor,
       privada: datos.privada === true,
       cliente: cliente.valor,
+      // Sin enviar no se toca; null lo quita; cualquier otro valor lo revisa el controlador (elegibilidad).
+      ...(datos.cliente_id === undefined ? {} : { cliente_id: datos.cliente_id }),
       modalidad: modalidadVacia ? null : datos.modalidad,
       lugar: lugar.valor,
     },

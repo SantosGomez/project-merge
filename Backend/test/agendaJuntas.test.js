@@ -18,6 +18,7 @@ const ID_INEXISTENTE = 99999999;
 const RANGO = '?desde=2034-04-01&hasta=2034-04-30';
 const LLAVES_COMPLETA = [
   'cliente',
+  'cliente_id',
   'creado_por',
   'descripcion',
   'estado',

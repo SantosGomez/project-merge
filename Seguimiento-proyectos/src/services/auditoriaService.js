@@ -20,6 +20,8 @@ import { fechaADominioBackend, fechaParaFormulario } from '../utils/fechasCaso.j
 const auditoriaDeBackend = (auditoria) => ({
   id: auditoria.id,
   cliente: auditoria.cliente,
+  // Cliente del catálogo (null en auditorías anteriores que solo guardaban el texto).
+  clienteId: auditoria.cliente_id ?? null,
   noExpediente: auditoria.no_expediente,
   dependencia: auditoria.dependencia,
   tipoAud: auditoria.tipo_auditoria,
@@ -43,7 +45,7 @@ const auditoriaDeBackend = (auditoria) => ({
 
 // Campos de texto y booleanos: [nombre en pantalla, nombre en la API].
 const CAMPOS_DIRECTOS = [
-  ['cliente', 'cliente'],
+  ['clienteId', 'cliente_id'],
   ['noExpediente', 'no_expediente'],
   ['dependencia', 'dependencia'],
   ['tipoAud', 'tipo_auditoria'],

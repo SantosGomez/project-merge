@@ -3,6 +3,7 @@ const { describe, test, before, after, mock } = require('node:test');
 const {
   prepararBaseDeDatos,
   crearUsuarioDePrueba,
+  crearClienteDePrueba,
   limpiarDatosDePrueba,
   cerrarBaseDeDatos,
 } = require('../soporte-pruebas/bd');
@@ -24,9 +25,10 @@ let otroContador;
 let auxiliarAjeno;
 let administrador;
 let tokenContador;
+let clienteDelContador;
 
 const cuerpoBase = () => ({
-  cliente: 'zz_test cliente para el auxiliar',
+  cliente_id: clienteDelContador.id,
   prioridad: 'Alta',
   fecha_inicio: '2026-11-02',
   fecha_vencimiento: '2026-11-20',
@@ -44,6 +46,7 @@ describe('el contador registra un caso para su auxiliar', () => {
     otroContador = await crearUsuarioDePrueba('contador');
     auxiliarAjeno = await crearUsuarioDePrueba('auxiliar');
     administrador = await crearUsuarioDePrueba('administrador');
+    clienteDelContador = await crearClienteDePrueba(contador.id);
     await asignarAuxiliar(contador.id, auxiliarDeContador.id);
     await asignarAuxiliar(otroContador.id, auxiliarAjeno.id);
     servidor = await iniciarServidor();
@@ -80,7 +83,7 @@ describe('el contador registra un caso para su auxiliar', () => {
     const avisos = await avisosDe(auxiliarDeContador.id);
     assert.strictEqual(avisos.length, 1, 'el auxiliar recibe un aviso');
     assert.strictEqual(avisos[0].caso_id, caso.id);
-    assert.strictEqual(avisos[0].mensaje, `${contador.nombre} te asignó el caso «zz_test cliente para el auxiliar».`);
+    assert.strictEqual(avisos[0].mensaje, `${contador.nombre} te asignó el caso «${clienteDelContador.nombre}».`);
 
     assert.ok(
       aUsuario.mock.calls.some((c) => c.arguments[0] === auxiliarDeContador.id && c.arguments[1] === 'aviso-nuevo'),
@@ -153,7 +156,7 @@ describe('el contador registra un caso para su auxiliar', () => {
       servidor.puerto,
       'POST',
       '/casos/para-mi-auxiliar',
-      { ...cuerpoBase(), cliente: '', auxiliar_id: auxiliarDeContador.id },
+      { ...cuerpoBase(), cliente_id: undefined, auxiliar_id: auxiliarDeContador.id },
       tokenContador
     );
     assert.strictEqual(respuesta.statusCode, 400);

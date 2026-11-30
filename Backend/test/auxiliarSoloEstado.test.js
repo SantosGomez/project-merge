@@ -4,6 +4,7 @@ const {
   prepararBaseDeDatos,
   crearUsuarioDePrueba,
   crearCasoDePrueba,
+  crearClienteDePrueba,
   limpiarDatosDePrueba,
   cerrarBaseDeDatos,
 } = require('../soporte-pruebas/bd');
@@ -22,6 +23,7 @@ let dueno;
 let auxiliar;
 let tokenDueno;
 let tokenAuxiliar;
+let clienteDelDueno;
 
 async function casoDelDueno(datos = {}) {
   return crearCasoDePrueba(dueno.id, {
@@ -49,6 +51,7 @@ describe('el auxiliar solo cambia el estado', () => {
     dueno = await crearUsuarioDePrueba('contador');
     auxiliar = await crearUsuarioDePrueba('auxiliar');
     await asignarAuxiliar(dueno.id, auxiliar.id);
+    clienteDelDueno = await crearClienteDePrueba(dueno.id);
     servidor = await iniciarServidor();
     tokenDueno = await iniciarSesion(servidor.puerto, dueno.correo, dueno.password);
     tokenAuxiliar = await iniciarSesion(servidor.puerto, auxiliar.correo, auxiliar.password);
@@ -122,13 +125,13 @@ describe('el auxiliar solo cambia el estado', () => {
 
     const respuesta = await patch(
       casoId,
-      { cliente: 'zz_test cliente del dueño editado', prioridad: 'Alta', importante: true },
+      { cliente_id: clienteDelDueno.id, prioridad: 'Alta', importante: true },
       tokenDueno
     );
 
     assert.strictEqual(respuesta.statusCode, 200, 'el dueño conserva la edición completa');
     const despues = await casoActual(casoId);
-    assert.strictEqual(despues.cliente, 'zz_test cliente del dueño editado');
+    assert.strictEqual(despues.cliente, clienteDelDueno.nombre);
     assert.strictEqual(despues.prioridad, 'Alta');
     assert.strictEqual(despues.importante, 1);
   });

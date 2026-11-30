@@ -30,6 +30,7 @@ const crearApiFalsa = (manejadores = {}) => {
 const auditoriaDeBackend = (extra = {}) => ({
   id: 7,
   cliente: 'Cliente Ejemplo A, S.A. de C.V.',
+  cliente_id: 12,
   no_expediente: 'VDM-001/2026',
   dependencia: 'SAT – ADAF',
   tipo_auditoria: 'Visita Domiciliaria',
@@ -55,7 +56,7 @@ const auditoriaDeBackend = (extra = {}) => ({
 
 // Datos tal como los captura el formulario (fechas DD-MM-AAAA).
 const formulario = (extra = {}) => ({
-  cliente: 'Cliente Ejemplo A, S.A. de C.V.',
+  clienteId: 12,
   noExpediente: 'VDM-001/2026',
   dependencia: 'SAT – ADAF',
   tipoAud: 'Visita Domiciliaria',
@@ -78,6 +79,7 @@ test('listarAuditorias hace GET /auditorias y entrega las fechas como DD-MM-AAAA
   assert.deepEqual(auditoria, {
     id: 7,
     cliente: 'Cliente Ejemplo A, S.A. de C.V.',
+    clienteId: 12,
     noExpediente: 'VDM-001/2026',
     dependencia: 'SAT – ADAF',
     tipoAud: 'Visita Domiciliaria',
@@ -128,7 +130,7 @@ test('registrarAuditoria envía las fechas como AAAA-MM-DD y devuelve la auditor
       metodo: 'POST',
       url: '/auditorias',
       cuerpo: {
-        cliente: 'Cliente Ejemplo A, S.A. de C.V.',
+        cliente_id: 12,
         no_expediente: 'VDM-001/2026',
         dependencia: 'SAT – ADAF',
         tipo_auditoria: 'Visita Domiciliaria',

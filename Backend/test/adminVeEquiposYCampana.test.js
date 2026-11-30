@@ -3,6 +3,7 @@ const { describe, test, before, after, beforeEach } = require('node:test');
 const {
   prepararBaseDeDatos,
   crearUsuarioDePrueba,
+  crearClienteDePrueba,
   limpiarDatosDePrueba,
   cerrarBaseDeDatos,
 } = require('../soporte-pruebas/bd');
@@ -17,6 +18,7 @@ let auxiliar;
 let tokenAdmin;
 let tokenDueno;
 let tokenAuxiliar;
+let clienteDelDueno;
 
 async function casosDelContadorParaAdmin(contadorId, token) {
   return peticion(servidor.puerto, 'GET', `/contadores/${contadorId}/casos`, undefined, token);
@@ -52,6 +54,7 @@ describe('Rebanada 8: Admin ve equipos y campana con enlace', () => {
     dueno = await crearUsuarioDePrueba('contador');
     auxiliar = await crearUsuarioDePrueba('auxiliar');
     await asignarAuxiliar(dueno.id, auxiliar.id);
+    clienteDelDueno = await crearClienteDePrueba(dueno.id);
     servidor = await iniciarServidor();
     tokenAdmin = await iniciarSesion(servidor.puerto, admin.correo, admin.password);
     tokenDueno = await iniciarSesion(servidor.puerto, dueno.correo, dueno.password);
@@ -112,7 +115,7 @@ describe('Rebanada 8: Admin ve equipos y campana con enlace', () => {
       '/casos/para-auxiliar',
       {
         contador_id: dueno.id,
-        cliente: 'zz_test caso del auxiliar',
+        cliente_id: clienteDelDueno.id,
         prioridad: 'Alta',
         fecha_inicio: '2026-11-02',
         fecha_vencimiento: '2026-11-20',

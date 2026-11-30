@@ -3,6 +3,7 @@ const { describe, test, before, after } = require('node:test');
 const {
   prepararBaseDeDatos,
   crearUsuarioDePrueba,
+  crearClienteDePrueba,
   crearCasoDePrueba,
   limpiarDatosDePrueba,
   cerrarBaseDeDatos,
@@ -30,8 +31,9 @@ let tokenAuxiliar;
 
 const pedir = (metodo, ruta, cuerpo, token) => peticion(servidor.puerto, metodo, ruta, cuerpo, token);
 
+// `cliente_id` se llena en `before` con un cliente de la cartera del auxiliar (que también cubre la de su contador).
 const casoNuevo = {
-  cliente: 'zz_test caso del auxiliar',
+  cliente_id: undefined,
   prioridad: 'Media',
   fecha_vencimiento: '31-12-2030',
 };
@@ -44,6 +46,7 @@ describe('rol auxiliar', () => {
     auxiliar = await crearUsuarioDePrueba('auxiliar');
     otroContador = await crearUsuarioDePrueba('contador');
     await asignarAuxiliar(contador.id, auxiliar.id);
+    casoNuevo.cliente_id = (await crearClienteDePrueba(contador.id)).id;
     servidor = await iniciarServidor();
     tokenAdmin = await iniciarSesion(servidor.puerto, admin.correo, admin.password);
     tokenContador = await iniciarSesion(servidor.puerto, contador.correo, contador.password);

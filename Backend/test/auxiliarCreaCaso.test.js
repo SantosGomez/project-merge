@@ -3,6 +3,7 @@ const { describe, test, before, after, beforeEach } = require('node:test');
 const {
   prepararBaseDeDatos,
   crearUsuarioDePrueba,
+  crearClienteDePrueba,
   limpiarDatosDePrueba,
   cerrarBaseDeDatos,
 } = require('../soporte-pruebas/bd');
@@ -20,6 +21,7 @@ let servidor;
 let contadorDueño;
 let contadorAuxiliar;
 let tokenAuxiliarValido;
+let clienteDelDueño;
 
 async function avisosDe(usuarioId) {
   return query('SELECT caso_id, mensaje, leida FROM notificaciones WHERE usuario_id = ? ORDER BY id', [usuarioId]);
@@ -39,7 +41,7 @@ async function testAuxiliarCreaCasoParaSuContadorYAvisa() {
 
   const cuerpo = {
     contador_id: contadorDueño.id,
-    cliente: 'zz_test cliente del auxiliar',
+    cliente_id: clienteDelDueño.id,
     prioridad: 'Alta',
     fecha_inicio: '2026-11-02',
     fecha_vencimiento: '2026-11-20',
@@ -57,7 +59,8 @@ async function testAuxiliarCreaCasoParaSuContadorYAvisa() {
   assert.strictEqual(respuesta.statusCode, 201, 'el auxiliar puede crear un caso para su contador');
   const { caso } = respuesta.body;
   assert.strictEqual(caso.contador_id, contadorDueño.id, 'el caso es del contador dueño, no del auxiliar');
-  assert.strictEqual(caso.cliente, 'zz_test cliente del auxiliar');
+  assert.strictEqual(caso.cliente, clienteDelDueño.nombre);
+  assert.strictEqual(caso.cliente_id, clienteDelDueño.id);
 
   const despuesCasos = (await casosDeContador(contadorDueño.id)).length;
   assert.strictEqual(despuesCasos, antesCasos + 1, 'se creó un caso para el contador dueño');
@@ -155,6 +158,7 @@ describe('el auxiliar crea un caso para su contador', () => {
     await prepararBaseDeDatos();
     contadorDueño = await crearUsuarioDePrueba('contador');
     contadorAuxiliar = await crearUsuarioDePrueba('auxiliar');
+    clienteDelDueño = await crearClienteDePrueba(contadorDueño.id);
     servidor = await iniciarServidor();
   });
 

@@ -111,14 +111,14 @@ export const crearCaseService = (opciones = {}) => {
    * Cuerpo de un caso nuevo para la API (registro del contador o asignación del administrador).
    * @returns {Object} cuerpo con la prioridad y las fechas en la forma del backend.
    */
-  const cuerpoDeCasoNuevo = (cliente, prioridad, fechaInicio, descripcion, observaciones, importante, fechaVencimiento) => {
+  const cuerpoDeCasoNuevo = (clienteId, prioridad, fechaInicio, descripcion, observaciones, importante, fechaVencimiento) => {
     const prioridadBackend = prioridadParaEnviar(prioridad)
     if (prioridadBackend === null) {
       throw errorDePrioridadInvalida()
     }
 
-    // Cuerpo base: cliente y prioridad (siempre enviados)
-    const cuerpo = { cliente, prioridad: prioridadBackend }
+    // Cuerpo base: cliente del catálogo (id) y prioridad (siempre enviados)
+    const cuerpo = { cliente_id: clienteId, prioridad: prioridadBackend }
 
     // Campos opcionales: solo se envían si vienen definidos.
     // La fecha se traduce aquí (único lugar): el formulario usa DD-MM-AAAA y la API AAAA-MM-DD.
@@ -144,9 +144,8 @@ export const crearCaseService = (opciones = {}) => {
   }
 
   /**
-   * POST /casos: registra un caso con `cliente` y `prioridad` (RF-18 a RF-21).
-   * El cliente llega ya recortado desde P-4 (4.5 del plan).
-   * @param {string} cliente
+   * POST /casos: registra un caso con `cliente_id` (cliente del catálogo) y `prioridad` (RF-18 a RF-21).
+   * @param {number} clienteId - id del cliente elegido en el selector.
    * @param {string} prioridad - código interno (`alta`) o forma del backend (`Alta`).
    * @param {string} [fechaVencimiento] - vencimiento en DD-MM-AAAA (séptimo argumento, tras importante).
    * @returns {Promise<Object>} caso registrado con estado `pendiente`.
@@ -169,10 +168,10 @@ export const crearCaseService = (opciones = {}) => {
 
   /**
    * PATCH /casos/:id: edita un caso propio. Solo se envían los campos editables que vengan
-   * informados: estado, prioridad, cliente, fecha_inicio y fecha_vencimiento (DD-MM-AAAA), descripcion, observaciones e importante.
+   * informados: estado, prioridad, cliente_id, fecha_inicio y fecha_vencimiento (DD-MM-AAAA), descripcion, observaciones e importante.
    * Cualquier otra clave se ignora; si no queda ningún cambio, no se llama al backend.
    * @param {number|string} id - identificador del caso.
-   * @param {{ estado?: string, prioridad?: string, cliente?: string, fecha_inicio?: string, fecha_vencimiento?: string,
+   * @param {{ estado?: string, prioridad?: string, cliente_id?: number, fecha_inicio?: string, fecha_vencimiento?: string,
    *   descripcion?: string, observaciones?: string }} cambios
    * @returns {Promise<Object>} caso actualizado, ya traducido.
    */
@@ -180,7 +179,7 @@ export const crearCaseService = (opciones = {}) => {
     const {
       estado,
       prioridad,
-      cliente,
+      cliente_id: clienteId,
       fecha_inicio: fechaInicio,
       fecha_vencimiento: fechaVencimiento,
       descripcion,
@@ -221,7 +220,7 @@ export const crearCaseService = (opciones = {}) => {
       cuerpo.fecha_vencimiento = vencimientoBackend
     }
 
-    if (cliente !== undefined) cuerpo.cliente = cliente
+    if (clienteId !== undefined) cuerpo.cliente_id = clienteId
     if (descripcion !== undefined) cuerpo.descripcion = descripcion
     if (observaciones !== undefined) cuerpo.observaciones = observaciones
     if (typeof importante === 'boolean') cuerpo.importante = importante

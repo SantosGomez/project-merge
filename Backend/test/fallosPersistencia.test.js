@@ -6,6 +6,7 @@ const {
   prepararBaseDeDatos,
   crearUsuarioDePrueba,
   crearCasoDePrueba,
+  crearClienteDePrueba,
   limpiarDatosDePrueba,
   cerrarBaseDeDatos,
 } = require('../soporte-pruebas/bd');
@@ -204,16 +205,16 @@ async function testLeerYGuardarCasosFallan() {
   assert.strictEqual(lectura.statusCode, 503, 'un fallo al leer los casos debe responder 503');
   afirmarTresPartes(lectura.body.mensaje, 'lectura de casos fallida');
 
-  const cliente = `zz_test_cliente_${contador.id}`;
+  const cliente = await crearClienteDePrueba(contador.id);
   const registro = await conFalloDeBd(
     (sql) => sql.startsWith('INSERT INTO casos'),
-    () => peticion(servidor.puerto, 'POST', '/casos', { cliente, prioridad: 'Alta', fecha_vencimiento: '2099-12-31' }, token)
+    () => peticion(servidor.puerto, 'POST', '/casos', { cliente_id: cliente.id, prioridad: 'Alta', fecha_vencimiento: '2099-12-31' }, token)
   );
   assert.strictEqual(registro.statusCode, 503, 'un fallo al guardar el caso debe responder 503');
   afirmarTresPartes(registro.body.mensaje, 'registro de caso fallido');
   assert.strictEqual(registro.body.caso, undefined, 'no debe confirmar un caso que no se guardó');
 
-  const [filas] = await queryOriginal('SELECT COUNT(*) AS total FROM casos WHERE cliente = ?', [cliente]);
+  const [filas] = await queryOriginal('SELECT COUNT(*) AS total FROM casos WHERE cliente_id = ?', [cliente.id]);
   assert.strictEqual(Number(filas[0].total), 0, 'el caso no debe quedar guardado');
 
   const siguiente = await conLimite(peticion(servidor.puerto, 'GET', '/casos/mis-casos', undefined, token));

@@ -2,6 +2,7 @@ const CaseModel = require('../models/CaseModel');
 const NotificacionModel = require('../models/NotificacionModel');
 const UserModel = require('../models/UserModel');
 const AuxiliarModel = require('../models/AuxiliarModel');
+const { validarClienteElegible, nombreDe, agregarSugerencias } = require('../models/ClienteModel');
 const { conTransaccion } = require('../config/db');
 const {
   validarCampoTexto,
@@ -12,6 +13,7 @@ const {
   parseCounterId,
 } = require('../utils/validationUtils');
 const { buildError } = require('../utils/errorUtils');
+const bitacora = require('../utils/bitacoraSeguridad');
 const { eventos } = require('../utils/eventos');
 const {
   nowLocal,
@@ -27,7 +29,7 @@ const conFechasLocales = casoConFechasLocales;
 
 // Mensajes de error (qué ocurrió, sobre qué, qué hacer) de cliente y prioridad (RF-19 a RF-21).
 const MENSAJES_ENTRADA_CASO = {
-  cliente_requerido: ['Falta el campo cliente', 'cliente', 'Escribe el nombre del cliente'],
+  cliente_requerido: ['Falta el campo cliente', 'cliente', 'Elige un cliente del catálogo'],
   cliente_tipo_invalido: ['Dato inválido', 'cliente', 'El cliente debe enviarse como texto'],
   cliente_demasiado_largo: [
     'El cliente supera el máximo de caracteres permitidos',
@@ -55,6 +57,9 @@ const TEXTOS_OPCIONALES = {
   },
 };
 
+// Desde la rebanada 63b-2 el cliente de un caso es siempre uno del catálogo: sin `cliente_id` no se guarda.
+const ERROR_CLIENTE_OBLIGATORIO = buildError('Falta el cliente', 'cliente', 'Elige un cliente del catálogo');
+
 // Importante es opcional, pero si viene debe ser un booleano real (no "true", 1 ni null)
 const ERROR_IMPORTANTE = buildError('Dato inválido', 'importante', 'Envía importante como true o false');
 
@@ -65,6 +70,28 @@ const ERROR_IMPORTANTE_DE_AUXILIAR = buildError(
   'Solo tu contador puede marcar un caso como importante'
 );
 const cuentaEsAuxiliar = (req) => req.user.rol === 'auxiliar';
+const ERROR_CASO_YA_LIGADO = buildError(
+  'El caso ya tiene un cliente del catálogo',
+  'caso',
+  'Actualiza la lista; para cambiar el cliente usa Editar'
+);
+
+/**
+ * Valida el `cliente_id` del cuerpo con la regla única de ClienteModel (rebanadas 63b-1 y 63b-2).
+ * @param {Object} req - Petición Express (usa `req.body.cliente_id` y `req.user`).
+ * @param {number|null} [clienteIdActual] - Al editar, el `cliente_id` que ya tiene el registro: si llega el mismo no
+ *   se revalida, para que un cliente desactivado o fuera de la cartera no impida editar otros datos.
+ * @returns {Promise<{ error?: Object, cliente?: { valor: number, nombre: string } }>} Vacío si no se envió.
+ */
+async function leerClienteDelCatalogo(req, clienteIdActual = null) {
+  const enviado = req.body.cliente_id;
+  if (enviado === undefined) return {};
+  if (clienteIdActual !== null && enviado === Number(clienteIdActual)) {
+    return { cliente: { valor: enviado, nombre: await nombreDe(enviado) } };
+  }
+  const resultado = await validarClienteElegible(enviado, req.user);
+  return resultado.error ? { error: resultado.error } : { cliente: resultado };
+}
 
 function importanteInvalido(valor) {
   return valor !== undefined && typeof valor !== 'boolean';
@@ -129,12 +156,15 @@ function validarTextoDelCaso(campo, valor) {
  * Valida el cuerpo de un caso nuevo (registro del contador o asignación del administrador).
  * RF-19, RF-20, RF-21.
  * @param {Object} cuerpo - req.body con cliente, prioridad, importante, descripción, observaciones y fechas.
+ * @param {{ valor: number, nombre: string }|null} [clienteDelCatalogo] - Cliente ya validado por `cliente_id`: el texto
+ *   enviado se ignora y el caso guarda el nombre del catálogo.
  * @returns {{ error?: Object, datos?: Object }} El error listo para responder, o los datos para CaseModel.create sin contador_id.
  */
-function validarNuevoCaso(cuerpo) {
-  const { cliente, prioridad } = cuerpo;
+function validarNuevoCaso(cuerpo, clienteDelCatalogo = null) {
+  const { prioridad } = cuerpo;
+  const cliente = clienteDelCatalogo ? clienteDelCatalogo.nombre : cuerpo.cliente;
 
-  const validacion = validateNewCaseInput(cliente, prioridad);
+  const validacion = validateNewCaseInput(clienteDelCatalogo ? 'cliente del catálogo' : cliente, prioridad);
   if (!validacion.valido) {
     return { error: buildError(...MENSAJES_ENTRADA_CASO[validacion.error]) };
   }
@@ -173,10 +203,16 @@ function validarNuevoCaso(cuerpo) {
     return { error: ERROR_VENCIMIENTO_ANTES_DEL_INICIO };
   }
 
+  // Último: así los demás errores de validación se siguen mostrando como antes
+  if (!clienteDelCatalogo) {
+    return { error: ERROR_CLIENTE_OBLIGATORIO };
+  }
+
   const ahora = formatLocalDate(nowLocal());
   return {
     datos: {
       cliente: cliente.trim(),
+      cliente_id: clienteDelCatalogo.valor,
       estado: 'Pendiente', // Siempre Pendiente, no se elige (RF-18)
       prioridad,
       importante: cuerpo.importante === true,
@@ -201,7 +237,12 @@ async function createCase(req, res) {
     return res.status(403).json(ERROR_IMPORTANTE_DE_AUXILIAR);
   }
 
-  const { error, datos } = validarNuevoCaso(req.body);
+  const { error: errorCliente, cliente } = await leerClienteDelCatalogo(req);
+  if (errorCliente) {
+    return res.status(400).json(errorCliente);
+  }
+
+  const { error, datos } = validarNuevoCaso(req.body, cliente);
   if (error) {
     return res.status(400).json(error);
   }
@@ -238,6 +279,7 @@ async function updateCase(req, res) {
   if (soloEstado) {
     const camposDelDuenio = [
       'cliente',
+      'cliente_id',
       'prioridad',
       'fecha_inicio',
       'fecha_vencimiento',
@@ -263,6 +305,7 @@ async function updateCase(req, res) {
 
   const editables = [
     cliente,
+    req.body.cliente_id,
     estado,
     prioridad,
     fechaRecibida,
@@ -276,7 +319,7 @@ async function updateCase(req, res) {
       buildError(
         'Nada que actualizar',
         'caso',
-        'Envía al menos uno de: cliente, estado, prioridad, fecha de inicio, fecha de vencimiento, descripción, observaciones o importante'
+        'Envía al menos uno de: cliente, cliente_id, estado, prioridad, fecha de inicio, fecha de vencimiento, descripción, observaciones o importante'
       )
     );
   }
@@ -307,8 +350,14 @@ async function updateCase(req, res) {
     );
   }
 
+  // Con `cliente_id` se guarda el cliente del catálogo y el texto enviado se ignora
+  const { error: errorCliente, cliente: clienteDelCatalogo } = await leerClienteDelCatalogo(req, casoActual.cliente_id);
+  if (errorCliente) {
+    return res.status(400).json(errorCliente);
+  }
+
   // El cliente editado cumple las mismas reglas que al registrar (obligatorio, máximo 80)
-  if (cliente !== undefined) {
+  if (cliente !== undefined && !clienteDelCatalogo) {
     const validacion = validateNewCaseInput(cliente, prioridad ?? casoActual.prioridad);
     if (!validacion.valido) {
       return res.status(400).json(buildError(...MENSAJES_ENTRADA_CASO[validacion.error]));
@@ -353,9 +402,16 @@ async function updateCase(req, res) {
     return res.status(400).json(ERROR_VENCIMIENTO_ANTES_DEL_INICIO);
   }
 
+  // Cambiar el cliente solo con texto ya no vale (63b-2): se elige uno del catálogo con `cliente_id`.
+  // Va al final para que los demás errores de validación se sigan mostrando como antes.
+  if (cliente !== undefined && !clienteDelCatalogo) {
+    return res.status(400).json(ERROR_CLIENTE_OBLIGATORIO);
+  }
+
   // Un solo UPDATE: todos los cambios se guardan juntos o no se guarda nada
   await CaseModel.updatePatch(casoActual.id, {
-    cliente: cliente === undefined ? undefined : cliente.trim(),
+    cliente: cliente === undefined || clienteDelCatalogo ? undefined : cliente.trim(),
+    cliente_id: clienteDelCatalogo ? clienteDelCatalogo.valor : undefined,
     estado,
     prioridad,
     fecha_inicio: cambiaFecha ? formatearFechaISO(fechaInicioNueva) : undefined,
@@ -457,7 +513,12 @@ async function asignarCaso(req, res) {
     );
   }
 
-  const { error, datos } = validarNuevoCaso(req.body);
+  const { error: errorCliente, cliente } = await leerClienteDelCatalogo(req);
+  if (errorCliente) {
+    return res.status(400).json(errorCliente);
+  }
+
+  const { error, datos } = validarNuevoCaso(req.body, cliente);
   if (error) {
     return res.status(400).json(error);
   }
@@ -509,7 +570,12 @@ async function crearCasoComoAuxiliar(req, res) {
     return res.status(403).json(ERROR_IMPORTANTE_DE_AUXILIAR);
   }
 
-  const { error, datos } = validarNuevoCaso(req.body);
+  const { error: errorCliente, cliente } = await leerClienteDelCatalogo(req);
+  if (errorCliente) {
+    return res.status(400).json(errorCliente);
+  }
+
+  const { error, datos } = validarNuevoCaso(req.body, cliente);
   if (error) {
     return res.status(400).json(error);
   }
@@ -555,7 +621,12 @@ async function crearCasoParaMiAuxiliar(req, res) {
     );
   }
 
-  const { error, datos } = validarNuevoCaso(req.body);
+  const { error: errorCliente, cliente } = await leerClienteDelCatalogo(req);
+  if (errorCliente) {
+    return res.status(400).json(errorCliente);
+  }
+
+  const { error, datos } = validarNuevoCaso(req.body, cliente);
   if (error) {
     return res.status(400).json(error);
   }
@@ -650,4 +721,40 @@ async function pasarCaso(req, res) {
   });
 }
 
-module.exports = { createCase, updateCase, cambiarPrioridadComoAdmin, asignarCaso, crearCasoComoAuxiliar, crearCasoParaMiAuxiliar, pasarCaso };
+/**
+ * GET /casos/sin-cliente — Casos propios (`contador_id` = la cuenta) que aún no tienen cliente del catálogo,
+ * con su texto actual y hasta tres sugerencias entre los clientes que la persona puede elegir (rebanada 63c).
+ * @param {Object} req - Petición Express.
+ * @param {Object} res - Respuesta Express.
+ */
+async function casosSinCliente(req, res) {
+  const filas = await CaseModel.findSinClienteDe(Number(req.user.id));
+  return res.status(200).json({ casos: await agregarSugerencias(req.user, filas) });
+}
+
+/**
+ * PUT /casos/:id/cliente — El dueño liga uno de sus casos con un cliente del catálogo (rebanada 63c). Solo pone
+ * `cliente_id`: el texto no cambia. Un caso ajeno da 403 y uno que ya tiene cliente, 409. Queda en la bitácora.
+ * @param {Object} req - Petición Express (`req.body.cliente_id`).
+ * @param {Object} res - Respuesta Express.
+ */
+async function ligarCasoACliente(req, res) {
+  const id = parseCounterId(req.params.id);
+  const caso = id === null ? null : await CaseModel.findById(id);
+  if (!caso) {
+    return res.status(id === null ? 400 : 404).json(buildError('Caso no encontrado', 'caso', 'Actualiza la lista y vuelve a intentarlo'));
+  }
+  if (Number(caso.contador_id) !== Number(req.user.id)) {
+    return res.status(403).json(buildError('Acceso denegado', 'caso', 'Solo quien lleva el caso puede ligarlo con un cliente'));
+  }
+  if (caso.cliente_id !== null) return res.status(409).json(ERROR_CASO_YA_LIGADO);
+
+  const elegido = await validarClienteElegible((req.body ?? {}).cliente_id, req.user);
+  if (elegido.error) return res.status(400).json(elegido.error);
+  if (!(await CaseModel.ligarCliente(id, elegido.valor))) return res.status(409).json(ERROR_CASO_YA_LIGADO);
+
+  bitacora.registrar('caso_ligado_a_cliente', req, { tabla: 'casos', registroId: id, clienteId: elegido.valor });
+  return res.status(200).json({ mensaje: 'Caso ligado al cliente correctamente', caso: { id, cliente_id: elegido.valor, cliente: caso.cliente } });
+}
+
+module.exports = { casosSinCliente, ligarCasoACliente, createCase, updateCase, cambiarPrioridadComoAdmin, asignarCaso, crearCasoComoAuxiliar, crearCasoParaMiAuxiliar, pasarCaso };

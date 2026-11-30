@@ -3,6 +3,7 @@ const { describe, test, before, after } = require('node:test');
 const {
   prepararBaseDeDatos,
   crearUsuarioDePrueba,
+  crearClienteDePrueba,
   limpiarDatosDePrueba,
   cerrarBaseDeDatos,
 } = require('../soporte-pruebas/bd');
@@ -18,12 +19,14 @@ const { query } = require('../src/config/db');
 let servidor;
 let administrador;
 let contador;
+let cliente;
 
 const tokenAdmin = () => iniciarSesion(servidor.puerto, administrador.correo, administrador.password);
 const tokenContador = () => iniciarSesion(servidor.puerto, contador.correo, contador.password);
 
+// `cliente_id` se llena en `before` con un cliente de prueba del catálogo.
 const CASO_VALIDO = {
-  cliente: 'zz_test Lala',
+  cliente_id: undefined,
   prioridad: 'Alta',
   fecha_inicio: '2026-11-02',
   fecha_vencimiento: '2026-11-20',
@@ -49,7 +52,8 @@ async function testAdminAsignaYAvisa() {
   assert.strictEqual(respuesta.statusCode, 201);
   const { caso } = respuesta.body;
   assert.strictEqual(caso.contador_id, contador.id, 'el caso es del contador elegido, no del administrador');
-  assert.strictEqual(caso.cliente, 'zz_test Lala');
+  assert.strictEqual(caso.cliente_id, cliente.id);
+  assert.strictEqual(caso.cliente, cliente.nombre);
   assert.strictEqual(caso.estado, 'Pendiente');
   assert.strictEqual(caso.prioridad, 'Alta');
   assert.match(caso.fecha_inicio, /^2026-11-02/);
@@ -59,7 +63,7 @@ async function testAdminAsignaYAvisa() {
   assert.strictEqual(avisos.length, 1, 'un aviso para el contador');
   assert.strictEqual(avisos[0].caso_id, caso.id);
   assert.strictEqual(avisos[0].leida, 0);
-  assert.strictEqual(avisos[0].mensaje, `${administrador.nombre} te asignó el caso «zz_test Lala».`);
+  assert.strictEqual(avisos[0].mensaje, `${administrador.nombre} te asignó el caso «${cliente.nombre}».`);
 }
 
 // ---------- Solo el administrador; contador inexistente o datos inválidos no crean nada ----------
@@ -77,7 +81,7 @@ async function testPermisosYValidaciones() {
   assert.strictEqual((await casosDe(administrador.id)).length, 0, 'el administrador no recibe casos');
 
   const invalidos = [
-    { ...CASO_VALIDO, cliente: '' },
+    { ...CASO_VALIDO, cliente_id: undefined },
     { ...CASO_VALIDO, prioridad: 'Urgente' },
     { ...CASO_VALIDO, fecha_vencimiento: undefined },
     { ...CASO_VALIDO, fecha_vencimiento: '2026-10-01' },
@@ -95,6 +99,8 @@ describe('el administrador asigna casos a un contador', () => {
     await prepararBaseDeDatos();
     administrador = await crearUsuarioDePrueba('administrador');
     contador = await crearUsuarioDePrueba('contador');
+    cliente = await crearClienteDePrueba();
+    CASO_VALIDO.cliente_id = cliente.id;
     servidor = await iniciarServidor();
   });
 

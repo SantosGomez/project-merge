@@ -102,13 +102,13 @@ test('crearCaso envía POST /casos con la prioridad del backend tal como llega d
   })
   const servicio = crearCaseService({ api })
 
-  const caso = await servicio.crearCaso('  Distribuidora Ñandú ', 'Alta')
+  const caso = await servicio.crearCaso(14, 'Alta')
 
   assert.deepEqual(api.llamadas, [
     {
       metodo: 'POST',
       url: '/casos',
-      cuerpo: { cliente: '  Distribuidora Ñandú ', prioridad: 'Alta' },
+      cuerpo: { cliente_id: 14, prioridad: 'Alta' },
     },
   ])
   assert.equal(caso.estado, 'pendiente')
@@ -121,7 +121,7 @@ test('crearCaso traduce el código interno de prioridad a la forma del backend',
   })
   const servicio = crearCaseService({ api })
 
-  await servicio.crearCaso('Cliente', 'baja')
+  await servicio.crearCaso(14, 'baja')
 
   assert.equal(api.llamadas[0].cuerpo.prioridad, 'Baja')
 })
@@ -131,7 +131,7 @@ test('crearCaso rechaza con tres partes y no llama al backend si la prioridad no
   const servicio = crearCaseService({ api })
 
   await assert.rejects(
-    servicio.crearCaso('Cliente', 'Urgente'),
+    servicio.crearCaso(14, 'Urgente'),
     esErrorDeTresPartes('datos_invalidos'),
   )
   assert.equal(api.llamadas.length, 0, 'no se envía una petición con datos inválidos')
@@ -145,7 +145,7 @@ test('crearCaso rechaza con tres partes si la respuesta no trae un caso traducib
   })
 
   await assert.rejects(
-    servicio.crearCaso('Cliente', 'Alta'),
+    servicio.crearCaso(14, 'Alta'),
     esErrorDeTresPartes('respuesta_inesperada'),
   )
 })
@@ -156,7 +156,7 @@ test('crearCaso convierte la fecha del formulario (DD-MM-AAAA) a la forma de la 
   })
   const servicio = crearCaseService({ api })
 
-  await servicio.crearCaso('Cliente', 'Alta', '31-12-2026')
+  await servicio.crearCaso(14, 'Alta', '31-12-2026')
 
   assert.equal(
     api.llamadas[0].cuerpo.fecha_inicio,
@@ -170,7 +170,7 @@ test('crearCaso rechaza con tres partes y no llama al backend si la fecha no es 
   const servicio = crearCaseService({ api })
 
   await assert.rejects(
-    servicio.crearCaso('Cliente', 'Alta', '31-02-2026'),
+    servicio.crearCaso(14, 'Alta', '31-02-2026'),
     esErrorDeTresPartes('datos_invalidos'),
   )
   assert.equal(api.llamadas.length, 0, 'no se envía una petición con una fecha imposible')
@@ -182,7 +182,7 @@ test('crearCaso no envía fecha_inicio cuando no se indica', async () => {
   })
   const servicio = crearCaseService({ api })
 
-  await servicio.crearCaso('Cliente', 'Alta')
+  await servicio.crearCaso(14, 'Alta')
 
   assert.equal('fecha_inicio' in api.llamadas[0].cuerpo, false, 'sin fecha, el backend usa hoy')
 })
@@ -193,10 +193,10 @@ test('crearCaso envía descripción y observaciones cuando se indican', async ()
   })
   const servicio = crearCaseService({ api })
 
-  await servicio.crearCaso('Cliente', 'Alta', '31-12-2026', 'Cliente distribuidora zona centro', 'Lunes 9 a 14.')
+  await servicio.crearCaso(14, 'Alta', '31-12-2026', 'Cliente distribuidora zona centro', 'Lunes 9 a 14.')
 
   assert.deepEqual(api.llamadas[0].cuerpo, {
-    cliente: 'Cliente',
+    cliente_id: 14,
     prioridad: 'Alta',
     fecha_inicio: '2026-12-31',
     descripcion: 'Cliente distribuidora zona centro',
@@ -210,7 +210,7 @@ test('crearCaso no envía descripción ni observaciones cuando están vacías', 
   })
   const servicio = crearCaseService({ api })
 
-  await servicio.crearCaso('Cliente', 'Alta', '31-12-2026', undefined, undefined)
+  await servicio.crearCaso(14, 'Alta', '31-12-2026', undefined, undefined)
 
   assert.equal('descripcion' in api.llamadas[0].cuerpo, false, 'descripción vacía no se envía')
   assert.equal('observaciones' in api.llamadas[0].cuerpo, false, 'observaciones vacías no se envían')
@@ -304,19 +304,19 @@ test('actualizarCaso propaga el error normalizado de la api (por ejemplo 404)', 
 
 // --- actualizarCaso: edición de la información del caso ----------------------
 
-test('actualizarCaso envía cliente, descripción, observaciones y la fecha en AAAA-MM-DD', async () => {
+test('actualizarCaso envía cliente_id, descripción, observaciones y la fecha en AAAA-MM-DD', async () => {
   const api = crearApiFalsa({ PATCH: async () => ({ data: { caso: casoDeBackend() } }) })
   const servicio = crearCaseService({ api })
 
   await servicio.actualizarCaso(9, {
-    cliente: 'Cliente editado',
+    cliente_id: 21,
     fecha_inicio: '31-12-2026',
     descripcion: 'Nueva',
     observaciones: '',
   })
 
   assert.deepEqual(api.llamadas[0].cuerpo, {
-    cliente: 'Cliente editado',
+    cliente_id: 21,
     fecha_inicio: '2026-12-31',
     descripcion: 'Nueva',
     observaciones: '',
@@ -353,9 +353,9 @@ test('crearCaso envía importante cuando se indica', async () => {
   })
   const servicio = crearCaseService({ api })
 
-  await servicio.crearCaso('Cliente', 'Alta', undefined, undefined, undefined, true)
+  await servicio.crearCaso(14, 'Alta', undefined, undefined, undefined, true)
 
-  assert.deepEqual(api.llamadas[0].cuerpo, { cliente: 'Cliente', prioridad: 'Alta', importante: true })
+  assert.deepEqual(api.llamadas[0].cuerpo, { cliente_id: 14, prioridad: 'Alta', importante: true })
 })
 
 test('actualizarCaso envía importante (también false) y solo ese campo', async () => {
@@ -405,7 +405,7 @@ test('crearCaso envía la fecha de vencimiento en AAAA-MM-DD', async () => {
   })
   const servicio = crearCaseService({ api })
 
-  await servicio.crearCaso('Cliente', 'Alta', '01-12-2026', undefined, undefined, false, '15-01-2027')
+  await servicio.crearCaso(14, 'Alta', '01-12-2026', undefined, undefined, false, '15-01-2027')
 
   assert.equal(api.llamadas[0].cuerpo.fecha_vencimiento, '2027-01-15', 'la API recibe AAAA-MM-DD')
 })
@@ -415,7 +415,7 @@ test('crearCaso rechaza un vencimiento imposible sin llamar al backend', async (
   const servicio = crearCaseService({ api })
 
   await assert.rejects(
-    servicio.crearCaso('Cliente', 'Alta', undefined, undefined, undefined, false, '30-02-2027'),
+    servicio.crearCaso(14, 'Alta', undefined, undefined, undefined, false, '30-02-2027'),
     esErrorDeTresPartes('datos_invalidos'),
   )
   assert.equal(api.llamadas.length, 0)
@@ -442,14 +442,14 @@ test('asignarCaso envía POST /contadores/:id/casos con el mismo cuerpo que el r
   })
   const servicio = crearCaseService({ api })
 
-  const caso = await servicio.asignarCaso(7, 'Lala', 'alta', '02-11-2026', 'Anual', undefined, true, '20-11-2026')
+  const caso = await servicio.asignarCaso(7, 31, 'alta', '02-11-2026', 'Anual', undefined, true, '20-11-2026')
 
   assert.deepEqual(api.llamadas, [
     {
       metodo: 'POST',
       url: '/contadores/7/casos',
       cuerpo: {
-        cliente: 'Lala',
+        cliente_id: 31,
         prioridad: 'Alta',
         fecha_inicio: '2026-11-02',
         fecha_vencimiento: '2026-11-20',

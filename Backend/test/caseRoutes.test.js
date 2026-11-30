@@ -3,6 +3,7 @@ const { describe, test, before, after } = require('node:test');
 const {
   prepararBaseDeDatos,
   crearUsuarioDePrueba,
+  crearClienteDePrueba,
   limpiarDatosDePrueba,
   cerrarBaseDeDatos,
 } = require('../soporte-pruebas/bd');
@@ -38,6 +39,8 @@ let administrador;
 let tokenContador;
 let tokenAjeno;
 let tokenAdmin;
+let clienteDelContador;
+let otroClienteDelContador;
 
 async function iniciarSesionDe(usuario) {
   return iniciarSesion(servidor.puerto, usuario.correo, usuario.password);
@@ -59,14 +62,15 @@ async function testRegistrarCasoValido() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'Cliente de prueba', prioridad: 'Alta', fecha_vencimiento: VENCE },
+    { cliente_id: clienteDelContador.id, prioridad: 'Alta', fecha_vencimiento: VENCE },
     tokenContador
   );
 
   assert.strictEqual(respuesta.statusCode, 201, 'debe responder 201 al crear caso');
   assert.ok(respuesta.body.mensaje.includes('Caso registrado correctamente'), 'debe incluir mensaje de éxito');
   assert.ok(respuesta.body.caso, 'debe incluir el caso creado');
-  assert.strictEqual(respuesta.body.caso.cliente, 'Cliente de prueba', 'cliente debe coincidir');
+  assert.strictEqual(respuesta.body.caso.cliente, clienteDelContador.nombre, 'cliente debe ser el nombre del catálogo');
+  assert.strictEqual(respuesta.body.caso.cliente_id, clienteDelContador.id, 'cliente_id debe coincidir');
   assert.strictEqual(respuesta.body.caso.prioridad, 'Alta', 'prioridad debe coincidir');
   assert.strictEqual(respuesta.body.caso.estado, 'Pendiente', 'estado debe ser Pendiente automático (RF-18)');
 
@@ -107,7 +111,7 @@ async function testRegistroConPrioridadInvalidaRechaza() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'Cliente X', prioridad: 'Urgente' },
+    { cliente_id: clienteDelContador.id, prioridad: 'Urgente' },
     tokenContador
   );
 
@@ -137,7 +141,7 @@ async function testCambiarEstadoYPrioridadCasoPropio() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'Cliente para editar', prioridad: 'Media', fecha_vencimiento: VENCE },
+    { cliente_id: clienteDelContador.id, prioridad: 'Media', fecha_vencimiento: VENCE },
     tokenContador
   );
   assert.strictEqual(crearResp.statusCode, 201, 'caso debe crearse');
@@ -167,7 +171,7 @@ async function testCambiarEstadoYPrioridadCasoPropio() {
   assert.strictEqual(prioridadResp.body.caso.prioridad, 'Alta', 'prioridad debe ser Alta');
 
   // Cliente no editable: seguir siendo el mismo
-  assert.strictEqual(prioridadResp.body.caso.cliente, 'Cliente para editar', 'cliente no debe cambiar');
+  assert.strictEqual(prioridadResp.body.caso.cliente, clienteDelContador.nombre, 'cliente no debe cambiar');
 }
 
 // ---------- RF-10 y RF-09: cambiar caso ajeno es acceso denegado ----------
@@ -177,7 +181,7 @@ async function testCambiarCasoAjenoEsDenegado() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'Cliente caso ajeno', prioridad: 'Baja', fecha_vencimiento: VENCE },
+    { cliente_id: clienteDelContador.id, prioridad: 'Baja', fecha_vencimiento: VENCE },
     tokenContador
   );
   assert.strictEqual(crearResp.statusCode, 201, 'el caso ajeno debe crearse');
@@ -255,7 +259,7 @@ async function testFechasDelCasoEnHoraLocal() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'Cliente con fechas', prioridad: 'Baja', fecha_vencimiento: VENCE },
+    { cliente_id: clienteDelContador.id, prioridad: 'Baja', fecha_vencimiento: VENCE },
     tokenContador
   );
   assert.strictEqual(crearResp.statusCode, 201, 'el caso debe crearse');
@@ -288,7 +292,7 @@ async function testPerfilSeCompruebaAntesDelCaso() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'Cliente perfil antes del caso', prioridad: 'Media', fecha_vencimiento: VENCE },
+    { cliente_id: clienteDelContador.id, prioridad: 'Media', fecha_vencimiento: VENCE },
     tokenContador
   );
   assert.strictEqual(crearResp.statusCode, 201, 'el caso del contador debe crearse');
@@ -325,7 +329,7 @@ async function testPerfilSeCompruebaAntesDelCaso() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'Cliente del administrador', prioridad: 'Alta', fecha_vencimiento: VENCE },
+    { cliente_id: clienteDelContador.id, prioridad: 'Alta', fecha_vencimiento: VENCE },
     tokenAdmin
   );
   assert.strictEqual(registroAdmin.statusCode, 403, 'el administrador no debe poder registrar casos');
@@ -335,7 +339,7 @@ async function testPerfilSeCompruebaAntesDelCaso() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'Cliente de usuarios de sistema', prioridad: 'Alta', fecha_vencimiento: VENCE },
+    { cliente_id: clienteDelContador.id, prioridad: 'Alta', fecha_vencimiento: VENCE },
     tokenSistema
   );
   assert.strictEqual(registroSistema.statusCode, 403, 'usuarios_de_sistema no debe poder registrar casos');
@@ -354,7 +358,7 @@ async function testFechaInicioSeGuardaSinDesplazar() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'Cliente con fecha', prioridad: 'Alta', fecha_inicio: '31-12-2026', fecha_vencimiento: VENCE },
+    { cliente_id: clienteDelContador.id, prioridad: 'Alta', fecha_inicio: '31-12-2026', fecha_vencimiento: VENCE },
     tokenContador
   );
 
@@ -377,7 +381,7 @@ async function testVencimientoCapturadoEnDDMMAAAA() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'Cliente vence DD-MM', prioridad: 'Baja', fecha_inicio: '01-12-2026', fecha_vencimiento: '03-12-2026' },
+    { cliente_id: clienteDelContador.id, prioridad: 'Baja', fecha_inicio: '01-12-2026', fecha_vencimiento: '03-12-2026' },
     tokenContador
   );
 
@@ -400,7 +404,7 @@ async function testVencimientoFaltanteOInvalidoResponde400() {
       servidor.puerto,
       'POST',
       '/casos',
-      { cliente: 'Cliente vence inválido', prioridad: 'Alta', ...extra },
+      { cliente_id: clienteDelContador.id, prioridad: 'Alta', ...extra },
       tokenContador
     );
     assert.strictEqual(respuesta.statusCode, 400, `${JSON.stringify(extra)} debe responder 400`);
@@ -417,7 +421,7 @@ async function testVencimientoAnteriorAHoySinFechaInicioResponde400() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'Cliente vence ayer', prioridad: 'Alta', fecha_vencimiento: '2020-01-01' },
+    { cliente_id: clienteDelContador.id, prioridad: 'Alta', fecha_vencimiento: '2020-01-01' },
     tokenContador
   );
   assert.strictEqual(respuesta.statusCode, 400);
@@ -431,7 +435,7 @@ async function testFechaInicioInvalidaResponde400() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'Cliente con fecha imposible', prioridad: 'Alta', fecha_inicio: '31-02-2026', fecha_vencimiento: VENCE },
+    { cliente_id: clienteDelContador.id, prioridad: 'Alta', fecha_inicio: '31-02-2026', fecha_vencimiento: VENCE },
     tokenContador
   );
 
@@ -455,7 +459,7 @@ async function testCasoConDescripcionYObservacionesSeGuarda() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'Cliente con descripción', prioridad: 'Alta', descripcion, observaciones, fecha_vencimiento: VENCE },
+    { cliente_id: clienteDelContador.id, prioridad: 'Alta', descripcion, observaciones, fecha_vencimiento: VENCE },
     tokenContador
   );
 
@@ -478,7 +482,7 @@ async function testDescripcionDemasiadoLargaResponde400() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'Cliente', prioridad: 'Alta', descripcion, fecha_vencimiento: VENCE },
+    { cliente_id: clienteDelContador.id, prioridad: 'Alta', descripcion, fecha_vencimiento: VENCE },
     tokenContador
   );
 
@@ -493,7 +497,7 @@ async function testObservacionesDemasiadoLargaResponde400() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'Cliente', prioridad: 'Alta', observaciones, fecha_vencimiento: VENCE },
+    { cliente_id: clienteDelContador.id, prioridad: 'Alta', observaciones, fecha_vencimiento: VENCE },
     tokenContador
   );
 
@@ -506,7 +510,7 @@ async function testDescripcionYObservacionesNoTextoResponde400() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'Cliente', prioridad: 'Alta', descripcion: 42, observaciones: ['no'], fecha_vencimiento: VENCE },
+    { cliente_id: clienteDelContador.id, prioridad: 'Alta', descripcion: 42, observaciones: ['no'], fecha_vencimiento: VENCE },
     tokenContador
   );
 
@@ -524,7 +528,7 @@ async function testCambiarPrioridadNoMueveVencimiento() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'Cliente para recalcular', prioridad: 'Alta', fecha_inicio: '31-12-2026', fecha_vencimiento: VENCE },
+    { cliente_id: clienteDelContador.id, prioridad: 'Alta', fecha_inicio: '31-12-2026', fecha_vencimiento: VENCE },
     tokenContador
   );
   assert.strictEqual(crear.statusCode, 201, 'caso debe crearse');
@@ -560,7 +564,7 @@ async function testCambiarSoloEstadoNoRecalculaVencimiento() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'Cliente estado solo', prioridad: 'Alta', fecha_inicio: '31-12-2026', fecha_vencimiento: VENCE },
+    { cliente_id: clienteDelContador.id, prioridad: 'Alta', fecha_inicio: '31-12-2026', fecha_vencimiento: VENCE },
     tokenContador
   );
   assert.strictEqual(crear.statusCode, 201, 'caso debe crearse');
@@ -589,7 +593,7 @@ async function testCambiarPrioridadYEstadoTransaccional() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'Cliente transaccional', prioridad: 'Media', fecha_inicio: '31-12-2026', fecha_vencimiento: VENCE },
+    { cliente_id: clienteDelContador.id, prioridad: 'Media', fecha_inicio: '31-12-2026', fecha_vencimiento: VENCE },
     tokenContador
   );
   assert.strictEqual(crear.statusCode, 201, 'debe crearse el caso');
@@ -619,6 +623,8 @@ describe('rutas de casos', () => {
     contador = await crearUsuarioDePrueba('contador');
     contadorAjeno = await crearUsuarioDePrueba('contador');
     administrador = await crearUsuarioDePrueba('administrador');
+    clienteDelContador = await crearClienteDePrueba(contador.id);
+    otroClienteDelContador = await crearClienteDePrueba(contador.id);
     servidor = await iniciarServidor();
     tokenContador = await iniciarSesionDe(contador);
     tokenAjeno = await iniciarSesionDe(contadorAjeno);
@@ -681,16 +687,17 @@ function editarCaso(casoId, cuerpo) {
 }
 
 async function testEditarClienteDescripcionYObservaciones() {
-  const casoId = await crearCasoParaEditar({ cliente: 'Cliente original', prioridad: 'Media', descripcion: 'Vieja', fecha_vencimiento: VENCE });
+  const casoId = await crearCasoParaEditar({ cliente_id: clienteDelContador.id, prioridad: 'Media', descripcion: 'Vieja', fecha_vencimiento: VENCE });
 
   const respuesta = await editarCaso(casoId, {
-    cliente: '  Cliente editado  ',
+    cliente_id: otroClienteDelContador.id,
     descripcion: 'Nueva descripción',
     observaciones: 'Primera observación',
   });
 
   assert.strictEqual(respuesta.statusCode, 200, 'la edición debe aceptarse');
-  assert.strictEqual(respuesta.body.caso.cliente, 'Cliente editado', 'el cliente se guarda sin espacios en los extremos');
+  assert.strictEqual(respuesta.body.caso.cliente, otroClienteDelContador.nombre, 'el cliente se cambia por el del catálogo');
+  assert.strictEqual(respuesta.body.caso.cliente_id, otroClienteDelContador.id);
   assert.strictEqual(respuesta.body.caso.descripcion, 'Nueva descripción');
   assert.strictEqual(respuesta.body.caso.observaciones, 'Primera observación');
   assert.strictEqual(respuesta.body.caso.prioridad, 'Media', 'lo que no se envía no cambia');
@@ -698,7 +705,7 @@ async function testEditarClienteDescripcionYObservaciones() {
 
 async function testVaciarDescripcionYObservacionesGuardaNull() {
   const casoId = await crearCasoParaEditar({
-    cliente: 'Cliente para vaciar',
+    cliente_id: clienteDelContador.id,
     prioridad: 'Baja',
     descripcion: 'Algo',
     observaciones: 'Algo más',
@@ -713,7 +720,7 @@ async function testVaciarDescripcionYObservacionesGuardaNull() {
 }
 
 async function testCambiarFechaInicioNoMueveVencimiento() {
-  const casoId = await crearCasoParaEditar({ cliente: 'Cliente fecha', prioridad: 'Media', fecha_inicio: '01-12-2026', fecha_vencimiento: VENCE });
+  const casoId = await crearCasoParaEditar({ cliente_id: clienteDelContador.id, prioridad: 'Media', fecha_inicio: '01-12-2026', fecha_vencimiento: VENCE });
 
   const respuesta = await editarCaso(casoId, { fecha_inicio: '31-12-2026', prioridad: 'Alta' });
 
@@ -723,7 +730,7 @@ async function testCambiarFechaInicioNoMueveVencimiento() {
 }
 
 async function testEditarVencimiento() {
-  const casoId = await crearCasoParaEditar({ cliente: 'Cliente edita vence', prioridad: 'Media', fecha_inicio: '01-12-2026', fecha_vencimiento: VENCE });
+  const casoId = await crearCasoParaEditar({ cliente_id: clienteDelContador.id, prioridad: 'Media', fecha_inicio: '01-12-2026', fecha_vencimiento: VENCE });
 
   const cambio = await editarCaso(casoId, { fecha_vencimiento: '15-01-2027' });
   assert.strictEqual(cambio.statusCode, 200, 'el vencimiento basta para editar');
@@ -751,15 +758,15 @@ async function testEditarVencimiento() {
 }
 
 async function testEdicionInvalidaNoGuardaNada() {
-  const casoId = await crearCasoParaEditar({ cliente: 'Cliente intacto', prioridad: 'Media', descripcion: 'Intacta', fecha_vencimiento: VENCE });
+  const casoId = await crearCasoParaEditar({ cliente_id: clienteDelContador.id, prioridad: 'Media', descripcion: 'Intacta', fecha_vencimiento: VENCE });
   const invalidos = [
     [{ descripcion: 'Cambio', fecha_inicio: '31-02-2026' }, /fecha_inicio/],
     [{ descripcion: 'Cambio', fecha_inicio: '' }, /fecha_inicio/],
     [{ descripcion: 'Cambio', cliente: '   ' }, /cliente/],
     [{ descripcion: 'Cambio', cliente: 'x'.repeat(81) }, /80/],
-    [{ cliente: 'Otro', descripcion: 'x'.repeat(1001) }, /1000/],
-    [{ cliente: 'Otro', observaciones: 'x'.repeat(2001) }, /2000/],
-    [{ cliente: 'Otro', observaciones: 5 }, /observaciones/],
+    [{ cliente_id: otroClienteDelContador.id, descripcion: 'x'.repeat(1001) }, /1000/],
+    [{ cliente_id: otroClienteDelContador.id, observaciones: 'x'.repeat(2001) }, /2000/],
+    [{ cliente_id: otroClienteDelContador.id, observaciones: 5 }, /observaciones/],
   ];
 
   for (const [cuerpo, mensaje] of invalidos) {
@@ -769,12 +776,12 @@ async function testEdicionInvalidaNoGuardaNada() {
   }
 
   const caso = await CaseModel.findById(casoId);
-  assert.strictEqual(caso.cliente, 'Cliente intacto', 'ningún intento inválido guarda el cliente');
+  assert.strictEqual(caso.cliente_id, clienteDelContador.id, 'ningún intento inválido guarda el cliente');
   assert.strictEqual(caso.descripcion, 'Intacta', 'ningún intento inválido guarda la descripción');
 }
 
 async function testEdicionSinCamposEditablesResponde400() {
-  const casoId = await crearCasoParaEditar({ cliente: 'Cliente sin cambios', prioridad: 'Media', fecha_vencimiento: VENCE });
+  const casoId = await crearCasoParaEditar({ cliente_id: clienteDelContador.id, prioridad: 'Media', fecha_vencimiento: VENCE });
 
   for (const cuerpo of [{}, { contador_id: 1, creado_en: '2030-01-01 00:00:00' }]) {
     const respuesta = await editarCaso(casoId, cuerpo);
@@ -785,7 +792,7 @@ async function testEdicionSinCamposEditablesResponde400() {
 
 // ---------- Importante / En proceso: fecha en que el caso empezó a atenderse ----------
 async function testCasoNuevoNoEsImportanteNiEstaEnProceso() {
-  const respuesta = await peticion(servidor.puerto, 'POST', '/casos', { cliente: 'Cliente nuevo', prioridad: 'Media', fecha_vencimiento: VENCE }, tokenContador);
+  const respuesta = await peticion(servidor.puerto, 'POST', '/casos', { cliente_id: clienteDelContador.id, prioridad: 'Media', fecha_vencimiento: VENCE }, tokenContador);
 
   assert.strictEqual(respuesta.statusCode, 201);
   assert.strictEqual(respuesta.body.caso.importante, false, 'un caso nuevo no es importante');
@@ -793,7 +800,7 @@ async function testCasoNuevoNoEsImportanteNiEstaEnProceso() {
 }
 
 async function testPasarAEnProcesoGuardaLaFecha() {
-  const casoId = await crearCasoParaEditar({ cliente: 'Cliente en proceso', prioridad: 'Media', fecha_vencimiento: VENCE });
+  const casoId = await crearCasoParaEditar({ cliente_id: clienteDelContador.id, prioridad: 'Media', fecha_vencimiento: VENCE });
 
   const respuesta = await editarCaso(casoId, { estado: 'En proceso' });
 
@@ -803,7 +810,7 @@ async function testPasarAEnProcesoGuardaLaFecha() {
 }
 
 async function testVolverAEnProcesoConservaLaPrimeraFecha() {
-  const casoId = await crearCasoParaEditar({ cliente: 'Cliente vuelve a proceso', prioridad: 'Media', fecha_vencimiento: VENCE });
+  const casoId = await crearCasoParaEditar({ cliente_id: clienteDelContador.id, prioridad: 'Media', fecha_vencimiento: VENCE });
   await editarCaso(casoId, { estado: 'En proceso' });
   // Se fija una primera fecha conocida para distinguirla de la del segundo cambio.
   await query('UPDATE casos SET en_proceso_en = ? WHERE id = ?', ['2026-01-05 09:00:00', casoId]);
@@ -818,7 +825,7 @@ async function testVolverAEnProcesoConservaLaPrimeraFecha() {
 }
 
 async function testRegistrarYMarcarImportante() {
-  const casoId = await crearCasoParaEditar({ cliente: 'Cliente importante', prioridad: 'Baja', importante: true, fecha_vencimiento: VENCE });
+  const casoId = await crearCasoParaEditar({ cliente_id: clienteDelContador.id, prioridad: 'Baja', importante: true, fecha_vencimiento: VENCE });
   assert.strictEqual((await CaseModel.findById(casoId)).importante, 1, 'se registra como importante');
 
   const desmarcar = await editarCaso(casoId, { importante: false });
@@ -831,14 +838,14 @@ async function testRegistrarYMarcarImportante() {
 }
 
 async function testImportanteNoBooleanoResponde400() {
-  const casoId = await crearCasoParaEditar({ cliente: 'Cliente no booleano', prioridad: 'Media', fecha_vencimiento: VENCE });
+  const casoId = await crearCasoParaEditar({ cliente_id: clienteDelContador.id, prioridad: 'Media', fecha_vencimiento: VENCE });
 
   for (const valor of ['true', 1, 0, null, 'sí']) {
     const registro = await peticion(
       servidor.puerto,
       'POST',
       '/casos',
-      { cliente: 'Cliente no booleano', prioridad: 'Media', importante: valor, fecha_vencimiento: VENCE },
+      { cliente_id: clienteDelContador.id, prioridad: 'Media', importante: valor, fecha_vencimiento: VENCE },
       tokenContador
     );
     assert.strictEqual(registro.statusCode, 400, `registrar con ${JSON.stringify(valor)} debe responder 400`);

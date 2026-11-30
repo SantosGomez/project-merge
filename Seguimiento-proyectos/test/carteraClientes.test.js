@@ -171,6 +171,67 @@ describe('combinarCarteraConCasos (rebanada 56d)', () => {
   })
 })
 
+describe('combinarCarteraConCasos por cliente_id (rebanada 63d)', () => {
+  const cliente = (id, nombre) => ({ id, clave: `C${id}`, nombre, activo: true })
+  const cifras = (cartera) => cartera.map((c) => [c.nombre, c.abiertos, c.finalizados, c.total])
+
+  test('un caso con cliente_id cuenta por id aunque su texto no se parezca al nombre', () => {
+    const catalogo = [cliente(1, 'Acme'), cliente(2, 'Beta')]
+    const casos = [
+      caso('texto escrito a mano', 'pendiente', { cliente_id: 2 }),
+      caso('otro texto', 'finalizado', { cliente_id: 2 }),
+    ]
+
+    assert.deepEqual(cifras(combinarCarteraConCasos(catalogo, casos, 7)), [
+      ['Beta', 1, 1, 2],
+      ['Acme', 0, 0, 0],
+    ])
+  })
+
+  test('un caso con cliente_id solo cuenta para ese cliente, aunque su texto sea el nombre de otro', () => {
+    const catalogo = [cliente(1, 'Acme'), cliente(2, 'Beta')]
+    const casos = [caso('Acme', 'pendiente', { cliente_id: 2 })]
+
+    assert.deepEqual(cifras(combinarCarteraConCasos(catalogo, casos, 7)), [
+      ['Beta', 1, 0, 1],
+      ['Acme', 0, 0, 0],
+    ])
+  })
+
+  test('un caso ligado a un cliente fuera de la cartera no se cuenta por nombre en otro', () => {
+    const casos = [caso('Acme', 'pendiente', { cliente_id: 99 })]
+
+    assert.deepEqual(cifras(combinarCarteraConCasos([cliente(1, 'Acme')], casos, 7)), [
+      ['Acme', 0, 0, 0],
+    ])
+  })
+
+  test('solo los casos sin cliente_id se cuentan por nombre y ninguno se cuenta dos veces', () => {
+    const catalogo = [cliente(1, 'Ácme')]
+    const casos = [
+      caso('acme', 'pendiente', { cliente_id: null }),
+      caso('ACME', 'finalizado'),
+      caso('texto distinto', 'pendiente', { cliente_id: 1 }),
+      caso('Acme', 'en_proceso', { cliente_id: 1, importante: 1 }),
+    ]
+
+    const [acme] = combinarCarteraConCasos(catalogo, casos, 7)
+
+    assert.deepEqual(
+      [acme.abiertos, acme.finalizados, acme.total, acme.importante],
+      [3, 1, 4, true],
+    )
+  })
+
+  test('el cliente_id puede llegar como texto desde la API', () => {
+    const casos = [caso('texto libre', 'pendiente', { cliente_id: '1' })]
+
+    assert.deepEqual(cifras(combinarCarteraConCasos([cliente(1, 'Acme')], casos, 7)), [
+      ['Acme', 1, 0, 1],
+    ])
+  })
+})
+
 describe('filtrarClientes (rebanada 56d)', () => {
   const clientes = [{ nombre: 'Ácme' }, { nombre: 'Beta Sur' }, { nombre: 'Gama' }]
 

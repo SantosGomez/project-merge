@@ -274,9 +274,9 @@
                 }}</span>
               </div>
               <p class="auxiliares-page__lead cartera__ayuda">
-                Las cifras de casos son aproximadas: se calculan por coincidencia de nombre entre el
-                catálogo y tus casos. Hasta que los casos lleven <code>cliente_id</code> (rebanada
-                57), los casos cuyo texto no coincida no aparecen.
+                Cada caso ligado a un cliente del catálogo cuenta para ese cliente. Los casos sin
+                cliente del catálogo se cuentan por nombre y pueden no aparecer; para ligarlos, usa
+                el aviso de «Mis casos».
               </p>
               <q-btn
                 v-if="!carteraCargando && !carteraError"
@@ -559,7 +559,7 @@ const cargarContadoresQueApoyo = async () => {
   cargandoContadores.value = false
 }
 
-// «Mi cartera de clientes»: cartera real del catálogo + cifras aproximadas de casos por coincidencia de nombre.
+// «Mi cartera de clientes»: cartera real del catálogo + cifras de casos por cliente_id (por nombre solo los casos sin ligar).
 const CLIENTES_SIN_BUSCADOR = 8
 const busquedaCliente = ref('')
 

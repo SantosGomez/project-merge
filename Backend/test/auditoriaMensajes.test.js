@@ -3,6 +3,7 @@ const { describe, test, before, after } = require('node:test');
 const {
   prepararBaseDeDatos,
   crearUsuarioDePrueba,
+  crearClienteDePrueba,
   limpiarDatosDePrueba,
   cerrarBaseDeDatos,
 } = require('../soporte-pruebas/bd');
@@ -22,6 +23,7 @@ let tokenContador;
 let tokenOtroContador;
 let tokenAdmin;
 let auditoria;
+let clienteDelContador;
 
 async function registrarAuditoria(token, cambios = {}) {
   const respuesta = await peticion(
@@ -29,7 +31,7 @@ async function registrarAuditoria(token, cambios = {}) {
     'POST',
     '/auditorias',
     {
-      cliente: 'Cliente Ejemplo Chat, S.A. de C.V.',
+      cliente_id: clienteDelContador.id,
       no_expediente: 'VDM-CHAT-001/2026',
       dependencia: 'SAT – ADAF',
       tipo_auditoria: 'Visita Domiciliaria',
@@ -50,7 +52,7 @@ async function avisosDe(token) {
 
 async function testAvisoEnLaCampanaParaLosContadoresAsignados() {
   const compartida = await registrarAuditoria(tokenAdmin, {
-    cliente: 'Cliente Avisos del Chat',
+    cliente_id: clienteDelContador.id,
     contadores: [contador.id, otroContador.id],
   });
   const antesAdmin = (await avisosDe(tokenAdmin)).length;
@@ -61,7 +63,7 @@ async function testAvisoEnLaCampanaParaLosContadoresAsignados() {
   assert.strictEqual((await enviarMensaje(largo, tokenContador, compartida.id)).statusCode, 201);
   const [aviso] = await avisosDe(tokenOtroContador);
   assert.ok(aviso, 'el otro contador asignado recibe el aviso');
-  assert.match(aviso.mensaje, new RegExp(`^${contador.nombre} escribió en la auditoría de Cliente Avisos del Chat: «Subí los contratos\\.`));
+  assert.match(aviso.mensaje, new RegExp(`^${contador.nombre} escribió en la auditoría de ${clienteDelContador.nombre}: «Subí los contratos\\.`));
   assert.ok(aviso.mensaje.length <= 200, 'el texto del mensaje va recortado');
   assert.match(aviso.mensaje, /…»$/);
   assert.strictEqual(aviso.leida, false);
@@ -72,7 +74,7 @@ async function testAvisoEnLaCampanaParaLosContadoresAsignados() {
   assert.strictEqual((await enviarMensaje('Revisen el acta, por favor.', tokenAdmin, compartida.id)).statusCode, 201);
   for (const token of [tokenContador, tokenOtroContador]) {
     const [ultimo] = await avisosDe(token);
-    assert.match(ultimo.mensaje, /escribió en la auditoría de Cliente Avisos del Chat: «Revisen el acta, por favor\.»$/);
+    assert.match(ultimo.mensaje, new RegExp(`escribió en la auditoría de ${clienteDelContador.nombre}: «Revisen el acta, por favor\\.»$`));
   }
 }
 
@@ -161,6 +163,7 @@ describe('Chat de auditorías', () => {
     contador = await crearUsuarioDePrueba('contador');
     otroContador = await crearUsuarioDePrueba('contador');
     administrador = await crearUsuarioDePrueba('administrador');
+    clienteDelContador = await crearClienteDePrueba(contador.id);
     tokenContador = await iniciarSesion(servidor.puerto, contador.correo, contador.password);
     tokenOtroContador = await iniciarSesion(servidor.puerto, otroContador.correo, otroContador.password);
     tokenAdmin = await iniciarSesion(servidor.puerto, administrador.correo, administrador.password);

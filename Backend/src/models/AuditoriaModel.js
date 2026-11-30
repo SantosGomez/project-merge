@@ -198,4 +198,30 @@ async function filtrarContadores(ids) {
   return filas.map((fila) => fila.id);
 }
 
-module.exports = { create, update, findById, findAll, estaAsignado, filtrarContadores };
+/**
+ * Auditorías que creó una cuenta y que todavía no tienen cliente del catálogo (rebanada 63c), las más
+ * recientes primero.
+ * @param {number} creadoPor - Cuenta que las registró (`CreadoPor`).
+ * @returns {Promise<Array<{ id: number, cliente: string, no_expediente: string }>>}
+ */
+async function findSinClienteDe(creadoPor) {
+  return query(
+    `SELECT IdAuditoria AS id, Cliente AS cliente, No_Expediente AS no_expediente
+     FROM auditorias WHERE CreadoPor = ? AND cliente_id IS NULL ORDER BY IdAuditoria DESC`,
+    [creadoPor]
+  );
+}
+
+/**
+ * Liga una auditoría con un cliente del catálogo. Solo pone `cliente_id`: no cambia el texto y no pisa un
+ * vínculo ya puesto (UPDATE condicional).
+ * @param {number} id - ID de la auditoría.
+ * @param {number} clienteId - Cliente del catálogo ya validado.
+ * @returns {Promise<boolean>} true si la ligó; false si ya tenía cliente.
+ */
+async function ligarCliente(id, clienteId) {
+  const resultado = await query('UPDATE auditorias SET cliente_id = ? WHERE IdAuditoria = ? AND cliente_id IS NULL', [clienteId, id]);
+  return resultado.affectedRows === 1;
+}
+
+module.exports = { findSinClienteDe, ligarCliente, create, update, findById, findAll, estaAsignado, filtrarContadores };

@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { authenticateToken } = require('../middlewares/authMiddleware');
 const { requireAdmin, requireAdminOrContador } = require('../middlewares/roleMiddleware');
-const { createAuditoria, listAuditorias, getAuditoria, updateAuditoria, entregasParaCalendario } = require('../controllers/AuditoriaController');
+const { auditoriasSinCliente, ligarAuditoriaACliente, createAuditoria, listAuditorias, getAuditoria, updateAuditoria, entregasParaCalendario } = require('../controllers/AuditoriaController');
 const {
   createEvento,
   listEventos,
@@ -18,6 +18,12 @@ router.get('/', authenticateToken, requireAdminOrContador, asyncHandler(listAudi
 
 // GET /auditorias/calendario — Eventos pendientes de todas las auditorías (solo administrador); antes de /:id
 router.get('/calendario', authenticateToken, requireAdmin, asyncHandler(entregasParaCalendario));
+
+// GET /auditorias/sin-cliente — Las que creó la cuenta y aún no tienen cliente del catálogo; antes de /:id
+router.get('/sin-cliente', authenticateToken, requireAdminOrContador, asyncHandler(auditoriasSinCliente));
+
+// PUT /auditorias/:id/cliente — Quien la creó la liga con un cliente del catálogo (no cambia el texto)
+router.put('/:id/cliente', authenticateToken, requireAdminOrContador, asyncHandler(ligarAuditoriaACliente));
 
 // POST /auditorias — Registrar una auditoría (administrador o contador)
 router.post('/', authenticateToken, requireAdminOrContador, asyncHandler(createAuditoria));

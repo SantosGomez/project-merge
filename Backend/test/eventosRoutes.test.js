@@ -5,6 +5,7 @@ const {
   prepararBaseDeDatos,
   crearUsuarioDePrueba,
   crearCasoDePrueba,
+  crearClienteDePrueba,
   limpiarDatosDePrueba,
   cerrarBaseDeDatos,
 } = require('../soporte-pruebas/bd');
@@ -28,6 +29,7 @@ let otroContador;
 let tokenAdmin;
 let tokenContador;
 let tokenOtro;
+let clienteDelContador;
 const abiertas = [];
 
 const VENCE = '2099-12-31';
@@ -186,7 +188,7 @@ async function testAdministradorSeEnteraDeCasosNuevosYEditados() {
     servidor.puerto,
     'POST',
     '/casos',
-    { cliente: 'zz_test Cliente en vivo', prioridad: 'Media', fecha_vencimiento: VENCE },
+    { cliente_id: clienteDelContador.id, prioridad: 'Media', fecha_vencimiento: VENCE },
     tokenContador
   );
   assert.strictEqual(alta.statusCode, 201);
@@ -275,7 +277,7 @@ async function testAdministradorSeEnteraDeCambiosEnAuditorias() {
     'POST',
     '/auditorias',
     {
-      cliente: 'zz_test Auditoría en vivo',
+      cliente_id: clienteDelContador.id,
       no_expediente: 'ZZ-VIVO-1',
       dependencia: 'SAT – ADAF',
       tipo_auditoria: 'Visita Domiciliaria',
@@ -362,7 +364,7 @@ async function testContadoresAsignadosSeEnteranDeCambiosEnAuditorias() {
     'POST',
     '/auditorias',
     {
-      cliente: 'zz_test Auditoría asignada en vivo',
+      cliente_id: clienteDelContador.id,
       no_expediente: 'ZZ-VIVO-2',
       dependencia: 'SAT – ADAF',
       tipo_auditoria: 'Revisión de gabinete',
@@ -427,7 +429,7 @@ async function testParticipantesRecibenMensajesDelChat() {
     'POST',
     '/auditorias',
     {
-      cliente: 'zz_test Auditoría con chat en vivo',
+      cliente_id: clienteDelContador.id,
       no_expediente: 'ZZ-VIVO-CHAT',
       dependencia: 'SAT – ADAF',
       tipo_auditoria: 'Revisión de gabinete',
@@ -457,7 +459,7 @@ async function testParticipantesRecibenMensajesDelChat() {
     assert.ok(aviso, 'recibe el mensaje en vivo');
     assert.deepStrictEqual(aviso.datos, {
       auditoriaId,
-      cliente: 'zz_test Auditoría con chat en vivo',
+      cliente: clienteDelContador.nombre,
       mensaje: enviado.body.nuevo_mensaje,
     });
   }
@@ -485,6 +487,7 @@ describe('tiempo real con Server-Sent Events', () => {
     administrador = await crearUsuarioDePrueba('administrador');
     contador = await crearUsuarioDePrueba('contador');
     otroContador = await crearUsuarioDePrueba('contador');
+    clienteDelContador = await crearClienteDePrueba(contador.id);
     servidor = await iniciarServidor();
     tokenAdmin = await iniciarSesion(servidor.puerto, administrador.correo, administrador.password);
     tokenContador = await iniciarSesion(servidor.puerto, contador.correo, contador.password);

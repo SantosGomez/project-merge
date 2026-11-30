@@ -246,9 +246,14 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
   for (const tabla of ['registros_tiempo', 'documentos', 'cliente_doc_requeridos']) {
     await ejec(`UPDATE ${tabla} SET cliente_id = ? WHERE cliente_id = ?`, [destinoId, fuenteId]);
   }
-  await ejec('UPDATE casos SET cliente = ? WHERE LOWER(cliente) = LOWER(?)', [nombreCanonico, nombreFuente]);
-  await ejec('UPDATE auditorias SET Cliente = ? WHERE LOWER(Cliente) = LOWER(?)', [nombreCanonico, nombreFuente]);
-  await ejec('UPDATE juntas SET cliente = ? WHERE LOWER(cliente) = LOWER(?)', [nombreCanonico, nombreFuente]);
+  // Rebanada 63d: lo ligado por `cliente_id` se mueve por id (con la copia del nombre al día); el texto solo
+  // se reescribe en las filas sin ligar, que aún se relacionan con el cliente por nombre.
+  await ejec('UPDATE casos SET cliente_id = ?, cliente = ? WHERE cliente_id = ?', [destinoId, nombreCanonico, fuenteId]);
+  await ejec('UPDATE auditorias SET cliente_id = ?, Cliente = ? WHERE cliente_id = ?', [destinoId, nombreCanonico, fuenteId]);
+  await ejec('UPDATE juntas SET cliente_id = ?, cliente = ? WHERE cliente_id = ?', [destinoId, nombreCanonico, fuenteId]);
+  await ejec('UPDATE casos SET cliente = ? WHERE cliente_id IS NULL AND LOWER(cliente) = LOWER(?)', [nombreCanonico, nombreFuente]);
+  await ejec('UPDATE auditorias SET Cliente = ? WHERE cliente_id IS NULL AND LOWER(Cliente) = LOWER(?)', [nombreCanonico, nombreFuente]);
+  await ejec('UPDATE juntas SET cliente = ? WHERE cliente_id IS NULL AND LOWER(cliente) = LOWER(?)', [nombreCanonico, nombreFuente]);
 
   const [datosDestino] = await ejec('SELECT clave, rfc, email, telefono FROM clientes WHERE id = ?', [destinoId]);
   const [datosFuente] = await ejec(
@@ -380,18 +385,21 @@ async function consolidarClientes({
       if (!grupo.ajeno) {
         await ejec('UPDATE clientes SET nombre = ?, activo = 1 WHERE id = ?', [grupo.canonico, destinoId]);
       }
-      // Los casos y auditorías se ligan al cliente por texto: al renombrar al conservado también
-      // se reescribe el nombre que tenía antes.
+      // Al renombrar al conservado, sus filas ligadas por `cliente_id` ya le pertenecen (solo se actualiza la
+      // copia del nombre) y las que siguen sin ligar se buscan por el nombre que tenía antes.
       if (!grupo.ajeno && grupo.conservar.nombre !== grupo.canonico) {
-        await ejec('UPDATE casos SET cliente = ? WHERE LOWER(cliente) = LOWER(?)', [
+        await ejec('UPDATE casos SET cliente = ? WHERE cliente_id = ?', [grupo.canonico, destinoId]);
+        await ejec('UPDATE auditorias SET Cliente = ? WHERE cliente_id = ?', [grupo.canonico, destinoId]);
+        await ejec('UPDATE juntas SET cliente = ? WHERE cliente_id = ?', [grupo.canonico, destinoId]);
+        await ejec('UPDATE casos SET cliente = ? WHERE cliente_id IS NULL AND LOWER(cliente) = LOWER(?)', [
           grupo.canonico,
           grupo.conservar.nombre,
         ]);
-        await ejec('UPDATE auditorias SET Cliente = ? WHERE LOWER(Cliente) = LOWER(?)', [
+        await ejec('UPDATE auditorias SET Cliente = ? WHERE cliente_id IS NULL AND LOWER(Cliente) = LOWER(?)', [
           grupo.canonico,
           grupo.conservar.nombre,
         ]);
-        await ejec('UPDATE juntas SET cliente = ? WHERE LOWER(cliente) = LOWER(?)', [
+        await ejec('UPDATE juntas SET cliente = ? WHERE cliente_id IS NULL AND LOWER(cliente) = LOWER(?)', [
           grupo.canonico,
           grupo.conservar.nombre,
         ]);

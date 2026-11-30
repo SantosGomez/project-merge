@@ -322,4 +322,25 @@ async function cambiarResponsable(id, { anteriorId, nuevoId, contadorId }, ejecu
   return resultado.affectedRows === 1;
 }
 
-module.exports = { findById, findByCounter, findParaAdministrador, findImportantesParaCalendario, findByCounterYAuxiliares, countByStatus, resumenPorContador, create, updateStatus, updatePriority, updatePatch, cambiarResponsable };
+/**
+ * Casos de una cuenta que todavía no tienen cliente del catálogo (rebanada 63c), los más recientes primero.
+ * @param {number} contadorId - Dueño de los casos (`contador_id`).
+ * @returns {Promise<Array<{ id: number, cliente: string }>>}
+ */
+async function findSinClienteDe(contadorId) {
+  return query('SELECT id, cliente FROM casos WHERE contador_id = ? AND cliente_id IS NULL ORDER BY id DESC', [contadorId]);
+}
+
+/**
+ * Liga un caso con un cliente del catálogo. Solo pone `cliente_id`: no cambia el texto ni la fecha de
+ * actualización, y no pisa un vínculo ya puesto (UPDATE condicional).
+ * @param {number} id - ID del caso.
+ * @param {number} clienteId - Cliente del catálogo ya validado.
+ * @returns {Promise<boolean>} true si lo ligó; false si el caso ya tenía cliente.
+ */
+async function ligarCliente(id, clienteId) {
+  const resultado = await query('UPDATE casos SET cliente_id = ? WHERE id = ? AND cliente_id IS NULL', [clienteId, id]);
+  return resultado.affectedRows === 1;
+}
+
+module.exports = { findSinClienteDe, ligarCliente, findById, findByCounter, findParaAdministrador, findImportantesParaCalendario, findByCounterYAuxiliares, countByStatus, resumenPorContador, create, updateStatus, updatePriority, updatePatch, cambiarResponsable };

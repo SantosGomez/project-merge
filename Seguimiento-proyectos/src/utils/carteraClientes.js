@@ -54,53 +54,54 @@ export const carteraDeClientes = (casos, usuarioId) => {
     }))
 }
 
+const cifrasVacias = () => ({ abiertos: 0, finalizados: 0, total: 0, importante: false })
+
+const sumarCaso = (grupo, caso) => {
+  grupo.total += 1
+  if (caso.estado === 'finalizado') grupo.finalizados += 1
+  else {
+    grupo.abiertos += 1
+    if (caso.importante) grupo.importante = true
+  }
+}
+
 /**
- * Combina la cartera real del catálogo (`GET /clientes/mi-cartera`) con las cifras aproximadas
- * de casos propios por coincidencia de nombre normalizado. Los casos cuyo texto no coincide con
- * ningún cliente de la cartera no se incluyen.
+ * Combina la cartera real del catálogo (`GET /clientes/mi-cartera`) con las cifras de los casos propios.
+ * Un caso con `cliente_id` cuenta solo para ese cliente (si no está en la cartera, no se incluye). Solo los
+ * casos sin `cliente_id` se relacionan por coincidencia de nombre normalizado; cada caso se cuenta una vez.
  * @param {Array<{ id: number, clave: string|null, nombre: string, activo: boolean }>} clientesCatalogo
  * @param {Array<Object>} casos
  * @param {number|string} usuarioId
  * @returns {Array<{ id: number, clave: string|null, nombre: string, activo: boolean, abiertos: number, finalizados: number, total: number, importante: boolean }>}
  */
 export const combinarCarteraConCasos = (clientesCatalogo, casos, usuarioId) => {
+  const cifrasPorId = new Map()
   const cifrasPorNombre = new Map()
   for (const caso of casos ?? []) {
     if (Number(caso.contador_id) !== Number(usuarioId)) continue
-    const claveNombre = claveDeCliente(caso.cliente)
-    if (!claveNombre) continue
-    const grupo = cifrasPorNombre.get(claveNombre) ?? {
-      abiertos: 0,
-      finalizados: 0,
-      total: 0,
-      importante: false,
-    }
-    grupo.total += 1
-    if (caso.estado === 'finalizado') grupo.finalizados += 1
-    else {
-      grupo.abiertos += 1
-      if (caso.importante) grupo.importante = true
-    }
-    cifrasPorNombre.set(claveNombre, grupo)
+    const ligado =
+      caso.cliente_id !== null && caso.cliente_id !== undefined && caso.cliente_id !== ''
+    const mapa = ligado ? cifrasPorId : cifrasPorNombre
+    const llave = ligado ? Number(caso.cliente_id) : claveDeCliente(caso.cliente)
+    if (!ligado && !llave) continue
+    const grupo = mapa.get(llave) ?? cifrasVacias()
+    sumarCaso(grupo, caso)
+    mapa.set(llave, grupo)
   }
 
   return (clientesCatalogo ?? [])
     .map((cliente) => {
-      const cifras = cifrasPorNombre.get(claveDeCliente(cliente.nombre)) ?? {
-        abiertos: 0,
-        finalizados: 0,
-        total: 0,
-        importante: false,
-      }
+      const porId = cifrasPorId.get(Number(cliente.id)) ?? cifrasVacias()
+      const porNombre = cifrasPorNombre.get(claveDeCliente(cliente.nombre)) ?? cifrasVacias()
       return {
         id: cliente.id,
         clave: cliente.clave ?? null,
         nombre: cliente.nombre,
         activo: Boolean(cliente.activo),
-        abiertos: cifras.abiertos,
-        finalizados: cifras.finalizados,
-        total: cifras.total,
-        importante: cifras.importante,
+        abiertos: porId.abiertos + porNombre.abiertos,
+        finalizados: porId.finalizados + porNombre.finalizados,
+        total: porId.total + porNombre.total,
+        importante: porId.importante || porNombre.importante,
       }
     })
     .sort(
