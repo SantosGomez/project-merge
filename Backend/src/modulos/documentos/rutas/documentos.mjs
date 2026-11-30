@@ -14,11 +14,22 @@ import {
   rutaRelativaArchivo,
   escribirArchivo,
   buscarCarpetaCliente,
+  decodificarFirmaPng,
+  escribirFirmas,
+  borrarFirmas,
 } from "../logica/almacenamiento.mjs";
+
 import { createRequire } from "node:module";
 
 // El modelo de contadores es CommonJS: aquí solo se toma su subconsulta del contador principal.
 const { SQL_PRINCIPAL_DE_C } = createRequire(import.meta.url)("../../../models/ClienteContadorModel.js");
+
+/**
+ * Raíz donde se guardan los archivos (`CARPETA_ADJUNTOS`). El router la pasa siempre;
+ * este valor solo lo usan las pruebas que llaman a la ruta directamente.
+ * Se lee en cada llamada, no al cargar el módulo.
+ */
+const carpetaPorOmision = () => process.env.CARPETA_ADJUNTOS || "./storage";
 
 /**
  * POST /documentos
@@ -58,15 +69,35 @@ const { SQL_PRINCIPAL_DE_C } = createRequire(import.meta.url)("../../../models/C
  * @param {Pool} pool - Grupo de conexiones mysql2.
  * @param {object} datos - Cuerpo de la petición parseado.
  * @param {number} usuarioId - ID del usuario que hace la recepción (desde la sesión).
+ * @param {string} [carpetaBase] - Raíz donde se guardan los archivos; ahí van los PNG de las firmas.
  * @returns {{status: number, body: object}} Respuesta HTTP.
  */
-export async function rutaDocumentos(pool, datos, usuarioId) {
+export async function rutaDocumentos(
+  pool,
+  datos,
+  usuarioId,
+  carpetaBase = carpetaPorOmision(),
+) {
   // 1. Validación del documento (campos obligatorios, formato de periodo y vía de entrega)
   const faltantes = validarDocumento(datos);
   if (faltantes.length > 0) {
     return {
       status: 400,
       body: { error: "VALIDACION", faltantes },
+    };
+  }
+
+  // Las firmas se guardan como archivos PNG: si no lo son, se avisa antes de tocar nada.
+  const firmaClientePng = decodificarFirmaPng(datos.firmaCliente);
+  const firmaRecepPng = decodificarFirmaPng(datos.firmaRecep);
+  if (!firmaClientePng || !firmaRecepPng) {
+    return {
+      status: 400,
+      body: {
+        error: "VALIDACION",
+        mensaje:
+          "Las firmas no son válidas. La imagen de la firma no es un PNG o pesa demasiado. Vuelve a firmar y guarda de nuevo.",
+      },
     };
   }
 
@@ -87,6 +118,7 @@ export async function rutaDocumentos(pool, datos, usuarioId) {
   // 4. Reintento hasta 3 veces por folio repetido
   for (let intento = 1; intento <= 3; intento++) {
     let conexion;
+    let firmasEscritas = null;
     try {
       // Obtener conexión del pool para la transacción
       conexion = await pool.getConnection();
@@ -95,7 +127,7 @@ export async function rutaDocumentos(pool, datos, usuarioId) {
       // Validación: el cliente debe seguir activo (caso límite:
       // puede pasar a baja entre carga y guardado).
       const [clienteEstado] = await conexion.query(
-        `SELECT IF(activo = 1, 'ACTIVO', 'INACTIVO') AS estado FROM clientes WHERE id = ?`,
+        `SELECT clave, nombre AS razonSocial, IF(activo = 1, 'ACTIVO', 'INACTIVO') AS estado FROM clientes WHERE id = ?`,
         [datos.clienteId],
       );
       if (!clienteEstado.length || clienteEstado[0].estado !== "ACTIVO") {
@@ -148,13 +180,28 @@ export async function rutaDocumentos(pool, datos, usuarioId) {
 
       const folio = formarFolio(anio, siguiente);
 
+      // Firmas: PNG en la carpeta del documento; en la base solo la ruta relativa.
+      const carpetaCliente = await buscarCarpetaCliente(
+        carpetaBase,
+        clienteEstado[0].clave,
+        clienteEstado[0].razonSocial,
+      );
+      firmasEscritas = await escribirFirmas(
+        carpetaBase,
+        { carpetaCliente, periodo: datos.periodo, folio },
+        {
+          "firma-cliente.png": firmaClientePng,
+          "firma-recepcion.png": firmaRecepPng,
+        },
+      );
+
       // Insertar documento
       const [resultado] = await conexion.query(
         `INSERT INTO documentos (
            folio, cliente_id, empresa_id, tipo_doc_id, departamento_id,
            usuario_recep_id, contador_id, via_entrega, periodo, observaciones, asunto,
            prioridad, fecha_limite_sla, notificar_correo,
-           firma_cliente, firma_recep, estado
+           firma_cliente_ruta, firma_recep_ruta, estado
          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'RECEPCIONADO')`,
         [
           folio,
@@ -171,8 +218,8 @@ export async function rutaDocumentos(pool, datos, usuarioId) {
           datos.prioridad,
           datos.fechaLimiteSla ?? null, // Se guarda tal cual: sin Z, hora local
           datos.notificarCorreo ? 1 : 0,
-          datos.firmaCliente,
-          datos.firmaRecep,
+          firmasEscritas.rutas["firma-cliente.png"],
+          firmasEscritas.rutas["firma-recepcion.png"],
         ],
       );
 
@@ -230,6 +277,8 @@ export async function rutaDocumentos(pool, datos, usuarioId) {
         },
       };
     } catch (error) {
+      // Si ya se habían escrito las firmas, no deben quedar sueltas en la carpeta
+      if (firmasEscritas) await borrarFirmas(carpetaBase, firmasEscritas);
       // Deshacer transacción si hay conexión activa
       if (conexion) {
         try {
@@ -511,15 +560,6 @@ export async function rutaListaEntregados(pool, query = {}) {
   }
 }
 
-/** Tope de cada firma en caracteres: dos caben de sobra en el cuerpo de 2 MiB. */
-const LIMITE_FIRMA = 700_000;
-
-/** Una firma válida es una data URL de imagen, como la que produce `toDataURL()`. */
-const esFirmaValida = (valor) =>
-  typeof valor === "string" &&
-  valor.startsWith("data:image/") &&
-  valor.length <= LIMITE_FIRMA;
-
 /**
  * POST /documentos/:id/entrega
  *
@@ -532,6 +572,7 @@ const esFirmaValida = (valor) =>
  * @param {number} documentoId - ID del documento (de la ruta).
  * @param {object} datos - { contadorId, firmaEntrega, firmaContador, observaciones? }.
  * @param {number} usuarioId - ID del usuario que entrega (de la sesión).
+ * @param {string} [carpetaBase] - Raíz donde se guardan los archivos; ahí van los PNG de las firmas.
  * @returns {Promise<{ status: number, body: object }>}
  */
 export async function rutaEntregarDocumento(
@@ -539,6 +580,7 @@ export async function rutaEntregarDocumento(
   documentoId,
   datos,
   usuarioId,
+  carpetaBase = carpetaPorOmision(),
 ) {
   // Se valida antes de pedir conexión: lo incompleto no llega a la base
   if (!Number.isInteger(datos?.contadorId) || datos.contadorId <= 0) {
@@ -550,10 +592,9 @@ export async function rutaEntregarDocumento(
       },
     };
   }
-  if (
-    !esFirmaValida(datos?.firmaEntrega) ||
-    !esFirmaValida(datos?.firmaContador)
-  ) {
+  const firmaEntregaPng = decodificarFirmaPng(datos?.firmaEntrega);
+  const firmaContadorPng = decodificarFirmaPng(datos?.firmaContador);
+  if (!firmaEntregaPng || !firmaContadorPng) {
     return {
       status: 400,
       body: {
@@ -564,12 +605,14 @@ export async function rutaEntregarDocumento(
   }
 
   const conexion = await pool.getConnection();
+  let firmasEscritas = null;
   try {
     await conexion.beginTransaction();
 
     // Bloqueo de fila: dos entregas simultáneas no pueden pasar las dos
     const [filas] = await conexion.query(
-      `SELECT d.estado, d.contador_id AS contadorId, ${SQL_PRINCIPAL_DE_C} AS contadorCliente
+      `SELECT d.estado, d.contador_id AS contadorId, d.folio, d.periodo, c.clave, c.nombre AS razonSocial,
+              ${SQL_PRINCIPAL_DE_C} AS contadorCliente
        FROM documentos d
        LEFT JOIN clientes c ON c.id = d.cliente_id
        WHERE d.id = ? FOR UPDATE`,
@@ -633,11 +676,32 @@ export async function rutaEntregarDocumento(
     }
     const nombreContador = cuentas[0].nombre;
 
+    // Firmas: PNG en la carpeta del documento (la del acuse y los adjuntos);
+    // en la base solo la ruta relativa.
+    const carpetaCliente = await buscarCarpetaCliente(
+      carpetaBase,
+      filas[0].clave,
+      filas[0].razonSocial,
+    );
+    firmasEscritas = await escribirFirmas(
+      carpetaBase,
+      { carpetaCliente, periodo: filas[0].periodo, folio: filas[0].folio },
+      {
+        "firma-entrega.png": firmaEntregaPng,
+        "firma-contador.png": firmaContadorPng,
+      },
+    );
+
     await conexion.query(
       `UPDATE documentos
-       SET contador_id = ?, firma_contador_recep = ?, firma_contador = ?, estado = 'EN_PROCESO'
+       SET contador_id = ?, firma_contador_recep_ruta = ?, firma_contador_ruta = ?, estado = 'EN_PROCESO'
        WHERE id = ?`,
-      [datos.contadorId, datos.firmaEntrega, datos.firmaContador, documentoId],
+      [
+        datos.contadorId,
+        firmasEscritas.rutas["firma-entrega.png"],
+        firmasEscritas.rutas["firma-contador.png"],
+        documentoId,
+      ],
     );
 
     const observaciones =
@@ -661,6 +725,8 @@ export async function rutaEntregarDocumento(
       },
     };
   } catch (error) {
+    // Si ya se habían escrito las firmas, no deben quedar sueltas en la carpeta
+    if (firmasEscritas) await borrarFirmas(carpetaBase, firmasEscritas);
     try {
       await conexion.rollback();
     } catch {

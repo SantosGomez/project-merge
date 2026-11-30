@@ -11,6 +11,9 @@ import {
   segmentosCarpeta,
   rutaRelativaArchivo,
   escribirArchivo,
+  decodificarFirmaPng,
+  escribirFirmas,
+  borrarFirmas,
 } from './almacenamiento.mjs'
 
 const carpetaTemporal = () => fs.mkdtemp(path.join(os.tmpdir(), 'dca-'))
@@ -131,5 +134,64 @@ describe('escribirArchivo', () => {
     assert.equal(tercero.rutaRelativa, path.join('0042 X', 'F', 'factura (3).pdf'))
     assert.equal(await fs.readFile(path.join(base, rel), 'utf8'), 'primero')
     assert.equal(await fs.readFile(path.join(base, segundo.rutaRelativa), 'utf8'), 'segundo')
+  })
+})
+
+const PNG_BYTES = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('datos')])
+const dataUrlPng = (bytes = PNG_BYTES) => `data:image/png;base64,${bytes.toString('base64')}`
+
+describe('decodificarFirmaPng', () => {
+  test('una data URL PNG devuelve sus bytes', () => {
+    assert.deepEqual(decodificarFirmaPng(dataUrlPng()), PNG_BYTES)
+  })
+  test('⚠️ rechaza lo que no es una data URL PNG de verdad', () => {
+    const jpeg = `data:image/jpeg;base64,${PNG_BYTES.toString('base64')}`
+    const sinFirmaPng = `data:image/png;base64,${Buffer.from('no soy png').toString('base64')}`
+    const basura = 'data:image/png;base64,@@@@'
+    for (const valor of [null, undefined, 42, '', 'AAAA', jpeg, sinFirmaPng, basura]) {
+      assert.equal(decodificarFirmaPng(valor), null, String(valor))
+    }
+  })
+  test('⚠️ respeta el tope de tamaño de la firma', () => {
+    const grande = dataUrlPng(Buffer.concat([PNG_BYTES, Buffer.alloc(600_000)]))
+    assert.equal(decodificarFirmaPng(grande), null)
+  })
+})
+
+describe('escribirFirmas y borrarFirmas', () => {
+  const datos = { carpetaCliente: '0042 ACME SA', periodo: '2026-11', folio: 'DCA-2026-0001' }
+
+  test('guarda cada PNG en la carpeta del documento y devuelve rutas relativas', async () => {
+    const base = await carpetaTemporal()
+    const { rutas } = await escribirFirmas(base, datos, { 'firma-cliente.png': PNG_BYTES })
+    const esperada = path.join('0042 ACME SA', '2026', '11 NOVIEMBRE', 'DCA-2026-0001', 'firma-cliente.png')
+    assert.equal(rutas['firma-cliente.png'], esperada)
+    assert.deepEqual(await fs.readFile(path.join(base, esperada)), PNG_BYTES)
+  })
+
+  test('⚠️ no pisa un archivo que ya tenga ese nombre: usa otro y lo reporta', async () => {
+    const base = await carpetaTemporal()
+    const rel = path.join('0042 ACME SA', '2026', '11 NOVIEMBRE', 'DCA-2026-0001', 'firma-cliente.png')
+    await escribirArchivo(base, rel, Buffer.from('adjunto del usuario'))
+    const { rutas } = await escribirFirmas(base, datos, { 'firma-cliente.png': PNG_BYTES })
+    assert.notEqual(rutas['firma-cliente.png'], rel)
+    assert.equal(await fs.readFile(path.join(base, rel), 'utf8'), 'adjunto del usuario')
+    assert.deepEqual(await fs.readFile(path.join(base, rutas['firma-cliente.png'])), PNG_BYTES)
+  })
+
+  test('borrarFirmas quita lo escrito y la carpeta vacía', async () => {
+    const base = await carpetaTemporal()
+    const escritas = await escribirFirmas(base, datos, { 'firma-cliente.png': PNG_BYTES, 'firma-recepcion.png': PNG_BYTES })
+    await borrarFirmas(base, escritas)
+    await assert.rejects(fs.stat(path.join(base, '0042 ACME SA', '2026', '11 NOVIEMBRE', 'DCA-2026-0001')))
+  })
+
+  test('borrarFirmas no toca otros archivos de la carpeta', async () => {
+    const base = await carpetaTemporal()
+    const rel = path.join('0042 ACME SA', '2026', '11 NOVIEMBRE', 'DCA-2026-0001', 'factura.pdf')
+    await escribirArchivo(base, rel, Buffer.from('x'))
+    const escritas = await escribirFirmas(base, datos, { 'firma-cliente.png': PNG_BYTES })
+    await borrarFirmas(base, escritas)
+    assert.equal(await fs.readFile(path.join(base, rel), 'utf8'), 'x')
   })
 })

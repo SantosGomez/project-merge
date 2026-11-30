@@ -868,6 +868,15 @@ async function migrarTablasDocumentos() {
       CONSTRAINT chk_documentos_periodo CHECK (periodo REGEXP '^[0-9]{4}-[0-9]{2}$')
     ) ${opciones}
   `);
+  // Rebanada 64: las firmas se guardan como PNG en la carpeta del documento y aquí solo va
+  // la ruta relativa a CARPETA_ADJUNTOS. Las columnas LONGTEXT de arriba se conservan.
+  await query(`
+    ALTER TABLE documentos
+      ADD COLUMN IF NOT EXISTS firma_cliente_ruta VARCHAR(255) NULL,
+      ADD COLUMN IF NOT EXISTS firma_recep_ruta VARCHAR(255) NULL,
+      ADD COLUMN IF NOT EXISTS firma_contador_recep_ruta VARCHAR(255) NULL,
+      ADD COLUMN IF NOT EXISTS firma_contador_ruta VARCHAR(255) NULL
+  `);
   await query(`
     CREATE TABLE IF NOT EXISTS documento_archivos (
       id INT AUTO_INCREMENT PRIMARY KEY,

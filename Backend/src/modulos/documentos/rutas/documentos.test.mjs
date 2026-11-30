@@ -1,6 +1,9 @@
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { createRequire } from "node:module";
 import {
   rutaDocumentos,
@@ -10,6 +13,24 @@ import {
   rutaEntregarDocumento,
   rutaListaEntregados,
 } from "./documentos.mjs";
+
+// Desde la rebanada 64 la recepción y la entrega escriben las firmas como PNG:
+// las pruebas de este archivo las guardan en una carpeta temporal, nunca en la real.
+const carpetaDePrueba = mkdtempSync(path.join(os.tmpdir(), "dca-doc-"));
+const carpetaAnterior = process.env.CARPETA_ADJUNTOS;
+process.env.CARPETA_ADJUNTOS = carpetaDePrueba;
+after(() => {
+  if (carpetaAnterior === undefined) delete process.env.CARPETA_ADJUNTOS;
+  else process.env.CARPETA_ADJUNTOS = carpetaAnterior;
+  rmSync(carpetaDePrueba, { recursive: true, force: true });
+});
+
+/** Firma de prueba: data URL con la cabecera real de un PNG y un texto que la distingue. */
+const firmaPng = (marca) =>
+  `data:image/png;base64,${Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    Buffer.from(marca),
+  ]).toString("base64")}`;
 
 describe("rutaListaDocumentos (Dashboard con documentos reales)", () => {
   // Doble de la base: devuelve las filas cuya fecha de recepción cae en el
@@ -637,8 +658,8 @@ describe("rutaListaDireccionamiento (documentos por entregar al contador)", () =
 
 describe("rutaEntregarDocumento (entrega formal al contador)", () => {
   /** Las firmas válidas que viajan como data URL, igual que las del formulario. */
-  const FIRMA_ENTREGA = "data:image/png;base64,AAAA";
-  const FIRMA_RECIBE = "data:image/png;base64,BBBB";
+  const FIRMA_ENTREGA = firmaPng("entrega");
+  const FIRMA_RECIBE = firmaPng("recibe");
 
   /**
    * Base simulada en memoria. `documentos` es { id: estado } y `contadores` es
@@ -681,7 +702,17 @@ describe("rutaEntregarDocumento (entrega formal al contador)", () => {
           return [
             estado === undefined
               ? []
-              : [{ estado, contadorId, contadorCliente }],
+              : [
+                  {
+                    estado,
+                    contadorId,
+                    contadorCliente,
+                    folio: `DCA-2026-000${params[0]}`,
+                    periodo: "2026-10",
+                    clave: "0042",
+                    razonSocial: "ACME SA",
+                  },
+                ],
           ];
         }
         if (sql.includes("SELECT u.id, u.nombre FROM usuarios")) {
@@ -762,8 +793,9 @@ describe("rutaEntregarDocumento (entrega formal al contador)", () => {
     assert.deepStrictEqual(base.actualizaciones, [
       {
         contadorId: 13,
-        firmaRecep: FIRMA_ENTREGA,
-        firmaContador: FIRMA_RECIBE,
+        // En la base ya no va el Base64 sino la ruta relativa del PNG.
+        firmaRecep: path.join("0042 ACME SA", "2026", "10 OCTUBRE", "DCA-2026-0005", "firma-entrega.png"),
+        firmaContador: path.join("0042 ACME SA", "2026", "10 OCTUBRE", "DCA-2026-0005", "firma-contador.png"),
         documentoId: 5,
       },
     ]);
@@ -1372,8 +1404,8 @@ describe("rutaDocumentos (vinculación automática con cliente_doc_requeridos)",
     viaEntrega: "CORREO",
     observaciones: null,
     fechaLimiteSla: "2026-10-25T14:00:00",
-    firmaCliente: "data:image/png;base64,abc",
-    firmaRecep: "data:image/png;base64,def",
+    firmaCliente: firmaPng("cliente"),
+    firmaRecep: firmaPng("recepcion"),
     adjuntos: [],
   };
 

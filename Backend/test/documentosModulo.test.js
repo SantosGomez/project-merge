@@ -197,7 +197,8 @@ describe('módulo de documentos: recepción de punta a punta', () => {
   let documento;
 
   test('la recepción registra el documento con folio, aunque las firmas pesen más de 100 kb', async () => {
-    const firmaGrande = `data:image/png;base64,${'A'.repeat(300 * 1024)}`;
+    // Desde la rebanada 64 la firma debe ser un PNG de verdad: cabecera PNG y relleno.
+    const firmaGrande = `data:image/png;base64,iVBORw0KGgo${'A'.repeat(300 * 1024)}`;
     const r = await recepcionar('recepcion', { firmaCliente: firmaGrande });
     assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
     assert.ok(r.body.id);
@@ -250,6 +251,31 @@ describe('módulo de documentos: recepción de punta a punta', () => {
     const [fila] = await query('SELECT estado, contador_id FROM documentos WHERE id = ?', [documento.id]);
     assert.strictEqual(fila.estado, 'EN_PROCESO');
     assert.strictEqual(fila.contador_id, cuentas.contador.id);
+  });
+
+  test('las cuatro firmas quedan como PNG en la carpeta del documento y la base solo guarda rutas', async () => {
+    const [fila] = await query(
+      `SELECT firma_cliente, firma_recep, firma_contador_recep, firma_contador,
+              firma_cliente_ruta, firma_recep_ruta, firma_contador_recep_ruta, firma_contador_ruta
+       FROM documentos WHERE id = ?`,
+      [documento.id]
+    );
+    const nombres = {
+      firma_cliente_ruta: 'firma-cliente.png',
+      firma_recep_ruta: 'firma-recepcion.png',
+      firma_contador_recep_ruta: 'firma-entrega.png',
+      firma_contador_ruta: 'firma-contador.png',
+    };
+    for (const [columna, nombre] of Object.entries(nombres)) {
+      assert.ok(fila[columna], `${columna} tiene ruta`);
+      assert.ok(!path.isAbsolute(fila[columna]), 'la ruta es relativa');
+      assert.strictEqual(path.basename(fila[columna]), nombre);
+      assert.ok(fs.existsSync(path.join(carpeta, fila[columna])), `${nombre} existe en disco`);
+      assert.ok(fila[columna].includes(documento.folio), 'va en la carpeta del folio');
+    }
+    for (const columna of ['firma_cliente', 'firma_recep', 'firma_contador_recep', 'firma_contador']) {
+      assert.strictEqual(fila[columna], null, `${columna} (Base64) ya no se escribe`);
+    }
   });
 
   test('lo entregado aparece en «Entregados» del mes en curso, con contador, quien entregó y estado actual', async () => {

@@ -138,3 +138,66 @@ export const leerArchivo = async (carpetaBase, rutaRelativa) => {
   const absoluto = path.resolve(carpetaBase, rutaRelativa);
   return fs.readFile(absoluto);
 };
+
+/** Los primeros 8 bytes de todo archivo PNG. */
+const CABECERA_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/** Tope de cada firma en caracteres de la data URL: dos caben de sobra en el cuerpo de 2 MiB. */
+export const LIMITE_FIRMA_CARACTERES = 700_000;
+
+const FORMA_DATA_URL_PNG = /^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/;
+
+/**
+ * Decodifica una firma enviada como data URL PNG (la que produce `toDataURL()`).
+ * @param {unknown} valor - Lo que llegó en el campo de la firma.
+ * @returns {Buffer|null} Los bytes del PNG, o `null` si no es una data URL PNG
+ *   válida o supera el tamaño máximo.
+ */
+export const decodificarFirmaPng = (valor) => {
+  if (typeof valor !== "string" || valor.length > LIMITE_FIRMA_CARACTERES) return null;
+  const coincidencia = FORMA_DATA_URL_PNG.exec(valor);
+  if (!coincidencia) return null;
+  const bytes = Buffer.from(coincidencia[1], "base64");
+  return bytes.subarray(0, CABECERA_PNG.length).equals(CABECERA_PNG) ? bytes : null;
+};
+
+/**
+ * Guarda los PNG de las firmas en la carpeta del documento (la misma del acuse y
+ * los adjuntos). Nunca pisa un archivo existente: si el nombre está ocupado,
+ * `escribirArchivo` elige otro y aquí se devuelve la ruta que quedó de verdad.
+ * Si falla alguno, deshace lo que ya había escrito y vuelve a lanzar el error.
+ * @param {string} carpetaBase - Raíz de los adjuntos.
+ * @param {{ carpetaCliente: string, periodo: string, folio: string }} datos - Dónde va el documento.
+ * @param {Record<string, Buffer>} firmas - Nombre fijo del archivo → bytes del PNG.
+ * @returns {Promise<{ rutas: Record<string, string>, archivos: string[], carpeta: string }>}
+ *   `rutas` por nombre fijo; `archivos` y `carpeta` sirven para `borrarFirmas`.
+ */
+export const escribirFirmas = async (carpetaBase, datos, firmas) => {
+  const carpeta = path.join(...segmentosCarpeta(datos));
+  const escritas = { rutas: {}, archivos: [], carpeta };
+  try {
+    for (const [nombre, bytes] of Object.entries(firmas)) {
+      const { rutaRelativa } = await escribirArchivo(carpetaBase, path.join(carpeta, nombre), bytes);
+      escritas.rutas[nombre] = rutaRelativa;
+      escritas.archivos.push(rutaRelativa);
+    }
+  } catch (error) {
+    await borrarFirmas(carpetaBase, escritas);
+    throw error;
+  }
+  return escritas;
+};
+
+/**
+ * Deshace `escribirFirmas`: borra solo los archivos que esa llamada creó y, si la
+ * carpeta del documento quedó vacía, la quita. Nunca lanza.
+ * @param {string} carpetaBase - Raíz de los adjuntos.
+ * @param {{ archivos: string[], carpeta: string }} escritas - Lo que devolvió `escribirFirmas`.
+ */
+export const borrarFirmas = async (carpetaBase, escritas) => {
+  for (const relativa of escritas.archivos) {
+    await fs.rm(path.resolve(carpetaBase, relativa), { force: true }).catch(() => {});
+  }
+  // `rmdir` solo quita carpetas vacías: si hay un acuse o un adjunto, se queda.
+  await fs.rmdir(path.resolve(carpetaBase, escritas.carpeta)).catch(() => {});
+};

@@ -1,0 +1,299 @@
+// Rebanada 64: las firmas se guardan como PNG en la carpeta del documento y la
+// base solo guarda la ruta relativa. Todo en carpetas temporales y con una base simulada.
+import { test, describe } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { rutaDocumentos, rutaEntregarDocumento } from './documentos.mjs'
+
+const CABECERA = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+/** Firma de prueba: cabecera PNG más un texto que la distingue de las demás. */
+const firmaPng = (marca) => {
+  const bytes = Buffer.concat([CABECERA, Buffer.from(marca)])
+  return { bytes, dataUrl: `data:image/png;base64,${bytes.toString('base64')}` }
+}
+const CLIENTE = firmaPng('cliente')
+const RECEPCION = firmaPng('recepcion')
+const ENTREGA = firmaPng('entrega')
+const CONTADOR = firmaPng('contador')
+
+const carpetaTemporal = () => fs.mkdtemp(path.join(os.tmpdir(), 'dca-firmas-'))
+
+/** Todos los archivos (rutas relativas) que hay bajo una carpeta. */
+const archivosEn = async (base) => {
+  const entradas = await fs.readdir(base, { recursive: true, withFileTypes: true })
+  return entradas
+    .filter((e) => e.isFile())
+    .map((e) => path.relative(base, path.join(e.parentPath ?? e.path, e.name)))
+    .sort()
+}
+
+describe('rutaDocumentos: firmas de la recepción como archivos', () => {
+  const datos = () => ({
+    clienteId: 5,
+    empresaId: 1,
+    tipoDocId: 2,
+    departamentoId: 1,
+    contadorId: 13,
+    asunto: 'Entrega de documentos',
+    prioridad: 'MEDIA',
+    periodo: '2026-10',
+    viaEntrega: 'CORREO',
+    observaciones: null,
+    fechaLimiteSla: null,
+    firmaCliente: CLIENTE.dataUrl,
+    firmaRecep: RECEPCION.dataUrl,
+    adjuntos: [],
+  })
+
+  const poolSimulado = ({ fallaEn } = {}) => {
+    const estado = { consultas: [], deshecha: false, confirmada: false, conexiones: 0 }
+    estado.pool = {
+      getConnection: async () => {
+        estado.conexiones++
+        return {
+          beginTransaction: async () => {},
+          commit: async () => {
+            estado.confirmada = true
+          },
+          rollback: async () => {
+            estado.deshecha = true
+          },
+          release: () => {},
+          query: async (sql, params) => {
+            estado.consultas.push({ sql, params })
+            if (fallaEn && sql.includes(fallaEn)) {
+              throw Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' })
+            }
+            if (sql.includes('AS estado FROM clientes')) {
+              return [[{ estado: 'ACTIVO', clave: '0042', razonSocial: 'ACME TRANSLOGISTICS SA DE CV' }]]
+            }
+            if (sql.includes('SELECT u.id FROM usuarios')) return [[{ id: params[0] }]]
+            if (sql.includes('SELECT consecutivo FROM contador_folio')) return [[{ consecutivo: 10 }]]
+            if (sql.includes('INSERT INTO documentos')) return [{ insertId: 77 }]
+            return [[]]
+          },
+        }
+      },
+    }
+    return estado
+  }
+
+  test('guarda las dos firmas como PNG en la carpeta del documento y en la base solo las rutas', async () => {
+    const base = await carpetaTemporal()
+    const bd = poolSimulado()
+
+    const res = await rutaDocumentos(bd.pool, datos(), 1, base)
+
+    assert.equal(res.status, 200, JSON.stringify(res.body))
+    const carpeta = path.join('0042 ACME TRANSLOGISTICS SA DE CV', '2026', '10 OCTUBRE', res.body.folio)
+    const rutaCliente = path.join(carpeta, 'firma-cliente.png')
+    const rutaRecep = path.join(carpeta, 'firma-recepcion.png')
+    assert.deepEqual(await fs.readFile(path.join(base, rutaCliente)), CLIENTE.bytes)
+    assert.deepEqual(await fs.readFile(path.join(base, rutaRecep)), RECEPCION.bytes)
+
+    const insercion = bd.consultas.find((c) => c.sql.includes('INSERT INTO documentos'))
+    assert.match(insercion.sql, /firma_cliente_ruta/)
+    assert.match(insercion.sql, /firma_recep_ruta/)
+    assert.doesNotMatch(insercion.sql, /firma_cliente,|firma_recep,/, 'las columnas LONGTEXT ya no se escriben')
+    assert.ok(insercion.params.includes(rutaCliente))
+    assert.ok(insercion.params.includes(rutaRecep))
+    assert.equal(insercion.params.some((p) => typeof p === 'string' && p.startsWith('data:image')), false)
+    assert.equal(bd.confirmada, true)
+  })
+
+  test('⚠️ la respuesta no devuelve el Base64 ni una ruta absoluta', async () => {
+    const base = await carpetaTemporal()
+    const res = await rutaDocumentos(poolSimulado().pool, datos(), 1, base)
+    const texto = JSON.stringify(res.body)
+    assert.equal(texto.includes('data:image'), false)
+    assert.equal(texto.includes(CLIENTE.bytes.toString('base64')), false)
+    assert.equal(texto.includes(base), false)
+    assert.equal(texto.includes('firma-'), false)
+  })
+
+  test('⚠️ una firma que no es PNG se rechaza con 400 antes de tocar la base o el disco', async () => {
+    const base = await carpetaTemporal()
+    const malas = [
+      `data:image/jpeg;base64,${CLIENTE.bytes.toString('base64')}`,
+      `data:image/png;base64,${Buffer.from('no es png').toString('base64')}`,
+    ]
+    for (const mala of malas) {
+      const bd = poolSimulado()
+      const res = await rutaDocumentos(bd.pool, { ...datos(), firmaRecep: mala }, 1, base)
+      assert.equal(res.status, 400)
+      assert.equal(res.body.error, 'VALIDACION')
+      assert.match(res.body.mensaje, /firma/i)
+      assert.equal(bd.conexiones, 0)
+    }
+    assert.deepEqual(await archivosEn(base), [])
+  })
+
+  test('⚠️ si la base falla después de escribir las firmas, se deshace y no queda ningún archivo', async () => {
+    const base = await carpetaTemporal()
+    const bd = poolSimulado({ fallaEn: 'INSERT INTO documento_historial' })
+
+    const res = await rutaDocumentos(bd.pool, datos(), 1, base)
+
+    assert.equal(res.status, 503)
+    assert.equal(bd.deshecha, true)
+    assert.deepEqual(await archivosEn(base), [])
+  })
+
+  test('⚠️ si no se puede escribir el archivo, no se guarda el documento', async () => {
+    const base = await carpetaTemporal()
+    const bloqueada = path.join(base, 'es-un-archivo')
+    await fs.writeFile(bloqueada, 'x')
+    const bd = poolSimulado()
+
+    const res = await rutaDocumentos(bd.pool, datos(), 1, bloqueada)
+
+    assert.equal(res.status, 500)
+    assert.equal(res.body.error, 'INTERNO')
+    assert.equal(bd.consultas.some((c) => c.sql.includes('INSERT INTO documentos')), false)
+    assert.equal(bd.deshecha, true)
+    assert.equal(bd.confirmada, false)
+  })
+
+  test('⚠️ nunca pisa un archivo que ya se llame firma-cliente.png en la carpeta del documento', async () => {
+    const base = await carpetaTemporal()
+    const primero = await rutaDocumentos(poolSimulado().pool, datos(), 1, base)
+    const carpeta = path.join(base, '0042 ACME TRANSLOGISTICS SA DE CV', '2026', '10 OCTUBRE', primero.body.folio)
+    const original = await fs.readFile(path.join(carpeta, 'firma-cliente.png'))
+    // Misma carpeta otra vez (mismo consecutivo simulado): el archivo anterior se conserva.
+    const bd = poolSimulado()
+    const segundo = await rutaDocumentos(bd.pool, datos(), 1, base)
+    assert.equal(segundo.status, 200)
+    assert.deepEqual(await fs.readFile(path.join(carpeta, 'firma-cliente.png')), original)
+    const insercion = bd.consultas.find((c) => c.sql.includes('INSERT INTO documentos'))
+    assert.ok(insercion.params.some((p) => typeof p === 'string' && p.endsWith('firma-cliente (2).png')))
+  })
+})
+
+describe('rutaEntregarDocumento: firmas de la entrega como archivos', () => {
+  const baseSimulada = ({ fallaEn } = {}) => {
+    const estado = { actualizaciones: [], consultas: [], deshecha: false, confirmada: false, conexiones: 0, forUpdate: false }
+    estado.pool = {
+      getConnection: async () => {
+        estado.conexiones++
+        return {
+          beginTransaction: async () => {},
+          commit: async () => {
+            estado.confirmada = true
+          },
+          rollback: async () => {
+            estado.deshecha = true
+          },
+          release: () => {},
+          query: async (sql, params = []) => {
+            estado.consultas.push({ sql, params })
+            if (fallaEn && sql.includes(fallaEn)) {
+              throw Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' })
+            }
+            if (sql.includes('FROM documentos d') && sql.includes('FOR UPDATE')) {
+              estado.forUpdate = true
+              return [[{
+                estado: 'RECEPCIONADO',
+                contadorId: 13,
+                contadorCliente: null,
+                folio: 'DCA-2026-0005',
+                periodo: '2026-10',
+                clave: '0042',
+                razonSocial: 'ACME TRANSLOGISTICS SA DE CV',
+              }]]
+            }
+            if (sql.includes('SELECT u.id, u.nombre FROM usuarios')) return [[{ id: 13, nombre: 'C.P. Ana Martínez' }]]
+            if (/UPDATE documentos\s+SET contador_id/.test(sql)) {
+              estado.actualizaciones.push({ sql, params })
+              return [{ affectedRows: 1 }]
+            }
+            if (sql.includes('INSERT INTO documento_historial')) return [{ insertId: 1 }]
+            throw new Error(`consulta no prevista: ${sql}`)
+          },
+        }
+      },
+    }
+    return estado
+  }
+  const entrega = () => ({ contadorId: 13, firmaEntrega: ENTREGA.dataUrl, firmaContador: CONTADOR.dataUrl })
+  const CARPETA = path.join('0042 ACME TRANSLOGISTICS SA DE CV', '2026', '10 OCTUBRE', 'DCA-2026-0005')
+
+  test('guarda las firmas de la entrega como PNG junto al resto del documento y en la base solo las rutas', async () => {
+    const base = await carpetaTemporal()
+    const bd = baseSimulada()
+
+    const res = await rutaEntregarDocumento(bd.pool, 5, entrega(), 9, base)
+
+    assert.equal(res.status, 200, JSON.stringify(res.body))
+    assert.deepEqual(await fs.readFile(path.join(base, CARPETA, 'firma-entrega.png')), ENTREGA.bytes)
+    assert.deepEqual(await fs.readFile(path.join(base, CARPETA, 'firma-contador.png')), CONTADOR.bytes)
+    const { sql, params } = bd.actualizaciones[0]
+    assert.match(sql, /firma_contador_recep_ruta = \?/)
+    assert.match(sql, /firma_contador_ruta = \?/)
+    assert.doesNotMatch(sql, /firma_contador_recep = |firma_contador = /)
+    assert.deepEqual(params, [13, path.join(CARPETA, 'firma-entrega.png'), path.join(CARPETA, 'firma-contador.png'), 5])
+    assert.equal(bd.forUpdate, true, 'la entrega sigue bloqueando la fila')
+    assert.equal(bd.confirmada, true)
+  })
+
+  test('⚠️ la respuesta no devuelve el Base64 ni una ruta absoluta', async () => {
+    const base = await carpetaTemporal()
+    const res = await rutaEntregarDocumento(baseSimulada().pool, 5, entrega(), 9, base)
+    const texto = JSON.stringify(res.body)
+    assert.equal(texto.includes('data:image'), false)
+    assert.equal(texto.includes(base), false)
+    assert.equal(texto.includes('firma-'), false)
+  })
+
+  test('⚠️ una firma que no es PNG se rechaza con 400 sin pedir conexión ni escribir', async () => {
+    const base = await carpetaTemporal()
+    const bd = baseSimulada()
+    const res = await rutaEntregarDocumento(
+      bd.pool, 5, { ...entrega(), firmaContador: `data:image/png;base64,${Buffer.from('x').toString('base64')}` }, 9, base,
+    )
+    assert.equal(res.status, 400)
+    assert.equal(bd.conexiones, 0)
+    assert.deepEqual(await archivosEn(base), [])
+  })
+
+  test('⚠️ si la base falla después de escribir las firmas, se deshace y no queda ningún archivo', async () => {
+    const base = await carpetaTemporal()
+    const bd = baseSimulada({ fallaEn: 'INSERT INTO documento_historial' })
+
+    const res = await rutaEntregarDocumento(bd.pool, 5, entrega(), 9, base)
+
+    assert.equal(res.status, 503)
+    assert.equal(bd.deshecha, true)
+    assert.equal(bd.confirmada, false)
+    assert.deepEqual(await archivosEn(base), [])
+  })
+
+  test('⚠️ la fila de la entrega no se actualiza si no se puede escribir el archivo', async () => {
+    const base = await carpetaTemporal()
+    const bloqueada = path.join(base, 'es-un-archivo')
+    await fs.writeFile(bloqueada, 'x')
+    const bd = baseSimulada()
+
+    const res = await rutaEntregarDocumento(bd.pool, 5, entrega(), 9, bloqueada)
+
+    assert.equal(res.status, 500)
+    assert.deepEqual(bd.actualizaciones, [])
+    assert.equal(bd.confirmada, false)
+  })
+
+  test('⚠️ conserva los archivos que ya había en la carpeta del documento (acuse y adjuntos)', async () => {
+    const base = await carpetaTemporal()
+    await fs.mkdir(path.join(base, CARPETA), { recursive: true })
+    await fs.writeFile(path.join(base, CARPETA, 'acuse.pdf'), 'acuse')
+    await fs.writeFile(path.join(base, CARPETA, 'firma-entrega.png'), 'adjunto con el mismo nombre')
+
+    const bd = baseSimulada()
+    const res = await rutaEntregarDocumento(bd.pool, 5, entrega(), 9, base)
+
+    assert.equal(res.status, 200)
+    assert.equal(await fs.readFile(path.join(base, CARPETA, 'acuse.pdf'), 'utf8'), 'acuse')
+    assert.equal(await fs.readFile(path.join(base, CARPETA, 'firma-entrega.png'), 'utf8'), 'adjunto con el mismo nombre')
+    assert.ok(bd.actualizaciones[0].params[1].endsWith('firma-entrega (2).png'))
+  })
+})

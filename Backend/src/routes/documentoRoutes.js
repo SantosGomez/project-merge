@@ -110,7 +110,7 @@ router.get('/catalogos', manejar(() => rutaCatalogos(pool)));
 router.post(
   '/documentos',
   permiso(['registrar_recepcion'], 'Tu cuenta no tiene permisos para recepcionar documentos.'),
-  manejar((req) => rutaDocumentos(pool, req.body || {}, req.documentos.id))
+  manejar((req) => rutaDocumentos(pool, req.body || {}, req.documentos.id, carpetaAdjuntos()))
 );
 router.get(
   '/documentos',
@@ -135,7 +135,7 @@ router.post(
 router.post(
   '/documentos/:id/entrega',
   permiso(['registrar_recepcion'], 'Tu cuenta no tiene permisos para entregar documentos al contador.'),
-  manejar((req) => rutaEntregarDocumento(pool, id(req.params.id), req.body || {}, req.documentos.id))
+  manejar((req) => rutaEntregarDocumento(pool, id(req.params.id), req.body || {}, req.documentos.id, carpetaAdjuntos()))
 );
 router.get(
   '/documentos/:id/archivos/:archivoId',
