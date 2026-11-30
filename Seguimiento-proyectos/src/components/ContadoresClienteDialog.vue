@@ -62,6 +62,7 @@
               popup-content-class="menu-seleccion-custom"
               transition-show="jump-down"
               transition-hide="jump-up"
+              :transition-duration="180"
               :placeholder="seleccion.length === 0 ? 'Sin contadores' : ''"
               class="selector-moderno"
               aria-describedby="contadores-cliente-ayuda"

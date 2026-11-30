@@ -89,3 +89,95 @@ describe('Detalles parejos', () => {
     assert.match(leer('../src/components/ChatAuditoria.vue'), /label: 'Reintentar'[\s\S]*?handler: enviar/)
   })
 })
+
+describe('Rebanada 58: transición de los diálogos de documentos', () => {
+  const documentos = archivos(aRuta('../src/modulos/documentos'), '.vue').map((ruta) => [
+    ruta,
+    readFileSync(ruta, 'utf8'),
+  ])
+
+  it('todos los q-dialog entran y salen como el resto de la app, en 220 ms', () => {
+    let revisados = 0
+    for (const [ruta, fuente] of documentos) {
+      const plantilla = plantillaDe(fuente)
+      const expresion = /<q-dialog\b(?:[^>]|=>)*>/g
+      for (const coincidencia of plantilla.matchAll(expresion)) {
+        revisados++
+        const etiqueta = coincidencia[0]
+        const nombre = ruta.replace(/^.*[\\/]/, '')
+        assert.match(etiqueta, /transition-show="dialogo-entra"/, nombre)
+        assert.match(etiqueta, /transition-hide="dialogo-sale"/, nombre)
+        assert.match(etiqueta, /:transition-duration="220"/, nombre)
+      }
+    }
+    assert.ok(revisados >= 9, 'deben revisarse todos los diálogos de documentos')
+  })
+})
+
+describe('Rebanada 58: tablas sin desborde', () => {
+  it('la tabla de auditorías oculta «Fase» en tablet y deja «Acciones» siempre visible', () => {
+    const fuente = leer('../src/components/AuditoriasTabla.vue')
+    const fase = fuente.slice(fuente.indexOf("name: 'fase'"), fuente.indexOf("name: 'proximo'"))
+    assert.match(fase, /classes: 'ocultar-bajo-lg'/)
+    assert.match(fase, /headerClasses: 'ocultar-bajo-lg'/)
+    assert.match(
+      fuente.split('<style')[1],
+      /@media \(max-width: 1199\.98px\)\s*\{\s*\.auditorias-tabla :deep\(\.ocultar-bajo-lg\)\s*\{\s*display: none/,
+    )
+    assert.match(fuente, /name: 'acciones'/)
+    assert.doesNotMatch(
+      fuente.slice(fuente.indexOf("name: 'acciones'"), fuente.indexOf('const paginacion')),
+      /ocultar-bajo-lg|ocultar-en-xs/,
+    )
+  })
+
+  it('el selector de rol de Accesos cabe a 320 px sin recortar la tabla', () => {
+    const fuente = leer('../src/modulos/documentos/pages/AccesoDocumentosPage.vue')
+    const estrecho = fuente.slice(fuente.indexOf('@media (max-width: 359px)'))
+    assert.match(estrecho, /\.acceso-page__rol\s*\{[^}]*min-width:\s*0/)
+    assert.match(estrecho, /\.acceso-page__rol\s*\{[^}]*width:\s*100px/)
+  })
+})
+
+describe('Rebanada 58: respuesta táctil en los archivos revisados', () => {
+  const revisados = [
+    '../src/components/NewUserDialog.vue',
+    '../src/pages/ContadorDashboardPage.vue',
+    '../src/components/AuditoriaItem.vue',
+    '../src/components/JuntaDetalleDialog.vue',
+    '../src/components/BitacoraAuditoria.vue',
+    '../src/pages/JuntasPage.vue',
+    '../src/components/AjustesClientes.vue',
+    '../src/components/ClienteCatalogoDialog.vue',
+    '../src/components/ContadoresClienteDialog.vue',
+    '../src/components/CalendarioJuntas.vue',
+    '../src/components/AuditoriasTabla.vue',
+    '../src/modulos/documentos/components/SelectorClienteDialogo.vue',
+    '../src/modulos/documentos/components/AutollenadoDialogo.vue',
+    '../src/modulos/documentos/pages/IndexPage.vue',
+    '../src/modulos/documentos/pages/DireccionamientoPage.vue',
+    '../src/modulos/documentos/pages/DashboardPage.vue',
+    '../src/modulos/documentos/pages/AccesoDocumentosPage.vue',
+  ]
+
+  it('todos los botones tienen área de 44 px y responden al presionar', () => {
+    const faltantes = []
+    for (const archivo of revisados) {
+      const lineas = leer(archivo).split('<script')[0].split(/\r?\n/)
+      for (let i = 0; i < lineas.length; i++) {
+        if (!/<q-btn(?:-toggle)?\b/.test(lineas[i])) continue
+        let bloque = ''
+        for (let j = i; j < Math.min(i + 24, lineas.length); j++) {
+          bloque += lineas[j] + '\n'
+          if (/^\s*\/?>/.test(lineas[j])) break
+        }
+        for (const clase of ['control-touch', 'boton-presionable']) {
+          if (!bloque.includes(clase)) {
+            faltantes.push(`${archivo}:${i + 1} (${clase})`)
+          }
+        }
+      }
+    }
+    assert.deepEqual(faltantes, [])
+  })
+})

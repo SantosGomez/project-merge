@@ -206,7 +206,7 @@
                           dense
                           icon="download"
                           color="primary"
-                          :href="`/api/documentos/${exp.id}/archivos/${archivo.id}`"
+                          :href="urlDescargaArchivo(exp.id, archivo.id)"
                           target="_blank"
                           aria-label="Descargar archivo"
                         >
@@ -267,7 +267,7 @@ import {
   resumirSeguimiento,
   ordenarPorAtencion,
 } from '@/modulos/documentos/composables/resumenSeguimiento.js'
-import { obtenerSeguimiento } from '@/modulos/documentos/servicios/api.js'
+import { obtenerSeguimiento, urlDescargaArchivo } from '@/modulos/documentos/servicios/api.js'
 import { textoRfc } from '@/modulos/documentos/composables/clientesVista.js'
 import { mensajeParaUsuario } from '@/modulos/documentos/servicios/cliente.js'
 

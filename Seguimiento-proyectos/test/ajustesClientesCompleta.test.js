@@ -485,3 +485,31 @@ describe('Ajustes clientes: diálogo de contadores', () => {
     assert.doesNotMatch(dialogo, /transition:\s*all/)
   })
 })
+
+describe('Rebanada 58: duración de los selectores jump-down de Ajustes', () => {
+  const bloqueJumpDown = (fuente) => {
+    const inicio = fuente.indexOf('transition-show="jump-down"')
+    assert.ok(inicio >= 0, 'falta un selector con jump-down')
+    return fuente.slice(inicio, fuente.indexOf('>', inicio))
+  }
+
+  it('el menú de acciones de AjustesClientes tarda 180 ms sin cover', () => {
+    const bloque = bloqueJumpDown(leer('../src/components/AjustesClientes.vue'))
+    assert.match(bloque, /:transition-duration="180"/)
+    assert.doesNotMatch(bloque, /\bcover\b/)
+  })
+
+  it('el selector de contadores de ClienteCatalogoDialog tarda 180 ms', () => {
+    assert.match(
+      bloqueJumpDown(leer('../src/components/ClienteCatalogoDialog.vue')),
+      /:transition-duration="180"/,
+    )
+  })
+
+  it('el selector de ContadoresClienteDialog tarda 180 ms', () => {
+    assert.match(
+      bloqueJumpDown(leer('../src/components/ContadoresClienteDialog.vue')),
+      /:transition-duration="180"/,
+    )
+  })
+})

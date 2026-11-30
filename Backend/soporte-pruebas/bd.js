@@ -142,8 +142,24 @@ async function limpiarDatosDePrueba() {
     await query(`DELETE FROM aud_conta WHERE IdContador IN (${marcas})`, idsUsuarios);
     // Vínculos cliente-contador de los usuarios de prueba (antes de borrar usuarios).
     await query(`DELETE FROM cliente_contador WHERE usuario_id IN (${marcas})`, idsUsuarios);
-    // Clientes de prueba que ya no están vinculados a nadie. Solo se borran los que
-    // claramente son de prueba (nombre/clave zz_test_) para no tocar clientes reales.
+    // Clientes de prueba huérfanos (sin vínculo contador). Solo zz_test_, para no tocar
+    // clientes reales. Se borran documentos y su historial antes por FK.
+    await query(
+      `DELETE h FROM documento_historial h
+       INNER JOIN documentos d ON d.id = h.documento_id
+       INNER JOIN clientes c ON c.id = d.cliente_id
+       LEFT JOIN cliente_contador cc ON cc.cliente_id = c.id
+       WHERE cc.cliente_id IS NULL
+         AND (c.nombre LIKE 'zz\\_test\\_%' OR c.clave LIKE 'zz\\_test%')`,
+    );
+    await query(
+      `DELETE a FROM documento_archivos a
+       INNER JOIN documentos d ON d.id = a.documento_id
+       INNER JOIN clientes c ON c.id = d.cliente_id
+       LEFT JOIN cliente_contador cc ON cc.cliente_id = c.id
+       WHERE cc.cliente_id IS NULL
+         AND (c.nombre LIKE 'zz\\_test\\_%' OR c.clave LIKE 'zz\\_test%')`,
+    );
     await query(
       `DELETE doc FROM documentos doc
        INNER JOIN clientes c ON c.id = doc.cliente_id

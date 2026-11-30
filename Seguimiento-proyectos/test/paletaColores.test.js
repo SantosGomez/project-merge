@@ -4,7 +4,7 @@
 // `color="dg-..."` de los componentes en vez de escribir el hexadecimal en cada archivo.
 
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import test from 'node:test'
 
 const leer = (ruta) => readFileSync(new URL(ruta, import.meta.url), 'utf8')
@@ -143,21 +143,46 @@ test('app.scss publica la paleta como variables CSS y como clases de color de Qu
 })
 
 // Revisión de UI (2026-11-12): sombras y curva de movimiento como variables CSS, para que los
-// estilos `scoped` no repitan el valor.
-test('app.scss publica las sombras y la curva de salida, y ningún componente las repite sueltas', async () => {
-  const { readdirSync } = await import('node:fs')
+// estilos `scoped` no repitan el valor. La rebanada 59 extiende el recorrido al módulo de
+// documentos, que hasta entonces quedaba fuera.
+const archivosVue = (carpeta) =>
+  readdirSync(new URL(carpeta, import.meta.url), { withFileTypes: true }).flatMap((entrada) =>
+    entrada.isDirectory()
+      ? archivosVue(`${carpeta}${entrada.name}/`)
+      : entrada.name.endsWith('.vue')
+        ? [`${carpeta}${entrada.name}`]
+        : [],
+  )
+
+test('app.scss publica las sombras y la curva de salida, y ningún componente las repite sueltas', () => {
   for (const nombre of ['sombra-campo', 'sombra-campo-hover', 'sombra-menu', 'sombra-tarjeta', 'anillo-foco']) {
-    assert.match(appScss, new RegExp(`--dg-${nombre}:\s*[^;]+;`), `falta --dg-${nombre}`)
+    assert.match(appScss, new RegExp(`--dg-${nombre}:\\s*[^;]+;`), `falta --dg-${nombre}`)
   }
   assert.match(appScss, /--dg-curva-salida:\s*cubic-bezier\(0\.23, 1, 0\.32, 1\);/)
 
-  const carpetas = ['../src/components/', '../src/pages/', '../src/layouts/']
-  for (const carpeta of carpetas) {
-    for (const archivo of readdirSync(new URL(carpeta, import.meta.url)).filter((a) => a.endsWith('.vue'))) {
-      const codigo = leer(carpeta + archivo)
-      assert.doesNotMatch(codigo, /cubic-bezier\(/, `${archivo} debe usar var(--dg-curva-salida)`)
-      assert.doesNotMatch(codigo, /rgba?\(/, `${archivo} no debe llevar un color rgb suelto`)
-    }
+  const carpetas = ['../src/components/', '../src/pages/', '../src/layouts/', '../src/modulos/documentos/']
+  for (const archivo of carpetas.flatMap(archivosVue)) {
+    const codigo = leer(archivo)
+    assert.doesNotMatch(codigo, /cubic-bezier\(/, `${archivo} debe usar var(--dg-curva-salida)`)
+    assert.doesNotMatch(codigo, /rgba?\(/, `${archivo} no debe llevar un color rgb suelto`)
+  }
+})
+
+// Rebanada 59: el módulo de documentos pinta con la misma paleta que el resto de la app.
+const documentosScss = leer('../src/modulos/documentos/css/documentos.scss')
+
+test('documentos.scss toma sus colores de la paleta y no repite hexadecimales ni canales sueltos', () => {
+  assert.doesNotMatch(documentosScss, /#[0-9a-fA-F]{3,8}\b/, 'usa var(--dg-*) o una variable de Quasar')
+  assert.doesNotMatch(documentosScss, /rgba?\(\s*\d/, 'usa rgba($variable, alfa)')
+})
+
+test('las vistas de documentos no repiten hexadecimales fuera de la impresión', () => {
+  // Blancos de impresión acordados en la 59 y negro de la máscara de `AnimatedContent.vue`.
+  const permitidos = /#(?:ffffff|000)\b/gi
+  const sinComentarios = (codigo) => codigo.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
+  for (const archivo of archivosVue('../src/modulos/documentos/')) {
+    const codigo = sinComentarios(leer(archivo)).replace(permitidos, '')
+    assert.doesNotMatch(codigo, /#[0-9a-fA-F]{3,8}\b/, `${archivo} debe usar la paleta`)
   }
 })
 

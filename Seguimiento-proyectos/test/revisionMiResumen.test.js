@@ -155,3 +155,10 @@ describe('Grupo D: movimiento', () => {
     assert.match(estilosDe(tablero), /@media \(hover: hover\) and \(pointer: fine\)\s*\{[^@]*\.kanban__tarjeta:hover[^@]*\.avance__fila:hover/)
   })
 })
+
+describe('Rebanada 58: icono canónico de equipo', () => {
+  it('«Ver mis auxiliares» usa «groups» y no el icono antiguo «group»', () => {
+    assert.match(plantillaDe(pagina), /icon="groups"[\s\S]*?label="Ver mis auxiliares"/)
+    assert.doesNotMatch(plantillaDe(pagina), /icon="group"/)
+  })
+})

@@ -1,6 +1,6 @@
 ---
-name: Seguimiento de Proyectos
-description: Estado de urgencia de casos y auditorías de los contadores de Grupo DelGrow S.C.
+name: Seguimiento de Proyectos (unión con Recepción de documentos)
+description: Estado de urgencia de casos y auditorías de los contadores de Grupo DelGrow S.C., más recepción de documentos con firmas, direccionamiento al contador y seguimiento por folio o RFC.
 colors:
   primary: "#111e30"
   secondary: "#5abbf1"
@@ -91,22 +91,25 @@ components:
 
 # Design System: Seguimiento de Proyectos
 
-<!-- Documento generado con la skill impeccable (document, modo scan) a partir del código del 2026-11-05. Los encabezados van en inglés porque la herramienta los lee por nombre. -->
+<!-- Documento generado con la skill impeccable (document, modo scan) a partir del código del 2026-11-05 y actualizado el 2026-11-30 para la app unida (seguimiento + recepción de documentos). Los encabezados van en inglés porque la herramienta los lee por nombre. -->
 
 ## Overview
 
 **Creative North Star: "El expediente ordenado"**
 
-Como un buen archivo contable: limpio, metódico y confiable, con cada dato en su lugar. La app es una herramienta de trabajo diario en escritorio, así que la densidad es media y la jerarquía la marcan el peso del texto, el orden y el color de estado, no la decoración. Lo urgente (vencidos, críticos, prioridad alta, «Importante») es lo único que levanta la voz; todo lo demás se mantiene en azules marino y grises fríos.
+La app es una sola herramienta del despacho (Grupo DelGrow S.C.) con un único login y una sola base de datos: el módulo de **Seguimiento** (casos, auditorías, calendario y actividades) y el de **Recepción de documentos** (recepción, direccionamiento al contador, seguimiento por folio o RFC). Al entrar toda cuenta llega al selector `/modulos`; con varios módulos ahí elige uno, y desde ahí «Ajustes» (administrador, sistemas y recepcionista).
 
-El marco es el de las apps de Grupo DelGrow S.C.: menú lateral oscuro de altura completa con logo, nombre de la empresa y de la app, y el contenido sobre superficies blancas y fondos de panel muy claros. Los componentes son modernos y suaves: esquinas redondeadas, sombras difusas de poca opacidad y transiciones breves que confirman cada acción sin llamar la atención.
+Como un buen archivo contable: limpio, metódico y confiable, con cada dato en su lugar. Es una herramienta de trabajo diario en escritorio, así que la densidad es media y la jerarquía la marcan el peso del texto, el orden y el color de estado, no la decoración. Lo urgente (vencidos, críticos, prioridad alta, «Importante») es lo único que levanta la voz; todo lo demás se mantiene en azules marino y grises fríos.
+
+El marco es el de las apps de Grupo DelGrow S.C.: en escritorio, un **dock flotante a la izquierda** (`MenuDock.vue`: logo en azulejo, opciones del módulo actual, perfil y cierre de sesión); en celular, un menú lateral con píldoras. El contenido va sobre superficies blancas y fondos de panel muy claros, con un **degradado radial azul** desde la esquina superior izquierda como fondo de página. Los componentes son modernos y suaves: esquinas redondeadas, sombras difusas de poca opacidad y transiciones breves que confirman cada acción sin llamar la atención.
 
 **Key Characteristics:**
-- Marco oscuro (menú lateral `primary`) con contenido claro.
+- Selector de módulos (`/modulos`) como entrada única; dock flotante en escritorio y menú lateral con píldoras en celular.
 - Color de estado con significado fijo, siempre acompañado de texto.
 - Campos y selectores redondeados (10 px) con anillo de foco suave.
 - Sombras difusas en azul marino a baja opacidad; nunca negras.
 - Todo en español, con tooltips en cada acción.
+- Paleta única `$dg-colores` (`src/css/quasar.variables.scss`), publicada como `--dg-*` y como clases `text-dg-*`/`bg-dg-*`; ningún componente usa un hexadecimal suelto.
 
 ## Colors
 
@@ -134,6 +137,10 @@ Azules marino y grises fríos de base; el color cálido o saturado se reserva pa
 - **Semáforo de auditorías**: Vencido, Crítico, En atención, En tiempo, Concluida (clases `.semaforo--*` en `app.scss`).
 - **Importante** (`importante`, `importante-fondo`): marca del contador para casos que requieren seguimiento especial.
 - **Error** y **Éxito** (`error`, `exito` y sus fondos): avisos y validaciones.
+- **Recepción de documentos**: estados del documento Recepcionado, En proceso, Pendiente del cliente y Completado (chips `chip-doc--*` en `documentos.scss`, mismos tokens); prioridades Baja, Media, Alta y Urgente (`estiloDePrioridadDocumento`); «Vence pronto» (`vence-pronto`) para plazos próximos. El módulo no tiene hexadecimales sueltos: todo sale de `$dg-colores`.
+
+### Paleta única
+Todos los colores salen de `$dg-colores` (`src/css/quasar.variables.scss`), publicados como variables CSS `--dg-*` y como clases de Quasar `text-dg-*`/`bg-dg-*`. Un color nuevo se agrega a la paleta y, si es texto sobre fondo, a los pares de contraste de `test/paletaColores.test.js`. `documentos.scss` y las vistas del módulo de documentos siguen la misma regla (rebanada 59). Los respaldos `'#111e30'` de la tinta de las firmas caen en `--dg-texto`.
 
 ### Named Rules
 **La Regla del Paleta Única.** Ningún componente usa un hexadecimal suelto: todo color sale de `$dg-colores` (`color="dg-…"`, `text-dg-*`, `bg-dg-*` o `var(--dg-*)`). Un color nuevo entra a la paleta y, si es texto sobre fondo, a `test/paletaColores.test.js`.
@@ -161,8 +168,10 @@ Azules marino y grises fríos de base; el color cálido o saturado se reserva pa
 
 ## Layout
 
-- **Escritorio** (principal): menú lateral de 250 px que puede quedar compacto (96 px, solo iconos) y desplegarse al pasar el cursor, o fijarse abierto. Sin barra superior; el título va en el encabezado de la página.
-- **Celular**: barra superior delgada (56 px como máximo) con menú y título, y el menú como cajón. Las acciones principales bajan a su propia línea y los selectores ocupan todo el ancho por debajo de 600 px.
+- **Entrada:** toda cuenta llega a `/modulos` (selector). Ahí elige el módulo en el que trabaja o abre «Ajustes» (administrador, sistemas y recepcionista). Un módulo sin permiso muestra un aviso y no se entra (`src/utils/modulos.js`).
+- **Escritorio** (principal): **dock flotante a la izquierda** (`MenuDock.vue`, 72 px de ancho): azulejo con el logo, opciones del módulo actual (solo iconos, cada uno con `q-tooltip` y `aria-label`), perfil y cierre de sesión. El contenido deja libre ese ancho. Sin barra superior; el título va en el encabezado de la página.
+- **Celular**: barra superior delgada (56 px como máximo) con menú y título, y el menú como cajón con píldoras (idea de PillNav). Las acciones principales bajan a su propia línea y los selectores ocupan todo el ancho por debajo de 600 px.
+- **Fondo de página**: degradado radial desde la esquina superior izquierda (`--dg-degradado-1` → `--dg-degradado-2`), solo la esquina más oscura; fuera de ella todo texto cumple contraste WCAG 4.5:1.
 - **Puntos de corte** de Quasar: 600 px (sm), 1024 px (md); la tabla de auditorías aparece desde 1024 px y por debajo se usan tarjetas.
 - **Ritmo** de 4 px: separaciones habituales de 8, 12, 16 y 24 px.
 - **Áreas táctiles** de al menos 44 px (`control-touch`).
@@ -182,7 +191,13 @@ Profundidad con sombras suaves y difusas en azul marino a baja opacidad, apoyada
 ### Named Rules
 **La Regla de la Sombra Marina.** Las sombras usan el azul de la tinta (`rgba(16, 42, 67, …)`), nunca negro puro, y no pasan de 12 % de opacidad.
 
-## Shapes
+## Motion
+
+- **Duraciones:** selectores y menús a 180 ms (`jump-down`/`jump-up`); diálogos a 220 ms (`dialogo-entra`/`dialogo-sale`); la curva global es `$curva-salida`.
+- **Diálogos en formularios:** `hayDatosSinGuardar` + `:persistent` + `@shake` → «¿Descartar los cambios?»; `erroresCampo` + `enfocarPrimerError`; `label for` + `for`; asterisco `aria-hidden`.
+- **Botones:** `.boton-presionable` en los botones; áreas táctiles de 44 px (`control-touch`).
+- **Respeto a `prefers-reduced-motion`:** las reglas de movimiento van dentro del bloque correspondiente (las reglas nuevas no rompen la prueba de contigüidad).
+- **Recarga en silencio:** las pantallas con plazos recargan en `visibilitychange`; un fallo al releer no se presenta como fallo del guardado.
 
 Esquinas suaves y consistentes: 4 px en botones y elementos pequeños, 8 px en tarjetas, avisos y opciones de menú, 10 px en campos y selectores, 12 px en menús flotantes y 16 px en paneles grandes. Las etiquetas de estado y los contadores son píldoras (999 px). Los puntos de estado son círculos de 8 y 10 px. Las tarjetas de caso y de auditoría marcan su estado con un borde o franja izquierda de 4–5 px.
 
@@ -213,8 +228,17 @@ Esquinas suaves y consistentes: 4 px en botones y elementos pequeños, 8 px en t
 - **Error:** mensaje bajo el campo en `error-campo`, con qué ocurrió, sobre qué dato y qué hacer.
 
 ### Navigation
-- **Menú lateral oscuro** de altura completa con logo, «Grupo DelGrow S.C.» y «Seguimiento de Proyectos»; secciones por rol; elemento activo con fondo blanco al 10 % y franja izquierda celeste de 3 px; foco en celeste; usuario (iniciales, nombre y rol) y cierre de sesión al pie.
-- **Celular:** barra superior delgada con botón de menú y título recortado con «…».
+- **Selector de módulos** (`/modulos`): tarjetas por módulo con icono, nombre y descripción; los módulos sin permiso muestran aviso. Tarjeta de perfil solo para quien trabaja casos (contador/auxiliar), enlace a «Mi perfil».
+- **Menú lateral oscuro** de altura completa con logo, «Grupo DelGrow S.C.» y nombre de la app; secciones por rol; elemento activo con fondo blanco al 10 % y franja izquierda celeste de 3 px; foco en celeste; usuario (iniciales, nombre y rol) y cierre de sesión al pie.
+- **Dock de escritorio** (`MenuDock.vue`): barra vertical flotante, solo iconos, cada opción con `q-tooltip` y `aria-label` con el mismo texto; perfil y cierre de sesión al pie.
+- **Celular:** barra superior delgada con botón de menú y título recortado con «…»; menú lateral con píldoras (180 ms).
+
+### Recepción de documentos
+- **Tablas (`QTable`):** si una tabla desborda, la columna de Acciones se sale de la pantalla: recortar con `max-width` + `ellipsis` y tooltip, ocultar columnas en móvil y comprobar que `scrollWidth - clientWidth` de `.q-table__middle.scroll` dé 0 (1440, 1024, 768, 375 y 320). Con búsqueda activa Quasar muestra `no-results-label`, no `no-data-label`: poner las dos.
+- **Chips de estado y prioridad:** píldoras claras (`chip-doc--*` en `documentos.scss`), URGENTE sólido, `fondo` solo para puntos.
+- **Firmas:** lienzo compartido (`composables/lienzoFirma.js`): medidas con `devicePixelRatio`, `ResizeObserver`, trazos en coordenadas CSS repintados al redimensionar, eventos pointer, punto en un toque, segundo dedo ignorado, tinta desde la paleta.
+- **Diálogos:** firmas + observaciones + contador cambiado = datos sin guardar; errores bajo cada campo con foco al primero; `toDataURL()` antes de armar el payload.
+- **Adjuntos:** una carpeta por cliente (`{clave} {razón social}/{año}/{MM MES}/{folio}/`) con el acuse y los archivos.
 
 ### Lista de casos (CasoItem)
 Fila con nombre del cliente, etiqueta de prioridad, fechas e indicadores; borde izquierdo ámbar si es «Importante» y verde si está Finalizado (el verde gana).
@@ -227,9 +251,14 @@ Fila con nombre del cliente, etiqueta de prioridad, fechas e indicadores; borde 
 - **Do** usar el patrón `selector-moderno` / `input-moderno` en campos y selectores nuevos.
 - **Do** poner tooltip en cada acción y textos en español sin ambigüedad.
 - **Do** mantener áreas táctiles de al menos 44 px y foco visible.
+- **Do** recortar las tablas con `max-width` + `ellipsis` y tooltip, ocultar columnas en móvil y verificar `scrollWidth - clientWidth = 0` a los cinco anchos.
+- **Do** usar el lienzo compartido `composables/lienzoFirma.js` para cualquier firma nueva.
+- **Do** escribir textos en tú y mensajes de error en tres partes.
 
 ### Don't:
-- **Don't** escribir un hexadecimal suelto en un componente.
+- **Don't** escribir un hexadecimal suelto en un componente (incluido `documentos.scss`).
 - **Don't** usar sombras negras ni de más de 12 % de opacidad.
 - **Don't** usar el color como único indicador de un estado.
 - **Don't** agregar una segunda familia tipográfica a las pantallas de trabajo.
+- **Don't** tocar `MaquetaLayout.vue` hasta cerrar la 56e.
+- **Don't** formatear deuda previa de Prettier en una rebanada que no la incluya.

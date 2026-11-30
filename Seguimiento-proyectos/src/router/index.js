@@ -196,6 +196,7 @@ const routes = [
         component: ContadorAuxiliaresPage,
         meta: {
           requiereSesion: true,
+          comun: true,
           perfil: Object.values(PROFILES),
           titulo: 'Mi perfil',
         },

@@ -42,7 +42,7 @@
           color="primary"
           no-caps
           unelevated
-          icon="group"
+          icon="groups"
           label="Ver mis auxiliares"
           :to="{ name: 'mi-perfil' }"
         >

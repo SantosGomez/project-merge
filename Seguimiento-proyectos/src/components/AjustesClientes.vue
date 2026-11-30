@@ -145,7 +145,12 @@
             :disable="cambiandoId !== null"
           >
             <q-tooltip>Acciones de este cliente</q-tooltip>
-            <q-menu transition-show="jump-down" transition-hide="jump-up" auto-close>
+            <q-menu
+              transition-show="jump-down"
+              transition-hide="jump-up"
+              :transition-duration="180"
+              auto-close
+            >
               <q-list class="ajustes-clientes__menu">
                 <q-item clickable class="control-touch" @click="abrirEdicion(props.row)">
                   <q-item-section avatar><q-icon name="edit" aria-hidden="true" /></q-item-section>

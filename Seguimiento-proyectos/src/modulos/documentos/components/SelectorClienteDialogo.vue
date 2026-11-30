@@ -7,6 +7,9 @@
   <q-dialog
     :model-value="modelValue"
     :maximized="$q.screen.lt.sm"
+    transition-show="dialogo-entra"
+    transition-hide="dialogo-sale"
+    :transition-duration="220"
     aria-label="Elegir cliente"
     @update:model-value="(abierto) => emit('update:modelValue', abierto)"
   >
@@ -18,7 +21,15 @@
             Busca por clave, razón social o RFC y haz clic en la tarjeta del cliente.
           </div>
         </div>
-        <q-btn icon="close" flat round dense aria-label="Cerrar sin elegir cliente" v-close-popup>
+        <q-btn
+          icon="close"
+          flat
+          round
+          dense
+          aria-label="Cerrar sin elegir cliente"
+          v-close-popup
+          class="control-touch boton-presionable"
+        >
           <q-tooltip>Cerrar sin elegir cliente</q-tooltip>
         </q-btn>
       </q-card-section>
@@ -178,7 +189,7 @@ const elegirUnico = () => {
   text-align: left;
   font: inherit;
   color: inherit;
-  background: #fff;
+  background: var(--dg-superficie);
   border: 1px solid $secondary-white;
   border-radius: 8px;
   cursor: pointer;

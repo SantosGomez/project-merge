@@ -105,6 +105,28 @@ describe('Selector de módulos: tarjeta de perfil', () => {
     assert.match(pagina, /\.tarjeta-perfil \{[^}]*flex-wrap: wrap;/s)
     assert.doesNotMatch(pagina, /@media \(max-width: 899px\)/)
   })
+
+  it('responde al hover como las tarjetas de módulo', () => {
+    const inicio = pagina.indexOf('.tarjeta-perfil:hover {')
+    assert.ok(inicio >= 0, 'falta el hover de la tarjeta de perfil')
+    const hover = pagina.slice(inicio, pagina.indexOf('}', inicio))
+    assert.match(hover, /transform:\s*translateY\(-4px\)\s*scale\(1\.015\)/)
+    assert.match(hover, /border-color:\s*var\(--dg-acento\)/)
+    assert.match(hover, /box-shadow:[^;]*0 18px 36px/)
+    assert.match(
+      pagina,
+      /\.tarjeta-perfil:hover \.tarjeta-perfil__avatar \{[^}]*transform:\s*scale\(1\.04\)/s,
+    )
+  })
+
+  it('respeta el movimiento reducido también en la tarjeta de perfil', () => {
+    const reducido = pagina.slice(pagina.indexOf('@media (prefers-reduced-motion: reduce)'))
+    assert.match(reducido, /\.tarjeta-perfil__avatar \{\s*transition: none;/)
+    assert.match(
+      reducido,
+      /\.tarjeta-perfil:hover,\s*\.tarjeta-perfil:hover \.tarjeta-perfil__avatar/,
+    )
+  })
 })
 
 describe('Selector de módulos: tarjetas sin acceso', () => {
@@ -122,6 +144,33 @@ describe('Selector de módulos: tarjetas sin acceso', () => {
     assert.match(pagina, /\$q\.notify\(/)
     assert.match(pagina, /mensajeSinAccesoModulo\(modulo\.nombre\)/)
     assert.match(pagina, /@click="modulo\.tieneAcceso \? undefined : avisarSinAcceso\(modulo\)"/)
+  })
+})
+
+describe('Selector de módulos: sesión caducada', () => {
+  const pagina = leer('../src/pages/ModulosPage.vue')
+
+  it('muestra la pantalla de sesión cerrada en vez de las tarjetas apagadas', () => {
+    assert.match(
+      pagina,
+      /import AvisoSesionCaducada from '\.\.\/components\/AvisoSesionCaducada\.vue'/,
+    )
+    assert.match(
+      pagina,
+      /<div v-if="session\.sesionCaducada" class="modulos-page">\s*<AvisoSesionCaducada \/>/,
+    )
+    assert.match(
+      pagina,
+      /<main v-else class="modulos-page">/,
+      'las tarjetas, el perfil y los botones quedan fuera con la sesión cerrada',
+    )
+  })
+
+  it('es la misma pantalla de sesión cerrada que usan las demás vistas', () => {
+    // Un componente compartido: no una copia con otro texto en esta pantalla.
+    assert.equal((pagina.match(/<AvisoSesionCaducada \/>/g) ?? []).length, 1)
+    assert.doesNotMatch(pagina, /Tu sesión se cerró/, 'el texto vive en el componente compartido')
+    assert.match(pagina, /const session = useSessionStore\(\)/)
   })
 })
 

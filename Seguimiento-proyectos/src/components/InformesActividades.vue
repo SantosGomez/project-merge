@@ -300,6 +300,8 @@
               :grid="$q.screen.lt.md"
               :rows-per-page-options="[10, 20, 50]"
               aria-label="Detalle de bloques de tiempo"
+              no-data-label="Todavía no hay bloques de tiempo en este periodo."
+              no-results-label="Ningún bloque coincide con lo que buscas. Prueba con otro filtro."
               class="informes__tabla"
             >
               <template #body-cell-cobrable="props">

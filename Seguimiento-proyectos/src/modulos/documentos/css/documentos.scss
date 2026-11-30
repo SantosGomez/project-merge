@@ -11,33 +11,33 @@
 
 .menu-seleccion-custom {
   border-radius: 12px !important;
-  border: 1px solid rgba(17, 30, 48, 0.1) !important;
+  border: 1px solid rgba($primary, 0.1) !important;
   box-shadow:
-    0 12px 28px -4px rgba(17, 30, 48, 0.14),
-    0 4px 10px -2px rgba(17, 30, 48, 0.06) !important;
+    0 12px 28px -4px rgba($primary, 0.14),
+    0 4px 10px -2px rgba($primary, 0.06) !important;
   padding: 6px !important;
-  background-color: #ffffff !important;
+  background-color: var(--dg-superficie) !important;
 
   .q-item {
     border-radius: 8px;
     margin: 2px 0;
     min-height: 38px;
     padding: 8px 12px;
-    color: #1e293b;
+    color: var(--dg-texto);
     font-size: 0.875rem;
     transition:
       background-color 0.15s ease,
       color 0.15s ease;
 
     &:hover {
-      background-color: #f1f5f9;
+      background-color: var(--dg-fondo-hover);
       color: $primary;
     }
 
     &.q-manual-focusable--focused,
     &.q-item--active,
     &.opcion-seleccionada {
-      background-color: rgba(17, 30, 48, 0.08);
+      background-color: rgba($primary, 0.08);
       color: $primary;
       font-weight: 600;
     }
@@ -148,7 +148,7 @@ $chips-doc: (
   height: 10px;
   border-radius: 50%;
   flex-shrink: 0;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.8);
+  box-shadow: 0 0 0 2px rgba(white, 0.8);
 }
 
 .punto-estado-sm {
@@ -182,21 +182,21 @@ $chips-doc: (
 .fondo-pagina {
   .selector-moderno,
   .input-busqueda-moderno {
-    background: #ffffff;
+    background: var(--dg-superficie);
     border-radius: 10px;
     transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 
     .q-field__control {
       border-radius: 10px;
-      background: #ffffff;
+      background: var(--dg-superficie);
       min-height: 40px;
       padding: 0 10px;
-      box-shadow: 0 1px 2px 0 rgba(17, 30, 48, 0.04);
+      box-shadow: 0 1px 2px 0 rgba($primary, 0.04);
       transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
     .q-field__control:before {
-      border: 1.5px solid #dcdfe4;
+      border: 1.5px solid var(--dg-borde);
       border-radius: 10px;
       transition:
         border-color 0.2s ease,
@@ -204,18 +204,18 @@ $chips-doc: (
     }
 
     .q-field__control:hover:before {
-      border-color: #94a3b8;
+      border-color: var(--dg-borde-fuerte);
     }
 
     &:hover {
       .q-field__control {
-        box-shadow: 0 3px 8px -1px rgba(17, 30, 48, 0.08);
+        box-shadow: 0 3px 8px -1px rgba($primary, 0.08);
       }
     }
 
     &.q-field--focused {
       .q-field__control {
-        box-shadow: 0 0 0 3px rgba(17, 30, 48, 0.12);
+        box-shadow: 0 0 0 3px rgba($primary, 0.12);
       }
       .q-field__control:after {
         border: 2px solid $primary;
@@ -240,7 +240,7 @@ $chips-doc: (
 
     .q-field__label {
       font-size: 0.875rem;
-      color: #616161;
+      color: var(--dg-texto-tenue);
     }
 
     &.q-field--float .q-field__label {
@@ -250,7 +250,7 @@ $chips-doc: (
 
     .q-select__dropdown-icon {
       transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-      color: #616161;
+      color: var(--dg-texto-tenue);
     }
   }
 

@@ -92,6 +92,7 @@
           v-model:pagination="paginacion"
           :rows-per-page-options="[10, 25, 50, 0]"
           no-data-label="Ninguna cuenta coincide con la búsqueda o el rol elegidos. Prueba con otro texto o pulsa «Limpiar filtros»."
+          no-results-label="Ninguna cuenta coincide con la búsqueda o el rol elegidos. Prueba con otro texto o pulsa «Limpiar filtros»."
         >
           <template #top>
             <div class="directory-filtros">

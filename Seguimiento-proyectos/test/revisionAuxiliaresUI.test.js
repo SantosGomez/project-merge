@@ -52,7 +52,7 @@ describe('Grupo B: menú y ruta', () => {
   // Rebanada 06: «Mis auxiliares» ya no es un ítem del menú; vive en «Mi perfil» (nombre al pie del menú).
   it('el menú ya no tiene ítem "Mis auxiliares" y el nombre del pie lleva a mi-perfil', () => {
     assert.doesNotMatch(menu, /Mis auxiliares/)
-    assert.match(menu, /:to="\{ name: 'mi-perfil' \}"/)
+    assert.match(menu, /:to="rutaPerfil"/)
   })
 
   it('el router pinta la vista en perfil y contador/auxiliares solo redirige', () => {

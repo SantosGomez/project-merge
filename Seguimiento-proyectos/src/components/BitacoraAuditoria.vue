@@ -11,7 +11,7 @@
           toggle-color="primary"
           color="dg-neutro-fondo"
           text-color="dg-texto"
-          class="bitacora__vista"
+          class="bitacora__vista control-touch boton-presionable"
           aria-label="Cómo ver la bitácora"
         />
         <q-btn
@@ -209,7 +209,14 @@
                       @update:model-value="clearError(campo.clave)"
                     >
                       <div class="row justify-end">
-                        <q-btn v-close-popup label="Listo" color="primary" flat no-caps />
+                        <q-btn
+                          v-close-popup
+                          label="Listo"
+                          color="primary"
+                          flat
+                          no-caps
+                          class="control-touch boton-presionable"
+                        />
                       </div>
                     </q-date>
                   </q-popup-proxy>
@@ -408,7 +415,7 @@
                   dense
                   no-caps
                   color="dg-error"
-                  icon="delete"
+                  icon="delete_outline"
                   label="Borrar"
                   class="control-touch boton-presionable"
                   :disable="guardando"

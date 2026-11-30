@@ -275,7 +275,7 @@
           <q-btn
             flat
             no-caps
-            icon="delete"
+            icon="delete_outline"
             label="Borrar"
             color="dg-error"
             class="control-touch boton-presionable"

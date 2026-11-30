@@ -21,7 +21,7 @@
             : `Marcar como importante el caso de ${caso.client}`
         "
         :disable="deshabilitado"
-        class="control-touch caso-item__estrella-boton"
+        class="control-touch boton-presionable caso-item__estrella-boton"
         @click="emit('alternar-importante')"
       >
         <q-tooltip>{{

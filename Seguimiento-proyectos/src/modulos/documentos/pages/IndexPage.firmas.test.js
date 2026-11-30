@@ -25,42 +25,36 @@ function cuerpoDe(inicioTexto, finTexto) {
 }
 
 describe('rebanada 49 · lienzos de firma', () => {
-  test('los lienzos se inicializan en un solo lugar', () => {
-    assert.equal(cuenta(CODIGO, /getContext\('2d'\)/g), 1)
+  test('los dos lienzos salen de la fábrica compartida y no hay copias', () => {
+    assert.doesNotMatch(CODIGO, /const crearLienzo =/)
+    assert.doesNotMatch(CODIGO, /getContext\('2d'\)/)
     assert.doesNotMatch(CODIGO, /\.width = \w+\.offsetWidth/)
+    assert.equal(cuenta(CODIGO, /crearLienzoFirma\(/g), 2)
+    assert.match(CODIGO, /from '@\/modulos\/documentos\/composables\/lienzoFirma\.js'/)
   })
 
   test('se miden con ResizeObserver y se desconectan al desmontar', () => {
-    assert.equal(cuenta(CODIGO, /new ResizeObserver/g), 1)
+    // La fábrica crea el observador; la vista solo suelta los que devuelve `iniciar()`.
+    assert.match(CODIGO, /onMounted\(/)
     assert.match(CODIGO, /onBeforeUnmount\(/)
     assert.match(CODIGO, /\.disconnect\(\)/)
   })
 
-  test('usa medidasDelLienzo, la escala del dispositivo y repinta el trazo', () => {
-    assert.match(CODIGO, /from '@\/modulos\/documentos\/composables\/lienzoFirma\.js'/)
-    assert.match(CODIGO, /medidasDelLienzo\(/)
-    assert.match(CODIGO, /posicionEnLienzo\(/)
-    assert.match(CODIGO, /devicePixelRatio/)
-    assert.match(CODIGO, /setTransform\(/)
-    assert.match(CODIGO, /repintar/)
+  test('la vista pasa la tinta de la paleta a la fábrica', () => {
+    assert.match(CODIGO, /tintaDePaleta\(getComputedStyle\(document\.documentElement\)\)/)
+    assert.equal(cuenta(CODIGO, /tinta: tintaInstitucional/g), 2)
   })
 
-  test('dibuja con eventos de puntero y captura el puntero', () => {
+  test('dibuja con eventos de puntero', () => {
     assert.equal(cuenta(PLANTILLA, /@pointerdown=/g), 2)
     assert.equal(cuenta(PLANTILLA, /@pointermove=/g), 2)
     assert.equal(cuenta(PLANTILLA, /@pointerup=/g), 2)
     assert.equal(cuenta(PLANTILLA, /@pointercancel=/g), 2)
     assert.doesNotMatch(PLANTILLA, /@mousedown|@touchstart|@mousemove|@touchmove/)
-    assert.match(CODIGO, /setPointerCapture\(/)
     assert.match(FUENTE, /touch-action:\s*none/)
   })
 
-  test('un toque sin movimiento deja un punto', () => {
-    assert.match(CODIGO, /\.arc\(/)
-  })
-
   test('la tinta sigue saliendo de --q-primary y las firmas se leen antes del payload', () => {
-    assert.match(CODIGO, /--q-primary/)
     const cuerpo = cuerpoDe('const onSubmit', 'const resetForm')
     assert.ok(cuerpo.indexOf('canvasCliente.value.toDataURL()') !== -1)
     assert.ok(cuerpo.indexOf('toDataURL()') < cuerpo.indexOf('firmaCliente: firmaClienteCapturada'))

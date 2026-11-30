@@ -233,13 +233,20 @@ describe('router y menú de la app unida', () => {
     assert.doesNotMatch(layout, /Cambiar de módulo/)
     assert.match(
       layout,
-      /const enDocumentos = computed\(\(\) => route\.meta\?\.modulo === MODULOS\.documentos\)/,
+      /const enDocumentos = computed\(\s+\(\) =>[\s\S]{0,160}?MODULOS\.documentos \|\| desdeDocumentos\.value/,
     )
     assert.match(
       layout,
       /\.filter\(\(o\) => o\.permitida\)/,
       'solo las vistas que su rol puede usar',
     )
+  })
+
+  it('«Mi perfil» es compartido y, abierto desde documentos, conserva ese módulo', () => {
+    assert.match(router, /path: 'perfil',\s+name: 'mi-perfil',[\s\S]{0,200}?comun: true/)
+    assert.match(layout, /route\.name === 'mi-perfil' && route\.query\.desde === 'documentos'/)
+    assert.match(layout, /query: enDocumentos\.value \? \{ desde: 'documentos' \} : undefined/)
+    assert.match(layout, /:perfil-to="session\.tienePerfil \? rutaPerfil : null"/)
   })
 
   it('el cliente HTTP de documentos manda la cabecera anti-CSRF y avisa la sesión caducada', () => {

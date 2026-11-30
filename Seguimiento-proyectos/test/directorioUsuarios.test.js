@@ -208,6 +208,15 @@ describe('Directorio de usuarios: filtros de búsqueda y rol', () => {
     assert.match(plantilla, /no-data-label="Ninguna cuenta coincide con la búsqueda o el rol elegidos\./)
   })
 
+  it('la tabla también explica el resultado de la búsqueda, en tú', () => {
+    const inicio = plantilla.indexOf('<q-table')
+    const apertura = plantilla.slice(inicio, plantilla.indexOf('>', inicio))
+    assert.match(
+      apertura,
+      /no-results-label="Ninguna cuenta coincide con la búsqueda o el rol elegidos\. Prueba con otro texto o pulsa «Limpiar filtros»\."/,
+    )
+  })
+
   it('muestra cuántas cuentas se ven y «Limpiar filtros» solo con filtros activos', () => {
     assert.match(plantilla, /Mostrando \{\{ filasFiltradas\.length \}\} de \{\{ filas\.length \}\}\s*\{\{ filas\.length === 1 \? 'cuenta' : 'cuentas' \}\}/)
     assert.match(plantilla, /<q-btn[^>]*v-if="hayFiltros"[^>]*label="Limpiar filtros"/)

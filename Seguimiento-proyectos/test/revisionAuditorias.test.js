@@ -184,3 +184,23 @@ describe('Rebanada 6, D: movimiento', () => {
     assert.match(plantillaDe(dialogo), /label="Cancelar"[^>]*boton-presionable/)
   })
 })
+
+describe('Rebanada 58: icono canónico y chip sin desborde en auditorías', () => {
+  it('la lista usa «groups» y el chip se recorta con tooltip bajo 359 px', () => {
+    const plantilla = plantillaDe(item)
+    assert.match(plantilla, /<q-icon name="groups" size="16px" aria-hidden="true" \/>/)
+    assert.doesNotMatch(plantilla, /name="group"/)
+
+    const chip = plantilla.slice(plantilla.indexOf('class="auditoria-item__contador"'))
+    assert.match(chip, /<q-tooltip>Nombre completo: \{\{ nombre \}\}<\/q-tooltip>/)
+
+    const estilos = estilosDe(item)
+    const movil = estilos.slice(estilos.indexOf('@media (max-width: 359px)'))
+    assert.match(movil, /\.auditoria-item__contador\s*\{[^}]*max-width:\s*100%/)
+    assert.match(
+      movil,
+      /:deep\(\.q-chip__content\)\s*\{[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap/,
+    )
+    assert.doesNotMatch(movil, /#[0-9a-fA-F]{3,8}\b/)
+  })
+})

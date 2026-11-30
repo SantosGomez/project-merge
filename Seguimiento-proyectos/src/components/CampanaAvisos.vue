@@ -3,7 +3,7 @@
     flat
     round
     icon="notifications"
-    class="campana-avisos control-touch"
+    class="campana-avisos control-touch boton-presionable"
     :class="{ 'campana-avisos--clara': clara }"
     :aria-label="noLeidas > 0 ? `Avisos: ${noLeidas} sin leer` : 'Avisos'"
   >

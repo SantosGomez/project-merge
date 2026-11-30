@@ -127,10 +127,10 @@
       <q-btn
         fab
         color="primary"
-        icon="add"
+        icon="add_circle"
         aria-label="Nueva junta"
         aria-haspopup="dialog"
-        class="boton-presionable"
+        class="boton-presionable control-touch"
         @click="abrirNueva()"
       >
         <q-tooltip max-width="320px"

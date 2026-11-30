@@ -70,6 +70,7 @@
             color="primary"
             :loading="cargando"
             @click="cargarDocumentos"
+            class="control-touch boton-presionable"
           >
             <q-tooltip>Actualizar indicadores y lista de documentos</q-tooltip>
           </q-btn>
@@ -79,6 +80,7 @@
             color="primary"
             label="Nueva Recepción"
             :to="{ name: 'doc-recepcion' }"
+            class="control-touch boton-presionable"
           >
             <q-tooltip>Ir al formulario de recepción de documentos</q-tooltip>
           </q-btn>
@@ -318,6 +320,7 @@
                       color="primary"
                       :aria-label="`Ver detalle del documento ${props.row.folio}`"
                       @click="verDetalles(props.row)"
+                      class="control-touch boton-presionable"
                     >
                       <q-tooltip>Ver detalle del documento</q-tooltip>
                     </q-btn>
@@ -330,6 +333,7 @@
                       color="grey-8"
                       :aria-label="`Cambiar estado contable de ${props.row.folio}`"
                       @click="cambiarEstado(props.row)"
+                      class="control-touch boton-presionable"
                     >
                       <q-tooltip>Cambiar estado contable</q-tooltip>
                     </q-btn>
@@ -418,6 +422,7 @@
                   color="primary"
                   :aria-label="`Ver detalle del documento ${props.row.folio}`"
                   @click="verDetalles(props.row)"
+                  class="control-touch boton-presionable"
                 >
                   <q-tooltip>Ver detalle del documento</q-tooltip>
                 </q-btn>
@@ -430,6 +435,7 @@
                   color="grey-8"
                   :aria-label="`Cambiar estado contable de ${props.row.folio}`"
                   @click="cambiarEstado(props.row)"
+                  class="control-touch boton-presionable"
                 >
                   <q-tooltip>Cambiar estado contable</q-tooltip>
                 </q-btn>
@@ -440,7 +446,13 @@
       </q-card>
 
       <!-- Modal Ver Detalle de Documento -->
-      <q-dialog v-model="mostrarDetalle" aria-label="Detalle del documento">
+      <q-dialog
+        v-model="mostrarDetalle"
+        transition-show="dialogo-entra"
+        transition-hide="dialogo-sale"
+        :transition-duration="220"
+        aria-label="Detalle del documento"
+      >
         <q-card class="dialogo-detalle">
           <q-card-section class="bg-primary text-white row items-center">
             <div class="text-h6">Detalle de Documento</div>
@@ -452,6 +464,7 @@
               dense
               aria-label="Cerrar detalle del documento"
               v-close-popup
+              class="control-touch boton-presionable"
             >
               <q-tooltip>Cerrar detalle del documento</q-tooltip>
             </q-btn>
@@ -501,19 +514,32 @@
             </div>
           </q-card-section>
           <q-card-actions align="right">
-            <q-btn flat label="Cerrar" color="grey-8" v-close-popup />
+            <q-btn
+              flat
+              label="Cerrar"
+              color="grey-8"
+              v-close-popup
+              class="control-touch boton-presionable"
+            />
             <q-btn
               v-if="puedeCambiarDocumento(docSeleccionado)"
               label="Cambiar estado"
               color="primary"
               @click="cambiarEstado(docSeleccionado)"
+              class="control-touch boton-presionable"
             />
           </q-card-actions>
         </q-card>
       </q-dialog>
 
       <!-- Modal Cambiar Estado: guarda en la base y deja la fila en el historial -->
-      <q-dialog v-model="mostrarCambioEstado" aria-label="Cambiar el estado del documento">
+      <q-dialog
+        v-model="mostrarCambioEstado"
+        transition-show="dialogo-entra"
+        transition-hide="dialogo-sale"
+        :transition-duration="220"
+        aria-label="Cambiar el estado del documento"
+      >
         <q-card class="dialogo-detalle">
           <q-card-section class="bg-primary text-white row items-center">
             <div class="text-h6">Cambiar estado</div>
@@ -526,6 +552,7 @@
               aria-label="Cerrar sin cambiar el estado"
               :disable="guardandoEstado"
               v-close-popup
+              class="control-touch boton-presionable"
             >
               <q-tooltip>Cerrar sin cambiar el estado</q-tooltip>
             </q-btn>
@@ -594,13 +621,21 @@
             />
           </q-card-section>
           <q-card-actions align="right">
-            <q-btn flat label="Cancelar" color="grey-8" :disable="guardandoEstado" v-close-popup />
+            <q-btn
+              flat
+              label="Cancelar"
+              color="grey-8"
+              :disable="guardandoEstado"
+              v-close-popup
+              class="control-touch boton-presionable"
+            />
             <q-btn
               label="Guardar estado"
               color="primary"
               :loading="guardandoEstado"
               :disable="!estadoNuevo"
               @click="guardarEstado"
+              class="control-touch boton-presionable"
             />
           </q-card-actions>
         </q-card>

@@ -52,6 +52,7 @@
                 :loading="reintentando"
                 :disable="subiendoArchivos"
                 @click="reintentarPendientes"
+                class="control-touch boton-presionable"
               >
                 <q-tooltip
                   >Volver a intentar guardar estos archivos en la carpeta del cliente</q-tooltip
@@ -79,7 +80,7 @@
                       outline
                       no-caps
                       icon="auto_awesome"
-                      class="control-touch full-width"
+                      class="control-touch full-width boton-presionable"
                       :disable="!clientesFrecuentes.length || formularioBloqueado"
                       @click="mostrarAutollenado = true"
                     >
@@ -176,6 +177,7 @@
                           aria-label="Buscar y elegir cliente"
                           :disable="formularioBloqueado"
                           @click.stop="abrirSelectorCliente"
+                          class="control-touch boton-presionable"
                         >
                           <q-tooltip>Buscar y elegir cliente</q-tooltip>
                         </q-btn>
@@ -604,7 +606,7 @@
                           flat
                           dense
                           size="sm"
-                          class="control-touch"
+                          class="control-touch boton-presionable"
                           color="negative"
                           icon="clear"
                           label="Borrar firma"
@@ -656,7 +658,7 @@
                           flat
                           dense
                           size="sm"
-                          class="control-touch"
+                          class="control-touch boton-presionable"
                           color="negative"
                           icon="clear"
                           label="Borrar firma"
@@ -696,6 +698,7 @@
                     flat
                     @click="resetForm"
                     :disable="formularioBloqueado"
+                    class="control-touch boton-presionable"
                   />
                   <q-btn
                     type="submit"
@@ -703,7 +706,7 @@
                     no-caps
                     color="primary"
                     icon-right="receipt_long"
-                    class="q-px-md"
+                    class="q-px-md control-touch boton-presionable"
                     :disable="formularioBloqueado || guardando"
                   >
                     <q-tooltip>Registrar la entrega y generar el acuse de recepción</q-tooltip>
@@ -716,6 +719,9 @@
           <!-- Modal Acuse -->
           <q-dialog
             v-model="mostrarAcuse"
+            transition-show="dialogo-entra"
+            transition-hide="dialogo-sale"
+            :transition-duration="220"
             aria-label="Acuse digital de recepción"
             @show="guardarAcuseEnCarpeta"
           >
@@ -734,6 +740,7 @@
                   dense
                   aria-label="Cerrar acuse de recepción"
                   v-close-popup
+                  class="control-touch boton-presionable"
                 >
                   <q-tooltip>Cerrar acuse de recepción</q-tooltip>
                 </q-btn>
@@ -883,6 +890,7 @@
                         label="Reintentar"
                         :loading="reintentando"
                         @click="reintentarPendientes"
+                        class="control-touch boton-presionable"
                       >
                         <q-tooltip
                           >Volver a intentar guardar estos archivos en la carpeta del
@@ -895,7 +903,14 @@
               </q-card-section>
 
               <q-card-actions align="right" class="q-pr-md q-pb-md">
-                <q-btn flat no-caps label="Cerrar" color="grey-8" v-close-popup />
+                <q-btn
+                  flat
+                  no-caps
+                  label="Cerrar"
+                  color="grey-8"
+                  v-close-popup
+                  class="control-touch boton-presionable"
+                />
                 <AcuseImprimir ref="acuseComp" :acuse-data="acuseData" />
               </q-card-actions>
             </q-card>
@@ -909,7 +924,7 @@
 <script setup>
 import SeccionAnimada from '@/modulos/documentos/components/SeccionAnimada.vue'
 import { ref, reactive, onMounted, onBeforeUnmount, computed, watch, nextTick } from 'vue'
-import { medidasDelLienzo, posicionEnLienzo } from '@/modulos/documentos/composables/lienzoFirma.js'
+import { crearLienzoFirma, tintaDePaleta } from '@/modulos/documentos/composables/lienzoFirma.js'
 import { useQuasar } from 'quasar'
 import {
   obtenerCatalogos,
@@ -1276,104 +1291,20 @@ const canvasRecepcion = ref(null)
 const firmaClienteVacia = ref(true)
 const firmaRecepcionVacia = ref(true)
 // La tinta se toma de la variable CSS que Quasar publica con la paleta, en vez de
-// un hexadecimal fijo, para que siga a $primary si algún día cambia.
-const tintaInstitucional = () =>
-  getComputedStyle(document.documentElement).getPropertyValue('--q-primary').trim() || '#111e30'
+// un hexadecimal fijo, para que siga a $primary si algún día cambia. Si faltara,
+// cae en el color de texto de la paleta.
+const tintaInstitucional = () => tintaDePaleta(getComputedStyle(document.documentElement))
 
-// Un lienzo de firma: guarda los trazos en coordenadas CSS para poder repintarlos
-// cuando cambia el tamaño (giro de pantalla, ajuste de columnas) sin perder la firma.
-const crearLienzo = (canvasRef, vaciaRef) => {
-  let ctx = null
-  let trazos = []
-  let trazoActual = null
-
-  const pintarTrazo = (puntos) => {
-    if (puntos.length === 1) {
-      // Un toque sin movimiento: un punto del grosor de la línea
-      ctx.beginPath()
-      ctx.arc(puntos[0].x, puntos[0].y, ctx.lineWidth / 2, 0, Math.PI * 2)
-      ctx.fillStyle = ctx.strokeStyle
-      ctx.fill()
-      return
-    }
-    ctx.beginPath()
-    ctx.moveTo(puntos[0].x, puntos[0].y)
-    for (const p of puntos.slice(1)) ctx.lineTo(p.x, p.y)
-    ctx.stroke()
-  }
-
-  const repintar = () => {
-    ctx.clearRect(0, 0, canvasRef.value.width, canvasRef.value.height)
-    trazos.forEach(pintarTrazo)
-  }
-
-  // Ajustar el tamaño interno cambia el estado del contexto: se vuelve a configurar
-  const ajustar = () => {
-    const canvas = canvasRef.value
-    const medidas = medidasDelLienzo({
-      anchoCss: canvas.clientWidth,
-      altoCss: canvas.clientHeight,
-      dpr: window.devicePixelRatio,
-    })
-    if (medidas.ancho === 0 || medidas.alto === 0) return
-    canvas.width = medidas.ancho
-    canvas.height = medidas.alto
-    ctx.setTransform(medidas.escala, 0, 0, medidas.escala, 0, 0)
-    ctx.lineWidth = 2
-    ctx.lineCap = 'round'
-    ctx.lineJoin = 'round'
-    ctx.strokeStyle = tintaInstitucional()
-    repintar()
-  }
-
-  const iniciar = () => {
-    ctx = canvasRef.value.getContext('2d')
-    ajustar()
-    const observador = new ResizeObserver(ajustar)
-    observador.observe(canvasRef.value)
-    return observador
-  }
-
-  const posicion = (e) => posicionEnLienzo(canvasRef.value.getBoundingClientRect(), e)
-
-  const empezar = (e) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return
-    canvasRef.value.setPointerCapture(e.pointerId)
-    trazoActual = [posicion(e)]
-    trazos.push(trazoActual)
-    vaciaRef.value = false
-    pintarTrazo(trazoActual)
-  }
-  const dibujar = (e) => {
-    if (!trazoActual) return
-    const anterior = trazoActual[trazoActual.length - 1]
-    const actual = posicion(e)
-    trazoActual.push(actual)
-    // El primer segmento reemplaza al punto inicial: se repinta el trazo entero
-    if (trazoActual.length === 2) {
-      repintar()
-    } else {
-      ctx.beginPath()
-      ctx.moveTo(anterior.x, anterior.y)
-      ctx.lineTo(actual.x, actual.y)
-      ctx.stroke()
-    }
-  }
-  const terminar = () => {
-    trazoActual = null
-  }
-  const limpiar = () => {
-    trazos = []
-    trazoActual = null
-    ctx.clearRect(0, 0, canvasRef.value.width, canvasRef.value.height)
-    vaciaRef.value = true
-  }
-
-  return { iniciar, empezar, dibujar, terminar, limpiar }
-}
-
-const lienzoCliente = crearLienzo(canvasCliente, firmaClienteVacia)
-const lienzoRecepcion = crearLienzo(canvasRecepcion, firmaRecepcionVacia)
+const lienzoCliente = crearLienzoFirma({
+  canvas: canvasCliente,
+  vacia: firmaClienteVacia,
+  tinta: tintaInstitucional,
+})
+const lienzoRecepcion = crearLienzoFirma({
+  canvas: canvasRecepcion,
+  vacia: firmaRecepcionVacia,
+  tinta: tintaInstitucional,
+})
 const startDrawingCliente = lienzoCliente.empezar
 const drawCliente = lienzoCliente.dibujar
 const stopDrawingCliente = lienzoCliente.terminar
@@ -1386,7 +1317,7 @@ const limpiarFirmaRecepcion = lienzoRecepcion.limpiar
 // Un solo punto de inicialización de los lienzos; los observadores se sueltan al salir
 let observadoresLienzo = []
 onMounted(() => {
-  observadoresLienzo = [lienzoCliente.iniciar(), lienzoRecepcion.iniciar()]
+  observadoresLienzo = [lienzoCliente.iniciar(), lienzoRecepcion.iniciar()].filter(Boolean)
 })
 onBeforeUnmount(() => {
   observadoresLienzo.forEach((o) => o.disconnect())

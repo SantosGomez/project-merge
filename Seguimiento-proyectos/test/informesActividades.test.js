@@ -396,6 +396,18 @@ describe('vista «Informes» de Mis actividades', () => {
     assert.doesNotMatch(plantilla, /tarifa|importe/i)
   })
 
+  it('la tabla de bloques explica el estado vacío y el resultado de la búsqueda', () => {
+    const fuente = leer('../src/components/InformesActividades.vue')
+    const inicio = fuente.indexOf('<q-table')
+    const apertura = fuente.slice(inicio, fuente.indexOf('>', inicio))
+    assert.match(apertura, /aria-label="Detalle de bloques de tiempo"/)
+    assert.match(apertura, /no-data-label="Todavía no hay bloques de tiempo en este periodo\."/)
+    assert.match(
+      apertura,
+      /no-results-label="Ningún bloque coincide con lo que buscas\. Prueba con otro filtro\."/,
+    )
+  })
+
   it('no usa colores sueltos: solo la paleta dg-*', () => {
     const estilos = leer('../src/components/InformesActividades.vue').split('<style')[1] ?? ''
     assert.doesNotMatch(estilos, /#[0-9a-fA-F]{3,8}\b/)

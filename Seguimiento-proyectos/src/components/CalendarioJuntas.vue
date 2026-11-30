@@ -42,7 +42,7 @@
             no-caps
             dense
             :ripple="false"
-            class="mes-compacto__dia boton-presionable"
+            class="mes-compacto__dia boton-presionable control-touch"
             :class="{
               'mes-compacto__dia--elegido': dia === fecha,
               'mes-compacto__dia--hoy': dia === hoy,
@@ -84,7 +84,7 @@
                   dense
                   align="left"
                   :ripple="false"
-                  class="vencimiento-etiqueta vencimiento-etiqueta--mes boton-presionable"
+                  class="vencimiento-etiqueta vencimiento-etiqueta--mes boton-presionable control-touch"
                   :class="`vencimiento-etiqueta--${claseDeVencimiento(elemento.vencimiento)}`"
                   :aria-label="nombreAccesibleDeVencimiento(elemento.vencimiento, rol)"
                   @click.stop="emit('abrir-vencimiento', elemento.vencimiento)"
@@ -124,7 +124,7 @@
                 dense
                 no-caps
                 color="primary"
-                class="calendario-juntas__mas boton-presionable"
+                class="calendario-juntas__mas boton-presionable control-touch"
                 :label="`+${resumen.ocultos} más`"
                 :aria-label="`Hay ${resumen.ocultos} más este día. Abre la vista Día de ese día.`"
                 @click.stop="verDia(scope.timestamp.date)"
@@ -181,7 +181,7 @@
               dense
               align="left"
               :ripple="false"
-              class="vencimiento-etiqueta boton-presionable"
+              class="vencimiento-etiqueta boton-presionable control-touch"
               :class="`vencimiento-etiqueta--${claseDeVencimiento(vencimiento)}`"
               :aria-label="nombreAccesibleDeVencimiento(vencimiento, rol)"
               @click.stop="emit('abrir-vencimiento', vencimiento)"
@@ -615,7 +615,7 @@ const alElegirHueco = ({ scope }) => {
 /* Solo con mouse: en táctil el hover se queda pegado después del toque. */
 @media (hover: hover) and (pointer: fine) {
   .calendario-juntas :deep(.q-calendar-day__day-interval) {
-    transition: background-color 120ms ease;
+    transition: background-color 120ms var(--dg-curva-salida);
   }
 
   .calendario-juntas :deep(.q-calendar-day__day-interval:hover) {

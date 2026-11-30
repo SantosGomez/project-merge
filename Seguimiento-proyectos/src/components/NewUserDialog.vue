@@ -82,7 +82,7 @@
               @update:model-value="alEditar('correo')"
             >
               <template #prepend>
-                <q-icon name="email" aria-hidden="true" />
+                <q-icon name="mail" aria-hidden="true" />
               </template>
               <q-tooltip>Correo con el que la persona iniciará sesión; no puede repetir uno existente.</q-tooltip>
             </q-input>
@@ -119,7 +119,7 @@
                   :icon="verPassword ? 'visibility_off' : 'visibility'"
                   :aria-label="verPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
                   :aria-pressed="verPassword ? 'true' : 'false'"
-                  class="control-touch"
+                  class="control-touch boton-presionable"
                   @click="verPassword = !verPassword"
                 >
                   <q-tooltip>{{ verPassword ? 'Ocultar contraseña' : 'Mostrar contraseña' }}</q-tooltip>
@@ -131,7 +131,7 @@
                   dense
                   icon="content_copy"
                   aria-label="Copiar contraseña"
-                  class="control-touch"
+                  class="control-touch boton-presionable"
                   @click="copiarPassword"
                 >
                   <q-tooltip>Copia la contraseña para compartirla.</q-tooltip>

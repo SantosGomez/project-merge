@@ -192,6 +192,7 @@
               popup-content-class="menu-seleccion-custom"
               transition-show="jump-down"
               transition-hide="jump-up"
+              :transition-duration="180"
               :placeholder="form.contadores.length === 0 ? 'Sin contadores por ahora' : ''"
               class="selector-moderno"
               aria-describedby="catalogo-cliente-contadores-ayuda"

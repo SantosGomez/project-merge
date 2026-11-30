@@ -10,6 +10,8 @@
     v-model:pagination="paginacion"
     :rows-per-page-options="[10, 25, 50, 0]"
     rows-per-page-label="Filas por página"
+    no-data-label="Todavía no hay auditorías en este filtro."
+    no-results-label="Ninguna auditoría coincide con lo que buscas. Prueba con otro filtro."
     :pagination-label="(inicio, fin, total) => `${inicio}–${fin} de ${total}`"
     @row-click="(_evento, fila) => emit('ver-detalle', fila.id)"
   >
@@ -162,7 +164,14 @@ const columnas = [
   { name: 'cliente', label: 'Cliente y expediente', field: 'cliente', align: 'left' },
   { name: 'tipo', label: 'Tipo', field: 'tipoAud', align: 'left' },
   { name: 'estado', label: 'Estado', field: 'estado', align: 'left' },
-  { name: 'fase', label: 'Fase', field: (fila) => fila.faseActual?.id ?? 1, align: 'left' },
+  {
+    name: 'fase',
+    label: 'Fase',
+    field: (fila) => fila.faseActual?.id ?? 1,
+    align: 'left',
+    classes: 'ocultar-bajo-lg',
+    headerClasses: 'ocultar-bajo-lg',
+  },
   { name: 'proximo', label: 'Próximo plazo', field: 'proximoVencimiento', align: 'left' },
   {
     name: 'contadores',
@@ -273,4 +282,10 @@ const etapaDeFase = (fase) => {
   white-space: nowrap;
 }
 
+/* En tablet la fase se consulta en «Ver ficha»; ocultarla evita que «Acciones» se salga. */
+@media (max-width: 1199.98px) {
+  .auditorias-tabla :deep(.ocultar-bajo-lg) {
+    display: none;
+  }
+}
 </style>

@@ -12,7 +12,14 @@
           </div>
         </div>
         <div class="col-12 col-sm-auto row q-gutter-sm">
-          <q-btn icon="refresh" flat color="primary" label="Actualizar" @click="actualizarTabla">
+          <q-btn
+            icon="refresh"
+            flat
+            color="primary"
+            label="Actualizar"
+            @click="actualizarTabla"
+            class="control-touch boton-presionable"
+          >
             <q-tooltip>Recargar la lista de documentos pendientes</q-tooltip>
           </q-btn>
           <q-btn
@@ -22,6 +29,7 @@
             :loading="generando"
             :disable="generando"
             @click="imprimirRelacion"
+            class="control-touch boton-presionable"
           >
             <q-tooltip>Imprimir la relación de documentos por entregar</q-tooltip>
           </q-btn>
@@ -359,6 +367,7 @@
                   color="primary"
                   :aria-label="`Formalizar entrega del documento ${props.row.folio}`"
                   @click="abrirDialogoEntrega(props.row)"
+                  class="control-touch boton-presionable"
                 >
                   <q-tooltip>Formalizar entrega y recepción con firmas</q-tooltip>
                 </q-btn>
@@ -370,6 +379,7 @@
                   color="grey-8"
                   :aria-label="`Ver detalle del documento ${props.row.folio}`"
                   @click="verDetalle(props.row)"
+                  class="control-touch boton-presionable"
                 >
                   <q-tooltip>Ver detalle del documento</q-tooltip>
                 </q-btn>
@@ -381,8 +391,13 @@
       <!-- Diálogo de Firma de Entrega al Contador -->
       <q-dialog
         v-model="mostrarDialogoEntrega"
-        persistent
+        :persistent="guardando || hayDatosSinGuardar"
+        transition-show="dialogo-entra"
+        transition-hide="dialogo-sale"
+        :transition-duration="220"
         aria-label="Entrega y recepción contable"
+        @show="iniciarLienzos"
+        @shake="pedirDescartar"
       >
         <q-card class="dialogo-entrega">
           <q-card-section class="row items-center bg-primary text-white rounded-borders">
@@ -401,6 +416,7 @@
               dense
               aria-label="Cerrar la entrega sin guardar"
               @click="cerrarDialogoEntrega"
+              class="control-touch boton-presionable"
             >
               <q-tooltip>Cerrar sin guardar</q-tooltip>
             </q-btn>
@@ -427,6 +443,7 @@
             </div>
             <q-select
               v-else
+              ref="selectContador"
               v-model="contadorEntrega"
               :options="catalogoContadores"
               emit-value
@@ -443,7 +460,9 @@
               class="selector-moderno"
               :disable="guardando"
               :loading="cargandoCatalogo"
-              :rules="[(val) => !!val || 'Seleccione el contador que recibe']"
+              :error="!!erroresCampo.contadorEntrega"
+              :error-message="erroresCampo.contadorEntrega"
+              @update:model-value="erroresCampo.contadorEntrega = null"
             >
               <template #prepend>
                 <q-icon name="person_pin" color="primary" aria-hidden="true" />
@@ -489,27 +508,36 @@
                 <q-card
                   flat
                   bordered
-                  :class="[
-                    'q-pa-sm panel-firma',
-                    { 'borde-error': submittedEntrega && firmaRecepcionistaVacia },
-                  ]"
+                  :class="['q-pa-sm panel-firma', { 'borde-error': !!erroresCampo.recepcionista }]"
                 >
                   <div class="text-caption text-weight-bold text-grey-8 q-mb-xs">
                     Firma de Recepción DCA (Entrega) *
                   </div>
                   <canvas
                     ref="canvasRecepcionista"
+                    tabindex="0"
+                    aria-label="Firma de Recepción DCA (Entrega)"
+                    :aria-invalid="!!erroresCampo.recepcionista"
+                    :aria-errormessage="
+                      erroresCampo.recepcionista ? 'error-firma-recepcion' : undefined
+                    "
                     class="bg-white rounded-borders style-signature-canvas"
-                    @mousedown="startDrawingRecepcionista"
-                    @mousemove="drawRecepcionista"
-                    @mouseup="stopDrawingRecepcionista"
-                    @mouseleave="stopDrawingRecepcionista"
-                    @touchstart.prevent="startDrawingRecepcionista"
-                    @touchmove.prevent="drawRecepcionista"
-                    @touchend.prevent="stopDrawingRecepcionista"
+                    @pointerdown="empezarRecepcionista"
+                    @pointermove="dibujarRecepcionista"
+                    @pointerup="terminarRecepcionista"
+                    @pointercancel="terminarRecepcionista"
                   ></canvas>
                   <div class="text-caption text-grey-8 text-center q-mt-xs">
-                    <q-icon name="gesture" aria-hidden="true" /> Dibuje la firma con el dedo o ratón
+                    <q-icon name="gesture" aria-hidden="true" />
+                    Dibuja la firma con el dedo o el ratón
+                  </div>
+                  <div
+                    v-if="erroresCampo.recepcionista"
+                    id="error-firma-recepcion"
+                    class="text-caption text-negative text-center"
+                    role="alert"
+                  >
+                    {{ erroresCampo.recepcionista }}
                   </div>
                 </q-card>
               </div>
@@ -518,28 +546,34 @@
                 <q-card
                   flat
                   bordered
-                  :class="[
-                    'q-pa-sm panel-firma',
-                    { 'borde-error': submittedEntrega && firmaContadorVacia },
-                  ]"
+                  :class="['q-pa-sm panel-firma', { 'borde-error': !!erroresCampo.contador }]"
                 >
                   <div class="text-caption text-weight-bold text-grey-8 q-mb-xs">
                     Firma del Contador (Recibido) *
                   </div>
                   <canvas
                     ref="canvasContador"
+                    tabindex="0"
+                    aria-label="Firma del Contador (Recibido)"
+                    :aria-invalid="!!erroresCampo.contador"
+                    :aria-errormessage="erroresCampo.contador ? 'error-firma-contador' : undefined"
                     class="bg-white rounded-borders style-signature-canvas"
-                    @mousedown="startDrawingContador"
-                    @mousemove="drawContador"
-                    @mouseup="stopDrawingContador"
-                    @mouseleave="stopDrawingContador"
-                    @touchstart.prevent="startDrawingContador"
-                    @touchmove.prevent="drawContador"
-                    @touchend.prevent="stopDrawingContador"
+                    @pointerdown="empezarContador"
+                    @pointermove="dibujarContador"
+                    @pointerup="terminarContador"
+                    @pointercancel="terminarContador"
                   ></canvas>
                   <div class="text-caption text-grey-8 text-center q-mt-xs">
-                    <q-icon name="how_to_reg" aria-hidden="true" /> Confirme la recepción del
+                    <q-icon name="how_to_reg" aria-hidden="true" /> Confirma la recepción del
                     documento
+                  </div>
+                  <div
+                    v-if="erroresCampo.contador"
+                    id="error-firma-contador"
+                    class="text-caption text-negative text-center"
+                    role="alert"
+                  >
+                    {{ erroresCampo.contador }}
                   </div>
                 </q-card>
               </div>
@@ -559,12 +593,19 @@
           </q-card-section>
 
           <q-card-actions align="right" class="q-pr-md q-pb-md q-gutter-sm">
-            <q-btn label="Cancelar" color="grey-8" flat @click="cerrarDialogoEntrega" />
+            <q-btn
+              label="Cancelar"
+              color="grey-8"
+              flat
+              @click="cerrarDialogoEntrega"
+              class="control-touch boton-presionable"
+            />
             <q-btn
               label="Confirmar Entrega y Generar Constancia"
               color="primary"
               icon-right="task_alt"
               @click="confirmarEntrega"
+              class="control-touch boton-presionable"
             >
               <q-tooltip>Registrar ambas firmas y pasar el documento a En Proceso</q-tooltip>
             </q-btn>
@@ -573,31 +614,51 @@
       </q-dialog>
 
       <!-- Confirmación al descartar firmas ya capturadas -->
-      <q-dialog v-model="mostrarConfirmacionCierre" aria-label="Confirmar cierre sin guardar">
+      <q-dialog
+        v-model="mostrarConfirmacionCierre"
+        transition-show="dialogo-entra"
+        transition-hide="dialogo-sale"
+        :transition-duration="220"
+        aria-label="Confirmar cierre sin guardar"
+      >
         <q-card class="dialogo-confirmacion">
           <q-card-section class="row items-center q-pb-none">
             <q-avatar icon="warning" color="warning" text-color="primary" class="q-mr-md" />
             <div>
               <div class="text-subtitle1 text-weight-bold text-grey-8">¿Cerrar sin guardar?</div>
               <div class="text-caption text-grey-8">
-                Las firmas capturadas se descartarán y el documento seguirá pendiente de entrega.
+                Las firmas y observaciones capturadas se descartarán; el documento seguirá pendiente
+                de entrega.
               </div>
             </div>
           </q-card-section>
           <q-card-actions align="right" class="q-gutter-sm q-pa-md">
-            <q-btn flat label="Seguir firmando" color="grey-8" v-close-popup />
+            <q-btn
+              flat
+              label="Seguir firmando"
+              color="grey-8"
+              v-close-popup
+              class="control-touch boton-presionable"
+            />
             <q-btn
               label="Descartar firmas"
               color="negative"
               unelevated
               @click="confirmarDescarte"
+              class="control-touch boton-presionable"
             />
           </q-card-actions>
         </q-card>
       </q-dialog>
 
       <!-- Diálogo de Detalle del Documento -->
-      <q-dialog v-model="mostrarDetalle" aria-label="Detalle del documento">
+      <q-dialog
+        v-model="mostrarDetalle"
+        transition-show="dialogo-entra"
+        transition-hide="dialogo-sale"
+        :transition-duration="220"
+        aria-label="Detalle del documento"
+      >
         <q-card class="dialogo-detalle q-pa-sm">
           <q-card-section class="row items-center cabecera-detalle rounded-borders">
             <q-icon
@@ -616,6 +677,7 @@
               dense
               aria-label="Cerrar detalle del documento"
               v-close-popup
+              class="control-touch boton-presionable"
             >
               <q-tooltip>Cerrar detalle del documento</q-tooltip>
             </q-btn>
@@ -709,7 +771,13 @@
             </q-list>
           </q-card-section>
           <q-card-actions align="right" class="q-pr-md q-pb-md">
-            <q-btn flat label="Cerrar" color="grey-8" v-close-popup />
+            <q-btn
+              flat
+              label="Cerrar"
+              color="grey-8"
+              v-close-popup
+              class="control-touch boton-presionable"
+            />
           </q-card-actions>
         </q-card>
       </q-dialog>
@@ -757,7 +825,7 @@
 
 <script setup>
 import SeccionAnimada from '@/modulos/documentos/components/SeccionAnimada.vue'
-import { ref, computed, nextTick, watch, onMounted } from 'vue'
+import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount, reactive } from 'vue'
 import { useQuasar } from 'quasar'
 import {
   formatearFecha,
@@ -778,6 +846,7 @@ import { textoRfc } from '@/modulos/documentos/composables/clientesVista.js'
 import { estiloDeEstadoDocumento } from '@/modulos/documentos/composables/estadoDocumentoVista.js'
 import { estiloDePrioridadDocumento } from '@/modulos/documentos/composables/prioridadVista.js'
 import { combinarFilas, filtrarFilas } from '@/modulos/documentos/composables/entregadosVista.js'
+import { crearLienzoFirma, tintaDePaleta } from '@/modulos/documentos/composables/lienzoFirma.js'
 
 const $q = useQuasar()
 
@@ -1008,120 +1077,134 @@ const documentoSeleccionado = ref({})
 // Si el documento ya trae contador (el de la recepción o, en los anteriores, el
 // habitual del cliente), recibe ese y no se elige otro.
 const contadorFijo = computed(() => !!documentoSeleccionado.value?.contadorId)
-const submittedEntrega = ref(false)
 const contadorEntrega = ref(null)
+const contadorInicial = ref(null)
 const observacionesEntrega = ref('')
 const guardando = ref(false)
 
 const canvasRecepcionista = ref(null)
 const canvasContador = ref(null)
+const selectContador = ref(null)
 const firmaRecepcionistaVacia = ref(true)
 const firmaContadorVacia = ref(true)
-let ctxRecepcionista = null
-let ctxContador = null
-let isDrawingRecep = false
-let isDrawingCont = false
+const erroresCampo = reactive({
+  contadorEntrega: null,
+  recepcionista: null,
+  contador: null,
+})
 
-const getPos = (canvas, e) => {
-  const rect = canvas.getBoundingClientRect()
-  const clientX = e.touches ? e.touches[0].clientX : e.clientX
-  const clientY = e.touches ? e.touches[0].clientY : e.clientY
-  return { x: clientX - rect.left, y: clientY - rect.top }
+// Guarda de cambios: firmas dibujadas, observaciones escritas o contador cambiado.
+const hayDatosSinGuardar = computed(
+  () =>
+    !firmaRecepcionistaVacia.value ||
+    !firmaContadorVacia.value ||
+    observacionesEntrega.value.trim() !== '' ||
+    (!contadorFijo.value && contadorEntrega.value !== contadorInicial.value),
+)
+
+const limpiarErrores = () => {
+  erroresCampo.contadorEntrega = null
+  erroresCampo.recepcionista = null
+  erroresCampo.contador = null
 }
 
-const prepararCanvas = (canvas) => {
-  canvas.width = canvas.offsetWidth
-  canvas.height = canvas.offsetHeight
-  const ctx = canvas.getContext('2d')
-  ctx.lineWidth = 2
-  ctx.lineCap = 'round'
-  return ctx
+const validarEntrega = () => {
+  erroresCampo.contadorEntrega = contadorEntrega.value
+    ? null
+    : 'Elige el contador que recibe la documentación.'
+  erroresCampo.recepcionista = firmaRecepcionistaVacia.value
+    ? 'Falta la firma de Recepción DCA (Entrega).'
+    : null
+  erroresCampo.contador = firmaContadorVacia.value ? 'Falta la firma del contador.' : null
+  return !erroresCampo.contadorEntrega && !erroresCampo.recepcionista && !erroresCampo.contador
 }
 
-const tintaInstitucional = () =>
-  getComputedStyle(document.documentElement).getPropertyValue('--q-primary').trim() || '#111e30'
+const enfocarPrimerError = () => {
+  if (erroresCampo.contadorEntrega) {
+    selectContador.value?.focus()
+    return
+  }
+  if (erroresCampo.recepcionista) {
+    canvasRecepcionista.value?.focus()
+    return
+  }
+  if (erroresCampo.contador) canvasContador.value?.focus()
+}
+
+// La tinta de las firmas sigue a la paleta (`--q-primary`); si faltara, usa el
+// color de texto de `$dg-colores` en vez de un hexadecimal fijo.
+const tintaInstitucional = () => tintaDePaleta(getComputedStyle(document.documentElement))
+
+// Lienzo compartido con Recepción; `alDibujar` quita el error de campo en cuanto se empieza a firmar.
+const lienzoRecepcionista = crearLienzoFirma({
+  canvas: canvasRecepcionista,
+  vacia: firmaRecepcionistaVacia,
+  tinta: tintaInstitucional,
+  alDibujar: () => {
+    erroresCampo.recepcionista = null
+  },
+})
+const lienzoContador = crearLienzoFirma({
+  canvas: canvasContador,
+  vacia: firmaContadorVacia,
+  tinta: tintaInstitucional,
+  alDibujar: () => {
+    erroresCampo.contador = null
+  },
+})
+const empezarRecepcionista = lienzoRecepcionista.empezar
+const dibujarRecepcionista = lienzoRecepcionista.dibujar
+const terminarRecepcionista = lienzoRecepcionista.terminar
+const empezarContador = lienzoContador.empezar
+const dibujarContador = lienzoContador.dibujar
+const terminarContador = lienzoContador.terminar
+
+let observadoresLienzo = []
+const iniciarLienzos = async () => {
+  observadoresLienzo.forEach((o) => o?.disconnect())
+  await nextTick()
+  observadoresLienzo = [lienzoRecepcionista.iniciar(), lienzoContador.iniciar()].filter(Boolean)
+}
+onBeforeUnmount(() => observadoresLienzo.forEach((o) => o?.disconnect()))
 
 const abrirDialogoEntrega = async (row) => {
   documentoSeleccionado.value = row
   contadorEntrega.value = row.contadorId ?? null
+  contadorInicial.value = row.contadorId ?? null
   observacionesEntrega.value = ''
-  submittedEntrega.value = false
+  limpiarErrores()
   guardando.value = false
   mostrarDialogoEntrega.value = true
-
-  await nextTick()
-  ctxRecepcionista = prepararCanvas(canvasRecepcionista.value)
-  ctxContador = prepararCanvas(canvasContador.value)
-  const tinta = tintaInstitucional()
-  ctxRecepcionista.strokeStyle = tinta
-  ctxContador.strokeStyle = tinta
+  await iniciarLienzos()
 }
 
 const cerrarDialogoEntrega = () => {
-  if (!firmaRecepcionistaVacia.value || !firmaContadorVacia.value) {
+  if (hayDatosSinGuardar.value) {
     mostrarConfirmacionCierre.value = true
     return
   }
   mostrarDialogoEntrega.value = false
   limpiarFirmas()
+  observacionesEntrega.value = ''
+  limpiarErrores()
+}
+
+// El clic fuera o Escape con datos lanza `shake`: se pregunta antes de descartar.
+const pedirDescartar = () => {
+  if (!guardando.value) cerrarDialogoEntrega()
 }
 
 const confirmarDescarte = () => {
   mostrarConfirmacionCierre.value = false
   mostrarDialogoEntrega.value = false
   limpiarFirmas()
+  observacionesEntrega.value = ''
+  limpiarErrores()
 }
 
 const limpiarFirmas = () => {
-  if (ctxRecepcionista && canvasRecepcionista.value) {
-    ctxRecepcionista.clearRect(
-      0,
-      0,
-      canvasRecepcionista.value.width,
-      canvasRecepcionista.value.height,
-    )
-  }
-  if (ctxContador && canvasContador.value) {
-    ctxContador.clearRect(0, 0, canvasContador.value.width, canvasContador.value.height)
-  }
-  firmaRecepcionistaVacia.value = true
-  firmaContadorVacia.value = true
-}
-
-// Canvas Recepcionista
-const startDrawingRecepcionista = (e) => {
-  isDrawingRecep = true
-  firmaRecepcionistaVacia.value = false
-  const pos = getPos(canvasRecepcionista.value, e)
-  ctxRecepcionista.beginPath()
-  ctxRecepcionista.moveTo(pos.x, pos.y)
-}
-const drawRecepcionista = (e) => {
-  if (!isDrawingRecep) return
-  const pos = getPos(canvasRecepcionista.value, e)
-  ctxRecepcionista.lineTo(pos.x, pos.y)
-  ctxRecepcionista.stroke()
-}
-const stopDrawingRecepcionista = () => {
-  isDrawingRecep = false
-}
-
-// Canvas Contador
-const startDrawingContador = (e) => {
-  isDrawingCont = true
-  firmaContadorVacia.value = false
-  const pos = getPos(canvasContador.value, e)
-  ctxContador.beginPath()
-  ctxContador.moveTo(pos.x, pos.y)
-}
-const drawContador = (e) => {
-  if (!isDrawingCont) return
-  const pos = getPos(canvasContador.value, e)
-  ctxContador.lineTo(pos.x, pos.y)
-  ctxContador.stroke()
-}
-const stopDrawingContador = () => {
-  isDrawingCont = false
+  lienzoRecepcionista.limpiar()
+  lienzoContador.limpiar()
 }
 
 const imprimirRelacion = async () => {
@@ -1158,24 +1241,11 @@ const imprimirRelacion = async () => {
 }
 
 const confirmarEntrega = async () => {
-  submittedEntrega.value = true
-  if (firmaRecepcionistaVacia.value || firmaContadorVacia.value) {
-    $q.notify({
-      type: 'warning',
-      message: 'Ambas firmas son obligatorias para confirmar la entrega.',
-      position: 'top-right',
-    })
-    return
-  }
-  if (!contadorEntrega.value) {
-    $q.notify({
-      type: 'warning',
-      message: 'Seleccione el contador que recibe la documentación.',
-      position: 'top-right',
-    })
-    return
-  }
   if (guardando.value) return
+  if (!validarEntrega()) {
+    enfocarPrimerError()
+    return
+  }
 
   guardando.value = true
   try {
@@ -1196,6 +1266,8 @@ const confirmarEntrega = async () => {
 
     mostrarDialogoEntrega.value = false
     limpiarFirmas()
+    observacionesEntrega.value = ''
+    limpiarErrores()
     $q.notify({
       type: 'positive',
       message: `Documento ${documentoSeleccionado.value.folio} entregado a ${nombreContador}. Estado: En Proceso.`,
@@ -1263,7 +1335,7 @@ onMounted(() => {
 /* Banda de contexto del cliente y tipo de documento. Antes `bg-blue-1` (#e3f2fd),
    un azul de Material que no pertenece a la paleta institucional. */
 .banda-info {
-  background-color: rgba($info, 0.12);
+  background-color: var(--dg-info-fondo);
 }
 
 /* Panel donde se dibuja la firma (antes `bg-grey-1`, #fafafa, de Material).

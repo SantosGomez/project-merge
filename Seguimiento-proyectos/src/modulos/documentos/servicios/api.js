@@ -127,6 +127,17 @@ export async function obtenerSeguimiento(q = '') {
 }
 
 /**
+ * Dirección de descarga de un adjunto (GET /doc/documentos/:id/archivos/:archivoId).
+ * Se usa como `href`: la petición va con la cookie de sesión, sin cuerpo ni filtros.
+ * @param {number} documentoId - ID del documento
+ * @param {number} archivoId - ID del archivo
+ * @returns {string} URL absoluta del backend
+ */
+export function urlDescargaArchivo(documentoId, archivoId) {
+  return `${BASE_DOC}/documentos/${documentoId}/archivos/${archivoId}`
+}
+
+/**
  * Sube un archivo adjunto en crudo a un documento ya registrado.
  * @param {number} documentoId - ID del documento
  * @param {File} file - Archivo a subir

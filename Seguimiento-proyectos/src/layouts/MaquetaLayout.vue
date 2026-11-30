@@ -58,7 +58,7 @@
       :iniciales="iniciales"
       :nombre-usuario="session.nombreVisible"
       :rol="rolLegible"
-      :perfil-to="session.tienePerfil ? { name: 'mi-perfil' } : null"
+      :perfil-to="session.tienePerfil ? rutaPerfil : null"
       :logo-to="{ name: 'modulos' }"
       :perfil-activo="route.name === 'mi-perfil'"
       :cerrando-sesion="cerrandoSesion"
@@ -339,7 +339,7 @@
         <!-- Todos los roles entran a «Mi perfil» desde su nombre. -->
         <router-link
           v-if="session.nombreVisible && session.tienePerfil"
-          :to="{ name: 'mi-perfil' }"
+          :to="rutaPerfil"
           :aria-current="paginaActual('mi-perfil')"
           aria-label="Ir a mi perfil"
           class="drawer-usuario__fila drawer-usuario__fila--enlace"
@@ -671,8 +671,18 @@ const usarDock = computed(
 
 /*
  * Unión con documentos: módulo en el que está la pantalla y opciones de su menú.
+ * «Mi perfil» es compartido: al abrirse desde documentos conserva su menú y su rol.
  */
-const enDocumentos = computed(() => route.meta?.modulo === MODULOS.documentos)
+const desdeDocumentos = computed(
+  () => route.name === 'mi-perfil' && route.query.desde === 'documentos',
+)
+const enDocumentos = computed(
+  () => route.meta?.modulo === MODULOS.documentos || desdeDocumentos.value,
+)
+const rutaPerfil = computed(() => ({
+  name: 'mi-perfil',
+  query: enDocumentos.value ? { desde: 'documentos' } : undefined,
+}))
 const opcionesDocumentos = computed(() => {
   const rol = session.rolDocumentos
   const opcion = (clave, nombre, descripcion, icono, accion) => ({

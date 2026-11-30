@@ -1,6 +1,13 @@
 <template>
   <div class="modulos-fondo" aria-hidden="true"></div>
-  <main class="modulos-page">
+  <!--
+    Sesión cerrada por inactividad, vencimiento o un 401: se muestra la misma pantalla que en el
+    resto de la app. Sin ella, las tarjetas quedarían apagadas y el saludo sin nombre.
+  -->
+  <div v-if="session.sesionCaducada" class="modulos-page">
+    <AvisoSesionCaducada />
+  </div>
+  <main v-else class="modulos-page">
     <div class="modulos-page__encabezado">
       <div class="modulos-page__intro">
         <q-img
@@ -133,6 +140,7 @@
 import { computed, ref } from 'vue'
 import { useQuasar } from 'quasar'
 import { RouterLink, useRouter } from 'vue-router'
+import AvisoSesionCaducada from '../components/AvisoSesionCaducada.vue'
 import { useSessionStore } from '../stores/session.js'
 import {
   DATOS_MODULO,
@@ -276,12 +284,20 @@ const cerrarSesion = async () => {
   text-align: left;
   text-decoration: none;
   transition:
-    border-color 160ms var(--dg-curva-salida),
-    transform 120ms var(--dg-curva-salida);
+    transform 0.25s var(--dg-curva-salida),
+    border-color 0.25s var(--dg-curva-salida),
+    background-color 0.25s var(--dg-curva-salida),
+    box-shadow 0.25s var(--dg-curva-salida);
 }
 
 .tarjeta-perfil:hover {
+  transform: translateY(-4px) scale(1.015);
   border-color: var(--dg-acento);
+  background: var(--dg-superficie);
+  box-shadow:
+    inset 4px 4px 10px color-mix(in srgb, var(--dg-borde-fuerte) 50%, transparent),
+    inset -4px -4px 10px var(--dg-superficie),
+    0 18px 36px color-mix(in srgb, var(--q-primary) 16%, transparent);
 }
 
 .tarjeta-perfil__avatar {
@@ -297,6 +313,11 @@ const cerrarSesion = async () => {
   box-shadow:
     -5px -5px 8px var(--dg-superficie),
     5px 5px 8px color-mix(in srgb, var(--dg-borde-fuerte) 70%, transparent);
+  transition: transform 0.35s var(--dg-curva-salida);
+}
+
+.tarjeta-perfil:hover .tarjeta-perfil__avatar {
+  transform: scale(1.04);
 }
 
 .tarjeta-perfil__info {
@@ -788,11 +809,17 @@ const cerrarSesion = async () => {
     transition: none;
   }
 
+  .tarjeta-perfil__avatar {
+    transition: none;
+  }
+
   .modulo-tarjeta:hover,
   .modulo-tarjeta:hover .modulo-tarjeta__imagen,
   .modulo-tarjeta:hover .modulo-tarjeta__flecha,
   .boton-cerrar-sesion:active,
-  .boton-ajustes:active {
+  .boton-ajustes:active,
+  .tarjeta-perfil:hover,
+  .tarjeta-perfil:hover .tarjeta-perfil__avatar {
     transform: none;
   }
 }

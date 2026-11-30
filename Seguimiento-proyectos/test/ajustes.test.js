@@ -240,6 +240,22 @@ describe('Ajustes: pestaña «Acceso a módulos» (criterio 13)', () => {
     assert.match(accesos, /no-results-label="[^"]+"/)
   })
 
+  it('a una fila que entra por rol no se le ofrece «Sin acceso», pero el aviso sigue de red de seguridad', () => {
+    const accesos = leer('../src/modulos/documentos/pages/AccesoDocumentosPage.vue')
+    assert.match(accesos, /:options="opcionesRolDe\(props\.row\)"/)
+    assert.match(
+      accesos,
+      /fila\.porRol \? opcionesRol\.value\.filter\(\(op\) => op\.value !== null\) : opcionesRol\.value/,
+    )
+    assert.match(
+      accesos,
+      /\{ label: 'Sin acceso', value: null \}/,
+      'las demás filas sí pueden quitarlo',
+    )
+    assert.match(accesos, /if \(fila\.porRol && rol === null\)/)
+    assert.match(accesos, /El administrador entra por su rol/)
+  })
+
   it('la tabla no desborda en móvil: columnas secundarias ocultas y textos recortados con tooltip', () => {
     const accesos = leer('../src/modulos/documentos/pages/AccesoDocumentosPage.vue')
     assert.match(accesos, /name: 'correo'[^}]*classes: 'gt-sm'[^}]*headerClasses: 'gt-sm'/)

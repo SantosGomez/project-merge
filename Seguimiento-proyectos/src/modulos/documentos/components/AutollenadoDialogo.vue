@@ -6,6 +6,9 @@
   -->
   <q-dialog
     :model-value="modelValue"
+    transition-show="dialogo-entra"
+    transition-hide="dialogo-sale"
+    :transition-duration="220"
     aria-label="Autollenar la recepción con un cliente frecuente"
     @update:model-value="(abierto) => emit('update:modelValue', abierto)"
   >
@@ -18,7 +21,15 @@
             de clasificación; el periodo, los archivos y las firmas los pones tú.
           </div>
         </div>
-        <q-btn icon="close" flat round dense aria-label="Cerrar sin autollenar" v-close-popup>
+        <q-btn
+          icon="close"
+          flat
+          round
+          dense
+          aria-label="Cerrar sin autollenar"
+          v-close-popup
+          class="control-touch boton-presionable"
+        >
           <q-tooltip>Cerrar sin autollenar</q-tooltip>
         </q-btn>
       </q-card-section>
@@ -120,13 +131,20 @@
       </q-card-section>
 
       <q-card-actions align="right" class="q-px-md q-pb-md q-pt-none">
-        <q-btn flat label="Cancelar" color="grey-8" v-close-popup />
+        <q-btn
+          flat
+          label="Cancelar"
+          color="grey-8"
+          v-close-popup
+          class="control-touch boton-presionable"
+        />
         <q-btn
           label="Aplicar"
           color="primary"
           icon-right="auto_awesome"
           :disable="!puedeAplicar"
           @click="confirmar"
+          class="control-touch boton-presionable"
         >
           <q-tooltip>Volcar la plantilla en el formulario</q-tooltip>
         </q-btn>

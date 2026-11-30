@@ -129,9 +129,14 @@ async function importarUsuarios(q, usuarios) {
 async function importarClientes(q, clientes) {
   const resumen = { ligados: 0, insertados: 0, omitidosDePrueba: 0, yaImportados: 0 };
   const destino = await q('SELECT id, clave, nombre, usuario_id FROM clientes ORDER BY id');
-  const ligadosAhora = new Set(
-    (await q("SELECT id_destino FROM unificacion_mapa WHERE tabla = 'clientes'")).map((f) => f.id_destino)
-  );
+  // Rebanada 56e, opción B: el nombre normalizado manda. Si dos filas de origen traen la misma razón
+  // social, las dos se ligan al mismo id destino en vez de insertar un segundo cliente (que chocaría
+  // con uq_clientes_nombre o dejaría un duplicado si el índice aún no existe).
+  const porNombre = new Map();
+  for (const cliente of destino) {
+    const normalizado = normalizarRazonSocial(cliente.nombre);
+    if (normalizado && !porNombre.has(normalizado)) porNombre.set(normalizado, cliente);
+  }
 
   for (const c of clientes) {
     if (esClienteDePrueba(c)) {
@@ -143,9 +148,7 @@ async function importarClientes(q, clientes) {
       continue;
     }
     const nombre = normalizarRazonSocial(c.razon_social);
-    const pareja =
-      (c.clave && destino.find((d) => d.clave === c.clave)) ||
-      destino.find((d) => !ligadosAhora.has(d.id) && normalizarRazonSocial(d.nombre) === nombre);
+    const pareja = porNombre.get(nombre) || (c.clave && destino.find((d) => d.clave === c.clave));
 
     if (pareja) {
       await q(
@@ -154,7 +157,6 @@ async function importarClientes(q, clientes) {
       );
       // Si el cliente ya tenía contador, su fila en cliente_contador debe existir (no se quita al deshacer).
       if (pareja.usuario_id) await agregarContador(pareja.id, pareja.usuario_id, q);
-      ligadosAhora.add(pareja.id);
       await registrarEnMapa(q, 'clientes', c.id, pareja.id, 'ligado');
       resumen.ligados += 1;
     } else {
@@ -171,7 +173,7 @@ async function importarClientes(q, clientes) {
           c.created_at || new Date(),
         ]
       );
-      ligadosAhora.add(resultado.insertId);
+      porNombre.set(nombre, { id: resultado.insertId, usuario_id: null });
       await registrarEnMapa(q, 'clientes', c.id, resultado.insertId, 'insertado');
       resumen.insertados += 1;
     }

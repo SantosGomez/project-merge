@@ -8,7 +8,13 @@
     <q-banner v-if="error" class="acceso-page__aviso" role="alert">
       {{ error }}
       <template #action>
-        <q-btn flat no-caps label="Reintentar" @click="cargar" />
+        <q-btn
+          flat
+          no-caps
+          label="Reintentar"
+          @click="cargar"
+          class="control-touch boton-presionable"
+        />
       </template>
     </q-banner>
 
@@ -64,7 +70,7 @@
         <q-td :props="props">
           <q-select
             :model-value="props.row.rolDocumentos"
-            :options="opcionesRol"
+            :options="opcionesRolDe(props.row)"
             emit-value
             map-options
             dense
@@ -139,6 +145,10 @@ const opcionesRol = computed(() => [
   { label: 'Sin acceso', value: null },
   ...roles.value.map((rol) => ({ label: NOMBRES_ROL[rol] ?? rol, value: rol })),
 ])
+
+/** Quien entra por su rol no puede elegir «Sin acceso»: el backend tampoco se lo permitiría. */
+const opcionesRolDe = (fila) =>
+  fila.porRol ? opcionesRol.value.filter((op) => op.value !== null) : opcionesRol.value
 
 const filtradas = computed(() => {
   const termino = (busqueda.value ?? '').trim().toLowerCase()
@@ -247,7 +257,8 @@ onMounted(cargar)
   }
 
   .acceso-page__rol {
-    min-width: 110px;
+    min-width: 0;
+    width: 100px;
   }
 }
 

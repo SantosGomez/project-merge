@@ -164,3 +164,14 @@ describe('D: movimiento', () => {
     assert.match(scriptDe(bitacora), /transitionShow: 'dialogo-entra'/)
   })
 })
+
+describe('Rebanada 58: icono canónico de borrar en la bitácora', () => {
+  it('«Borrar evento» usa «delete_outline» y no el icono antiguo «delete»', () => {
+    const borrar = plantillaDe(bitacora).slice(
+      plantillaDe(bitacora).indexOf('label="Borrar"') - 200,
+      plantillaDe(bitacora).indexOf('label="Borrar"') + 120,
+    )
+    assert.match(borrar, /icon="delete_outline"/)
+    assert.doesNotMatch(plantillaDe(bitacora), /icon="delete"/)
+  })
+})

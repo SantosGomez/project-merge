@@ -135,3 +135,11 @@ describe('D: movimiento', () => {
     assert.match(plantillaDe(pagina), /label="Nuevo usuario"[\s\S]*?class="control-touch boton-presionable"/)
   })
 })
+
+describe('Rebanada 58: icono canónico de correo', () => {
+  it('el campo de correo usa «mail» y no el icono antiguo «email»', () => {
+    const plantilla = plantillaDe(alta)
+    assert.match(plantilla, /<q-icon name="mail" aria-hidden="true" \/>/)
+    assert.doesNotMatch(plantilla, /name="email"/)
+  })
+})

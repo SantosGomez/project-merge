@@ -9,6 +9,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import { urlDescargaArchivo } from '../servicios/api.js'
+import { URL_BASE_API } from '../../../services/api.js'
+
 const leer = (ruta) => readFileSync(fileURLToPath(new URL(ruta, import.meta.url)), 'utf8')
 
 /** Quita comentarios para que las frases que documentan un defecto no cuenten como código. */
@@ -51,6 +54,24 @@ describe('SeguimientoPage: portal de seguimiento', () => {
   test('el encabezado resume por estado y lo que necesita al cliente va primero', () => {
     assert.ok(CODIGO.includes('resumirSeguimiento('), 'no hay resumen por estado')
     assert.ok(CODIGO.includes('ordenarPorAtencion('), 'la lista no prioriza lo pendiente')
+  })
+})
+
+describe('Descarga de adjuntos del portal', () => {
+  test('la URL apunta a la ruta real de documentos, no al prefijo viejo', () => {
+    const url = urlDescargaArchivo(17, 42)
+    assert.equal(url, `${URL_BASE_API}/doc/documentos/17/archivos/42`)
+    assert.doesNotMatch(url, /\/api\/documentos\//)
+  })
+
+  test('la vista usa esa función y conserva el destino, el aria-label y el tooltip', () => {
+    assert.match(CODIGO, /:href="urlDescargaArchivo\(exp\.id, archivo\.id\)"/)
+    assert.doesNotMatch(CODIGO, /\/api\/documentos\//, 'sigue apuntando a una ruta inexistente')
+    const inicio = CODIGO.indexOf('icon="download"')
+    const boton = CODIGO.slice(inicio, CODIGO.indexOf('</q-btn>', inicio))
+    assert.match(boton, /target="_blank"/)
+    assert.match(boton, /aria-label="Descargar archivo"/)
+    assert.match(boton, /<q-tooltip>Descargar archivo<\/q-tooltip>/)
   })
 })
 

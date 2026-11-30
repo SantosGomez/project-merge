@@ -46,6 +46,26 @@ describe('DireccionamientoPage ya no es maqueta', () => {
   })
 })
 
+describe('Direccionamiento: textos en tú', () => {
+  test('el selector, las firmas y el aviso usan tú con mayúscula inicial', () => {
+    for (const texto of [
+      'Elige el contador que recibe',
+      'Dibuja la firma con el dedo o el ratón',
+      'Confirma la recepción del',
+      'Elige el contador que recibe la documentación.',
+    ]) {
+      assert.ok(CODIGO.includes(texto), `falta el texto «${texto}»`)
+    }
+    for (const viejo of [
+      'Seleccione el contador que recibe',
+      'Dibuje la firma con el dedo o ratón',
+      'Confirme la recepción del',
+    ]) {
+      assert.ok(!CODIGO.includes(viejo), `sigue el texto de usted «${viejo}»`)
+    }
+  })
+})
+
 // Revisión de la Fase 2 de tooltips (2026-11-23): a tres botones con texto
 // visible se les puso un `aria-label` distinto, que sustituye a ese texto para
 // el lector de pantalla. «Imprimir la relación…» ya no contenía «Imprimir
@@ -65,4 +85,69 @@ describe('Botones con texto visible', () => {
       assert.doesNotMatch(boton, /\saria-label=/)
     })
   }
+})
+
+// Rebanada 60: las firmas se comportan como en Recepción y el diálogo no pierde datos en silencio.
+describe('Direccionamiento: firmas como en Recepción', () => {
+  test('usa la fábrica compartida de lienzos y eventos pointer', () => {
+    assert.ok(CODIGO.includes('crearLienzoFirma('), 'no usa la fábrica compartida del lienzo')
+    assert.ok(
+      CODIGO.includes("from '@/modulos/documentos/composables/lienzoFirma.js'"),
+      'no importa el lienzo compartido',
+    )
+    assert.ok(CODIGO.includes('tintaDePaleta('), 'no toma la tinta de la paleta compartida')
+    assert.ok(!CODIGO.includes('const crearLienzo ='), 'sigue teniendo una copia del lienzo')
+    for (const evento of ['@pointerdown', '@pointermove', '@pointerup']) {
+      assert.ok(FUENTE.includes(evento), `falta ${evento} en el lienzo`)
+    }
+    assert.ok(!FUENTE.includes('@mousedown'), 'sigue usando mousedown')
+    assert.ok(!FUENTE.includes('@touchstart'), 'sigue usando touchstart')
+  })
+})
+
+describe('Direccionamiento: guarda de cambios', () => {
+  test('el diálogo es persistente mientras haya firmas, observaciones o contador cambiado', () => {
+    assert.match(FUENTE, /:persistent="guardando \|\| hayDatosSinGuardar"/)
+    assert.match(FUENTE, /@shake="pedirDescartar"/)
+    assert.match(
+      CODIGO,
+      /const hayDatosSinGuardar = computed\([\s\S]*firmaRecepcionistaVacia\.value[\s\S]*firmaContadorVacia\.value[\s\S]*observacionesEntrega\.value\.trim\(\)[\s\S]*contadorInicial\.value[\s\S]*\)/,
+    )
+  })
+
+  test('descartar limpia firmas, observaciones y errores', () => {
+    const inicio = CODIGO.indexOf('const confirmarDescarte')
+    const cuerpo = CODIGO.slice(inicio, CODIGO.indexOf('const imprimirRelacion', inicio))
+    assert.ok(cuerpo.includes('limpiarFirmas()'), 'no limpia las firmas')
+    assert.ok(cuerpo.includes("observacionesEntrega.value = ''"), 'no limpia las observaciones')
+    assert.ok(cuerpo.includes('limpiarErrores()'), 'no limpia los errores')
+  })
+})
+
+describe('Direccionamiento: errores bajo cada campo', () => {
+  test('el contador y las dos firmas muestran su error y el foco va al primero', () => {
+    assert.match(FUENTE, /:error="!!erroresCampo\.contadorEntrega"/)
+    assert.match(FUENTE, /:error-message="erroresCampo\.contadorEntrega"/)
+    assert.match(FUENTE, /id="error-firma-recepcion"/)
+    assert.match(FUENTE, /id="error-firma-contador"/)
+    assert.match(
+      FUENTE,
+      /aria-errormessage="[\s\S]*?erroresCampo\.recepcionista \? 'error-firma-recepcion'/,
+    )
+    const inicio = CODIGO.indexOf('const confirmarEntrega')
+    const cuerpo = CODIGO.slice(inicio, CODIGO.indexOf('onMounted', inicio))
+    assert.ok(cuerpo.includes('validarEntrega()'), 'no valida antes de enviar')
+    assert.ok(cuerpo.includes('enfocarPrimerError()'), 'no enfoca el primer error')
+  })
+
+  test('las validaciones de firmas y contador ya no se avisan solo con notify', () => {
+    assert.ok(
+      !CODIGO.includes("'Ambas firmas son obligatorias"),
+      'sigue el aviso emergente de firmas',
+    )
+    assert.ok(
+      !CODIGO.includes("message: 'Elige el contador que recibe la documentación.'"),
+      'sigue el aviso emergente del contador',
+    )
+  })
 })

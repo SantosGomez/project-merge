@@ -79,7 +79,7 @@
       </p>
 
       <div class="auditoria-item__contadores">
-        <q-icon name="group" size="16px" aria-hidden="true" />
+        <q-icon name="groups" size="16px" aria-hidden="true" />
         <q-chip
           v-for="nombre in nombresContadores"
           :key="nombre"
@@ -89,6 +89,7 @@
           class="auditoria-item__contador"
         >
           {{ nombre }}
+          <q-tooltip>Nombre completo: {{ nombre }}</q-tooltip>
         </q-chip>
         <span v-if="nombresContadores.length === 0" class="auditoria-item__sin-contador"
           >Sin asignar</span
@@ -381,4 +382,22 @@ const textoFase = computed(() => {
   padding: 4px 12px 12px;
 }
 
+/* En 320 px el nombre más largo del contador recorta con puntos y no ensancha la página. */
+@media (max-width: 359px) {
+  .auditoria-item__contadores {
+    min-width: 0;
+  }
+
+  .auditoria-item__contador {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .auditoria-item__contador :deep(.q-chip__content) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
 </style>

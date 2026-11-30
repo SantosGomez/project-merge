@@ -41,6 +41,17 @@ describe('Auditorías: tabla en escritorio (≥ 1024 px)', () => {
     assert.match(tabla, /emit\('editar'/)
     assert.match(tabla, /@click\.stop=/, 'los botones no disparan también el clic de la fila')
   })
+
+  it('explica el estado vacío y el resultado de la búsqueda, en tú', () => {
+    const tabla = read('../src/components/AuditoriasTabla.vue')
+    const inicio = tabla.indexOf('<q-table')
+    const apertura = tabla.slice(inicio, tabla.indexOf('>', inicio))
+    assert.match(apertura, /no-data-label="Todavía no hay auditorías en este filtro\."/)
+    assert.match(
+      apertura,
+      /no-results-label="Ninguna auditoría coincide con lo que buscas\. Prueba con otro filtro\."/,
+    )
+  })
 })
 
 describe('Auditorías: botón flotante en móvil (< 600 px)', () => {

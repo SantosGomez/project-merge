@@ -257,3 +257,25 @@ describe('administrador que atiende la recepcionista (rebanada 28)', () => {
     assert.doesNotMatch(aviso, /#[0-9a-fA-F]{3,8}\b/)
   })
 })
+
+describe('Rebanada 58: iconos canónicos de crear y borrar juntas', () => {
+  const plantillaDe = (fuente) => fuente.split('<script')[0]
+
+  it('el botón flotante «Nueva junta» usa «add_circle»', () => {
+    const pagina = plantillaDe(leer('../src/pages/JuntasPage.vue'))
+    assert.match(pagina, /icon="add_circle"[\s\S]*?aria-label="Nueva junta"/)
+    assert.doesNotMatch(pagina, /icon="add"/)
+  })
+
+  it('«Borrar» de la ficha usa «delete_outline»', () => {
+    const ficha = plantillaDe(leer('../src/components/JuntaDetalleDialog.vue'))
+    assert.match(ficha, /icon="delete_outline"[\s\S]*?label="Borrar"/)
+    assert.doesNotMatch(ficha, /icon="delete"/)
+  })
+
+  it('el hover de los huecos del calendario usa la curva de salida, no «ease»', () => {
+    const estilos = leer('../src/components/CalendarioJuntas.vue').split('<style')[1]
+    assert.match(estilos, /transition:\s*background-color 120ms var\(--dg-curva-salida\)/)
+    assert.doesNotMatch(estilos, /background-color 120ms ease/)
+  })
+})

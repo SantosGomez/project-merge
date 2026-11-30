@@ -157,6 +157,39 @@ describe('unificación: reglas de datos de prueba', () => {
   });
 });
 
+describe('unificación: el importador no duplica nombres (rebanada 56e)', () => {
+  const sufijo56e = Date.now().toString(36);
+  const razon = `ZZ CLIENTE REPETIDO ${sufijo56e}, S.A. de C.V.`;
+  const razonVariante = `zz cliente repetido ${sufijo56e} sa de cv`;
+  const idsOrigen = [910101, 910102];
+
+  const origen56e = () => ({
+    usuarios: [],
+    clientes: [
+      { id: 910101, clave: null, rfc: null, razon_social: razon, email: 'a@b.mx', telefono: null, estado: 'ACTIVO', created_at: new Date() },
+      { id: 910102, clave: null, rfc: null, razon_social: razonVariante, email: 'c@d.mx', telefono: '123', estado: 'ACTIVO', created_at: new Date() },
+    ],
+  });
+
+  after(async () => {
+    await deshacerImportacion({ soloOrigen: idsOrigen });
+    await query('DELETE FROM clientes WHERE nombre IN (?, ?)', [razon, razonVariante]);
+  });
+
+  test('dos filas de origen con el mismo nombre normalizado se ligan a un solo cliente', async () => {
+    const resumen = await importarDocumentos(origen56e());
+    assert.strictEqual(resumen.clientes.insertados, 1, 'solo se inserta una vez');
+    assert.strictEqual(resumen.clientes.ligados, 1, 'la segunda fila se liga al cliente ya creado');
+    const filas = await query('SELECT id, nombre FROM clientes WHERE nombre IN (?, ?)', [razon, razonVariante]);
+    assert.strictEqual(filas.length, 1, 'no hay dos clientes para el mismo nombre');
+    const [{ total }] = await query(
+      'SELECT COUNT(*) AS total FROM unificacion_mapa WHERE tabla = ? AND id_origen IN (?, ?)',
+      ['clientes', ...idsOrigen]
+    );
+    assert.strictEqual(Number(total), 2, 'ambas filas de origen quedan en el mapa');
+  });
+});
+
 describe('unificación: importación desde la base de documentos', () => {
   let contador;
   let clienteExistenteId;
