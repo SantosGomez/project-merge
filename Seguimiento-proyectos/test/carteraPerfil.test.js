@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import { crearCarteraService } from '../src/services/carteraService.js'
+import { textoDeBusqueda } from '../src/utils/carteraClientes.js'
 
 const ruta = (relativa) => fileURLToPath(new URL(relativa, import.meta.url))
 const leer = (relativa) => readFileSync(ruta(relativa), 'utf8')
@@ -135,8 +136,28 @@ describe('diálogo «Vincular clientes»', () => {
   it('busca con retraso y no antes de 2 caracteres', () => {
     const fuente = leer(archivo)
     assert.match(fuente, /setTimeout\(buscarCatalogo, 300\)/)
-    assert.match(fuente, /busqueda\.length >= 2/)
     assert.match(fuente, /limite: 25/)
+    // La regla vive en textoDeBusqueda y el diálogo la aplica al escribir y al consultar.
+    assert.match(fuente, /textoDeBusqueda\(busqueda\.value\) === null\) return/)
+    assert.match(fuente, /const texto = textoDeBusqueda\(busqueda\.value\)/)
+  })
+
+  it('textoDeBusqueda: vacío o 2+ caracteres consulta; 1 carácter no; null es vacío', () => {
+    assert.equal(textoDeBusqueda(''), '')
+    assert.equal(textoDeBusqueda(null), '', 'la «x» del buscador deja el modelo en null')
+    assert.equal(textoDeBusqueda(undefined), '')
+    assert.equal(textoDeBusqueda('a'), null)
+    assert.equal(textoDeBusqueda('  a  '), null)
+    assert.equal(textoDeBusqueda('ac'), 'ac')
+    assert.equal(textoDeBusqueda('  acme  '), 'acme')
+  })
+
+  it('conserva las casillas marcadas y repite la búsqueda que llegó en curso', () => {
+    const fuente = leer(archivo)
+    assert.match(fuente, /const seleccionados = ref\(\[\]\)/)
+    assert.doesNotMatch(fuente, /seleccionado: false/, 'una búsqueda nueva no borra la selección')
+    assert.match(fuente, /hayBusquedaPendiente = true/)
+    assert.match(fuente, /if \(hayBusquedaPendiente\) \{/)
   })
 
   it('marca los que ya están en la cartera como «Ya en tu cartera» y los deshabilita', () => {

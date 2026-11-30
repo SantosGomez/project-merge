@@ -121,3 +121,12 @@ export const filtrarClientes = (clientes, texto) => {
   const buscado = claveDeCliente(texto)
   return clientes.filter((cliente) => claveDeCliente(cliente.nombre).includes(buscado))
 }
+
+/**
+ * Texto a enviar al catálogo: vacío (primeros clientes) o con al menos 2 caracteres. Devuelve null
+ * con 1 solo carácter (no se consulta) y trata null como vacío (la «x» del buscador de Quasar).
+ */
+export const textoDeBusqueda = (valor) => {
+  const texto = String(valor ?? '').trim()
+  return texto.length === 1 ? null : texto
+}

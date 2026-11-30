@@ -54,8 +54,8 @@
         </div>
 
         <p v-else-if="resultados.length === 0" class="vincular-dialog__vacio" role="status">
-          <template v-if="busqueda.length >= 2">
-            Ningún cliente activo coincide con «{{ busqueda }}». Prueba con otro nombre.
+          <template v-if="textoBuscado.length >= 2">
+            Ningún cliente activo coincide con «{{ textoBuscado }}». Prueba con otro nombre.
           </template>
           <template v-else> No hay clientes activos para vincular. </template>
         </p>
@@ -77,7 +77,7 @@
           >
             <q-item-section avatar>
               <q-checkbox
-                :model-value="cliente.seleccionado"
+                :model-value="estaSeleccionado(cliente)"
                 :disable="cliente.vinculado"
                 color="primary"
                 dense
@@ -141,6 +141,7 @@
 import { ref, computed } from 'vue'
 import { useQuasar } from 'quasar'
 import { listarMiCartera, buscarEnCatalogo, vincularClientes } from '../services/carteraService.js'
+import { textoDeBusqueda } from '../utils/carteraClientes.js'
 
 const dialogoAbierto = defineModel({ type: Boolean, default: false })
 const emit = defineEmits(['vinculados'])
@@ -159,10 +160,12 @@ const errorCarga = ref(null)
 const guardando = ref(false)
 let temporizadorBusqueda = null
 
-const seleccionados = computed(() =>
-  resultados.value.filter((cliente) => cliente.seleccionado && !cliente.vinculado),
-)
+// Ids marcados: se guardan aparte de los resultados para que una búsqueda nueva no los pierda.
+const seleccionados = ref([])
 const hayDatosSinGuardar = computed(() => seleccionados.value.length > 0)
+const estaSeleccionado = (cliente) => seleccionados.value.includes(cliente.id)
+const textoBuscado = computed(() => textoDeBusqueda(busqueda.value) ?? '')
+let hayBusquedaPendiente = false
 
 const pedirDescartar = () => {
   if (guardando.value) return
@@ -197,34 +200,48 @@ const cerrar = () => {
 
 const alEscribir = () => {
   clearTimeout(temporizadorBusqueda)
+  // Con un solo carácter no se consulta: se conservan los resultados que ya estaban.
+  if (textoDeBusqueda(busqueda.value) === null) return
   temporizadorBusqueda = setTimeout(buscarCatalogo, 300)
 }
 
 const alternar = (cliente) => {
   if (cliente.vinculado) return
-  cliente.seleccionado = !cliente.seleccionado
+  seleccionados.value = estaSeleccionado(cliente)
+    ? seleccionados.value.filter((id) => id !== cliente.id)
+    : [...seleccionados.value, cliente.id]
 }
 
 // Relee el catálogo con el texto escrito y marca los que ya están en la cartera.
 const buscarCatalogo = async () => {
-  if (cargando.value || guardando.value) return
+  if (guardando.value) return
+  // Una búsqueda escrita mientras otra está en curso se repite al terminar, no se descarta.
+  if (cargando.value) {
+    hayBusquedaPendiente = true
+    return
+  }
+  const texto = textoDeBusqueda(busqueda.value)
+  if (texto === null) return
   cargando.value = true
   errorCarga.value = null
   try {
     const [lista, cartera] = await Promise.all([
-      buscarEnCatalogo({ q: busqueda.value.trim(), limite: 25 }),
+      buscarEnCatalogo({ q: texto, limite: 25 }),
       listarMiCartera(),
     ])
     const enCartera = new Set(cartera.map((cliente) => cliente.id))
     resultados.value = lista.map((cliente) => ({
       ...cliente,
       vinculado: enCartera.has(cliente.id),
-      seleccionado: false,
     }))
   } catch (error) {
     errorCarga.value = error
   } finally {
     cargando.value = false
+    if (hayBusquedaPendiente) {
+      hayBusquedaPendiente = false
+      buscarCatalogo()
+    }
   }
 }
 
@@ -232,6 +249,8 @@ const buscarCatalogo = async () => {
 const alAbrir = () => {
   busqueda.value = ''
   resultados.value = []
+  seleccionados.value = []
+  hayBusquedaPendiente = false
   buscarCatalogo()
 }
 
@@ -239,8 +258,7 @@ const vincular = async () => {
   if (guardando.value || seleccionados.value.length === 0) return
   guardando.value = true
   try {
-    const ids = seleccionados.value.map((cliente) => cliente.id)
-    const resultado = await vincularClientes(ids)
+    const resultado = await vincularClientes([...seleccionados.value])
     dialogoAbierto.value = false
     emit('vinculados', resultado)
   } catch (error) {
