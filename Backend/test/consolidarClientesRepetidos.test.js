@@ -20,6 +20,17 @@ const canonicoDup = `ZZ TEST ACME DUP ${SUFIJO} SA DE CV`;
 const varianteDup = `zz test acme dup ${SUFIJO}, S.A. de C.V.`;
 const otro = `ZZ TEST OTRO ${SUFIJO} SA DE CV`;
 const folio = `ZZ56E-${SUFIJO}`;
+const canonicoRenombre = `ZZ TEST RENOMBRE ${SUFIJO} SA DE CV`;
+const varianteConservada = `zz test renombre ${SUFIJO}, S.A. de C.V.`;
+const varianteMinusculas = `zz test renombre ${SUFIJO} sa de cv`;
+const canonicoSinAprobar = `ZZ TEST SIN APROBAR ${SUFIJO} SA DE CV`;
+const otroSinAprobar = `ZZ TEST OTRO SIN APROBAR ${SUFIJO} SA DE CV`;
+const folioRenombre = `ZZ56E-R-${SUFIJO}`;
+const CLAVE_HEREDADA = 'Z' + Math.random().toString(36).slice(2, 5);
+const canonicoHereda = `ZZ TEST HEREDA ${SUFIJO} SA DE CV`;
+const varianteHereda = `zz test hereda ${SUFIJO}, S.A. de C.V.`;
+const canonicoUsuario = `ZZ TEST USUARIO ${SUFIJO} SA DE CV`;
+const varianteUsuario = `zz test usuario ${SUFIJO}, S.A. de C.V.`;
 
 describe('rebanada 56e: consolidar clientes repetidos', () => {
   let conservarId;
@@ -28,9 +39,25 @@ describe('rebanada 56e: consolidar clientes repetidos', () => {
   before(prepararBaseDeDatos);
 
   after(async () => {
-    const nombres = [canonico, variante, canonicoDup, varianteDup, otro];
+    const nombres = [
+      canonico,
+      variante,
+      canonicoDup,
+      varianteDup,
+      otro,
+      canonicoRenombre,
+      varianteConservada,
+      varianteMinusculas,
+      canonicoSinAprobar,
+      otroSinAprobar,
+      canonicoHereda,
+      varianteHereda,
+      canonicoUsuario,
+      varianteUsuario,
+    ];
     const marcas = nombres.map(() => '?').join(', ');
-    await query('DELETE FROM documentos WHERE folio = ?', [folio]);
+    await query('DELETE FROM documentos WHERE folio IN (?, ?)', [folio, folioRenombre]);
+    await query(`DELETE FROM auditorias WHERE Cliente IN (${marcas})`, nombres);
     await query(`DELETE FROM casos WHERE cliente IN (${marcas})`, nombres);
     await query(`DELETE FROM cliente_contador WHERE cliente_id IN (SELECT id FROM clientes WHERE nombre IN (${marcas}))`, nombres);
     await query(`DELETE FROM clientes WHERE nombre IN (${marcas})`, nombres);
@@ -112,6 +139,7 @@ describe('rebanada 56e: consolidar clientes repetidos', () => {
       canonicos: [canonico],
       aplicar: true,
       aprobar: async () => true,
+      aprobarDesactivar: async () => true,
       limitarA: [conservar, fusionar, ajeno],
     });
     assert.strictEqual(plan.grupos.length, 1);
@@ -166,6 +194,98 @@ describe('rebanada 56e: consolidar clientes repetidos', () => {
     assert.strictEqual(actividades.length, 1, 'el duplicado se colapsa en una sola fila');
     assert.strictEqual(Number(actividades[0].cliente_id), conservar);
     assert.strictEqual(actividades[0].estado, 'hecha', 'no se pierde que la actividad ya estaba hecha');
+  });
+
+  test('al renombrar al conservado, sus casos y auditorías siguen ligados y el rename no choca con una variante en minúsculas', async () => {
+    const contador = await crearUsuarioDePrueba('contador');
+    // El conservado tiene documentos pero otro nombre; la variante en minúsculas chocaría con el
+    // índice único (colación sin mayúsculas) si el rename se hiciera antes de borrarla.
+    const conservar = (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [varianteConservada])).insertId;
+    const fusionar = (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [varianteMinusculas])).insertId;
+    await query(
+      `INSERT INTO documentos (folio, cliente_id, empresa_id, tipo_doc_id, departamento_id, usuario_recep_id, via_entrega, periodo, asunto)
+       VALUES (?, ?, (SELECT id FROM empresas LIMIT 1), (SELECT id FROM tipos_documento LIMIT 1),
+               (SELECT id FROM departamentos LIMIT 1), ?, 'CORREO', '2026-11', 'Prueba 56e renombre')`,
+      [folioRenombre, conservar, contador.id]
+    );
+    await query('INSERT INTO casos (contador_id, cliente, estado, prioridad) VALUES (?, ?, ?, ?)', [
+      contador.id,
+      varianteConservada,
+      'Pendiente',
+      'Media',
+    ]);
+
+    const plan = await consolidarClientes({
+      canonicos: [canonicoRenombre],
+      aplicar: true,
+      aprobar: async () => true,
+      limitarA: [conservar, fusionar],
+    });
+    assert.strictEqual(plan.grupos.length, 1);
+    assert.strictEqual(plan.grupos[0].conservar.id, conservar);
+
+    const [cliente] = await query('SELECT nombre FROM clientes WHERE id = ?', [conservar]);
+    assert.strictEqual(cliente.nombre, canonicoRenombre);
+    const casos = await query('SELECT cliente FROM casos WHERE contador_id = ?', [contador.id]);
+    assert.deepStrictEqual(
+      casos.map((fila) => fila.cliente),
+      [canonicoRenombre],
+      'el caso del conservado sigue coincidiendo con el nombre del cliente'
+    );
+  });
+
+  test('al fusionar, el conservado hereda la clave, el correo y el teléfono que no tenía', async () => {
+    const conservar = (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [canonicoHereda])).insertId;
+    const fusionar = (
+      await query(
+        'INSERT INTO clientes (usuario_id, clave, email, telefono, nombre, activo, creado_en) VALUES (NULL, ?, ?, ?, ?, 1, NOW())',
+        [CLAVE_HEREDADA, 'zz56e@ejemplo.com', '5551234567', varianteHereda]
+      )
+    ).insertId;
+
+    await consolidarClientes({
+      canonicos: [canonicoHereda],
+      aplicar: true,
+      aprobar: async () => true,
+      limitarA: [conservar, fusionar],
+    });
+
+    const [fila] = await query('SELECT clave, email, telefono FROM clientes WHERE id = ?', [conservar]);
+    assert.strictEqual(fila.clave, CLAVE_HEREDADA);
+    assert.strictEqual(fila.email, 'zz56e@ejemplo.com');
+    assert.strictEqual(fila.telefono, '5551234567');
+  });
+
+  test('un conservado sin contador en cliente_contador no pierde su usuario_id', async () => {
+    const contador = await crearUsuarioDePrueba('contador');
+    const conservar = (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (?, ?, 1, NOW())', [contador.id, canonicoUsuario])).insertId;
+    const fusionar = (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [varianteUsuario])).insertId;
+
+    await consolidarClientes({
+      canonicos: [canonicoUsuario],
+      aplicar: true,
+      aprobar: async () => true,
+      limitarA: [conservar, fusionar],
+    });
+
+    const [fila] = await query('SELECT usuario_id FROM clientes WHERE id = ?', [conservar]);
+    assert.strictEqual(Number(fila.usuario_id), contador.id);
+  });
+
+  test('desactivar a los clientes ajenos exige su propia aprobación', async () => {
+    const conservar = (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [canonicoSinAprobar])).insertId;
+    const ajeno = (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [otroSinAprobar])).insertId;
+
+    const plan = await consolidarClientes({
+      canonicos: [canonicoSinAprobar],
+      aplicar: true,
+      aprobar: async () => true,
+      aprobarDesactivar: async () => false,
+      limitarA: [conservar, ajeno],
+    });
+    assert.strictEqual(plan.desactivar.length, 0, 'lo no aprobado no se reporta como hecho');
+    const [fila] = await query('SELECT activo FROM clientes WHERE id = ?', [ajeno]);
+    assert.strictEqual(Number(fila.activo), 1, 'responder «no» deja al cliente activo');
   });
 
   test('correrlo otra vez no cambia nada', async () => {

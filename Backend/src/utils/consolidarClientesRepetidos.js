@@ -4,7 +4,8 @@
  * nombre se fusionan en una sola fila y el resto del catálogo se desactiva (no se borra).
  *
  * Uso:  node src/utils/consolidarClientesRepetidos.js            (vista previa, no escribe)
- *       node src/utils/consolidarClientesRepetidos.js --aplicar  (pide confirmación por grupo)
+ *       node src/utils/consolidarClientesRepetidos.js --aplicar  (pide confirmación por grupo y,
+ *                                                                aparte, para desactivar a los ajenos)
  *
  * Nunca borra un cliente que no esté en el plan: los ajenos solo pasan a `activo = 0`, para no
  * perder las referencias históricas.
@@ -83,6 +84,22 @@ async function confirmarPorConsola(grupo) {
   }
 }
 
+/** Pregunta una sola vez por la desactivación de los clientes ajenos; true solo si escribe «si». */
+async function confirmarDesactivarPorConsola(clientes) {
+  const { createInterface } = require('node:readline/promises');
+  const interfaz = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const lista = clientes.map((cliente) => `  - ${cliente.id}: ${cliente.nombre}`).join('\n');
+    const respuesta = await interfaz.question(
+      `Se desactivarán ${clientes.length} clientes que no están en la lista de carpetas:\n${lista}\n` +
+        'Escribe "si" para desactivarlos: '
+    );
+    return respuesta.trim().toLowerCase() === 'si';
+  } finally {
+    interfaz.close();
+  }
+}
+
 /** Mueve a la fila conservada lo que apuntaba a la fila que se fusiona. */
 async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreCanonico) {
   await ejec(
@@ -122,7 +139,30 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
   await ejec('UPDATE casos SET cliente = ? WHERE LOWER(cliente) = LOWER(?)', [nombreCanonico, nombreFuente]);
   await ejec('UPDATE auditorias SET Cliente = ? WHERE LOWER(Cliente) = LOWER(?)', [nombreCanonico, nombreFuente]);
 
+  const [datosFuente] = await ejec(
+    'SELECT clave, rfc, email, telefono FROM clientes WHERE id = ?',
+    [fuenteId]
+  );
   await ejec('DELETE FROM clientes WHERE id = ?', [fuenteId]);
+  // Los datos de contacto de la variante no se pierden: se copian solo donde el conservado los tiene
+  // vacíos. Va después del borrado para no chocar con los índices únicos (clave).
+  if (datosFuente) {
+    await ejec(
+      `UPDATE clientes SET
+         clave = COALESCE(NULLIF(clave, ''), NULLIF(?, '')),
+         rfc = COALESCE(NULLIF(rfc, ''), NULLIF(?, '')),
+         email = COALESCE(NULLIF(email, ''), NULLIF(?, '')),
+         telefono = COALESCE(NULLIF(telefono, ''), NULLIF(?, ''))
+       WHERE id = ?`,
+      [
+        datosFuente.clave ?? '',
+        datosFuente.rfc ?? '',
+        datosFuente.email ?? '',
+        datosFuente.telefono ?? '',
+        destinoId,
+      ]
+    );
+  }
 }
 
 /**
@@ -132,7 +172,14 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
  *   para no tocar el catálogo; en producción permite aprobar un grupo a la vez).
  * @returns {Promise<Object>} El plan ejecutado (los grupos que el usuario aprobó).
  */
-async function consolidarClientes({ canonicos = NOMBRES_CANONICOS, aplicar = false, aprobar, ejecutar, limitarA } = {}) {
+async function consolidarClientes({
+  canonicos = NOMBRES_CANONICOS,
+  aplicar = false,
+  aprobar,
+  aprobarDesactivar,
+  ejecutar,
+  limitarA,
+} = {}) {
   const consultar = ejecutar || query;
   let clientes = await consultar(`
     SELECT c.id, c.nombre, c.activo, c.creado_en, c.clave,
@@ -152,27 +199,48 @@ async function consolidarClientes({ canonicos = NOMBRES_CANONICOS, aplicar = fal
     if (respuesta) aprobados.push(grupo);
   }
 
+  // La desactivación de los clientes ajenos se aprueba aparte: aprobar los grupos no la autoriza.
+  let desactivarAprobados = [];
+  if (plan.desactivar.length > 0) {
+    const decidir = aprobarDesactivar || confirmarDesactivarPorConsola;
+    if (await decidir(plan.desactivar)) desactivarAprobados = plan.desactivar;
+  }
+
   await conTransaccion(async (ejec) => {
     for (const grupo of aprobados) {
       const destinoId = grupo.conservar.id;
-      await ejec('UPDATE clientes SET nombre = ?, activo = 1 WHERE id = ?', [grupo.canonico, destinoId]);
+      // Primero se fusionan y borran las variantes: así el renombrado no choca con `uq_clientes_nombre`
+      // (su colación no distingue mayúsculas, y una variante en minúsculas aún existiría).
       for (const fuente of grupo.fusionar) {
         await moverReferencias(ejec, destinoId, fuente.id, fuente.nombre, grupo.canonico);
       }
+      await ejec('UPDATE clientes SET nombre = ?, activo = 1 WHERE id = ?', [grupo.canonico, destinoId]);
+      // Los casos y auditorías se ligan al cliente por texto: al renombrar al conservado también
+      // se reescribe el nombre que tenía antes.
+      if (grupo.conservar.nombre !== grupo.canonico) {
+        await ejec('UPDATE casos SET cliente = ? WHERE LOWER(cliente) = LOWER(?)', [
+          grupo.canonico,
+          grupo.conservar.nombre,
+        ]);
+        await ejec('UPDATE auditorias SET Cliente = ? WHERE LOWER(Cliente) = LOWER(?)', [
+          grupo.canonico,
+          grupo.conservar.nombre,
+        ]);
+      }
       await ejec(
-        `UPDATE clientes SET usuario_id = (
+        `UPDATE clientes SET usuario_id = COALESCE((
            SELECT usuario_id FROM cliente_contador WHERE cliente_id = ?
            ORDER BY asignado_en ASC, usuario_id ASC LIMIT 1
-         ) WHERE id = ?`,
+         ), usuario_id) WHERE id = ?`,
         [destinoId, destinoId]
       );
     }
-    for (const cliente of plan.desactivar) {
+    for (const cliente of desactivarAprobados) {
       await ejec('UPDATE clientes SET activo = 0 WHERE id = ?', [cliente.id]);
     }
   });
 
-  return { ...plan, grupos: aprobados };
+  return { ...plan, grupos: aprobados, desactivar: desactivarAprobados };
 }
 
 async function main() {

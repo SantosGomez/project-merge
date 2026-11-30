@@ -2,7 +2,7 @@
 
 - **Riesgo:** alto (toca datos reales de producción, índice único y el importador)
 - **Implementa:** un agente de código (Sonnet o equivalente) con TDD; **revisa** otra instancia con un modelo grande (Opus o equivalente) que **no modifica nada**.
-- **Estado:** aprobada por el usuario el 2026-11-27. En implementación. Depende de la fase 5 (publicación); producción sigue con status-conta.
+- **Estado:** aprobada por el usuario el 2026-11-27. Implementada; correcciones de la revisión del 2026-11-30 aplicadas (renombrado de casos y auditorías, orden rename/fusión, aprobación aparte para desactivar, herencia de clave/correo/teléfono y `COALESCE` de `usuario_id`). Pendiente: revisión independiente final. Depende de la fase 5 (publicación); producción sigue con status-conta.
 
 ## Historia
 
@@ -26,7 +26,7 @@ Tras las rebanadas 53–56d existe un catálogo único de clientes con `cliente_
    - proponga cuál se queda: el que tenga documentos, o clave, o sea el más antiguo (en ese orden),
    - mueva sus referencias (`cliente_contador`, casos por texto, auditorías, juntas, documentos) al cliente que se queda,
    - **no borre nada por sí solo**: muestre la propuesta y pida aprobación por grupo (o por lote con confirmación explícita).
-4. Modo `--vista-previa` (por defecto) que solo imprime la propuesta sin escribir. Modo `--aplicar` que ejecuta con confirmación.
+4. Vista previa (por defecto, sin bandera) que solo imprime la propuesta sin escribir. Modo `--aplicar` que ejecuta con confirmación.
 5. Idempotente: correrlo dos veces no cambia nada tras la primera.
 
 ### C. Orden entre el índice único y el importador

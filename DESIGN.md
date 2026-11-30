@@ -260,5 +260,5 @@ Fila con nombre del cliente, etiqueta de prioridad, fechas e indicadores; borde 
 - **Don't** usar sombras negras ni de más de 12 % de opacidad.
 - **Don't** usar el color como único indicador de un estado.
 - **Don't** agregar una segunda familia tipográfica a las pantallas de trabajo.
-- **Don't** tocar `MaquetaLayout.vue` hasta cerrar la 56e.
+- **Don't** reintroducir cambios de tema en `MaquetaLayout.vue` sin revisarlo: la 56e ya está implementada y la revisión de UI lo tocó (rebanada 58/62).
 - **Don't** formatear deuda previa de Prettier en una rebanada que no la incluya.

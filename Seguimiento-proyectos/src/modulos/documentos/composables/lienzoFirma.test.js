@@ -166,6 +166,29 @@ describe('crearLienzoFirma', () => {
     assert.equal(operaciones.length, antes, 'después de terminar ya no dibuja')
   })
 
+  test('el movimiento y la liberación de otro dedo no dibujan ni cortan el trazo en curso', () => {
+    const { lienzo, operaciones } = crearDobles()
+    lienzo.iniciar()
+    lienzo.empezar({
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 1,
+      clientX: 20,
+      clientY: 30,
+    })
+    lienzo.dibujar({ pointerId: 1, clientX: 30, clientY: 40 })
+    const antes = operaciones.length
+    lienzo.dibujar({ pointerId: 2, clientX: 200, clientY: 200 })
+    lienzo.terminar({ pointerId: 2 })
+    assert.equal(operaciones.length, antes, 'el segundo dedo no dibuja')
+    lienzo.dibujar({ pointerId: 1, clientX: 50, clientY: 60 })
+    assert.ok(operaciones.length > antes, 'el trazo del dedo principal sigue activo')
+    lienzo.terminar({ pointerId: 1 })
+    const despues = operaciones.length
+    lienzo.dibujar({ pointerId: 1, clientX: 70, clientY: 80 })
+    assert.equal(operaciones.length, despues, 'al soltar el dedo principal termina')
+  })
+
   test('limpiar borra el trazo y vuelve a marcar la firma como vacía', () => {
     const { lienzo, operaciones, vacia } = crearDobles()
     lienzo.iniciar()

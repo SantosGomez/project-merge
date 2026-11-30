@@ -1161,8 +1161,9 @@ const terminarContador = lienzoContador.terminar
 
 let observadoresLienzo = []
 const iniciarLienzos = async () => {
-  observadoresLienzo.forEach((o) => o?.disconnect())
   await nextTick()
+  // Se sueltan justo antes de reemplazarlos: dos llamadas solapadas no dejan observadores sin soltar.
+  observadoresLienzo.forEach((o) => o?.disconnect())
   observadoresLienzo = [lienzoRecepcionista.iniciar(), lienzoContador.iniciar()].filter(Boolean)
 }
 onBeforeUnmount(() => observadoresLienzo.forEach((o) => o?.disconnect()))
@@ -1179,6 +1180,8 @@ const abrirDialogoEntrega = async (row) => {
 }
 
 const cerrarDialogoEntrega = () => {
+  // Con la entrega en vuelo no se puede descartar: si fallara, se perderían las firmas.
+  if (guardando.value) return
   if (hayDatosSinGuardar.value) {
     mostrarConfirmacionCierre.value = true
     return

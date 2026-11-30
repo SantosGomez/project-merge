@@ -14,14 +14,14 @@ const seccion = plantilla.slice(plantilla.indexOf('perfil-titulo-contador') - 40
 describe('vista «Mi perfil»: sección «Contador que apoyas»', () => {
   it('solo la ve el auxiliar y va antes de la cartera, dentro de la columna derecha', () => {
     assert.match(plantilla, /<section[^>]*v-if="session\.esAuxiliar"[^>]*aria-labelledby="perfil-titulo-contador"/)
-    assert.match(plantilla, /<h2[^>]*>Contador que apoyas<\/h2>/)
+    assert.match(plantilla, /<h2[^>]*>\s*Contador que apoyas\s*<\/h2>/)
     assert.ok(plantilla.indexOf('perfil-page__derecha') < plantilla.indexOf('Contador que apoyas'))
     assert.ok(plantilla.indexOf('Contador que apoyas') < plantilla.indexOf('Mi cartera de clientes'))
   })
 
   it('muestra avatar con iniciales, nombre y el texto de apoyo', () => {
-    assert.match(seccion, /<q-avatar[^>]*>\{\{ inicialesDe\(contador\.nombre\) \}\}<\/q-avatar>/)
-    assert.match(seccion, /Apoyas a \{\{ contador\.nombre \}\} con sus casos: ves sus casos y puedes cambiar su estado\./)
+    assert.match(seccion, /<q-avatar[^>]*>\s*\{\{ inicialesDe\(contador\.nombre\) \}\}\s*<\/q-avatar\s*>/)
+    assert.match(seccion, /Apoyas a \{\{ contador\.nombre \}\} con sus casos: ves sus casos y puedes cambiar\s+su estado\./)
   })
 
   it('cargando usa esqueleto y el error es ErrorState con reintento', () => {

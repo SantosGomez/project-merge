@@ -36,8 +36,6 @@ La app funciona bien cuando:
 - La ficha de auditoría se imprime o se guarda como PDF con la bitácora completa.
 - El acuse de recepción de documentos se imprime o se guarda como PDF; las firmas se capturan en lienzo.
 - Fechas en formato `DD-MM-AAAA` en pantalla, siempre en hora local.
-- El acuse de recepción de documentos se imprime o se guarda como PDF; las firmas se capturan en lienzo.
-- Fechas en formato `DD-MM-AAAA` en pantalla, siempre en hora local.
 
 ## Capabilities and Constraints
 

@@ -50,6 +50,7 @@ export function crearLienzoFirma({
   let ctx = null
   let trazos = []
   let trazoActual = null
+  let punteroActivo = null
 
   const pintarTrazo = (puntos) => {
     if (puntos.length === 1) {
@@ -107,7 +108,12 @@ export function crearLienzoFirma({
     if (evento.pointerType === 'mouse' && evento.button !== 0) return
     // Segundo dedo o segundo lápiz: solo escribe el puntero principal.
     if (evento.pointerType !== 'mouse' && evento.isPrimary === false) return
-    canvas.value.setPointerCapture(evento.pointerId)
+    try {
+      canvas.value.setPointerCapture(evento.pointerId)
+    } catch {
+      // El puntero ya no está activo: el trazo se dibuja igual, solo sin captura.
+    }
+    punteroActivo = evento.pointerId
     trazoActual = [posicion(evento)]
     trazos.push(trazoActual)
     vacia.value = false
@@ -115,8 +121,12 @@ export function crearLienzoFirma({
     pintarTrazo(trazoActual)
   }
 
+  // Los movimientos y la liberación de otro dedo no deben dibujar ni cortar el trazo en curso.
+  const esDeOtroPuntero = (evento) =>
+    evento?.pointerId !== undefined && punteroActivo !== null && evento.pointerId !== punteroActivo
+
   const dibujar = (evento) => {
-    if (!trazoActual) return
+    if (!trazoActual || esDeOtroPuntero(evento)) return
     const anterior = trazoActual[trazoActual.length - 1]
     const actual = posicion(evento)
     trazoActual.push(actual)
@@ -131,13 +141,16 @@ export function crearLienzoFirma({
     }
   }
 
-  const terminar = () => {
+  const terminar = (evento) => {
+    if (esDeOtroPuntero(evento)) return
     trazoActual = null
+    punteroActivo = null
   }
 
   const limpiar = () => {
     trazos = []
     trazoActual = null
+    punteroActivo = null
     vacia.value = true
     if (ctx && canvas.value) ctx.clearRect(0, 0, canvas.value.width, canvas.value.height)
   }

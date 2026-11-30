@@ -73,7 +73,7 @@ describe('Revisión de UI (2026-11-12): accesibilidad, textos y paleta', () => {
       assert.match(componente(nombre), /label: 'Descartar'[^\n]*\n\s*focus: 'cancel'/, nombre)
     }
     assert.match(componente('BitacoraAuditoria'), /label: 'Borrar evento'[^\n]*\n\s*focus: 'cancel'/)
-    assert.match(pagina('ContadorAuxiliaresPage'), /label: 'Quitar'[^\n]*\n\s*focus: 'cancel'/)
+    assert.match(pagina('ContadorAuxiliaresPage'), /label: 'Quitar'[\s\S]*?focus: 'cancel'/)
   })
 
   it('los iconos con nombre accesible del acceso no quedan ocultos al lector de pantalla', () => {
@@ -178,7 +178,7 @@ describe('Revisión de UI 2: pendientes (rebanada 41)', () => {
     // QChip no clicable ignora tabindex: el foco va en un span dentro del chip, con el tooltip.
     const chipEnfocable = (clase, texto, ayuda) =>
       new RegExp(
-        `class="${clase}"[^>]*>\\s*<!--[^>]*-->\\s*<span tabindex="0" class="chip-con-ayuda">\\s*${texto}\\s*<q-tooltip>${ayuda}`,
+        `class="${clase}"[^>]*>\\s*<!--[^>]*-->\\s*<span tabindex="0" class="chip-con-ayuda">\\s*${texto}\\s*<q-tooltip\\s*>\\s*${ayuda}`,
       )
     assert.match(
       pagina('AuditoriaFichaPage'),
