@@ -26,7 +26,7 @@ const MINIMOS = {
   'ajustesClientesEscritura.test.js': 26,
   'ajustesClientesLecturas.test.js': 11,
   'clientesCartera.test.js': 32,
-  'consolidarClientesRepetidos.test.js': 11,
+  'consolidarClientesRepetidos.test.js': 15,
   'actividadesMes.test.js': 14,
   'adminVeEquiposYCampana.test.js': 4,
   'appCors.test.js': 4,

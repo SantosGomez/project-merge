@@ -29,6 +29,10 @@ const folioRenombre = `ZZ56E-R-${SUFIJO}`;
 const CLAVE_HEREDADA = 'Z' + Math.random().toString(36).slice(2, 5);
 const canonicoHereda = `ZZ TEST HEREDA ${SUFIJO} SA DE CV`;
 const varianteHereda = `zz test hereda ${SUFIJO}, S.A. de C.V.`;
+const canonicoChoque = `ZZ TEST CHOQUE ${SUFIJO} SA DE CV`;
+const varianteChoque = `zz test choque ${SUFIJO}, S.A. de C.V.`;
+const otroFaltante = `ZZ TEST AJENO FALTANTE ${SUFIJO} SA DE CV`;
+const inexistente = `ZZ TEST NO EXISTE ${SUFIJO} SA DE CV`;
 const canonicoUsuario = `ZZ TEST USUARIO ${SUFIJO} SA DE CV`;
 const varianteUsuario = `zz test usuario ${SUFIJO}, S.A. de C.V.`;
 
@@ -54,12 +58,17 @@ describe('rebanada 56e: consolidar clientes repetidos', () => {
       varianteHereda,
       canonicoUsuario,
       varianteUsuario,
+      canonicoChoque,
+      varianteChoque,
+      otroFaltante,
     ];
     const marcas = nombres.map(() => '?').join(', ');
     await query('DELETE FROM documentos WHERE folio IN (?, ?)', [folio, folioRenombre]);
     await query(`DELETE FROM auditorias WHERE Cliente IN (${marcas})`, nombres);
     await query(`DELETE FROM casos WHERE cliente IN (${marcas})`, nombres);
+    await query(`DELETE FROM cartera_actividad WHERE cliente_id IN (SELECT id FROM clientes WHERE nombre IN (${marcas}))`, nombres);
     await query(`DELETE FROM cliente_contador WHERE cliente_id IN (SELECT id FROM clientes WHERE nombre IN (${marcas}))`, nombres);
+    await query("DELETE FROM tipos_actividad WHERE nombre LIKE 'ZZ TEST TIPO%'");
     await query(`DELETE FROM clientes WHERE nombre IN (${marcas})`, nombres);
     await limpiarDatosDePrueba();
     await cerrarBaseDeDatos();
@@ -286,6 +295,96 @@ describe('rebanada 56e: consolidar clientes repetidos', () => {
     assert.strictEqual(plan.desactivar.length, 0, 'lo no aprobado no se reporta como hecho');
     const [fila] = await query('SELECT activo FROM clientes WHERE id = ?', [ajeno]);
     assert.strictEqual(Number(fila.activo), 1, 'responder «no» deja al cliente activo');
+  });
+
+  test('el plan fusiona los repetidos entre clientes ajenos y no los desactiva dos veces', () => {
+    const ahora = new Date();
+    const plan = planificarConsolidacion(
+      [
+        { id: 1, nombre: 'Cliente Ajeno SA', activo: 1, creado_en: ahora, clave: null, con_documentos: 0 },
+        { id: 2, nombre: 'CLIENTE AJENO SA ', activo: 1, creado_en: ahora, clave: null, con_documentos: 3 },
+        { id: 3, nombre: 'Cliente Ajéno SA', activo: 0, creado_en: ahora, clave: null, con_documentos: 0 },
+        { id: 4, nombre: 'Otro Distinto SA', activo: 1, creado_en: ahora, clave: null, con_documentos: 0 },
+      ],
+      [canonico]
+    );
+    assert.strictEqual(plan.grupos.length, 1, 'un grupo de repetidos entre ajenos');
+    assert.strictEqual(plan.grupos[0].ajeno, true);
+    assert.strictEqual(plan.grupos[0].conservar.id, 2, 'se conserva el que tiene documentos');
+    assert.deepStrictEqual(plan.grupos[0].fusionar.map((f) => f.id), [1, 3]);
+    assert.deepStrictEqual(
+      plan.desactivar.map((f) => f.id),
+      [2, 4],
+      'los fusionados no se desactivan: ya no existirán'
+    );
+    assert.deepStrictEqual(plan.faltantes, [canonico], 'el nombre de la lista sin clientes se reporta');
+  });
+
+  test('aplicar sin lista de ids ni --todo-el-catalogo se rechaza antes de tocar nada', async () => {
+    await assert.rejects(
+      consolidarClientes({ canonicos: [canonico], aplicar: true, aprobar: async () => true }),
+      /falta indicar a qué clientes afecta/
+    );
+  });
+
+  test('si ningún cliente coincide con un nombre de la lista no se desactiva el catálogo', async () => {
+    const ajeno = (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [otroFaltante])).insertId;
+    await assert.rejects(
+      consolidarClientes({
+        canonicos: [inexistente],
+        aplicar: true,
+        aprobar: async () => true,
+        aprobarDesactivar: async () => true,
+        limitarA: [ajeno],
+      }),
+      /no hay ningún cliente para/
+    );
+    const [fila] = await query('SELECT activo FROM clientes WHERE id = ?', [ajeno]);
+    assert.strictEqual(Number(fila.activo), 1, 'sigue activo');
+
+    const plan = await consolidarClientes({
+      canonicos: [inexistente],
+      aplicar: true,
+      aprobar: async () => true,
+      aprobarDesactivar: async () => true,
+      limitarA: [ajeno],
+      permitirFaltantes: true,
+    });
+    assert.deepStrictEqual(plan.desactivar.map((f) => f.id), [ajeno], 'con la bandera explícita sí aplica');
+  });
+
+  test('si la variante lleva una actividad con otro contador, se aborta sin cambiar nada', async () => {
+    const contadorA = await crearUsuarioDePrueba('contador');
+    const contadorB = await crearUsuarioDePrueba('contador');
+    const conservar = (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [canonicoChoque])).insertId;
+    const fusionar = (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [varianteChoque])).insertId;
+    const tipo = (await query('INSERT INTO tipos_actividad (usuario_id, nombre, creado_en) VALUES (?, ?, NOW())', [
+      contadorA.id,
+      `ZZ TEST TIPO CHOQUE ${SUFIJO}`,
+    ])).insertId;
+    await query('INSERT INTO cartera_actividad (usuario_id, cliente_id, tipo_id, creado_en) VALUES (?, ?, ?, NOW()), (?, ?, ?, NOW())', [
+      contadorA.id,
+      conservar,
+      tipo,
+      contadorB.id,
+      fusionar,
+      tipo,
+    ]);
+
+    await assert.rejects(
+      consolidarClientes({
+        canonicos: [canonicoChoque],
+        aplicar: true,
+        aprobar: async () => true,
+        limitarA: [conservar, fusionar],
+      }),
+      /misma actividad con otro contador/
+    );
+
+    const existentes = await query('SELECT id FROM clientes WHERE id IN (?, ?)', [conservar, fusionar]);
+    assert.strictEqual(existentes.length, 2, 'la variante no se borró');
+    const filas = await query('SELECT usuario_id, cliente_id FROM cartera_actividad WHERE tipo_id = ? ORDER BY cliente_id', [tipo]);
+    assert.strictEqual(filas.length, 2, 'las dos asignaciones siguen en su sitio');
   });
 
   test('correrlo otra vez no cambia nada', async () => {

@@ -5,7 +5,9 @@
  *
  * Uso:  node src/utils/consolidarClientesRepetidos.js            (vista previa, no escribe)
  *       node src/utils/consolidarClientesRepetidos.js --aplicar  (pide confirmación por grupo y,
- *                                                                aparte, para desactivar a los ajenos)
+ *                                                                aparte, para desactivar a los ajenos;
+ *                                                                exige --todo-el-catalogo)
+ *       --permitir-faltantes: aplica aunque un nombre de la lista no exista en el catálogo.
  *
  * Nunca borra un cliente que no esté en el plan: los ajenos solo pasan a `activo = 0`, para no
  * perder las referencias históricas.
@@ -22,11 +24,37 @@ const NOMBRES_CANONICOS = [
 ];
 
 /**
+ * Clave con la que el índice único de nombre ve dos nombres como iguales (colación sin mayúsculas ni
+ * acentos y sin espacios finales). Solo sirve para detectar repetidos entre clientes ajenos.
+ */
+const claveDeColacion = (nombre) =>
+  String(nombre ?? '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .trimEnd();
+
+/** Elige al cliente que se queda: con documentos, activo, con clave, el más antiguo. */
+function elegirConservar(miembros) {
+  return [...miembros].sort(
+    (a, b) =>
+      Number(b.con_documentos || 0) - Number(a.con_documentos || 0) ||
+      Number(b.activo) - Number(a.activo) ||
+      (b.clave ? 1 : 0) - (a.clave ? 1 : 0) ||
+      new Date(a.creado_en) - new Date(b.creado_en) ||
+      a.id - b.id
+  )[0];
+}
+
+/**
  * Arma el plan sin tocar la base. Un grupo entra en el plan solo si tiene variantes que fusionar o
  * si el cliente elegido aún necesita cambiar de nombre o reactivarse; así correrlo dos veces no propone nada.
+ * Los clientes que no están en la lista también se fusionan cuando su nombre se repite (el índice único
+ * `uq_clientes_nombre` no se puede crear mientras haya repetidos, estén activos o no).
  * @param {Array<Object>} clientes - Filas con id, nombre, activo, creado_en, clave y con_documentos.
  * @param {string[]} [canonicos] - Nombres válidos (por omisión, los de la carpeta).
- * @returns {{grupos: Array<Object>, desactivar: Array<Object>}}
+ * @returns {{grupos: Array<Object>, desactivar: Array<Object>, faltantes: string[]}} `faltantes` son los
+ *   nombres de la lista que no tienen ningún cliente en el catálogo.
  */
 function planificarConsolidacion(clientes, canonicos = NOMBRES_CANONICOS) {
   const porNormalizado = new Map();
@@ -36,11 +64,11 @@ function planificarConsolidacion(clientes, canonicos = NOMBRES_CANONICOS) {
   }
 
   const agrupados = new Map();
-  const desactivar = [];
+  const ajenos = [];
   for (const cliente of clientes) {
     const normalizado = normalizarRazonSocial(cliente.nombre);
     if (!porNormalizado.has(normalizado)) {
-      if (Number(cliente.activo) === 1) desactivar.push(cliente);
+      ajenos.push(cliente);
       continue;
     }
     if (!agrupados.has(normalizado)) agrupados.set(normalizado, []);
@@ -51,21 +79,37 @@ function planificarConsolidacion(clientes, canonicos = NOMBRES_CANONICOS) {
   for (const [normalizado, miembros] of agrupados) {
     const canonico = porNormalizado.get(normalizado);
     const exactos = miembros.filter((m) => m.nombre === canonico);
-    const conservar = exactos.length
-      ? exactos[0]
-      : [...miembros].sort(
-          (a, b) =>
-            Number(b.con_documentos || 0) - Number(a.con_documentos || 0) ||
-            (b.clave ? 1 : 0) - (a.clave ? 1 : 0) ||
-            new Date(a.creado_en) - new Date(b.creado_en) ||
-            a.id - b.id
-        )[0];
+    const conservar = exactos.length ? exactos[0] : elegirConservar(miembros);
     const fusionar = miembros.filter((m) => m.id !== conservar.id).sort((a, b) => a.id - b.id);
     const necesitaCambio = conservar.nombre !== canonico || Number(conservar.activo) !== 1;
     if (fusionar.length === 0 && !necesitaCambio) continue;
     grupos.push({ canonico, conservar, fusionar });
   }
-  return { grupos, desactivar };
+
+  // Repetidos entre los clientes ajenos: se fusionan para que el índice único pueda crearse. Se
+  // conserva su nombre y su estado; si el cliente que queda está activo, luego se desactiva.
+  const ajenosPorColacion = new Map();
+  for (const cliente of ajenos) {
+    const clave = claveDeColacion(cliente.nombre);
+    if (!ajenosPorColacion.has(clave)) ajenosPorColacion.set(clave, []);
+    ajenosPorColacion.get(clave).push(cliente);
+  }
+  const fusionados = new Set();
+  for (const miembros of ajenosPorColacion.values()) {
+    if (miembros.length < 2) continue;
+    const conservar = elegirConservar(miembros);
+    const fusionar = miembros.filter((m) => m.id !== conservar.id).sort((a, b) => a.id - b.id);
+    fusionar.forEach((cliente) => fusionados.add(cliente.id));
+    grupos.push({ canonico: conservar.nombre, conservar, fusionar, ajeno: true });
+  }
+
+  const desactivar = ajenos.filter(
+    (cliente) => Number(cliente.activo) === 1 && !fusionados.has(cliente.id)
+  );
+  const faltantes = [...porNormalizado]
+    .filter(([normalizado]) => !agrupados.has(normalizado))
+    .map(([, nombre]) => nombre);
+  return { grupos, desactivar, faltantes };
 }
 
 /** Pregunta por grupo en la consola; devuelve true solo si el usuario escribe «si». */
@@ -74,7 +118,9 @@ async function confirmarPorConsola(grupo) {
   const interfaz = createInterface({ input: process.stdin, output: process.stdout });
   try {
     const respuesta = await interfaz.question(
-      `Consolidar "${grupo.canonico}" (se conserva el id ${grupo.conservar.id}, se fusionan ${
+      `${grupo.ajeno ? 'Fusionar repetidos de un cliente fuera de la lista' : 'Consolidar'} "${
+        grupo.canonico
+      }" (se conserva el id ${grupo.conservar.id}, se fusionan ${
         grupo.fusionar.length
       }) - escribe "si" para continuar: `
     );
@@ -84,7 +130,10 @@ async function confirmarPorConsola(grupo) {
   }
 }
 
-/** Pregunta una sola vez por la desactivación de los clientes ajenos; true solo si escribe «si». */
+/**
+ * Pregunta una sola vez por la desactivación de los clientes ajenos. Es la acción más amplia del
+ * script, así que no basta con «si»: hay que escribir cuántos clientes se van a desactivar.
+ */
 async function confirmarDesactivarPorConsola(clientes) {
   const { createInterface } = require('node:readline/promises');
   const interfaz = createInterface({ input: process.stdin, output: process.stdout });
@@ -92,9 +141,9 @@ async function confirmarDesactivarPorConsola(clientes) {
     const lista = clientes.map((cliente) => `  - ${cliente.id}: ${cliente.nombre}`).join('\n');
     const respuesta = await interfaz.question(
       `Se desactivarán ${clientes.length} clientes que no están en la lista de carpetas:\n${lista}\n` +
-        'Escribe "si" para desactivarlos: '
+        `Para confirmar, escribe el número de clientes que se desactivan (${clientes.length}): `
     );
-    return respuesta.trim().toLowerCase() === 'si';
+    return respuesta.trim() === String(clientes.length);
   } finally {
     interfaz.close();
   }
@@ -109,6 +158,24 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
   );
   await ejec('DELETE FROM cliente_contador WHERE cliente_id = ?', [fuenteId]);
 
+  // La clave de `cartera_actividad` es (cliente_id, tipo_id): si el cliente conservado ya tiene ese tipo
+  // con otro contador, el IGNORE descartaría en silencio al contador de la variante. Se aborta mejor.
+  const choques = await ejec(
+    `SELECT o.tipo_id, o.usuario_id AS usuario_fuente, d.usuario_id AS usuario_destino
+     FROM cartera_actividad o
+     JOIN cartera_actividad d ON d.cliente_id = ? AND d.tipo_id = o.tipo_id
+     WHERE o.cliente_id = ? AND o.usuario_id <> d.usuario_id`,
+    [destinoId, fuenteId]
+  );
+  if (choques.length > 0) {
+    const detalle = choques
+      .map((c) => `tipo ${c.tipo_id}: contadores ${c.usuario_destino} y ${c.usuario_fuente}`)
+      .join('; ');
+    throw new Error(
+      `No se consolidó "${nombreFuente}" en el cliente ${destinoId}: lleva la misma actividad con otro contador (${detalle}). ` +
+        'No se cambió nada. Deja un solo contador por actividad en uno de los dos clientes y vuelve a correr el script.'
+    );
+  }
   await ejec(
     `INSERT IGNORE INTO cartera_actividad (usuario_id, cliente_id, tipo_id, creado_en)
      SELECT usuario_id, ?, tipo_id, creado_en FROM cartera_actividad WHERE cliente_id = ?`,
@@ -170,6 +237,9 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
  * sola transacción. `aprobar` se inyecta en las pruebas; en la consola se pregunta grupo por grupo.
  * @param {number[]} [limitarA] - Si se da, solo se consideran estos ids de cliente (las pruebas lo usan
  *   para no tocar el catálogo; en producción permite aprobar un grupo a la vez).
+ * @param {boolean} [todoElCatalogo] - Para aplicar sin `limitarA` hay que pedirlo de forma explícita.
+ * @param {boolean} [permitirFaltantes] - Para aplicar aunque algún nombre de la lista no exista en el
+ *   catálogo (por omisión se aborta: sería señal de base equivocada o de un nombre mal escrito).
  * @returns {Promise<Object>} El plan ejecutado (los grupos que el usuario aprobó).
  */
 async function consolidarClientes({
@@ -179,7 +249,16 @@ async function consolidarClientes({
   aprobarDesactivar,
   ejecutar,
   limitarA,
+  todoElCatalogo = false,
+  permitirFaltantes = false,
 } = {}) {
+  if (aplicar && !Array.isArray(limitarA) && !todoElCatalogo) {
+    throw new Error(
+      'No se aplicó nada: falta indicar a qué clientes afecta. ' +
+        'Sin una lista de ids, el script puede desactivar todo el catálogo. ' +
+        'Corre la vista previa y, si el plan es correcto, vuelve a correr con --aplicar --todo-el-catalogo.'
+    );
+  }
   const consultar = ejecutar || query;
   let clientes = await consultar(`
     SELECT c.id, c.nombre, c.activo, c.creado_en, c.clave,
@@ -192,6 +271,17 @@ async function consolidarClientes({
   }
   const plan = planificarConsolidacion(clientes, canonicos);
   if (!aplicar) return plan;
+
+  // Si ningún cliente coincide con un nombre de la lista, todo el catálogo caería en «desactivar».
+  if (plan.faltantes.length > 0 && !permitirFaltantes) {
+    throw new Error(
+      `No se aplicó nada: no hay ningún cliente para ${plan.faltantes
+        .map((nombre) => `"${nombre}"`)
+        .join(', ')}. ` +
+        'Puede ser una base equivocada o un nombre mal escrito. ' +
+        'Revisa la vista previa; si es correcto, vuelve a correr con --permitir-faltantes.'
+    );
+  }
 
   const aprobados = [];
   for (const grupo of plan.grupos) {
@@ -214,10 +304,13 @@ async function consolidarClientes({
       for (const fuente of grupo.fusionar) {
         await moverReferencias(ejec, destinoId, fuente.id, fuente.nombre, grupo.canonico);
       }
-      await ejec('UPDATE clientes SET nombre = ?, activo = 1 WHERE id = ?', [grupo.canonico, destinoId]);
+      // En los repetidos de clientes fuera de la lista el que queda conserva su nombre y su estado.
+      if (!grupo.ajeno) {
+        await ejec('UPDATE clientes SET nombre = ?, activo = 1 WHERE id = ?', [grupo.canonico, destinoId]);
+      }
       // Los casos y auditorías se ligan al cliente por texto: al renombrar al conservado también
       // se reescribe el nombre que tenía antes.
-      if (grupo.conservar.nombre !== grupo.canonico) {
+      if (!grupo.ajeno && grupo.conservar.nombre !== grupo.canonico) {
         await ejec('UPDATE casos SET cliente = ? WHERE LOWER(cliente) = LOWER(?)', [
           grupo.canonico,
           grupo.conservar.nombre,
@@ -246,7 +339,11 @@ async function consolidarClientes({
 async function main() {
   require('dotenv').config();
   const aplicar = process.argv.includes('--aplicar');
-  const plan = await consolidarClientes({ aplicar });
+  const plan = await consolidarClientes({
+    aplicar,
+    todoElCatalogo: process.argv.includes('--todo-el-catalogo'),
+    permitirFaltantes: process.argv.includes('--permitir-faltantes'),
+  });
   console.log(JSON.stringify(plan, null, 2));
 }
 
