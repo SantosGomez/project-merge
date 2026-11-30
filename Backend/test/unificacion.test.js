@@ -190,6 +190,34 @@ describe('unificación: el importador no duplica nombres (rebanada 56e)', () => 
   });
 });
 
+describe('unificación: el importador no se cae por una clave ya usada (rebanada 56e)', () => {
+  const sufijo = Date.now().toString(36);
+  const razonA = `ZZ CLIENTE SIN CLAVE ${sufijo} SA DE CV`;
+  const razonB = `ZZ CLIENTE CON CLAVE ${sufijo} SA DE CV`;
+  const clave = 'Q' + Math.random().toString(36).slice(2, 5);
+
+  after(async () => {
+    await deshacerImportacion({ soloOrigen: [910201] });
+    await query('DELETE FROM clientes WHERE nombre IN (?, ?)', [razonA, razonB]);
+  });
+
+  test('si la clave del origen ya es de otro cliente, se liga por nombre sin copiarla', async () => {
+    const a = (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [razonA])).insertId;
+    await query('INSERT INTO clientes (usuario_id, clave, nombre, activo, creado_en) VALUES (NULL, ?, ?, 1, NOW())', [clave, razonB]);
+
+    const resumen = await importarDocumentos({
+      usuarios: [],
+      clientes: [
+        { id: 910201, clave, rfc: null, razon_social: razonA, email: 'x@y.mx', telefono: null, estado: 'ACTIVO', created_at: new Date() },
+      ],
+    });
+    assert.strictEqual(resumen.clientes.ligados, 1);
+    const [fila] = await query('SELECT clave, email FROM clientes WHERE id = ?', [a]);
+    assert.strictEqual(fila.clave, null, 'la clave ajena no se copia');
+    assert.strictEqual(fila.email, 'x@y.mx', 'lo demás sí se copia');
+  });
+});
+
 describe('unificación: importación desde la base de documentos', () => {
   let contador;
   let clienteExistenteId;

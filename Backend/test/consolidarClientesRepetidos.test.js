@@ -7,6 +7,7 @@ const {
   cerrarBaseDeDatos,
 } = require('../soporte-pruebas/bd');
 const { query } = require('../src/config/db');
+const { configurarSalida } = require('../src/utils/bitacoraSeguridad');
 const {
   NOMBRES_CANONICOS,
   planificarConsolidacion,
@@ -33,6 +34,16 @@ const canonicoChoque = `ZZ TEST CHOQUE ${SUFIJO} SA DE CV`;
 const varianteChoque = `zz test choque ${SUFIJO}, S.A. de C.V.`;
 const otroFaltante = `ZZ TEST AJENO FALTANTE ${SUFIJO} SA DE CV`;
 const inexistente = `ZZ TEST NO EXISTE ${SUFIJO} SA DE CV`;
+const canonicoMapa = `ZZ TEST MAPA ${SUFIJO} SA DE CV`;
+const varianteMapa = `zz test mapa ${SUFIJO}, S.A. de C.V.`;
+const canonicoObsoleto = `ZZ TEST OBSOLETO ${SUFIJO} SA DE CV`;
+const varianteObsoleto = `zz test obsoleto ${SUFIJO}, S.A. de C.V.`;
+const varianteObsoletoRenombrada = `ZZ TEST OBSOLETO RENOMBRADA ${SUFIJO} SA DE CV`;
+const canonicoClaves = `ZZ TEST CLAVES ${SUFIJO} SA DE CV`;
+const varianteClaves = `zz test claves ${SUFIJO}, S.A. de C.V.`;
+const ID_ORIGEN_MAPA = 2000000000 + Math.floor(Math.random() * 100000);
+const claveUno = 'Y' + Math.random().toString(36).slice(2, 5);
+const claveDos = 'X' + Math.random().toString(36).slice(2, 5);
 const canonicoUsuario = `ZZ TEST USUARIO ${SUFIJO} SA DE CV`;
 const varianteUsuario = `zz test usuario ${SUFIJO}, S.A. de C.V.`;
 
@@ -61,11 +72,19 @@ describe('rebanada 56e: consolidar clientes repetidos', () => {
       canonicoChoque,
       varianteChoque,
       otroFaltante,
+      canonicoMapa,
+      varianteMapa,
+      canonicoObsoleto,
+      varianteObsoleto,
+      varianteObsoletoRenombrada,
+      canonicoClaves,
+      varianteClaves,
     ];
     const marcas = nombres.map(() => '?').join(', ');
     await query('DELETE FROM documentos WHERE folio IN (?, ?)', [folio, folioRenombre]);
     await query(`DELETE FROM auditorias WHERE Cliente IN (${marcas})`, nombres);
     await query(`DELETE FROM casos WHERE cliente IN (${marcas})`, nombres);
+    await query('DELETE FROM unificacion_mapa WHERE id_origen = ?', [ID_ORIGEN_MAPA]);
     await query(`DELETE FROM cartera_actividad WHERE cliente_id IN (SELECT id FROM clientes WHERE nombre IN (${marcas}))`, nombres);
     await query(`DELETE FROM cliente_contador WHERE cliente_id IN (SELECT id FROM clientes WHERE nombre IN (${marcas}))`, nombres);
     await query("DELETE FROM tipos_actividad WHERE nombre LIKE 'ZZ TEST TIPO%'");
@@ -385,6 +404,102 @@ describe('rebanada 56e: consolidar clientes repetidos', () => {
     assert.strictEqual(existentes.length, 2, 'la variante no se borró');
     const filas = await query('SELECT usuario_id, cliente_id FROM cartera_actividad WHERE tipo_id = ? ORDER BY cliente_id', [tipo]);
     assert.strictEqual(filas.length, 2, 'las dos asignaciones siguen en su sitio');
+  });
+
+  test('el mapa del importador apunta al cliente que quedó y pasa a «ligado»', async () => {
+    const conservar = (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [canonicoMapa])).insertId;
+    const fusionar = (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [varianteMapa])).insertId;
+    await query("INSERT INTO unificacion_mapa (tabla, id_origen, id_destino, accion, creado_en) VALUES ('clientes', ?, ?, 'insertado', NOW())", [
+      ID_ORIGEN_MAPA,
+      fusionar,
+    ]);
+
+    await consolidarClientes({
+      canonicos: [canonicoMapa],
+      aplicar: true,
+      aprobar: async () => true,
+      limitarA: [conservar, fusionar],
+    });
+
+    const [fila] = await query('SELECT id_destino, accion FROM unificacion_mapa WHERE tabla = ? AND id_origen = ?', ['clientes', ID_ORIGEN_MAPA]);
+    assert.strictEqual(Number(fila.id_destino), conservar, 'ya no apunta al cliente borrado');
+    assert.strictEqual(fila.accion, 'ligado', 'deshacer nunca borrará a un cliente que ya existía');
+  });
+
+  test('si el catálogo cambió entre la vista previa y la escritura, no se aplica nada', async () => {
+    const conservar = (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [canonicoObsoleto])).insertId;
+    const fusionar = (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [varianteObsoleto])).insertId;
+
+    await assert.rejects(
+      consolidarClientes({
+        canonicos: [canonicoObsoleto],
+        aplicar: true,
+        // Mientras «se piensa» la respuesta, alguien renombra a la variante.
+        aprobar: async () => {
+          await query('UPDATE clientes SET nombre = ? WHERE id = ?', [varianteObsoletoRenombrada, fusionar]);
+          return true;
+        },
+        limitarA: [conservar, fusionar],
+      }),
+      /el catálogo cambió desde la vista previa/
+    );
+    const filas = await query('SELECT id FROM clientes WHERE id IN (?, ?)', [conservar, fusionar]);
+    assert.strictEqual(filas.length, 2, 'no se fusionó nada');
+  });
+
+  test('el contador conserva su fecha de asignación más antigua y las juntas siguen ligadas al cliente', async () => {
+    const contador = await crearUsuarioDePrueba('contador');
+    const conservar = (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [canonicoClaves])).insertId;
+    const fusionar = (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [varianteClaves])).insertId;
+    await query("INSERT INTO cliente_contador (cliente_id, usuario_id, asignado_en) VALUES (?, ?, '2026-06-01 00:00:00.000'), (?, ?, '2020-01-01 00:00:00.000')", [
+      conservar,
+      contador.id,
+      fusionar,
+      contador.id,
+    ]);
+    await query(
+      'INSERT INTO juntas (titulo, inicio, fin, creado_por, creado_en, actualizado_en, cliente) VALUES (?, NOW(), NOW(), ?, NOW(), NOW(), ?)',
+      [`ZZ TEST JUNTA ${SUFIJO}`, contador.id, varianteClaves]
+    );
+
+    await consolidarClientes({
+      canonicos: [canonicoClaves],
+      aplicar: true,
+      aprobar: async () => true,
+      limitarA: [conservar, fusionar],
+    });
+
+    const [vinculo] = await query('SELECT asignado_en FROM cliente_contador WHERE cliente_id = ? AND usuario_id = ?', [conservar, contador.id]);
+    assert.strictEqual(new Date(vinculo.asignado_en).getFullYear(), 2020, 'gana la asignación más antigua');
+    const [junta] = await query('SELECT cliente FROM juntas WHERE creado_por = ?', [contador.id]);
+    assert.strictEqual(junta.cliente, canonicoClaves, 'el texto de la junta se actualizó');
+  });
+
+  test('si el conservado ya tiene otra clave, la de la variante se descarta y queda en la bitácora', async () => {
+    const nombreUno = `ZZ TEST CLAVES B ${SUFIJO} SA DE CV`;
+    const nombreDos = `zz test claves b ${SUFIJO}, S.A. de C.V.`;
+    const conservar = (await query('INSERT INTO clientes (usuario_id, clave, nombre, activo, creado_en) VALUES (NULL, ?, ?, 1, NOW())', [claveUno, nombreUno])).insertId;
+    const fusionar = (await query('INSERT INTO clientes (usuario_id, clave, nombre, activo, creado_en) VALUES (NULL, ?, ?, 1, NOW())', [claveDos, nombreDos])).insertId;
+    const lineas = [];
+    const restaurar = configurarSalida((linea) => lineas.push(linea));
+    try {
+      await consolidarClientes({
+        canonicos: [nombreUno],
+        aplicar: true,
+        aprobar: async () => true,
+        limitarA: [conservar, fusionar],
+      });
+    } finally {
+      restaurar();
+    }
+    const [fila] = await query('SELECT clave FROM clientes WHERE id = ?', [conservar]);
+    assert.strictEqual(fila.clave, claveUno, 'el conservado mantiene su clave');
+    const eventos = lineas.map((linea) => JSON.parse(linea));
+    const descartado = eventos.find((e) => e.evento === 'consolidar_clientes_dato_descartado');
+    assert.ok(descartado, 'la clave descartada queda en la bitácora');
+    assert.strictEqual(descartado.campos, 'clave');
+    assert.ok(eventos.some((e) => e.evento === 'consolidar_clientes_grupo'), 'cada grupo aplicado se registra');
+    await query('DELETE FROM clientes WHERE id = ?', [conservar]);
   });
 
   test('correrlo otra vez no cambia nada', async () => {

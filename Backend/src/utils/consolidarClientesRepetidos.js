@@ -15,6 +15,7 @@
 
 const { query, pool, conTransaccion } = require('../config/db');
 const { normalizarRazonSocial } = require('./importarDocumentos');
+const { registrar } = require('./bitacoraSeguridad');
 
 /** Nombres de las carpetas de `##RECEPCION DE PAPELERIA_CLIENTES`, sin el prefijo numérico. */
 const NOMBRES_CANONICOS = [
@@ -112,48 +113,90 @@ function planificarConsolidacion(clientes, canonicos = NOMBRES_CANONICOS) {
   return { grupos, desactivar, faltantes };
 }
 
+/**
+ * Una sola interfaz de lectura para todas las preguntas de la corrida: con una por pregunta, lo que ya
+ * se escribió en el búfer se perdería si la entrada no es una terminal.
+ */
+function crearConsola() {
+  let interfaz = null;
+  return {
+    preguntar: (texto) => {
+      if (!interfaz) {
+        const { createInterface } = require('node:readline/promises');
+        interfaz = createInterface({ input: process.stdin, output: process.stdout });
+      }
+      return interfaz.question(texto);
+    },
+    cerrar: () => interfaz && interfaz.close(),
+  };
+}
+
 /** Pregunta por grupo en la consola; devuelve true solo si el usuario escribe «si». */
-async function confirmarPorConsola(grupo) {
-  const { createInterface } = require('node:readline/promises');
-  const interfaz = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    const respuesta = await interfaz.question(
-      `${grupo.ajeno ? 'Fusionar repetidos de un cliente fuera de la lista' : 'Consolidar'} "${
-        grupo.canonico
-      }" (se conserva el id ${grupo.conservar.id}, se fusionan ${
-        grupo.fusionar.length
-      }) - escribe "si" para continuar: `
-    );
-    return respuesta.trim().toLowerCase() === 'si';
-  } finally {
-    interfaz.close();
-  }
+async function confirmarPorConsola(grupo, consola) {
+  const respuesta = await consola.preguntar(
+    `${grupo.ajeno ? 'Fusionar repetidos de un cliente fuera de la lista' : 'Consolidar'} "${
+      grupo.canonico
+    }" (se conserva el id ${grupo.conservar.id}, se fusionan ${
+      grupo.fusionar.length
+    }) - escribe "si" para continuar: `
+  );
+  return respuesta.trim().toLowerCase() === 'si';
 }
 
 /**
  * Pregunta una sola vez por la desactivación de los clientes ajenos. Es la acción más amplia del
  * script, así que no basta con «si»: hay que escribir cuántos clientes se van a desactivar.
  */
-async function confirmarDesactivarPorConsola(clientes) {
-  const { createInterface } = require('node:readline/promises');
-  const interfaz = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    const lista = clientes.map((cliente) => `  - ${cliente.id}: ${cliente.nombre}`).join('\n');
-    const respuesta = await interfaz.question(
-      `Se desactivarán ${clientes.length} clientes que no están en la lista de carpetas:\n${lista}\n` +
-        `Para confirmar, escribe el número de clientes que se desactivan (${clientes.length}): `
+async function confirmarDesactivarPorConsola(clientes, consola) {
+  const lista = clientes.map((cliente) => `  - ${cliente.id}: ${cliente.nombre}`).join('\n');
+  const respuesta = await consola.preguntar(
+    `Se desactivarán ${clientes.length} clientes que no están en la lista de carpetas:\n${lista}\n` +
+      `Para confirmar, escribe el número de clientes que se desactivan (${clientes.length}): `
+  );
+  return respuesta.trim() === String(clientes.length);
+}
+
+/**
+ * Entre la vista previa y la escritura puede pasar mucho tiempo (preguntas por consola, otros usuarios).
+ * Dentro de la transacción se bloquean los clientes del plan y se comprueba que siguen igual.
+ */
+async function verificarPlanVigente(ejec, grupos, desactivar) {
+  const esperados = new Map();
+  for (const grupo of grupos) {
+    for (const cliente of [grupo.conservar, ...grupo.fusionar]) esperados.set(cliente.id, cliente);
+  }
+  for (const cliente of desactivar) esperados.set(cliente.id, cliente);
+  const ids = [...esperados.keys()];
+  if (ids.length === 0) return;
+  const filas = await ejec(
+    `SELECT id, nombre, activo FROM clientes WHERE id IN (${ids.map(() => '?').join(', ')}) FOR UPDATE`,
+    ids
+  );
+  const actuales = new Map(filas.map((fila) => [Number(fila.id), fila]));
+  const cambiados = ids.filter((id) => {
+    const actual = actuales.get(Number(id));
+    const previsto = esperados.get(id);
+    return !actual || actual.nombre !== previsto.nombre || Number(actual.activo) !== Number(previsto.activo);
+  });
+  if (cambiados.length > 0) {
+    throw new Error(
+      `No se aplicó nada: el catálogo cambió desde la vista previa (clientes ${cambiados.join(', ')}). ` +
+        'Se canceló para no consolidar con datos viejos. Vuelve a correr la vista previa y aprueba de nuevo.'
     );
-    return respuesta.trim() === String(clientes.length);
-  } finally {
-    interfaz.close();
   }
 }
 
-/** Mueve a la fila conservada lo que apuntaba a la fila que se fusiona. */
+/**
+ * Mueve a la fila conservada lo que apuntaba a la fila que se fusiona.
+ * @returns {Promise<string[]>} Campos de contacto de la variante que se descartaron porque el conservado
+ *   ya tenía otro valor (se avisan en la bitácora al terminar).
+ */
 async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreCanonico) {
   await ejec(
-    `INSERT IGNORE INTO cliente_contador (cliente_id, usuario_id, asignado_en)
-     SELECT ?, usuario_id, asignado_en FROM cliente_contador WHERE cliente_id = ?`,
+    `INSERT INTO cliente_contador (cliente_id, usuario_id, asignado_en)
+     SELECT ?, o.usuario_id, o.asignado_en
+     FROM (SELECT usuario_id, asignado_en FROM cliente_contador WHERE cliente_id = ?) o
+     ON DUPLICATE KEY UPDATE asignado_en = LEAST(cliente_contador.asignado_en, o.asignado_en)`,
     [destinoId, fuenteId]
   );
   await ejec('DELETE FROM cliente_contador WHERE cliente_id = ?', [fuenteId]);
@@ -205,12 +248,20 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
   }
   await ejec('UPDATE casos SET cliente = ? WHERE LOWER(cliente) = LOWER(?)', [nombreCanonico, nombreFuente]);
   await ejec('UPDATE auditorias SET Cliente = ? WHERE LOWER(Cliente) = LOWER(?)', [nombreCanonico, nombreFuente]);
+  await ejec('UPDATE juntas SET cliente = ? WHERE LOWER(cliente) = LOWER(?)', [nombreCanonico, nombreFuente]);
 
+  const [datosDestino] = await ejec('SELECT clave, rfc, email, telefono FROM clientes WHERE id = ?', [destinoId]);
   const [datosFuente] = await ejec(
     'SELECT clave, rfc, email, telefono FROM clientes WHERE id = ?',
     [fuenteId]
   );
   await ejec('DELETE FROM clientes WHERE id = ?', [fuenteId]);
+  // El mapa del importador debe apuntar al cliente que quedó. Pasa a «ligado»: así `--deshacer` solo
+  // limpia sus datos de contacto y nunca borra a un cliente que ya existía antes de importar.
+  await ejec(
+    "UPDATE unificacion_mapa SET id_destino = ?, accion = 'ligado' WHERE tabla = 'clientes' AND id_destino = ?",
+    [destinoId, fuenteId]
+  );
   // Los datos de contacto de la variante no se pierden: se copian solo donde el conservado los tiene
   // vacíos. Va después del borrado para no chocar con los índices únicos (clave).
   if (datosFuente) {
@@ -230,6 +281,17 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
       ]
     );
   }
+  const descartados = [];
+  if (datosFuente && datosDestino) {
+    for (const campo of ['clave', 'rfc', 'email', 'telefono']) {
+      const propio = datosDestino[campo];
+      const ajeno = datosFuente[campo];
+      if (propio && ajeno && String(propio).toLowerCase() !== String(ajeno).toLowerCase()) {
+        descartados.push(campo);
+      }
+    }
+  }
+  return descartados;
 }
 
 /**
@@ -284,25 +346,35 @@ async function consolidarClientes({
   }
 
   const aprobados = [];
-  for (const grupo of plan.grupos) {
-    const respuesta = aprobar ? await aprobar(grupo) : await confirmarPorConsola(grupo);
-    if (respuesta) aprobados.push(grupo);
-  }
-
-  // La desactivación de los clientes ajenos se aprueba aparte: aprobar los grupos no la autoriza.
   let desactivarAprobados = [];
-  if (plan.desactivar.length > 0) {
-    const decidir = aprobarDesactivar || confirmarDesactivarPorConsola;
-    if (await decidir(plan.desactivar)) desactivarAprobados = plan.desactivar;
+  const consola = crearConsola();
+  try {
+    for (const grupo of plan.grupos) {
+      const respuesta = aprobar ? await aprobar(grupo) : await confirmarPorConsola(grupo, consola);
+      if (respuesta) aprobados.push(grupo);
+    }
+
+    // La desactivación de los clientes ajenos se aprueba aparte: aprobar los grupos no la autoriza.
+    if (plan.desactivar.length > 0) {
+      const aprobada = aprobarDesactivar
+        ? await aprobarDesactivar(plan.desactivar)
+        : await confirmarDesactivarPorConsola(plan.desactivar, consola);
+      if (aprobada) desactivarAprobados = plan.desactivar;
+    }
+  } finally {
+    consola.cerrar();
   }
 
+  const descartes = [];
   await conTransaccion(async (ejec) => {
+    await verificarPlanVigente(ejec, aprobados, desactivarAprobados);
     for (const grupo of aprobados) {
       const destinoId = grupo.conservar.id;
       // Primero se fusionan y borran las variantes: así el renombrado no choca con `uq_clientes_nombre`
       // (su colación no distingue mayúsculas, y una variante en minúsculas aún existiría).
       for (const fuente of grupo.fusionar) {
-        await moverReferencias(ejec, destinoId, fuente.id, fuente.nombre, grupo.canonico);
+        const campos = await moverReferencias(ejec, destinoId, fuente.id, fuente.nombre, grupo.canonico);
+        if (campos.length > 0) descartes.push({ conservar: destinoId, fuente: fuente.id, campos });
       }
       // En los repetidos de clientes fuera de la lista el que queda conserva su nombre y su estado.
       if (!grupo.ajeno) {
@@ -319,6 +391,10 @@ async function consolidarClientes({
           grupo.canonico,
           grupo.conservar.nombre,
         ]);
+        await ejec('UPDATE juntas SET cliente = ? WHERE LOWER(cliente) = LOWER(?)', [
+          grupo.canonico,
+          grupo.conservar.nombre,
+        ]);
       }
       await ejec(
         `UPDATE clientes SET usuario_id = COALESCE((
@@ -329,9 +405,33 @@ async function consolidarClientes({
       );
     }
     for (const cliente of desactivarAprobados) {
-      await ejec('UPDATE clientes SET activo = 0 WHERE id = ?', [cliente.id]);
+      await ejec('UPDATE clientes SET activo = 0 WHERE id = ? AND activo = 1', [cliente.id]);
     }
   });
+
+  // Operación sin vuelta atrás: queda en la bitácora qué se fusionó, qué se desactivó y qué se descartó.
+  for (const grupo of aprobados) {
+    registrar('consolidar_clientes_grupo', null, {
+      canonico: grupo.canonico,
+      conservar: grupo.conservar.id,
+      fusionados: grupo.fusionar.map((c) => c.id).join(','),
+      ajeno: Boolean(grupo.ajeno),
+    });
+  }
+  if (desactivarAprobados.length > 0) {
+    registrar('consolidar_clientes_desactivados', null, {
+      total: desactivarAprobados.length,
+      ids: desactivarAprobados.map((c) => c.id).join(','),
+    });
+  }
+  for (const descarte of descartes) {
+    registrar(
+      'consolidar_clientes_dato_descartado',
+      null,
+      { conservar: descarte.conservar, fuente: descarte.fuente, campos: descarte.campos.join(',') },
+      'warn'
+    );
+  }
 
   return { ...plan, grupos: aprobados, desactivar: desactivarAprobados };
 }
@@ -350,7 +450,7 @@ async function main() {
 if (require.main === module) {
   main()
     .catch((error) => {
-      console.error(error.message);
+      registrar('consolidar_clientes_error', null, { mensaje: error.message }, 'error');
       process.exitCode = 1;
     })
     .finally(() => pool.end());

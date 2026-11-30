@@ -151,10 +151,14 @@ async function importarClientes(q, clientes) {
     const pareja = porNombre.get(nombre) || (c.clave && destino.find((d) => d.clave === c.clave));
 
     if (pareja) {
+      // La clave se copia solo si ningún otro cliente del destino la tiene: `uq_clientes_clave`
+      // cancelaría la importación completa.
+      const claveLibre = c.clave && !destino.some((d) => d.clave === c.clave && d.id !== pareja.id);
       await q(
         'UPDATE clientes SET clave = COALESCE(clave, ?), email = COALESCE(email, ?), telefono = COALESCE(telefono, ?) WHERE id = ?',
-        [c.clave || null, c.email || null, c.telefono || null, pareja.id]
+        [claveLibre ? c.clave : null, c.email || null, c.telefono || null, pareja.id]
       );
+      if (claveLibre && !pareja.clave) pareja.clave = c.clave;
       // Si el cliente ya tenía contador, su fila en cliente_contador debe existir (no se quita al deshacer).
       if (pareja.usuario_id) await agregarContador(pareja.id, pareja.usuario_id, q);
       await registrarEnMapa(q, 'clientes', c.id, pareja.id, 'ligado');

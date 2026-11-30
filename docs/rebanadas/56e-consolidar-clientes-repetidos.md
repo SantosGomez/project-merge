@@ -81,3 +81,9 @@ Fuera de esta lista, el implementer para y pregunta.
 ## Veredicto del reviewer (vuelta 1)
 
 VEREDICTO: PENDIENTE (rebanada de riesgo alto). Se lanzó el revisor independiente, pero el proveedor devolvió `Rate limit exceeded: free-models-per-day`; no es un hallazgo de código. Queda pendiente relanzarlo cuando haya crédito. La revisión local de lectura sí comprobó el alcance, la transacción, los mínimos y el no borrado de ajenos.
+## Revisión del 2026-11-30 (dos pasadas de solo lectura) y correcciones
+
+- **Corregido:** casos, auditorías y juntas del conservado al renombrarlo; orden rename tras fusionar; aprobación aparte (escribiendo el número) para desactivar; guarda `limitarA`/`--todo-el-catalogo` y `faltantes`/`--permitir-faltantes`; fusión de repetidos entre ajenos; choque de contadores en `cartera_actividad` (aborta); herencia de clave/correo/teléfono/RFC; `COALESCE` de `usuario_id`; `asignado_en` más antiguo; plan revalidado con `FOR UPDATE` dentro de la transacción; `unificacion_mapa` remapeado a `ligado`; bitácora (`consolidar_clientes_*`); una sola interfaz de lectura; el importador no copia una clave ya usada por otro cliente.
+- **Verificado leyendo `almacenamiento.mjs`:** renombrar un cliente no rompe los adjuntos (la carpeta existente se reutiliza y la ruta se guarda en `documentos`).
+- **Límites que se conservan:** los casos y auditorías se ligan por texto, así que un caso con un nombre que no sea exactamente el de alguna fila (salvo mayúsculas) no se actualiza; `normalizarRazonSocial` ignora el tipo de sociedad; la aserción de `auditorias` no tiene prueba propia.
+- **Pendiente para producción (fase 5):** respaldo de `db_datos` y de `adjuntos` con prueba de restauración, vista previa guardada y revisada con los repetidos de todo el catálogo, ensayo en una copia restaurada, orden fijado entre consolidar e importar, y comprobación en navegador. Criterios A, C7 (índice) y D siguen sin cumplir hasta entonces.
