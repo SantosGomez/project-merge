@@ -21,6 +21,7 @@ const MINIMOS = {
   'ajustes.test.js': 5,
   'esquemaClienteContador.test.js': 6,
   'clienteContadorModel.test.js': 13,
+  'clienteIdCasosAuditoriasJuntas.test.js': 12,
   'clienteContadorPrincipal.test.js': 7,
   'indiceNombreClientes.test.js': 4,
   'ajustesClientesEscritura.test.js': 26,

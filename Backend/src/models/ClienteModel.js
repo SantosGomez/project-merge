@@ -314,7 +314,26 @@ async function desvincularDeCartera(usuarioId, clienteId) {
   });
 }
 
+/**
+ * Nombre de un cliente del catálogo. Rebanada 63a: los casos, auditorías y juntas que se ligan por
+ * `cliente_id` guardan además ese nombre como texto (copia), para que lo anterior siga funcionando.
+ * @param {number} clienteId - Id del cliente.
+ * @param {Function} [ejecutar] - `query` o la función de una transacción.
+ * @returns {Promise<string>} El nombre.
+ * @throws {Error} Con `code: 'CLIENTE_INEXISTENTE'` si el cliente no existe.
+ */
+async function nombreDe(clienteId, ejecutar = query) {
+  const filas = await ejecutar('SELECT nombre FROM clientes WHERE id = ?', [clienteId]);
+  if (filas.length === 0) {
+    const error = new Error('El cliente no existe en el catálogo.');
+    error.code = 'CLIENTE_INEXISTENTE';
+    throw error;
+  }
+  return filas[0].nombre;
+}
+
 module.exports = {
+  nombreDe,
   listarCartera,
   buscarParaCartera,
   vincularACartera,

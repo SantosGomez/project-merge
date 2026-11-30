@@ -1,6 +1,7 @@
 const { query, conTransaccion } = require('../config/db');
 const { formatLocalDate, nowLocal } = require('../utils/dateUtils');
 const { calcularEstado } = require('../utils/estadoJunta');
+const { nombreDe } = require('./ClienteModel');
 const { esAdministradorAtendido, permisosDeJunta, veAgendaCompleta } = require('../utils/accesoJuntas');
 
 /**
@@ -185,12 +186,14 @@ async function agendaDe(dueno, consultante, desde, hastaExclusivo) {
  * @param {Function} [avisos] - `async (ejecutar, juntaId)` que crea los avisos dentro de la misma transacción.
  * @returns {Promise<Object>} La junta creada.
  */
-async function crear(creadorId, consultante, { titulo, descripcion, inicio, fin, participantes, privada, cliente, modalidad, lugar }, avisos) {
+async function crear(creadorId, consultante, { titulo, descripcion, inicio, fin, participantes, privada, cliente, cliente_id = null, modalidad, lugar }, avisos) {
   const ahora = formatLocalDate(nowLocal());
   const id = await conTransaccion(async (ejecutar) => {
+    // Rebanada 63a: con `cliente_id` el texto es la copia del nombre del catálogo.
+    const textoCliente = cliente_id === null ? cliente : await nombreDe(cliente_id, ejecutar);
     const resultado = await ejecutar(
-      'INSERT INTO juntas (titulo, descripcion, inicio, fin, privada, cliente, modalidad, lugar, creado_por, creado_en, actualizado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [titulo, descripcion, inicio, fin, privada ? 1 : 0, cliente, modalidad, lugar, creadorId, ahora, ahora]
+      'INSERT INTO juntas (titulo, descripcion, inicio, fin, privada, cliente, cliente_id, modalidad, lugar, creado_por, creado_en, actualizado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [titulo, descripcion, inicio, fin, privada ? 1 : 0, textoCliente, cliente_id, modalidad, lugar, creadorId, ahora, ahora]
     );
     if (participantes.length > 0) {
       const marcas = participantes.map(() => '(?, ?)').join(', ');
@@ -218,17 +221,27 @@ async function crear(creadorId, consultante, { titulo, descripcion, inicio, fin,
 async function actualizar(
   id,
   consultante,
-  { titulo, descripcion, inicio, fin, participantes, privada, cliente, modalidad, lugar },
+  { titulo, descripcion, inicio, fin, participantes, privada, cliente, cliente_id, modalidad, lugar },
   { reiniciarRespuestas = false, avisos } = {}
 ) {
   await conTransaccion(async (ejecutar) => {
-    await ejecutar('UPDATE juntas SET titulo = ?, descripcion = ?, inicio = ?, fin = ?, privada = ?, cliente = ?, modalidad = ?, lugar = ?, actualizado_en = ? WHERE id = ?', [
+    // Rebanada 63a: con `cliente_id` el texto se copia del catálogo; si solo cambia el texto, el vínculo
+    // se quita. `cliente_id` va antes de `cliente` porque MariaDB evalúa los SET de izquierda a derecha.
+    const conId = cliente_id !== undefined && cliente_id !== null;
+    const textoCliente = conId ? await nombreDe(cliente_id, ejecutar) : cliente;
+    const asignacionCliente = conId
+      ? 'cliente_id = ?, cliente = ?'
+      : cliente_id === null
+        ? 'cliente_id = NULL, cliente = ?'
+        : 'cliente_id = IF(cliente = ?, cliente_id, NULL), cliente = ?';
+    const paramsCliente = conId ? [cliente_id, textoCliente] : cliente_id === null ? [textoCliente] : [textoCliente, textoCliente];
+    await ejecutar(`UPDATE juntas SET titulo = ?, descripcion = ?, inicio = ?, fin = ?, privada = ?, ${asignacionCliente}, modalidad = ?, lugar = ?, actualizado_en = ? WHERE id = ?`, [
       titulo,
       descripcion,
       inicio,
       fin,
       privada ? 1 : 0,
-      cliente,
+      ...paramsCliente,
       modalidad,
       lugar,
       formatLocalDate(nowLocal()),

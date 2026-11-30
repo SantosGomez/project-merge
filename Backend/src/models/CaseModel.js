@@ -1,5 +1,6 @@
 const { query } = require('../config/db');
 const { formatLocalDate, nowLocal, formatearFechaISO } = require('../utils/dateUtils');
+const { nombreDe } = require('./ClienteModel');
 
 /**
  * Busca un caso por su ID.
@@ -59,7 +60,7 @@ async function findParaAdministrador(usuarioId, { soloImportantes = false } = {}
  */
 async function findImportantesParaCalendario() {
   return query(
-    `SELECT c.id, c.contador_id, c.cliente, c.estado, c.prioridad, c.importante, c.descripcion, c.observaciones,
+    `SELECT c.id, c.contador_id, c.cliente, c.cliente_id, c.estado, c.prioridad, c.importante, c.descripcion, c.observaciones,
             DATE_FORMAT(c.fecha_inicio, '%Y-%m-%d') AS fecha_inicio,
             DATE_FORMAT(c.fecha_vencimiento, '%Y-%m-%d') AS fecha_vencimiento,
             c.creado_en, c.actualizado_en, c.en_proceso_en,
@@ -183,16 +184,19 @@ async function resumenPorContador(hoy, { soloImportantes = false } = {}) {
  * @param {Function} [ejecutar] - `query` o la función de una transacción (`conTransaccion`).
  * @returns {Promise<number>} ID del caso insertado.
  */
-async function create({ contador_id, cliente, estado, prioridad, importante = false, creado_en, actualizado_en, fecha_inicio, fecha_vencimiento, descripcion, observaciones }, ejecutar = query) {
+async function create({ contador_id, cliente, cliente_id = null, estado, prioridad, importante = false, creado_en, actualizado_en, fecha_inicio, fecha_vencimiento, descripcion, observaciones }, ejecutar = query) {
   const ahora = formatLocalDate(nowLocal());
   // Las columnas son DATE: se envía solo la fecha, nunca una fecha con hora.
   const hoy = formatearFechaISO(nowLocal());
+  // Rebanada 63a: con `cliente_id` el texto es la copia del nombre del catálogo.
+  if (cliente_id !== null && cliente_id !== undefined) cliente = await nombreDe(cliente_id, ejecutar);
   const result = await ejecutar(
-    `INSERT INTO casos (contador_id, cliente, estado, prioridad, importante, descripcion, observaciones, fecha_inicio, fecha_vencimiento, creado_en, actualizado_en)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO casos (contador_id, cliente, cliente_id, estado, prioridad, importante, descripcion, observaciones, fecha_inicio, fecha_vencimiento, creado_en, actualizado_en)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       contador_id,
       cliente,
+      cliente_id ?? null,
       estado,
       prioridad,
       importante,
@@ -238,6 +242,7 @@ async function updatePriority(id, prioridad) {
 // Columnas que updatePatch puede cambiar; cualquier otra clave se ignora.
 const COLUMNAS_EDITABLES = [
   'cliente',
+  'cliente_id',
   'estado',
   'prioridad',
   'fecha_inicio',
@@ -260,6 +265,15 @@ const COLUMNAS_EDITABLES = [
 async function updatePatch(id, campos = {}, ejecutar = query) {
   const asignaciones = [];
   const valores = [];
+  // Rebanada 63a: con `cliente_id` el texto se copia del catálogo; si solo cambia el texto, el vínculo
+  // se quita (el texto nuevo ya no es el del cliente ligado). MariaDB evalúa los SET de izquierda a
+  // derecha, así que `cliente_id` va antes de `cliente` para comparar con el texto anterior.
+  if (campos.cliente_id !== undefined && campos.cliente_id !== null) {
+    campos = { ...campos, cliente: await nombreDe(campos.cliente_id, ejecutar) };
+  } else if (campos.cliente !== undefined && campos.cliente_id === undefined) {
+    asignaciones.push('cliente_id = IF(cliente = ?, cliente_id, NULL)');
+    valores.push(campos.cliente);
+  }
   for (const columna of COLUMNAS_EDITABLES) {
     const valor = campos[columna];
     if (valor !== undefined) {

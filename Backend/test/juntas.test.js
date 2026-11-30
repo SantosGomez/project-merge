@@ -78,7 +78,7 @@ describe('/juntas', () => {
     const juntas = await query('SHOW COLUMNS FROM juntas');
     assert.deepStrictEqual(
       juntas.map((c) => c.Field),
-      ['id', 'titulo', 'descripcion', 'inicio', 'fin', 'creado_por', 'creado_en', 'actualizado_en', 'privada', 'cliente', 'modalidad', 'lugar']
+      ['id', 'titulo', 'descripcion', 'inicio', 'fin', 'creado_por', 'creado_en', 'actualizado_en', 'privada', 'cliente', 'modalidad', 'lugar', 'cliente_id']
     );
     const privada = juntas.find((c) => c.Field === 'privada');
     assert.match(privada.Type, /^tinyint\(1\)/);

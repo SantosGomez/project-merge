@@ -189,6 +189,7 @@ async function seedDatabase({ cuentasDemo = debeSembrarCuentasDemo(process.env) 
   await migrarJornadas();
   await migrarJuntas();
   await migrarUnificacion();
+  await migrarClienteId();
 
   if (!cuentasDemo) return;
 
@@ -731,6 +732,59 @@ async function migrarClienteContador() {
 }
 
 /**
+ * Rebanada 63a (fase expand): `cliente_id` en `casos`, `auditorias` y `juntas`, con índice y SIN llave
+ * foránea (se agrega en la 63d, cuando no queden filas por ligar). Idempotente: no borra ni cambia
+ * datos, y el texto del cliente se conserva. Después liga lo que coincide de forma exacta e inequívoca.
+ */
+async function migrarClienteId() {
+  await query('ALTER TABLE casos ADD COLUMN IF NOT EXISTS cliente_id INT NULL, ADD KEY IF NOT EXISTS idx_casos_cliente_id (cliente_id)');
+  await query('ALTER TABLE auditorias ADD COLUMN IF NOT EXISTS cliente_id INT NULL, ADD KEY IF NOT EXISTS idx_auditorias_cliente_id (cliente_id)');
+  await query('ALTER TABLE juntas ADD COLUMN IF NOT EXISTS cliente_id INT NULL, ADD KEY IF NOT EXISTS idx_juntas_cliente_id (cliente_id)');
+  const resumen = await rellenarClienteId();
+  const ligados = Object.values(resumen).reduce((suma, tabla) => suma + tabla.ligados, 0);
+  if (ligados > 0) {
+    registrar('cliente_id_rellenado', null, {
+      casos: resumen.casos.ligados,
+      auditorias: resumen.auditorias.ligados,
+      juntas: resumen.juntas.ligados,
+      pendientes: resumen.casos.pendientes + resumen.auditorias.pendientes + resumen.juntas.pendientes,
+    });
+  }
+}
+
+/** Tablas con el cliente como texto: la fila lleva el nombre de la tabla, el de la columna de texto y el de la llave primaria. */
+const TABLAS_CON_CLIENTE = [
+  { tabla: 'casos', texto: 'cliente' },
+  { tabla: 'auditorias', texto: 'Cliente' },
+  { tabla: 'juntas', texto: 'cliente' },
+];
+
+/**
+ * Rebanada 63a: liga `cliente_id` solo cuando el texto coincide con EXACTAMENTE un cliente del catálogo,
+ * sin distinguir mayúsculas, acentos ni espacios finales (la colación de `clientes.nombre`). Con ninguno
+ * o con más de uno queda en NULL: nunca se adivina. No toca el texto ni pisa un `cliente_id` ya puesto.
+ * @param {Function} [ejecutar] - `ejecutar(sql, params)` que devuelve las filas (por omisión, el pool).
+ * @returns {Promise<Object>} Por tabla: cuántas filas se ligaron y cuántas siguen sin ligar.
+ */
+async function rellenarClienteId(ejecutar = query) {
+  const resumen = {};
+  for (const { tabla, texto } of TABLAS_CON_CLIENTE) {
+    const coincidencias = `(SELECT COUNT(*) FROM clientes cl WHERE cl.nombre COLLATE utf8mb4_general_ci = t.${texto})`;
+    const resultado = await ejecutar(
+      `UPDATE ${tabla} t SET t.cliente_id = (
+         SELECT cl.id FROM clientes cl WHERE cl.nombre COLLATE utf8mb4_general_ci = t.${texto} LIMIT 1
+       )
+       WHERE t.cliente_id IS NULL AND t.${texto} IS NOT NULL AND ${coincidencias} = 1`
+    );
+    const [{ pendientes }] = await ejecutar(
+      `SELECT COUNT(*) AS pendientes FROM ${tabla} WHERE cliente_id IS NULL AND ${texto} IS NOT NULL AND ${texto} <> ''`
+    );
+    resumen[tabla] = { ligados: Number(resultado.affectedRows || 0), pendientes: Number(pendientes) };
+  }
+  return resumen;
+}
+
+/**
  * Rebanada 56a: el nombre del cliente es único en todo el catálogo (la colación de la tabla ignora
  * mayúsculas y acentos). Crea `uq_clientes_nombre` solo si no hay nombres repetidos; si los hay, no lo
  * crea, no borra nada y deja un aviso en la bitácora (la rebanada 56c los consolida).
@@ -897,4 +951,10 @@ async function sembrarSiVacia(tabla, sql, params) {
   }
 }
 
-module.exports = { seedDatabase, debeSembrarCuentasDemo, verificarSeedDemoEnProduccion, asegurarIndiceUnicoNombre };
+module.exports = {
+  seedDatabase,
+  debeSembrarCuentasDemo,
+  verificarSeedDemoEnProduccion,
+  asegurarIndiceUnicoNombre,
+  rellenarClienteId,
+};

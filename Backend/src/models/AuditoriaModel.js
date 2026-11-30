@@ -1,5 +1,6 @@
 const { query, conTransaccion } = require('../config/db');
 const { nowLocal } = require('../utils/dateUtils');
+const { nombreDe } = require('./ClienteModel');
 
 /**
  * Registra una auditoría y asigna a sus contadores en una sola transacción.
@@ -11,13 +12,17 @@ const { nowLocal } = require('../utils/dateUtils');
 async function create(datos, contadores, creadoPor) {
   const ahora = nowLocal();
   return conTransaccion(async (consulta) => {
+    // Rebanada 63a: con `cliente_id` el texto es la copia del nombre del catálogo.
+    const clienteId = datos.cliente_id ?? null;
+    const cliente = clienteId === null ? datos.cliente : await nombreDe(clienteId, consulta);
     const resultado = await consulta(
       `INSERT INTO auditorias
-        (Cliente, No_Expediente, Dependencia, TipoAud, Estatal, FechaPeriodo_inicio, FechaPeriodo_final,
+        (Cliente, cliente_id, No_Expediente, Dependencia, TipoAud, Estatal, FechaPeriodo_inicio, FechaPeriodo_final,
          FechaInicio, FechaVencimiento, Descripcion, Observacion, CreadoPor, CreadoEn, ActualizadoEn)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        datos.cliente,
+        cliente,
+        clienteId,
         datos.no_expediente,
         datos.dependencia,
         datos.tipo_auditoria,
@@ -55,14 +60,24 @@ async function create(datos, contadores, creadoPor) {
 async function update(id, datos, contadores) {
   const ahora = nowLocal();
   await conTransaccion(async (consulta) => {
+    // Rebanada 63a: con `cliente_id` el texto se copia del catálogo; si solo cambia el texto, el vínculo
+    // se quita. `cliente_id` va antes de `Cliente` porque MariaDB evalúa los SET de izquierda a derecha.
+    const conId = datos.cliente_id !== undefined && datos.cliente_id !== null;
+    const cliente = conId ? await nombreDe(datos.cliente_id, consulta) : datos.cliente;
+    const asignacionCliente = conId
+      ? 'cliente_id = ?, Cliente = ?'
+      : datos.cliente_id === null
+        ? 'cliente_id = NULL, Cliente = ?'
+        : 'cliente_id = IF(Cliente = ?, cliente_id, NULL), Cliente = ?';
+    const paramsCliente = conId ? [datos.cliente_id, cliente] : datos.cliente_id === null ? [cliente] : [cliente, cliente];
     await consulta(
       `UPDATE auditorias SET
-        Cliente = ?, No_Expediente = ?, Dependencia = ?, TipoAud = ?, Estatal = ?,
+        ${asignacionCliente}, No_Expediente = ?, Dependencia = ?, TipoAud = ?, Estatal = ?,
         FechaPeriodo_inicio = ?, FechaPeriodo_final = ?, Estado = ?, FechaInicio = ?, FechaVencimiento = ?,
         Descripcion = ?, Observacion = ?, ActualizadoEn = ?
        WHERE IdAuditoria = ?`,
       [
-        datos.cliente,
+        ...paramsCliente,
         datos.no_expediente,
         datos.dependencia,
         datos.tipo_auditoria,
