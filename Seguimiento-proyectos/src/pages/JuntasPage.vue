@@ -13,7 +13,7 @@
         <q-icon :name="atendidos.length === 0 ? 'event_busy' : 'support_agent'" />
       </template>
       {{ textoAviso }}
-      <template v-if="accionesDeRecepcion.length > 0" #action>
+      <template v-if="accionesDeRecepcion.length > 0 || agendaId" #action>
         <q-btn
           v-for="accion in accionesDeRecepcion"
           :key="accion.id ?? 'volver'"
@@ -27,6 +27,47 @@
           @click="cambiarAgenda(accion.id)"
         >
           <q-tooltip max-width="320px">{{ accion.ayuda }}</q-tooltip>
+        </q-btn>
+        <q-btn
+          v-if="agendaId && !accionesDeRecepcion.some((accion) => accion.id === null)"
+          flat
+          no-caps
+          dense
+          color="primary"
+          icon="undo"
+          label="Volver a mi agenda"
+          class="control-touch boton-presionable"
+          @click="cambiarAgenda(null)"
+        >
+          <q-tooltip max-width="320px">Vuelve a tu propia agenda.</q-tooltip>
+        </q-btn>
+      </template>
+    </q-banner>
+
+    <q-banner
+      v-else-if="agendaId"
+      dense
+      rounded
+      inline-actions
+      class="juntas-page__atiende"
+      role="status"
+    >
+      <template #avatar>
+        <q-icon name="event_note" />
+      </template>
+      Estás viendo la agenda de {{ nombreDeLaAgenda }}.
+      <template #action>
+        <q-btn
+          flat
+          no-caps
+          dense
+          color="primary"
+          icon="undo"
+          label="Volver a mi agenda"
+          class="control-touch boton-presionable"
+          @click="cambiarAgenda(null)"
+        >
+          <q-tooltip max-width="320px">Vuelve a tu propia agenda.</q-tooltip>
         </q-btn>
       </template>
     </q-banner>

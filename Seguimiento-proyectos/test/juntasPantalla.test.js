@@ -248,6 +248,13 @@ describe('administrador que atiende la recepcionista (rebanada 28)', () => {
     assert.match(pagina, /Tú la administras/)
   })
 
+  it('muestra el aviso de agenda ajena con «Volver a mi agenda» para cualquier usuario al ver otra agenda', () => {
+    assert.match(plantilla, /<q-banner[^>]*v-else-if="agendaId"[^>]*class="juntas-page__atiende"/)
+    assert.match(plantilla, /Estás viendo la agenda de \{\{ nombreDeLaAgenda \}\}\./)
+    assert.match(plantilla, /label="Volver a mi agenda"/)
+    assert.match(plantilla, /@click="cambiarAgenda\(null\)"/)
+  })
+
   it('el aviso usa colores de la paleta y no un hexadecimal suelto', () => {
     const aviso = plantilla.slice(
       plantilla.indexOf('juntas-page__atiende'),
