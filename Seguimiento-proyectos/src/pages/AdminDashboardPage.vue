@@ -151,12 +151,13 @@
             <q-tabs
               v-model="pestana"
               v-aparecer="{ orden: 3 }"
+              v-pestanas-deslizantes
               no-caps
               inline-label
               align="left"
               active-color="primary"
               indicator-color="primary"
-              class="dashboard-page__tabs"
+              class="dashboard-page__tabs pestanas-deslizantes"
             >
               <q-tab name="casos" icon="assignment" label="Casos">
                 <q-tooltip>Casos de cada contador por estado.</q-tooltip>
@@ -234,9 +235,6 @@
                         <template #prepend>
                           <q-icon name="search" aria-hidden="true" />
                         </template>
-                        <q-tooltip
-                          >Escribe parte del nombre; no importan mayúsculas ni acentos.</q-tooltip
-                        >
                       </q-input>
                       <div class="counter-search__resultado" aria-live="polite">
                         <span
@@ -253,13 +251,7 @@
                           :label="`Filtrando: ${ETIQUETAS_KPI[filtroKpi]}`"
                           remove-aria-label="Quitar el filtro de la lista"
                           @remove="filtroKpi = null"
-                        >
-                          <q-tooltip
-                            >Solo se ven los contadores con casos importantes de este tipo, de más a
-                            menos. Quita el filtro con el botón del chip para ver a todos. Las tarjetas y
-                            la gráfica de arriba también filtran esta lista.</q-tooltip
-                          >
-                        </q-chip>
+                        />
                       </div>
 
                       <p
@@ -450,6 +442,7 @@ import {
   paginar,
   textoCifraKpi,
 } from '../utils/filtrosCasos.js'
+import { vPestanasDeslizantes } from '../utils/pestanasDeslizantes.js'
 import { SCREEN_STATES } from '../utils/screenState.js'
 
 /*
@@ -935,8 +928,6 @@ onMounted(async () => {
 
 .dashboard-page__tabs {
   margin-bottom: 4px;
-  border-bottom: 1px solid var(--dg-borde);
-  color: var(--dg-texto-secundario);
 }
 
 .dashboard-page__paneles {

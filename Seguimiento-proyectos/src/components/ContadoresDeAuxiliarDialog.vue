@@ -48,9 +48,11 @@
           :transition-duration="180"
           class="selector-moderno"
           :disable="guardando"
+          @popup-show="selectorAbierto = true"
+          @popup-hide="selectorAbierto = false"
         >
           <template #prepend><q-icon name="groups" aria-hidden="true" /></template>
-          <q-tooltip>Déjalo vacío si por ahora no apoya a nadie.</q-tooltip>
+          <q-tooltip v-if="!selectorAbierto">Déjalo vacío si por ahora no apoya a nadie.</q-tooltip>
         </q-select>
       </q-card-section>
 
@@ -94,6 +96,8 @@ import {
  * abrir y guarda solo la diferencia: para cambiarlo de contador envía el nuevo y quita el anterior.
  */
 const dialogoAbierto = defineModel({ type: Boolean, default: false })
+// Con la lista de contadores abierta no se muestra su tooltip: en celular quedaba pegado sobre las opciones.
+const selectorAbierto = ref(false)
 const props = defineProps({
   /** Fila del directorio del auxiliar `{ id, nombre }`. */
   cuenta: { type: Object, default: null },

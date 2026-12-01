@@ -108,6 +108,8 @@
                 @filter="filtrarTipos"
                 @input-value="escribirTipo"
                 @update:model-value="elegirTipo"
+                @popup-show="selectorAbierto = true"
+                @popup-hide="selectorAbierto = false"
               >
                 <template #prepend>
                   <q-icon name="category" />
@@ -125,7 +127,9 @@
                     </q-item-section>
                   </q-item>
                 </template>
-                <q-tooltip>Puedes elegir un tipo de la lista o escribir otro.</q-tooltip>
+                <q-tooltip v-if="!selectorAbierto"
+                  >Puedes elegir un tipo de la lista o escribir otro.</q-tooltip
+                >
               </q-select>
             </div>
 
@@ -408,6 +412,8 @@ import { etiquetaEstado } from '../utils/semaforoAuditoria.js'
 import { TIPOS_AUDITORIA, campoConError, diaNoAnterior, filtrarSugerencias } from '../utils/formularioAuditoria.js'
 
 const dialogoAbierto = defineModel({ type: Boolean, default: false })
+// Con la lista de tipos abierta no se muestra su tooltip: en celular quedaba pegado sobre las opciones.
+const selectorAbierto = ref(false)
 
 const props = defineProps({
   auditoria: {

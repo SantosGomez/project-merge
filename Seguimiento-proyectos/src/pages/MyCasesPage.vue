@@ -2,12 +2,13 @@
   <q-page class="my-cases-page">
     <q-tabs
       v-model="pestana"
+      v-pestanas-deslizantes
       no-caps
       inline-label
       align="left"
       active-color="primary"
       indicator-color="primary"
-      class="my-cases-page__tabs"
+      class="my-cases-page__tabs pestanas-deslizantes"
     >
       <q-tab name="casos" icon="list_alt" label="Mis casos">
         <q-tooltip>Los casos que registraste o te asignaron.</q-tooltip>
@@ -52,6 +53,8 @@
         v-if="contadoresQueMeTienenComoAuxiliar.length > 0"
         v-model="contadorSeleccionadoParaRegistro"
         :options="contadoresQueMeTienenComoAuxiliar.map((c) => ({ label: c.nombre, value: c.id }))"
+        @popup-show="selectorAbierto = true"
+        @popup-hide="selectorAbierto = false"
         option-label="label"
         option-value="value"
         emit-value
@@ -69,13 +72,17 @@
         label="Registrar caso para"
       >
         <template #prepend><q-icon name="person_add" /></template>
-        <q-tooltip>Registra el caso a nombre de este contador (tú eres su auxiliar).</q-tooltip>
+        <q-tooltip v-if="!selectorAbierto"
+          >Registra el caso a nombre de este contador (tú eres su auxiliar).</q-tooltip
+        >
       </q-select>
       <q-select
         :transition-duration="180"
         v-if="misAuxiliares.length > 0"
         v-model="auxiliarSeleccionadoParaRegistro"
         :options="misAuxiliares.map((a) => ({ label: a.nombre, value: a.id }))"
+        @popup-show="selectorAbierto = true"
+        @popup-hide="selectorAbierto = false"
         option-label="label"
         option-value="value"
         emit-value
@@ -93,7 +100,9 @@
         label="Registrar caso para"
       >
         <template #prepend><q-icon name="person_add" /></template>
-        <q-tooltip>Registra el caso a nombre de este auxiliar y le avisa.</q-tooltip>
+        <q-tooltip v-if="!selectorAbierto"
+          >Registra el caso a nombre de este auxiliar y le avisa.</q-tooltip
+        >
       </q-select>
     </div>
 
@@ -211,6 +220,8 @@
             :transition-duration="180"
             label="Por página"
             class="paginacion__por-pagina selector-moderno"
+            @popup-show="selectorAbierto = true"
+            @popup-hide="selectorAbierto = false"
           >
             <template #option="{ itemProps, opt, selected }">
               <q-item
@@ -225,7 +236,9 @@
                 </q-item-section>
               </q-item>
             </template>
-            <q-tooltip>Cuántos casos se muestran en cada página.</q-tooltip>
+            <q-tooltip v-if="!selectorAbierto"
+              >Cuántos casos se muestran en cada página.</q-tooltip
+            >
           </q-select>
           <q-pagination
             v-if="paginacion.totalPaginas > 1"
@@ -304,6 +317,7 @@ import {
   ubicarCaso,
 } from '../utils/filtrosCasos.js'
 import { armarEquipoParaPasar, textoDestino } from '../utils/pasarCaso.js'
+import { vPestanasDeslizantes } from '../utils/pestanasDeslizantes.js'
 import { SCREEN_STATES, screenState } from '../utils/screenState.js'
 
 const cases = useCasesStore()
@@ -312,6 +326,9 @@ const auxiliaresStore = useAuxiliaresStore()
 const $q = useQuasar()
 const route = useRoute()
 const router = useRouter()
+
+// Con una lista de filtro abierta no se muestra su tooltip: en celular quedaba pegado sobre las opciones.
+const selectorAbierto = ref(false)
 
 // Pestaña en la URL (?tab=actividades), como «Mi equipo» en «Mi resumen»; sin parámetro, «Mis casos».
 // «Mis actividades» solo existe para las cuentas que tienen el módulo habilitado (en pruebas).
@@ -638,8 +655,6 @@ onBeforeUnmount(() => dejarDeEscuchar.forEach((dejar) => dejar()))
 
 .my-cases-page__tabs {
   margin-bottom: 4px;
-  border-bottom: 1px solid var(--dg-borde);
-  color: var(--dg-texto-secundario);
 }
 
 .my-cases-page__paneles {

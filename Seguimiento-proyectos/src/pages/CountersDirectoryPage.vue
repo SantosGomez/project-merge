@@ -125,6 +125,8 @@
                 :transition-duration="180"
                 emit-value
                 map-options
+                @popup-show="selectorAbierto = true"
+                @popup-hide="selectorAbierto = false"
               >
                 <template #prepend>
                   <q-icon name="badge" aria-hidden="true" />
@@ -142,7 +144,9 @@
                     </q-item-section>
                   </q-item>
                 </template>
-                <q-tooltip>Muestra solo las cuentas del rol elegido.</q-tooltip>
+                <q-tooltip v-if="!selectorAbierto"
+                  >Muestra solo las cuentas del rol elegido.</q-tooltip
+                >
               </q-select>
               <div class="directory-filtros__resumen">
                 <p class="directory-filtros__conteo" role="status">
@@ -421,6 +425,9 @@ const router = useRouter()
 const $q = useQuasar()
 const contadoresStore = useCountersStore()
 const session = useSessionStore()
+
+// Con una lista de filtro abierta no se muestra su tooltip: en celular quedaba pegado sobre las opciones.
+const selectorAbierto = ref(false)
 
 const usuarios = ref([])
 const cargando = ref(true)

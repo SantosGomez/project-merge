@@ -96,6 +96,8 @@
         :disable="deshabilitado"
         class="caso-item__estado caso-item__prioridad selector-moderno"
         @update:model-value="(prioridad) => emit('cambiar-prioridad', prioridad)"
+        @popup-show="selectorAbierto = true"
+        @popup-hide="selectorAbierto = false"
       >
         <template #selected-item="scope">
           <div class="row items-center q-gutter-x-xs no-wrap">
@@ -125,7 +127,7 @@
             </q-item-section>
           </q-item>
         </template>
-        <q-tooltip>Cambia la prioridad y avisa al contador. La fecha de vencimiento no cambia.</q-tooltip>
+        <q-tooltip v-if="!selectorAbierto">Cambia la prioridad y avisa al contador. La fecha de vencimiento no cambia.</q-tooltip>
       </q-select>
       <span class="caso-item__estado-fijo">
         {{ STATUS_LABELS[caso.status] ?? caso.status }}
@@ -155,6 +157,8 @@
         :disable="deshabilitado"
         class="caso-item__estado selector-moderno"
         @update:model-value="(estado) => emit('cambiar-estado', estado)"
+        @popup-show="selectorAbierto = true"
+        @popup-hide="selectorAbierto = false"
       >
         <template #selected-item="scope">
           <div class="row items-center q-gutter-x-xs no-wrap">
@@ -184,7 +188,7 @@
             </q-item-section>
           </q-item>
         </template>
-        <q-tooltip>{{ ayudaEstado }}</q-tooltip>
+        <q-tooltip v-if="!selectorAbierto">{{ ayudaEstado }}</q-tooltip>
       </q-select>
       <q-btn
         flat
@@ -247,7 +251,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 import PriorityTag from './PriorityTag.vue'
 import { PRIORITIES, PRIORITY_LABELS, STATUSES, STATUS_LABELS } from '../utils/constants.js'
@@ -262,6 +266,9 @@ import { destinosParaPasar } from '../utils/pasarCaso.js'
  * En los casos del contador al que apoyas (`caso.soloEstado`) solo queda el selector de estado:
  * ni estrella ni «Editar». En los de tus auxiliares la edición es completa.
  */
+// Con una lista de opciones abierta no se muestra su tooltip: en celular quedaba pegado sobre las opciones.
+const selectorAbierto = ref(false)
+
 const props = defineProps({
   /** Fila de `casoAFila` más `vencido` (boolean). */
   caso: {

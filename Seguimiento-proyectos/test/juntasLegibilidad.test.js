@@ -234,7 +234,10 @@ describe('componentes nuevos MarcaJunta y BloqueJunta', () => {
     // Desde la rebanada 33 la navegación vive en BarraPeriodo; la pantalla conserva el resto de la cabecera.
     // «Hoy» lleva su texto visible, así que no necesita tooltip.
     const barra = leer('../src/components/BarraPeriodo.vue')
-    const tooltips = [...plantillaDe(pagina + barra).matchAll(/<q-tooltip[^>]*>/g)].map(([t]) => t)
+    // Cuenta tooltips en cada plantilla por separado: concatenar y partir por <script solo da la primera.
+    const tooltipsPagina = [...plantillaDe(pagina).matchAll(/<q-tooltip[^>]*>/g)].map(([t]) => t)
+    const tooltipsBarra = [...plantillaDe(barra).matchAll(/<q-tooltip[^>]*>/g)].map(([t]) => t)
+    const tooltips = [...tooltipsPagina, ...tooltipsBarra]
     assert.ok(tooltips.length >= 7)
     for (const tooltip of tooltips) assert.match(tooltip, /max-width="320px"/, tooltip)
     for (const texto of ['Va al periodo anterior.', 'Va al periodo siguiente.']) {

@@ -11,9 +11,7 @@
           color="primary"
           class="control-touch boton-presionable"
           @click="irAHoy"
-        >
-          <q-tooltip>Vuelve al mes actual y elige el día de hoy.</q-tooltip>
-        </q-btn>
+        />
       </div>
 
       <p class="calendario__ayuda">

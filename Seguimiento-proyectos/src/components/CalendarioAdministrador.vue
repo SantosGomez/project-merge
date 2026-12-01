@@ -81,7 +81,6 @@
         <li v-for="item in LEYENDA" :key="item.texto" class="calendario__leyenda-item">
           <q-badge rounded :color="item.color" class="calendario__punto" aria-hidden="true" />
           {{ item.texto }}
-          <q-tooltip>{{ item.ayuda }}</q-tooltip>
         </li>
       </ul>
     </q-card-section>
@@ -120,13 +119,9 @@ const emit = defineEmits(['elegir-dia'])
 const contador = defineModel('contador', { type: Number, default: 0 })
 
 const LEYENDA = [
-  { color: 'dg-error', texto: 'Vencido', ayuda: 'Ese día hay algo cuya fecha ya pasó.' },
-  {
-    color: 'dg-vence-pronto',
-    texto: 'Vence pronto',
-    ayuda: 'Ese día hay algo que vence hoy o en los próximos 3 días.',
-  },
-  { color: 'dg-exito', texto: 'A tiempo', ayuda: 'Todo lo de ese día vence con tiempo de sobra.' },
+  { color: 'dg-error', texto: 'Vencido' },
+  { color: 'dg-vence-pronto', texto: 'Vence pronto' },
+  { color: 'dg-exito', texto: 'A tiempo' },
 ]
 
 const COLOR_DEL_PUNTO = { vencido: 'dg-error', pronto: 'dg-vence-pronto', 'a-tiempo': 'dg-exito' }
