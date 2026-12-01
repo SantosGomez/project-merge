@@ -39,7 +39,7 @@ Memoria entre sesiones (máx. ~50 líneas). Las reglas fijas están en `AGENTS.m
 
 ## Pendientes / para decidir
 
-- Avisos por correo (24): esperan nodemailer y una cuenta SMTP del despacho.
+- Avisos por correo (24, en `experimento` 2026-12-01): `nodemailer` + `Backend/src/utils/correo.js` (`avisarPorCorreo`) conectados en mensajes de auditoría (contadores asignados + administradores), casos y juntas; corregido `CaseFormDialog.vue` (`asignarCaso` pasaba arreglo en vez de argumentos). Pruebas locales con Mailpit en Docker (`localhost:1025` / web `8025`, `SMTP_*` en `.env`); falta cuenta SMTP del despacho para producción.
 - Web Push con la app cerrada: requiere aprobación (`web-push`, VAPID, tabla de suscripciones).
 - «Mis actividades»: los «para decidir» de `17-revision-ui-actividades.md` y la regla fiscal.
 - Opcionales sin aplicar en cada `docs/rebanadas/NN-*.md` (en especial 29 a 33); probar en navegador la agenda de la recepcionista con los bloques nuevos.

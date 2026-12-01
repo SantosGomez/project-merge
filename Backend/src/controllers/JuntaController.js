@@ -3,6 +3,7 @@ const NotificacionModel = require('../models/NotificacionModel');
 const UserModel = require('../models/UserModel');
 const { buildError } = require('../utils/errorUtils');
 const { eventos } = require('../utils/eventos');
+const { avisarPorCorreo } = require('../utils/correo');
 const { parseCounterId } = require('../utils/validationUtils');
 const { validarJunta, validarOrganizador, validarRango, validarRespuesta } = require('../utils/validacionJuntas');
 const { esSecretaria, puedeAgendarANombreDe, puedeVerCompleta, resolverRespuestaEnNombre } = require('../utils/accesoJuntas');
@@ -97,15 +98,20 @@ const ERROR_ADMINISTRADOR_NO_INVITADO = buildError(
 function crearAvisos(autorId, tambienExcluidos = []) {
   const excluidos = [autorId, ...tambienExcluidos];
   const destinatarios = new Set();
+  const avisosCorreo = [];
   return {
     async avisar(ejecutar, usuarioIds, mensaje, juntaId = null) {
       for (const usuarioId of usuarioIds.filter((id) => !excluidos.includes(id))) {
         await NotificacionModel.crear({ usuarioId, casoId: null, juntaId, mensaje }, ejecutar);
         destinatarios.add(usuarioId);
+        avisosCorreo.push({ usuarioId, mensaje });
       }
     },
-    enviar() {
+    enviar(asunto = 'Notificación de junta — Mi Calendario') {
       for (const usuarioId of destinatarios) eventos.enviarAUsuario(usuarioId, 'aviso-nuevo', {});
+      for (const { usuarioId, mensaje } of avisosCorreo) {
+        void avisarPorCorreo({ usuarioIds: [usuarioId], asunto, texto: mensaje });
+      }
     },
   };
 }

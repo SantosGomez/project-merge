@@ -13,6 +13,7 @@ const {
 } = require('../utils/validationUtils');
 const { buildError } = require('../utils/errorUtils');
 const { eventos } = require('../utils/eventos');
+const { avisarPorCorreo } = require('../utils/correo');
 const {
   nowLocal,
   formatLocalDate,
@@ -382,6 +383,11 @@ async function updateCase(req, res) {
       mensaje,
     });
     eventos.enviarAUsuario(casoActual.contador_id, 'aviso-nuevo', { casoId: casoActual.id });
+    void avisarPorCorreo({
+      usuarioIds: [casoActual.contador_id],
+      asunto: `Actualización de caso: ${casoActual.cliente}`,
+      texto: mensaje,
+    });
   }
 
   eventos.enviarARol('administrador', 'caso-actualizado', { casoId: casoActual.id, contadorId: casoActual.contador_id });
@@ -432,6 +438,11 @@ async function cambiarPrioridadComoAdmin(req, res) {
     // Tiempo real: la campanita del dueño y los demás administradores se enteran al instante
     eventos.enviarAUsuario(casoActual.contador_id, 'aviso-nuevo', { casoId: casoActual.id });
     eventos.enviarARol('administrador', 'caso-actualizado', { casoId: casoActual.id, contadorId: casoActual.contador_id });
+    void avisarPorCorreo({
+      usuarioIds: [casoActual.contador_id],
+      asunto: `Cambio de prioridad en caso: ${casoActual.cliente}`,
+      texto: mensaje,
+    });
   }
 
   const caso = await CaseModel.findById(casoActual.id);
@@ -473,6 +484,11 @@ async function asignarCaso(req, res) {
   // Tiempo real: la campanita del contador y los administradores se enteran al instante
   eventos.enviarAUsuario(contador.id, 'aviso-nuevo', { casoId });
   eventos.enviarARol('administrador', 'caso-actualizado', { casoId, contadorId: contador.id });
+  void avisarPorCorreo({
+    usuarioIds: [contador.id],
+    asunto: `Nuevo caso asignado: ${datos.cliente}`,
+    texto: mensaje,
+  });
 
   const caso = await CaseModel.findById(casoId);
   return res.status(201).json({
@@ -525,6 +541,11 @@ async function crearCasoComoAuxiliar(req, res) {
   // Tiempo real: la campanita del contador y los administradores se enteran al instante
   eventos.enviarAUsuario(contador.id, 'aviso-nuevo', { casoId });
   eventos.enviarARol('administrador', 'caso-actualizado', { casoId, contadorId: contador.id });
+  void avisarPorCorreo({
+    usuarioIds: [contador.id],
+    asunto: `Nuevo caso asignado: ${datos.cliente}`,
+    texto: mensaje,
+  });
 
   const caso = await CaseModel.findById(casoId);
   return res.status(201).json({
@@ -571,6 +592,11 @@ async function crearCasoParaMiAuxiliar(req, res) {
   // Tiempo real: la campanita del auxiliar y los administradores se enteran al instante
   eventos.enviarAUsuario(auxiliar.id, 'aviso-nuevo', { casoId });
   eventos.enviarARol('administrador', 'caso-actualizado', { casoId, contadorId: auxiliar.id });
+  void avisarPorCorreo({
+    usuarioIds: [auxiliar.id],
+    asunto: `Nuevo caso asignado: ${datos.cliente}`,
+    texto: mensaje,
+  });
 
   const caso = await CaseModel.findById(casoId);
   return res.status(201).json({
@@ -639,8 +665,22 @@ async function pasarCaso(req, res) {
     );
   }
   // Tiempo real: campanita de quien recibe y de quien pierde el caso; administradores al instante
-  if (nuevoId !== contadorId) eventos.enviarAUsuario(nuevoId, 'aviso-nuevo', { casoId: caso.id });
-  if (anteriorId !== contadorId) eventos.enviarAUsuario(anteriorId, 'aviso-nuevo', { casoId: caso.id });
+  if (nuevoId !== contadorId) {
+    eventos.enviarAUsuario(nuevoId, 'aviso-nuevo', { casoId: caso.id });
+    void avisarPorCorreo({
+      usuarioIds: [nuevoId],
+      asunto: `Te pasaron un caso: ${caso.cliente}`,
+      texto: mensajeNuevo,
+    });
+  }
+  if (anteriorId !== contadorId) {
+    eventos.enviarAUsuario(anteriorId, 'aviso-nuevo', { casoId: caso.id });
+    void avisarPorCorreo({
+      usuarioIds: [anteriorId],
+      asunto: `Cambio de responsable en caso: ${caso.cliente}`,
+      texto: mensajePierde,
+    });
+  }
   eventos.enviarARol('administrador', 'caso-actualizado', { casoId: caso.id, contadorId: nuevoId });
 
   const actualizado = await CaseModel.findById(caso.id);

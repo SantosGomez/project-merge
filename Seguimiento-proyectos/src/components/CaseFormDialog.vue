@@ -873,7 +873,8 @@ const submitCase = async () => {
     : modoAuxiliar.value
       ? await auxiliares.crearCasoComoAuxiliar(props.contadorDuenioId, datosDelCaso)
       : modoAsignacion.value
-      ? await cases.asignarCaso(contadorId.value, [
+      ? await cases.asignarCaso(
+          contadorId.value,
           datosDelCaso.cliente,
           datosDelCaso.prioridad,
           datosDelCaso.fecha_inicio,
@@ -881,7 +882,7 @@ const submitCase = async () => {
           datosDelCaso.observaciones,
           datosDelCaso.importante,
           datosDelCaso.fecha_vencimiento,
-        ])
+        )
       : await cases.crearCaso(
           datosDelCaso.cliente,
           datosDelCaso.prioridad,

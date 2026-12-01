@@ -1,10 +1,12 @@
 const MensajeAuditoriaModel = require('../models/MensajeAuditoriaModel');
 const NotificacionModel = require('../models/NotificacionModel');
+const UserModel = require('../models/UserModel');
 const { auditoriaPermitida } = require('./AuditoriaEventoController');
 const { formatLocalDate } = require('../utils/dateUtils');
 const { buildError } = require('../utils/errorUtils');
 const { avisarMensajeAuditoria } = require('../utils/avisosAuditoria');
 const { eventos } = require('../utils/eventos');
+const { avisarPorCorreo } = require('../utils/correo');
 
 const MAXIMO_CARACTERES = 1000;
 // Caracteres del mensaje que se citan en el aviso de la campana.
@@ -35,6 +37,18 @@ async function avisarEnCampana(auditoria, mensaje) {
   for (const { id } of destinatarios) {
     await NotificacionModel.crear({ usuarioId: id, casoId: null, mensaje: texto });
     eventos.enviarAUsuario(id, 'aviso-nuevo', { auditoriaId: auditoria.IdAuditoria });
+  }
+  const administradores = await UserModel.findAll({ rol: 'administrador' });
+  const idsCorreo = [
+    ...destinatarios.map((d) => d.id),
+    ...administradores.filter((a) => Number(a.id) !== Number(mensaje.autor.id)).map((a) => a.id),
+  ];
+  if (idsCorreo.length > 0) {
+    void avisarPorCorreo({
+      usuarioIds: idsCorreo,
+      asunto: `Nuevo mensaje en auditoría: ${auditoria.Cliente}`,
+      texto,
+    });
   }
 }
 
