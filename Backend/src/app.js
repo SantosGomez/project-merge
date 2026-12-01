@@ -19,6 +19,7 @@ const tiempoRoutes = require('./routes/tiempoRoutes');
 const jornadaRoutes = require('./routes/jornadaRoutes');
 const informeRoutes = require('./routes/informeRoutes');
 const juntaRoutes = require('./routes/juntaRoutes');
+const pushRoutes = require('./routes/pushRoutes');
 const { buildError } = require('./utils/errorUtils');
 const bitacora = require('./utils/bitacoraSeguridad');
 
@@ -128,6 +129,7 @@ function crearApp(opciones) {
   app.use('/jornadas', jornadaRoutes);
   app.use('/informes', informeRoutes);
   app.use('/juntas', juntaRoutes);
+  app.use('/push', pushRoutes);
 
   // Middleware 404: ruta no encontrada
   app.use((req, res) => {

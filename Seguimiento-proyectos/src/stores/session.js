@@ -35,6 +35,7 @@ import {
   setSesion as setSesionPorDefecto,
 } from '../services/authService.js'
 import { estaInactivo } from '../utils/inactividad.js'
+import { crearNotificadorPush } from '../utils/notificacionesPush.js'
 import { construirError } from '../utils/mensajes.js'
 import { RUTA_PRINCIPAL_POR_ROL } from '../utils/constants.js'
 
@@ -75,6 +76,9 @@ export const TEXTO_AVISO_REVOCACION = construirError(
 
 const comoFecha = (valor) => (valor instanceof Date ? valor : new Date(valor))
 
+// Quita los avisos push de este equipo (sin ellos, quien use el equipo después recibiría los avisos de la cuenta).
+const desactivarPushPorDefecto = () => crearNotificadorPush().desactivar()
+
 const authServicePorDefecto = {
   login: loginPorDefecto,
   logout: logoutPorDefecto,
@@ -101,6 +105,7 @@ export const crearSessionStore = (dependencias = {}) => {
   const registrarActividad = dependencias.registrarOnActividad ?? registrarActividadPorDefecto
   const registrarSesionExpirada =
     dependencias.registrarOnSesionExpirada ?? registrarSesionExpiradaPorDefecto
+  const desactivarPush = dependencias.desactivarPush ?? desactivarPushPorDefecto
   const ahora = dependencias.ahora ?? (() => new Date())
   const programar =
     dependencias.setInterval ?? ((funcion, ms) => globalThis.setInterval(funcion, ms))
@@ -406,6 +411,13 @@ export const crearSessionStore = (dependencias = {}) => {
        * @returns {Promise<{ ok: boolean, avisoSesion: Object }>}
        */
       async cerrarSesionVoluntaria() {
+        // Antes de revocar la sesión: quitar la suscripción push exige que siga vigente.
+        try {
+          await desactivarPush()
+        } catch {
+          // Un fallo aquí no impide cerrar la sesión.
+        }
+
         let resultado
 
         try {

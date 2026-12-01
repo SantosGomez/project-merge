@@ -169,7 +169,7 @@ export default defineConfig((/* ctx */) => {
 
     // https://v2.quasar.dev/quasar-cli-vite/developing-pwa/configuring-pwa
     pwa: {
-      workboxMode: 'GenerateSW', // 'GenerateSW' or 'InjectManifest'
+      workboxMode: 'InjectManifest', // 'GenerateSW' or 'InjectManifest'; el service worker propio (src-pwa/sw/custom-sw.js) recibe los push
       // swFilename: 'sw.js',
       // manifestFilename: 'manifest.json',
       // extendPWAManifestJson (json) {},
@@ -186,9 +186,8 @@ export default defineConfig((/* ctx */) => {
         )
       },
       // extendPWACustomSWConf (rolldownConf) {},
-      // La API siempre va a la red (nunca devuelve index.html) y los logos (8 MB) no se precargan.
-      extendPWAGenerateSWOptions (cfg) {
-        cfg.navigateFallbackDenylist.push(/^\/api\//)
+      // Los logos (8 MB) no se precargan; la API (/api) se excluye del fallback en src-pwa/sw/custom-sw.js.
+      extendPWAInjectManifestOptions (cfg) {
         cfg.globIgnores.push('logos/**', '**/Thumbs.db')
       },
       // extendPWAInjectManifestOptions (cfg) {},

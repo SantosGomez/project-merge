@@ -204,6 +204,7 @@ const montarSesion = (opciones = {}) => {
     ahora: reloj.ahora,
     setInterval: programador.setInterval,
     clearInterval: programador.clearInterval,
+    ...(opciones.desactivarPush ? { desactivarPush: opciones.desactivarPush } : {}),
   })
 
   return { store: useStore(), auth, reloj, programador, ganchos }
@@ -935,4 +936,51 @@ test('administradores atendidos: al cerrar o caducar la sesión se limpian', asy
   await store.iniciarSesion('rosa@delgrow.mx', 'clave')
   store.caducarSesion()
   assert.deepEqual(store.administradoresAtendidos, [])
+})
+
+// --- avisos push al cerrar sesión (rebanada 44) ---------------------------------
+
+test('cerrarSesionVoluntaria quita la suscripción push de este equipo antes de revocar la sesión', async () => {
+  const auth = crearAuthFalsa({
+    inicial: almacenConSesion({ rol: 'contador', id: 3, nombre: 'ana' }),
+  })
+  const orden = []
+  const logoutOriginal = auth.logout
+  auth.logout = async () => {
+    orden.push('logout')
+    return logoutOriginal()
+  }
+  const { store } = montarSesion({
+    auth,
+    desactivarPush: async () => {
+      orden.push('desactivarPush')
+    },
+  })
+
+  const resultado = await store.cerrarSesionVoluntaria()
+
+  assert.deepEqual(
+    orden,
+    ['desactivarPush', 'logout'],
+    'sin sesión vigente el backend no podría quitarla',
+  )
+  assert.equal(resultado.ok, true)
+})
+
+test('si quitar la suscripción push falla, la sesión se cierra igual', async () => {
+  const auth = crearAuthFalsa({
+    inicial: almacenConSesion({ rol: 'contador', id: 3, nombre: 'ana' }),
+  })
+  const { store } = montarSesion({
+    auth,
+    desactivarPush: async () => {
+      throw new Error('sin red')
+    },
+  })
+
+  const resultado = await store.cerrarSesionVoluntaria()
+
+  assert.equal(resultado.ok, true)
+  assert.equal(store.autenticado, false)
+  assert.equal(auth.getRol(), null)
 })

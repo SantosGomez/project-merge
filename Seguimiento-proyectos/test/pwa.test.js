@@ -51,8 +51,12 @@ describe('PWA: service worker y etiquetas', () => {
   const config = leer('../quasar.config.js')
 
   it('el service worker no intercepta la API ni guarda los logos pesados', () => {
-    assert.match(config, /extendPWAGenerateSWOptions\s*\(cfg\)\s*\{[\s\S]*?navigateFallbackDenylist\.push\(\/\^\\\/api\\\/\/\)/)
-    assert.match(config, /globIgnores\.push\([^)]*'logos\/\*\*'/)
+    // Con InjectManifest (rebanada 44) la exclusión de /api vive en el service worker propio
+    assert.match(leer('../src-pwa/sw/custom-sw.js'), /denylist:\s*\[[\s\S]*?\/\^\\\/api\\\//)
+    assert.match(
+      config,
+      /extendPWAInjectManifestOptions\s*\(cfg\)\s*\{[\s\S]*?globIgnores\.push\([^)]*'logos\/\*\*'/,
+    )
   })
 
   it('las etiquetas del head no apuntan a íconos de Quasar que ya no existen', () => {

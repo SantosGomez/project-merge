@@ -92,6 +92,8 @@ const MINIMOS = {
   'seed.test.js': 5,
   'seguridadApp.test.js': 8,
   'sesionesContrasena.test.js': 4,
+  'suscripcionesPush.test.js': 16,
+  'envioPush.test.js': 12,
   'tiposActividad.test.js': 13,
   'tokenUtils.test.js': 9,
   'userModel.test.js': 5,

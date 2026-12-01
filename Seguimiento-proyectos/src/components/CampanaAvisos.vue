@@ -30,8 +30,9 @@
     >
       <div class="campana-avisos__cabecera">Avisos</div>
       <q-separator />
-      <div v-if="puedeActivarNotificaciones" class="campana-avisos__activar">
+      <div v-if="puedeActivarNotificaciones || ayudaIphone" class="campana-avisos__activar">
         <q-btn
+          v-if="puedeActivarNotificaciones"
           flat
           no-caps
           dense
@@ -43,15 +44,18 @@
           @click="activarNotificaciones"
         >
           <q-tooltip
-            >Recibe una notificación de Windows cuando llegue un aviso y no estés viendo la
-            app.</q-tooltip
+            >Recibe una notificación en este equipo cuando llegue un aviso y no estés viendo la app.
+            Si instalaste la app en tu teléfono, también llega con la app cerrada.</q-tooltip
           >
         </q-btn>
+        <p v-if="ayudaIphone" class="campana-avisos__bloqueo" role="note">
+          {{ TEXTO_AYUDA_IPHONE }}
+        </p>
         <p v-if="mensajeActivacion" class="campana-avisos__bloqueo" role="alert">
           {{ mensajeActivacion }}
         </p>
       </div>
-      <q-separator v-if="puedeActivarNotificaciones" />
+      <q-separator v-if="puedeActivarNotificaciones || ayudaIphone" />
       <p v-if="!cargado" class="campana-avisos__vacio" role="status">
         <q-spinner size="16px" color="dg-acento" aria-hidden="true" />
         Cargando avisos…
@@ -103,6 +107,7 @@ import { getNotificaciones, marcarLeidas } from '../services/notificacionService
 import { useSessionStore } from '../stores/session.js'
 import { destinoDeAviso } from '../utils/avisos.js'
 import { crearNotificadorNavegador, mensajeDeActivacion } from '../utils/notificacionesNavegador.js'
+import { crearNotificadorPush } from '../utils/notificacionesPush.js'
 
 /*
  * Campanita del contador: muestra cuántos avisos no ha leído (p. ej. el administrador cambió
@@ -110,6 +115,8 @@ import { crearNotificadorNavegador, mensajeDeActivacion } from '../utils/notific
  * Al tocar un aviso de un caso, el contador va a «Mis casos» con ese caso a la vista y resaltado.
  * Se actualiza al instante cuando el servidor avisa (tiempo real), al cambiar de pantalla
  * y, como respaldo, cada 5 minutos.
+ * «Activar avisos en este equipo» usa Web Push cuando el navegador lo permite (el aviso llega aunque
+ * la app esté cerrada) y, si no, la notificación de la pestaña.
  */
 defineProps({
   /** Icono blanco para el encabezado oscuro del celular. */
@@ -121,6 +128,9 @@ const router = useRouter()
 const route = useRoute()
 
 const $q = useQuasar()
+
+const TEXTO_AYUDA_IPHONE =
+  'En iPhone, agrega la app a la pantalla de inicio (Compartir → Agregar a pantalla de inicio) y actívalos desde ahí.'
 
 const avisos = ref([])
 const noLeidas = ref(0)
@@ -137,6 +147,11 @@ const irAlCaso = (aviso) => {
 // Notificaciones del sistema (por equipo): al tocar una, se abre el mismo destino que en la campana.
 const notificador = crearNotificadorNavegador({ alHacerClic: irAlCaso })
 const notificacionesActivas = ref(notificador.activas())
+// Web Push: con él activo, el service worker muestra los avisos y la pestaña no los repite.
+const notificadorPush = crearNotificadorPush()
+const pushActivo = ref(false)
+// En iPhone, las notificaciones solo existen con la app en la pantalla de inicio.
+const ayudaIphone = notificadorPush.esIphoneSinInstalar()
 // Qué pasó al pedir el permiso (bloqueado, ventana cerrada o el navegador no contestó); vacío si salió bien.
 const mensajeActivacion = ref('')
 const activando = ref(false)
@@ -152,7 +167,13 @@ const activarNotificaciones = async () => {
     notificacionesActivas.value = notificador.activas()
     mensajeActivacion.value = mensajeDeActivacion(resultado)
     if (resultado === 'granted') {
-      $q.notify({ type: 'positive', message: 'Listo: te avisaremos aunque no estés viendo la app' })
+      pushActivo.value = (await notificadorPush.activar()) === 'suscrito'
+      $q.notify({
+        type: 'positive',
+        message: pushActivo.value
+          ? 'Listo: te avisaremos aunque la app esté cerrada'
+          : 'Listo: te avisaremos aunque no estés viendo la app',
+      })
     }
   } finally {
     activando.value = false
@@ -166,7 +187,7 @@ const cargar = async (notificar = false) => {
     avisos.value = resultado.avisos
     noLeidas.value = resultado.noLeidas
     error.value = ''
-    if (notificar === true) notificador.notificarNuevos(resultado.avisos)
+    if (notificar === true && !pushActivo.value) notificador.notificarNuevos(resultado.avisos)
     else notificador.registrarVistos(resultado.avisos)
   } catch (fallo) {
     error.value = fallo?.mensaje ?? 'No se pudieron cargar los avisos.'
@@ -181,6 +202,7 @@ const cargarYNotificar = () => cargar(true)
 const alAbrir = async () => {
   // La preferencia pudo cambiarse en «Mi perfil» desde la última vez.
   notificacionesActivas.value = notificador.activas()
+  pushActivo.value = await notificadorPush.estaActivo()
   await cargar()
   if (noLeidas.value === 0) return
   try {
@@ -198,7 +220,8 @@ const dejarDeEscuchar = [
   eventos.escuchar('reconectado', cargar),
 ]
 
-onMounted(() => {
+onMounted(async () => {
+  pushActivo.value = await notificadorPush.estaActivo()
   cargar()
   intervalo = setInterval(cargar, 5 * 60 * 1000)
 })

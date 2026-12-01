@@ -35,7 +35,12 @@ async function avisarEnCampana(auditoria, mensaje) {
   const destinatarios = auditoria.contadores.filter((contador) => contador.id !== mensaje.autor.id);
   const texto = textoDelAviso(mensaje.autor.nombre, auditoria.Cliente, mensaje.texto);
   for (const { id } of destinatarios) {
-    await NotificacionModel.crear({ usuarioId: id, casoId: null, mensaje: texto });
+    await NotificacionModel.crear({
+      usuarioId: id,
+      casoId: null,
+      mensaje: texto,
+      ruta: `/auditorias/${auditoria.IdAuditoria}?chat=1`,
+    });
     eventos.enviarAUsuario(id, 'aviso-nuevo', { auditoriaId: auditoria.IdAuditoria });
   }
   const administradores = await UserModel.findAll({ rol: 'administrador' });
