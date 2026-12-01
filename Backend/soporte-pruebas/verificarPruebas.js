@@ -48,7 +48,7 @@ const MINIMOS = {
   'caseRoutes.test.js': 9,
   'clientes.test.js': 13,
   'contadoresDeAuxiliar.test.js': 10,
-  'correo.test.js': 8,
+  'correo.test.js': 10,
   'counterRoutes.test.js': 6,
   'dateUtils.test.js': 4,
   'dbParametros.test.js': 20,

@@ -240,7 +240,11 @@ export default defineRouter((/* { store, ssrContext } */) => {
 
       if (resultado.estado === 'caducada') {
         // Sesión vencida o 401: P-1 muestra el aviso de sesión caducada (RF-07, RF-42/43).
-        return { name: 'login', replace: true }
+        const query =
+          to.meta.requiereSesion && to.fullPath && to.fullPath !== '/'
+            ? { redirect: to.fullPath }
+            : undefined
+        return { name: 'login', ...(query ? { query } : {}), replace: true }
       }
 
       if (resultado.estado === 'error') {
@@ -254,10 +258,14 @@ export default defineRouter((/* { store, ssrContext } */) => {
         return { name: 'login', query: { aviso: 'perfil' }, replace: true }
       }
 
-      // Recarga con sesión vigente: se abre la pantalla principal del perfil (RF-44),
-      // o la de crear contraseña si la cuenta aún usa la asignada.
+      // Recarga con sesión vigente: respeta ?redirect= si es ruta interna, o abre la pantalla principal del perfil (RF-44).
       if (resultado.estado === 'valida' && to.name === 'login') {
-        return { path: resultado.pantallaPrincipal, replace: true }
+        const redir = to.query?.redirect
+        const destino =
+          typeof redir === 'string' && redir.startsWith('/') && !redir.startsWith('//')
+            ? redir
+            : resultado.pantallaPrincipal
+        return { path: destino, replace: true }
       }
     } else {
       await arranque
@@ -281,7 +289,11 @@ export default defineRouter((/* { store, ssrContext } */) => {
     })
 
     if (decision.accion === 'ir_login') {
-      return { name: 'login', query: { aviso: 'sesion' }, replace: true }
+      const query = { aviso: 'sesion' }
+      if (to.fullPath && to.fullPath !== '/' && to.name !== 'login') {
+        query.redirect = to.fullPath
+      }
+      return { name: 'login', query, replace: true }
     }
 
     if (decision.accion === 'denegar') {

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 
 const UserModel = require('../src/models/UserModel');
 const {
+  armarUrlEnlace,
   avisarPorCorreo,
   configurarCorreoPrueba,
   escaparHtml,
@@ -151,4 +152,59 @@ test('avisarPorCorreo no lanza error si falla sendMail y cuenta solo los exitoso
 test('UserModel.findCorreosByIds devuelve arreglo vacío con ids vacíos o inválidos', async () => {
   assert.deepEqual(await UserModel.findCorreosByIds([]), []);
   assert.deepEqual(await UserModel.findCorreosByIds([null, 'abc', -1, 0]), []);
+});
+
+test('armarUrlEnlace arma la URL completa con APP_URL y omite rutas inválidas', async () => {
+  const prev = process.env.APP_URL;
+  try {
+    process.env.APP_URL = 'http://localhost:9012/';
+    assert.equal(armarUrlEnlace('/juntas?juntaId=15'), 'http://localhost:9012/#/juntas?juntaId=15');
+    assert.equal(armarUrlEnlace('juntas'), '');
+    delete process.env.APP_URL;
+    assert.equal(armarUrlEnlace('/juntas?juntaId=15'), '');
+  } finally {
+    if (prev === undefined) delete process.env.APP_URL;
+    else process.env.APP_URL = prev;
+  }
+});
+
+test('avisarPorCorreo incluye categoría, detalles y botón con enlace cuando hay APP_URL', async () => {
+  const prev = process.env.APP_URL;
+  process.env.APP_URL = 'http://localhost:9012';
+  const enviados = [];
+  const restaurar = configurarCorreoPrueba(
+    {
+      async sendMail(opciones) {
+        enviados.push(opciones);
+      },
+    },
+    async () => [{ id: 1, nombre: 'Santos', correo: 'santos@delgrow.local' }]
+  );
+
+  try {
+    const resultado = await avisarPorCorreo({
+      usuarioIds: [1],
+      asunto: 'Nueva junta: Revisión mensual',
+      categoria: 'Mi Calendario',
+      texto: 'Ana te invitó a la junta «Revisión mensual».',
+      detalles: [
+        { etiqueta: 'Junta', valor: 'Revisión mensual' },
+        { etiqueta: 'Modalidad', valor: 'Virtual' },
+      ],
+      ruta: '/juntas?juntaId=42',
+      textoBoton: 'Ver junta',
+    });
+    assert.deepEqual(resultado, { enviados: 1 });
+    assert.match(enviados[0].text, /Mi Calendario/);
+    assert.match(enviados[0].text, /Ver junta: http:\/\/localhost:9012\/#\/juntas\?juntaId=42/);
+    assert.match(enviados[0].html, /Revisión mensual/);
+    assert.match(enviados[0].html, /href="http:\/\/localhost:9012\/#\/juntas\?juntaId=42"/);
+    assert.match(enviados[0].html, />Ver junta</);
+    assert.match(enviados[0].html, /cid:delgrow-isotipo/);
+    assert.equal(enviados[0].attachments?.[0]?.cid, 'delgrow-isotipo');
+  } finally {
+    restaurar();
+    if (prev === undefined) delete process.env.APP_URL;
+    else process.env.APP_URL = prev;
+  }
 });

@@ -47,7 +47,14 @@ async function avisarEnCampana(auditoria, mensaje) {
     void avisarPorCorreo({
       usuarioIds: idsCorreo,
       asunto: `Nuevo mensaje en auditoría: ${auditoria.Cliente}`,
+      categoria: 'Mensaje en auditoría',
       texto,
+      detalles: [
+        { etiqueta: 'Auditoría', valor: auditoria.Cliente },
+        { etiqueta: 'De', valor: mensaje.autor.nombre },
+      ],
+      ruta: `/auditorias/${auditoria.IdAuditoria}?chat=1`,
+      textoBoton: 'Ver mensajes',
     });
   }
 }

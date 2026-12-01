@@ -95,6 +95,18 @@ const ERROR_ADMINISTRADOR_NO_INVITADO = buildError(
  *   por el que responde la secretaria, que recibe su propio aviso aparte).
  * @returns {{ avisar: Function, enviar: Function }}
  */
+function detallesDeJunta(junta) {
+  if (!junta) return [];
+  const lista = [
+    { etiqueta: 'Junta', valor: junta.titulo },
+    { etiqueta: 'Inicio', valor: junta.inicio },
+  ];
+  if (junta.modalidad) lista.push({ etiqueta: 'Modalidad', valor: junta.modalidad === 'virtual' ? 'Virtual' : 'Presencial' });
+  if (junta.lugar) lista.push({ etiqueta: 'Lugar', valor: junta.lugar });
+  if (junta.cliente) lista.push({ etiqueta: 'Cliente', valor: junta.cliente });
+  return lista;
+}
+
 function crearAvisos(autorId, tambienExcluidos = []) {
   const excluidos = [autorId, ...tambienExcluidos];
   const destinatarios = new Set();
@@ -104,13 +116,21 @@ function crearAvisos(autorId, tambienExcluidos = []) {
       for (const usuarioId of usuarioIds.filter((id) => !excluidos.includes(id))) {
         await NotificacionModel.crear({ usuarioId, casoId: null, juntaId, mensaje }, ejecutar);
         destinatarios.add(usuarioId);
-        avisosCorreo.push({ usuarioId, mensaje });
+        avisosCorreo.push({ usuarioId, juntaId, mensaje });
       }
     },
-    enviar(asunto = 'Notificación de junta — Mi Calendario') {
+    enviar({ asunto = 'Notificación de junta — Mi Calendario', detalles = [] } = {}) {
       for (const usuarioId of destinatarios) eventos.enviarAUsuario(usuarioId, 'aviso-nuevo', {});
-      for (const { usuarioId, mensaje } of avisosCorreo) {
-        void avisarPorCorreo({ usuarioIds: [usuarioId], asunto, texto: mensaje });
+      for (const { usuarioId, juntaId, mensaje } of avisosCorreo) {
+        void avisarPorCorreo({
+          usuarioIds: [usuarioId],
+          asunto,
+          categoria: 'Mi Calendario',
+          texto: mensaje,
+          detalles,
+          ruta: juntaId ? `/juntas?juntaId=${juntaId}` : '',
+          textoBoton: 'Ver junta',
+        });
       }
     },
   };
@@ -282,7 +302,7 @@ async function crearJunta(req, res) {
       await avisar(ejecutar, [organizadorId], mensajeDeAgendadoPorSecretaria(secretaria, datos.titulo, datos.inicio), juntaId);
     }
   });
-  enviar();
+  enviar({ asunto: `Nueva junta: ${junta.titulo}`, detalles: detallesDeJunta(junta) });
   return res.status(201).json({ junta });
 }
 
@@ -329,7 +349,7 @@ async function actualizarJunta(req, res) {
       }
     },
   });
-  enviar();
+  enviar({ asunto: `Junta actualizada: ${junta.titulo}`, detalles: detallesDeJunta(junta) });
   return res.status(200).json({ junta });
 }
 
@@ -352,7 +372,7 @@ async function eliminarJunta(req, res) {
       await avisar(ejecutar, [organizadorId], mensajeDeBorradoPorSecretaria(secretaria, existente.titulo, existente.inicio));
     }
   });
-  enviar();
+  enviar({ asunto: `Junta cancelada: ${existente.titulo}`, detalles: detallesDeJunta(existente) });
   return res.status(200).json({ ok: true });
 }
 
@@ -421,8 +441,9 @@ async function responderJunta(req, res) {
       await generales.avisar(ejecutar, todos, mensajeDeEstado(existente.titulo, estado), existente.id);
     }
   });
-  generales.enviar();
-  propio.enviar();
+  const correoResp = { asunto: `Actualización de junta: ${junta.titulo}`, detalles: detallesDeJunta(junta) };
+  generales.enviar(correoResp);
+  propio.enviar(correoResp);
   return res.status(200).json({ junta });
 }
 

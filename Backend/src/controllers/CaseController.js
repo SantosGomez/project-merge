@@ -386,7 +386,14 @@ async function updateCase(req, res) {
     void avisarPorCorreo({
       usuarioIds: [casoActual.contador_id],
       asunto: `Actualización de caso: ${casoActual.cliente}`,
+      categoria: 'Casos',
       texto: mensaje,
+      detalles: [
+        { etiqueta: 'Cliente', valor: casoActual.cliente },
+        { etiqueta: 'Estado', valor: estado },
+      ],
+      ruta: `/contador/casos?casoId=${casoActual.id}`,
+      textoBoton: 'Ver caso',
     });
   }
 
@@ -441,7 +448,14 @@ async function cambiarPrioridadComoAdmin(req, res) {
     void avisarPorCorreo({
       usuarioIds: [casoActual.contador_id],
       asunto: `Cambio de prioridad en caso: ${casoActual.cliente}`,
+      categoria: 'Casos',
       texto: mensaje,
+      detalles: [
+        { etiqueta: 'Cliente', valor: casoActual.cliente },
+        { etiqueta: 'Prioridad', valor: prioridad },
+      ],
+      ruta: `/contador/casos?casoId=${casoActual.id}`,
+      textoBoton: 'Ver caso',
     });
   }
 
@@ -487,7 +501,14 @@ async function asignarCaso(req, res) {
   void avisarPorCorreo({
     usuarioIds: [contador.id],
     asunto: `Nuevo caso asignado: ${datos.cliente}`,
+    categoria: 'Casos',
     texto: mensaje,
+    detalles: [
+      { etiqueta: 'Cliente', valor: datos.cliente },
+      { etiqueta: 'Prioridad', valor: datos.prioridad },
+    ],
+    ruta: `/contador/casos?casoId=${casoId}`,
+    textoBoton: 'Ver caso',
   });
 
   const caso = await CaseModel.findById(casoId);
@@ -544,7 +565,14 @@ async function crearCasoComoAuxiliar(req, res) {
   void avisarPorCorreo({
     usuarioIds: [contador.id],
     asunto: `Nuevo caso asignado: ${datos.cliente}`,
+    categoria: 'Casos',
     texto: mensaje,
+    detalles: [
+      { etiqueta: 'Cliente', valor: datos.cliente },
+      { etiqueta: 'Prioridad', valor: datos.prioridad },
+    ],
+    ruta: `/contador/casos?casoId=${casoId}`,
+    textoBoton: 'Ver caso',
   });
 
   const caso = await CaseModel.findById(casoId);
@@ -595,7 +623,14 @@ async function crearCasoParaMiAuxiliar(req, res) {
   void avisarPorCorreo({
     usuarioIds: [auxiliar.id],
     asunto: `Nuevo caso asignado: ${datos.cliente}`,
+    categoria: 'Casos',
     texto: mensaje,
+    detalles: [
+      { etiqueta: 'Cliente', valor: datos.cliente },
+      { etiqueta: 'Prioridad', valor: datos.prioridad },
+    ],
+    ruta: `/contador/casos?casoId=${casoId}`,
+    textoBoton: 'Ver caso',
   });
 
   const caso = await CaseModel.findById(casoId);
@@ -670,7 +705,14 @@ async function pasarCaso(req, res) {
     void avisarPorCorreo({
       usuarioIds: [nuevoId],
       asunto: `Te pasaron un caso: ${caso.cliente}`,
+      categoria: 'Casos',
       texto: mensajeNuevo,
+      detalles: [
+        { etiqueta: 'Cliente', valor: caso.cliente },
+        { etiqueta: 'Prioridad', valor: caso.prioridad },
+      ],
+      ruta: `/contador/casos?casoId=${caso.id}`,
+      textoBoton: 'Ver caso',
     });
   }
   if (anteriorId !== contadorId) {
@@ -678,7 +720,11 @@ async function pasarCaso(req, res) {
     void avisarPorCorreo({
       usuarioIds: [anteriorId],
       asunto: `Cambio de responsable en caso: ${caso.cliente}`,
+      categoria: 'Casos',
       texto: mensajePierde,
+      detalles: [{ etiqueta: 'Cliente', valor: caso.cliente }],
+      ruta: '/contador/casos',
+      textoBoton: 'Ver mis casos',
     });
   }
   eventos.enviarARol('administrador', 'caso-actualizado', { casoId: caso.id, contadorId: nuevoId });

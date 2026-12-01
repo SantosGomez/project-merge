@@ -764,6 +764,7 @@ watch(
   (juntaId) => {
     if (juntaId !== undefined) abrirJuntaDeLaUrl()
   },
+  { immediate: true },
 )
 </script>
 
