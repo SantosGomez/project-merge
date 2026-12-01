@@ -28,6 +28,21 @@
         <p v-else class="directory-panel__help">
           Consulta las cuentas del equipo, con su rol y la fecha de su último acceso.
         </p>
+        <p v-if="puedeGestionarPermisos" class="directory-panel__help">
+          Cada cuenta muestra los módulos a los que entra. Con «Permisos» eliges a qué módulos y
+          secciones entra y si solo consulta o también edita.
+        </p>
+        <p v-if="errorResumen" class="directory-panel__help directory-panel__aviso" role="status">
+          No se pudieron cargar los módulos de cada cuenta.
+          <q-btn
+            flat
+            no-caps
+            color="primary"
+            label="Reintentar"
+            class="control-touch boton-presionable"
+            @click="cargarResumen"
+          />
+        </p>
       </div>
 
       <NewUserDialog
@@ -51,6 +66,12 @@
         :organizador="altaJunta.organizador"
         @guardada="alAgendarJunta"
         @cerrada="alCerrarDialogoJunta"
+      />
+      <PermisosUsuarioDialog
+        v-if="puedeGestionarPermisos"
+        v-model="dialogoPermisosAbierto"
+        :cuenta="cuentaPermisos"
+        @guardado="alGuardarPermisos"
       />
       <ResetPasswordDialog
         v-if="session.esUsuarioSistema"
@@ -91,8 +112,8 @@
           :grid="$q.screen.lt.sm"
           v-model:pagination="paginacion"
           :rows-per-page-options="[10, 25, 50, 0]"
-          no-data-label="Ninguna cuenta coincide con la búsqueda o el rol elegidos. Prueba con otro texto o pulsa «Limpiar filtros»."
-          no-results-label="Ninguna cuenta coincide con la búsqueda o el rol elegidos. Prueba con otro texto o pulsa «Limpiar filtros»."
+          no-data-label="Ninguna cuenta coincide con la búsqueda o los filtros elegidos. Prueba con otro texto o pulsa «Limpiar filtros»."
+          no-results-label="Ninguna cuenta coincide con la búsqueda o los filtros elegidos. Prueba con otro texto o pulsa «Limpiar filtros»."
         >
           <template #top>
             <div class="directory-filtros">
@@ -148,6 +169,32 @@
                   >Muestra solo las cuentas del rol elegido.</q-tooltip
                 >
               </q-select>
+              <q-select
+                v-if="puedeGestionarPermisos"
+                v-model="filtros.modulo"
+                class="directory-filtros__rol selector-moderno"
+                :options="OPCIONES_MODULO"
+                label="Módulo"
+                outlined
+                dense
+                options-dense
+                dropdown-icon="expand_more"
+                popup-content-class="menu-seleccion-custom"
+                transition-show="jump-down"
+                transition-hide="jump-up"
+                :transition-duration="180"
+                emit-value
+                map-options
+                @popup-show="selectorAbierto = true"
+                @popup-hide="selectorAbierto = false"
+              >
+                <template #prepend>
+                  <q-icon name="apps" aria-hidden="true" />
+                </template>
+                <q-tooltip v-if="!selectorAbierto"
+                  >Muestra solo las cuentas que entran al módulo elegido.</q-tooltip
+                >
+              </q-select>
               <div class="directory-filtros__resumen">
                 <p class="directory-filtros__conteo" role="status">
                   Mostrando {{ filasFiltradas.length }} de {{ filas.length }}
@@ -163,10 +210,28 @@
                   class="control-touch boton-presionable"
                   @click="limpiarFiltros"
                 >
-                  <q-tooltip>Quita la búsqueda y el rol elegido.</q-tooltip>
+                  <q-tooltip>Quita la búsqueda y los filtros elegidos.</q-tooltip>
                 </q-btn>
               </div>
             </div>
+          </template>
+
+          <template #body-cell-modulos="props">
+            <q-td :props="props" class="directory-modulos">
+              <ModulosDeCuenta :resumen="resumenDe(props.row.id)" />
+            </q-td>
+          </template>
+
+          <!-- Bajo 1024 px la columna «Módulos» se oculta (la tabla desbordaba): los chips bajan al rol. -->
+          <template #body-cell-rol="props">
+            <q-td :props="props">
+              {{ props.value }}
+              <ModulosDeCuenta
+                v-if="puedeGestionarPermisos"
+                class="directory-modulos__bajo-rol lt-md"
+                :resumen="resumenDe(props.row.id)"
+              />
+            </q-td>
           </template>
 
           <template #body-cell-acciones="props">
@@ -245,6 +310,23 @@
                 <q-tooltip>Abre el formulario para agendar una junta con esta persona.</q-tooltip>
               </q-btn>
               <q-btn
+                v-if="puedeAbrirPermisos(props.row)"
+                flat
+                no-caps
+                color="primary"
+                icon="admin_panel_settings"
+                label="Permisos"
+                aria-haspopup="dialog"
+                :aria-label="`Permisos de ${props.row.nombre}`"
+                class="control-touch boton-presionable"
+                @click="abrirPermisos(props.row)"
+              >
+                <q-tooltip
+                  >Elige a qué módulos y secciones entra esta persona y si solo consulta o también
+                  edita.</q-tooltip
+                >
+              </q-btn>
+              <q-btn
                 v-if="session.esUsuarioSistema"
                 flat
                 no-caps
@@ -283,6 +365,13 @@
                   <p class="directory-card__line">
                     <span class="directory-card__label">Rol:</span> {{ props.row.rol }}
                   </p>
+                  <div
+                    v-if="puedeGestionarPermisos && resumenDe(props.row.id)"
+                    class="directory-card__line"
+                  >
+                    <span class="directory-card__label">Módulos:</span>
+                    <ModulosDeCuenta :resumen="resumenDe(props.row.id)" />
+                  </div>
                   <p class="directory-card__line">
                     <span class="directory-card__label">Último acceso:</span>
                     {{ props.row.ultimoAccesoTexto }}
@@ -363,6 +452,23 @@
                     <q-tooltip>Abre el formulario para agendar una junta con esta persona.</q-tooltip>
                   </q-btn>
                   <q-btn
+                    v-if="puedeAbrirPermisos(props.row)"
+                    flat
+                    no-caps
+                    color="primary"
+                    icon="admin_panel_settings"
+                    label="Permisos"
+                    aria-haspopup="dialog"
+                    :aria-label="`Permisos de ${props.row.nombre}`"
+                    class="control-touch boton-presionable"
+                    @click="abrirPermisos(props.row)"
+                  >
+                    <q-tooltip
+                      >Elige a qué módulos y secciones entra esta persona y si solo consulta o también
+                      edita.</q-tooltip
+                    >
+                  </q-btn>
+                  <q-btn
                     v-if="session.esUsuarioSistema"
                     flat
                     no-caps
@@ -409,8 +515,11 @@ import ErrorState from '../components/ErrorState.vue'
 import CasosDeAuxiliarDialog from '../components/CasosDeAuxiliarDialog.vue'
 import ContadoresDeAuxiliarDialog from '../components/ContadoresDeAuxiliarDialog.vue'
 import JuntaFormDialog from '../components/JuntaFormDialog.vue'
+import ModulosDeCuenta from '../components/ModulosDeCuenta.vue'
 import NewUserDialog from '../components/NewUserDialog.vue'
+import PermisosUsuarioDialog from '../components/PermisosUsuarioDialog.vue'
 import ResetPasswordDialog from '../components/ResetPasswordDialog.vue'
+import { listarResumenPermisos } from '../services/ajustesService.js'
 import { listarUsuarios } from '../services/userService.js'
 import { useCountersStore } from '../stores/counters.js'
 import { useSessionStore } from '../stores/session.js'
@@ -419,6 +528,7 @@ import { compararUltimoAcceso, usuarioAFila } from '../utils/filasVista.js'
 import { formatearRol } from '../utils/formateadores.js'
 import { altaDesdeDirectorio, puedeAgendarDesdeDirectorio } from '../utils/juntas.js'
 import { filtrarUsuarios } from '../utils/filtrosCasos.js'
+import { NOMBRES_MODULO, filtrarPorModulo } from '../utils/permisosUsuario.js'
 import { SCREEN_STATES, screenState } from '../utils/screenState.js'
 
 const router = useRouter()
@@ -433,11 +543,16 @@ const usuarios = ref([])
 const cargando = ref(true)
 const error = ref(null)
 
+// Solo administrador y sistemas ven módulos y permisos de cada cuenta y los cambian (el backend lo exige).
+const puedeGestionarPermisos = computed(
+  () => session.esAdministrador || session.esUsuarioSistema,
+)
+
 /** Cuentas adaptadas a filas con rol legible y último acceso (RNF-08). */
 const filas = computed(() => usuarios.value.map(usuarioAFila).filter((fila) => fila !== null))
 
 // Columnas de la tabla; el texto largo se parte en varias líneas, nunca se recorta (RNF-9, RNF-10).
-const columnas = [
+const columnasBase = [
   { name: 'nombre', label: 'Nombre', field: 'nombre', align: 'left', sortable: true, classes: 'directory-cell' },
   { name: 'correo', label: 'Correo', field: 'correo', align: 'left', sortable: true, classes: 'directory-cell' },
   { name: 'rol', label: 'Rol', field: 'rol', align: 'left', sortable: true },
@@ -460,6 +575,24 @@ const columnas = [
   },
 ]
 
+// «Módulos» va después de «Rol» y solo para quien gestiona permisos.
+const columnas = computed(() => {
+  if (!puedeGestionarPermisos.value) return columnasBase
+  const posicion = columnasBase.findIndex((columna) => columna.name === 'rol') + 1
+  return [
+    ...columnasBase.slice(0, posicion),
+    {
+      name: 'modulos',
+      label: 'Módulos',
+      field: 'id',
+      align: 'left',
+      classes: 'directory-modulos gt-sm',
+      headerClasses: 'gt-sm',
+    },
+    ...columnasBase.slice(posicion),
+  ]
+})
+
 const paginacion = ref({ rowsPerPage: 10 })
 
 // q-select no muestra como elegida una opción con valor null: «Todos» usa su propio valor.
@@ -474,22 +607,44 @@ const OPCIONES_ROL = [
   })),
 ]
 
-const filtros = ref({ texto: '', rol: TODOS_LOS_ROLES })
+const TODOS_LOS_MODULOS = 'todos'
 
-/** Filas que coinciden con la búsqueda y el rol elegidos. */
+const OPCIONES_MODULO = [
+  { label: 'Todos los módulos', value: TODOS_LOS_MODULOS },
+  ...Object.entries(NOMBRES_MODULO).map(([value, label]) => ({ label, value })),
+]
+
+const filtros = ref({ texto: '', rol: TODOS_LOS_ROLES, modulo: TODOS_LOS_MODULOS })
+
+// Ids de las cuentas que entran al módulo elegido (con «todos» no se filtra).
+const idsDelModulo = computed(
+  () =>
+    new Set(
+      filtrarPorModulo(filas.value, resumenPermisos.value, filtros.value.modulo).map((fila) =>
+        Number(fila.id),
+      ),
+    ),
+)
+const coincideConElModulo = (fila) =>
+  filtros.value.modulo === TODOS_LOS_MODULOS || idsDelModulo.value.has(Number(fila.id))
+
+/** Filas que coinciden con la búsqueda, el rol y el módulo elegidos. */
 const filasFiltradas = computed(() =>
   filtrarUsuarios(filas.value, {
     texto: filtros.value.texto,
     rol: filtros.value.rol === TODOS_LOS_ROLES ? null : filtros.value.rol,
-  }),
+  }).filter(coincideConElModulo),
 )
 
 const hayFiltros = computed(
-  () => Boolean(filtros.value.texto?.trim()) || filtros.value.rol !== TODOS_LOS_ROLES,
+  () =>
+    Boolean(filtros.value.texto?.trim()) ||
+    filtros.value.rol !== TODOS_LOS_ROLES ||
+    filtros.value.modulo !== TODOS_LOS_MODULOS,
 )
 
 const limpiarFiltros = () => {
-  filtros.value = { texto: '', rol: TODOS_LOS_ROLES }
+  filtros.value = { texto: '', rol: TODOS_LOS_ROLES, modulo: TODOS_LOS_MODULOS }
 }
 
 // Con otros filtros la página actual puede quedar vacía: se vuelve a la primera.
@@ -509,6 +664,22 @@ const screenStateName = computed(() =>
   }),
 )
 
+// Módulos y excepciones de cada cuenta (una sola petición para todo el directorio).
+const resumenPermisos = ref([])
+const errorResumen = ref(false)
+
+const resumenDe = (id) => resumenPermisos.value.find((r) => Number(r.id) === Number(id))
+
+const cargarResumen = async () => {
+  if (!puedeGestionarPermisos.value) return
+  errorResumen.value = false
+  try {
+    resumenPermisos.value = await listarResumenPermisos()
+  } catch {
+    errorResumen.value = true
+  }
+}
+
 const cargar = async () => {
   cargando.value = true
   error.value = null
@@ -519,6 +690,7 @@ const cargar = async () => {
   } finally {
     cargando.value = false
   }
+  cargarResumen()
 }
 
 const selectCounter = (counterId) => {
@@ -560,6 +732,23 @@ const alActualizarUsuario = ({ usuario, cambioRol }) => {
     avisarFallo: true,
     mensajeFallo: 'Los cambios se guardaron, pero no se pudo actualizar el directorio.',
   })
+}
+
+// «Permisos»: nunca sobre la cuenta propia (el backend tampoco lo permite).
+const dialogoPermisosAbierto = ref(false)
+const cuentaPermisos = ref(null)
+
+const puedeAbrirPermisos = (fila) =>
+  puedeGestionarPermisos.value && Number(fila.id) !== Number(session.id)
+
+const abrirPermisos = (fila) => {
+  cuentaPermisos.value = { id: fila.id, nombre: fila.nombre }
+  dialogoPermisosAbierto.value = true
+}
+
+// Tras guardar, los chips y la etiqueta «Permisos personalizados» se actualizan al instante.
+const alGuardarPermisos = () => {
+  cargarResumen()
 }
 
 const dialogoRestablecerAbierto = ref(false)
@@ -640,6 +829,7 @@ const alCerrarDialogoJunta = () => {
 
 // En celular la tarjeta solo lleva barra de acciones si tiene algún botón que mostrar.
 const tieneAccionesTarjeta = (fila) =>
+  puedeAbrirPermisos(fila) ||
   puedeAgendar(fila) ||
   (fila.puedeVerCasos && session.esAdministrador) ||
   session.esUsuarioSistema ||
@@ -656,6 +846,7 @@ const refrescar = async ({
   if (cargando.value || error.value) return
   try {
     usuarios.value = await listarUsuarios()
+    cargarResumen()
   } catch {
     if (avisarFallo) {
       $q.notify({
@@ -802,6 +993,19 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', alVolver)
   .directory-filtros__rol {
     max-width: none;
   }
+}
+
+.directory-panel__aviso {
+  margin-top: 6px;
+}
+
+/* Chips de módulos: bajan de línea en vez de ensanchar la tabla. */
+.directory-table :deep(.directory-modulos) {
+  white-space: normal;
+}
+
+.directory-modulos__bajo-rol {
+  margin-top: 4px;
 }
 
 .directory-card-wrap {

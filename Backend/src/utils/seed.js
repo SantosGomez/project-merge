@@ -662,6 +662,19 @@ async function migrarUnificacion() {
       CONSTRAINT fk_usuario_modulos_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
   `);
+  // Excepciones de permisos por sección (rebanada 65): solo lo que difiere del nivel por omisión del rol.
+  await query(`
+    CREATE TABLE IF NOT EXISTS usuario_permisos (
+      usuario_id INT NOT NULL,
+      modulo VARCHAR(30) NOT NULL,
+      seccion VARCHAR(40) NOT NULL,
+      nivel ENUM('sin_acceso','lectura','edicion') NOT NULL,
+      actualizado_por INT NULL,
+      actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (usuario_id, modulo, seccion),
+      CONSTRAINT fk_usuario_permisos_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
   await query(`
     INSERT INTO usuario_modulos (usuario_id, modulo, rol)
     SELECT u.id, 'seguimiento', NULL FROM usuarios u

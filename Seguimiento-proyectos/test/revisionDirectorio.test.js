@@ -32,7 +32,7 @@ describe('A: textos', () => {
     assert.match(plantilla, /label="Ver casos importantes"/)
     assert.doesNotMatch(plantilla, /No hay conteos ni casos aquí/)
     assert.match(plantilla, /filas\.length === 1 \? 'cuenta' : 'cuentas'/)
-    assert.match(plantilla, /Ninguna cuenta coincide con la búsqueda o el rol elegidos\./)
+    assert.match(plantilla, /Ninguna cuenta coincide con la búsqueda o los filtros elegidos\./)
   })
 
   it('el correo repetido y la cuenta que ya no existe se explican en tú', () => {

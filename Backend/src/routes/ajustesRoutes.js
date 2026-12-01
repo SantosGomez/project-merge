@@ -9,6 +9,7 @@ const {
   actualizarCliente,
   reemplazarContadoresDelCliente,
 } = require('../controllers/AjustesController');
+const { resumenPermisos, obtenerPermisos, guardarPermisos } = require('../controllers/PermisosController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 // GET /ajustes/clientes — Catálogo de clientes (administrador, usuarios_de_sistema y recepcionista)
@@ -30,5 +31,14 @@ router.put(
   requireAdminOrSistema,
   asyncHandler(reemplazarContadoresDelCliente)
 );
+
+// GET /ajustes/usuarios/permisos — Resumen de módulos y excepciones de todas las cuentas (directorio de Usuarios)
+router.get('/usuarios/permisos', authenticateToken, requireAdminOrSistema, asyncHandler(resumenPermisos));
+
+// GET /ajustes/usuarios/:id/permisos — Niveles por sección de una cuenta (administrador o usuarios_de_sistema)
+router.get('/usuarios/:id/permisos', authenticateToken, requireAdminOrSistema, asyncHandler(obtenerPermisos));
+
+// PUT /ajustes/usuarios/:id/permisos — Rol en Documentos y excepciones por sección (nadie cambia los propios)
+router.put('/usuarios/:id/permisos', authenticateToken, requireAdminOrSistema, asyncHandler(guardarPermisos));
 
 module.exports = router;

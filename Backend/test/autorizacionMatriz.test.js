@@ -131,6 +131,10 @@ const MATRIZ = [
   ['POST', '/ajustes/clientes', [ADMIN, SISTEMA, RECEPCIONISTA], {}],
   ['PATCH', '/ajustes/clientes/:x', [ADMIN, SISTEMA], {}],
   ['PUT', '/ajustes/clientes/:x/contadores', [ADMIN, SISTEMA], {}],
+  // permisos por sección (rebanada 65a)
+  ['GET', '/ajustes/usuarios/permisos', [ADMIN, SISTEMA]],
+  ['GET', '/ajustes/usuarios/:x/permisos', [ADMIN, SISTEMA]],
+  ['PUT', '/ajustes/usuarios/:x/permisos', [ADMIN, SISTEMA], { modulos: [] }],
   // cartera propia de clientes (rebanada 56b): contador y auxiliar; también entra quien tenga el rol
   // Contador en Documentos (condición que cubre clientesCartera.test.js, aquí nadie la tiene)
   ['GET', '/clientes/mi-cartera', CONTADOR_O_AUXILIAR],
@@ -156,8 +160,6 @@ const MATRIZ = [
   ['GET', '/doc/clientes/:x/requeridos', [ADMIN]],
   ['POST', '/doc/clientes/:x/requeridos', [ADMIN], {}],
   ['GET', '/doc/seguimiento', [ADMIN]],
-  ['GET', '/doc/usuarios', [ADMIN]],
-  ['PUT', '/doc/usuarios/:x/rol', [ADMIN], {}],
 ];
 
 // Endpoints sin token de acceso: el inicio de sesión y la conexión de tiempo real (con pase).

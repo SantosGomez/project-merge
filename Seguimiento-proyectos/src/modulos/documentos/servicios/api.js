@@ -5,7 +5,7 @@
  * Ninguna escribe `fetch` a mano.
  */
 
-import { get, post, put, subirArchivoCrudo } from './cliente.js'
+import { get, post, subirArchivoCrudo } from './cliente.js'
 import { URL_BASE_API } from '../../../services/api.js'
 
 /** Rutas del módulo de documentos en el backend unido (unión con status-conta, fase 4). */
@@ -195,21 +195,4 @@ export async function obtenerRequeridosCliente(clienteId, periodo) {
  */
 export async function crearRequeridoCliente(clienteId, datos) {
   return post(`${BASE_DOC}/clientes/${clienteId}/requeridos`, datos)
-}
-
-/**
- * Cuentas de la app con su rol en documentos (GET /doc/usuarios). Solo Administrador y Sistemas.
- * @returns {Promise<{ usuarios: Array, roles: string[] }>}
- */
-export async function obtenerAccesosDocumentos() {
-  return get(`${BASE_DOC}/usuarios`)
-}
-
-/**
- * Da, cambia o quita (rol null) el acceso de una cuenta al módulo (PUT /doc/usuarios/:id/rol).
- * @param {number} usuarioId
- * @param {string|null} rol
- */
-export async function cambiarAccesoDocumentos(usuarioId, rol) {
-  return put(`${BASE_DOC}/usuarios/${usuarioId}/rol`, { rol })
 }

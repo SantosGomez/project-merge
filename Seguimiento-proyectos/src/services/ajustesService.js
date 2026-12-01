@@ -151,7 +151,7 @@ export const opcionesDeContadores = (elegibles, actuales = []) => {
 export const avisoPrincipalSinRolDocumentos = (seleccion, opciones) => {
   const principal = opciones.find((opcion) => opcion.value === seleccion[0])
   if (!principal?.sinRolDocumentos) return null
-  return `${principal.label} no tiene el rol de Contador en Documentos: Recepción no lo propondrá como contador de este cliente. Puedes darle ese rol en «Acceso a módulos» o poner de principal a otra persona.`
+  return `${principal.label} no tiene el rol de Contador en Documentos: Recepción no lo propondrá como contador de este cliente. Puedes darle ese rol con «Permisos» en Usuarios o poner de principal a otra persona.`
 }
 
 /**
@@ -226,9 +226,46 @@ export const crearAjustesService = (opciones = {}) => {
     return leerCliente(data)
   }
 
+  /**
+   * GET /ajustes/usuarios/permisos: módulos de cada cuenta y si tiene permisos personalizados.
+   * @returns {Promise<Array<{ id: number, modulos: Array<{ modulo: string, rol: string|null }>,
+   * personalizado: boolean }>>}
+   */
+  const listarResumenPermisos = async () => {
+    const { data } = await api.get('/ajustes/usuarios/permisos')
+    if (!Array.isArray(data?.usuarios)) throw crearErrorInesperado('el resumen de permisos')
+    return data.usuarios
+  }
+
+  /**
+   * GET /ajustes/usuarios/:id/permisos: módulos de la cuenta con el nivel de cada sección.
+   * @param {number} id - Id de la cuenta.
+   * @returns {Promise<{ modulos: Array }>}
+   */
+  const obtenerPermisosDeCuenta = async (id) => {
+    const { data } = await api.get(`/ajustes/usuarios/${id}/permisos`)
+    if (!Array.isArray(data?.modulos)) throw crearErrorInesperado('los permisos de la cuenta')
+    return data
+  }
+
+  /**
+   * PUT /ajustes/usuarios/:id/permisos: guarda el rol en Documentos y las secciones que cambiaron.
+   * @param {number} id - Id de la cuenta.
+   * @param {Array} modulos - `[{ modulo, rol?, secciones: [{ seccion, nivel }] }]`.
+   * @returns {Promise<{ modulos: Array }>} El detalle ya guardado.
+   */
+  const guardarPermisosDeCuenta = async (id, modulos) => {
+    const { data } = await api.put(`/ajustes/usuarios/${id}/permisos`, { modulos })
+    if (!Array.isArray(data?.modulos)) throw crearErrorInesperado('los permisos guardados')
+    return data
+  }
+
   return {
     listarClientes,
     listarContadoresElegibles,
+    listarResumenPermisos,
+    obtenerPermisosDeCuenta,
+    guardarPermisosDeCuenta,
     crearCliente,
     editarCliente,
     reemplazarContadores,
@@ -243,3 +280,6 @@ export const listarContadoresElegibles = servicioPorDefecto.listarContadoresEleg
 export const crearCliente = servicioPorDefecto.crearCliente
 export const editarCliente = servicioPorDefecto.editarCliente
 export const reemplazarContadores = servicioPorDefecto.reemplazarContadores
+export const listarResumenPermisos = servicioPorDefecto.listarResumenPermisos
+export const obtenerPermisosDeCuenta = servicioPorDefecto.obtenerPermisosDeCuenta
+export const guardarPermisosDeCuenta = servicioPorDefecto.guardarPermisosDeCuenta

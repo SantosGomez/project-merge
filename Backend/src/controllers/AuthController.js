@@ -13,6 +13,7 @@ const SessionModel = require('../models/SessionModel');
 const { buildError } = require('../utils/errorUtils');
 const { hashPassword, verifyPassword, verificarContraHashFicticio, necesitaRehash } = require('../utils/passwordUtils');
 const { modulosDeUsuario } = require('../models/UsuarioModuloModel');
+const { permisosEfectivos } = require('../models/PermisoModel');
 const { nowLocal, formatLocalDate } = require('../utils/dateUtils');
 const { eventos } = require('../utils/eventos');
 const bitacora = require('../utils/bitacoraSeguridad');
@@ -151,6 +152,8 @@ async function login(req, res) {
     actividades_habilitadas: usuarioTieneActividades(cuenta.id),
     // Módulos que ve la cuenta (seguimiento, documentos…) con su rol dentro de cada uno
     modulos: await modulosDeUsuario(cuenta),
+    // Nivel efectivo por sección (excepciones o, si no hay, el del rol)
+    permisos: await permisosEfectivos(cuenta),
     ...(await llaveAdministradoresAtendidos(cuenta)),
   });
 }
@@ -295,6 +298,7 @@ async function obtenerPerfil(req, res) {
     rol: cuenta.rol,
     actividades_habilitadas: usuarioTieneActividades(cuenta.id),
     modulos: await modulosDeUsuario(cuenta),
+    permisos: await permisosEfectivos(cuenta),
     ...(await llaveAdministradoresAtendidos(cuenta)),
     creado_en: cuenta.creado_en ? formatLocalDate(cuenta.creado_en) : null,
     ultimo_acceso_en: cuenta.ultimo_acceso_en ? formatLocalDate(cuenta.ultimo_acceso_en) : null,

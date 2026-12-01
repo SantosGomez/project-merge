@@ -1,7 +1,7 @@
 const express = require('express');
 const { authenticateToken } = require('../middlewares/authMiddleware');
 const { asyncHandler } = require('../utils/asyncHandler');
-const { pool, query } = require('../config/db');
+const { pool } = require('../config/db');
 const { modulosDeUsuario } = require('../models/UsuarioModuloModel');
 
 // El código del módulo viene de Proyecto-documentos y es ESM (.mjs); Node lo carga con require().
@@ -43,7 +43,6 @@ const ROL_DOCUMENTOS = {
   sistemas: 'Sistemas',
   cliente: 'Cliente',
 };
-const ROLES_ASIGNABLES = Object.keys(ROL_DOCUMENTOS).filter((rol) => rol !== 'cliente');
 const LIMITE_ARCHIVO = 25 * 1024 * 1024;
 const carpetaAdjuntos = () => process.env.CARPETA_ADJUNTOS || './storage';
 
@@ -185,55 +184,6 @@ router.get(
   manejar((req) => rutaSeguimiento(pool, req.query, null, req.documentos.rol))
 );
 
-// Quién entra al módulo y con qué rol (reemplaza la administración de usuarios de documentos:
-// las cuentas se crean y editan en el directorio de status-conta).
-router.get(
-  '/usuarios',
-  permiso(['administrar_usuarios'], 'Tu cuenta no tiene permisos para administrar el acceso.'),
-  manejar(async () => {
-    const filas = await query(
-      `SELECT u.id, u.nombre, u.correo, u.alias, u.rol, m.rol AS rolDocumentos
-         FROM usuarios u
-         LEFT JOIN usuario_modulos m ON m.usuario_id = u.id AND m.modulo = 'documentos'
-        ORDER BY u.nombre ASC, u.id ASC`
-    );
-    const usuarios = filas.map((f) => ({
-      id: f.id,
-      nombre: f.nombre,
-      correo: f.correo,
-      alias: f.alias,
-      rolDocumentos: f.rolDocumentos || (f.rol === 'administrador' ? 'administrador' : null),
-      porRol: !f.rolDocumentos && f.rol === 'administrador',
-    }));
-    return { status: 200, body: { usuarios, roles: ROLES_ASIGNABLES } };
-  })
-);
-router.put(
-  '/usuarios/:id/rol',
-  permiso(['administrar_usuarios'], 'Tu cuenta no tiene permisos para administrar el acceso.'),
-  manejar(async (req) => {
-    const usuarioId = id(req.params.id);
-    const rol = req.body ? req.body.rol : undefined;
-    if (rol !== null && !ROLES_ASIGNABLES.includes(rol)) {
-      return {
-        status: 400,
-        body: { error: 'DATOS_INVALIDOS', mensaje: `El rol debe ser uno de: ${ROLES_ASIGNABLES.join(', ')}, o null para quitar el acceso.` },
-      };
-    }
-    const existe = await query('SELECT id FROM usuarios WHERE id = ?', [usuarioId]);
-    if (existe.length === 0) {
-      return { status: 404, body: { error: 'NO_ENCONTRADO', mensaje: 'No existe esa cuenta.' } };
-    }
-    if (rol === null) {
-      await query("DELETE FROM usuario_modulos WHERE usuario_id = ? AND modulo = 'documentos'", [usuarioId]);
-    } else {
-      await query(
-        "INSERT INTO usuario_modulos (usuario_id, modulo, rol) VALUES (?, 'documentos', ?) ON DUPLICATE KEY UPDATE rol = VALUES(rol)",
-        [usuarioId, rol]
-      );
-    }
-    return { status: 200, body: { id: usuarioId, rolDocumentos: rol } };
-  })
-);
+// El acceso y el rol de cada cuenta en el módulo se administran en /ajustes/usuarios/:id/permisos (65b).
 
 module.exports = router;

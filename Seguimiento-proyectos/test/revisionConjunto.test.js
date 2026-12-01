@@ -131,11 +131,12 @@ describe('Rebanada 58: tablas sin desborde', () => {
     )
   })
 
-  it('el selector de rol de Accesos cabe a 320 px sin recortar la tabla', () => {
-    const fuente = leer('../src/modulos/documentos/pages/AccesoDocumentosPage.vue')
-    const estrecho = fuente.slice(fuente.indexOf('@media (max-width: 359px)'))
-    assert.match(estrecho, /\.acceso-page__rol\s*\{[^}]*min-width:\s*0/)
-    assert.match(estrecho, /\.acceso-page__rol\s*\{[^}]*width:\s*100px/)
+  it('el diálogo «Permisos» cabe a 320 px: sus selectores ocupan todo el ancho y nada fuerza un mínimo', () => {
+    const fuente = leer('../src/components/PermisosUsuarioDialog.vue')
+    const estrecho = fuente.slice(fuente.indexOf('@media (max-width: 599px)'))
+    assert.match(estrecho, /\.permisos-seccion__control,\s*\.permisos-modulo__rol\s*\{[^}]*flex: 1 1 100%/)
+    assert.match(estrecho, /\.permisos-seccion__control,\s*\.permisos-modulo__rol\s*\{[^}]*min-width: 0/)
+    assert.match(fuente, /overflow-x: hidden/)
   })
 })
 
@@ -157,7 +158,7 @@ describe('Rebanada 58: respuesta táctil en los archivos revisados', () => {
     '../src/modulos/documentos/pages/IndexPage.vue',
     '../src/modulos/documentos/pages/DireccionamientoPage.vue',
     '../src/modulos/documentos/pages/DashboardPage.vue',
-    '../src/modulos/documentos/pages/AccesoDocumentosPage.vue',
+    '../src/components/PermisosUsuarioDialog.vue',
   ]
 
   it('todos los botones tienen área de 44 px y responden al presionar', () => {

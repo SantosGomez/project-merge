@@ -226,8 +226,8 @@ const routes = [
       rutaDocumentos('dashboard', 'doc-dashboard', () => import('../modulos/documentos/pages/DashboardPage.vue'), 'ver_directorio', 'Documentos'),
       rutaDocumentos('clientes', 'doc-clientes', () => import('../modulos/documentos/pages/ClientesPage.vue'), 'ver_directorio', 'Clientes'),
       rutaDocumentos('seguimiento', 'doc-seguimiento', () => import('../modulos/documentos/pages/SeguimientoPage.vue'), 'ver_seguimiento', 'Seguimiento de documentos'),
-      // «Acceso al módulo» ahora es la pestaña «Acceso a módulos» de Ajustes; el enlace viejo sigue funcionando.
-      { path: 'documentos/accesos', name: 'doc-accesos', redirect: { name: 'ajustes', query: { tab: 'accesos' } } },
+      // El acceso a módulos ahora se da con «Permisos» en la pestaña «Usuarios» de Ajustes; el enlace viejo sigue funcionando.
+      { path: 'documentos/accesos', name: 'doc-accesos', redirect: { name: 'ajustes', query: { tab: 'usuarios' } } },
       { path: 'usuarios/alta', redirect: { name: 'admin-directorio' } },
       { path: 'usuarios/restablecer-contrasena', redirect: { name: 'admin-directorio' } },
     ],

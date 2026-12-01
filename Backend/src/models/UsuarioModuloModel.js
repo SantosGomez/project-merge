@@ -12,10 +12,11 @@ const MODULOS_POR_ROL = {
 
 /**
  * @param {{id: number, rol: string}} cuenta - Cuenta con su rol general.
+ * @param {Function} [ejecutar] - Ejecutor de consultas (por defecto `query`; dentro de una transacción, el suyo).
  * @returns {Promise<Array<{modulo: string, rol: string|null}>>} Módulos ordenados por nombre.
  */
-async function modulosDeUsuario({ id, rol }) {
-  const filas = await query('SELECT modulo, rol FROM usuario_modulos WHERE usuario_id = ?', [id]);
+async function modulosDeUsuario({ id, rol }, ejecutar = query) {
+  const filas = await ejecutar('SELECT modulo, rol FROM usuario_modulos WHERE usuario_id = ?', [id]);
   const modulos = filas.map((f) => ({ modulo: f.modulo, rol: f.rol }));
   for (const extra of MODULOS_POR_ROL[rol] || []) {
     if (!modulos.some((m) => m.modulo === extra.modulo)) {
@@ -25,4 +26,23 @@ async function modulosDeUsuario({ id, rol }) {
   return modulos.sort((a, b) => a.modulo.localeCompare(b.modulo));
 }
 
-module.exports = { modulosDeUsuario, MODULOS_POR_ROL };
+/**
+ * Da a la cuenta un rol dentro de un módulo, o le quita el módulo si `rol` es null.
+ * @param {number} usuarioId - Cuenta.
+ * @param {string} modulo - Módulo (por ahora solo `documentos` lleva rol propio).
+ * @param {string|null} rol - Rol en el módulo; null quita el acceso.
+ * @param {Function} [ejecutar] - Ejecutor de consultas (por defecto `query`; dentro de una transacción, el suyo).
+ * @returns {Promise<void>}
+ */
+async function fijarRolDeModulo(usuarioId, modulo, rol, ejecutar = query) {
+  if (rol === null) {
+    await ejecutar('DELETE FROM usuario_modulos WHERE usuario_id = ? AND modulo = ?', [usuarioId, modulo]);
+    return;
+  }
+  await ejecutar(
+    'INSERT INTO usuario_modulos (usuario_id, modulo, rol) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE rol = VALUES(rol)',
+    [usuarioId, modulo, rol]
+  );
+}
+
+module.exports = { modulosDeUsuario, fijarRolDeModulo, MODULOS_POR_ROL };

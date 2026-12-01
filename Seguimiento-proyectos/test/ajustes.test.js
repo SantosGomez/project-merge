@@ -194,23 +194,21 @@ describe('Ajustes: pantalla con pestañas', () => {
   })
 })
 
-describe('Ajustes: pestaña «Acceso a módulos» (criterio 13)', () => {
+describe('Ajustes: el acceso a módulos pasó a «Permisos» en Usuarios (65b)', () => {
   const pagina = leer('../src/pages/AjustesPage.vue')
   const router = leer('../src/router/index.js')
   const layout = leer('../src/layouts/MaquetaLayout.vue')
 
-  it('la pestaña reutiliza AccesoDocumentosPage y solo la ve quien administra usuarios en documentos', () => {
-    assert.match(pagina, /<q-tab v-if="veAccesos" name="accesos"[^>]*label="Acceso a módulos"/)
-    assert.match(pagina, /<q-tab-panel v-if="veAccesos" name="accesos"/)
-    assert.match(pagina, /<AccesoDocumentosPage/)
+  it('Ajustes solo tiene las pestañas «Clientes» y «Usuarios»; ?tab=accesos cae en «Usuarios»', () => {
+    assert.doesNotMatch(pagina, /name="accesos"/)
+    assert.doesNotMatch(pagina, /AccesoDocumentosPage/)
     assert.match(
       pagina,
-      /veAccesos = computed\(\(\) =>\s*hayAccesoDocumentos\(session\.rolDocumentos, 'administrar_usuarios'\)/,
+      /veClientes\.value && route\.query\.tab === 'clientes'\) return 'clientes'\n\s*return 'usuarios'/,
     )
-    assert.match(pagina, /veAccesos\.value && route\.query\.tab === 'accesos'/)
   })
 
-  it('el permiso es el mismo que usa documentos: Administrador y Sistemas', () => {
+  it('el permiso de administrar usuarios en documentos sigue siendo de Administrador y Sistemas', () => {
     assert.equal(hayAccesoDocumentos('Administrador', 'administrar_usuarios'), true)
     assert.equal(hayAccesoDocumentos('Sistemas', 'administrar_usuarios'), true)
     for (const rol of ['Contador', 'Recepcionista', 'Practicante', 'Cliente', null]) {
@@ -218,52 +216,13 @@ describe('Ajustes: pestaña «Acceso a módulos» (criterio 13)', () => {
     }
   })
 
-  it('«Acceso al módulo» sale del menú de documentos y /documentos/accesos lleva a Ajustes', () => {
+  it('«Acceso al módulo» sale del menú de documentos y /documentos/accesos lleva a Usuarios', () => {
     assert.doesNotMatch(layout, /Acceso al módulo/)
     assert.doesNotMatch(layout, /opcion\('doc-accesos'/)
     const inicio = router.indexOf("path: 'documentos/accesos'")
     assert.ok(inicio >= 0)
     const bloque = router.slice(inicio, router.indexOf('\n', inicio))
-    assert.match(bloque, /redirect: \{ name: 'ajustes', query: \{ tab: 'accesos' \} \}/)
+    assert.match(bloque, /redirect: \{ name: 'ajustes', query: \{ tab: 'usuarios' \} \}/)
     assert.doesNotMatch(router, /AccesoDocumentosPage/)
-  })
-
-  it('la pantalla de accesos ya no repite el título ni anida un q-page, y conserva su lógica y avisos', () => {
-    const accesos = leer('../src/modulos/documentos/pages/AccesoDocumentosPage.vue')
-    assert.doesNotMatch(accesos, /<q-page/)
-    assert.doesNotMatch(accesos, /<h1/)
-    assert.match(accesos, /<section class="acceso-page" aria-label="Acceso a módulos">/)
-    assert.match(accesos, /role="alert"/)
-    assert.match(accesos, /:aria-label="`Rol en documentos de \$\{props\.row\.nombre\}`"/)
-    assert.match(accesos, /cambiarAccesoDocumentos\(fila\.id, rol\)/)
-    assert.match(accesos, /no-data-label="[^"]+"/)
-    assert.match(accesos, /no-results-label="[^"]+"/)
-  })
-
-  it('a una fila que entra por rol no se le ofrece «Sin acceso», pero el aviso sigue de red de seguridad', () => {
-    const accesos = leer('../src/modulos/documentos/pages/AccesoDocumentosPage.vue')
-    assert.match(accesos, /:options="opcionesRolDe\(props\.row\)"/)
-    assert.match(
-      accesos,
-      /fila\.porRol \? opcionesRol\.value\.filter\(\(op\) => op\.value !== null\) : opcionesRol\.value/,
-    )
-    assert.match(
-      accesos,
-      /\{ label: 'Sin acceso', value: null \}/,
-      'las demás filas sí pueden quitarlo',
-    )
-    assert.match(accesos, /if \(fila\.porRol && rol === null\)/)
-    assert.match(accesos, /El administrador entra por su rol/)
-  })
-
-  it('la tabla no desborda en móvil: columnas secundarias ocultas y textos recortados con tooltip', () => {
-    const accesos = leer('../src/modulos/documentos/pages/AccesoDocumentosPage.vue')
-    assert.match(accesos, /name: 'correo'[^}]*classes: 'gt-sm'[^}]*headerClasses: 'gt-sm'/)
-    assert.match(accesos, /name: 'alias'[^}]*classes: 'gt-sm'[^}]*headerClasses: 'gt-sm'/)
-    assert.match(accesos, /#body-cell-nombre/)
-    assert.match(accesos, /#body-cell-correo/)
-    assert.equal((accesos.match(/<q-tooltip/g) ?? []).length >= 2, true)
-    assert.match(accesos, /text-overflow: ellipsis/)
-    assert.doesNotMatch(accesos, /min-width: 180px/)
   })
 })

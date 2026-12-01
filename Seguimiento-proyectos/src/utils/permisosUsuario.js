@@ -1,0 +1,195 @@
+// Lógica del diálogo «Permisos» y de los chips del directorio de Usuarios (rebanada 65b).
+// Sin Vue ni Quasar: el formulario es un objeto plano que el diálogo edita y compara con el original.
+
+import { CATALOGO, nivelPorOmision } from './permisosCatalogo.js'
+
+export const NOMBRES_MODULO = Object.freeze({
+  seguimiento: 'Seguimiento',
+  documentos: 'Documentos',
+})
+
+export const NOMBRES_ROL_DOCUMENTOS = Object.freeze({
+  administrador: 'Administrador',
+  contador: 'Contador',
+  recepcionista: 'Recepcionista',
+  practicante: 'Practicante',
+  sistemas: 'Sistemas',
+})
+
+/** Rol que se propone al dar acceso a Documentos: el de menos permisos. */
+export const ROL_DOCUMENTOS_INICIAL = 'practicante'
+
+const SECCIONES = Object.freeze({
+  seguimiento: {
+    resumen_equipo: {
+      nombre: 'Resumen del equipo',
+      ayuda: 'Estado de todos los contadores y sus casos importantes.',
+    },
+    mi_resumen: { nombre: 'Mi resumen', ayuda: 'Cifras y pendientes de la propia cuenta.' },
+    mi_trabajo: { nombre: 'Mi trabajo', ayuda: 'Registro y seguimiento de los propios casos.' },
+    auditorias: { nombre: 'Auditorías', ayuda: 'Registro y seguimiento de auditorías.' },
+    calendario: { nombre: 'Mi Calendario', ayuda: 'Juntas y agenda.' },
+    directorio: { nombre: 'Directorio', ayuda: 'Consulta de las cuentas del equipo.' },
+  },
+  documentos: {
+    recepcion: { nombre: 'Nueva recepción', ayuda: 'Recibir documentos de los clientes.' },
+    direccionamiento: {
+      nombre: 'Direccionamiento',
+      ayuda: 'Entregar al contador los documentos recibidos.',
+    },
+    dashboard: { nombre: 'Documentos', ayuda: 'Estado de los documentos de cada cliente.' },
+    clientes: { nombre: 'Clientes', ayuda: 'Consulta del catálogo de clientes.' },
+    seguimiento: { nombre: 'Seguimiento por folio o RFC', ayuda: 'Búsqueda de un documento.' },
+  },
+})
+
+export const OPCIONES_NIVEL = Object.freeze([
+  { value: 'sin_acceso', label: 'Sin acceso' },
+  { value: 'lectura', label: 'Solo lectura' },
+  { value: 'edicion', label: 'Puede editar' },
+])
+
+/** Nombre legible de una sección (el identificador si no se conoce). */
+export const nombreDeSeccion = (modulo, seccion) => SECCIONES[modulo]?.[seccion]?.nombre ?? seccion
+
+/** Explicación corta de una sección. */
+export const ayudaDeSeccion = (modulo, seccion) => SECCIONES[modulo]?.[seccion]?.ayuda ?? ''
+
+/** Texto de un nivel: «Sin acceso», «Solo lectura» o «Puede editar». */
+export const etiquetaNivel = (nivel) =>
+  OPCIONES_NIVEL.find((opcion) => opcion.value === nivel)?.label ?? OPCIONES_NIVEL[0].label
+
+/** Roles de Documentos para el selector, con su nombre legible. */
+export const OPCIONES_ROL_DOCUMENTOS = Object.freeze(
+  CATALOGO.documentos.roles.map((rol) => ({ value: rol, label: NOMBRES_ROL_DOCUMENTOS[rol] })),
+)
+
+/**
+ * Copia editable del detalle que entrega GET /ajustes/usuarios/:id/permisos.
+ * @param {{ modulos: Array }} detalle
+ * @returns {{ modulos: Array }}
+ */
+export const formularioDesdeDetalle = (detalle) => ({
+  modulos: detalle.modulos.map((m) => ({
+    modulo: m.modulo,
+    rol: m.rol ?? null,
+    tieneAcceso: Boolean(m.tieneAcceso),
+    secciones: m.secciones.map((s) => ({
+      seccion: s.seccion,
+      nivel: s.nivel,
+      nivelDelRol: s.nivelDelRol,
+    })),
+  })),
+})
+
+const moduloDe = (form, modulo) => form.modulos.find((m) => m.modulo === modulo)
+
+/**
+ * Aplica el rol actual del módulo a sus secciones. Las que seguían al rol anterior (no eran
+ * excepción) toman el nivel del rol nuevo; solo se conservan las excepciones.
+ */
+const aplicarRol = (m) => {
+  for (const s of m.secciones) {
+    const seguiaAlRol = s.nivel === s.nivelDelRol
+    s.nivelDelRol = m.tieneAcceso ? nivelPorOmision(m.modulo, m.rol, s.seccion) : 'sin_acceso'
+    if (seguiaAlRol) s.nivel = s.nivelDelRol
+  }
+}
+
+/** Cambia el rol en Documentos; las secciones que seguían al rol siguen al rol nuevo. */
+export const cambiarRolDocumentos = (form, rol) => {
+  const m = moduloDe(form, 'documentos')
+  m.rol = rol
+  aplicarRol(m)
+}
+
+/**
+ * Da o quita el acceso a Documentos. Al darlo se propone el rol de menos permisos y cada sección
+ * toma el nivel de ese rol; al quitarlo todas quedan sin acceso.
+ */
+export const cambiarAccesoDocumentos = (form, tieneAcceso) => {
+  const m = moduloDe(form, 'documentos')
+  m.tieneAcceso = tieneAcceso
+  m.rol = tieneAcceso ? (m.rol ?? ROL_DOCUMENTOS_INICIAL) : null
+  for (const s of m.secciones) s.nivel = s.nivelDelRol
+  aplicarRol(m)
+}
+
+/** Pone cada sección de los módulos con acceso en el nivel que da el rol. Se guarda con «Guardar». */
+export const restablecerSegunRol = (form) => {
+  for (const m of form.modulos) {
+    if (!m.tieneAcceso) continue
+    for (const s of m.secciones) s.nivel = s.nivelDelRol
+  }
+}
+
+/** `true` si alguna sección de un módulo con acceso difiere de su rol (para habilitar «Restablecer»). */
+export const hayDiferenciasConElRol = (form) =>
+  form.modulos.some((m) => m.tieneAcceso && m.secciones.some((s) => s.nivel !== s.nivelDelRol))
+
+/** Compara el formulario con el original: rol, acceso o algún nivel distinto. */
+export const hayCambiosDePermisos = (original, form) =>
+  form.modulos.some((m) => {
+    const antes = moduloDe(original, m.modulo)
+    return (
+      m.tieneAcceso !== antes.tieneAcceso ||
+      m.rol !== antes.rol ||
+      m.secciones.some((s, i) => s.nivel !== antes.secciones[i].nivel)
+    )
+  })
+
+/**
+ * Cuerpo del PUT con solo lo que cambió. Si cambia el rol en Documentos se mandan todas las
+ * secciones del módulo, para que el servidor borre las excepciones que ya coinciden con el rol nuevo.
+ * Seguimiento nunca manda rol: lo da el rol general de la cuenta.
+ * @returns {{ modulos: Array }}
+ */
+export const cuerpoParaGuardar = (original, form) => {
+  const modulos = []
+  for (const m of form.modulos) {
+    const antes = moduloDe(original, m.modulo)
+    if (m.modulo === 'documentos' && !m.tieneAcceso) {
+      if (antes.tieneAcceso) modulos.push({ modulo: m.modulo, rol: null })
+      continue
+    }
+    if (!m.tieneAcceso) continue
+    const rolCambio = m.modulo === 'documentos' && (m.rol !== antes.rol || !antes.tieneAcceso)
+    const secciones = m.secciones
+      .filter((s, i) => rolCambio || s.nivel !== antes.secciones[i].nivel)
+      .map((s) => ({ seccion: s.seccion, nivel: s.nivel }))
+    if (!rolCambio && secciones.length === 0) continue
+    modulos.push({ modulo: m.modulo, ...(rolCambio ? { rol: m.rol } : {}), secciones })
+  }
+  return { modulos }
+}
+
+/**
+ * Chips de módulos de una cuenta: «Seguimiento» y «Documentos · Contador».
+ * @param {{ modulos: Array<{ modulo: string, rol: string|null }> }} [resumen] - Fila del resumen.
+ * @returns {string[]}
+ */
+export const chipsDeModulos = (resumen) => {
+  const orden = Object.keys(NOMBRES_MODULO)
+  const modulos = [...(resumen?.modulos ?? [])].sort(
+    (a, b) => orden.indexOf(a.modulo) - orden.indexOf(b.modulo),
+  )
+  return modulos.map(({ modulo, rol }) =>
+    modulo === 'documentos' && rol
+      ? `${NOMBRES_MODULO[modulo]} · ${NOMBRES_ROL_DOCUMENTOS[rol] ?? rol}`
+      : (NOMBRES_MODULO[modulo] ?? modulo),
+  )
+}
+
+/**
+ * Filas del directorio que tienen el módulo elegido.
+ * @param {Array<{ id: number }>} filas
+ * @param {Array<{ id: number, modulos: Array<{ modulo: string }> }>} resumen
+ * @param {string} modulo - Un módulo o `todos`.
+ */
+export const filtrarPorModulo = (filas, resumen, modulo) => {
+  if (modulo === 'todos') return filas
+  const conModulo = new Set(
+    resumen.filter((r) => r.modulos.some((m) => m.modulo === modulo)).map((r) => Number(r.id)),
+  )
+  return filas.filter((fila) => conModulo.has(Number(fila.id)))
+}

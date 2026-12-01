@@ -189,7 +189,6 @@ describe('módulo de documentos: acceso', () => {
     assert.strictEqual((await pedir('practicante', 'GET', '/doc/documentos/entregados')).statusCode, 403);
     assert.strictEqual((await pedir('practicante', 'POST', '/doc/documentos/1/estado', { estado: 'EN_PROCESO' })).statusCode, 403);
     assert.strictEqual((await pedir('recepcion', 'GET', `/doc/documentos?periodo=${PERIODO}`)).statusCode, 403);
-    assert.strictEqual((await pedir('recepcion', 'GET', '/doc/usuarios')).statusCode, 403);
   });
 });
 
@@ -355,24 +354,33 @@ describe('módulo de documentos: recepción de punta a punta', () => {
 });
 
 describe('módulo de documentos: quién entra y con qué rol', () => {
-  test('el administrador ve las cuentas con su rol en documentos', async () => {
-    const r = await pedir('admin', 'GET', '/doc/usuarios');
-    assert.strictEqual(r.statusCode, 200);
-    const porId = Object.fromEntries(r.body.usuarios.map((u) => [u.id, u]));
-    assert.strictEqual(porId[cuentas.contador.id].rolDocumentos, 'contador');
-    assert.strictEqual(porId[cuentas.sinModulo.id].rolDocumentos, null);
-    assert.strictEqual(porId[cuentas.admin.id].rolDocumentos, 'administrador');
-    assert.strictEqual(porId[cuentas.admin.id].porRol, true);
-    assert.ok(!JSON.stringify(r.body).match(/password|hash/i));
+  test('GET /doc/usuarios y PUT /doc/usuarios/:id/rol ya no existen (65b: pasaron a /ajustes/usuarios/:id/permisos)', async () => {
+    assert.strictEqual((await pedir('admin', 'GET', '/doc/usuarios')).statusCode, 404);
+    const id = cuentas.sinModulo.id;
+    assert.strictEqual((await pedir('sistemas', 'PUT', `/doc/usuarios/${id}/rol`, { rol: 'practicante' })).statusCode, 404);
   });
 
-  test('da, cambia y quita el acceso; rechaza roles inventados', async () => {
+  test('da, cambia y quita el acceso desde la API de permisos; rechaza roles inventados', async () => {
     const id = cuentas.sinModulo.id;
-    assert.strictEqual((await pedir('sistemas', 'PUT', `/doc/usuarios/${id}/rol`, { rol: 'jefe' })).statusCode, 400);
-    assert.strictEqual((await pedir('sistemas', 'PUT', `/doc/usuarios/${id}/rol`, { rol: 'practicante' })).statusCode, 200);
+    const ruta = `/ajustes/usuarios/${id}/permisos`;
+    const poner = (rol) => pedir('sistemas', 'PUT', ruta, { modulos: [{ modulo: 'documentos', rol }] });
+    assert.strictEqual((await poner('jefe')).statusCode, 400);
+    assert.strictEqual((await poner('practicante')).statusCode, 200);
     assert.strictEqual((await pedir('sinModulo', 'GET', `/doc/documentos?periodo=${PERIODO}`)).statusCode, 200);
-    assert.strictEqual((await pedir('sistemas', 'PUT', `/doc/usuarios/${id}/rol`, { rol: null })).statusCode, 200);
+    assert.strictEqual((await poner(null)).statusCode, 200);
     assert.strictEqual((await pedir('sinModulo', 'GET', `/doc/documentos?periodo=${PERIODO}`)).statusCode, 403);
-    assert.strictEqual((await pedir('sistemas', 'PUT', '/doc/usuarios/99999999/rol', { rol: 'contador' })).statusCode, 404);
+    assert.strictEqual(
+      (await pedir('sistemas', 'PUT', '/ajustes/usuarios/99999999/permisos', { modulos: [{ modulo: 'documentos', rol: 'contador' }] })).statusCode,
+      404
+    );
+  });
+
+  test('el administrador ve el rol de cada cuenta en documentos con la API de permisos', async () => {
+    const r = await pedir('admin', 'GET', `/ajustes/usuarios/${cuentas.contador.id}/permisos`);
+    assert.strictEqual(r.statusCode, 200);
+    const doc = r.body.modulos.find((m) => m.modulo === 'documentos');
+    assert.strictEqual(doc.rol, 'contador');
+    const sin = await pedir('admin', 'GET', `/ajustes/usuarios/${cuentas.sinModulo.id}/permisos`);
+    assert.strictEqual(sin.body.modulos.find((m) => m.modulo === 'documentos').rol, null);
   });
 });

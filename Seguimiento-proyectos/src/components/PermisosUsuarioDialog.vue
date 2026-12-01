@@ -1,0 +1,510 @@
+<template>
+  <q-dialog
+    v-model="dialogoAbierto"
+    :persistent="guardando || hayDatosSinGuardar"
+    transition-show="dialogo-entra"
+    transition-hide="dialogo-sale"
+    :transition-duration="220"
+    aria-labelledby="permisos-titulo"
+    @before-show="cargar"
+    @hide="limpiar"
+    @shake="pedirDescartar"
+  >
+    <q-card class="permisos-dialogo">
+      <q-card-section class="permisos-dialogo__cabecera">
+        <h2 id="permisos-titulo" class="permisos-dialogo__titulo">
+          Permisos de {{ cuenta?.nombre }}
+        </h2>
+        <p class="permisos-dialogo__ayuda">
+          Elige a qué módulos y secciones entra esta persona. Cada sección parte del nivel que da su
+          rol; si eliges otro, se guarda como excepción. Los cambios se aplican en su siguiente
+          petición, y el menú se actualiza cuando recargue su perfil.
+        </p>
+      </q-card-section>
+
+      <q-card-section class="permisos-dialogo__cuerpo">
+        <q-skeleton v-if="cargando" type="rect" height="160px" />
+        <div v-else-if="error" class="error-banner permisos-dialogo__error" role="alert">
+          <span>{{ error }}</span>
+          <q-btn
+            flat
+            no-caps
+            dense
+            icon="refresh"
+            label="Reintentar"
+            color="primary"
+            class="control-touch boton-presionable"
+            @click="cargar"
+          />
+        </div>
+
+        <template v-else-if="form">
+          <q-card
+            v-for="modulo in form.modulos"
+            :key="modulo.modulo"
+            flat
+            bordered
+            class="permisos-modulo"
+          >
+            <div class="permisos-modulo__cabecera">
+              <h3 class="permisos-modulo__titulo">{{ NOMBRES_MODULO[modulo.modulo] }}</h3>
+              <div v-if="modulo.modulo === 'documentos'" class="permisos-modulo__controles">
+                <q-toggle
+                  :model-value="modulo.tieneAcceso"
+                  label="Tiene acceso"
+                  :disable="guardando || esAdministrador"
+                  @update:model-value="(valor) => cambiarAccesoDocumentos(form, valor)"
+                >
+                  <q-tooltip>
+                    {{
+                      esAdministrador
+                        ? 'Una cuenta administradora siempre tiene acceso a Documentos.'
+                        : 'Activa o quita el acceso de esta persona a Recepción de documentos.'
+                    }}
+                  </q-tooltip>
+                </q-toggle>
+                <q-select
+                  :model-value="modulo.rol"
+                  :options="OPCIONES_ROL_DOCUMENTOS"
+                  label="Rol en Documentos"
+                  emit-value
+                  map-options
+                  outlined
+                  dense
+                  options-dense
+                  dropdown-icon="expand_more"
+                  popup-content-class="menu-seleccion-custom"
+                  transition-show="jump-down"
+                  transition-hide="jump-up"
+                  :transition-duration="180"
+                  class="selector-moderno permisos-modulo__rol"
+                  :disable="guardando || !modulo.tieneAcceso"
+                  @update:model-value="(rol) => cambiarRolDocumentos(form, rol)"
+                  @popup-show="selectorAbierto = true"
+                  @popup-hide="selectorAbierto = false"
+                >
+                  <template #prepend><q-icon name="badge" aria-hidden="true" /></template>
+                  <q-tooltip v-if="!selectorAbierto">
+                    El rol da el nivel de cada sección; abajo puedes cambiar secciones sueltas.
+                  </q-tooltip>
+                </q-select>
+              </div>
+            </div>
+
+            <p v-if="modulo.modulo === 'seguimiento'" class="permisos-modulo__nota">
+              <template v-if="modulo.tieneAcceso">
+                El acceso a Seguimiento lo da su rol general ({{ formatearRol(modulo.rol) }}); aquí
+                solo ajustas cada sección.
+              </template>
+              <template v-else>
+                Esta cuenta no tiene Seguimiento: el acceso a ese módulo lo da su rol general, por
+                eso sus secciones están deshabilitadas.
+              </template>
+            </p>
+            <p v-else-if="esAdministrador" class="permisos-modulo__nota">
+              Es una cuenta administradora: siempre tiene acceso a Documentos. Puedes darle otro rol
+              dentro del módulo.
+            </p>
+            <p v-else-if="!modulo.tieneAcceso" class="permisos-modulo__nota">
+              Sin acceso a Documentos. Activa «Tiene acceso» para elegir su rol y sus secciones.
+            </p>
+
+            <q-list separator class="permisos-modulo__lista">
+              <q-item
+                v-for="seccion in modulo.secciones"
+                :key="seccion.seccion"
+                class="permisos-seccion"
+              >
+                <q-item-section class="permisos-seccion__texto">
+                  <q-item-label class="permisos-seccion__nombre">
+                    {{ nombreDeSeccion(modulo.modulo, seccion.seccion) }}
+                  </q-item-label>
+                  <q-item-label caption>
+                    {{ ayudaDeSeccion(modulo.modulo, seccion.seccion) }}
+                  </q-item-label>
+                  <q-item-label caption class="permisos-seccion__rol">
+                    Según su rol: {{ etiquetaNivel(seccion.nivelDelRol) }}
+                    <q-chip
+                      v-if="modulo.tieneAcceso && seccion.nivel !== seccion.nivelDelRol"
+                      dense
+                      square
+                      icon="tune"
+                      color="dg-aviso-fondo"
+                      text-color="dg-aviso-texto"
+                      label="Distinto del rol"
+                      class="permisos-seccion__distinto"
+                    />
+                  </q-item-label>
+                </q-item-section>
+                <q-item-section class="permisos-seccion__control">
+                  <q-select
+                    v-model="seccion.nivel"
+                    :options="OPCIONES_NIVEL"
+                    :aria-label="`Nivel de acceso a ${nombreDeSeccion(modulo.modulo, seccion.seccion)}`"
+                    emit-value
+                    map-options
+                    outlined
+                    dense
+                    options-dense
+                    dropdown-icon="expand_more"
+                    popup-content-class="menu-seleccion-custom"
+                    transition-show="jump-down"
+                    transition-hide="jump-up"
+                    :transition-duration="180"
+                    class="selector-moderno"
+                    :disable="guardando || !modulo.tieneAcceso"
+                    @popup-show="selectorAbierto = true"
+                    @popup-hide="selectorAbierto = false"
+                  >
+                    <q-tooltip v-if="!selectorAbierto">
+                      Elige qué puede hacer en «{{
+                        nombreDeSeccion(modulo.modulo, seccion.seccion)
+                      }}».
+                    </q-tooltip>
+                  </q-select>
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </q-card>
+        </template>
+      </q-card-section>
+
+      <q-card-actions class="permisos-dialogo__acciones">
+        <q-btn
+          flat
+          no-caps
+          icon="restart_alt"
+          label="Restablecer según el rol"
+          color="primary"
+          class="control-touch boton-presionable"
+          :disable="guardando || !form || !hayDiferenciasConElRol(form)"
+          @click="restablecer"
+        >
+          <q-tooltip>
+            Pone cada sección en el nivel que da su rol. Se aplica al pulsar «Guardar».
+          </q-tooltip>
+        </q-btn>
+        <q-space />
+        <q-btn
+          flat
+          no-caps
+          label="Cancelar"
+          color="primary"
+          class="control-touch boton-presionable"
+          :disable="guardando"
+          @click="cerrar"
+        />
+        <q-btn
+          unelevated
+          no-caps
+          label="Guardar"
+          color="primary"
+          class="control-touch boton-presionable"
+          :disable="cargando || Boolean(error) || !form"
+          :loading="guardando"
+          @click="guardar"
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
+</template>
+
+<script setup>
+import { computed, ref } from 'vue'
+import { useQuasar } from 'quasar'
+
+import { guardarPermisosDeCuenta, obtenerPermisosDeCuenta } from '../services/ajustesService.js'
+import { formatearRol } from '../utils/formateadores.js'
+import {
+  NOMBRES_MODULO,
+  OPCIONES_NIVEL,
+  OPCIONES_ROL_DOCUMENTOS,
+  ayudaDeSeccion,
+  cambiarAccesoDocumentos,
+  cambiarRolDocumentos,
+  cuerpoParaGuardar,
+  etiquetaNivel,
+  formularioDesdeDetalle,
+  hayCambiosDePermisos,
+  hayDiferenciasConElRol,
+  nombreDeSeccion,
+  restablecerSegunRol,
+} from '../utils/permisosUsuario.js'
+
+/*
+ * Directorio de Usuarios: módulos y secciones a los que entra una cuenta, con su nivel (sin acceso,
+ * solo lectura o puede editar). El rol da el nivel de partida; por persona se guardan solo las
+ * excepciones. Seguimiento no tiene interruptor: su acceso lo da el rol general de la cuenta.
+ */
+const dialogoAbierto = defineModel({ type: Boolean, default: false })
+const props = defineProps({
+  /** Fila del directorio `{ id, nombre }`. */
+  cuenta: { type: Object, default: null },
+})
+const emit = defineEmits(['guardado'])
+
+const $q = useQuasar()
+const DIALOGO = {
+  transitionShow: 'dialogo-entra',
+  transitionHide: 'dialogo-sale',
+  transitionDuration: 220,
+}
+
+// Con una lista abierta no se muestra su tooltip: en celular quedaba pegado sobre las opciones.
+const selectorAbierto = ref(false)
+
+/** Lo que se cargó del servidor: contra él se calcula qué cambió. */
+const original = ref(null)
+/** Copia que edita el diálogo. */
+const form = ref(null)
+const cargando = ref(false)
+const guardando = ref(false)
+const error = ref('')
+
+/** Una cuenta administradora siempre tiene Documentos: no se le quita el acceso. */
+const esAdministrador = computed(
+  () => form.value?.modulos.find((m) => m.modulo === 'seguimiento')?.rol === 'administrador',
+)
+
+const hayDatosSinGuardar = computed(
+  () =>
+    !cargando.value &&
+    !error.value &&
+    form.value !== null &&
+    hayCambiosDePermisos(original.value, form.value),
+)
+
+const pedirDescartar = () => {
+  if (guardando.value) return
+  $q.dialog({
+    ...DIALOGO,
+    title: '¿Descartar los cambios?',
+    message: 'Los permisos que cambiaste no se guardarán.',
+    cancel: {
+      label: 'Seguir editando',
+      flat: true,
+      noCaps: true,
+      class: 'control-touch boton-presionable',
+    },
+    ok: {
+      label: 'Descartar',
+      color: 'dg-error',
+      noCaps: true,
+      unelevated: true,
+      class: 'control-touch boton-presionable',
+    },
+    focus: 'cancel',
+  }).onOk(() => {
+    dialogoAbierto.value = false
+  })
+}
+
+const cerrar = () => {
+  if (guardando.value) return
+  if (hayDatosSinGuardar.value) pedirDescartar()
+  else dialogoAbierto.value = false
+}
+
+// Al cerrar se borra lo cargado: al abrir otra cuenta nunca se ven (ni se guardan) datos de la anterior.
+const limpiar = () => {
+  peticion++
+  form.value = null
+  original.value = null
+  error.value = ''
+  cargando.value = false
+}
+
+// Número de la última carga: una respuesta vieja (de otra cuenta) no pisa a la actual.
+let peticion = 0
+
+const cargar = async () => {
+  const actual = ++peticion
+  cargando.value = true
+  error.value = ''
+  form.value = null
+  try {
+    const detalle = await obtenerPermisosDeCuenta(props.cuenta.id)
+    if (actual !== peticion) return
+    original.value = formularioDesdeDetalle(detalle)
+    form.value = formularioDesdeDetalle(detalle)
+  } catch (fallo) {
+    if (actual !== peticion) return
+    error.value =
+      fallo?.mensaje ?? 'No se pudieron cargar los permisos de esta cuenta. Intenta de nuevo.'
+  } finally {
+    if (actual === peticion) cargando.value = false
+  }
+}
+
+const restablecer = () => {
+  restablecerSegunRol(form.value)
+}
+
+const guardar = async () => {
+  if (guardando.value) return
+  if (!hayDatosSinGuardar.value) {
+    dialogoAbierto.value = false
+    return
+  }
+  guardando.value = true
+  try {
+    await guardarPermisosDeCuenta(
+      props.cuenta.id,
+      cuerpoParaGuardar(original.value, form.value).modulos,
+    )
+    dialogoAbierto.value = false
+    $q.notify({ type: 'positive', message: `Permisos de ${props.cuenta.nombre} actualizados.` })
+    emit('guardado', props.cuenta)
+  } catch (fallo) {
+    $q.notify({
+      type: 'negative',
+      message: 'No se guardaron los permisos.',
+      caption: fallo?.mensaje,
+      timeout: 8000,
+    })
+  } finally {
+    guardando.value = false
+  }
+}
+</script>
+
+<style scoped>
+.permisos-dialogo {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 720px;
+  min-width: 0;
+  max-height: 90vh;
+}
+
+.permisos-dialogo__titulo {
+  margin: 0 0 6px;
+  color: var(--dg-texto);
+  font-size: 1.15rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.permisos-dialogo__ayuda {
+  margin: 0;
+  color: var(--dg-texto-tenue);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.permisos-dialogo__cuerpo {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.permisos-dialogo__error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.permisos-dialogo__acciones {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.permisos-modulo {
+  min-width: 0;
+  padding: 12px;
+  border-radius: 12px;
+}
+
+.permisos-modulo__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.permisos-modulo__titulo {
+  margin: 0;
+  color: var(--dg-texto);
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.permisos-modulo__controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-width: 0;
+}
+
+.permisos-modulo__rol {
+  min-width: 190px;
+}
+
+.permisos-modulo__nota {
+  margin: 8px 0 0;
+  color: var(--dg-texto-secundario);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.permisos-modulo__lista {
+  margin-top: 8px;
+}
+
+.permisos-seccion {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.permisos-seccion__texto {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.permisos-seccion__nombre {
+  color: var(--dg-texto);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.permisos-seccion__rol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.permisos-seccion__distinto {
+  margin: 0;
+}
+
+.permisos-seccion__control {
+  flex: 0 0 200px;
+  min-width: 0;
+}
+
+@media (max-width: 599px) {
+  .permisos-seccion__control,
+  .permisos-modulo__rol {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .permisos-modulo__controles {
+    width: 100%;
+  }
+}
+</style>

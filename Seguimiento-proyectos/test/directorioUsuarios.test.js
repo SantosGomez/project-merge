@@ -205,7 +205,7 @@ describe('Directorio de usuarios: filtros de búsqueda y rol', () => {
     assert.match(pagina, /const filasFiltradas = computed\(\(\) =>\s*filtrarUsuarios\(filas\.value, \{/)
     assert.match(pagina, /rol: filtros\.value\.rol === TODOS_LOS_ROLES \? null : filtros\.value\.rol/)
     assert.match(plantilla, /:rows="filasFiltradas"/)
-    assert.match(plantilla, /no-data-label="Ninguna cuenta coincide con la búsqueda o el rol elegidos\./)
+    assert.match(plantilla, /no-data-label="Ninguna cuenta coincide con la búsqueda o los filtros elegidos\./)
   })
 
   it('la tabla también explica el resultado de la búsqueda, en tú', () => {
@@ -213,7 +213,7 @@ describe('Directorio de usuarios: filtros de búsqueda y rol', () => {
     const apertura = plantilla.slice(inicio, plantilla.indexOf('>', inicio))
     assert.match(
       apertura,
-      /no-results-label="Ninguna cuenta coincide con la búsqueda o el rol elegidos\. Prueba con otro texto o pulsa «Limpiar filtros»\."/,
+      /no-results-label="Ninguna cuenta coincide con la búsqueda o los filtros elegidos\. Prueba con otro texto o pulsa «Limpiar filtros»\."/,
     )
   })
 

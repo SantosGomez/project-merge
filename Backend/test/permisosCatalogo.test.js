@@ -1,0 +1,73 @@
+const assert = require('node:assert');
+const { describe, test } = require('node:test');
+const { NIVELES, CATALOGO, nivelPorOmision, seccionesDe } = require('../src/config/permisos');
+const { hayAcceso } = require('../src/modulos/documentos/logica/errores.mjs');
+
+/**
+ * Catálogo de permisos por sección (rebanada 65a). Sin base de datos.
+ * La tabla esperada de Seguimiento sale de `meta.perfil` del router y de la propuesta 65;
+ * la de Documentos se compara contra `hayAcceso` (fuente independiente del catálogo).
+ */
+
+const ESPERADO_SEGUIMIENTO = {
+  resumen_equipo: { administrador: 'edicion' },
+  mi_resumen: { contador: 'edicion', auxiliar: 'edicion' },
+  mi_trabajo: { contador: 'edicion', auxiliar: 'edicion' },
+  auditorias: { administrador: 'edicion', contador: 'edicion' },
+  calendario: { administrador: 'edicion', contador: 'edicion', auxiliar: 'edicion', recepcionista: 'edicion' },
+  directorio: { recepcionista: 'lectura' },
+};
+const ROLES_SEGUIMIENTO = ['administrador', 'contador', 'auxiliar', 'recepcionista', 'usuarios_de_sistema'];
+
+describe('catálogo de permisos por sección', () => {
+  test('los niveles válidos son sin_acceso, lectura y edicion', () => {
+    assert.deepStrictEqual(NIVELES, ['sin_acceso', 'lectura', 'edicion']);
+  });
+
+  test('Seguimiento: todos los roles y secciones coinciden con la tabla por omisión', () => {
+    assert.deepStrictEqual(seccionesDe('seguimiento'), Object.keys(ESPERADO_SEGUIMIENTO));
+    for (const [seccion, porRol] of Object.entries(ESPERADO_SEGUIMIENTO)) {
+      for (const rol of ROLES_SEGUIMIENTO) {
+        assert.strictEqual(
+          nivelPorOmision('seguimiento', rol, seccion),
+          porRol[rol] || 'sin_acceso',
+          `${seccion} / ${rol}`,
+        );
+      }
+    }
+  });
+
+  test('Documentos: el nivel por omisión de cada rol reproduce hayAcceso', () => {
+    assert.deepStrictEqual(seccionesDe('documentos'), [
+      'recepcion',
+      'direccionamiento',
+      'dashboard',
+      'clientes',
+      'seguimiento',
+    ]);
+    const roles = CATALOGO.documentos.roles;
+    assert.deepStrictEqual(roles, ['administrador', 'contador', 'recepcionista', 'practicante', 'sistemas']);
+    for (const rol of roles) {
+      const nombre = rol[0].toUpperCase() + rol.slice(1);
+      const ve = (accion) => hayAcceso(nombre, accion);
+      const esperado = {
+        recepcion: ve('registrar_recepcion') ? 'edicion' : 'sin_acceso',
+        direccionamiento: ve('registrar_recepcion') ? 'edicion' : 'sin_acceso',
+        dashboard: ve('cambiar_estado') ? 'edicion' : ve('ver_directorio') ? 'lectura' : 'sin_acceso',
+        clientes: ve('ver_directorio') ? 'lectura' : 'sin_acceso',
+        seguimiento: ve('ver_seguimiento') ? 'lectura' : 'sin_acceso',
+      };
+      for (const [seccion, nivel] of Object.entries(esperado)) {
+        assert.strictEqual(nivelPorOmision('documentos', rol, seccion), nivel, `${seccion} / ${rol}`);
+      }
+    }
+  });
+
+  test('un rol desconocido, vacío o un módulo/sección inexistente da sin_acceso', () => {
+    assert.strictEqual(nivelPorOmision('seguimiento', '', 'calendario'), 'sin_acceso');
+    assert.strictEqual(nivelPorOmision('seguimiento', 'cliente', 'calendario'), 'sin_acceso');
+    assert.strictEqual(nivelPorOmision('documentos', null, 'dashboard'), 'sin_acceso');
+    assert.strictEqual(nivelPorOmision('nada', 'administrador', 'dashboard'), 'sin_acceso');
+    assert.strictEqual(nivelPorOmision('documentos', 'administrador', 'nada'), 'sin_acceso');
+  });
+});
