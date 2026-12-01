@@ -20,7 +20,10 @@ describe('DashboardPage: botones según el rol', () => {
     const nueva = botones.filter((b) => b.includes('Nueva Recepción'))
     assert.equal(nueva.length, 1)
     assert.match(nueva[0], /v-if="puedeRecepcionar"/)
-    assert.match(FUENTE, /puedeRecepcionar = computed\(\(\) => puede\('registrar_recepcion'\)\)/)
+    assert.match(
+      FUENTE,
+      /puedeRecepcionar = computed\(\(\) => nivelEn\(sesionApp, 'documentos', 'recepcion'\) === 'edicion'\)/,
+    )
   })
 
   test('todo botón que abre el cambio de estado sale solo si quien mira puede cambiar ESE documento', () => {
@@ -29,7 +32,10 @@ describe('DashboardPage: botones según el rol', () => {
     for (const boton of cambian) {
       assert.match(boton, /v-if="puedeCambiarDocumento\(/, boton)
     }
-    assert.match(FUENTE, /puedeCambiarEstado = computed\(\(\) => puede\('cambiar_estado'\)\)/)
+    assert.match(
+      FUENTE,
+      /puedeCambiarEstado = computed\(\s*\(\) =>\s*nivelEn\(sesionApp, 'documentos', 'dashboard'\) === 'edicion',?\s*\)/,
+    )
   })
 
   test('la lista de estados nuevos sale de la regla del servidor, no de una lista de la vista', () => {
@@ -45,8 +51,9 @@ describe('DashboardPage: botones según el rol', () => {
     )
   })
 
-  test('el permiso sale de la tabla de permisos y del rol de la sesión, no de un rol escrito a mano', () => {
-    assert.match(FUENTE, /hayAcceso\(sesion\.usuario\.value\?\.rol, accion\)/)
+  test('el permiso sale del nivel de la sección en la sesión (65c), no de un rol escrito a mano', () => {
+    assert.match(FUENTE, /nivelEn\(sesionApp, 'documentos', 'dashboard'\)/)
+    assert.doesNotMatch(FUENTE, /hayAcceso/)
     assert.doesNotMatch(FUENTE, /rol\s*===\s*'(Contador|Practicante|Administrador)'/)
   })
 })

@@ -488,7 +488,8 @@ import { useSessionStore } from '../stores/session.js'
 import { auditoriaConChatAbierto, avisoDeMensaje } from '../utils/avisosChat.js'
 import { formatearIniciales, formatearRol } from '../utils/formateadores.js'
 import { guardarMenuFijado, leerMenuFijado } from '../utils/preferenciaMenu.js'
-import { MODULOS, hayAccesoDocumentos } from '../utils/modulos.js'
+import { MODULOS } from '../utils/modulos.js'
+import { nivelEn } from '../utils/permisos.js'
 
 const $q = useQuasar()
 const route = useRoute()
@@ -684,8 +685,7 @@ const rutaPerfil = computed(() => ({
   query: enDocumentos.value ? { desde: 'documentos' } : undefined,
 }))
 const opcionesDocumentos = computed(() => {
-  const rol = session.rolDocumentos
-  const opcion = (clave, nombre, descripcion, icono, accion) => ({
+  const opcion = (clave, nombre, descripcion, icono, seccion) => ({
     clave,
     nombre,
     descripcion,
@@ -693,14 +693,14 @@ const opcionesDocumentos = computed(() => {
     to: { name: clave },
     ariaLabel: `Ir a ${nombre}`,
     activa: route.name === clave,
-    permitida: hayAccesoDocumentos(rol, accion),
+    permitida: nivelEn(session, MODULOS.documentos, seccion) !== 'sin_acceso',
   })
   return [
-    opcion('doc-recepcion', 'Nueva recepción', 'Registrar documentos con firma', 'move_to_inbox', 'registrar_recepcion'),
-    opcion('doc-direccionamiento', 'Direccionamiento', 'Entregar al contador', 'forward_to_inbox', 'registrar_recepcion'),
-    opcion('doc-dashboard', 'Documentos', 'Recibidos del periodo', 'dashboard', 'ver_directorio'),
-    opcion('doc-clientes', 'Clientes', 'Semáforo por cliente', 'business', 'ver_directorio'),
-    opcion('doc-seguimiento', 'Seguimiento', 'Buscar por folio o RFC', 'manage_search', 'ver_seguimiento'),
+    opcion('doc-recepcion', 'Nueva recepción', 'Registrar documentos con firma', 'move_to_inbox', 'recepcion'),
+    opcion('doc-direccionamiento', 'Direccionamiento', 'Entregar al contador', 'forward_to_inbox', 'direccionamiento'),
+    opcion('doc-dashboard', 'Documentos', 'Recibidos del periodo', 'dashboard', 'dashboard'),
+    opcion('doc-clientes', 'Clientes', 'Semáforo por cliente', 'business', 'clientes'),
+    opcion('doc-seguimiento', 'Seguimiento', 'Buscar por folio o RFC', 'manage_search', 'seguimiento'),
   ].filter((o) => o.permitida)
 })
 

@@ -202,3 +202,35 @@ Opcionales: prueba de administrador con fila `documentos` distinta; la prueba «
 3. `test/ajustes.test.js` formateado con prettier (limpio). `verificarPruebas.js`: mínimo de `documentosModulo` 16 a 20.
 
 **Puertas**: frontend `node --test` 2446/2447 (la que falla es la preexistente de `selectorModulos`), eslint limpio, prettier limpio en los tocados, build OK; backend `verificarPruebas` OK, 1146 pruebas (mínimo 1050). Navegador: dar acceso (Practicante) → Contador → Guardar: sin «Permisos personalizados», 0 filas en `usuario_permisos`, rol `contador` en `usuario_modulos`; abrir una cuenta, cerrar y abrir otra: a los 0 ms el diálogo ya muestra el título nuevo, 0 secciones y «Guardar» apagado, nunca datos de la anterior. 0 cuentas `zz_test_`; servidores 3000/9000 sin tocar.
+
+### 65c (implementada, sin commit; reporte copiado por el orquestador porque un hook impidió al implementer escribir en `docs/`)
+
+**Qué hace:** `Backend/src/middlewares/permisos.js` (`requierePermiso`, lee la BD en cada petición y fija `req.alcance`) en todas las rutas de `/doc`; `logica/alcance.mjs` aplica «propio» (documentos que registró, donde es contador asignado o contador del cliente; clientes suyos o con documentos suyos). `req.alcance = 'propio'` solo si ninguna sección que abre la ruta la da su rol. Frontend: `utils/permisos.js` (`nivelEn`, `tieneNivel`), `session.permisos` (clave `delgrow_permisos`, se renueva con `/auth/perfil`), `meta.seccion` en las rutas, `opcionesDocumentos` compartido por dock y menú, `AvisoSoloLectura.vue` y acciones de escritura apagadas en Recepción, Direccionamiento y Dashboard. Se retiran `PERMISOS_DOCUMENTOS`, `hayAccesoDocumentos` y `modulos/documentos/permisos.js`; `hayAcceso`/`PERMISOS` del backend quedan como oráculo de prueba.
+
+**Inventario de rutas de `/doc`:**
+
+| Ruta | Antes | Ahora |
+|---|---|---|
+| `GET /catalogos` | cualquiera del módulo | lectura en cualquiera de las 5 secciones |
+| `POST /documentos`, `POST /documentos/:id/archivos` | `registrar_recepcion` | `recepcion` edición (+ propio) |
+| `GET /clientes/frecuentes` | `registrar_recepcion` | `recepcion` lectura |
+| `POST /clientes/:id/requeridos` | `registrar_recepcion` o `administrar_usuarios` | `recepcion` edición (+ cliente propio) |
+| `GET /documentos` | `ver_directorio` | `dashboard` lectura |
+| `POST /documentos/:id/estado` | `cambiar_estado` | `dashboard` edición (`esResponsable` sin cambios) |
+| `GET /documentos/direccionamiento`, `/entregados` | `registrar_recepcion` | `direccionamiento` lectura |
+| `POST /documentos/:id/entrega` | `registrar_recepcion` | `direccionamiento` edición (+ propio) |
+| `GET /clientes`, `GET /clientes/:id` | `ver_directorio` | `clientes` lectura |
+| `GET /clientes/:id/requeridos` | `ver_directorio` o `ver_seguimiento` | `clientes` o `seguimiento` lectura (+ propio) |
+| `GET /seguimiento`, descarga de archivo | `ver_seguimiento` | `seguimiento` lectura (+ propio en la descarga) |
+
+**Preguntas abiertas:** (1) `GET /catalogos` da el catálogo completo de clientes aun con alcance propio (Recepción lo necesita). (2) `esResponsable` sigue decidiendo por rol: Recepcionista o Practicante con edición en `dashboard` no puede cambiar estados sin una regla nueva. (3) Direccionamiento propio: documento sin `contador_id` solo cuenta si es contador del cliente. (4) El rol `Cliente` (portal apagado) ya no tiene secciones. (5) «Acceso denegado» conserva el texto genérico. (6) Para la 65d: `requierePermiso` responde con el formato de `/doc`.
+
+**Puertas (implementer):** backend 103 archivos sin fallos, `verificarPruebas` 1178 (mínimo 1082), documentos 316/316; frontend 2464/2465 (la ajena de `selectorModulos`), ESLint y build verdes, Prettier verde en lo nuevo y en lo que estaba limpio. Rojo visto: 14/32 de `permisosDocumentosRutas.test.js`. Navegador con los 5 roles sin excepciones y con excepciones (bajada a lectura, sin acceso, subida), 375 sin desborde.
+
+**Incidente:** scripts de apoyo corridos fuera de `Backend/` usaron `delgrow_contadores` (base de prueba de status-conta): se crearon y borraron 5 cuentas `zz_test_` y el seed de la unión se ejecutó ahí (tablas de la unión agregadas desde las 09:09, `clientes`/`usuarios` reconstruidas a las 09:56). Conteos tras el incidente: 35 usuarios, 33 casos, 11 auditorías, 5 clientes. Los scripts deben correr siempre con `cd Backend`.
+
+**Revisión 65c (reviewer, Opus, 2026-12-01): aprobada con observaciones.** Puertas repetidas: backend 103 archivos, `verificarPruebas` 1178, documentos 316/316; frontend 2464/2465 (la ajena), ESLint y build verdes; Prettier sin formato nuevo roto. Navegador: Contador con `direccionamiento` subido ve solo lo suyo y la entrega ajena da 403; Recepcionista con `recepcion` en lectura sin escrituras; dock y menú coinciden a 375.
+
+Opcionales: (1) `GET /clientes/:id/requeridos` con alcance propio devuelve folio/id de documentos ajenos (no descargables); (2) faltan pruebas de alcance propio para entregados, frecuentes, requeridos, expediente/semáforo y el camino `cliente_contador`, y el nombre de la prueba de la línea 318 dice «contador» pero usa practicante; (3) el Practicante sin excepciones ahora ve el aviso de solo lectura en el Dashboard (confirmar con el usuario); (4) `esContador` del Dashboard depende de `recepcion`, así que el filtro «Solo mis documentos» cambia al subir/bajar esa sección.
+
+**Opcionales 1 y 2 atendidos (2026-12-01, verificados por el orquestador):** `GET /doc/clientes/:id/requeridos` con alcance propio devuelve `documentoId`/`folioDocumento` en `null` si el documento no es propio (el requerido sigue cubierto); `requeridos.mjs` recibe `soloPropiosDe` y `documentoRoutes.js` pasa `propiosDe(req)`. `permisosDocumentosRutas.test.js` sube a 38 pruebas (bloque «alcance propio»: entregados, frecuentes, requeridos GET/POST, expediente y semáforo, contador vía `cliente_contador`; comprueba que la base sea `delgrow_merge`); solo la de requeridos estuvo en rojo, el resto es cobertura. `verificarPruebas` 1184 (mínimo 1088), documentos 316/316, 0 `zz_test_%`.

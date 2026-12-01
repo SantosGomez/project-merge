@@ -1,6 +1,7 @@
 import { evaluarCumplimiento } from "../logica/cumplimiento.mjs";
 import { aFechaLocal } from "../logica/fechas.mjs";
 import { clasificarFallo, mensajeDeFallo } from "../logica/errores.mjs";
+import { documentoPropio } from "../logica/alcance.mjs";
 
 const aTextoFecha = (valor) => {
   if (!valor) return null;
@@ -20,8 +21,10 @@ const aTextoFechaHora = (valor) => {
  * GET /clientes/:id/requeridos?periodo=YYYY-MM
  *
  * Consulta la matriz de documentos requeridos para un cliente y periodo.
+ * Con `soloPropiosDe` (sección subida, 65c), el documento que cubre un requerido solo se identifica
+ * (`documentoId`, `folioDocumento`) si es propio; si no, van en null y el requerido sigue cubierto.
  */
-export async function rutaConsultarRequeridos(pool, clienteId, query = {}) {
+export async function rutaConsultarRequeridos(pool, clienteId, query = {}, soloPropiosDe = null) {
   let periodo = query.periodo;
   if (typeof periodo !== "string" || !/^\d{4}-\d{2}$/.test(periodo)) {
     const hoy = new Date();
@@ -44,6 +47,20 @@ export async function rutaConsultarRequeridos(pool, clienteId, query = {}) {
       [Number(clienteId), periodo],
     );
 
+    let propios = null;
+    const ids = [...new Set(filas.map((fila) => fila.documentoId).filter((x) => x != null))];
+    if (soloPropiosDe && ids.length > 0) {
+      const propio = documentoPropio(soloPropiosDe);
+      const [propias] = await pool.query(
+        `SELECT d.id FROM documentos d WHERE d.id IN (${ids.map(() => "?").join(",")}) AND ${propio.sql}`,
+        [...ids, ...propio.params],
+      );
+      propios = new Set(propias.map((p) => p.id));
+    } else if (soloPropiosDe) {
+      propios = new Set();
+    }
+    const visible = (fila) => propios === null || fila.documentoId == null || propios.has(fila.documentoId);
+
     const hoyServidor = new Date();
     const resumen = evaluarCumplimiento(filas, hoyServidor);
 
@@ -58,8 +75,8 @@ export async function rutaConsultarRequeridos(pool, clienteId, query = {}) {
           clienteId: fila.clienteId,
           tipoDocId: fila.tipoDocId,
           tipo: fila.tipo,
-          documentoId: fila.documentoId,
-          folioDocumento: fila.folioDocumento,
+          documentoId: visible(fila) ? fila.documentoId : null,
+          folioDocumento: visible(fila) ? fila.folioDocumento : null,
           periodo: fila.periodo,
           entregado: Boolean(fila.entregado) || fila.documentoId != null,
           fechaLimite: aTextoFecha(fila.fechaLimite),

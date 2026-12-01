@@ -91,6 +91,8 @@ test('login hace POST /auth/login y guarda rol, id y nombre en el almacén, sin 
       actividades: false,
       // Unión con documentos: el login también trae los módulos (aquí el backend falso no manda ninguno).
       modulos: [],
+      // 65c: tampoco manda niveles por sección.
+      permisos: {},
       administradoresAtendidos: [],
     },
     'login devuelve los datos de la sesión',

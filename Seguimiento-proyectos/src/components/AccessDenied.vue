@@ -79,11 +79,11 @@ const sinAccesoAlModulo = computed(() => enDocumentos.value && !sesion.rolDocume
 /** Pantalla principal del perfil o módulo conectado. */
 const homeRoute = computed(() => {
   if (enDocumentos.value && sesion.rolDocumentos) {
-    const vistaDoc = vistaInicialDocumentos(sesion.rolDocumentos)
+    const vistaDoc = vistaInicialDocumentos(sesion)
     if (vistaDoc) return { name: vistaDoc }
   }
   if (!sesion.tieneModulo(MODULOS.seguimiento) && sesion.rolDocumentos) {
-    return { name: vistaInicialDocumentos(sesion.rolDocumentos) ?? 'modulos' }
+    return { name: vistaInicialDocumentos(sesion) ?? 'modulos' }
   }
   return { name: PANTALLA_PRINCIPAL_POR_ROL[sesion.rol] ?? 'admin-dashboard' }
 })

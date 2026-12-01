@@ -3,6 +3,7 @@
 // se ordena la pantalla: a dónde ir al entrar, qué menú mostrar y qué permiso pide cada vista.
 
 import { PROFILES, RUTA_PRINCIPAL_POR_ROL } from './constants.js'
+import { tieneNivel } from './permisos.js'
 
 export const MODULOS = Object.freeze({
   seguimiento: 'seguimiento',
@@ -39,30 +40,6 @@ const ROL_DOCUMENTOS = Object.freeze({
   cliente: 'Cliente',
 })
 
-// Los mismos permisos que el backend (Backend/src/modulos/documentos/logica/errores.mjs).
-export const PERMISOS_DOCUMENTOS = Object.freeze({
-  registrar_recepcion: Object.freeze(['Recepcionista', 'Administrador', 'Sistemas']),
-  ver_directorio: Object.freeze(['Contador', 'Administrador', 'Practicante', 'Sistemas']),
-  cambiar_estado: Object.freeze(['Contador', 'Administrador', 'Sistemas']),
-  ver_usuarios: Object.freeze(['Administrador', 'Sistemas']),
-  administrar_usuarios: Object.freeze(['Administrador', 'Sistemas']),
-  ver_seguimiento: Object.freeze([
-    'Cliente',
-    'Contador',
-    'Administrador',
-    'Practicante',
-    'Sistemas',
-  ]),
-})
-
-/**
- * @param {string|null} rol - rol dentro de documentos ('Contador'…).
- * @param {string} accion - permiso de PERMISOS_DOCUMENTOS.
- * @returns {boolean}
- */
-export const hayAccesoDocumentos = (rol, accion) =>
-  typeof rol === 'string' && (PERMISOS_DOCUMENTOS[accion] ?? []).includes(rol)
-
 /**
  * Rol dentro de documentos con el nombre de sus permisos, o null si no tiene el módulo.
  * @param {Array<{ modulo: string, rol: string|null }>} modulos
@@ -72,18 +49,25 @@ export const rolDocumentosDe = (modulos) => {
   return (documentos && ROL_DOCUMENTOS[documentos.rol]) ?? null
 }
 
+/** Vistas del módulo de documentos en orden de menú, con la sección (65c) que cada una pide. */
+const VISTAS_DOCUMENTOS = Object.freeze([
+  ['doc-recepcion', 'recepcion'],
+  ['doc-direccionamiento', 'direccionamiento'],
+  ['doc-dashboard', 'dashboard'],
+  ['doc-clientes', 'clientes'],
+  ['doc-seguimiento', 'seguimiento'],
+])
+
 /**
- * Primera vista del módulo de documentos para un rol: la recepción para quien recibe papelería,
- * el dashboard para quien la trabaja y el seguimiento para los demás.
- * @param {string|null} rol
- * @returns {string|null} nombre de ruta, o null si no puede entrar a ninguna.
+ * Primera vista del módulo de documentos a la que la sesión tiene acceso (al menos lectura),
+ * en el orden del menú: recepción, direccionamiento, documentos, clientes y seguimiento.
+ * @param {{ permisos?: Object }|null} sesion - store de sesión.
+ * @returns {string|null} nombre de ruta, o null si no tiene ninguna sección.
  */
-export const vistaInicialDocumentos = (rol) => {
-  if (hayAccesoDocumentos(rol, 'registrar_recepcion')) return 'doc-recepcion'
-  if (hayAccesoDocumentos(rol, 'ver_directorio')) return 'doc-dashboard'
-  if (hayAccesoDocumentos(rol, 'ver_seguimiento')) return 'doc-seguimiento'
-  return null
-}
+export const vistaInicialDocumentos = (sesion) =>
+  VISTAS_DOCUMENTOS.find(([, seccion]) =>
+    tieneNivel(sesion, MODULOS.documentos, seccion, 'lectura'),
+  )?.[0] ?? null
 
 /**
  * A dónde ir al entrar: todas las cuentas pasan primero por el selector de módulos, tengan uno

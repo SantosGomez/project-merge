@@ -3,9 +3,11 @@ const { authenticateToken } = require('../middlewares/authMiddleware');
 const { asyncHandler } = require('../utils/asyncHandler');
 const { pool } = require('../config/db');
 const { modulosDeUsuario } = require('../models/UsuarioModuloModel');
+const { requierePermiso } = require('../middlewares/permisos');
+const { seccionesDe } = require('../config/permisos');
 
 // El código del módulo viene de Proyecto-documentos y es ESM (.mjs); Node lo carga con require().
-const { hayAcceso } = require('../modulos/documentos/logica/errores.mjs');
+const { esDocumentoPropio, esClientePropio } = require('../modulos/documentos/logica/alcance.mjs');
 const { rutaCatalogos } = require('../modulos/documentos/rutas/catalogos.mjs');
 const { rutaClientes, rutaConsultarCliente } = require('../modulos/documentos/rutas/clientes.mjs');
 const { rutaClientesFrecuentes } = require('../modulos/documentos/rutas/clientesFrecuentes.mjs');
@@ -27,8 +29,10 @@ const {
  *
  * - La sesión es la de status-conta (token y cookie). Entra quien tiene el módulo de documentos
  *   (`usuario_modulos` o, si es administrador, por su rol); los demás reciben 403.
- * - Cada ruta pide el mismo permiso que en documentos (`hayAcceso` de errores.mjs), con el rol
- *   que la cuenta tiene dentro del módulo.
+ * - Cada ruta pide un nivel (lectura o edición) en una sección del módulo con `requierePermiso`
+ *   (rebanada 65c): el nivel sale de la excepción guardada o, si no hay, del rol de la cuenta en el módulo.
+ *   Quien tiene una sección solo por una excepción (su rol no la da) ve únicamente sus registros:
+ *   `req.alcance === 'propio'`.
  * - Las respuestas conservan el formato de documentos ({ error, mensaje }) para su frontend.
  * - Este router va antes del `express.json` de 100 kb de la app: las firmas en base64 piden hasta
  *   2 MiB y la subida de archivos llega en crudo.
@@ -64,11 +68,32 @@ async function conModuloDocumentos(req, res, next) {
   return next();
 }
 
-/** Exige al menos uno de los permisos de documentos. */
-function permiso(acciones, mensaje) {
-  return (req, res, next) =>
-    acciones.some((accion) => hayAcceso(req.documentos.rol, accion)) ? next() : sinPermiso(res, mensaje);
+const TODAS_LAS_SECCIONES = seccionesDe('documentos');
+const AVISO_PERMISOS = ' Pide a un administrador que revise tus permisos.';
+
+/** Exige `nivel` en la sección (o en alguna de las secciones) del módulo de documentos. */
+function permiso(secciones, nivel, mensaje) {
+  return requierePermiso('documentos', secciones, nivel, mensaje + AVISO_PERMISOS);
 }
+
+/** Con alcance «propio», cuenta cuyos registros se muestran; con alcance completo, `null`. */
+const propiosDe = (req) => (req.alcance === 'propio' ? req.documentos.id : null);
+
+/** Con alcance «propio», el documento de la ruta (`:id`) debe ser de la persona. */
+const exigirDocumentoPropio = asyncHandler(async (req, res, next) => {
+  if (req.alcance === 'propio' && !(await esDocumentoPropio(pool, id(req.params.id), req.documentos.id))) {
+    return sinPermiso(res, 'Este documento no es tuyo: no lo registraste ni eres su contador.' + AVISO_PERMISOS);
+  }
+  return next();
+});
+
+/** Con alcance «propio», el cliente de la ruta (`:id`) debe ser de la persona. */
+const exigirClientePropio = asyncHandler(async (req, res, next) => {
+  if (req.alcance === 'propio' && !(await esClientePropio(pool, id(req.params.id), req.documentos.id))) {
+    return sinPermiso(res, 'Este cliente no es tuyo: no eres su contador ni registraste sus documentos.' + AVISO_PERMISOS);
+  }
+  return next();
+});
 
 /** Envía el `{ status, body, headers, archivo }` que devuelven las rutas de documentos. */
 function responder(res, { status = 200, body = null, headers = {}, archivo } = {}) {
@@ -91,7 +116,8 @@ router.use(authenticateToken, asyncHandler(conModuloDocumentos));
 // Subida en crudo (antes del parser JSON): el nombre llega en la URL, nunca en una cabecera.
 router.post(
   '/documentos/:id/archivos',
-  permiso(['registrar_recepcion'], 'Tu cuenta no tiene permisos para subir archivos.'),
+  permiso('recepcion', 'edicion', 'Tu cuenta no tiene permisos para subir archivos.'),
+  exigirDocumentoPropio,
   express.raw({ type: () => true, limit: LIMITE_ARCHIVO }),
   manejar((req) => {
     const contenido = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
@@ -104,41 +130,48 @@ router.post(
 
 router.use(express.json({ limit: '2mb' }));
 
-router.get('/catalogos', manejar(() => rutaCatalogos(pool)));
+// Los catálogos los usan todas las pantallas: basta con consultar cualquier sección.
+router.get(
+  '/catalogos',
+  permiso(TODAS_LAS_SECCIONES, 'lectura', 'Tu cuenta no tiene permisos para consultar los catálogos.'),
+  manejar(() => rutaCatalogos(pool))
+);
 
 router.post(
   '/documentos',
-  permiso(['registrar_recepcion'], 'Tu cuenta no tiene permisos para recepcionar documentos.'),
+  permiso('recepcion', 'edicion', 'Tu cuenta no tiene permisos para recepcionar documentos.'),
   manejar((req) => rutaDocumentos(pool, req.body || {}, req.documentos.id, carpetaAdjuntos()))
 );
 router.get(
   '/documentos',
-  permiso(['ver_directorio'], 'Tu cuenta no tiene permisos para ver los documentos recibidos.'),
-  manejar((req) => rutaListaDocumentos(pool, req.query, req.documentos))
+  permiso('dashboard', 'lectura', 'Tu cuenta no tiene permisos para ver los documentos recibidos.'),
+  manejar((req) => rutaListaDocumentos(pool, req.query, req.documentos, req.alcance === 'propio'))
 );
 router.get(
   '/documentos/direccionamiento',
-  permiso(['registrar_recepcion'], 'Tu cuenta no tiene permisos para ver los documentos por entregar.'),
-  manejar(() => rutaListaDireccionamiento(pool))
+  permiso('direccionamiento', 'lectura', 'Tu cuenta no tiene permisos para ver los documentos por entregar.'),
+  manejar((req) => rutaListaDireccionamiento(pool, propiosDe(req)))
 );
 router.get(
   '/documentos/entregados',
-  permiso(['registrar_recepcion'], 'Tu cuenta no tiene permisos para ver los documentos entregados.'),
-  manejar((req) => rutaListaEntregados(pool, req.query))
+  permiso('direccionamiento', 'lectura', 'Tu cuenta no tiene permisos para ver los documentos entregados.'),
+  manejar((req) => rutaListaEntregados(pool, req.query, propiosDe(req)))
 );
 router.post(
   '/documentos/:id/estado',
-  permiso(['cambiar_estado'], 'Tu cuenta no tiene permisos para cambiar el estado de los documentos.'),
+  permiso('dashboard', 'edicion', 'Tu cuenta no tiene permisos para cambiar el estado de los documentos.'),
   manejar((req) => rutaCambiarEstado(pool, id(req.params.id), req.body || {}, req.documentos.id, req.documentos.rol))
 );
 router.post(
   '/documentos/:id/entrega',
-  permiso(['registrar_recepcion'], 'Tu cuenta no tiene permisos para entregar documentos al contador.'),
+  permiso('direccionamiento', 'edicion', 'Tu cuenta no tiene permisos para entregar documentos al contador.'),
+  exigirDocumentoPropio,
   manejar((req) => rutaEntregarDocumento(pool, id(req.params.id), req.body || {}, req.documentos.id, carpetaAdjuntos()))
 );
 router.get(
   '/documentos/:id/archivos/:archivoId',
-  permiso(['ver_seguimiento'], 'Tu cuenta no tiene permisos para descargar archivos.'),
+  permiso('seguimiento', 'lectura', 'Tu cuenta no tiene permisos para descargar archivos.'),
+  exigirDocumentoPropio,
   manejar((req) =>
     rutaDescargarArchivo(
       pool,
@@ -154,34 +187,37 @@ router.get(
 
 router.get(
   '/clientes/frecuentes',
-  permiso(['registrar_recepcion'], 'Tu cuenta no tiene permisos para recepcionar documentos.'),
-  manejar(() => rutaClientesFrecuentes(pool))
+  permiso('recepcion', 'lectura', 'Tu cuenta no tiene permisos para recepcionar documentos.'),
+  manejar((req) => rutaClientesFrecuentes(pool, propiosDe(req)))
 );
 router.get(
   '/clientes',
-  permiso(['ver_directorio'], 'Tu cuenta no tiene permisos para ver el directorio de clientes.'),
-  manejar((req) => rutaClientes(pool, req.query))
+  permiso('clientes', 'lectura', 'Tu cuenta no tiene permisos para ver el directorio de clientes.'),
+  manejar((req) => rutaClientes(pool, req.query, propiosDe(req)))
 );
 router.get(
   '/clientes/:id',
-  permiso(['ver_directorio'], 'Tu cuenta no tiene permisos para ver el expediente del cliente.'),
-  manejar((req) => rutaConsultarCliente(pool, id(req.params.id)))
+  permiso('clientes', 'lectura', 'Tu cuenta no tiene permisos para ver el expediente del cliente.'),
+  exigirClientePropio,
+  manejar((req) => rutaConsultarCliente(pool, id(req.params.id), propiosDe(req)))
 );
 router.get(
   '/clientes/:id/requeridos',
-  permiso(['ver_directorio', 'ver_seguimiento'], 'Tu cuenta no tiene permisos para ver los documentos requeridos.'),
-  manejar((req) => rutaConsultarRequeridos(pool, id(req.params.id), req.query))
+  permiso(['clientes', 'seguimiento'], 'lectura', 'Tu cuenta no tiene permisos para ver los documentos requeridos.'),
+  exigirClientePropio,
+  manejar((req) => rutaConsultarRequeridos(pool, id(req.params.id), req.query, propiosDe(req)))
 );
 router.post(
   '/clientes/:id/requeridos',
-  permiso(['registrar_recepcion', 'administrar_usuarios'], 'Tu cuenta no tiene permisos para cambiar los documentos requeridos.'),
+  permiso('recepcion', 'edicion', 'Tu cuenta no tiene permisos para cambiar los documentos requeridos.'),
+  exigirClientePropio,
   manejar((req) => rutaCrearRequerido(pool, id(req.params.id), req.body || {}))
 );
 
 router.get(
   '/seguimiento',
-  permiso(['ver_seguimiento'], 'Tu cuenta no tiene permisos para ver el seguimiento.'),
-  manejar((req) => rutaSeguimiento(pool, req.query, null, req.documentos.rol))
+  permiso('seguimiento', 'lectura', 'Tu cuenta no tiene permisos para ver el seguimiento.'),
+  manejar((req) => rutaSeguimiento(pool, req.query, null, req.documentos.rol, propiosDe(req)))
 );
 
 // El acceso y el rol de cada cuenta en el módulo se administran en /ajustes/usuarios/:id/permisos (65b).

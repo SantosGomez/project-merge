@@ -6,6 +6,7 @@ import {
 import { formarFolio } from "../logica/folio.mjs";
 import { anioDe, aFechaLocal } from "../logica/fechas.mjs";
 import { clasificarFallo, mensajeDeFallo } from "../logica/errores.mjs";
+import { documentoPropio } from "../logica/alcance.mjs";
 import {
   esResponsable,
   motivoTransicionInvalida,
@@ -340,9 +341,10 @@ const aTextoLocal = (valor) => {
  * @param {Pool} pool - Conexiones de base de datos.
  * @param {object} query - Objeto con los searchParams parseados (`periodo`: 'YYYY-MM', `misDocumentos`: '1').
  * @param {{ id: number, rol: string } | null} usuario - Usuario de la sesión (opcional).
+ * @param {boolean} [soloPropios=false] - Solo los documentos propios de `usuario` (sección subida por permisos, 65c).
  * @returns {Promise<{ status: number, body: object }>}
  */
-export async function rutaListaDocumentos(pool, query = {}, usuario = null) {
+export async function rutaListaDocumentos(pool, query = {}, usuario = null, soloPropios = false) {
   // Sin periodo válido, el mes en curso del servidor (igual que GET /clientes)
   let periodo = query.periodo;
   if (typeof periodo !== "string" || !/^\d{4}-\d{2}$/.test(periodo)) {
@@ -382,6 +384,12 @@ export async function rutaListaDocumentos(pool, query = {}, usuario = null) {
       // Es suyo el documento asignado a él o el de un cliente donde figura como uno de sus contadores.
       sql += ` AND (d.contador_id = ? OR EXISTS (SELECT 1 FROM cliente_contador cc WHERE cc.cliente_id = c.id AND cc.usuario_id = ?))`;
       params.push(usuario.id, usuario.id);
+    }
+
+    if (soloPropios) {
+      const propio = documentoPropio(usuario.id);
+      sql += ` AND ${propio.sql}`;
+      params.push(...propio.params);
     }
 
     sql += ` ORDER BY d.fecha_recepcion DESC`;
@@ -427,10 +435,12 @@ export async function rutaListaDocumentos(pool, query = {}, usuario = null) {
  * tiene, el contador habitual del cliente.
  *
  * @param {Pool} pool - Conexiones de base de datos.
+ * @param {number|null} [soloPropiosDe=null] - Cuenta cuyos documentos propios se listan (sección subida, 65c).
  * @returns {Promise<{ status: number, body: object }>}
  */
-export async function rutaListaDireccionamiento(pool) {
+export async function rutaListaDireccionamiento(pool, soloPropiosDe = null) {
   try {
+    const propio = soloPropiosDe ? documentoPropio(soloPropiosDe) : null;
     const [filas] = await pool.query(
       `SELECT d.id, d.folio, c.nombre AS cliente, c.rfc,
               t.nombre AS tipo, d.asunto, d.periodo,
@@ -446,8 +456,9 @@ export async function rutaListaDireccionamiento(pool) {
        JOIN usuarios ur ON ur.id = d.usuario_recep_id
        LEFT JOIN usuarios uc ON uc.id = d.contador_id
        LEFT JOIN usuarios ucl ON ucl.id = ${SQL_PRINCIPAL_DE_C}
-       WHERE d.estado = 'RECEPCIONADO'
+       WHERE d.estado = 'RECEPCIONADO'${propio ? ` AND ${propio.sql}` : ""}
        ORDER BY d.fecha_recepcion ASC, d.id ASC`,
+      propio ? propio.params : [],
     );
 
     return {
@@ -488,9 +499,10 @@ export async function rutaListaDireccionamiento(pool) {
  *
  * @param {Pool} pool - Conexiones de base de datos.
  * @param {object} query - searchParams parseados (`mes`: 'AAAA-MM').
+ * @param {number|null} [soloPropiosDe=null] - Cuenta cuyos documentos propios se listan (sección subida, 65c).
  * @returns {Promise<{ status: number, body: object }>}
  */
-export async function rutaListaEntregados(pool, query = {}) {
+export async function rutaListaEntregados(pool, query = {}, soloPropiosDe = null) {
   let mes = query.mes;
   if (typeof mes !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) {
     const hoy = new Date();
@@ -499,6 +511,7 @@ export async function rutaListaEntregados(pool, query = {}) {
 
   try {
     // Rango del mes en texto local (sin DATE_FORMAT sobre la columna)
+    const propio = soloPropiosDe ? documentoPropio(soloPropiosDe) : null;
     const [anio, numeroMes] = mes.split("-").map(Number);
     const dos = (n) => String(n).padStart(2, "0");
     const inicioMes = `${anio}-${dos(numeroMes)}-01 00:00:00`;
@@ -526,9 +539,9 @@ export async function rutaListaEntregados(pool, query = {}) {
        JOIN tipos_documento t ON t.id = d.tipo_doc_id
        LEFT JOIN usuarios uc ON uc.id = d.contador_id
        LEFT JOIN usuarios ue ON ue.id = h.usuario_id
-       WHERE h.created_at >= ? AND h.created_at < ?
+       WHERE h.created_at >= ? AND h.created_at < ?${propio ? ` AND ${propio.sql}` : ""}
        ORDER BY h.created_at DESC, h.id DESC`,
-      [inicioMes, inicioSiguiente],
+      [inicioMes, inicioSiguiente, ...(propio ? propio.params : [])],
     );
 
     return {

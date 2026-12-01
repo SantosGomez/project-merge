@@ -53,6 +53,8 @@ export const CLAVES_SESION = Object.freeze({
   actividades: 'delgrow_actividades',
   /** Módulos de la cuenta en JSON: [{ modulo, rol }] (unión con documentos; el backend decide). */
   modulos: 'delgrow_modulos',
+  /** Niveles por sección en JSON: { [modulo]: { [seccion]: nivel } } (65c; el backend decide). */
+  permisos: 'delgrow_permisos',
 })
 
 /** Clasificación de los errores que entregan los servicios a las pantallas. */

@@ -6,10 +6,8 @@ import { createPinia, setActivePinia } from 'pinia'
 
 import {
   MODULOS,
-  RUTA_DOCUMENTOS,
   RUTA_SELECTOR_MODULOS,
   destinoTrasEntrar,
-  hayAccesoDocumentos,
   mensajeSinAccesoModulo,
   puedeAbrirAjustes,
   rolDocumentosDe,
@@ -98,33 +96,26 @@ describe('rol y permisos dentro de documentos', () => {
     assert.equal(rolDocumentosDe(undefined), null)
   })
 
-  it('los permisos son los mismos que en el backend', () => {
-    const backend = leer('../../Backend/src/modulos/documentos/logica/errores.mjs')
-    for (const [accion, roles] of Object.entries({
-      registrar_recepcion: ['Recepcionista', 'Administrador', 'Sistemas'],
-      ver_directorio: ['Contador', 'Administrador', 'Practicante', 'Sistemas'],
-      cambiar_estado: ['Contador', 'Administrador', 'Sistemas'],
-      administrar_usuarios: ['Administrador', 'Sistemas'],
-      ver_seguimiento: ['Cliente', 'Contador', 'Administrador', 'Practicante', 'Sistemas'],
-    })) {
-      assert.ok(
-        backend.includes(
-          `${accion}: Object.freeze(${JSON.stringify(roles).replace(/"/g, "'").replace(/,/g, ', ')})`,
-        ),
-        accion,
-      )
-      for (const rol of roles) assert.ok(hayAccesoDocumentos(rol, accion), `${rol} puede ${accion}`)
+  it('cada rol entra a la primera vista que puede usar (niveles por sección, 65c)', () => {
+    const sesion = (documentos) => ({ permisos: { documentos } })
+    const sin = {
+      recepcion: 'sin_acceso',
+      direccionamiento: 'sin_acceso',
+      dashboard: 'sin_acceso',
+      clientes: 'sin_acceso',
+      seguimiento: 'sin_acceso',
     }
-    assert.equal(hayAccesoDocumentos('Practicante', 'cambiar_estado'), false)
-    assert.equal(hayAccesoDocumentos(null, 'ver_seguimiento'), false)
-  })
-
-  it('cada rol entra a la primera vista que puede usar', () => {
-    assert.equal(vistaInicialDocumentos('Recepcionista'), 'doc-recepcion')
-    assert.equal(vistaInicialDocumentos('Administrador'), 'doc-recepcion')
-    assert.equal(vistaInicialDocumentos('Contador'), 'doc-dashboard')
-    assert.equal(vistaInicialDocumentos('Practicante'), 'doc-dashboard')
-    assert.equal(vistaInicialDocumentos('Cliente'), 'doc-seguimiento')
+    assert.equal(vistaInicialDocumentos(sesion({ ...sin, recepcion: 'edicion' })), 'doc-recepcion')
+    assert.equal(
+      vistaInicialDocumentos(sesion({ ...sin, dashboard: 'edicion', clientes: 'lectura' })),
+      'doc-dashboard',
+    )
+    assert.equal(vistaInicialDocumentos(sesion({ ...sin, dashboard: 'lectura' })), 'doc-dashboard')
+    assert.equal(
+      vistaInicialDocumentos(sesion({ ...sin, seguimiento: 'lectura' })),
+      'doc-seguimiento',
+    )
+    assert.equal(vistaInicialDocumentos(sesion(sin)), null)
     assert.equal(vistaInicialDocumentos(null), null)
   })
 })
@@ -197,16 +188,16 @@ describe('router y menú de la app unida', () => {
 
   it('hay selector de módulos y una ruta por vista de documentos, cada una con su permiso', () => {
     assert.match(router, /path: '\/modulos'[\s\S]*?name: 'modulos'/)
-    for (const [nombre, accion] of [
-      ['doc-recepcion', 'registrar_recepcion'],
-      ['doc-direccionamiento', 'registrar_recepcion'],
-      ['doc-dashboard', 'ver_directorio'],
-      ['doc-clientes', 'ver_directorio'],
-      ['doc-seguimiento', 'ver_seguimiento'],
+    for (const [nombre, seccion] of [
+      ['doc-recepcion', 'recepcion'],
+      ['doc-direccionamiento', 'direccionamiento'],
+      ['doc-dashboard', 'dashboard'],
+      ['doc-clientes', 'clientes'],
+      ['doc-seguimiento', 'seguimiento'],
     ]) {
       assert.match(
         router,
-        new RegExp(`rutaDocumentos\\('[\\w-]+', '${nombre}', [^\\n]*'${accion}'`),
+        new RegExp(`rutaDocumentos\\('[\\w-]+', '${nombre}', [^\\n]*'${seccion}'`),
         nombre,
       )
     }
@@ -215,7 +206,7 @@ describe('router y menú de la app unida', () => {
   it('la guardia niega la vista de documentos sin permiso y manda a documentos a quien no tiene seguimiento', () => {
     assert.match(
       router,
-      /if \(!hayAccesoDocumentos\(sesion\.rolDocumentos, to\.meta\.accion\)\) \{\s*accessDenied\.value = true/,
+      /if \(nivelEn\(sesion, MODULOS\.documentos, to\.meta\.seccion\) === 'sin_acceso'\) \{\s*accessDenied\.value = true/,
     )
     assert.match(
       router,
@@ -272,6 +263,6 @@ describe('router y menú de la app unida', () => {
       /const enDocumentos = computed\(\(\) => route\.meta\?\.modulo === MODULOS\.documentos\)/,
     )
     assert.match(aviso, /Tu rol en Recepción de documentos es/)
-    assert.match(aviso, /vistaInicialDocumentos\(sesion\.rolDocumentos\)/)
+    assert.match(aviso, /vistaInicialDocumentos\(sesion\)/)
   })
 })

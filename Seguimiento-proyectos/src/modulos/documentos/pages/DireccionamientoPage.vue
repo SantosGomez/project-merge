@@ -36,6 +36,13 @@
         </div>
       </div>
 
+      <!-- Con nivel «lectura» en direccionamiento se consultan los documentos, sin entregarlos -->
+      <AvisoSoloLectura
+        seccion="los documentos por entregar"
+        accion="entregarlos al contador"
+        v-if="!puedeEntregar"
+      />
+
       <!-- Tarjetas: se calculan con los mismos pendientes de la tabla -->
       <div class="row q-col-gutter-md q-mb-lg">
         <div class="col-12 col-sm-6 col-md-4">
@@ -359,7 +366,7 @@
             <template #body-cell-acciones="props">
               <q-td :props="props" class="text-center">
                 <q-btn
-                  v-if="props.row.situacion === 'por-entregar'"
+                  v-if="puedeEntregar && props.row.situacion === 'por-entregar'"
                   flat
                   round
                   dense
@@ -825,6 +832,9 @@
 
 <script setup>
 import SeccionAnimada from '@/modulos/documentos/components/SeccionAnimada.vue'
+import AvisoSoloLectura from '@/modulos/documentos/components/AvisoSoloLectura.vue'
+import { useSessionStore } from '@/stores/session.js'
+import { nivelEn } from '@/utils/permisos.js'
 import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount, reactive } from 'vue'
 import { useQuasar } from 'quasar'
 import {
@@ -849,6 +859,10 @@ import { combinarFilas, filtrarFilas } from '@/modulos/documentos/composables/en
 import { crearLienzoFirma, tintaDePaleta } from '@/modulos/documentos/composables/lienzoFirma.js'
 
 const $q = useQuasar()
+const sesionApp = useSessionStore()
+const puedeEntregar = computed(
+  () => nivelEn(sesionApp, 'documentos', 'direccionamiento') === 'edicion',
+)
 
 const zonaImpresion = ref(null)
 const generando = ref(false)

@@ -9,7 +9,6 @@ import { fileURLToPath } from 'url'
 import { crearAjustesService } from '../src/services/ajustesService.js'
 import { decidirAcceso } from '../src/utils/accessRules.js'
 import { PROFILES } from '../src/utils/constants.js'
-import { hayAccesoDocumentos } from '../src/utils/modulos.js'
 
 const ruta = (relativa) => fileURLToPath(new URL(relativa, import.meta.url))
 const leer = (relativa) => readFileSync(ruta(relativa), 'utf8').replace(/\r\n/g, '\n')
@@ -206,14 +205,6 @@ describe('Ajustes: el acceso a módulos pasó a «Permisos» en Usuarios (65b)',
       pagina,
       /veClientes\.value && route\.query\.tab === 'clientes'\) return 'clientes'\n\s*return 'usuarios'/,
     )
-  })
-
-  it('el permiso de administrar usuarios en documentos sigue siendo de Administrador y Sistemas', () => {
-    assert.equal(hayAccesoDocumentos('Administrador', 'administrar_usuarios'), true)
-    assert.equal(hayAccesoDocumentos('Sistemas', 'administrar_usuarios'), true)
-    for (const rol of ['Contador', 'Recepcionista', 'Practicante', 'Cliente', null]) {
-      assert.equal(hayAccesoDocumentos(rol, 'administrar_usuarios'), false, String(rol))
-    }
   })
 
   it('«Acceso al módulo» sale del menú de documentos y /documentos/accesos lleva a Usuarios', () => {

@@ -27,6 +27,8 @@ import {
   setActividades as setActividadesPorDefecto,
   getModulos as getModulosPorDefecto,
   setModulos as setModulosPorDefecto,
+  getPermisos as getPermisosPorDefecto,
+  setPermisos as setPermisosPorDefecto,
   getNombre as getNombrePorDefecto,
   getId as getIdPorDefecto,
   getRol as getRolPorDefecto,
@@ -92,6 +94,8 @@ const authServicePorDefecto = {
   setActividades: setActividadesPorDefecto,
   getModulos: getModulosPorDefecto,
   setModulos: setModulosPorDefecto,
+  getPermisos: getPermisosPorDefecto,
+  setPermisos: setPermisosPorDefecto,
   setSesion: setSesionPorDefecto,
   limpiarSesion: limpiarSesionPorDefecto,
 }
@@ -130,6 +134,8 @@ export const crearSessionStore = (dependencias = {}) => {
         actividadesHabilitadas: authService.getActividades(),
         /** Módulos de la cuenta ([{ modulo, rol }]) para el selector y el menú (unión con documentos). */
         modulos: authService.getModulos?.() ?? [],
+        /** Niveles por sección ({ [modulo]: { [seccion]: nivel } }); `nivelEn` los lee (65c). */
+        permisos: authService.getPermisos?.() ?? {},
         /** Administradores cuya agenda administra la recepcionista (`[{ id, nombre }]`); solo en memoria. */
         administradoresAtendidos: [],
         /** Bandera de sesión caducada por inactividad, `exp` o 401 (RF-07/43). */
@@ -183,6 +189,7 @@ export const crearSessionStore = (dependencias = {}) => {
         this.persistente = authService.getPersistente()
         this.actividadesHabilitadas = authService.getActividades()
         this.modulos = authService.getModulos?.() ?? []
+        this.permisos = authService.getPermisos?.() ?? {}
       },
 
       /** Limpia solo el estado reactivo; no toca el almacén ni el temporizador. */
@@ -194,6 +201,7 @@ export const crearSessionStore = (dependencias = {}) => {
         this.persistente = false
         this.actividadesHabilitadas = false
         this.modulos = []
+        this.permisos = {}
         this.administradoresAtendidos = []
         this.ultimaActividad = null
       },
@@ -336,6 +344,11 @@ export const crearSessionStore = (dependencias = {}) => {
           if (Array.isArray(perfil?.modulos)) {
             authService.setModulos?.(perfil.modulos)
             this.modulos = authService.getModulos?.() ?? []
+          }
+          // Y los niveles por sección: un cambio de permisos se ve al recargar el perfil.
+          if (perfil?.permisos && typeof perfil.permisos === 'object') {
+            authService.setPermisos?.(perfil.permisos)
+            this.permisos = authService.getPermisos?.() ?? {}
           }
           this.administradoresAtendidos = Array.isArray(perfil?.administradores_atendidos)
             ? perfil.administradores_atendidos

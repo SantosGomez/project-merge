@@ -1,4 +1,5 @@
 import { clasificarFallo, mensajeDeFallo } from '../logica/errores.mjs';
+import { documentoPropio } from '../logica/alcance.mjs';
 
 /** Formato de fecha y hora local como `AAAA-MM-DDTHH:mm:ss`, SIN Z. */
 const aTextoLocal = (valor) => {
@@ -49,9 +50,11 @@ const tipoDeArchivo = (mimeType = '') => {
  * @param {object} query - Parámetros: { q?: string }.
  * @param {number} clienteId - ID del cliente (solo usado si rol === 'Cliente').
  * @param {string} rol - Rol del usuario en sesión.
+ * @param {number|null} [soloPropiosDe=null] - Cuenta cuyos documentos propios se buscan (sección subida, 65c).
  * @returns {Promise<{ status: number, body: object }>}
  */
-export async function rutaSeguimiento(pool, query = {}, clienteId, rol) {
+export async function rutaSeguimiento(pool, query = {}, clienteId, rol, soloPropiosDe = null) {
+  const propio = soloPropiosDe ? documentoPropio(soloPropiosDe) : null;
   const termino = (query.q ?? '').trim();
   const esCliente = rol === 'Cliente';
   const patron = `%${escaparLike(termino)}%`;
@@ -70,11 +73,13 @@ export async function rutaSeguimiento(pool, query = {}, clienteId, rol) {
        WHERE 1=1
          ${termino ? `AND (d.folio LIKE ? OR c.rfc LIKE ?)` : ''}
          ${esCliente ? 'AND d.cliente_id = ?' : ''}
+         ${propio ? `AND ${propio.sql}` : ''}
        ORDER BY d.fecha_recepcion DESC, d.id DESC
        LIMIT ?`,
       [
         ...(termino ? [patron, patron] : []),
         ...(esCliente ? [clienteId] : []),
+        ...(propio ? propio.params : []),
         LIMITE_EXPEDIENTES + 1,
       ]
     );

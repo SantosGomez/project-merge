@@ -22,9 +22,16 @@
             <q-separator class="q-mt-md" />
           </q-card>
 
+          <!-- Con nivel «lectura» en recepción el formulario se ve, pero no se puede registrar -->
+          <AvisoSoloLectura
+            seccion="el formulario de recepción"
+            accion="registrar documentos"
+            v-if="soloLectura"
+          />
+
           <!-- Banner de bloqueo si falta catálogo obligatorio -->
           <q-banner
-            v-if="formularioBloqueado"
+            v-if="catalogoFaltante"
             class="bg-negative text-white q-mb-md"
             icon="warning"
             dense
@@ -923,6 +930,9 @@
 
 <script setup>
 import SeccionAnimada from '@/modulos/documentos/components/SeccionAnimada.vue'
+import AvisoSoloLectura from '@/modulos/documentos/components/AvisoSoloLectura.vue'
+import { useSessionStore } from '@/stores/session.js'
+import { nivelEn } from '@/utils/permisos.js'
 import { ref, reactive, onMounted, onBeforeUnmount, computed, watch, nextTick } from 'vue'
 import { crearLienzoFirma, tintaDePaleta } from '@/modulos/documentos/composables/lienzoFirma.js'
 import { useQuasar } from 'quasar'
@@ -963,9 +973,12 @@ const catalogos = reactive({
   clientes: [],
 })
 
-// Estado de bloqueo del formulario
-const formularioBloqueado = ref(false)
+// Estado de bloqueo del formulario: falta un catálogo obligatorio o la persona solo tiene lectura (65c)
+const catalogoFaltante = ref(false)
 const mensajeBloqueo = ref('')
+const sesionApp = useSessionStore()
+const soloLectura = computed(() => nivelEn(sesionApp, 'documentos', 'recepcion') !== 'edicion')
+const formularioBloqueado = computed(() => catalogoFaltante.value || soloLectura.value)
 
 // Envío en curso. Sin esta bandera el botón se apagaba pero no la función: dos
 // clics seguidos llegaban al servidor y quedaban dos documentos con folios distintos.
@@ -1143,7 +1156,7 @@ onMounted(async () => {
 
     for (const cat of obligatorios) {
       if (catalogos[cat.clave].length === 0) {
-        formularioBloqueado.value = true
+        catalogoFaltante.value = true
         mensajeBloqueo.value = 'Falta catálogo: ' + cat.nombre
         break
       }
@@ -1176,7 +1189,7 @@ onMounted(async () => {
     calcularSla()
   } catch (error) {
     console.error('Error cargando catálogos:', error)
-    formularioBloqueado.value = true
+    catalogoFaltante.value = true
     mensajeBloqueo.value = 'Error de conexión al cargar catálogos'
   }
 })

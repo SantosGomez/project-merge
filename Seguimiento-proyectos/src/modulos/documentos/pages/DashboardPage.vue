@@ -87,6 +87,13 @@
         </div>
       </div>
 
+      <!-- Con nivel «lectura» en esta sección se consultan los documentos, sin cambiar su estado -->
+      <AvisoSoloLectura
+        seccion="los documentos recibidos"
+        accion="cambiar su estado"
+        v-if="!puedeCambiarEstado"
+      />
+
       <!-- Tarjetas: una por estado, con cuántos documentos cargados hay en él (resumenDocumentos.js),
          sin el filtro de la tabla. Cada tarjeta es un botón: al pulsarla el selector «Estado» se
          pone en ese estado, y otra vez vuelve a «Todos». -->
@@ -646,6 +653,9 @@
 
 <script setup>
 import SeccionAnimada from '@/modulos/documentos/components/SeccionAnimada.vue'
+import AvisoSoloLectura from '@/modulos/documentos/components/AvisoSoloLectura.vue'
+import { useSessionStore } from '@/stores/session.js'
+import { nivelEn } from '@/utils/permisos.js'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import {
@@ -657,7 +667,6 @@ import {
 import { obtenerDocumentos, cambiarEstadoDocumento } from '@/modulos/documentos/servicios/api.js'
 import { mensajeParaUsuario } from '@/modulos/documentos/servicios/cliente.js'
 import { useSesion } from '@/modulos/documentos/composables/sesion.js'
-import { hayAcceso } from '@/modulos/documentos/permisos.js'
 import { estadosPermitidos } from '../logica/estadosDocumento.js'
 import { estiloDeEstadoDocumento } from '@/modulos/documentos/composables/estadoDocumentoVista.js'
 import {
@@ -668,12 +677,14 @@ import {
 
 const $q = useQuasar()
 
-// Cada rol ve solo los botones que puede usar, con la misma tabla de permisos
-// que la guardia y el menú. El servidor vuelve a comprobarlo en cada petición.
+// Cada persona ve solo los botones que su nivel en cada sección le permite, con los mismos
+// permisos que la guardia y el menú. El servidor vuelve a comprobarlo en cada petición.
 const sesion = useSesion()
-const puede = (accion) => hayAcceso(sesion.usuario.value?.rol, accion)
-const puedeRecepcionar = computed(() => puede('registrar_recepcion'))
-const puedeCambiarEstado = computed(() => puede('cambiar_estado'))
+const sesionApp = useSessionStore()
+const puedeRecepcionar = computed(() => nivelEn(sesionApp, 'documentos', 'recepcion') === 'edicion')
+const puedeCambiarEstado = computed(
+  () => nivelEn(sesionApp, 'documentos', 'dashboard') === 'edicion',
+)
 const esContador = computed(() => puedeCambiarEstado.value && !puedeRecepcionar.value)
 const soloMisDocumentos = ref(false)
 

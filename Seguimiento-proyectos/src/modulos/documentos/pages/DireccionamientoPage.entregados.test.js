@@ -96,7 +96,10 @@ describe('filas combinadas', () => {
 
   test('una fila entregada solo tiene «Ver detalle»: el botón de firma es de los por entregar', () => {
     const acciones = entre('#body-cell-acciones', '</q-td>')
-    assert.match(acciones, /v-if="props\.row\.situacion === 'por-entregar'"[\s\S]*icon="draw"/)
+    assert.match(
+      acciones,
+      /v-if="puedeEntregar && props\.row\.situacion === 'por-entregar'"[\s\S]*icon="draw"/,
+    )
     assert.match(acciones, /verDetalle\(props\.row\)/)
     assert.match(acciones, /<q-tooltip>Ver detalle del documento<\/q-tooltip>/)
   })

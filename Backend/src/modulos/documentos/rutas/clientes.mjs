@@ -2,6 +2,7 @@ import { clasificarFallo, mensajeDeFallo } from '../logica/errores.mjs';
 import { semaforoDe } from '../logica/semaforo.mjs';
 import { normalizarParaBuscar, normalizarRfc } from '../logica/normalizar.mjs';
 import { aFechaLocal } from '../logica/fechas.mjs';
+import { clientePropio, documentoPropio } from '../logica/alcance.mjs';
 import { createRequire } from 'node:module';
 
 // El modelo de contadores es CommonJS: provee la subconsulta del contador principal.
@@ -52,9 +53,10 @@ async function contadoresPorCliente(pool, idCliente) {
  *
  * @param {Pool} pool - Conexiones de base de datos.
  * @param {object} query - Objeto con los searchParams parseados.
+ * @param {number|null} [soloPropiosDe=null] - Cuenta cuyos clientes y documentos propios se muestran (sección subida, 65c).
  * @returns {Promise<{ status: number, body: object }>}
  */
-export async function rutaClientes(pool, query = {}) {
+export async function rutaClientes(pool, query = {}, soloPropiosDe = null) {
   try {
     // 1. Resolver el periodo a consultar
     let periodo = query.periodo;
@@ -77,10 +79,14 @@ export async function rutaClientes(pool, query = {}) {
       LEFT JOIN usuarios u ON u.id = ${SQL_PRINCIPAL_DE_C}
     `;
     const paramsClientes = [];
-
-    if (!incluirBaja) {
-      sqlClientes += ` WHERE c.activo = 1`;
+    const condiciones = [];
+    if (!incluirBaja) condiciones.push('c.activo = 1');
+    if (soloPropiosDe) {
+      const propio = clientePropio(soloPropiosDe);
+      condiciones.push(propio.sql);
+      paramsClientes.push(...propio.params);
     }
+    if (condiciones.length > 0) sqlClientes += ` WHERE ${condiciones.join(' AND ')}`;
 
     sqlClientes += ` ORDER BY c.nombre ASC`;
 
@@ -89,11 +95,12 @@ export async function rutaClientes(pool, query = {}) {
 
     // 3. Consultar documentos del periodo consultado
     // Traemos estado, fecha_limite_sla y cliente_id
+    const docPropio = soloPropiosDe ? documentoPropio(soloPropiosDe) : null;
     const [filasDocs] = await pool.query(
-      `SELECT cliente_id AS clienteId, estado, fecha_limite_sla AS fechaLimite
-       FROM documentos
-       WHERE periodo = ?`,
-      [periodo]
+      `SELECT d.cliente_id AS clienteId, d.estado, d.fecha_limite_sla AS fechaLimite
+       FROM documentos d
+       WHERE d.periodo = ?${docPropio ? ` AND ${docPropio.sql}` : ''}`,
+      [periodo, ...(docPropio ? docPropio.params : [])]
     );
 
     // Agrupar documentos por clienteId
@@ -304,24 +311,31 @@ async function leerCliente(pool, idCliente) {
  *
  * @param {Pool} pool - Conexiones de base de datos.
  * @param {number} idCliente - Id del cliente.
+ * @param {number|null} [soloPropiosDe=null] - Cuenta cuyas recepciones propias se muestran (sección subida, 65c).
  * @returns {Promise<{ status: number, body: object }>}
  */
-export async function rutaConsultarCliente(pool, idCliente) {
+export async function rutaConsultarCliente(pool, idCliente, soloPropiosDe = null) {
   if (!esIdValido(idCliente)) return respuestaIdInvalido();
 
   try {
     const cliente = await leerCliente(pool, idCliente);
     if (!cliente) return respuestaNoEncontrado();
 
-    const [[conteo]] = await pool.query(`SELECT COUNT(*) AS total FROM documentos WHERE cliente_id = ?`, [idCliente]);
+    const propio = soloPropiosDe ? documentoPropio(soloPropiosDe) : null;
+    const filtroPropio = propio ? ` AND ${propio.sql}` : '';
+    const paramsDocs = [idCliente, ...(propio ? propio.params : [])];
+    const [[conteo]] = await pool.query(
+      `SELECT COUNT(*) AS total FROM documentos d WHERE d.cliente_id = ?${filtroPropio}`,
+      paramsDocs
+    );
     const [filas] = await pool.query(
       `SELECT d.id, d.folio, t.nombre AS tipo, d.periodo, d.fecha_recepcion AS fechaRecepcion, d.estado
        FROM documentos d
        JOIN tipos_documento t ON t.id = d.tipo_doc_id
-       WHERE d.cliente_id = ?
+       WHERE d.cliente_id = ?${filtroPropio}
        ORDER BY d.fecha_recepcion DESC, d.id DESC
        LIMIT ${LIMITE_RECEPCIONES_EXPEDIENTE}`,
-      [idCliente]
+      paramsDocs
     );
 
     return {

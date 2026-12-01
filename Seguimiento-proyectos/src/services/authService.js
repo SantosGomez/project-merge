@@ -39,6 +39,24 @@ export const normalizarModulos = (valor) =>
         .map((m) => ({ modulo: m.modulo, rol: typeof m.rol === 'string' ? m.rol : null }))
     : []
 
+/**
+ * Deja solo los niveles bien formados: { [modulo]: { [seccion]: 'sin_acceso'|'lectura'|'edicion' } }.
+ * @param {unknown} valor - lo que llegó del backend o del almacén.
+ * @returns {Object}
+ */
+export const normalizarPermisos = (valor) => {
+  const salida = {}
+  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return salida
+  for (const [modulo, secciones] of Object.entries(valor)) {
+    if (!secciones || typeof secciones !== 'object' || Array.isArray(secciones)) continue
+    const validas = Object.entries(secciones).filter(([, nivel]) =>
+      ['sin_acceso', 'lectura', 'edicion'].includes(nivel),
+    )
+    if (validas.length > 0) salida[modulo] = Object.fromEntries(validas)
+  }
+  return salida
+}
+
 export const crearAuthService = (opciones = {}) => {
   const api = opciones.api ?? apiPorDefecto
   const almacen = opciones.almacen ?? obtenerAlmacenPredeterminado()
@@ -68,6 +86,7 @@ export const crearAuthService = (opciones = {}) => {
   const getActividades = () => leer(CLAVES_SESION.actividades) === '1'
   // Módulos (unión con documentos): JSON con [{ modulo, rol }]; un valor roto cuenta como ninguno.
   const getModulos = () => normalizarModulos(leerJson(CLAVES_SESION.modulos))
+  const getPermisos = () => normalizarPermisos(leerJson(CLAVES_SESION.permisos))
   const leerJson = (clave) => {
     try {
       return JSON.parse(leer(clave) ?? 'null')
@@ -86,6 +105,13 @@ export const crearAuthService = (opciones = {}) => {
     const lista = normalizarModulos(modulos)
     escribir(CLAVES_SESION.modulos, lista.length > 0 ? JSON.stringify(lista) : null)
   }
+  const setPermisos = (permisos) => {
+    const normalizados = normalizarPermisos(permisos)
+    escribir(
+      CLAVES_SESION.permisos,
+      Object.keys(normalizados).length > 0 ? JSON.stringify(normalizados) : null,
+    )
+  }
 
   /**
    * Guarda la sesión completa (RF-02, RF-42). Primero borra la anterior y fija la marca de
@@ -102,6 +128,7 @@ export const crearAuthService = (opciones = {}) => {
     setCambioPendiente(sesion.debeCambiarContrasena)
     setActividades(sesion.actividades)
     setModulos(sesion.modulos)
+    setPermisos(sesion.permisos)
   }
 
   /**
@@ -138,6 +165,7 @@ export const crearAuthService = (opciones = {}) => {
       persistente: data.sesion_persistente === true,
       actividades: data.actividades_habilitadas === true,
       modulos: normalizarModulos(data.modulos),
+      permisos: normalizarPermisos(data.permisos),
     }
     setSesion(sesion)
     // Solo la recepcionista la recibe; vive en memoria (store), no en el almacén.
@@ -215,6 +243,8 @@ export const crearAuthService = (opciones = {}) => {
     setActividades,
     getModulos,
     setModulos,
+    getPermisos,
+    setPermisos,
     setSesion,
     setRol,
     setNombre,
@@ -237,6 +267,8 @@ export const getActividades = servicioPorDefecto.getActividades
 export const setActividades = servicioPorDefecto.setActividades
 export const getModulos = servicioPorDefecto.getModulos
 export const setModulos = servicioPorDefecto.setModulos
+export const getPermisos = servicioPorDefecto.getPermisos
+export const setPermisos = servicioPorDefecto.setPermisos
 export const getRol = servicioPorDefecto.getRol
 export const getNombre = servicioPorDefecto.getNombre
 export const getId = servicioPorDefecto.getId

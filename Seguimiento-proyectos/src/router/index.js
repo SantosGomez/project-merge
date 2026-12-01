@@ -27,17 +27,18 @@ import { decidirAcceso } from '../utils/accessRules.js'
 import { PROFILES } from '../utils/constants.js'
 import { accessDenied, arranqueFallido } from './accessState.js'
 import ModulosPage from '../pages/ModulosPage.vue'
-import { MODULOS, hayAccesoDocumentos, vistaInicialDocumentos } from '../utils/modulos.js'
+import { MODULOS, vistaInicialDocumentos } from '../utils/modulos.js'
+import { nivelEn } from '../utils/permisos.js'
 
 /*
- * Unión con documentos: vistas del módulo «Recepción de documentos». Cada una pide el mismo
- * permiso que en Proyecto-documentos (meta.accion) según el rol de la cuenta dentro del módulo.
+ * Unión con documentos: vistas del módulo «Recepción de documentos». Cada una declara su sección
+ * (meta.seccion): sin acceso a ella (nivel `sin_acceso`) la guardia muestra el aviso de acceso denegado.
  */
-const rutaDocumentos = (path, name, componente, accion, titulo) => ({
+const rutaDocumentos = (path, name, componente, seccion, titulo) => ({
   path: `documentos/${path}`,
   name,
   component: componente,
-  meta: { requiereSesion: true, modulo: MODULOS.documentos, accion, titulo },
+  meta: { requiereSesion: true, modulo: MODULOS.documentos, seccion, titulo },
 })
 
 /*
@@ -217,15 +218,15 @@ const routes = [
         path: 'documentos',
         name: 'documentos',
         redirect: () => {
-          const vista = vistaInicialDocumentos(useSessionStore().rolDocumentos)
+          const vista = vistaInicialDocumentos(useSessionStore())
           return vista ? { name: vista } : { name: 'modulos' }
         },
       },
-      rutaDocumentos('recepcion', 'doc-recepcion', () => import('../modulos/documentos/pages/IndexPage.vue'), 'registrar_recepcion', 'Nueva recepción'),
-      rutaDocumentos('direccionamiento', 'doc-direccionamiento', () => import('../modulos/documentos/pages/DireccionamientoPage.vue'), 'registrar_recepcion', 'Direccionamiento'),
-      rutaDocumentos('dashboard', 'doc-dashboard', () => import('../modulos/documentos/pages/DashboardPage.vue'), 'ver_directorio', 'Documentos'),
-      rutaDocumentos('clientes', 'doc-clientes', () => import('../modulos/documentos/pages/ClientesPage.vue'), 'ver_directorio', 'Clientes'),
-      rutaDocumentos('seguimiento', 'doc-seguimiento', () => import('../modulos/documentos/pages/SeguimientoPage.vue'), 'ver_seguimiento', 'Seguimiento de documentos'),
+      rutaDocumentos('recepcion', 'doc-recepcion', () => import('../modulos/documentos/pages/IndexPage.vue'), 'recepcion', 'Nueva recepción'),
+      rutaDocumentos('direccionamiento', 'doc-direccionamiento', () => import('../modulos/documentos/pages/DireccionamientoPage.vue'), 'direccionamiento', 'Direccionamiento'),
+      rutaDocumentos('dashboard', 'doc-dashboard', () => import('../modulos/documentos/pages/DashboardPage.vue'), 'dashboard', 'Documentos'),
+      rutaDocumentos('clientes', 'doc-clientes', () => import('../modulos/documentos/pages/ClientesPage.vue'), 'clientes', 'Clientes'),
+      rutaDocumentos('seguimiento', 'doc-seguimiento', () => import('../modulos/documentos/pages/SeguimientoPage.vue'), 'seguimiento', 'Seguimiento de documentos'),
       // El acceso a módulos ahora se da con «Permisos» en la pestaña «Usuarios» de Ajustes; el enlace viejo sigue funcionando.
       { path: 'documentos/accesos', name: 'doc-accesos', redirect: { name: 'ajustes', query: { tab: 'usuarios' } } },
       { path: 'usuarios/alta', redirect: { name: 'admin-directorio' } },
@@ -358,11 +359,11 @@ export default defineRouter((/* { store, ssrContext } */) => {
       accessDenied.value = true
     }
 
-    // Unión con documentos: el módulo y el permiso de cada vista los decide el rol dentro del módulo;
+    // Unión con documentos: el nivel de cada sección (permisos de la sesión) decide si se ve la vista;
     // las vistas de seguimiento piden ese módulo (si la sesión ya trae la lista de módulos).
     if (sesion.autenticado && to.meta.requiereSesion === true && !to.meta.comun) {
       if (to.meta.modulo === MODULOS.documentos) {
-        if (!hayAccesoDocumentos(sesion.rolDocumentos, to.meta.accion)) {
+        if (nivelEn(sesion, MODULOS.documentos, to.meta.seccion) === 'sin_acceso') {
           accessDenied.value = true
         }
       } else if (sesion.modulos.length > 0 && !sesion.tieneModulo(MODULOS.seguimiento)) {
