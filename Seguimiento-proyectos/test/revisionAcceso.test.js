@@ -55,7 +55,7 @@ describe('Página 404', () => {
 describe('«Acceso denegado» sin textos de maqueta', () => {
   it('lee el rol de la sesión real, no del store de la maqueta', () => {
     assert.doesNotMatch(aviso, /useMaquetaStore|maqueta\.session/)
-    assert.match(aviso, /PANTALLA_PRINCIPAL_POR_ROL\[sesion\.rol\]/)
+    assert.match(aviso, /sesion\.pantallaPrincipal/)
     assert.match(aviso, /formatearRol\(sesion\.rol\)/)
   })
 

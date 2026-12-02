@@ -3,7 +3,7 @@
 // se ordena la pantalla: a dónde ir al entrar, qué menú mostrar y qué permiso pide cada vista.
 
 import { PROFILES, RUTA_PRINCIPAL_POR_ROL } from './constants.js'
-import { tieneNivel } from './permisos.js'
+import { nivelEn, tieneNivel } from './permisos.js'
 
 export const MODULOS = Object.freeze({
   seguimiento: 'seguimiento',
@@ -69,6 +69,108 @@ export const vistaInicialDocumentos = (sesion) =>
     tieneNivel(sesion, MODULOS.documentos, seccion, 'lectura'),
   )?.[0] ?? null
 
+/*
+ * Secciones de Seguimiento (65d), en el orden del menú: cada una con su vista y los textos de su opción.
+ * Reproducen el menú de cada rol (administrador: resumen, auditorías, calendario; contador: resumen, trabajo,
+ * auditorías, calendario; auxiliar: resumen, trabajo, calendario; recepcionista: calendario, directorio).
+ */
+export const SECCIONES_SEGUIMIENTO = Object.freeze(
+  [
+    [
+      'resumen_equipo',
+      'admin-dashboard',
+      '/admin/dashboard',
+      'Resumen del equipo',
+      'Ver conteos y casos',
+      'dashboard',
+      'Ir al resumen del equipo',
+    ],
+    [
+      'mi_resumen',
+      'contador-dashboard',
+      '/contador/dashboard',
+      'Mi resumen',
+      'Gráficas de casos y auditorías',
+      'insights',
+      'Ir a mi resumen',
+    ],
+    [
+      'mi_trabajo',
+      'contador-casos',
+      '/contador/casos',
+      'Mi trabajo',
+      'Registrar, revisar y editar',
+      'list_alt',
+      'Ir a mi trabajo',
+    ],
+    [
+      'auditorias',
+      'auditorias',
+      '/auditorias',
+      'Auditorías',
+      'Registrar y dar seguimiento',
+      'fact_check',
+      'Ir a auditorías',
+    ],
+    [
+      'calendario',
+      'juntas',
+      '/juntas',
+      'Mi Calendario',
+      'Juntas y vencimientos',
+      'event',
+      'Ir a Mi Calendario',
+    ],
+    [
+      'directorio',
+      'admin-directorio',
+      '/admin/directorio',
+      'Directorio',
+      'Consultar cuentas del equipo',
+      'group',
+      'Ir al directorio de usuarios',
+    ],
+  ].map(([seccion, ruta, path, nombre, descripcion, icono, ariaLabel]) =>
+    Object.freeze({ seccion, ruta, path, nombre, descripcion, icono, ariaLabel }),
+  ),
+)
+
+/**
+ * Sección de Seguimiento que abre una ruta del menú.
+ * @param {string} ruta - nombre de la ruta ('juntas').
+ * @returns {string|undefined} sección ('calendario'), o undefined si la ruta no es de una sección.
+ */
+export const seccionDeRuta = (ruta) => SECCIONES_SEGUIMIENTO.find((s) => s.ruta === ruta)?.seccion
+
+/**
+ * Opciones del menú de Seguimiento a las que la sesión tiene acceso (al menos lectura), en el orden del menú.
+ * El directorio no se ofrece al administrador ni a sistemas: lo usan desde Ajustes.
+ * @param {{ rol?: string, permisos?: Object }|null} sesion - store de sesión.
+ * @returns {Array<{ seccion: string, ruta: string, path: string, nombre: string, descripcion: string, icono: string, ariaLabel: string }>}
+ */
+export const opcionesSeguimiento = (sesion) =>
+  SECCIONES_SEGUIMIENTO.filter(
+    ({ seccion }) =>
+      nivelEn(sesion, MODULOS.seguimiento, seccion) !== 'sin_acceso' &&
+      !(
+        seccion === 'directorio' && [PROFILES.administrador, PROFILES.sistema].includes(sesion?.rol)
+      ),
+  )
+
+/**
+ * Pantalla principal en Seguimiento: la de su rol si conserva el acceso a esa sección; si no, la primera
+ * sección con acceso. Sistemas conserva Ajustes. Sin rol con pantalla: null.
+ * @param {{ rol?: string, permisos?: Object }|null} sesion - store de sesión.
+ * @returns {string|null} ruta (path).
+ */
+export const rutaPrincipalSeguimiento = (sesion) => {
+  const propia = RUTA_PRINCIPAL_POR_ROL[sesion?.rol] ?? null
+  if (propia === null || sesion.rol === PROFILES.sistema) return propia
+  const deSuRol = SECCIONES_SEGUIMIENTO.find((s) => s.path === propia)
+  if (!deSuRol || tieneNivel(sesion, MODULOS.seguimiento, deSuRol.seccion, 'lectura')) return propia
+  return opcionesSeguimiento(sesion)[0]?.path ?? propia
+}
+
 /**
  * A dónde ir al entrar: todas las cuentas pasan primero por el selector de módulos, tengan uno
  * o varios. Desde ahí eligen un módulo (o «Ajustes»); el selector avisa si no tienen acceso.
@@ -100,13 +202,23 @@ export const puedeEditarClientes = (rol) => [PROFILES.administrador, PROFILES.si
  * Si la cuenta puede entrar a Seguimiento desde el selector. Sistemas tiene el módulo pero su
  * trabajo está en Ajustes. Sin rol, o con un rol sin pantalla, no hay a dónde ir: sin acceso.
  * Una sesión vieja sin lista de módulos pero con rol válido se trata como con acceso.
+ * Con los permisos de la sesión (65d) basta con tener alguna sección de Seguimiento, y sistemas puede entrar si
+ * le subieron una; sin permisos se decide por el rol, como antes.
  * @param {Array<{ modulo: string }>} modulos
  * @param {string|null|undefined} rol
+ * @param {Object} [permisos] - `permisos` de la sesión ({ [modulo]: { [seccion]: nivel } }).
  */
-export const tieneAccesoSeguimiento = (modulos, rol) =>
-  Boolean(RUTA_PRINCIPAL_POR_ROL[rol]) &&
-  rol !== PROFILES.sistema &&
-  ((modulos ?? []).length === 0 || modulos.some((m) => m.modulo === MODULOS.seguimiento))
+export const tieneAccesoSeguimiento = (modulos, rol, permisos) => {
+  const delModulo =
+    (modulos ?? []).length === 0 || modulos.some((m) => m.modulo === MODULOS.seguimiento)
+  if (!RUTA_PRINCIPAL_POR_ROL[rol] || !delModulo) return false
+  if (Object.keys(permisos?.[MODULOS.seguimiento] ?? {}).length > 0) {
+    return SECCIONES_SEGUIMIENTO.some(
+      ({ seccion }) => nivelEn({ permisos }, MODULOS.seguimiento, seccion) !== 'sin_acceso',
+    )
+  }
+  return rol !== PROFILES.sistema
+}
 
 /** Aviso de tres partes (qué pasó, por qué, qué hacer) al pulsar un módulo sin acceso. */
 export const mensajeSinAccesoModulo = (nombreModulo) =>

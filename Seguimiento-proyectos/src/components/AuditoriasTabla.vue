@@ -119,6 +119,7 @@
           <q-tooltip>Abre la ficha con el avance por fase y la bitácora.</q-tooltip>
         </q-btn>
         <q-btn
+          v-if="!soloConsulta"
           flat
           round
           dense
@@ -151,6 +152,11 @@ defineProps({
   auditorias: {
     type: Array,
     required: true,
+  },
+  /** Con «Auditorías» en lectura: sin «Editar». */
+  soloConsulta: {
+    type: Boolean,
+    default: false,
   },
 })
 

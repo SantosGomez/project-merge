@@ -53,7 +53,8 @@ const MATRIZ = [
   ['PUT', '/casos/:x/cliente', CONTADOR_O_AUXILIAR, {}],
   ['PATCH', '/casos/:x/prioridad', [ADMIN], {}],
   ['PATCH', '/casos/:x/responsable', [CONTADOR], {}],
-  ['GET', '/casos/mis-casos', TODOS],
+  // Lo abren Mi trabajo, Mi resumen y el calendario (vencimientos): usuarios_de_sistema ya no recibe la lista vacía.
+  ['GET', '/casos/mis-casos', CALENDARIO],
   // contadores
   ['GET', '/contadores', [ADMIN]],
   ['GET', '/contadores/resumen', [ADMIN]],

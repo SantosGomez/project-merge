@@ -135,6 +135,7 @@
               class="q-item--nav"
               active-class="q-item--nav-activo"
               :to="{ name: 'admin-dashboard' }"
+              v-if="veSeccion('resumen_equipo')"
               :aria-current="paginaActual('admin-dashboard')"
               aria-label="Ir al resumen del equipo"
             >
@@ -153,6 +154,7 @@
               class="q-item--nav"
               active-class="q-item--nav-activo"
               :to="{ name: 'auditorias' }"
+              v-if="veSeccion('auditorias')"
               :active="enAuditorias"
               :aria-current="enAuditorias ? 'page' : undefined"
               aria-label="Ir a auditorías"
@@ -172,6 +174,7 @@
               class="q-item--nav"
               active-class="q-item--nav-activo"
               :to="{ name: 'juntas' }"
+              v-if="veSeccion('calendario')"
               :aria-current="paginaActual('juntas')"
               aria-label="Ir a Mi Calendario"
             >
@@ -195,6 +198,7 @@
               class="q-item--nav"
               active-class="q-item--nav-activo"
               :to="{ name: 'contador-dashboard' }"
+              v-if="veSeccion('mi_resumen')"
               :aria-current="paginaActual('contador-dashboard')"
               aria-label="Ir a mi resumen"
             >
@@ -214,6 +218,7 @@
               class="q-item--nav"
               active-class="q-item--nav-activo"
               :to="{ name: 'contador-casos' }"
+              v-if="veSeccion('mi_trabajo')"
               :aria-current="paginaActual('contador-casos')"
               aria-label="Ir a mi trabajo"
             >
@@ -226,9 +231,10 @@
               </q-item-section>
             </q-item>
 
-            <!-- Solo el contador entra a auditorías; el auxiliar, no. -->
+            <!-- Solo el contador entra a auditorías; el auxiliar, no (si la sección se le quita, se oculta). -->
             <q-item
               v-if="session.esContador"
+              v-show="veSeccion('auditorias')"
               clickable
               v-ripple
               class="q-item--nav"
@@ -253,6 +259,7 @@
               class="q-item--nav"
               active-class="q-item--nav-activo"
               :to="{ name: 'juntas' }"
+              v-if="veSeccion('calendario')"
               :aria-current="paginaActual('juntas')"
               aria-label="Ir a Mi Calendario"
             >
@@ -275,6 +282,7 @@
               class="q-item--nav"
               active-class="q-item--nav-activo"
               :to="{ name: 'juntas' }"
+              v-if="veSeccion('calendario')"
               :aria-current="paginaActual('juntas')"
               aria-label="Ir a Mi Calendario"
             >
@@ -293,6 +301,7 @@
               class="q-item--nav"
               active-class="q-item--nav-activo"
               :to="{ name: 'admin-directorio' }"
+              v-if="veSeccion('directorio')"
               :aria-current="paginaActual('admin-directorio')"
               aria-label="Ir al directorio de usuarios"
             >
@@ -305,6 +314,31 @@
               </q-item-section>
             </q-item>
           </template>
+          </template>
+
+          <!-- Secciones que la cuenta recibió por una excepción de permisos y que su rol no trae (65d). -->
+          <template v-if="opcionesExtraSeguimiento.length > 0">
+            <q-item-label header>Otras secciones</q-item-label>
+            <q-item
+              v-for="opcion in opcionesExtraSeguimiento"
+              :key="opcion.clave"
+              clickable
+              v-ripple
+              class="q-item--nav"
+              active-class="q-item--nav-activo"
+              :to="opcion.to"
+              :active="opcion.activa"
+              :aria-current="opcion.activa ? 'page' : undefined"
+              :aria-label="opcion.ariaLabel"
+            >
+              <q-item-section avatar>
+                <q-icon :name="opcion.icono" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>{{ opcion.nombre }}</q-item-label>
+                <q-item-label caption>{{ opcion.descripcion }}</q-item-label>
+              </q-item-section>
+            </q-item>
           </template>
 
           <!-- Unión con documentos: menú del módulo de documentos (según el rol dentro del módulo). -->
@@ -488,7 +522,8 @@ import { useSessionStore } from '../stores/session.js'
 import { auditoriaConChatAbierto, avisoDeMensaje } from '../utils/avisosChat.js'
 import { formatearIniciales, formatearRol } from '../utils/formateadores.js'
 import { guardarMenuFijado, leerMenuFijado } from '../utils/preferenciaMenu.js'
-import { MODULOS } from '../utils/modulos.js'
+import { MODULOS, opcionesSeguimiento, seccionDeRuta } from '../utils/modulos.js'
+import { nivelPorOmision } from '../utils/permisosCatalogo.js'
 import { nivelEn } from '../utils/permisos.js'
 
 const $q = useQuasar()
@@ -704,6 +739,27 @@ const opcionesDocumentos = computed(() => {
   ].filter((o) => o.permitida)
 })
 
+/** ¿La sesión tiene acceso (lectura o edición) a la sección de Seguimiento? Lo que no, no sale en el menú (65d). */
+const veSeccion = (seccion) => nivelEn(session, MODULOS.seguimiento, seccion) !== 'sin_acceso'
+
+/** Opción de Seguimiento (de `opcionesSeguimiento`) en el formato del menú lateral y del dock. */
+const opcionDeSeccion = (opcion) => ({
+  clave: opcion.ruta,
+  nombre: opcion.nombre,
+  descripcion: opcion.descripcion,
+  icono: opcion.icono,
+  to: { name: opcion.ruta },
+  ariaLabel: opcion.ariaLabel,
+  activa: opcion.ruta === 'auditorias' ? enAuditorias.value : route.name === opcion.ruta,
+})
+
+/** Secciones con acceso que el rol de la cuenta no trae: se subieron con una excepción. */
+const opcionesExtraSeguimiento = computed(() =>
+  opcionesSeguimiento(session)
+    .filter((opcion) => nivelPorOmision(MODULOS.seguimiento, session.rol, opcion.seccion) === 'sin_acceso')
+    .map(opcionDeSeccion),
+)
+
 const opcionesDock = computed(() => {
   if (enDocumentos.value) {
     return opcionesDocumentos.value
@@ -749,7 +805,8 @@ const opcionesDock = computed(() => {
       opcion('admin-directorio', 'Directorio', 'Consultar cuentas del equipo', 'group', 'admin-directorio', 'Ir al directorio de usuarios'),
     )
   }
-  return lista
+  // Las secciones sin acceso se ocultan y las que se subieron con una excepción se agregan al final (65d).
+  return [...lista.filter((o) => veSeccion(seccionDeRuta(o.clave))), ...opcionesExtraSeguimiento.value]
 })
 
 const abrirDialogoCierre = () => {

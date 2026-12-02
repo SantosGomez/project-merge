@@ -1,7 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const { authenticateToken } = require('../middlewares/authMiddleware');
-const { requireContadorOAuxiliar, requireLlevaClientes, requireElegirCliente } = require('../middlewares/roleMiddleware');
+const { requireContadorOAuxiliar, requireLlevaClientes } = require('../middlewares/roleMiddleware');
+const { requierePermiso } = require('../middlewares/permisos');
 const {
   listarMisClientes,
   miCartera,
@@ -26,7 +27,13 @@ router.get('/mi-cartera', authenticateToken, requireLlevaClientes, asyncHandler(
 router.get('/catalogo', authenticateToken, requireLlevaClientes, asyncHandler(buscarCatalogo));
 
 // GET /clientes/elegibles — Clientes activos que quien consulta puede elegir en casos, auditorías y juntas
-router.get('/elegibles', authenticateToken, requireElegirCliente, asyncHandler(listarElegibles));
+// Lo piden los formularios de casos, auditorías y juntas: basta con poder editar en alguna de esas secciones.
+router.get(
+  '/elegibles',
+  authenticateToken,
+  requierePermiso('seguimiento', ['mi_trabajo', 'auditorias', 'calendario'], 'edicion'),
+  asyncHandler(listarElegibles)
+);
 
 // POST /clientes/vinculos — Vincula clientes del catálogo a la cartera propia (todo o nada)
 router.post('/vinculos', authenticateToken, requireLlevaClientes, asyncHandler(vincularClientes));

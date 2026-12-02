@@ -13,7 +13,7 @@
       <q-tab name="casos" icon="list_alt" label="Mis casos">
         <q-tooltip>Los casos que registraste o te asignaron.</q-tooltip>
       </q-tab>
-      <q-tab v-if="session.actividadesHabilitadas" name="actividades" icon="task_alt" label="Mis actividades">
+      <q-tab v-if="session.actividadesHabilitadas" name="actividades" icon="task_alt" label="Mis actividades" v-show="session.trabajaCasos">
         <q-tooltip>
           Tu jornada de hoy, lo que te toca hacer en el mes, tu calendario de vencimientos y tus
           informes de horas.
@@ -31,11 +31,17 @@
       class="my-cases-page__paneles"
     >
       <q-tab-panel name="casos" class="my-cases-page__panel">
+    <AvisoSoloLectura
+      v-if="soloConsulta"
+      seccion="tus casos"
+      accion="registrarlos, editarlos, pasarlos ni cambiar su estado"
+    />
     <div class="my-cases-page__head">
       <p class="my-cases-page__lead">
         Aquí están los casos que registraste, los que te asignó el administrador, los de tus auxiliares y los de los contadores a los que apoyas. Cambia el estado desde la lista; usa «Ver» para consultar la ficha completa sin cambiarla y «Editar» para modificarla.<template v-if="session.esAuxiliar"> Solo tu contador puede marcar un caso como importante.</template>
       </p>
       <q-btn
+        v-if="!soloConsulta"
         class="my-cases-page__register-btn control-touch boton-presionable"
         color="primary"
         no-caps
@@ -51,6 +57,7 @@
       <q-select
         :transition-duration="180"
         v-if="contadoresQueMeTienenComoAuxiliar.length > 0"
+        v-show="!soloConsulta"
         v-model="contadorSeleccionadoParaRegistro"
         :options="contadoresQueMeTienenComoAuxiliar.map((c) => ({ label: c.nombre, value: c.id }))"
         @popup-show="selectorAbierto = true"
@@ -79,6 +86,7 @@
       <q-select
         :transition-duration="180"
         v-if="misAuxiliares.length > 0"
+        v-show="!soloConsulta"
         v-model="auxiliarSeleccionadoParaRegistro"
         :options="misAuxiliares.map((a) => ({ label: a.nombre, value: a.id }))"
         @popup-show="selectorAbierto = true"
@@ -108,7 +116,7 @@
 
     <!-- Aviso del mapeo (63c): lo antiguo se liga con un cliente del catálogo, sin cambiar su texto. -->
     <q-banner
-      v-if="casosSinCliente.length > 0"
+      v-if="casosSinCliente.length > 0 && !soloConsulta"
       rounded
       dense
       class="my-cases-page__aviso bg-dg-aviso-fondo text-dg-aviso-texto"
@@ -150,6 +158,7 @@
         title="Todavía no tienes casos"
         message="Registra el primero con «Registrar caso». Los casos que te asigne el administrador también aparecerán aquí."
         action-label="Registrar caso"
+        v-show="!soloConsulta"
         @action="abrirRegistro"
       />
 
@@ -195,6 +204,7 @@
               :deshabilitado="guardandoId === item.id"
               :contador-autenticado-id="contadorAutenticadoId"
               :puede-marcar-importante="!session.esAuxiliar"
+              :solo-consulta="soloConsulta"
               :equipo-para-pasar="equipoParaPasar"
               @pasar="(destino) => pedirPasarCaso(item.id, destino)"
               @alternar-importante="guardarCambio(item.id, { importante: !item.important })"
@@ -254,6 +264,12 @@
           />
         </div>
       </template>
+      <!-- Con «Mi trabajo» en lectura el vacío no manda a «Registrar caso», que no se ofrece. -->
+      <EmptyState
+        v-if="soloConsulta && cases.casos.length === 0"
+        title="Todavía no tienes casos"
+        message="Cuando tengas casos, aparecerán aquí para consultarlos."
+      />
     </div>
 
     <CaseFormDialog
@@ -294,6 +310,7 @@ import CasoDetalleDialog from '../components/CasoDetalleDialog.vue'
 import CasoItem from '../components/CasoItem.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorState from '../components/ErrorState.vue'
+import AvisoSoloLectura from '../components/AvisoSoloLectura.vue'
 import FiltrosCasos from '../components/FiltrosCasos.vue'
 import LigarClientesDialog from '../components/LigarClientesDialog.vue'
 import MisActividades from '../components/MisActividades.vue'
@@ -304,6 +321,7 @@ import { useCasesStore } from '../stores/cases.js'
 import { useAuxiliaresStore } from '../stores/auxiliares.js'
 import { useSessionStore } from '../stores/session.js'
 import { STATUS_LABELS } from '../utils/constants.js'
+import { nivelEn } from '../utils/permisos.js'
 import { casoAFila } from '../utils/filasVista.js'
 import {
   FILTROS_INICIALES,
@@ -327,6 +345,9 @@ const $q = useQuasar()
 const route = useRoute()
 const router = useRouter()
 
+// Con «Mi trabajo» en lectura se consultan los casos, sin registrar, editar, pasar ni cambiar el estado (65d).
+const soloConsulta = computed(() => nivelEn(session, 'seguimiento', 'mi_trabajo') !== 'edicion')
+
 // Con una lista de filtro abierta no se muestra su tooltip: en celular quedaba pegado sobre las opciones.
 const selectorAbierto = ref(false)
 
@@ -336,7 +357,11 @@ const pestanasDisponibles = computed(() =>
   session.actividadesHabilitadas ? ['casos', 'actividades'] : ['casos'],
 )
 const pestana = computed({
-  get: () => (pestanasDisponibles.value.includes(route.query.tab) ? route.query.tab : 'casos'),
+  get: () =>
+    pestanasDisponibles.value.includes(route.query.tab) &&
+    (route.query.tab !== 'actividades' || session.trabajaCasos)
+      ? route.query.tab
+      : 'casos',
   set: (valor) => router.replace({ query: { ...route.query, tab: valor } }),
 })
 
@@ -516,6 +541,7 @@ const guardarCambio = async (caseId, cambios) => {
 }
 
 const abrirRegistro = () => {
+  if (soloConsulta.value) return
   casoEnEdicion.value = null
   dialogoRegistroAbierto.value = true
 }

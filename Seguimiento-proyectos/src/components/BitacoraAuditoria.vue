@@ -15,7 +15,7 @@
           aria-label="Cómo ver la bitácora"
         />
         <q-btn
-          v-if="!formularioAbierto"
+          v-if="!formularioAbierto && !soloLectura"
           color="primary"
           no-caps
           unelevated
@@ -382,7 +382,7 @@
               <p class="bitacora__linea bitacora__registro">
                 Registró: {{ ev.registradoPor.nombre }}
               </p>
-              <div class="bitacora__acciones">
+              <div v-if="!soloLectura" class="bitacora__acciones">
                 <q-btn
                   v-if="ev.plazo.pendiente"
                   unelevated
@@ -508,6 +508,11 @@ const props = defineProps({
   auditoriaId: {
     type: Number,
     required: true,
+  },
+  /** Con «Auditorías» en lectura: se ve la bitácora, sin agregar, editar, entregar ni borrar eventos. */
+  soloLectura: {
+    type: Boolean,
+    default: false,
   },
   /** Catálogo de fases { id, nombre } (lo carga la ficha). */
   fases: {

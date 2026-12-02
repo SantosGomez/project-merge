@@ -199,7 +199,7 @@ describe('router, menú y guardia usan los niveles', () => {
   it('la guardia niega la sección sin acceso con el aviso de acceso denegado', () => {
     assert.match(
       router,
-      /if \(nivelEn\(sesion, MODULOS\.documentos, to\.meta\.seccion\) === 'sin_acceso'\) \{\s*accessDenied\.value = true/,
+      /if \(to\.meta\.seccion && nivelEn\(sesion, to\.meta\.modulo, to\.meta\.seccion\) === 'sin_acceso'\) \{\s*accessDenied\.value = true/,
     )
     assert.match(router, /vistaInicialDocumentos\(useSessionStore\(\)\)/)
   })
@@ -252,7 +252,7 @@ describe('vistas de documentos con solo lectura', () => {
   })
 
   it('el aviso de solo lectura es un q-banner con qué pasó, por qué y qué hacer', () => {
-    const aviso = leer('../src/modulos/documentos/components/AvisoSoloLectura.vue')
+    const aviso = leer('../src/components/AvisoSoloLectura.vue')
     assert.match(aviso, /<q-banner/)
     assert.match(aviso, /solo puedes consultar/i)
     assert.match(aviso, /pídele a un\s+administrador/i)

@@ -128,7 +128,12 @@
           <p class="junta-detalle__mi-respuesta">
             {{ TEXTO_MI_RESPUESTA[miRespuesta] ?? TEXTO_MI_RESPUESTA.pendiente }}
           </p>
-          <div class="junta-detalle__responder" role="group" aria-label="Responder a la invitación">
+          <div
+            v-if="!soloLectura"
+            class="junta-detalle__responder"
+            role="group"
+            aria-label="Responder a la invitación"
+          >
             <q-btn
               no-caps
               unelevated
@@ -163,7 +168,7 @@
           <p v-if="errorRespuesta" class="error-banner" role="alert">{{ errorRespuesta }}</p>
         </section>
 
-        <template v-if="respondePor.length > 0">
+        <template v-if="respondePor.length > 0 && !soloLectura">
           <section
             v-for="administrador in respondePor"
             :key="administrador.id"
@@ -372,6 +377,8 @@ import {
 const props = defineProps({
   /** Junta tal como la devuelve la API. */
   junta: { type: Object, required: true },
+  /** Con «Mi Calendario» en lectura: sin editar, borrar ni responder. */
+  soloLectura: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['editar', 'borrada', 'respondida', 'cerrada'])
@@ -437,11 +444,13 @@ const miRespuesta = computed(() =>
 )
 
 // Permisos que da la API: quien organiza, o la recepcionista cuando la junta es de un administrador.
-const puedeEditar = computed(() => props.junta.puede_editar === true)
+// Con «Mi Calendario» en lectura la ficha solo se consulta: sin editar, borrar ni responder (65d).
+const puedeEditar = computed(() => props.junta.puede_editar === true && !props.soloLectura)
 // Administradores invitados por los que puede responder la recepcionista ([] para los demás).
 const respondePor = computed(() => props.junta.responder_por ?? [])
 
 const textoAyuda = computed(() => {
+  if (props.soloLectura) return 'Ficha de solo lectura: tu acceso a «Mi Calendario» es de consulta.'
   if (props.junta.soy_organizador) return 'Organizas esta junta: puedes editarla o borrarla.'
   if (puedeEditar.value) {
     return `Como recepcionista puedes editar y borrar esta junta de ${props.junta.creado_por.nombre}${

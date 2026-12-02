@@ -133,7 +133,10 @@ describe('Selector de módulos: tarjetas sin acceso', () => {
   const pagina = leer('../src/pages/ModulosPage.vue')
 
   it('las dos tarjetas se muestran siempre y la que no tiene acceso queda apagada y enfocable', () => {
-    assert.match(pagina, /tieneAccesoSeguimiento\(session\.modulos, session\.rol\)/)
+    assert.match(
+      pagina,
+      /tieneAccesoSeguimiento\(session\.modulos, session\.rol, session\.permisos\)/,
+    )
     assert.match(pagina, /Boolean\(session\.rolDocumentos\)/)
     assert.match(pagina, /:aria-disabled="modulo\.tieneAcceso \? undefined : 'true'"/)
     assert.match(pagina, /modulo-tarjeta--sin-acceso/)

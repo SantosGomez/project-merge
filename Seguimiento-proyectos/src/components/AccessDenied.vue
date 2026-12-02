@@ -37,6 +37,10 @@
               >Tu rol en Recepción de documentos es <strong>{{ profileLabel }}</strong> y esta
               pantalla no pertenece a ese perfil.</q-item-label
             >
+            <q-item-label v-else-if="enSeccionDeSeguimiento" class="access-denied__help-texto"
+              >Tu cuenta no tiene acceso a esta sección de
+              <strong>Seguimiento de Proyectos</strong>.</q-item-label
+            >
             <q-item-label v-else class="access-denied__help-texto"
               >Tu sesión es de perfil <strong>{{ profileLabel }}</strong> y esta pantalla no
               pertenece a ese perfil.</q-item-label
@@ -62,7 +66,6 @@ import { computed, useId } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { useSessionStore } from '../stores/session.js'
-import { PANTALLA_PRINCIPAL_POR_ROL } from '../utils/accessRules.js'
 import { formatearRol } from '../utils/formateadores.js'
 import { MODULOS, vistaInicialDocumentos } from '../utils/modulos.js'
 
@@ -75,6 +78,10 @@ const sesion = useSessionStore()
 
 const enDocumentos = computed(() => route.meta?.modulo === MODULOS.documentos)
 const sinAccesoAlModulo = computed(() => enDocumentos.value && !sesion.rolDocumentos)
+/** Vista de Seguimiento que declara su sección: el acceso lo decide el nivel de la sesión (65d). */
+const enSeccionDeSeguimiento = computed(
+  () => route.meta?.modulo === MODULOS.seguimiento && Boolean(route.meta?.seccion),
+)
 
 /** Pantalla principal del perfil o módulo conectado. */
 const homeRoute = computed(() => {
@@ -85,7 +92,8 @@ const homeRoute = computed(() => {
   if (!sesion.tieneModulo(MODULOS.seguimiento) && sesion.rolDocumentos) {
     return { name: vistaInicialDocumentos(sesion) ?? 'modulos' }
   }
-  return { name: PANTALLA_PRINCIPAL_POR_ROL[sesion.rol] ?? 'admin-dashboard' }
+  // La pantalla principal ya considera las secciones a las que la sesión tiene acceso (65d).
+  return sesion.pantallaPrincipal ? { path: sesion.pantallaPrincipal } : { name: 'modulos' }
 })
 
 /** Perfil de la sesión actual (en documentos usa el rol del módulo). */

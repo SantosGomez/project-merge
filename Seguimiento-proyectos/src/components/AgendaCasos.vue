@@ -3,8 +3,9 @@
     <q-card-section class="agenda-casos__cabecera">
       <h2 id="agenda-casos-titulo" class="agenda-casos__titulo">Tus próximos vencimientos</h2>
       <p class="agenda-casos__ayuda">
-        Tus casos abiertos con el vencimiento más cercano, los vencidos primero. Haz clic en uno
-        para editarlo o usa su botón para cambiarle el estado.
+        Tus casos abiertos con el vencimiento más cercano, los vencidos primero.
+        <template v-if="soloConsulta">Aquí solo puedes consultarlos.</template>
+        <template v-else>Haz clic en uno para editarlo o usa su botón para cambiarle el estado.</template>
       </p>
     </q-card-section>
 
@@ -19,10 +20,10 @@
         <q-item
           v-for="caso in casos"
           :key="caso.id"
-          clickable
+          :clickable="!soloConsulta"
           class="agenda-casos__item"
-          :aria-label="`${caso.cliente}, ${STATUS_LABELS[caso.estado]}, vence el ${fechaParaFormulario(caso.fecha_vencimiento)}: ${textoDiasPlazo(diasParaVencerCaso(caso, hoy))}. Editar el caso.`"
-          @click="emit('editar', caso.id)"
+          :aria-label="`${caso.cliente}, ${STATUS_LABELS[caso.estado]}, vence el ${fechaParaFormulario(caso.fecha_vencimiento)}: ${textoDiasPlazo(diasParaVencerCaso(caso, hoy))}.${soloConsulta ? '' : ' Editar el caso.'}`"
+          @click="!soloConsulta && emit('editar', caso.id)"
         >
           <q-item-section>
             <q-item-label class="agenda-casos__cliente">{{ caso.cliente }}</q-item-label>
@@ -40,7 +41,11 @@
           </q-item-section>
 
           <!-- Cambio de estado sin abrir el formulario; .stop para no abrir también «Editar» -->
-          <q-item-section v-if="accionRapidaEstado(caso.estado)" side class="agenda-casos__accion-seccion">
+          <q-item-section
+            v-if="!soloConsulta && accionRapidaEstado(caso.estado)"
+            side
+            class="agenda-casos__accion-seccion"
+          >
             <q-btn
               outline
               no-caps
@@ -103,6 +108,8 @@ const props = defineProps({
   cambiando: { type: [Number, String], default: null },
   /** Cuántos casos abiertos hay en total; si son más que los de la agenda, se ofrece verlos todos. */
   totalAbiertos: { type: Number, default: 0 },
+  /** Con «Mi trabajo» en lectura: sin editar ni cambiar el estado desde la agenda. */
+  soloConsulta: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['editar', 'cambiarEstado'])

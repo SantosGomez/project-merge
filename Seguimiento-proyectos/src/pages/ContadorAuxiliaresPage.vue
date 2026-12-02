@@ -470,9 +470,17 @@ import { listarMiCartera, quitarVinculo } from '../services/carteraService.js'
 import { useAuxiliaresStore } from '../stores/auxiliares.js'
 import { useCasesStore } from '../stores/cases.js'
 import { useSessionStore } from '../stores/session.js'
+import { nivelEn } from '../utils/permisos.js'
 
 const auxiliares = useAuxiliaresStore()
 const session = useSessionStore()
+
+// Los casos los lee quien tiene acceso a «Mi trabajo», «Mi resumen» o «Mi Calendario» (65d); sin ninguna, el servidor responde 403.
+const leeCasos = computed(() =>
+  ['mi_trabajo', 'mi_resumen', 'calendario'].some(
+    (seccion) => nivelEn(session, 'seguimiento', seccion) !== 'sin_acceso',
+  ),
+)
 const cases = useCasesStore()
 const $q = useQuasar()
 
@@ -760,7 +768,7 @@ async function confirmarQuitarDeCartera(cliente) {
 
 onMounted(() => {
   cargarPerfil()
-  if (session.trabajaCasos) cases.cargarCasos()
+  if (session.trabajaCasos && leeCasos.value) cases.cargarCasos()
   if (session.trabajaCasos) cargarCartera()
   // El auxiliar no gestiona auxiliares: no se piden sus datos.
   if (session.esContador) {
@@ -776,7 +784,7 @@ onMounted(() => {
  * cambió tu equipo) se releen cuenta, cartera y equipo. Un fallo conserva lo que ya se ve.
  */
 const refrescarEnSilencio = async () => {
-  if (session.trabajaCasos) {
+  if (session.trabajaCasos && leeCasos.value) {
     cases.refrescarEnSilencio()
     await recargarCarteraEnSilencio()
   }

@@ -41,7 +41,12 @@ import {
 import { estaInactivo } from '../utils/inactividad.js'
 import { construirError } from '../utils/mensajes.js'
 import { RUTA_PRINCIPAL_POR_ROL } from '../utils/constants.js'
-import { RUTA_SELECTOR_MODULOS, destinoTrasEntrar, rolDocumentosDe } from '../utils/modulos.js'
+import {
+  RUTA_SELECTOR_MODULOS,
+  destinoTrasEntrar,
+  rolDocumentosDe,
+  rutaPrincipalSeguimiento,
+} from '../utils/modulos.js'
 
 /** Minutos sin interacción tras los que la sesión caduca (RF-07). */
 export const LIMITE_INACTIVIDAD_MINUTOS = 30
@@ -152,8 +157,8 @@ export const crearSessionStore = (dependencias = {}) => {
       autenticado: (state) => Boolean(state.rol),
       /** El perfil tiene pantalla asignada en esta spec (administrador o contador). */
       tienePantalla: (state) => Object.hasOwn(PANTALLA_PRINCIPAL, state.rol),
-      /** Ruta de la pantalla principal del perfil, o null si no tiene. */
-      pantallaPrincipal: (state) => PANTALLA_PRINCIPAL[state.rol] ?? null,
+      /** Ruta de la pantalla principal del perfil (la primera sección con acceso, 65d), o null si no tiene. */
+      pantallaPrincipal: (state) => rutaPrincipalSeguimiento(state),
       esAdministrador: (state) => state.rol === 'administrador',
       esContador: (state) => state.rol === 'contador',
       esAuxiliar: (state) => state.rol === 'auxiliar',

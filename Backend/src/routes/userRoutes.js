@@ -1,7 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const { authenticateToken } = require('../middlewares/authMiddleware');
-const { requireAdminOrSistema, requireConsultaDirectorio } = require('../middlewares/roleMiddleware');
+const { requireAdminOrSistema } = require('../middlewares/roleMiddleware');
+const { requierePermiso } = require('../middlewares/permisos');
 const { createUser, resetPassword, listUsers, updateUser } = require('../controllers/UserController');
 const { listarContadoresDeAuxiliar, ajustarContadoresDeAuxiliar } = require('../controllers/AuxiliarController');
 const { asyncHandler } = require('../utils/asyncHandler');
@@ -10,8 +11,16 @@ const { asyncHandler } = require('../utils/asyncHandler');
 router.get('/:id/contadores', authenticateToken, requireAdminOrSistema, asyncHandler(listarContadoresDeAuxiliar));
 router.put('/:id/contadores', authenticateToken, requireAdminOrSistema, asyncHandler(ajustarContadoresDeAuxiliar));
 
-// GET /usuarios — Directorio de cuentas con datos públicos (administrador, usuarios_de_sistema o recepcionista, solo consulta)
-router.get('/', authenticateToken, requireConsultaDirectorio, asyncHandler(listUsers));
+// GET /usuarios — Directorio de cuentas con datos públicos, solo consulta. Administrador y sistemas lo usan siempre
+// (Ajustes); el resto, con la sección «Directorio» (la recepcionista la trae por su rol; 65d).
+router.get(
+  '/',
+  authenticateToken,
+  requierePermiso('seguimiento', 'directorio', 'lectura', undefined, {
+    rolesExentos: ['administrador', 'usuarios_de_sistema'],
+  }),
+  asyncHandler(listUsers)
+);
 
 // POST /usuarios — Alta de usuario protegida (solo administrador o usuarios_de_sistema) (RF-28 a RF-30)
 router.post('/', authenticateToken, requireAdminOrSistema, asyncHandler(createUser));

@@ -206,11 +206,11 @@ describe('router y menú de la app unida', () => {
   it('la guardia niega la vista de documentos sin permiso y manda a documentos a quien no tiene seguimiento', () => {
     assert.match(
       router,
-      /if \(nivelEn\(sesion, MODULOS\.documentos, to\.meta\.seccion\) === 'sin_acceso'\) \{\s*accessDenied\.value = true/,
+      /if \(to\.meta\.seccion && nivelEn\(sesion, to\.meta\.modulo, to\.meta\.seccion\) === 'sin_acceso'\) \{\s*accessDenied\.value = true/,
     )
     assert.match(
       router,
-      /!sesion\.tieneModulo\(MODULOS\.seguimiento\)\) \{\s*return \{ name: 'documentos', replace: true \}/,
+      /!sesion\.tieneModulo\(MODULOS\.seguimiento\)\s*\) \{\s*return \{ name: 'documentos', replace: true \}/,
     )
   })
 

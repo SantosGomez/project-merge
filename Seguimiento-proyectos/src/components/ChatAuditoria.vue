@@ -58,7 +58,13 @@
 
       <q-separator />
 
-      <q-card-section class="chat-auditoria__redactar">
+      <q-card-section v-if="soloLectura" class="chat-auditoria__redactar">
+        <p class="text-body2 q-mb-none" role="status">
+          Solo puedes leer los mensajes: no puedes escribir en esta auditoría. Si necesitas hacerlo, pídele a un
+          administrador que cambie tus permisos.
+        </p>
+      </q-card-section>
+      <q-card-section v-else class="chat-auditoria__redactar">
         <q-form class="row items-end no-wrap q-gutter-x-sm" @submit.prevent="enviar">
           <q-input
             v-model="texto"
@@ -114,6 +120,11 @@ const props = defineProps({
   auditoriaId: {
     type: Number,
     required: true,
+  },
+  /** Con «Auditorías» en lectura se leen los mensajes, sin poder escribir. */
+  soloLectura: {
+    type: Boolean,
+    default: false,
   },
   /** Cliente de la auditoría, para el encabezado del panel. */
   cliente: {

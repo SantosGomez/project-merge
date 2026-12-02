@@ -1,5 +1,10 @@
 <template>
   <q-page class="juntas-page">
+    <AvisoSoloLectura
+      v-if="!puedeEditar"
+      seccion="tu calendario"
+      accion="crear, editar ni borrar juntas ni responder invitaciones"
+    />
     <q-banner
       v-if="session.esRecepcionista"
       dense
@@ -48,6 +53,7 @@
 
       <template #acciones>
         <q-btn
+          v-if="puedeEditar"
           class="juntas-page__nueva control-touch boton-presionable"
           color="primary"
           no-caps
@@ -119,7 +125,12 @@
       </template>
     </BarraPeriodo>
 
-    <q-page-sticky v-if="$q.screen.lt.sm" position="bottom-right" :offset="[16, 16]">
+    <q-page-sticky
+      v-if="$q.screen.lt.sm"
+      v-show="puedeEditar"
+      position="bottom-right"
+      :offset="[16, 16]"
+    >
       <q-btn
         fab
         color="primary"
@@ -245,6 +256,7 @@
       v-if="juntaSeleccionada"
       v-model="detalleAbierto"
       :junta="juntaSeleccionada"
+      :solo-lectura="!puedeEditar"
       @editar="abrirEdicion"
       @borrada="alBorrar"
       @respondida="alResponder"
@@ -270,6 +282,7 @@ import { useQuasar } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
 
 import AnioJuntas from '../components/AnioJuntas.vue'
+import AvisoSoloLectura from '../components/AvisoSoloLectura.vue'
 import BarraPeriodo from '../components/BarraPeriodo.vue'
 import CalendarioJuntas from '../components/CalendarioJuntas.vue'
 import ErrorState from '../components/ErrorState.vue'
@@ -283,6 +296,7 @@ import { getCasosImportantesCalendario } from '../services/counterService.js'
 import { agendaDe, listar, obtener, participantesDisponibles } from '../services/juntaService.js'
 import { useSessionStore } from '../stores/session.js'
 import { formatearRol } from '../utils/formateadores.js'
+import { nivelEn } from '../utils/permisos.js'
 import {
   accionesDeAtendidos,
   administraAAdministrador,
@@ -333,6 +347,14 @@ const $q = useQuasar()
 const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
+
+// Permisos por sección (65d): con «Mi Calendario» en lectura se consulta, sin crear, editar, borrar ni responder.
+const puedeEditar = computed(() => nivelEn(session, 'seguimiento', 'calendario') === 'edicion')
+// Las capas de vencimientos dependen de otras secciones: los casos de todos, de «Resumen del equipo»; las auditorías, de «Auditorías».
+const veDespacho = computed(
+  () => nivelEn(session, 'seguimiento', 'resumen_equipo') !== 'sin_acceso',
+)
+const veAuditorias = computed(() => nivelEn(session, 'seguimiento', 'auditorias') !== 'sin_acceso')
 
 const OPCIONES_DE_VISTA = [
   { label: 'Año', value: 'anio' },
@@ -539,8 +561,10 @@ const cargarVencimientos = async ({ silencioso = false } = {}) => {
   if (!silencioso) errorVencimientos.value = false
   try {
     const [casos, auditorias] = await Promise.all([
-      session.rol === 'administrador' ? getCasosImportantesCalendario() : getMisCasos(),
-      session.rol === 'contador' ? listarAuditorias() : [],
+      session.rol === 'administrador' && veDespacho.value
+        ? getCasosImportantesCalendario()
+        : getMisCasos(),
+      session.rol === 'contador' && veAuditorias.value ? listarAuditorias() : [],
     ])
     if (numero !== peticionDeVencimientos) return
     casosParaVencimientos.value = casos
@@ -614,6 +638,7 @@ const abrirDetalle = (junta) => {
 
 // «Nueva junta» sin hueco elegido arranca en el día que se ve, a las 9:00.
 const abrirNueva = (hueco = null) => {
+  if (!puedeEditar.value) return
   juntaEnEdicion.value = null
   precarga.value = hueco ?? { fecha: fecha.value, hora: '09:00' }
   formularioAbierto.value = true
@@ -623,6 +648,7 @@ const abrirNueva = (hueco = null) => {
 let edicionPendiente = false
 
 const abrirEdicion = (junta) => {
+  if (!puedeEditar.value) return
   juntaEnEdicion.value = junta
   precarga.value = { fecha: '', hora: '' }
   edicionPendiente = true

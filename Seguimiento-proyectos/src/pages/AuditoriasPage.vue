@@ -1,11 +1,17 @@
 <template>
   <q-page class="auditorias-page">
+    <AvisoSoloLectura
+      v-if="!puedeEditar"
+      seccion="las auditorías"
+      accion="registrarlas ni editarlas"
+    />
     <div class="auditorias-page__head">
       <p class="auditorias-page__lead">
         Registra y da seguimiento a las auditorías asignadas. Cambia el estado y el resto de los
         datos con «Editar».
       </p>
       <q-btn
+        v-if="puedeEditar"
         class="auditorias-page__register-btn control-touch gt-xs boton-presionable"
         color="primary"
         no-caps
@@ -21,7 +27,7 @@
 
     <!-- Aviso del mapeo (63c): lo antiguo se liga con un cliente del catálogo, sin cambiar su texto. -->
     <q-banner
-      v-if="auditoriasSinCliente.length > 0"
+      v-if="auditoriasSinCliente.length > 0 && puedeEditar"
       rounded
       dense
       class="auditorias-page__aviso bg-dg-aviso-fondo text-dg-aviso-texto"
@@ -62,8 +68,8 @@
       <EmptyState
         v-if="auditoriasFiltradas.length === 0 && !hayFiltros"
         title="Todavía no hay auditorías"
-        message="Registra la primera con «Registrar auditoría» para empezar a darle seguimiento."
-        action-label="Registrar auditoría"
+        :message="mensajeSinAuditorias"
+        :action-label="puedeEditar ? 'Registrar auditoría' : ''"
         @action="abrirRegistro"
       />
 
@@ -187,6 +193,7 @@
           v-else-if="vistaTabla"
           :auditorias="auditoriasFiltradas"
           @ver-detalle="verFicha"
+          :solo-consulta="!puedeEditar"
           @editar="abrirEdicion"
           @abrir-chat="(fila) => (chatAbierto = fila)"
         />
@@ -197,6 +204,7 @@
             :key="item.id"
             :auditoria="item"
             :nombres-contadores="item.contadores.map((c) => c.nombre)"
+            :solo-consulta="!puedeEditar"
             @ver-detalle="verFicha(item.id)"
             @editar="abrirEdicion(item.id)"
             @abrir-chat="chatAbierto = item"
@@ -206,7 +214,7 @@
     </div>
 
     <!-- En el celular, el registro va en un botón flotante para tenerlo siempre a la mano -->
-    <q-page-sticky class="lt-sm" position="bottom-right" :offset="[16, 16]">
+    <q-page-sticky v-if="puedeEditar" class="lt-sm" position="bottom-right" :offset="[16, 16]">
       <q-btn
         fab
         color="primary"
@@ -239,6 +247,7 @@
       :model-value="Boolean(chatAbierto)"
       :auditoria-id="chatAbierto.id"
       :cliente="chatAbierto.cliente"
+      :solo-lectura="!puedeEditar"
       @update:model-value="(abierto) => !abierto && (chatAbierto = null)"
     />
   </q-page>
@@ -250,6 +259,7 @@ import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 
 import AuditoriaFormDialog from '../components/AuditoriaFormDialog.vue'
+import AvisoSoloLectura from '../components/AvisoSoloLectura.vue'
 import AuditoriaItem from '../components/AuditoriaItem.vue'
 import ChatAuditoria from '../components/ChatAuditoria.vue'
 import AuditoriasTabla from '../components/AuditoriasTabla.vue'
@@ -267,10 +277,19 @@ import {
 } from '../utils/listaAuditorias.js'
 import { AYUDA_SEMAFORO } from '../utils/semaforoAuditoria.js'
 import { useSessionStore } from '../stores/session.js'
+import { nivelEn } from '../utils/permisos.js'
 
 const $q = useQuasar()
 const router = useRouter()
 const session = useSessionStore()
+
+// Con «Auditorías» en lectura se consultan las auditorías, sin registrarlas ni editarlas (65d).
+const puedeEditar = computed(() => nivelEn(session, 'seguimiento', 'auditorias') === 'edicion')
+const mensajeSinAuditorias = computed(() =>
+  puedeEditar.value
+    ? 'Registra la primera con «Registrar auditoría» para empezar a darle seguimiento.'
+    : 'Cuando haya auditorías, aparecerán aquí para consultarlas.',
+)
 
 // Con una lista de filtro abierta no se muestra su tooltip: en celular quedaba pegado sobre las opciones.
 const selectorAbierto = ref(false)
@@ -371,7 +390,7 @@ const cargar = async () => {
   try {
     const [lista, asignables] = await Promise.all([
       listarAuditorias(),
-      session.esAdministrador ? listCounters() : Promise.resolve([]),
+      session.esAdministrador && puedeEditar.value ? listCounters() : Promise.resolve([]),
     ])
     auditorias.value = lista
     contadores.value = asignables
@@ -413,6 +432,7 @@ onBeforeUnmount(() => {
 })
 
 const abrirRegistro = () => {
+  if (!puedeEditar.value) return
   auditoriaEnEdicion.value = null
   dialogoRegistroAbierto.value = true
 }

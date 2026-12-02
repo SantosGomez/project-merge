@@ -148,9 +148,9 @@ import {
   RUTA_DOCUMENTOS,
   mensajeSinAccesoModulo,
   puedeAbrirAjustes,
+  rutaPrincipalSeguimiento,
   tieneAccesoSeguimiento,
 } from '../utils/modulos.js'
-import { RUTA_PRINCIPAL_POR_ROL } from '../utils/constants.js'
 import { formatearRol } from '../utils/formateadores.js'
 import imgSeguimiento from '../assets/imagenes/organizacion-empresarial.jpg'
 import imgDocumentos from '../assets/imagenes/recepcionDocs.jpg'
@@ -174,8 +174,8 @@ const modulos = computed(() => [
   {
     clave: MODULOS.seguimiento,
     ...DATOS_MODULO[MODULOS.seguimiento],
-    tieneAcceso: tieneAccesoSeguimiento(session.modulos, session.rol),
-    destino: RUTA_PRINCIPAL_POR_ROL[session.rol],
+    tieneAcceso: tieneAccesoSeguimiento(session.modulos, session.rol, session.permisos),
+    destino: rutaPrincipalSeguimiento(session),
     rol: formatearRol(session.rol),
     imagen: imgSeguimiento,
   },

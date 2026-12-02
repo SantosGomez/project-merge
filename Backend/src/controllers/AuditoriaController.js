@@ -243,10 +243,11 @@ async function createAuditoria(req, res) {
 }
 
 /**
- * GET /auditorias — El administrador ve todas; el contador, solo donde está asignado.
+ * GET /auditorias — El administrador ve todas; cualquier otra cuenta (el contador o quien recibió la sección
+ * por una excepción de permisos), solo donde está asignada.
  */
 async function listAuditorias(req, res) {
-  const filtro = req.user.rol === 'contador' ? { contadorId: req.user.id } : {};
+  const filtro = req.user.rol === 'administrador' ? {} : { contadorId: req.user.id };
   const filas = await AuditoriaModel.findAll(filtro);
   return res.status(200).json({ auditorias: filas.map(auditoriaParaApi) });
 }

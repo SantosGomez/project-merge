@@ -5,10 +5,10 @@
       'caso-item--importante': caso.important && !soloLectura,
       'caso-item--finalizado': esFinalizado,
       'caso-item--solo-lectura': soloLectura,
-      'caso-item--sin-estrella': soloCambiaEstado || !puedeMarcarImportante,
+      'caso-item--sin-estrella': soloCambiaEstado || !puedeMarcarImportante || soloConsulta,
     }"
   >
-    <q-item-section v-if="!soloLectura && !soloCambiaEstado && puedeMarcarImportante" avatar class="caso-item__estrella">
+    <q-item-section v-if="!soloLectura && !soloCambiaEstado && puedeMarcarImportante" avatar v-show="!soloConsulta" class="caso-item__estrella">
       <q-btn
         flat
         round
@@ -137,6 +137,7 @@
 
     <q-item-section v-else side class="caso-item__acciones">
       <q-select
+        v-if="!soloConsulta"
         dense
         outlined
         options-dense
@@ -190,6 +191,11 @@
         </template>
         <q-tooltip v-if="!selectorAbierto">{{ ayudaEstado }}</q-tooltip>
       </q-select>
+      <!-- Con «Mi trabajo» en lectura el estado se ve como texto: no se puede cambiar. -->
+      <span v-else class="caso-item__estado-fijo">
+        {{ STATUS_LABELS[caso.status] ?? caso.status }}
+        <q-tooltip>Pendiente: sin empezar. En proceso: en trabajo. Finalizado: terminado.</q-tooltip>
+      </span>
       <q-btn
         flat
         no-caps
@@ -206,6 +212,7 @@
       </q-btn>
       <q-btn
         v-if="destinosPasar.length > 0"
+        v-show="!soloConsulta"
         flat
         no-caps
         color="dg-acento"
@@ -233,6 +240,7 @@
       </q-btn>
       <q-btn
         v-if="!soloCambiaEstado"
+        v-show="!soloConsulta"
         outline
         no-caps
         color="primary"
@@ -287,6 +295,11 @@ const props = defineProps({
   },
   /** En la vista de consulta, el administrador puede cambiar la prioridad. */
   puedeCambiarPrioridad: {
+    type: Boolean,
+    default: false,
+  },
+  /** Con «Mi trabajo» en lectura: se ve el caso y su ficha, sin estrella, cambio de estado, «Pasar a…» ni «Editar». */
+  soloConsulta: {
     type: Boolean,
     default: false,
   },

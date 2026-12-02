@@ -125,6 +125,7 @@
         <q-tooltip>Abre la ficha con el avance por fase y la bitácora.</q-tooltip>
       </q-btn>
       <q-btn
+        v-if="!soloConsulta"
         outline
         no-caps
         dense
@@ -156,6 +157,11 @@ const props = defineProps({
   auditoria: {
     type: Object,
     required: true,
+  },
+  /** Con «Auditorías» en lectura: sin «Editar». */
+  soloConsulta: {
+    type: Boolean,
+    default: false,
   },
   /** Nombres de los contadores asignados a esta auditoría. */
   nombresContadores: {

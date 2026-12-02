@@ -1,6 +1,11 @@
 <template>
   <q-page class="dashboard-page">
     <div class="dashboard-page__inner">
+      <AvisoSoloLectura
+        v-if="!puedeEditar"
+        seccion="el resumen del equipo"
+        accion="asignar casos ni cambiar prioridades"
+      />
       <div v-aparecer="{ orden: 0 }" class="dashboard-page__head">
         <div class="dashboard-page__title-area">
           <h2 class="dashboard-page__title">
@@ -22,6 +27,7 @@
           </template>
         </div>
         <q-btn
+          v-show="puedeAbrirAjustes(session.rol)"
           class="dashboard-page__directory-btn control-touch boton-presionable"
           color="primary"
           no-caps
@@ -39,6 +45,7 @@
         <template v-if="!enModoDia">
           <q-btn
             v-if="pestana === 'casos'"
+            v-show="puedeEditar"
             class="dashboard-page__asignar-btn control-touch boton-presionable"
             color="primary"
             no-caps
@@ -55,6 +62,7 @@
           </q-btn>
           <q-btn
             v-else-if="pestana === 'auditorias'"
+            v-show="puedeAsignarAuditoria"
             class="dashboard-page__asignar-btn control-touch boton-presionable"
             color="primary"
             no-caps
@@ -162,7 +170,7 @@
               <q-tab name="casos" icon="assignment" label="Casos">
                 <q-tooltip>Casos de cada contador por estado.</q-tooltip>
               </q-tab>
-              <q-tab name="auditorias" icon="fact_check" label="Auditorías">
+              <q-tab v-show="veAuditorias" name="auditorias" icon="fact_check" label="Auditorías">
                 <q-tooltip>Indicadores y avance por fase de todas las auditorías.</q-tooltip>
               </q-tab>
             </q-tabs>
@@ -310,6 +318,7 @@
                         :filas="filasDetalle"
                         :paginacion="paginacionDetalle"
                         :guardando="guardandoPrioridad"
+                        :puede-cambiar-prioridad="puedeEditar"
                         :error="contadoresStore.errorDetalle"
                         @cambiar-pagina="(p) => (paginaDetalle = p)"
                         @cambiar-prioridad="cambiarPrioridad"
@@ -366,6 +375,7 @@
               :filas="filasDetalle"
               :paginacion="paginacionDetalle"
               :guardando="guardandoPrioridad"
+              :puede-cambiar-prioridad="puedeEditar"
               :error="contadoresStore.errorDetalle"
               @cambiar-pagina="(p) => (paginaDetalle = p)"
               @cambiar-prioridad="cambiarPrioridad"
@@ -382,7 +392,7 @@
       <AuditoriaFormDialog
         v-model="dialogoAuditoriaAbierto"
         :contadores="contadores"
-        es-admin
+        :es-admin="session.esAdministrador"
         @registrada="alAsignarAuditoria"
       />
     </div>
@@ -398,6 +408,7 @@ import { reproducirAparicion, vAparecer } from '../utils/aparecer.js'
 
 import AuditoriaFormDialog from '../components/AuditoriaFormDialog.vue'
 import CalendarioAdministrador from '../components/CalendarioAdministrador.vue'
+import AvisoSoloLectura from '../components/AvisoSoloLectura.vue'
 import CaseFormDialog from '../components/CaseFormDialog.vue'
 import CounterCountsRow from '../components/CounterCountsRow.vue'
 import DetalleContador from '../components/DetalleContador.vue'
@@ -414,6 +425,8 @@ import { getCasosImportantesCalendario, getResumenEquipo } from '../services/cou
 import { eventos } from '../services/eventosService.js'
 import { useSessionStore } from '../stores/session.js'
 import { useCountersStore } from '../stores/counters.js'
+import { puedeAbrirAjustes } from '../utils/modulos.js'
+import { nivelEn } from '../utils/permisos.js'
 import {
   agruparDelDia,
   cifrasDeAtencion,
@@ -464,9 +477,23 @@ const router = useRouter()
 
 // Pestaña en la URL (?tab=auditorias): al volver de una ficha se regresa a la misma pestaña.
 // Un enlace viejo con ?tab=calendario abre la vista general (la pestaña ya no existe).
+// Permisos por sección (65d): asignar casos y cambiar prioridades piden «Resumen del equipo» en edición; la pestaña
+// de auditorías, acceso a «Auditorías» (y asignarlas, edición ahí).
+const puedeEditar = computed(() => nivelEn(session, 'seguimiento', 'resumen_equipo') === 'edicion')
+const veAuditorias = computed(() => nivelEn(session, 'seguimiento', 'auditorias') !== 'sin_acceso')
+// Solo el administrador elige a qué contadores se asigna una auditoría: para los demás el servidor la asigna a quien la registra.
+const puedeAsignarAuditoria = computed(
+  () =>
+    session.esAdministrador &&
+    puedeEditar.value &&
+    nivelEn(session, 'seguimiento', 'auditorias') === 'edicion',
+)
 const PESTANAS = ['casos', 'auditorias']
 const pestana = computed({
-  get: () => (PESTANAS.includes(route.query.tab) ? route.query.tab : 'casos'),
+  get: () =>
+    PESTANAS.includes(route.query.tab) && (route.query.tab !== 'auditorias' || veAuditorias.value)
+      ? route.query.tab
+      : 'casos',
   set: (valor) => router.replace({ query: { ...route.query, tab: valor } }),
 })
 
@@ -529,7 +556,7 @@ const cargarCalendario = async ({ silencioso = false } = {}) => {
   if (!silencioso) cargandoCalendario.value = true
   const [losCasos, lasAuditorias, lasEntregas] = await Promise.allSettled([
     getCasosImportantesCalendario(),
-    listarAuditorias(),
+    veAuditorias.value ? listarAuditorias() : Promise.resolve([]),
     listarEntregasCalendario(),
   ])
   if (actual !== secuenciaCalendario) return

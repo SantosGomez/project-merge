@@ -12,6 +12,12 @@
       <q-tooltip>{{ volver.ayuda }}</q-tooltip>
     </q-btn>
 
+    <AvisoSoloLectura
+      v-if="!puedeEditar"
+      seccion="la ficha de la auditoría"
+      accion="editarla, registrar eventos ni escribir mensajes"
+    />
+
     <ScreenLoader v-if="cargando" text="Cargando la ficha de la auditoría…" />
 
     <ErrorState
@@ -43,6 +49,7 @@
               <q-tooltip>{{ AYUDA_SEMAFORO[auditoria.semaforo] }}</q-tooltip>
             </q-chip>
             <q-btn
+              v-if="puedeEditar"
               outline
               no-caps
               color="primary"
@@ -186,6 +193,7 @@
               ref="bitacora"
               :auditoria-id="auditoria.id"
               :fases="fases"
+              :solo-lectura="!puedeEditar"
               @cambio="refrescar"
             />
           </q-card-section>
@@ -200,7 +208,12 @@
         @guardada="alGuardar"
       />
 
-      <ChatAuditoria v-model="chatAbierto" :auditoria-id="auditoria.id" :cliente="auditoria.cliente" />
+      <ChatAuditoria
+        v-model="chatAbierto"
+        :auditoria-id="auditoria.id"
+        :cliente="auditoria.cliente"
+        :solo-lectura="!puedeEditar"
+      />
 
       <!-- En el celular el chat queda a la mano del pulgar; el panel se abre desde ese mismo lado -->
       <q-page-sticky class="lt-sm" position="bottom-right" :offset="[16, 16]">
@@ -226,6 +239,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 
 import AuditoriaFormDialog from '../components/AuditoriaFormDialog.vue'
+import AvisoSoloLectura from '../components/AvisoSoloLectura.vue'
 import BitacoraAuditoria from '../components/BitacoraAuditoria.vue'
 import ChatAuditoria from '../components/ChatAuditoria.vue'
 import ErrorState from '../components/ErrorState.vue'
@@ -234,6 +248,7 @@ import { listarFases, obtenerAuditoria } from '../services/auditoriaService.js'
 import { listCounters } from '../services/counterService.js'
 import { eventos } from '../services/eventosService.js'
 import { useSessionStore } from '../stores/session.js'
+import { nivelEn } from '../utils/permisos.js'
 import { destinoVolverFicha, nombreCorto, plazoDeEvento } from '../utils/listaAuditorias.js'
 import {
   AYUDA_SEMAFORO,
@@ -252,6 +267,9 @@ const paginaAnterior = window.history.state?.back
 const volver = destinoVolverFicha(paginaAnterior ? router.resolve(paginaAnterior) : null)
 const $q = useQuasar()
 const session = useSessionStore()
+
+// Con «Auditorías» en lectura se consulta la ficha, sin editar, registrar eventos ni escribir mensajes (65d).
+const puedeEditar = computed(() => nivelEn(session, 'seguimiento', 'auditorias') === 'edicion')
 
 const ESTADO_CLASE = {
   Pendiente: 'pendiente',
@@ -307,7 +325,7 @@ const cargar = async () => {
     const [datos, catalogo, asignables] = await Promise.all([
       obtenerAuditoria(route.params.id),
       listarFases(),
-      session.esAdministrador ? listCounters() : Promise.resolve([]),
+      session.esAdministrador && puedeEditar.value ? listCounters() : Promise.resolve([]),
     ])
     auditoria.value = datos
     fases.value = catalogo

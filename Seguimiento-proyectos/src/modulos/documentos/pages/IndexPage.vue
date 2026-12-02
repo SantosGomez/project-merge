@@ -930,7 +930,7 @@
 
 <script setup>
 import SeccionAnimada from '@/modulos/documentos/components/SeccionAnimada.vue'
-import AvisoSoloLectura from '@/modulos/documentos/components/AvisoSoloLectura.vue'
+import AvisoSoloLectura from '@/components/AvisoSoloLectura.vue'
 import { useSessionStore } from '@/stores/session.js'
 import { nivelEn } from '@/utils/permisos.js'
 import { ref, reactive, onMounted, onBeforeUnmount, computed, watch, nextTick } from 'vue'

@@ -16,7 +16,7 @@
 
 <script setup>
 /*
- * Aviso de las vistas de documentos cuando la persona tiene el nivel «lectura» en la sección
+ * Aviso de las vistas de documentos y de seguimiento cuando la persona tiene el nivel «lectura» en la sección
  * (65c): los datos se ven, pero las acciones de escritura no están disponibles. El servidor
  * también rechaza esas escrituras con 403.
  */

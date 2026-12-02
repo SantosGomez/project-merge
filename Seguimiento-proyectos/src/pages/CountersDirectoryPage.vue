@@ -265,6 +265,7 @@
               </q-btn>
               <q-btn
                 v-if="props.row.rolClave === 'auxiliar' && !session.esRecepcionista"
+                v-show="puedeGestionarPermisos"
                 flat
                 no-caps
                 color="primary"
@@ -407,6 +408,7 @@
                   </q-btn>
                   <q-btn
                     v-if="props.row.rolClave === 'auxiliar' && !session.esRecepcionista"
+                v-show="puedeGestionarPermisos"
                     flat
                     no-caps
                     color="primary"
@@ -829,11 +831,12 @@ const alCerrarDialogoJunta = () => {
 
 // En celular la tarjeta solo lleva barra de acciones si tiene algún botón que mostrar.
 const tieneAccionesTarjeta = (fila) =>
-  puedeAbrirPermisos(fila) ||
+  (puedeGestionarPermisos.value || puedeAgendar(fila)) &&
+  (puedeAbrirPermisos(fila) ||
   puedeAgendar(fila) ||
   (fila.puedeVerCasos && session.esAdministrador) ||
   session.esUsuarioSistema ||
-  (fila.rolClave === 'auxiliar' && !session.esRecepcionista)
+  (fila.rolClave === 'auxiliar' && !session.esRecepcionista))
 
 /*
  * Recarga sin cargador: la tabla no parpadea. Si falla tras crear una cuenta, se conserva la

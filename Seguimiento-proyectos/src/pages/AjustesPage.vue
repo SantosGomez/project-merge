@@ -12,7 +12,7 @@
       <q-tab v-if="veClientes" name="clientes" icon="business" label="Clientes">
         <q-tooltip>Consulta, da de alta y administra los clientes del despacho.</q-tooltip>
       </q-tab>
-      <q-tab name="usuarios" icon="group" label="Usuarios">
+      <q-tab v-if="veUsuarios" name="usuarios" icon="group" label="Usuarios">
         <q-tooltip>Consulta las cuentas del equipo.</q-tooltip>
       </q-tab>
     </q-tabs>
@@ -22,7 +22,7 @@
       <q-tab-panel v-if="veClientes" name="clientes" class="ajustes-page__panel">
         <AjustesClientes />
       </q-tab-panel>
-      <q-tab-panel name="usuarios" class="ajustes-page__panel">
+      <q-tab-panel v-if="veUsuarios" name="usuarios" class="ajustes-page__panel">
         <CountersDirectoryPage />
       </q-tab-panel>
     </q-tab-panels>
@@ -36,6 +36,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AjustesClientes from '../components/AjustesClientes.vue'
 import CountersDirectoryPage from './CountersDirectoryPage.vue'
 import { useSessionStore } from '../stores/session.js'
+import { nivelEn } from '../utils/permisos.js'
 
 /*
  * Ajustes: «Usuarios» (el directorio de cuentas) y «Clientes» (catálogo: lista, alta, edición y contadores).
@@ -51,8 +52,14 @@ const veClientes = computed(
   () => session.esAdministrador || session.esUsuarioSistema || session.esRecepcionista,
 )
 
+// La recepcionista consulta el directorio con la sección «Directorio» (65d): sin acceso a ella, no hay pestaña «Usuarios».
+const veUsuarios = computed(
+  () => !session.esRecepcionista || nivelEn(session, 'seguimiento', 'directorio') !== 'sin_acceso',
+)
+
 const pestana = computed({
   get: () => {
+    if (!veUsuarios.value) return 'clientes'
     if (veClientes.value && route.query.tab === 'clientes') return 'clientes'
     return 'usuarios'
   },

@@ -79,6 +79,7 @@
             </span>
 
             <q-btn
+              v-if="!soloConsulta"
               flat
               no-caps
               color="primary"
@@ -136,6 +137,7 @@
               :caso="caso"
               :deshabilitado="guardandoId === caso.id || pasandoId === caso.id"
               :equipo-para-pasar="equipoParaPasar"
+              :solo-consulta="soloConsulta"
               @pasar="(destino) => pedirPasarCaso(caso, destino)"
               @alternar-importante="emit('alternar-importante', caso.id, !caso.important)"
               @cambiar-estado="(estado) => emit('cambiar-estado', caso.id, estado)"
@@ -191,6 +193,7 @@ import { useCasesStore } from '../stores/cases.js'
 import { vAparecer } from '../utils/aparecer.js'
 import { useSessionStore } from '../stores/session.js'
 import { armarEquipoParaPasar, textoDestino } from '../utils/pasarCaso.js'
+import { nivelEn } from '../utils/permisos.js'
 
 /*
  * Pestaña «Mi equipo» de «Mi resumen»: el contador ve a sus auxiliares como el administrador ve
@@ -218,6 +221,13 @@ const emit = defineEmits(['reintentar', 'alternar-importante', 'cambiar-estado',
 const $q = useQuasar()
 const cases = useCasesStore()
 const session = useSessionStore()
+
+// Con «Mi trabajo» en lectura (65d) se consultan los casos del equipo, sin registrar, editar ni pasar.
+const soloConsulta = computed(
+  () =>
+    nivelEn(session, 'seguimiento', 'mi_trabajo') !== 'edicion' ||
+    nivelEn(session, 'seguimiento', 'mi_resumen') !== 'edicion',
+)
 
 // Equipo al que se puede pasar un caso: el contador y los auxiliares de las filas.
 const equipoParaPasar = computed(() =>

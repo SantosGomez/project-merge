@@ -31,6 +31,11 @@ import { MODULOS, vistaInicialDocumentos } from '../utils/modulos.js'
 import { nivelEn } from '../utils/permisos.js'
 
 /*
+ * Las vistas de Seguimiento declaran su sección (meta.seccion, 65d): el nivel que da la sesión decide si se ve
+ * (el `perfil` de cada ruta es solo el acceso habitual del rol: una excepción puede subirlo o bajarlo).
+ */
+
+/*
  * Unión con documentos: vistas del módulo «Recepción de documentos». Cada una declara su sección
  * (meta.seccion): sin acceso a ella (nivel `sin_acceso`) la guardia muestra el aviso de acceso denegado.
  */
@@ -115,6 +120,8 @@ const routes = [
         meta: {
           requiereSesion: true,
           perfil: PROFILES.administrador,
+          modulo: MODULOS.seguimiento,
+          seccion: 'resumen_equipo',
           screenId: SCREEN_IDS.dashboard,
           titulo: 'Resumen del equipo',
           volverA: 'ajustes',
@@ -136,6 +143,8 @@ const routes = [
         meta: {
           requiereSesion: true,
           perfil: [PROFILES.recepcionista],
+          modulo: MODULOS.seguimiento,
+          seccion: 'directorio',
           screenId: SCREEN_IDS.directory,
           titulo: 'Directorio de usuarios',
         },
@@ -147,6 +156,8 @@ const routes = [
         meta: {
           requiereSesion: true,
           perfil: [PROFILES.administrador, PROFILES.contador],
+          modulo: MODULOS.seguimiento,
+          seccion: 'auditorias',
           titulo: 'Auditorías',
         },
       },
@@ -157,6 +168,8 @@ const routes = [
         meta: {
           requiereSesion: true,
           perfil: [PROFILES.administrador, PROFILES.contador],
+          modulo: MODULOS.seguimiento,
+          seccion: 'auditorias',
           titulo: 'Ficha de auditoría',
         },
       },
@@ -167,6 +180,8 @@ const routes = [
         meta: {
           requiereSesion: true,
           perfil: [PROFILES.administrador, PROFILES.contador, PROFILES.auxiliar, PROFILES.recepcionista],
+          modulo: MODULOS.seguimiento,
+          seccion: 'calendario',
           titulo: 'Mi Calendario',
         },
       },
@@ -182,6 +197,8 @@ const routes = [
         meta: {
           requiereSesion: true,
           perfil: [PROFILES.contador, PROFILES.auxiliar],
+          modulo: MODULOS.seguimiento,
+          seccion: 'mi_trabajo',
           screenId: SCREEN_IDS.myCases,
           titulo: 'Mis casos',
         },
@@ -209,6 +226,8 @@ const routes = [
         meta: {
           requiereSesion: true,
           perfil: [PROFILES.contador, PROFILES.auxiliar],
+          modulo: MODULOS.seguimiento,
+          seccion: 'mi_resumen',
           titulo: 'Mi resumen',
         },
       },
@@ -345,8 +364,12 @@ export default defineRouter((/* { store, ssrContext } */) => {
         : { name: 'login', replace: true }
     }
 
+    // Con sección declarada (65d), el nivel de la sesión decide; el perfil por rol ya no bloquea.
     const decision = decidirAcceso({
-      ruta: { requiereSesion: to.meta.requiereSesion === true, perfil: to.meta.perfil ?? null },
+      ruta: {
+        requiereSesion: to.meta.requiereSesion === true,
+        perfil: to.meta.seccion ? null : (to.meta.perfil ?? null),
+      },
       sesion: { autenticado: sesion.autenticado, rol: sesion.rol },
     })
 
@@ -362,12 +385,15 @@ export default defineRouter((/* { store, ssrContext } */) => {
     // Unión con documentos: el nivel de cada sección (permisos de la sesión) decide si se ve la vista;
     // las vistas de seguimiento piden ese módulo (si la sesión ya trae la lista de módulos).
     if (sesion.autenticado && to.meta.requiereSesion === true && !to.meta.comun) {
-      if (to.meta.modulo === MODULOS.documentos) {
-        if (nivelEn(sesion, MODULOS.documentos, to.meta.seccion) === 'sin_acceso') {
-          accessDenied.value = true
-        }
-      } else if (sesion.modulos.length > 0 && !sesion.tieneModulo(MODULOS.seguimiento)) {
+      if (
+        to.meta.modulo !== MODULOS.documentos &&
+        sesion.modulos.length > 0 &&
+        !sesion.tieneModulo(MODULOS.seguimiento)
+      ) {
         return { name: 'documentos', replace: true }
+      }
+      if (to.meta.seccion && nivelEn(sesion, to.meta.modulo, to.meta.seccion) === 'sin_acceso') {
+        accessDenied.value = true
       }
     }
     return true

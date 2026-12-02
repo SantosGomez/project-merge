@@ -45,7 +45,7 @@
           :key="caso.id"
           :caso="caso"
           solo-lectura
-          puede-cambiar-prioridad
+          :puede-cambiar-prioridad="puedeCambiarPrioridad"
           :contador-autenticado-id="contador.id"
           :deshabilitado="guardando"
           @cambiar-prioridad="(prioridad) => emit('cambiar-prioridad', caso, prioridad)"
@@ -100,6 +100,8 @@ defineProps({
   error: { type: Object, default: null },
   /** La cuenta es un auxiliar (diálogo del directorio): cambian los textos de carga y de vacío. */
   auxiliar: { type: Boolean, default: false },
+  /** El selector de prioridad solo se ofrece con «Resumen del equipo» en edición (65d). */
+  puedeCambiarPrioridad: { type: Boolean, default: true },
 })
 
 /** Filtro de estado del detalle; lo comparten los chips y los conteos de la fila del contador. */

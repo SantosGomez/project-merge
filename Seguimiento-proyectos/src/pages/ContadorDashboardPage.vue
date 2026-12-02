@@ -1,6 +1,11 @@
 <template>
   <q-page class="dashboard-page">
     <div class="dashboard-page__inner">
+      <AvisoSoloLectura
+        v-if="soloConsulta"
+        seccion="tu resumen y tus casos"
+        accion="editar casos ni cambiar su estado desde aquí"
+      />
       <div v-aparecer="{ orden: 0 }" class="dashboard-page__head">
         <div class="dashboard-page__title-area">
           <h2 class="dashboard-page__title">
@@ -23,7 +28,7 @@
         </div>
         <!-- El botón lleva a la pantalla de trabajo de la pestaña abierta -->
         <q-btn
-          v-if="pestana === 'casos'"
+          v-if="pestana === 'casos' && veMiTrabajo"
           class="dashboard-page__ir-btn control-touch boton-presionable"
           color="primary"
           no-caps
@@ -49,7 +54,7 @@
           <q-tooltip>Abre «Mi perfil», donde agregas o quitas a los auxiliares que te apoyan.</q-tooltip>
         </q-btn>
         <q-btn
-          v-else
+          v-else-if="pestana === 'auditorias'"
           class="dashboard-page__ir-btn control-touch boton-presionable"
           color="primary"
           no-caps
@@ -81,7 +86,7 @@
         <q-tab v-if="tieneEquipo" name="equipo" icon="groups" label="Mi equipo">
           <q-tooltip>Casos de tus auxiliares: cifras del equipo y detalle por auxiliar.</q-tooltip>
         </q-tab>
-        <q-tab v-if="session.esContador" name="auditorias" icon="fact_check" label="Auditorías">
+        <q-tab v-if="session.esContador" name="auditorias" v-show="veAuditorias" icon="fact_check" label="Auditorías">
           <q-tooltip>Indicadores y avance por fase de tus auditorías.</q-tooltip>
         </q-tab>
       </q-tabs>
@@ -118,6 +123,7 @@
             :total-abiertos="resumen.abiertos"
             :hoy="hoy"
             :cambiando="casoCambiando"
+            :solo-consulta="soloConsulta"
             @editar="abrirEdicion"
             @cambiar-estado="cambiarEstado"
           />
@@ -162,6 +168,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import AgendaCasos from '../components/AgendaCasos.vue'
+import AvisoSoloLectura from '../components/AvisoSoloLectura.vue'
 import CaseFormDialog from '../components/CaseFormDialog.vue'
 import CasoDetalleDialog from '../components/CasoDetalleDialog.vue'
 import MiEquipo from '../components/MiEquipo.vue'
@@ -172,6 +179,7 @@ import { useAuxiliaresStore } from '../stores/auxiliares.js'
 import { useCasesStore } from '../stores/cases.js'
 import { useSessionStore } from '../stores/session.js'
 import { STATUS_LABELS } from '../utils/constants.js'
+import { nivelEn } from '../utils/permisos.js'
 import { agendaCasos, hoyLocal } from '../utils/filtrosCasos.js'
 import { reproducirAparicion, vAparecer } from '../utils/aparecer.js'
 import { vPestanasDeslizantes } from '../utils/pestanasDeslizantes.js'
@@ -194,13 +202,24 @@ const router = useRouter()
 // El auxiliar no tiene auditorías: solo ve la pestaña de casos.
 // «Mi equipo» solo existe para el contador que tiene al menos un auxiliar.
 const tieneEquipo = computed(() => session.esContador && auxiliares.total > 0)
+// Permisos por sección (65d): los casos solo se editan con «Mi trabajo» en edición y las auditorías, con acceso a la sección.
+const soloConsulta = computed(
+  () =>
+    nivelEn(session, 'seguimiento', 'mi_trabajo') !== 'edicion' ||
+    nivelEn(session, 'seguimiento', 'mi_resumen') !== 'edicion',
+)
+const veMiTrabajo = computed(() => nivelEn(session, 'seguimiento', 'mi_trabajo') !== 'sin_acceso')
+const veAuditorias = computed(() => nivelEn(session, 'seguimiento', 'auditorias') !== 'sin_acceso')
 const pestanas = computed(() => [
   'casos',
   ...(tieneEquipo.value ? ['equipo'] : []),
   ...(session.esContador ? ['auditorias'] : []),
 ])
 const pestana = computed({
-  get: () => (pestanas.value.includes(route.query.tab) ? route.query.tab : 'casos'),
+  get: () =>
+    pestanas.value.includes(route.query.tab) && (route.query.tab !== 'auditorias' || veAuditorias.value)
+      ? route.query.tab
+      : 'casos',
   set: (valor) => router.replace({ query: { ...route.query, tab: valor } }),
 })
 
