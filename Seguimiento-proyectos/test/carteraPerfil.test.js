@@ -365,3 +365,44 @@ describe('«Mi perfil»: sección «Mi cartera de clientes»', () => {
     assert.match(confirmar, /title: `¿Quitar a «\$\{cliente\.nombre\}» de tu cartera\?`/)
   })
 })
+
+describe('«Mi perfil»: detalles menores de la revisión UI', () => {
+  const fuente = leer('../src/pages/ContadorAuxiliaresPage.vue')
+  const plantilla = plantillaDe(fuente)
+  const estilos = fuente.slice(fuente.indexOf('<style'))
+  const regla = (selector) => {
+    const inicio = estilos.indexOf(`${selector} {`)
+    return inicio === -1 ? '' : estilos.slice(inicio, estilos.indexOf('}', inicio))
+  }
+
+  it('el subtítulo de la lista de auxiliares va en minúsculas normales, no en versalitas', () => {
+    assert.doesNotMatch(regla('.auxiliares-page__lista-titulo'), /text-transform: uppercase/)
+  })
+
+  it('el avatar de la cuenta usa la paleta, igual que el de los auxiliares', () => {
+    const avatar = regla('.perfil-cuenta__avatar')
+    assert.doesNotMatch(avatar, /--q-secondary/)
+    assert.match(avatar, /background: var\(--dg-fondo-seleccion\)/)
+    assert.match(avatar, /color: var\(--dg-acento\)/)
+  })
+
+  it('la lista de auxiliares no redondea más que la tarjeta que la contiene (8 px)', () => {
+    assert.match(regla('.auxiliares-page__q-list'), /border-radius: 6px/)
+  })
+
+  it('el texto de la cartera enlaza a «Mis casos»', () => {
+    const ayuda = plantilla.slice(plantilla.indexOf('cartera__ayuda'))
+    assert.match(
+      ayuda.slice(0, ayuda.indexOf('</p>')),
+      /<router-link[^>]*:to="\{ name: 'contador-casos' \}"[^>]*>«Mis casos»<\/router-link\s*>/,
+    )
+  })
+
+  it('«Sin casos abiertos» no va en negritas; las cifras con casos sí', () => {
+    assert.match(
+      plantilla,
+      /class="cartera-item__abiertos"\s+:class="\{ 'cartera-item__abiertos--sin': cliente\.abiertos === 0 \}"/,
+    )
+    assert.match(regla('.cartera-item__abiertos--sin'), /font-weight: 400/)
+  })
+})

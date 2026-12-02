@@ -287,7 +287,10 @@
               <p class="auxiliares-page__lead cartera__ayuda">
                 Cada caso ligado a un cliente del catálogo cuenta para ese cliente. Los casos sin
                 cliente del catálogo se cuentan por nombre y pueden no aparecer; para ligarlos, usa
-                el aviso de «Mis casos».
+                el aviso de
+                <router-link :to="{ name: 'contador-casos' }" class="cartera__enlace"
+                  >«Mis casos»</router-link
+                >.
               </p>
               <q-btn
                 v-if="!carteraCargando && !carteraError"
@@ -419,9 +422,11 @@
                     </q-item-section>
                     <q-item-section side class="cartera-item__acciones">
                       <div class="cartera-item__cifras">
-                        <span class="cartera-item__abiertos">{{
-                          textoAbiertos(cliente.abiertos)
-                        }}</span>
+                        <span
+                          class="cartera-item__abiertos"
+                          :class="{ 'cartera-item__abiertos--sin': cliente.abiertos === 0 }"
+                          >{{ textoAbiertos(cliente.abiertos) }}</span
+                        >
                         <span class="cartera-item__finalizados">{{
                           textoFinalizados(cliente.finalizados)
                         }}</span>
@@ -900,8 +905,8 @@ onBeforeUnmount(() => {
 
 .perfil-cuenta__avatar {
   flex: 0 0 auto;
-  background: var(--q-secondary);
-  color: var(--q-primary);
+  background: var(--dg-fondo-seleccion);
+  color: var(--dg-acento);
   font-weight: 600;
 }
 
@@ -979,10 +984,8 @@ onBeforeUnmount(() => {
   margin: 0;
   padding: 0;
   color: var(--dg-texto-secundario);
-  font-size: 0.75rem;
+  font-size: 0.85rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 
 /* El tamaño va en las props de q-avatar: un font-size aquí lo encogía a 14 px. */
@@ -999,7 +1002,7 @@ onBeforeUnmount(() => {
 
 .auxiliares-page__q-list {
   border-color: var(--dg-borde);
-  border-radius: 10px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
@@ -1064,6 +1067,19 @@ onBeforeUnmount(() => {
   margin-bottom: 16px;
 }
 
+.cartera__enlace {
+  color: var(--dg-acento);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.cartera__enlace:focus-visible {
+  outline: 2px solid var(--dg-acento);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 .cartera__sin-resultados {
   margin: 0;
   padding: 12px 0;
@@ -1110,6 +1126,12 @@ onBeforeUnmount(() => {
   color: var(--dg-texto);
   font-size: 0.9rem;
   font-weight: 600;
+}
+
+/* Sin casos abiertos no hay nada que destacar: el peso queda para las filas con trabajo. */
+.cartera-item__abiertos--sin {
+  color: var(--dg-texto-secundario);
+  font-weight: 400;
 }
 
 .cartera-item__finalizados {
