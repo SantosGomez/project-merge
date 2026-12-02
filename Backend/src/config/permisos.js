@@ -35,6 +35,26 @@ const CATALOGO = {
   },
 };
 
+/**
+ * Roles que pueden recibir una sección por excepción (65e). Una sección que no aparece aquí la puede recibir
+ * cualquier rol. «Resumen del equipo» solo es para quien tiene o puede tener equipo: administrador, contador y
+ * auxiliar; recepcionista y sistemas no la reciben aunque exista una excepción guardada.
+ */
+const ROLES_QUE_PUEDEN_RECIBIR = {
+  seguimiento: { resumen_equipo: ['administrador', 'contador', 'auxiliar'] },
+};
+
+/**
+ * @param {string} modulo - Módulo del catálogo.
+ * @param {string|null} rol - Rol de la cuenta en ese módulo.
+ * @param {string} seccion - Sección del módulo.
+ * @returns {boolean} false si la sección no se le puede dar a ese rol por excepción.
+ */
+function puedeRecibirSeccion(modulo, rol, seccion) {
+  const permitidos = ROLES_QUE_PUEDEN_RECIBIR[modulo] && ROLES_QUE_PUEDEN_RECIBIR[modulo][seccion];
+  return !permitidos || permitidos.includes(rol);
+}
+
 /** @returns {string[]} Módulos del catálogo. */
 function modulosDelCatalogo() {
   return Object.keys(CATALOGO);
@@ -60,4 +80,12 @@ function nivelPorOmision(modulo, rol, seccion) {
   return (porRol && typeof rol === 'string' && Object.hasOwn(porRol, rol) && porRol[rol]) || 'sin_acceso';
 }
 
-module.exports = { NIVELES, CATALOGO, modulosDelCatalogo, seccionesDe, nivelPorOmision };
+module.exports = {
+  NIVELES,
+  CATALOGO,
+  ROLES_QUE_PUEDEN_RECIBIR,
+  modulosDelCatalogo,
+  seccionesDe,
+  nivelPorOmision,
+  puedeRecibirSeccion,
+};

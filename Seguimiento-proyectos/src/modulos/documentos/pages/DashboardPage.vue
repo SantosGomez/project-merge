@@ -685,7 +685,8 @@ const puedeRecepcionar = computed(() => nivelEn(sesionApp, 'documentos', 'recepc
 const puedeCambiarEstado = computed(
   () => nivelEn(sesionApp, 'documentos', 'dashboard') === 'edicion',
 )
-const esContador = computed(() => puedeCambiarEstado.value && !puedeRecepcionar.value)
+// El filtro «Mis documentos» es de quien tiene rol Contador en Documentos, sin depender de sus permisos (65e).
+const esContador = computed(() => sesionApp.rolDocumentos === 'Contador')
 const soloMisDocumentos = ref(false)
 
 // Además del rol, el documento: solo lo cambia su contador asignado o un

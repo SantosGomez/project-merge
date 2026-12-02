@@ -1,7 +1,7 @@
 // Lógica del diálogo «Permisos» y de los chips del directorio de Usuarios (rebanada 65b).
 // Sin Vue ni Quasar: el formulario es un objeto plano que el diálogo edita y compara con el original.
 
-import { CATALOGO, nivelPorOmision } from './permisosCatalogo.js'
+import { CATALOGO, nivelPorOmision, puedeRecibirSeccion } from './permisosCatalogo.js'
 
 export const NOMBRES_MODULO = Object.freeze({
   seguimiento: 'Seguimiento',
@@ -48,6 +48,35 @@ export const OPCIONES_NIVEL = Object.freeze([
   { value: 'lectura', label: 'Solo lectura' },
   { value: 'edicion', label: 'Puede editar' },
 ])
+
+/**
+ * Opciones del selector de nivel de una sección (65e): si el rol no puede recibirla, solo «Sin acceso» está activa.
+ * @param {string} modulo
+ * @param {string|null} rol - Rol de la cuenta en el módulo.
+ * @param {string} seccion
+ */
+export const opcionesDeNivel = (modulo, rol, seccion) =>
+  puedeRecibirSeccion(modulo, rol, seccion)
+    ? OPCIONES_NIVEL
+    : OPCIONES_NIVEL.map((opcion) => ({ ...opcion, disable: opcion.value !== 'sin_acceso' }))
+
+/**
+ * Nota corta bajo una sección del diálogo: por qué no se puede subir (65e) o qué no cambia «Puede editar».
+ * @returns {string} Texto, o cadena vacía si la sección no necesita nota.
+ */
+export const notaDeSeccion = (modulo, rol, seccion) => {
+  if (!puedeRecibirSeccion(modulo, rol, seccion)) {
+    return 'Esta sección solo la pueden tener administradores, contadores y auxiliares.'
+  }
+  if (
+    modulo === 'documentos' &&
+    seccion === 'dashboard' &&
+    ['recepcionista', 'practicante'].includes(rol)
+  ) {
+    return 'Con este rol, «Puede editar» no permite cambiar el estado de los documentos: eso solo lo hacen el contador asignado y el administrador.'
+  }
+  return ''
+}
 
 /** Nombre legible de una sección (el identificador si no se conoce). */
 export const nombreDeSeccion = (modulo, seccion) => SECCIONES[modulo]?.[seccion]?.nombre ?? seccion

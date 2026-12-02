@@ -1,8 +1,11 @@
 <template>
   <div class="detalle-contador">
     <p v-if="contador" class="detalle-contador__ayuda">
-      Puedes cambiar la prioridad de cada caso y se le avisará a {{ contador.nombre }}; el estado y
-      la fecha de vencimiento solo los cambia {{ contador.nombre }}.
+      <template v-if="puedeCambiarPrioridad"
+        >Puedes cambiar la prioridad de cada caso<template v-if="!esPropio">
+          y se le avisará a {{ contador.nombre }}</template
+        >; </template
+      >el estado y la fecha de vencimiento solo los cambia {{ contador.nombre }}.
     </p>
 
     <p v-if="!contador" class="detalle-contador__aviso" role="status">
@@ -11,7 +14,11 @@
 
     <ScreenLoader
       v-else-if="estado === SCREEN_STATES.loading"
-      :text="auxiliar ? 'Cargando los casos del auxiliar…' : 'Cargando los casos del contador seleccionado…'"
+      :text="
+        auxiliar
+          ? 'Cargando los casos del auxiliar…'
+          : 'Cargando los casos del contador seleccionado…'
+      "
     />
 
     <!-- Un fallo del detalle se queda aquí: la lista de contadores sigue a la vista. -->
@@ -23,7 +30,11 @@
 
     <EmptyState
       v-else-if="estado === SCREEN_STATES.empty"
-      :title="auxiliar ? 'Este auxiliar no tiene casos importantes' : 'Este contador no tiene casos importantes'"
+      :title="
+        auxiliar
+          ? 'Este auxiliar no tiene casos importantes'
+          : 'Este contador no tiene casos importantes'
+      "
       :message="
         auxiliar
           ? `Ningún contador ha marcado como importante un caso de ${contador.nombre}.`
@@ -39,7 +50,13 @@
         {{ STATUS_LABELS[filtros.estado] }}. Elige otro estado o «Todos».
       </p>
 
-      <q-list v-else bordered separator class="detalle-contador__casos" aria-label="Casos importantes del contador">
+      <q-list
+        v-else
+        bordered
+        separator
+        class="detalle-contador__casos"
+        aria-label="Casos importantes del contador"
+      >
         <CasoItem
           v-for="caso in filas"
           :key="caso.id"
@@ -102,6 +119,8 @@ defineProps({
   auxiliar: { type: Boolean, default: false },
   /** El selector de prioridad solo se ofrece con «Resumen del equipo» en edición (65d). */
   puedeCambiarPrioridad: { type: Boolean, default: true },
+  /** El detalle es de la propia cuenta (contador con «Resumen del equipo»): no hay aviso a uno mismo. */
+  esPropio: { type: Boolean, default: false },
 })
 
 /** Filtro de estado del detalle; lo comparten los chips y los conteos de la fila del contador. */

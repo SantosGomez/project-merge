@@ -60,3 +60,17 @@ export const nivelPorOmision = (modulo, rol, seccion) => {
     (porRol && typeof rol === 'string' && Object.hasOwn(porRol, rol) && porRol[rol]) || 'sin_acceso'
   )
 }
+
+/**
+ * Roles que pueden recibir una sección por excepción (65e). Una sección que no aparece aquí la puede recibir
+ * cualquier rol. «Resumen del equipo» solo es para administrador, contador y auxiliar.
+ */
+export const ROLES_QUE_PUEDEN_RECIBIR = {
+  seguimiento: { resumen_equipo: ['administrador', 'contador', 'auxiliar'] },
+}
+
+/** `false` si la sección no se le puede dar a ese rol por excepción. */
+export const puedeRecibirSeccion = (modulo, rol, seccion) => {
+  const permitidos = ROLES_QUE_PUEDEN_RECIBIR[modulo]?.[seccion]
+  return !permitidos || permitidos.includes(rol)
+}

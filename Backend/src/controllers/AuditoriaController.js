@@ -317,7 +317,13 @@ async function getAuditoria(req, res) {
  * GET /auditorias/calendario — Eventos pendientes de todas las auditorías (solo administrador).
  */
 async function entregasParaCalendario(req, res) {
-  const eventos = await AuditoriaEventoModel.findPendientesParaCalendario();
+  const todos = await AuditoriaEventoModel.findPendientesParaCalendario();
+  // 65e: el administrador ve todo el despacho; el contador, solo sus auditorías; el auxiliar, ninguna.
+  let eventos = todos;
+  if (req.user.rol === 'auxiliar') eventos = [];
+  else if (req.user.rol !== 'administrador') {
+    eventos = todos.filter((evento) => evento.contadores.some((c) => Number(c.id) === Number(req.user.id)));
+  }
   return res.status(200).json({ eventos });
 }
 

@@ -201,7 +201,29 @@ async function ajustarContadoresDeAuxiliar(auxiliarId, { agregar, quitar }) {
   });
 }
 
+/**
+ * Equipo de una cuenta para «Resumen del equipo» (65e): el contador con sus auxiliares; el auxiliar,
+ * su contador con todos los auxiliares de ese contador (él incluido). Otros roles no tienen equipo.
+ * @param {{id: number, rol: string}} cuenta - Cuenta consultante.
+ * @returns {Promise<{contadores: number[], miembros: number[]}>} Contadores del equipo y todos sus miembros.
+ */
+async function equipoDe(cuenta) {
+  const id = Number(cuenta.id);
+  let contadores = [];
+  if (cuenta.rol === 'contador') contadores = [id];
+  else if (cuenta.rol === 'auxiliar') contadores = await idsDeContadoresDe(id);
+  if (contadores.length === 0) return { contadores: [], miembros: cuenta.rol === 'auxiliar' ? [id] : [] };
+
+  const filas = await query(
+    `SELECT DISTINCT auxiliar_id FROM contador_auxiliar WHERE contador_id IN (${contadores.map(() => '?').join(', ')})`,
+    contadores
+  );
+  const miembros = new Set([...contadores, ...filas.map((fila) => Number(fila.auxiliar_id))]);
+  return { contadores, miembros: [...miembros] };
+}
+
 module.exports = {
+  equipoDe,
   ajustarContadoresDeAuxiliar,
   idsDeContadoresDe,
   asignarAuxiliar,

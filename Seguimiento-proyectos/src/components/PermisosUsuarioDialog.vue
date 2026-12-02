@@ -135,11 +135,18 @@
                       class="permisos-seccion__distinto"
                     />
                   </q-item-label>
+                  <q-item-label
+                    v-if="notaDeSeccion(modulo.modulo, modulo.rol, seccion.seccion)"
+                    caption
+                    class="permisos-seccion__nota"
+                  >
+                    {{ notaDeSeccion(modulo.modulo, modulo.rol, seccion.seccion) }}
+                  </q-item-label>
                 </q-item-section>
                 <q-item-section class="permisos-seccion__control">
                   <q-select
                     v-model="seccion.nivel"
-                    :options="OPCIONES_NIVEL"
+                    :options="opcionesDeNivel(modulo.modulo, modulo.rol, seccion.seccion)"
                     :aria-label="`Nivel de acceso a ${nombreDeSeccion(modulo.modulo, seccion.seccion)}`"
                     emit-value
                     map-options
@@ -217,7 +224,6 @@ import { guardarPermisosDeCuenta, obtenerPermisosDeCuenta } from '../services/aj
 import { formatearRol } from '../utils/formateadores.js'
 import {
   NOMBRES_MODULO,
-  OPCIONES_NIVEL,
   OPCIONES_ROL_DOCUMENTOS,
   ayudaDeSeccion,
   cambiarAccesoDocumentos,
@@ -228,6 +234,8 @@ import {
   hayCambiosDePermisos,
   hayDiferenciasConElRol,
   nombreDeSeccion,
+  notaDeSeccion,
+  opcionesDeNivel,
   restablecerSegunRol,
 } from '../utils/permisosUsuario.js'
 

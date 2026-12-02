@@ -1,8 +1,22 @@
 <template>
   <q-page class="dashboard-page">
     <div class="dashboard-page__inner">
+      <q-banner
+        v-if="session.esAuxiliar"
+        dense
+        rounded
+        role="status"
+        class="bg-dg-info-fondo text-dg-info-texto q-mb-md"
+        data-prueba="aviso-auxiliar-equipo"
+      >
+        <template #avatar>
+          <q-icon name="visibility" aria-hidden="true" />
+        </template>
+        Aquí solo consultas los casos de tu equipo: tu contador es quien asigna casos y cambia
+        prioridades.
+      </q-banner>
       <AvisoSoloLectura
-        v-if="!puedeEditar"
+        v-else-if="!puedeEditar"
         seccion="el resumen del equipo"
         accion="asignar casos ni cambiar prioridades"
       />
@@ -16,14 +30,29 @@
             {{ TEXTO_AYUDA_MODO_DIA }}
           </p>
           <template v-else>
-            <p v-if="pestana === 'casos'" class="dashboard-page__lead">
-              Revisa cuántos casos importantes tiene cada contador en cada estado y selecciona uno para
-              ver sus casos.
-            </p>
-            <p v-else class="dashboard-page__lead">
-              Revisa el avance de todas las auditorías: sus indicadores, en qué fase va cada una y qué
-              vence después. Haz clic en una auditoría para abrir su ficha.
-            </p>
+            <!-- 65e: fuera del administrador el resumen es de su equipo, no de todo el despacho -->
+            <template v-if="!session.esAdministrador">
+              <p v-if="pestana === 'casos'" class="dashboard-page__lead">
+                Revisa cuántos casos importantes tiene
+                <template v-if="session.esContador">tu equipo (tú y tus auxiliares)</template>
+                <template v-else>tu equipo (tu contador y los demás auxiliares)</template>
+                en cada estado y selecciona uno para ver sus casos.
+              </p>
+              <p v-else class="dashboard-page__lead">
+                Revisa el avance de tus auditorías: sus indicadores, en qué fase va cada una y qué
+                vence después. Haz clic en una auditoría para abrir su ficha.
+              </p>
+            </template>
+            <template v-else>
+              <p v-if="pestana === 'casos'" class="dashboard-page__lead">
+                Revisa cuántos casos importantes tiene cada contador en cada estado y selecciona uno
+                para ver sus casos.
+              </p>
+              <p v-else class="dashboard-page__lead">
+                Revisa el avance de todas las auditorías: sus indicadores, en qué fase va cada una y
+                qué vence después. Haz clic en una auditoría para abrir su ficha.
+              </p>
+            </template>
           </template>
         </div>
         <q-btn
@@ -122,6 +151,7 @@
         v-else
         v-aparecer="{ orden: 1 }"
         :cifras="cifras"
+        :sin-auditorias="session.esAuxiliar"
         :activo="vista.rango"
         @elegir="elegirRango"
       />
@@ -319,6 +349,7 @@
                         :paginacion="paginacionDetalle"
                         :guardando="guardandoPrioridad"
                         :puede-cambiar-prioridad="puedeEditar"
+                        :es-propio="contadorSeleccionado?.id === Number(session.id)"
                         :error="contadoresStore.errorDetalle"
                         @cambiar-pagina="(p) => (paginaDetalle = p)"
                         @cambiar-prioridad="cambiarPrioridad"
@@ -376,6 +407,7 @@
               :paginacion="paginacionDetalle"
               :guardando="guardandoPrioridad"
               :puede-cambiar-prioridad="puedeEditar"
+              :es-propio="contadorSeleccionado?.id === Number(session.id)"
               :error="contadoresStore.errorDetalle"
               @cambiar-pagina="(p) => (paginaDetalle = p)"
               @cambiar-prioridad="cambiarPrioridad"
@@ -479,8 +511,14 @@ const router = useRouter()
 // Un enlace viejo con ?tab=calendario abre la vista general (la pestaña ya no existe).
 // Permisos por sección (65d): asignar casos y cambiar prioridades piden «Resumen del equipo» en edición; la pestaña
 // de auditorías, acceso a «Auditorías» (y asignarlas, edición ahí).
-const puedeEditar = computed(() => nivelEn(session, 'seguimiento', 'resumen_equipo') === 'edicion')
-const veAuditorias = computed(() => nivelEn(session, 'seguimiento', 'auditorias') !== 'sin_acceso')
+// 65e: «Resumen del equipo» es por equipo (solo el administrador ve todo el despacho) y el auxiliar nunca asigna,
+// nunca cambia prioridades ni ve auditorías ahí, aunque tenga edición.
+const puedeEditar = computed(
+  () => nivelEn(session, 'seguimiento', 'resumen_equipo') === 'edicion' && !session.esAuxiliar,
+)
+const veAuditorias = computed(
+  () => nivelEn(session, 'seguimiento', 'auditorias') !== 'sin_acceso' && !session.esAuxiliar,
+)
 // Solo el administrador elige a qué contadores se asigna una auditoría: para los demás el servidor la asigna a quien la registra.
 const puedeAsignarAuditoria = computed(
   () =>
@@ -557,7 +595,7 @@ const cargarCalendario = async ({ silencioso = false } = {}) => {
   const [losCasos, lasAuditorias, lasEntregas] = await Promise.allSettled([
     getCasosImportantesCalendario(),
     veAuditorias.value ? listarAuditorias() : Promise.resolve([]),
-    listarEntregasCalendario(),
+    session.esAuxiliar ? Promise.resolve([]) : listarEntregasCalendario(),
   ])
   if (actual !== secuenciaCalendario) return
   const nuevosFallos = []

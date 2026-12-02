@@ -2,7 +2,7 @@ const UserModel = require('../models/UserModel');
 const PermisoModel = require('../models/PermisoModel');
 const { buildError } = require('../utils/errorUtils');
 const bitacora = require('../utils/bitacoraSeguridad');
-const { NIVELES, CATALOGO, seccionesDe } = require('../config/permisos');
+const { NIVELES, CATALOGO, seccionesDe, puedeRecibirSeccion } = require('../config/permisos');
 
 /**
  * Permisos por sección de una cuenta (rebanada 65a). Rutas en /ajustes/usuarios/:id/permisos,
@@ -90,6 +90,24 @@ async function guardarPermisos(req, res) {
   const validado = validarCuerpo(req.body);
   if (validado.error) {
     return res.status(400).json(buildError('Datos de permisos no válidos', 'los permisos', validado.error));
+  }
+
+  // 65e: hay secciones que no se le pueden dar a ciertos roles (p. ej. «Resumen del equipo» a una recepcionista).
+  for (const m of validado.modulos) {
+    const rol = m.modulo === 'seguimiento' ? cuenta.rol : undefined;
+    for (const { seccion, nivel } of m.secciones) {
+      if (nivel !== 'sin_acceso' && rol !== undefined && !puedeRecibirSeccion(m.modulo, rol, seccion)) {
+        return res
+          .status(400)
+          .json(
+            buildError(
+              'No se puede dar esa sección',
+              'la sección «Resumen del equipo» de esta cuenta',
+              'Esa sección solo la pueden tener administradores, contadores y auxiliares',
+            ),
+          );
+      }
+    }
   }
 
   let cambios;

@@ -1,4 +1,5 @@
 import { clasificarFallo, mensajeDeFallo } from '../logica/errores.mjs';
+import { clientePropio } from '../logica/alcance.mjs';
 import { createRequire } from 'node:module';
 
 // El modelo de contadores es CommonJS: aquí solo se toma su subconsulta del contador principal.
@@ -18,9 +19,10 @@ const { SQL_PRINCIPAL_DE_C } = createRequire(import.meta.url)('../../../models/C
  *     no pueda recibir documentos nuevos).
  *
  * @param {Pool} pool - Grupo de conexiones mysql2.
+ * @param {number|null} [clientesPropiosDe=null] - Cuenta cuyos clientes propios se ofrecen (Recepción subida, 65e).
  * @returns {{status: number, body: object}} Respuesta con los 5 catálogos.
  */
-export async function rutaCatalogos(pool) {
+export async function rutaCatalogos(pool, clientesPropiosDe = null) {
   try {
     // 1. Empresas (obligatorio: si vacío → [])
     const [empresas] = await pool.query(
@@ -50,12 +52,15 @@ export async function rutaCatalogos(pool) {
     // contadorId es el contador principal (cliente_contador), el que Recepción propone, y solo si tiene
     // rol Contador en Documentos (el principal puede ser, por ejemplo, un auxiliar): si no, es null.
     // Unión, fase 3: el catálogo único de clientes guarda la razón social en 'nombre'.
+    const propio = clientesPropiosDe ? clientePropio(clientesPropiosDe) : null;
     const [clientes] = await pool.query(
       `SELECT c.id, c.clave, c.nombre AS razonSocial, c.rfc,
               (SELECT p.usuario_id FROM usuario_modulos p
                WHERE p.usuario_id = ${SQL_PRINCIPAL_DE_C} AND p.modulo = 'documentos' AND p.rol = 'contador') AS contadorId
-       FROM clientes c
-       ORDER BY c.nombre`
+       FROM clientes c${propio ? `
+       WHERE ${propio.sql}` : ''}
+       ORDER BY c.nombre`,
+      propio ? propio.params : []
     );
 
     return {

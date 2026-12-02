@@ -6,7 +6,11 @@
       accion="registrarlas ni editarlas"
     />
     <div class="auditorias-page__head">
-      <p class="auditorias-page__lead">
+      <p v-if="!puedeEditar" class="auditorias-page__lead">
+        Consulta las auditorías asignadas y su avance. Solo puedes consultar: no puedes registrarlas
+        ni editarlas.
+      </p>
+      <p v-else class="auditorias-page__lead">
         Registra y da seguimiento a las auditorías asignadas. Cambia el estado y el resto de los
         datos con «Editar».
       </p>

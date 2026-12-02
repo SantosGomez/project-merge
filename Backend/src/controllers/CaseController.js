@@ -449,6 +449,24 @@ async function updateCase(req, res) {
 }
 
 /**
+ * Límite de «Resumen del equipo» en edición (65e): el administrador no tiene límite; el contador solo toca a su
+ * equipo; el auxiliar nunca asigna ni cambia prioridades.
+ * @param {Object} req - Petición Express.
+ * @param {number|null} duenoId - Cuenta dueña del caso o destino de la asignación.
+ * @param {string} sobreQue - Texto «sobre X» del error.
+ * @returns {Promise<{ mensaje: string }|null>} Error 403 en tres partes, o null si puede continuar.
+ */
+async function errorFueraDelEquipo(req, duenoId, sobreQue) {
+  if (req.user.rol === 'administrador') return null;
+  if (req.user.rol === 'auxiliar') {
+    return buildError('Acceso denegado', sobreQue, 'El auxiliar no asigna casos ni cambia prioridades desde el resumen del equipo');
+  }
+  const equipo = await AuxiliarModel.equipoDe(req.user);
+  if (duenoId !== null && equipo.miembros.includes(Number(duenoId))) return null;
+  return buildError('Acceso denegado', sobreQue, 'Solo puedes hacerlo con tu equipo: tú y tus auxiliares');
+}
+
+/**
  * El administrador cambia la prioridad del caso de cualquier contador y avisa al dueño;
  * el cambio y el aviso se guardan juntos. El vencimiento no se toca (lo decide el contador).
  * Con la misma prioridad no hace nada.
@@ -477,16 +495,23 @@ async function cambiarPrioridadComoAdmin(req, res) {
     );
   }
 
+  const fueraDelEquipo = await errorFueraDelEquipo(req, casoActual.contador_id, 'prioridad del caso');
+  if (fueraDelEquipo) return res.status(403).json(fueraDelEquipo);
+
   if (prioridad !== casoActual.prioridad) {
     const administrador = await UserModel.findById(req.user.id);
     const mensaje = `${administrador.nombre} cambió la prioridad de «${casoActual.cliente}» de ${casoActual.prioridad} a ${prioridad}.`;
 
+    // Quien cambia la prioridad de su propio caso (contador con la sección) no se avisa a sí mismo.
+    const avisaAlDueno = Number(casoActual.contador_id) !== Number(req.user.id);
     await conTransaccion(async (ejecutar) => {
       await CaseModel.updatePatch(casoActual.id, { prioridad }, ejecutar);
-      await NotificacionModel.crear({ usuarioId: casoActual.contador_id, casoId: casoActual.id, mensaje }, ejecutar);
+      if (avisaAlDueno) {
+        await NotificacionModel.crear({ usuarioId: casoActual.contador_id, casoId: casoActual.id, mensaje }, ejecutar);
+      }
     });
     // Tiempo real: la campanita del dueño y los demás administradores se enteran al instante
-    eventos.enviarAUsuario(casoActual.contador_id, 'aviso-nuevo', { casoId: casoActual.id });
+    if (avisaAlDueno) eventos.enviarAUsuario(casoActual.contador_id, 'aviso-nuevo', { casoId: casoActual.id });
     eventos.enviarARol('administrador', 'caso-actualizado', { casoId: casoActual.id, contadorId: casoActual.contador_id });
   }
 
@@ -506,6 +531,8 @@ async function cambiarPrioridadComoAdmin(req, res) {
 async function asignarCaso(req, res) {
   // Solo ids de dígitos y solo cuentas con rol contador (RF-16, RF-35)
   const contadorId = parseCounterId(req.params.id);
+  const fueraDelEquipo = await errorFueraDelEquipo(req, contadorId, 'contador solicitado');
+  if (fueraDelEquipo) return res.status(403).json(fueraDelEquipo);
   const contador = contadorId ? await UserModel.findCounterById(contadorId) : null;
   if (!contador) {
     return res.status(404).json(
@@ -526,13 +553,15 @@ async function asignarCaso(req, res) {
   const administrador = await UserModel.findById(req.user.id);
   const mensaje = `${administrador.nombre} te asignó el caso «${datos.cliente}».`;
 
+  // Un contador que se asigna el caso a sí mismo no se avisa a sí mismo.
+  const avisaAlContador = Number(contador.id) !== Number(req.user.id);
   const casoId = await conTransaccion(async (ejecutar) => {
     const id = await CaseModel.create({ ...datos, contador_id: contador.id }, ejecutar);
-    await NotificacionModel.crear({ usuarioId: contador.id, casoId: id, mensaje }, ejecutar);
+    if (avisaAlContador) await NotificacionModel.crear({ usuarioId: contador.id, casoId: id, mensaje }, ejecutar);
     return id;
   });
   // Tiempo real: la campanita del contador y los administradores se enteran al instante
-  eventos.enviarAUsuario(contador.id, 'aviso-nuevo', { casoId });
+  if (avisaAlContador) eventos.enviarAUsuario(contador.id, 'aviso-nuevo', { casoId });
   eventos.enviarARol('administrador', 'caso-actualizado', { casoId, contadorId: contador.id });
 
   const caso = await CaseModel.findById(casoId);

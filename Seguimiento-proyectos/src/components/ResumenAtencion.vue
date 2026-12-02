@@ -3,8 +3,13 @@
     <div class="atencion__encabezado">
       <h2 id="atencion-titulo" class="atencion__titulo">Requiere atención</h2>
       <p class="atencion__ayuda">
-        Cuenta solo casos importantes, auditorías sin completar y entregas pendientes. Elige una
-        cifra para ver su lista.
+        <template v-if="sinAuditorias"
+          >Cuenta solo casos importantes. Elige una cifra para ver su lista.</template
+        >
+        <template v-else
+          >Cuenta solo casos importantes, auditorías sin completar y entregas pendientes. Elige una
+          cifra para ver su lista.</template
+        >
       </p>
     </div>
 
@@ -56,6 +61,8 @@ const props = defineProps({
   cifras: { type: Object, required: true },
   /** Rango abierto en el modo día, o null. */
   activo: { type: String, default: null },
+  /** Sin auditorías (auxiliar en «Resumen del equipo», 65e): sin la tarjeta de entregas y sin hablar de auditorías. */
+  sinAuditorias: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['elegir'])
@@ -92,7 +99,19 @@ const DEFINICION = [
 ]
 
 const cifrasVisibles = computed(() =>
-  DEFINICION.map((cifra) => ({ ...cifra, valor: props.cifras[cifra.clave] ?? 0 })),
+  DEFINICION.filter((cifra) => !(props.sinAuditorias && cifra.clave === 'entregas')).map((cifra) =>
+    props.sinAuditorias
+      ? {
+          ...cifra,
+          valor: props.cifras[cifra.clave] ?? 0,
+          cuenta: cifra.cuenta.replace('casos, auditorías y entregas', 'casos importantes'),
+          ayuda: cifra.ayuda.replace(
+            'Casos importantes, auditorías y entregas',
+            'Casos importantes',
+          ),
+        }
+      : { ...cifra, valor: props.cifras[cifra.clave] ?? 0 },
+  ),
 )
 </script>
 

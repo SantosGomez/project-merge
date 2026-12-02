@@ -6,7 +6,7 @@ import {
 import { formarFolio } from "../logica/folio.mjs";
 import { anioDe, aFechaLocal } from "../logica/fechas.mjs";
 import { clasificarFallo, mensajeDeFallo } from "../logica/errores.mjs";
-import { documentoPropio } from "../logica/alcance.mjs";
+import { documentoPropio, esClientePropio } from "../logica/alcance.mjs";
 import {
   esResponsable,
   motivoTransicionInvalida,
@@ -71,6 +71,7 @@ const carpetaPorOmision = () => process.env.CARPETA_ADJUNTOS || "./storage";
  * @param {object} datos - Cuerpo de la petición parseado.
  * @param {number} usuarioId - ID del usuario que hace la recepción (desde la sesión).
  * @param {string} [carpetaBase] - Raíz donde se guardan los archivos; ahí van los PNG de las firmas.
+ * @param {boolean} [soloClientesPropios=false] - Recepción llegó por excepción (65e): solo clientes propios.
  * @returns {{status: number, body: object}} Respuesta HTTP.
  */
 export async function rutaDocumentos(
@@ -78,6 +79,7 @@ export async function rutaDocumentos(
   datos,
   usuarioId,
   carpetaBase = carpetaPorOmision(),
+  soloClientesPropios = false,
 ) {
   // 1. Validación del documento (campos obligatorios, formato de periodo y vía de entrega)
   const faltantes = validarDocumento(datos);
@@ -98,6 +100,18 @@ export async function rutaDocumentos(
         error: "VALIDACION",
         mensaje:
           "Las firmas no son válidas. La imagen de la firma no es un PNG o pesa demasiado. Vuelve a firmar y guarda de nuevo.",
+      },
+    };
+  }
+
+  // 1b. Con Recepción por excepción solo se registra a clientes propios (antes de escribir nada)
+  if (soloClientesPropios && !(await esClientePropio(pool, datos.clienteId, usuarioId))) {
+    return {
+      status: 403,
+      body: {
+        error: "SIN_PERMISO",
+        mensaje:
+          "Este cliente no es tuyo: no eres su contador ni registraste sus documentos. Elige uno de tu lista. Pide a un administrador que revise tus permisos.",
       },
     };
   }

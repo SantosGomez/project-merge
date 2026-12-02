@@ -1,6 +1,6 @@
 const { query, conTransaccion } = require('../config/db');
 const { modulosDeUsuario, fijarRolDeModulo, MODULOS_POR_ROL } = require('./UsuarioModuloModel');
-const { modulosDelCatalogo, seccionesDe, nivelPorOmision } = require('../config/permisos');
+const { modulosDelCatalogo, seccionesDe, nivelPorOmision, puedeRecibirSeccion } = require('../config/permisos');
 
 /**
  * Permisos por sección (rebanada 65a).
@@ -48,7 +48,9 @@ function construirDetalle(cuenta, modulosCuenta, excepciones) {
     const rol = rolEnModulo(cuenta, modulo, fila);
     const secciones = seccionesDe(modulo).map((seccion) => {
       const nivelDelRol = fila ? nivelPorOmision(modulo, rol, seccion) : 'sin_acceso';
-      const excepcion = fila ? excepciones.get(`${modulo}|${seccion}`) : undefined;
+      // Una excepción guardada en una sección que el rol no puede recibir (65e) no cuenta.
+      const recibe = puedeRecibirSeccion(modulo, rol, seccion);
+      const excepcion = fila && recibe ? excepciones.get(`${modulo}|${seccion}`) : undefined;
       return {
         seccion,
         nivel: excepcion ?? nivelDelRol,

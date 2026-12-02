@@ -15,7 +15,7 @@ const { query } = require('../src/config/db');
  * Permisos por sección aplicados en Seguimiento (rebanada 65d).
  * - Cada ruta de seguimiento que pertenece a una sección pasa por `requierePermiso` (prueba de inventario).
  * - sin_acceso → 403 en formato de seguimiento ({ mensaje } de tres partes); lectura → solo GET;
- *   subir una sección a quien no la tiene → solo sus propios registros (resumen_equipo: todo el despacho).
+ *   subir una sección a quien no la tiene → solo sus propios registros (resumen_equipo: su equipo, 65e).
  * - Sin excepciones, nadie gana ni pierde acceso: lo comprueba `autorizacionMatriz.test.js` (tabla rol × ruta).
  * Requiere MariaDB. Solo crea y borra datos `zz_test_`.
  */
@@ -299,7 +299,7 @@ describe('subir una sección a quien no la tiene', () => {
     await restablecer();
   });
 
-  test('resumen_equipo a un contador: ve todo el despacho; editar exige edicion', async () => {
+  test('resumen_equipo a un contador: ve solo su equipo (65e); editar exige edicion', async () => {
     await restablecer();
     const delOtro = await crearCasoDePrueba(cuentas.auxiliar.id);
     assert.strictEqual((await pedir('contador', 'GET', '/contadores/resumen')).statusCode, 403);
@@ -309,18 +309,20 @@ describe('subir una sección a quien no la tiene', () => {
     assert.strictEqual(resumen.statusCode, 200);
     const lista = await pedir('contador', 'GET', '/contadores');
     assert.strictEqual(lista.statusCode, 200);
-    assert.ok(lista.body.contadores.some((c) => c.id === cuentas.administrador.id || c.id === cuentas.contador.id));
-    const casosDelAuxiliar = await pedir('contador', 'GET', `/contadores/${cuentas.auxiliar.id}/casos`);
-    assert.strictEqual(casosDelAuxiliar.statusCode, 200);
-    assert.ok(casosDelAuxiliar.body.casos.some((c) => c.id === delOtro), 've casos que no son suyos');
+    assert.deepStrictEqual(
+      lista.body.contadores.map((c) => c.id),
+      [cuentas.contador.id],
+    );
+    // El auxiliar de esta prueba no apoya a este contador: no es de su equipo.
+    assert.strictEqual((await pedir('contador', 'GET', `/contadores/${cuentas.auxiliar.id}/casos`)).statusCode, 403);
     assert.strictEqual((await pedir('contador', 'PATCH', `/casos/${delOtro}/prioridad`, { prioridad: 'Alta' })).statusCode, 403);
-    // Las capas de todo el despacho (casos importantes y entregas de auditorías) también las abre «Resumen del equipo».
     assert.strictEqual((await pedir('contador', 'GET', '/contadores/casos-importantes')).statusCode, 200);
     assert.strictEqual((await pedir('contador', 'GET', '/auditorias/calendario')).statusCode, 200);
 
     await fijar('contador', 'resumen_equipo', 'edicion');
+    // Con edición sigue sin tocar casos de fuera de su equipo (el detalle por equipo está en resumenEquipoPorEquipo.test.js).
     const cambio = await pedir('contador', 'PATCH', `/casos/${delOtro}/prioridad`, { prioridad: 'Alta' });
-    assert.strictEqual(cambio.statusCode, 200, JSON.stringify(cambio.body));
+    assert.strictEqual(cambio.statusCode, 403, JSON.stringify(cambio.body));
     await restablecer();
   });
 

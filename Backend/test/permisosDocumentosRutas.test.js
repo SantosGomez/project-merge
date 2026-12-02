@@ -383,7 +383,9 @@ describe('una sección subida a quien no la tiene muestra solo sus registros', (
     await fijar('practicante', 'recepcion', 'edicion');
     await fijar('practicante', 'direccionamiento', 'lectura');
     try {
-      const propio = await recepcionar('practicante', clienteA);
+      // 65e: con Recepción subida solo se registra a clientes propios (aquí, uno del que es contador).
+      const clienteSuyo = await crearCliente(cuentas.practicante.id);
+      const propio = await recepcionar('practicante', clienteSuyo);
       assert.strictEqual((await subir('practicante', propio.id, Buffer.from('mio'))).statusCode, 200);
       assert.strictEqual((await subir('practicante', docAjeno.id, Buffer.from('x'))).statusCode, 403);
 
@@ -460,6 +462,87 @@ describe('alcance propio: entregados, frecuentes, requeridos, expediente, semáf
     await entregar(docDeClienteP.id);
     await requerido(clienteR, PERIODO_ACTUAL, docPropio.id);
     await requerido(clienteR, PERIODO_OTRO, docAjeno.id);
+  });
+
+  test('catálogos (65e): con recepción subida solo ofrecen sus clientes; con recepción por rol, todos', async () => {
+    const idsDe = (r) => r.body.clientes.map((c) => c.id);
+    // Recepcionista (recepción por rol): catálogo completo.
+    const completo = await pedir('recepcionista', 'GET', '/doc/catalogos');
+    assert.ok(idsDe(completo).includes(clienteR) && idsDe(completo).includes(clienteP));
+
+    // Practicante con recepción subida: solo el cliente P (es su contador vía cliente_contador).
+    await fijar('practicante', 'recepcion', 'lectura');
+    try {
+      const r = await pedir('practicante', 'GET', '/doc/catalogos');
+      assert.strictEqual(r.statusCode, 200);
+      assert.ok(idsDe(r).includes(clienteP));
+      assert.ok(!idsDe(r).includes(clienteR), 'no ofrece clientes ajenos');
+      // El resto del catálogo no cambia.
+      assert.deepStrictEqual(r.body.empresas, completo.body.empresas);
+    } finally {
+      await restablecer('practicante');
+    }
+
+    // Con Recepción por rol (recepcionista) y otra sección subida, el catálogo sigue completo: el alcance se calcula sobre recepción.
+    await fijar('recepcionista', 'clientes', 'lectura');
+    try {
+      const r = await pedir('recepcionista', 'GET', '/doc/catalogos');
+      assert.strictEqual(r.statusCode, 200);
+      assert.ok(idsDe(r).includes(clienteR) && idsDe(r).includes(clienteP));
+    } finally {
+      await restablecer('recepcionista');
+    }
+  });
+
+  test('alta (65e): con recepción subida solo se registra a clientes propios; el ajeno da 403 sin crear fila', async () => {
+    // Un cliente aparte del practicante: los documentos de esta prueba no deben volver «propios» a clienteR ni clienteP.
+    const clienteQ = await crearCliente(cuentas.practicante.id);
+    const contar = async () => Number((await query('SELECT COUNT(*) AS n FROM documentos'))[0].n);
+    await fijar('practicante', 'recepcion', 'edicion');
+    try {
+      const antes = await contar();
+      const base = {
+        contadorId: cuentas.contador.id,
+        ...catalogos,
+        asunto: 'zz_test_ permisos',
+        prioridad: 'MEDIA',
+        periodo: PERIODO_ACTUAL,
+        viaEntrega: 'PRESENCIAL',
+        observaciones: null,
+        fechaLimiteSla: null,
+        firmaCliente: FIRMA,
+        firmaRecep: FIRMA,
+        adjuntos: [],
+      };
+      const ajeno = await pedir('practicante', 'POST', '/doc/documentos', { ...base, clienteId: clienteR });
+      assert.strictEqual(ajeno.statusCode, 403, JSON.stringify(ajeno.body));
+      assert.strictEqual(ajeno.body.error, 'SIN_PERMISO');
+      assert.match(ajeno.body.mensaje, /cliente/i);
+      assert.strictEqual(await contar(), antes, 'no escribe nada');
+
+      const propio = await pedir('practicante', 'POST', '/doc/documentos', { ...base, clienteId: clienteQ });
+      assert.strictEqual(propio.statusCode, 200, JSON.stringify(propio.body));
+      documentosCreados.push(propio.body.id);
+    } finally {
+      await restablecer('practicante');
+    }
+    // Con Recepción por rol (recepcionista) no cambia: cualquier cliente.
+    const libre = await pedir('recepcionista', 'POST', '/doc/documentos', {
+      clienteId: clienteQ,
+      contadorId: cuentas.contador.id,
+      ...catalogos,
+      asunto: 'zz_test_ permisos',
+      prioridad: 'MEDIA',
+      periodo: PERIODO_ACTUAL,
+      viaEntrega: 'PRESENCIAL',
+      observaciones: null,
+      fechaLimiteSla: null,
+      firmaCliente: FIRMA,
+      firmaRecep: FIRMA,
+      adjuntos: [],
+    });
+    assert.strictEqual(libre.statusCode, 200, JSON.stringify(libre.body));
+    documentosCreados.push(libre.body.id);
   });
 
   test('entregados: con direccionamiento por rol se ve todo; con la sección subida, solo lo propio', async () => {

@@ -315,7 +315,8 @@ describe('acciones de escritura según el nivel', () => {
   it('«Resumen del equipo»: asignar y cambiar prioridad piden edición; la pestaña de auditorías, acceso a ellas', () => {
     const pagina = leer('../src/pages/AdminDashboardPage.vue')
     assert.match(pagina, NIVEL('resumen_equipo'))
-    assert.match(pagina, /<AvisoSoloLectura\s+v-if="!puedeEditar"/)
+    // 65e: el auxiliar tiene su propio aviso; el de solo lectura pasa a `v-else-if`.
+    assert.match(pagina, /<AvisoSoloLectura\s+v-else-if="!puedeEditar"/)
     assert.equal(
       (pagina.match(/:puede-cambiar-prioridad="puedeEditar"/g) ?? []).length,
       2,

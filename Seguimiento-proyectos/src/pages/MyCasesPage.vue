@@ -37,7 +37,10 @@
       accion="registrarlos, editarlos, pasarlos ni cambiar su estado"
     />
     <div class="my-cases-page__head">
-      <p class="my-cases-page__lead">
+      <p v-if="soloConsulta" class="my-cases-page__lead">
+        Aquí están los casos que registraste, los que te asignó el administrador, los de tus auxiliares y los de los contadores a los que apoyas. Solo puedes consultarlos: usa «Ver» para abrir la ficha completa.
+      </p>
+      <p v-else class="my-cases-page__lead">
         Aquí están los casos que registraste, los que te asignó el administrador, los de tus auxiliares y los de los contadores a los que apoyas. Cambia el estado desde la lista; usa «Ver» para consultar la ficha completa sin cambiarla y «Editar» para modificarla.<template v-if="session.esAuxiliar"> Solo tu contador puede marcar un caso como importante.</template>
       </p>
       <q-btn

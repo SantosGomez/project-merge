@@ -2,7 +2,11 @@
   <section class="access-denied" role="alert" :aria-labelledby="titleId">
     <h2 :id="titleId" class="access-denied__title">Acceso denegado</h2>
 
-    <p class="access-denied__message">
+    <p v-if="seccionSinPermiso" class="access-denied__message">
+      No tienes acceso a {{ seccionSinPermiso }}. Tu cuenta no tiene permiso para esta sección: pide
+      a un administrador que te lo dé.
+    </p>
+    <p v-else class="access-denied__message">
       Esta dirección pertenece a una pantalla de otro perfil, así que no puedes verla. Vuelve a la
       pantalla principal de tu perfil para continuar.
     </p>
@@ -68,6 +72,8 @@ import { useRoute } from 'vue-router'
 import { useSessionStore } from '../stores/session.js'
 import { formatearRol } from '../utils/formateadores.js'
 import { MODULOS, vistaInicialDocumentos } from '../utils/modulos.js'
+import { nivelEn } from '../utils/permisos.js'
+import { nombreDeSeccion } from '../utils/permisosUsuario.js'
 
 /*
  * Aviso de acceso denegado (RF-6): se muestra en la dirección solicitada, sin cambiar de pantalla,
@@ -82,6 +88,18 @@ const sinAccesoAlModulo = computed(() => enDocumentos.value && !sesion.rolDocume
 const enSeccionDeSeguimiento = computed(
   () => route.meta?.modulo === MODULOS.seguimiento && Boolean(route.meta?.seccion),
 )
+
+/**
+ * Nombre visible de la sección cuando el aviso se debe a su permiso (65e): la vista declara su sección y la
+ * cuenta tiene el módulo pero esa sección en «sin acceso». Sin módulo, o en cualquier otra causa, es null y el
+ * aviso conserva su texto.
+ */
+const seccionSinPermiso = computed(() => {
+  const { modulo, seccion } = route.meta ?? {}
+  if (!modulo || !seccion || nivelEn(sesion, modulo, seccion) !== 'sin_acceso') return null
+  if (modulo === MODULOS.documentos && !sesion.rolDocumentos) return null
+  return nombreDeSeccion(modulo, seccion)
+})
 
 /** Pantalla principal del perfil o módulo conectado. */
 const homeRoute = computed(() => {

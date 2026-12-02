@@ -32,8 +32,8 @@ describe('Dashboard — rebanada D.3: filtro «Mis documentos» para rol Contado
     )
     assert.match(
       FUENTE_DASHBOARD,
-      /esContador\s*=\s*computed\(\(\)\s*=>\s*puedeCambiarEstado\.value\s*&&\s*!puedeRecepcionar\.value\)/,
-      'esContador debe derivarse de permisos sin hardcodear el nombre de rol',
+      /esContador\s*=\s*computed\(\(\)\s*=>\s*sesionApp\.rolDocumentos\s*===\s*'Contador'\)/,
+      '65e: el filtro es de quien tiene rol Contador en Documentos, sin depender de los permisos de Recepción',
     )
   })
 

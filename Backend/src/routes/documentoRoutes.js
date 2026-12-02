@@ -79,6 +79,19 @@ function permiso(secciones, nivel, mensaje) {
 /** Con alcance «propio», cuenta cuyos registros se muestran; con alcance completo, `null`. */
 const propiosDe = (req) => (req.alcance === 'propio' ? req.documentos.id : null);
 
+/**
+ * Clientes que ofrece el catálogo (65e): el alcance se calcula sobre «Recepción», que es la sección que usa el
+ * selector de cliente. Si Recepción le llegó por una excepción (su rol no la tiene), solo sus clientes; si la
+ * tiene por rol o no la tiene, el catálogo no cambia.
+ */
+function clientesPropiosEnRecepcion(req) {
+  const modulo = req.detallePermisos && req.detallePermisos.modulos.find((m) => m.modulo === 'documentos');
+  const recepcion = modulo && modulo.secciones.find((s) => s.seccion === 'recepcion');
+  return recepcion && recepcion.nivel !== 'sin_acceso' && recepcion.nivelDelRol === 'sin_acceso'
+    ? req.documentos.id
+    : null;
+}
+
 /** Con alcance «propio», el documento de la ruta (`:id`) debe ser de la persona. */
 const exigirDocumentoPropio = asyncHandler(async (req, res, next) => {
   if (req.alcance === 'propio' && !(await esDocumentoPropio(pool, id(req.params.id), req.documentos.id))) {
@@ -134,13 +147,15 @@ router.use(express.json({ limit: '2mb' }));
 router.get(
   '/catalogos',
   permiso(TODAS_LAS_SECCIONES, 'lectura', 'Tu cuenta no tiene permisos para consultar los catálogos.'),
-  manejar(() => rutaCatalogos(pool))
+  manejar((req) => rutaCatalogos(pool, clientesPropiosEnRecepcion(req)))
 );
 
 router.post(
   '/documentos',
   permiso('recepcion', 'edicion', 'Tu cuenta no tiene permisos para recepcionar documentos.'),
-  manejar((req) => rutaDocumentos(pool, req.body || {}, req.documentos.id, carpetaAdjuntos()))
+  manejar((req) =>
+    rutaDocumentos(pool, req.body || {}, req.documentos.id, carpetaAdjuntos(), clientesPropiosEnRecepcion(req) !== null)
+  )
 );
 router.get(
   '/documentos',
