@@ -63,10 +63,30 @@ export const nivelPorOmision = (modulo, rol, seccion) => {
 
 /**
  * Roles que pueden recibir una sección por excepción (65e). Una sección que no aparece aquí la puede recibir
- * cualquier rol. «Resumen del equipo» solo es para administrador, contador y auxiliar.
+ * cualquier rol. «Resumen del equipo» solo es para administrador, contador y auxiliar; «Auditorías», para
+ * administrador y contador.
  */
 export const ROLES_QUE_PUEDEN_RECIBIR = {
-  seguimiento: { resumen_equipo: ['administrador', 'contador', 'auxiliar'] },
+  seguimiento: {
+    resumen_equipo: ['administrador', 'contador', 'auxiliar'],
+    auditorias: ['administrador', 'contador'],
+  },
+}
+
+const ROL_EN_PLURAL = {
+  administrador: 'administradores',
+  contador: 'contadores',
+  auxiliar: 'auxiliares',
+}
+
+/** Texto con quiénes pueden tener una sección restringida, p. ej. «administradores y contadores». */
+export const quienesPuedenRecibir = (modulo, seccion) => {
+  const nombres = (ROLES_QUE_PUEDEN_RECIBIR[modulo]?.[seccion] ?? []).map(
+    (rol) => ROL_EN_PLURAL[rol] ?? rol,
+  )
+  return nombres.length > 1
+    ? `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`
+    : nombres.join('')
 }
 
 /** `false` si la sección no se le puede dar a ese rol por excepción. */

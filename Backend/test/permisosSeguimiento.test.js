@@ -278,26 +278,32 @@ describe('subir una sección a quien no la tiene', () => {
     await restablecer();
   });
 
-  test('auditorias a una recepcionista: registra y ve solo las que creó', async () => {
-    await restablecer();
-    const ajena = await pedir('contador', 'POST', '/auditorias', auditoriaValida(clienteGeneral.id));
-    assert.strictEqual(ajena.statusCode, 201, JSON.stringify(ajena.body));
+  // Decisión del usuario (2026-12-02): «Auditorías» solo es para administrador y contador.
+  for (const quien of ['auxiliar', 'recepcionista', 'sistema']) {
+    test(`auditorias no se le puede dar a ${quien}: PUT responde 400 y no guarda nada`, async () => {
+      await restablecer();
+      for (const nivel of ['lectura', 'edicion']) {
+        const r = await pedir('administrador', 'PUT', `/ajustes/usuarios/${cuentas[quien].id}/permisos`, {
+          modulos: [{ modulo: 'seguimiento', secciones: [{ seccion: 'auditorias', nivel }] }],
+        });
+        assert.strictEqual(r.statusCode, 400, JSON.stringify(r.body));
+        assert.match(r.body.mensaje, /Auditorías/);
+        assert.match(r.body.mensaje, /administradores y contadores/);
+      }
+      const filas = await query("SELECT 1 FROM usuario_permisos WHERE usuario_id = ? AND seccion = 'auditorias'", [
+        cuentas[quien].id,
+      ]);
+      assert.strictEqual(filas.length, 0);
+    });
 
-    await fijar('recepcionista', 'auditorias', 'edicion');
-    const propia = await pedir('recepcionista', 'POST', '/auditorias', auditoriaValida(clienteGeneral.id));
-    assert.strictEqual(propia.statusCode, 201, JSON.stringify(propia.body));
-    const lista = await pedir('recepcionista', 'GET', '/auditorias');
-    assert.strictEqual(lista.statusCode, 200);
-    assert.deepStrictEqual(
-      lista.body.auditorias.map((a) => a.id),
-      [propia.body.auditoria.id],
-      'no ve las de otros',
-    );
-    assert.strictEqual((await pedir('recepcionista', 'GET', `/auditorias/${ajena.body.auditoria.id}`)).statusCode, 403);
-    // El calendario de entregas de todas las auditorías es de todo el despacho («Resumen del equipo»).
-    assert.strictEqual((await pedir('recepcionista', 'GET', '/auditorias/calendario')).statusCode, 403);
-    await restablecer();
-  });
+    test(`auditorias: una excepción ya guardada de ${quien} no da acceso (403)`, async () => {
+      await restablecer();
+      await fijar(quien, 'auditorias', 'edicion');
+      assert.strictEqual((await pedir(quien, 'GET', '/auditorias')).statusCode, 403);
+      assert.strictEqual((await pedir(quien, 'POST', '/auditorias', auditoriaValida(clienteGeneral.id))).statusCode, 403);
+      await restablecer();
+    });
+  }
 
   test('resumen_equipo a un contador: ve solo su equipo (65e); editar exige edicion', async () => {
     await restablecer();

@@ -2,7 +2,14 @@ const UserModel = require('../models/UserModel');
 const PermisoModel = require('../models/PermisoModel');
 const { buildError } = require('../utils/errorUtils');
 const bitacora = require('../utils/bitacoraSeguridad');
-const { NIVELES, CATALOGO, seccionesDe, puedeRecibirSeccion } = require('../config/permisos');
+const {
+  NIVELES,
+  CATALOGO,
+  seccionesDe,
+  puedeRecibirSeccion,
+  quienesPuedenRecibir,
+  nombreSeccionRestringida,
+} = require('../config/permisos');
 
 /**
  * Permisos por sección de una cuenta (rebanada 65a). Rutas en /ajustes/usuarios/:id/permisos,
@@ -102,8 +109,8 @@ async function guardarPermisos(req, res) {
           .json(
             buildError(
               'No se puede dar esa sección',
-              'la sección «Resumen del equipo» de esta cuenta',
-              'Esa sección solo la pueden tener administradores, contadores y auxiliares',
+              `la sección «${nombreSeccionRestringida(seccion)}» de esta cuenta`,
+              `Esa sección solo la pueden tener ${quienesPuedenRecibir(m.modulo, seccion)}`,
             ),
           );
       }

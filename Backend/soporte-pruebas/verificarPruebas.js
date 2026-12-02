@@ -22,7 +22,7 @@ const MINIMOS = {
   'permisosCatalogo.test.js': 4,
   'permisosPorSeccion.test.js': 25,
   'permisosDocumentosRutas.test.js': 40,
-  'permisosSeguimiento.test.js': 25,
+  'permisosSeguimiento.test.js': 30,
   'resumenEquipoPorEquipo.test.js': 15,
   'esquemaClienteContador.test.js': 6,
   'clienteContadorModel.test.js': 13,

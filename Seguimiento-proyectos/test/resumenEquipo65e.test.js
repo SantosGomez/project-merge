@@ -56,6 +56,25 @@ describe('65e: la sección «Resumen del equipo» no se le puede dar a recepcion
     assert.equal(notaDeSeccion('seguimiento', 'contador', 'resumen_equipo'), '')
   })
 
+  it('«Auditorías» solo la pueden tener administradores y contadores (decisión 2026-12-02)', () => {
+    for (const rol of ['auxiliar', 'recepcionista', 'usuarios_de_sistema']) {
+      assert.equal(puedeRecibirSeccion('seguimiento', rol, 'auditorias'), false, rol)
+      assert.deepEqual(
+        opcionesDeNivel('seguimiento', rol, 'auditorias').map((o) => Boolean(o.disable)),
+        [false, true, true],
+        rol,
+      )
+      assert.match(
+        notaDeSeccion('seguimiento', rol, 'auditorias'),
+        /solo.*administradores y contadores\./,
+      )
+    }
+    for (const rol of ['administrador', 'contador']) {
+      assert.equal(puedeRecibirSeccion('seguimiento', rol, 'auditorias'), true, rol)
+      assert.equal(notaDeSeccion('seguimiento', rol, 'auditorias'), '')
+    }
+  })
+
   it('«Puede editar» en el Dashboard de Documentos aclara que no cambia estados a Recepcionista ni Practicante', () => {
     for (const rol of ['recepcionista', 'practicante']) {
       assert.match(notaDeSeccion('documentos', rol, 'dashboard'), /no permite cambiar el estado/)

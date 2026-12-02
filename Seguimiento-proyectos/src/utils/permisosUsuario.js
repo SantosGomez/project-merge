@@ -1,7 +1,12 @@
 // Lógica del diálogo «Permisos» y de los chips del directorio de Usuarios (rebanada 65b).
 // Sin Vue ni Quasar: el formulario es un objeto plano que el diálogo edita y compara con el original.
 
-import { CATALOGO, nivelPorOmision, puedeRecibirSeccion } from './permisosCatalogo.js'
+import {
+  CATALOGO,
+  nivelPorOmision,
+  puedeRecibirSeccion,
+  quienesPuedenRecibir,
+} from './permisosCatalogo.js'
 
 export const NOMBRES_MODULO = Object.freeze({
   seguimiento: 'Seguimiento',
@@ -66,7 +71,7 @@ export const opcionesDeNivel = (modulo, rol, seccion) =>
  */
 export const notaDeSeccion = (modulo, rol, seccion) => {
   if (!puedeRecibirSeccion(modulo, rol, seccion)) {
-    return 'Esta sección solo la pueden tener administradores, contadores y auxiliares.'
+    return `Esta sección solo la pueden tener ${quienesPuedenRecibir(modulo, seccion)}.`
   }
   if (
     modulo === 'documentos' &&

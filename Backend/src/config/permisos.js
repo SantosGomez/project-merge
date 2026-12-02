@@ -41,8 +41,32 @@ const CATALOGO = {
  * auxiliar; recepcionista y sistemas no la reciben aunque exista una excepción guardada.
  */
 const ROLES_QUE_PUEDEN_RECIBIR = {
-  seguimiento: { resumen_equipo: ['administrador', 'contador', 'auxiliar'] },
+  seguimiento: {
+    resumen_equipo: ['administrador', 'contador', 'auxiliar'],
+    // Decisión del usuario (2026-12-02): las auditorías solo son de administradores y contadores.
+    auditorias: ['administrador', 'contador'],
+  },
 };
+
+// Nombre visible de las secciones con restricción y de los roles, para los mensajes de error.
+const NOMBRE_SECCION_RESTRINGIDA = { resumen_equipo: 'Resumen del equipo', auditorias: 'Auditorías' };
+const ROL_EN_PLURAL = { administrador: 'administradores', contador: 'contadores', auxiliar: 'auxiliares' };
+
+/**
+ * Texto con quiénes pueden tener una sección restringida, p. ej. «administradores y contadores».
+ * @param {string} modulo
+ * @param {string} seccion
+ * @returns {string}
+ */
+function quienesPuedenRecibir(modulo, seccion) {
+  const nombres = ((ROLES_QUE_PUEDEN_RECIBIR[modulo] || {})[seccion] || []).map((rol) => ROL_EN_PLURAL[rol] || rol);
+  return nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}` : nombres.join('');
+}
+
+/** @returns {string} Nombre visible de una sección restringida. */
+function nombreSeccionRestringida(seccion) {
+  return NOMBRE_SECCION_RESTRINGIDA[seccion] || seccion;
+}
 
 /**
  * @param {string} modulo - Módulo del catálogo.
@@ -88,4 +112,6 @@ module.exports = {
   seccionesDe,
   nivelPorOmision,
   puedeRecibirSeccion,
+  quienesPuedenRecibir,
+  nombreSeccionRestringida,
 };
