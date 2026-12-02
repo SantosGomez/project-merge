@@ -27,7 +27,7 @@ const claveABytes = (clave) => {
  * @param {Object} [opciones.navegador] - `navigator`.
  * @param {Object} [opciones.ventana] - `window`.
  * @param {Function} [opciones.Notificacion] - API `Notification`.
- * @returns {{ soportado: boolean, esIphoneSinInstalar: Function, estaActivo: Function, activar: Function, desactivar: Function }}
+ * @returns {{ soportado: boolean, esIphoneSinInstalar: Function, estaActivo: Function, activar: Function, asegurarSuscripcion: Function, desactivar: Function }}
  */
 export const crearNotificadorPush = (opciones = {}) => {
   const servicio = opciones.servicio ?? servicioPorDefecto
@@ -108,26 +108,55 @@ export const crearNotificadorPush = (opciones = {}) => {
         if (permiso !== 'granted') return permiso
       }
 
-      const registro = await obtenerRegistro()
-      if (!registro) return 'sin-soporte'
-
-      let clave
-      try {
-        clave = await servicio.obtenerClave()
-      } catch {
-        return 'sin-llaves'
-      }
-
-      const suscripcion =
-        (await registro.pushManager.getSubscription()) ??
-        (await registro.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: claveABytes(clave),
-        }))
-      await servicio.suscribir(suscripcion.toJSON())
-      return 'suscrito'
+      return await suscribirEquipo()
     } catch {
       return 'error'
+    }
+  }
+
+  /**
+   * Suscribe este equipo (si falta) y registra la suscripción en el backend. Si el backend no la guarda,
+   * quita la del navegador para no quedar «suscrito» en el equipo y sin fila en el servidor.
+   * @returns {Promise<'suscrito'|'sin-soporte'|'sin-llaves'>} lanza si el backend no responde.
+   */
+  const suscribirEquipo = async () => {
+    const registro = await obtenerRegistro()
+    if (!registro) return 'sin-soporte'
+
+    let clave
+    try {
+      clave = await servicio.obtenerClave()
+    } catch {
+      return 'sin-llaves'
+    }
+
+    const previa = await registro.pushManager.getSubscription()
+    const suscripcion =
+      previa ??
+      (await registro.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: claveABytes(clave),
+      }))
+    try {
+      await servicio.suscribir(suscripcion.toJSON())
+    } catch (fallo) {
+      if (!previa) await suscripcion.unsubscribe().catch(() => {})
+      throw fallo
+    }
+    return 'suscrito'
+  }
+
+  /**
+   * Renueva la suscripción de este equipo sin pedir permiso: solo si el permiso ya está concedido.
+   * Sirve al abrir la app, porque cerrar sesión borra la suscripción del servidor. Nunca lanza.
+   * @returns {Promise<boolean>} true si el equipo quedó registrado en el backend.
+   */
+  const asegurarSuscripcion = async () => {
+    try {
+      if (!soportado || Notificacion.permission !== 'granted') return false
+      return (await suscribirEquipo()) === 'suscrito'
+    } catch {
+      return false
     }
   }
 
@@ -151,5 +180,5 @@ export const crearNotificadorPush = (opciones = {}) => {
     }
   }
 
-  return { soportado, esIphoneSinInstalar, estaActivo, activar, desactivar }
+  return { soportado, esIphoneSinInstalar, estaActivo, activar, asegurarSuscripcion, desactivar }
 }

@@ -155,9 +155,21 @@ const ayudaIphone = notificadorPush.esIphoneSinInstalar()
 // Qué pasó al pedir el permiso (bloqueado, ventana cerrada o el navegador no contestó); vacío si salió bien.
 const mensajeActivacion = ref('')
 const activando = ref(false)
+// El botón sale si aún no hay avisos en este equipo o si la preferencia está activa pero el push no
+// quedó registrado (por ejemplo, tras cerrar sesión): así se puede reintentar.
 const puedeActivarNotificaciones = computed(
-  () => notificador.soportado && !notificacionesActivas.value,
+  () =>
+    notificador.soportado &&
+    (!notificacionesActivas.value || (notificadorPush.soportado && !pushActivo.value)),
 )
+
+/**
+ * Estado real del push en este equipo. Con los avisos activados renueva la suscripción en silencio
+ * (cerrar sesión la borra del servidor); solo se da por activo si el backend la guardó. Así, si falla,
+ * la pestaña sigue mostrando su notificación de siempre.
+ */
+const sincronizarPush = async () =>
+  notificador.activas() ? notificadorPush.asegurarSuscripcion() : notificadorPush.estaActivo()
 
 const activarNotificaciones = async () => {
   activando.value = true
@@ -202,7 +214,7 @@ const cargarYNotificar = () => cargar(true)
 const alAbrir = async () => {
   // La preferencia pudo cambiarse en «Mi perfil» desde la última vez.
   notificacionesActivas.value = notificador.activas()
-  pushActivo.value = await notificadorPush.estaActivo()
+  pushActivo.value = await sincronizarPush()
   await cargar()
   if (noLeidas.value === 0) return
   try {
@@ -221,7 +233,7 @@ const dejarDeEscuchar = [
 ]
 
 onMounted(async () => {
-  pushActivo.value = await notificadorPush.estaActivo()
+  pushActivo.value = await sincronizarPush()
   cargar()
   intervalo = setInterval(cargar, 5 * 60 * 1000)
 })

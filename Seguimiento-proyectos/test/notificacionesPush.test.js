@@ -220,6 +220,39 @@ describe('estaActivo', () => {
   })
 })
 
+describe('asegurarSuscripcion', () => {
+  it('con permiso y sin suscripción suscribe el equipo y lo registra en el backend, sin pedir permiso', async () => {
+    const entorno = crearEntorno()
+    assert.equal(await entorno.crear().asegurarSuscripcion(), true)
+    assert.equal(entorno.registro.permisos, 0)
+    assert.equal(entorno.registro.subscribe.length, 1)
+    assert.deepEqual(entorno.registro.servidor, [{ accion: 'suscribir', datos: SUSCRIPCION }])
+  })
+
+  it('con una suscripción previa la vuelve a registrar en el backend (pudo borrarse al cerrar sesión)', async () => {
+    const entorno = crearEntorno({ suscripcionPrevia: true })
+    assert.equal(await entorno.crear().asegurarSuscripcion(), true)
+    assert.equal(entorno.registro.subscribe.length, 0)
+    assert.equal(entorno.registro.servidor.length, 1)
+  })
+
+  it('sin permiso concedido no pide permiso ni suscribe', async () => {
+    const entorno = crearEntorno({ permiso: 'default' })
+    assert.equal(await entorno.crear().asegurarSuscripcion(), false)
+    assert.equal(entorno.registro.permisos, 0)
+    assert.equal(entorno.registro.subscribe.length, 0)
+  })
+
+  it('si el backend no la guarda responde falso, sin lanzar (la pestaña sigue avisando por su cuenta)', async () => {
+    const entorno = crearEntorno({ errorServidor: { estado: 'servidor' } })
+    assert.equal(await entorno.crear().asegurarSuscripcion(), false)
+  })
+
+  it('sin soporte responde falso', async () => {
+    assert.equal(await crearEntorno({ conPushManager: false }).crear().asegurarSuscripcion(), false)
+  })
+})
+
 describe('desactivar', () => {
   it('quita la suscripción en el backend y en el navegador', async () => {
     const entorno = crearEntorno({ suscripcionPrevia: true })
@@ -279,5 +312,14 @@ describe('integración en la campana', () => {
       campana,
       /En iPhone, agrega la app a la pantalla de inicio \(Compartir → Agregar a pantalla de inicio\) y actívalos desde ahí\./,
     )
+  })
+
+  it('la campana renueva la suscripción al abrirse y solo da por activo el push si el backend la guardó', () => {
+    assert.match(campana, /asegurarSuscripcion/)
+    assert.doesNotMatch(campana, /pushActivo\.value = await notificadorPush\.estaActivo\(\)/)
+  })
+
+  it('el botón de activar vuelve a aparecer si la preferencia está activa pero el push no', () => {
+    assert.match(campana, /notificadorPush\.soportado && !pushActivo\.value/)
   })
 })
