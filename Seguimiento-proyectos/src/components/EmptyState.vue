@@ -1,7 +1,9 @@
 <template>
   <q-card flat class="empty-state" role="status" :aria-labelledby="titleId">
     <q-card-section>
-      <h2 :id="titleId" class="empty-state__title">{{ title }}</h2>
+      <component :is="`h${nivelTitulo}`" :id="titleId" class="empty-state__title">{{
+        title
+      }}</component>
       <p class="empty-state__message">{{ message }}</p>
 
       <div v-if="$slots.action" class="empty-state__action">
@@ -46,6 +48,12 @@ defineProps({
     type: String,
     default: '',
   },
+  /** Nivel del encabezado del título: 3 cuando el aviso va dentro de una sección con H2. */
+  nivelTitulo: {
+    type: Number,
+    default: 2,
+    validator: (nivel) => nivel >= 2 && nivel <= 6,
+  },
 })
 
 const emit = defineEmits(['action'])
@@ -82,7 +90,6 @@ const titleId = useId()
 .empty-state__action {
   margin-top: 16px;
 }
-
 
 /* El botón de Quasar trae la clase `no-outline`; el foco se refuerza a propósito (RNF-8). */
 .empty-state__button:focus-visible {

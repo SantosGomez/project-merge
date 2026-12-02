@@ -1,6 +1,8 @@
 <template>
   <q-banner class="error-state" role="alert" :aria-labelledby="titleId">
-    <h2 :id="titleId" class="error-state__title">{{ title }}</h2>
+    <component :is="`h${nivelTitulo}`" :id="titleId" class="error-state__title">{{
+      title
+    }}</component>
 
     <!--
       Si el detalle ya es un mensaje de tres partes (construirError), se separa para mostrar cada
@@ -71,6 +73,12 @@ const props = defineProps({
   retryLabel: {
     type: String,
     default: 'Reintentar',
+  },
+  /** Nivel del encabezado del título: 3 cuando el aviso va dentro de una sección con H2. */
+  nivelTitulo: {
+    type: Number,
+    default: 2,
+    validator: (nivel) => nivel >= 2 && nivel <= 6,
   },
 })
 

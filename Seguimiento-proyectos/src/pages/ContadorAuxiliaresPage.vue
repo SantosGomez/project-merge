@@ -5,6 +5,7 @@
         flat
         bordered
         class="perfil-page__tarjeta perfil-page__cuenta"
+        :class="{ 'perfil-page__cuenta--sola': !hayColumnaDerecha }"
         aria-labelledby="perfil-titulo-cuenta"
       >
         <q-card-section>
@@ -24,7 +25,12 @@
             </div>
           </div>
 
-          <ErrorState v-if="errorPerfil" :detail="mensajeErrorPerfil" @retry="cargarPerfil" />
+          <ErrorState
+            v-if="errorPerfil"
+            :nivel-titulo="3"
+            :detail="mensajeErrorPerfil"
+            @retry="cargarPerfil"
+          />
 
           <q-list v-else class="perfil-cuenta__datos" aria-label="Datos de tu cuenta">
             <q-item class="perfil-dato">
@@ -95,7 +101,7 @@
         </q-card-section>
       </q-card>
 
-      <div class="perfil-page__derecha">
+      <div v-if="hayColumnaDerecha" class="perfil-page__derecha">
         <section v-if="session.esContador" aria-labelledby="perfil-titulo-auxiliares">
           <q-card flat bordered class="perfil-page__tarjeta">
             <q-card-section>
@@ -132,6 +138,7 @@
 
               <ErrorState
                 v-else-if="screenStateName === SCREEN_STATES.error"
+                :nivel-titulo="3"
                 :detail="mensajeError"
                 @retry="retry"
               />
@@ -172,7 +179,7 @@
                         flat
                         no-caps
                         dense
-                        color="dg-error"
+                        color="dg-texto-secundario"
                         icon="person_remove"
                         label="Quitar"
                         class="control-touch boton-presionable"
@@ -188,6 +195,7 @@
 
                 <EmptyState
                   v-else
+                  :nivel-titulo="3"
                   title="Todavía no tienes auxiliares"
                   message="Agrega a quienes te ayudarán: verán tus casos y podrán cambiar su estado."
                   action-label="Agregar auxiliar"
@@ -219,6 +227,7 @@
 
               <ErrorState
                 v-else-if="errorContadores"
+                :nivel-titulo="3"
                 :detail="errorContadores.mensaje ?? 'el contador que apoyas.'"
                 @retry="cargarContadoresQueApoyo"
               />
@@ -256,6 +265,7 @@
 
               <EmptyState
                 v-else
+                :nivel-titulo="3"
                 title="Todavía no apoyas a ningún contador"
                 message="El despacho o un contador puede agregarte a su equipo; te llegará un aviso."
               />
@@ -297,12 +307,14 @@
 
               <ErrorState
                 v-else-if="carteraError"
+                :nivel-titulo="3"
                 :detail="carteraError.mensaje ?? 'tu cartera de clientes.'"
                 @retry="retryCartera"
               />
 
               <EmptyState
                 v-else-if="cartera.length === 0"
+                :nivel-titulo="3"
                 title="Todavía no tienes clientes en tu cartera"
                 message="Vincula los que atiendes con «Vincular clientes»."
               >
@@ -331,6 +343,9 @@
                   clearable
                   label="Buscar cliente"
                   for="cartera-buscar"
+                  name="buscar-cliente"
+                  autocomplete="off"
+                  spellcheck="false"
                   class="cartera__buscador"
                 >
                   <template #prepend>
@@ -415,7 +430,7 @@
                         flat
                         dense
                         no-caps
-                        color="dg-error"
+                        color="dg-texto-secundario"
                         icon="person_remove"
                         label="Quitar"
                         class="control-touch boton-presionable cartera-item__quitar"
@@ -502,6 +517,11 @@ const avisosActivos = ref(notificador.activas())
 const avisosBloqueados = ref(notificador.permiso() === 'denied')
 // Último resultado al pedir el permiso: si la ventana se cerró o el navegador no contestó, se explica aquí.
 const resultadoActivacion = ref('')
+// Administrador, sistemas y recepcionista no tienen secciones a la derecha: solo «Mi cuenta».
+const hayColumnaDerecha = computed(
+  () => session.esContador || session.esAuxiliar || session.trabajaCasos,
+)
+
 const textoAyudaAvisos = computed(() => {
   if (avisosBloqueados.value) return mensajeDeActivacion('denied')
   return (
@@ -747,7 +767,6 @@ async function confirmarQuitarDeCartera(cliente) {
       unelevated: true,
       class: 'control-touch boton-presionable',
     },
-    persistent: true,
     focus: 'cancel',
   }).onOk(async () => {
     try {
@@ -857,6 +876,12 @@ onBeforeUnmount(() => {
 .perfil-page__tarjeta {
   border-color: var(--dg-borde);
   border-radius: 8px;
+}
+
+/* Sin columna derecha, «Mi cuenta» no se estira a todo el ancho ni queda en 340 px. */
+.perfil-page__cuenta--sola {
+  width: 100%;
+  max-width: 560px;
 }
 
 .perfil-page__titulo-seccion {
@@ -999,6 +1024,10 @@ onBeforeUnmount(() => {
     flex: 0 0 340px;
   }
 
+  .perfil-page__cuenta--sola {
+    flex: 1 1 auto;
+  }
+
   .perfil-page__derecha {
     flex: 1 1 0;
     min-width: 0;
@@ -1046,6 +1075,7 @@ onBeforeUnmount(() => {
 .cartera__lista--scroll {
   max-height: 420px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .cartera-item__nombre {

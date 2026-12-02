@@ -268,6 +268,53 @@ describe('«Mi perfil»: sección «Mi cartera de clientes»', () => {
     assert.match(reglas[0], /flex-direction: column/)
   })
 
+  it('«Quitar» de cada fila va en tono secundario; el rojo queda solo en el botón de la confirmación', () => {
+    assert.doesNotMatch(plantilla, /color="dg-error"\s+icon="person_remove"/)
+    assert.equal(
+      (plantilla.match(/color="dg-texto-secundario"\s+icon="person_remove"/g) ?? []).length,
+      2,
+    )
+    assert.equal((fuente.match(/color: 'dg-error'/g) ?? []).length, 2)
+  })
+
+  it('las dos confirmaciones de quitar siguen el mismo criterio: sin datos que perder, no son persistentes', () => {
+    const confirmar = fuente.slice(fuente.indexOf('async function confirmarQuitarDeCartera'))
+    assert.doesNotMatch(confirmar.slice(0, confirmar.indexOf('.onOk(')), /persistent/)
+  })
+
+  it('sin secciones a la derecha no se dibuja la columna vacía y «Mi cuenta» no queda angosta', () => {
+    assert.match(plantilla, /<div v-if="hayColumnaDerecha" class="perfil-page__derecha">/)
+    assert.match(
+      fuente,
+      /const hayColumnaDerecha = computed\(\s*\(\) => session\.esContador \|\| session\.esAuxiliar \|\| session\.trabajaCasos,?\s*\)/,
+    )
+    assert.match(plantilla, /:class="\{ 'perfil-page__cuenta--sola': !hayColumnaDerecha \}"/)
+    assert.match(estilos, /\.perfil-page__cuenta--sola \{[^}]*max-width: 560px/)
+  })
+
+  it('los avisos de vacío y de error usan H3 dentro de las secciones con H2', () => {
+    const vacios = plantilla.match(/<EmptyState[\s\S]*?>/g) ?? []
+    const errores = plantilla.match(/<ErrorState[\s\S]*?\/>/g) ?? []
+    assert.ok(vacios.length >= 3 && errores.length >= 4)
+    for (const etiqueta of [...vacios, ...errores]) assert.match(etiqueta, /:nivel-titulo="3"/)
+    for (const archivo of [
+      '../src/components/EmptyState.vue',
+      '../src/components/ErrorState.vue',
+    ]) {
+      const componente = leer(archivo)
+      assert.match(componente, /<component\s+:is="`h\$\{nivelTitulo\}`"/, archivo)
+      assert.match(componente, /nivelTitulo: \{[\s\S]*?default: 2/, archivo)
+    }
+  })
+
+  it('el buscador no autocompleta ni corrige, y la lista con scroll no arrastra la página', () => {
+    const buscador = plantilla.slice(plantilla.indexOf('label="Buscar cliente"') - 200)
+    assert.match(buscador.slice(0, 600), /name="buscar-cliente"/)
+    assert.match(buscador.slice(0, 600), /autocomplete="off"/)
+    assert.match(buscador.slice(0, 600), /spellcheck="false"/)
+    assert.match(estilos, /\.cartera__lista--scroll \{[^}]*overscroll-behavior: contain/)
+  })
+
   it('la confirmación de quitar nombra al cliente y usa el movimiento de los diálogos', () => {
     const confirmar = fuente.slice(fuente.indexOf('async function confirmarQuitarDeCartera'))
     assert.match(confirmar, /\$q\.dialog\(\{\s*\.\.\.DIALOGO,/)
