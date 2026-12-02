@@ -106,7 +106,7 @@ describe('Aviso al administrador en el alta y el restablecimiento', () => {
       assert.match(
         leer(`../src/components/${dialogo}`),
         // Revisión de UI, rebanada 8: una sola ayuda que dice que es temporal y que se cambia al entrar.
-        /Al menos 8 caracteres\. Es temporal: al iniciar sesión, la persona tendrá que cambiarla por la suya\./,
+        /Mínimo 12 caracteres\. Es temporal: al iniciar sesión, la persona tendrá que cambiarla por la suya\./,
       )
     })
   }

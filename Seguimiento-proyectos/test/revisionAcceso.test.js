@@ -180,7 +180,7 @@ describe('Textos de acceso en trato de tú y sin jerga', () => {
 describe('Requisito de la contraseña nueva visible', () => {
   it('el requisito va como ayuda fija bajo el campo, no solo en un tooltip', () => {
     const campo = plantillaCambio.slice(plantillaCambio.indexOf('ref="nuevaInput"'), plantillaCambio.indexOf('ref="confirmacionInput"'))
-    assert.match(campo, /hint="Mínimo 8 caracteres, distinta a la que te dio el administrador\."/)
+    assert.match(campo, /hint="Mínimo 12 caracteres, distinta a la que te dio el administrador\."/)
     assert.doesNotMatch(campo, /cambio-form__help-icon/, 'ya no hace falta el icono de ayuda')
   })
 

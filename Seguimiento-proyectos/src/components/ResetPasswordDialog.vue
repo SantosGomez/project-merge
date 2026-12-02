@@ -47,7 +47,7 @@
               for="restablecer-password"
               v-model="password"
               :type="verPassword ? 'text' : 'password'"
-              placeholder="Al menos 8 caracteres"
+              placeholder="Mínimo 12 caracteres"
               autocomplete="new-password"
               outlined
               dense
@@ -89,8 +89,9 @@
               </template>
             </q-input>
             <p id="restablecer-password-ayuda" class="form-help">
-              Al menos 8 caracteres. Es temporal: al iniciar sesión, la persona tendrá que cambiarla por la suya. Compártela por un medio seguro.
+              Mínimo 12 caracteres. Es temporal: al iniciar sesión, la persona tendrá que cambiarla por la suya. Compártela por un medio seguro.
             </p>
+            <FuerzaContrasena :password="password" />
           </div>
 
           <p v-if="errorGeneral" class="error-banner" role="alert">{{ errorGeneral }}</p>
@@ -132,6 +133,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { copyToClipboard, useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 
+import FuerzaContrasena from './FuerzaContrasena.vue'
 import { restablecerContrasena } from '../services/userService.js'
 import { useSessionStore } from '../stores/session.js'
 import { MENSAJES_VALIDACION } from '../utils/constants.js'

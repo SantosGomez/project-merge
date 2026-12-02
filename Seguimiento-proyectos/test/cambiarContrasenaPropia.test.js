@@ -29,9 +29,9 @@ describe('authService.cambiarMiContrasena', () => {
     const api = { patch: async (url, cuerpo) => { llamadas.push([url, cuerpo]); return { data: { mensaje: 'ok' } } } }
     const servicio = crearAuthService({ api, almacen: almacenFalso() })
 
-    await servicio.cambiarMiContrasena({ passwordActual: 'actual-x1', password: 'nueva-y2' })
+    await servicio.cambiarMiContrasena({ passwordActual: 'actual-x1', password: 'nueva-clave-y2' })
 
-    assert.deepEqual(llamadas, [['/auth/mi-contrasena', { password_actual: 'actual-x1', password: 'nueva-y2' }]])
+    assert.deepEqual(llamadas, [['/auth/mi-contrasena', { password_actual: 'actual-x1', password: 'nueva-clave-y2' }]])
   })
 
   it('no toca la sesión guardada', async () => {
@@ -39,7 +39,7 @@ describe('authService.cambiarMiContrasena', () => {
     const api = { patch: async () => ({ data: {} }) }
     const servicio = crearAuthService({ api, almacen: almacenFalso() })
 
-    await servicio.cambiarMiContrasena({ passwordActual: 'actual-x1', password: 'nueva-y2' })
+    await servicio.cambiarMiContrasena({ passwordActual: 'actual-x1', password: 'nueva-clave-y2' })
 
     assert.deepEqual(claves, [])
   })
@@ -54,8 +54,8 @@ describe('authService.cambiarMiContrasena', () => {
 })
 
 describe('validarCambioContrasenaPropia', () => {
-  it('acepta actual, nueva de 8 o más distinta y confirmación igual', () => {
-    const { valido, errores } = validarCambioContrasenaPropia('actual-x1', 'nueva-y2z', 'nueva-y2z')
+  it('acepta actual, nueva de 12 o más distinta y confirmación igual', () => {
+    const { valido, errores } = validarCambioContrasenaPropia('actual-x1', 'nueva-clave-y2z', 'nueva-clave-y2z')
     assert.equal(valido, true)
     assert.deepEqual(errores, { actual: null, nueva: null, confirmacion: null })
   })
@@ -66,7 +66,7 @@ describe('validarCambioContrasenaPropia', () => {
     assert.ok(errores.actual && errores.nueva && errores.confirmacion)
   })
 
-  it('la nueva necesita 8 caracteres', () => {
+  it('la nueva necesita 12 caracteres', () => {
     assert.ok(validarCambioContrasenaPropia('actual-x1', 'corta', 'corta').errores.nueva)
   })
 
@@ -77,7 +77,7 @@ describe('validarCambioContrasenaPropia', () => {
   })
 
   it('la confirmación debe coincidir', () => {
-    const { valido, errores } = validarCambioContrasenaPropia('actual-x1', 'nueva-y2z', 'nueva-otra')
+    const { valido, errores } = validarCambioContrasenaPropia('actual-x1', 'nueva-clave-y2z', 'nueva-otra-clave')
     assert.equal(valido, false)
     assert.ok(errores.confirmacion)
   })

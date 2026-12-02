@@ -108,6 +108,8 @@ const PARES_DE_TEXTO = [
   ['texto-tenue', 'neutro-fondo'], ['error', 'error-fondo'], ['aviso-texto', 'superficie'], ['texto-secundario', 'superficie'],
   ['prioridad-alta', 'superficie'], ['prioridad-media', 'superficie'],
   ['prioridad-baja', 'superficie'], ['info-texto', 'superficie'],
+  // Barra de fuerza de la contraseña: nivel y requisitos en texto sobre blanco
+  ['exito', 'superficie'], ['importante-texto', 'superficie'],
 ]
 
 // Textos del menú lateral sobre su fondo oscuro ($primary de Quasar).

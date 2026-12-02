@@ -45,7 +45,7 @@ export const PROFILES = {
 export const MAX_CLIENT_LENGTH = 80
 
 /** Mínimo de caracteres de la contraseña en el alta de usuario (historia 9a). */
-export const MIN_PASSWORD_LENGTH = 8
+export const MIN_PASSWORD_LENGTH = 12
 
 /** Máximo de caracteres del nombre y del correo de una cuenta (columnas de 150 en la base). */
 export const MAX_NOMBRE_CORREO_LENGTH = 150
@@ -68,7 +68,7 @@ export const MENSAJES_VALIDACION = Object.freeze({
   correo_demasiado_largo: 'El correo supera los 150 caracteres permitidos.',
   correo_invalido: 'Escribe un correo válido, por ejemplo nombre@delgrow.mx.',
   password_requerida: 'La contraseña es obligatoria.',
-  password_corta: 'La contraseña debe tener al menos 8 caracteres.',
+  password_corta: 'La contraseña debe tener al menos 12 caracteres.',
   rol_requerido: 'Elige el rol de la cuenta.',
 })
 

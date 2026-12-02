@@ -175,7 +175,7 @@ test('validarPrioridad rechaza valores fuera de la lista y las minúsculas', () 
 
 // --- validarAltaUsuario (historia 9a, con nombre y correo) ----------------
 
-const ALTA = { nombre: 'Ana Karen Ramírez', correo: 'kramirez@delgrow.mx', password: '12345678', rol: 'contador' }
+const ALTA = { nombre: 'Ana Karen Ramírez', correo: 'kramirez@delgrow.mx', password: 'rojo azul uno', rol: 'contador' }
 const validarAlta = (cambios = {}) => {
   const datos = { ...ALTA, ...cambios }
   return validarAltaUsuario(datos.nombre, datos.correo, datos.password, datos.rol)
@@ -208,11 +208,11 @@ test('validarAltaUsuario admite hasta 150 caracteres en nombre y correo', () => 
   assert.equal(validarAlta({ correo: correoDe(151) }).errores.correo, 'correo_demasiado_largo')
 })
 
-test('validarAltaUsuario exige una contraseña de al menos 8 caracteres sin contar espacios', () => {
+test('validarAltaUsuario exige una contraseña de al menos 12 caracteres sin contar espacios', () => {
   assert.equal(validarAlta({ password: '' }).errores.password, 'password_requerida')
-  assert.equal(validarAlta({ password: '1234567' }).errores.password, 'password_corta')
+  assert.equal(validarAlta({ password: '12345678901' }).errores.password, 'password_corta')
   // El login recorta la contraseña: los espacios extremos no cuentan para el mínimo.
-  assert.equal(validarAlta({ password: ' 1234567 ' }).errores.password, 'password_corta')
+  assert.equal(validarAlta({ password: ' 12345678901 ' }).errores.password, 'password_corta')
 })
 
 test('validarAltaUsuario exige elegir uno de los tres roles', () => {
@@ -226,14 +226,14 @@ test('validarAltaUsuario exige elegir uno de los tres roles', () => {
 
 // --- validarContrasenaNueva (contraseña propia tras el primer login) -------
 
-test('validarContrasenaNueva acepta 8 o más caracteres confirmados, sin contar espacios extremos', () => {
-  assert.deepEqual(validarContrasenaNueva(' MiClave2 ', 'MiClave2'), {
+test('validarContrasenaNueva acepta 12 o más caracteres confirmados, sin contar espacios extremos', () => {
+  assert.deepEqual(validarContrasenaNueva(' MiClave2Larga ', 'MiClave2Larga'), {
     valido: true,
     errores: { nueva: null, confirmacion: null },
   })
 })
 
-test('validarContrasenaNueva pide la nueva con 8 o más y la confirmación igual', () => {
+test('validarContrasenaNueva pide la nueva con 12 o más y la confirmación igual', () => {
   assert.deepEqual(validarContrasenaNueva('', ''), {
     valido: false,
     errores: { nueva: 'password_requerida', confirmacion: 'confirmacion_requerida' },
@@ -242,7 +242,7 @@ test('validarContrasenaNueva pide la nueva con 8 o más y la confirmación igual
     valido: false,
     errores: { nueva: 'password_corta', confirmacion: null },
   })
-  assert.deepEqual(validarContrasenaNueva('MiClave22', 'MiClave23'), {
+  assert.deepEqual(validarContrasenaNueva('MiClave2Larga', 'MiClave3Larga'), {
     valido: false,
     errores: { nueva: null, confirmacion: 'confirmacion_distinta' },
   })
@@ -257,19 +257,19 @@ test('validarContrasenaNueva avisa que no coinciden aunque la nueva todavía sea
 
 // --- validarRestablecimiento (historia 9b) ---------------------------------
 
-test('validarRestablecimiento acepta un correo con forma de correo y una contraseña de 8, sin contar espacios', () => {
-  assert.deepEqual(validarRestablecimiento('  KRamirez@DelGrow.MX  ', ' 12345678 '), {
+test('validarRestablecimiento acepta un correo con forma de correo y una contraseña de 12, sin contar espacios', () => {
+  assert.deepEqual(validarRestablecimiento('  KRamirez@DelGrow.MX  ', ' 123456789012 '), {
     valido: true,
     errores: { correo: null, password: null },
   })
 })
 
-test('validarRestablecimiento rechaza correo vacío o sin forma de correo y contraseña vacía o de menos de 8', () => {
+test('validarRestablecimiento rechaza correo vacío o sin forma de correo y contraseña vacía o de menos de 12', () => {
   assert.deepEqual(validarRestablecimiento('   ', ''), {
     valido: false,
     errores: { correo: 'correo_requerido', password: 'password_requerida' },
   })
-  assert.deepEqual(validarRestablecimiento('kramirez@delgrow', ' 1234567 '), {
+  assert.deepEqual(validarRestablecimiento('kramirez@delgrow', ' 12345678901 '), {
     valido: false,
     errores: { correo: 'correo_invalido', password: 'password_corta' },
   })

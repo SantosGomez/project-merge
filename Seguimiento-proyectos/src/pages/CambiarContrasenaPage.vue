@@ -37,7 +37,7 @@
           :color="coinciden ? 'dg-exito-oscuro' : undefined"
           :rules="[reglaNueva]"
           lazy-rules
-          hint="Mínimo 8 caracteres, distinta a la que te dio el administrador."
+          hint="Mínimo 12 caracteres, distinta a la que te dio el administrador."
           @update:model-value="alEscribir"
         >
           <template #prepend>
@@ -65,6 +65,8 @@
             </q-btn>
           </template>
         </q-input>
+
+        <FuerzaContrasena :password="form.nueva" />
 
         <q-input
           ref="confirmacionInput"
@@ -141,6 +143,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 
+import FuerzaContrasena from '../components/FuerzaContrasena.vue'
 import { useSessionStore } from '../stores/session.js'
 import { validarContrasenaNueva } from '../utils/validators.js'
 
@@ -154,7 +157,7 @@ const sesion = useSessionStore()
 
 const MENSAJES = {
   password_requerida: 'Falta la contraseña nueva. Escríbela para continuar.',
-  password_corta: 'La contraseña nueva debe tener al menos 8 caracteres.',
+  password_corta: 'La contraseña nueva debe tener al menos 12 caracteres.',
   confirmacion_requerida: 'Falta confirmar la contraseña. Escríbela otra vez.',
   confirmacion_distinta: 'Las contraseñas no coinciden. Escríbelas igual.',
 }

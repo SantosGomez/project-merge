@@ -109,7 +109,7 @@ const errorDeTextoObligatorio = (valor, campo) => {
 
 /** Valida el alta de una cuenta (historia 9a, con nombre y correo).
  * Mismas reglas que el backend: nombre y correo de hasta 150 caracteres, correo con forma
- * de correo, contraseña de al menos 8 y uno de los tres roles.
+ * de correo, contraseña de al menos 12 y uno de los tres roles.
  * @returns {{ valido: boolean, errores: { nombre: string|null, correo: string|null, password: string|null, rol: string|null } }}
  */
 export const validarAltaUsuario = (nombre, correo, password, rol) => {
@@ -143,7 +143,7 @@ export const validarEdicionUsuario = (nombre, correo, rol) => {
 }
 
 /** Valida la contraseña propia que crea la persona tras entrar con la asignada:
- * de al menos 8 (sin contar espacios extremos, como el login) y confirmada igual.
+ * de al menos 12 (sin contar espacios extremos, como el login) y confirmada igual.
  * Que sea distinta a la asignada lo comprueba el backend.
  * @returns {{ valido: boolean, errores: { nueva: string|null, confirmacion: string|null } }}
  */
@@ -185,7 +185,7 @@ export const validarCambioContrasenaPropia = (actual, nueva, confirmacion) => {
 }
 
 /** Valida el restablecimiento de contraseña (historia 9b) con las mismas reglas que el alta:
- * correo obligatorio, de hasta 150 caracteres y con forma de correo; contraseña de al menos 8.
+ * correo obligatorio, de hasta 150 caracteres y con forma de correo; contraseña de al menos 12.
  * @returns {{ valido: boolean, errores: { correo: string|null, password: string|null } }}
  */
 export const validarRestablecimiento = (correo, password) => {
