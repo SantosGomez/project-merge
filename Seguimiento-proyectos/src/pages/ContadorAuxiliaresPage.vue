@@ -179,7 +179,7 @@
                         flat
                         no-caps
                         dense
-                        color="dg-texto-secundario"
+                        color="dg-error"
                         icon="person_remove"
                         label="Quitar"
                         class="control-touch boton-presionable"
@@ -294,7 +294,7 @@
                 outline
                 no-caps
                 color="primary"
-                icon="person_add"
+                icon="add_business"
                 label="Vincular clientes"
                 class="control-touch boton-presionable cartera__vincular"
                 @click="dialogoVincularAbierto = true"
@@ -430,8 +430,8 @@
                         flat
                         dense
                         no-caps
-                        color="dg-texto-secundario"
-                        icon="person_remove"
+                        color="dg-error"
+                        icon="domain_disabled"
                         label="Quitar"
                         class="control-touch boton-presionable cartera-item__quitar"
                         :aria-label="`Quitar a ${cliente.nombre} de tu cartera`"
@@ -1119,14 +1119,17 @@ onBeforeUnmount(() => {
 
 .cartera__vincular {
   margin-top: 8px;
+  margin-bottom: 12px;
   min-height: 44px;
 }
 
+/* Cifras y «Quitar» en una sola línea: la fila no crece al doble de alto. */
 .cartera-item__acciones {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 16px;
   min-width: 180px;
 }
 

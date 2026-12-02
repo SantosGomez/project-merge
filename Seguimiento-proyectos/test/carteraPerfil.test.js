@@ -268,10 +268,13 @@ describe('«Mi perfil»: sección «Mi cartera de clientes»', () => {
     assert.match(reglas[0], /flex-direction: column/)
   })
 
-  it('«Quitar» de cada fila va en tono secundario; el rojo queda solo en el botón de la confirmación', () => {
-    assert.doesNotMatch(plantilla, /color="dg-error"\s+icon="person_remove"/)
+  it('«Quitar» de cada fila va en rojo, igual que el botón de la confirmación', () => {
+    assert.doesNotMatch(
+      plantilla,
+      /color="dg-texto-secundario"\s+icon="(person_remove|domain_disabled)"/,
+    )
     assert.equal(
-      (plantilla.match(/color="dg-texto-secundario"\s+icon="person_remove"/g) ?? []).length,
+      (plantilla.match(/color="dg-error"\s+icon="(person_remove|domain_disabled)"/g) ?? []).length,
       2,
     )
     assert.equal((fuente.match(/color: 'dg-error'/g) ?? []).length, 2)
@@ -313,6 +316,47 @@ describe('«Mi perfil»: sección «Mi cartera de clientes»', () => {
     assert.match(buscador.slice(0, 600), /autocomplete="off"/)
     assert.match(buscador.slice(0, 600), /spellcheck="false"/)
     assert.match(estilos, /\.cartera__lista--scroll \{[^}]*overscroll-behavior: contain/)
+  })
+
+  it('«Vincular clientes» deja aire con la lista y los iconos de la cartera son de empresa', () => {
+    assert.match(estilos, /\.cartera__vincular \{[^}]*margin-bottom: 12px/)
+    assert.match(plantilla, /icon="add_business"\s+label="Vincular clientes"/)
+    assert.match(
+      plantilla,
+      /icon="domain_disabled"\s+label="Quitar"\s+class="[^"]*cartera-item__quitar"/,
+    )
+    assert.doesNotMatch(
+      plantilla.slice(plantilla.indexOf('perfil-titulo-cartera')),
+      /person_(add|remove)/,
+    )
+  })
+
+  it('en escritorio las cifras y «Quitar» van en una sola línea', () => {
+    const escritorio = estilos.slice(
+      0,
+      estilos.indexOf('@media (max-width: 599px)', estilos.indexOf('.cartera-item__acciones')),
+    )
+    const regla = escritorio.match(/\n\.cartera-item__acciones \{[^}]*\}/)?.[0] ?? ''
+    assert.match(regla, /flex-direction: row/)
+    assert.match(regla, /align-items: center/)
+  })
+
+  it('al abrir «Vincular clientes» el foco va al buscador', () => {
+    const dialogo = plantillaDe(leer('../src/components/VincularClientesDialog.vue'))
+    assert.match(dialogo, /<q-input\s+v-model="busqueda"[^>]*\bautofocus\b/)
+  })
+
+  it('la ayuda del buscador va como hint fijo, no como tooltip que el foco abre y Esc cierra primero', () => {
+    const dialogo = plantillaDe(leer('../src/components/VincularClientesDialog.vue'))
+    const buscador = dialogo.slice(
+      dialogo.indexOf('v-model="busqueda"'),
+      dialogo.indexOf('</q-input>'),
+    )
+    assert.match(
+      buscador,
+      /hint="Escribe al menos 2 caracteres; no importan mayúsculas ni acentos\."/,
+    )
+    assert.doesNotMatch(buscador, /<q-tooltip>/)
   })
 
   it('la confirmación de quitar nombra al cliente y usa el movimiento de los diálogos', () => {

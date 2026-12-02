@@ -21,10 +21,12 @@
       <q-card-section class="vincular-dialog__cuerpo">
         <q-input
           v-model="busqueda"
+          autofocus
           dense
           outlined
           clearable
           label="Buscar cliente"
+          hint="Escribe al menos 2 caracteres; no importan mayúsculas ni acentos."
           for="vincular-buscar"
           class="vincular-dialog__buscador"
           @update:model-value="alEscribir"
@@ -32,7 +34,6 @@
           <template #prepend>
             <q-icon name="search" aria-hidden="true" />
           </template>
-          <q-tooltip>Escribe al menos 2 caracteres; no importan mayúsculas ni acentos.</q-tooltip>
         </q-input>
 
         <div v-if="cargando" class="vincular-dialog__cargando" aria-busy="true">
