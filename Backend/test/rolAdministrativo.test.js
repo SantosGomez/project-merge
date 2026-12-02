@@ -99,7 +99,7 @@ describe('rol administrativo', () => {
     assert.match(respuesta.body.mensaje, /administrativo/);
   });
 
-  test('en Permisos solo trae «Mi Calendario» en edición; el resto, sin acceso', async () => {
+  test('en Permisos trae «Mi Calendario» y «Honorarios» en edición; el resto, sin acceso', async () => {
     const respuesta = await pedir('GET', `/ajustes/usuarios/${administrativo.id}/permisos`, undefined, tokenSistema);
     assert.strictEqual(respuesta.statusCode, 200, JSON.stringify(respuesta.body));
     const seguimiento = respuesta.body.modulos.find((m) => m.modulo === 'seguimiento');
@@ -111,6 +111,7 @@ describe('rol administrativo', () => {
       auditorias: 'sin_acceso',
       calendario: 'edicion',
       directorio: 'sin_acceso',
+      honorarios: 'edicion',
     });
   });
 

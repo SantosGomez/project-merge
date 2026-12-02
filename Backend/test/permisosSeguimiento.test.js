@@ -117,6 +117,7 @@ describe('inventario: toda ruta de una sección pasa por requierePermiso', () =>
     'counterRoutes',
     'auditoriaRoutes',
     'juntaRoutes',
+    'honorarioRoutes',
     'clienteRoutes',
     'userRoutes',
     'actividadRoutes',

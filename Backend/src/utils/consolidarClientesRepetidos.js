@@ -243,7 +243,7 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
   }
   await ejec('DELETE FROM actividades_mes WHERE cliente_id = ?', [fuenteId]);
 
-  for (const tabla of ['registros_tiempo', 'documentos', 'cliente_doc_requeridos']) {
+  for (const tabla of ['registros_tiempo', 'documentos', 'cliente_doc_requeridos', 'honorarios']) {
     await ejec(`UPDATE ${tabla} SET cliente_id = ? WHERE cliente_id = ?`, [destinoId, fuenteId]);
   }
   // Rebanada 63d: lo ligado por `cliente_id` se mueve por id (con la copia del nombre al día); el texto solo

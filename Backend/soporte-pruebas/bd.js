@@ -145,6 +145,19 @@ async function limpiarDatosDePrueba() {
   const idsUsuarios = await idsDeUsuariosRegistrados();
   const idsCasos = [...casosCreados];
 
+  // Honorarios de las cuentas y de los clientes de prueba (tienen llaves hacia usuarios y clientes).
+  if (idsUsuarios.length > 0) {
+    const marcas = idsUsuarios.map(() => '?').join(', ');
+    await query(`DELETE FROM honorarios WHERE encargado_id IN (${marcas}) OR creado_por IN (${marcas})`, [
+      ...idsUsuarios,
+      ...idsUsuarios,
+    ]);
+  }
+  if (clientesCreados.length > 0) {
+    const marcas = clientesCreados.map(() => '?').join(', ');
+    await query(`DELETE FROM honorarios WHERE cliente_id IN (${marcas})`, clientesCreados);
+  }
+
   if (idsCasos.length > 0) {
     const marcas = idsCasos.map(() => '?').join(', ');
     await query(`DELETE FROM casos WHERE id IN (${marcas})`, idsCasos);

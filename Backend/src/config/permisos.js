@@ -27,6 +27,8 @@ const CATALOGO = {
         administrativo: 'edicion',
       },
       directorio: { recepcionista: 'lectura' },
+      // Rebanada 66: el contador consulta solo las filas donde es el encargado (lo aplica HonorarioModel).
+      honorarios: { administrador: 'edicion', administrativo: 'edicion', contador: 'lectura' },
     },
   },
   documentos: {
@@ -51,12 +53,22 @@ const ROLES_QUE_PUEDEN_RECIBIR = {
     resumen_equipo: ['administrador', 'contador', 'auxiliar'],
     // Decisión del usuario (2026-12-02): las auditorías solo son de administradores y contadores.
     auditorias: ['administrador', 'contador'],
+    honorarios: ['administrador', 'administrativo', 'contador'],
   },
 };
 
 // Nombre visible de las secciones con restricción y de los roles, para los mensajes de error.
-const NOMBRE_SECCION_RESTRINGIDA = { resumen_equipo: 'Resumen del equipo', auditorias: 'Auditorías' };
-const ROL_EN_PLURAL = { administrador: 'administradores', contador: 'contadores', auxiliar: 'auxiliares' };
+const NOMBRE_SECCION_RESTRINGIDA = {
+  resumen_equipo: 'Resumen del equipo',
+  auditorias: 'Auditorías',
+  honorarios: 'Honorarios',
+};
+const ROL_EN_PLURAL = {
+  administrador: 'administradores',
+  contador: 'contadores',
+  auxiliar: 'auxiliares',
+  administrativo: 'administrativos',
+};
 
 /**
  * Texto con quiénes pueden tener una sección restringida, p. ej. «administradores y contadores».

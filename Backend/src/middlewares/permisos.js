@@ -17,6 +17,7 @@ const ETIQUETAS_SEGUIMIENTO = {
   auditorias: 'Auditorías',
   calendario: 'Mi Calendario',
   directorio: 'Directorio',
+  honorarios: 'Honorarios',
 };
 
 /**

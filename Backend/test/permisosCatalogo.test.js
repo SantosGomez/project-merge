@@ -22,6 +22,7 @@ const ESPERADO_SEGUIMIENTO = {
     administrativo: 'edicion',
   },
   directorio: { recepcionista: 'lectura' },
+  honorarios: { administrador: 'edicion', administrativo: 'edicion', contador: 'lectura' },
 };
 const ROLES_SEGUIMIENTO = ['administrador', 'contador', 'auxiliar', 'recepcionista', 'administrativo', 'usuarios_de_sistema'];
 

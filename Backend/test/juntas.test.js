@@ -126,7 +126,7 @@ describe('/juntas', () => {
     assert.strictEqual(r.statusCode, 200);
     for (const u of r.body.usuarios) {
       assert.deepStrictEqual(Object.keys(u).sort(), ['id', 'nombre', 'rol']);
-      assert.ok(['administrador', 'contador', 'auxiliar', 'recepcionista'].includes(u.rol), u.rol);
+      assert.ok(['administrador', 'contador', 'auxiliar', 'recepcionista', 'administrativo'].includes(u.rol), u.rol);
     }
     const ids = r.body.usuarios.map((u) => u.id);
     assert.ok(!ids.includes(cuentas.contador1.id), 'no incluye a quien pide');

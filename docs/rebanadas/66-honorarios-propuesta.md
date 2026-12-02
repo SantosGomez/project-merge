@@ -3,7 +3,7 @@
 - **Riesgo:** medio-alto (rol nuevo en `usuarios.rol`, tabla nueva, rutas nuevas con permiso de sección y vista nueva en el menú)
 - **Implementa:** Claude (Sonnet, `implementer`), una sub-rebanada a la vez
 - **Revisa:** Claude (`reviewer` con Opus) en 66a, 66b y 66d; `reviewer-ligero` en 66c y 66e
-- **Estado:** propuesta aprobada por el usuario (2026-12-02). 66a en curso.
+- **Estado:** propuesta aprobada por el usuario (2026-12-02). 66a y 66b hechas y aprobadas; sigue 66c.
 
 ## Léelo primero
 
@@ -137,4 +137,15 @@ Ninguna. Antes de 66a: confirmar con el usuario que la propuesta queda aprobada.
 - **Pruebas nuevas:** `Backend/test/rolAdministrativo.test.js` (10, en `MINIMOS`) y `Seguimiento-proyectos/test/rolAdministrativo.test.js` (10). Actualizadas las que comparaban listas exactas de roles (`autorizacionMatriz`, `permisosCatalogo`, `seed`, `validationUtils`, `editarUsuario` y siete del frontend).
 - **Puertas:** backend 126 archivos sin fallos (1596 pruebas), `verificarPruebas` OK (109 archivos, 1280/1183); frontend 2610/2611 (el fallo conocido de `selectorModulos`), lint y build verdes; Prettier: ningún archivo tocado empeoró frente a HEAD. Navegador (implementer): login → `/modulos` → solo «Mi Calendario» a 1440 y 375, junta creada, otras rutas con «Acceso denegado». 0 filas `zz_test_%`.
 - **Revisión (Opus):** aprobada. El orquestador corrigió dos hallazgos menores: `juntasRespuestas.test.js` ahora recorre también `administrativo` y la prueba de edición del rol relee el rol guardado.
-- **Pendientes para el usuario:** el administrativo no puede ligar clientes a sus juntas (`condicionDeElegibles` le da ninguno; el campo es opcional); un administrador podría subirle por excepción `mi_trabajo`, `mi_resumen` o `directorio` (si «solo calendario» debe ser estricto, va en `ROLES_QUE_PUEDEN_RECIBIR`); `importarCuentas.js` no conoce el rol.
+- **Pendientes para el usuario (66a):** el administrativo no puede ligar clientes a sus juntas (`condicionDeElegibles` le da ninguno; el campo es opcional); un administrador podría subirle por excepción `mi_trabajo`, `mi_resumen` o `directorio` (si «solo calendario» debe ser estricto, va en `ROLES_QUE_PUEDEN_RECIBIR`); `importarCuentas.js` no conoce el rol.
+
+### 66b (implementada y aprobada por el reviewer con Opus, 2026-12-02; sin commit)
+
+- **Backend nuevo:** `routes/honorarioRoutes.js`, `controllers/honorarioController.js`, `models/HonorarioModel.js`, montados en `/honorarios`; tabla `honorarios` (`migrarHonorarios()` en `seed.js`, idempotente, más FK `fk_honorarios_creado_por` que no estaba en la propuesta).
+- **Permisos:** sección `honorarios` (administrador y administrativo `edicion`, contador `lectura`) en `permisos.js` y la copia del frontend, `ROLES_QUE_PUEDEN_RECIBIR`, nombre y ayuda en `permisosUsuario.js`. El nivel efectivo sale de `req.detallePermisos`, no de `req.alcance`: `edicion` = todo; `lectura` = solo filas como encargado y solo `minutos_trabajo` (otro campo → 403 antes de buscar la fila; fila ajena = inexistente, 404 con el mismo cuerpo); contador sin filas → 403 en GET.
+- **`honorarios_propios`** en login y `/auth/perfil` (una consulta `LIMIT 1`).
+- **Validaciones:** montos `^\d{1,10}(\.\d{1,2})?$` sumados en centavos; participaciones ≤ total también al editar; encargado con rol `contador` (`usuarios` no tiene `activo`); caso del mismo cliente; fechas sin `new Date('AAAA-MM-DD')`. Bitácora `honorario_creado/_editado/_borrado`.
+- **Pruebas:** `honorarios.test.js` (31, en `MINIMOS` con 25); actualizadas `authRoutes`, `miPerfil`, `autorizacionMatriz`, `permisosSeguimiento`, `permisosCatalogo`, `rolAdministrativo`; `limpiarDatosDePrueba` borra honorarios de prueba antes que usuarios y clientes. El orquestador agregó `administrativo` a `juntas.test.js:129` (fallaba desde que existe una cuenta real con ese rol).
+- **Puertas:** backend sin fallos por archivo; `verificarPruebas` OK (110 archivos, 1311/1208); frontend 2613/2614 (fallo conocido), lint y build verdes. 0 filas `zz_test_%`.
+- **Ajustes aprobados por el usuario tras la revisión (2026-12-02, hechos por el orquestador):** `consolidarClientesRepetidos.js` mueve también `honorarios.cliente_id` (prueba nueva, en rojo sin el cambio); la FK `fk_honorarios_creado_por` se queda; **el encargado puede ser contador o administrador** (`HonorarioModel.puedeSerEncargado`, prueba nueva en rojo sin el cambio); pruebas de punta a punta de `sin_acceso` a administrador y administrativo y de la excepción ignorada a un auxiliar. `verificarPruebas` OK (110 archivos, 1316/1208), 0 filas de prueba.
+- **Nits sin hacer:** POST ignora campos desconocidos y PATCH da 400; PATCH sin `FOR UPDATE`.

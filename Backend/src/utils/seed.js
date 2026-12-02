@@ -208,6 +208,7 @@ async function seedDatabase({ cuentasDemo = debeSembrarCuentasDemo(process.env) 
   await migrarJuntas();
   await migrarUnificacion();
   await migrarClienteId();
+  await migrarHonorarios();
 
   if (!cuentasDemo) return;
 
@@ -721,6 +722,39 @@ async function migrarUnificacion() {
 
   await migrarTablasDocumentos();
   await migrarClienteContador();
+}
+
+/**
+ * Rebanada 66b: honorarios por mes. Idempotente y sin tocar las tablas existentes.
+ * Los montos son DECIMAL (nunca FLOAT); el tiempo de trabajo se guarda en minutos; «cobrado» = tiene `fecha_cobro`.
+ * Si se borra el caso ligado, la fila se conserva con `caso_id` en NULL.
+ */
+async function migrarHonorarios() {
+  await query(`
+    CREATE TABLE IF NOT EXISTS honorarios (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      periodo DATE NOT NULL,
+      encargado_id INT NOT NULL,
+      cliente_id INT NOT NULL,
+      caso_id INT NULL,
+      concepto VARCHAR(255) NOT NULL,
+      honorarios_total DECIMAL(12,2) NOT NULL,
+      participacion_encargado DECIMAL(12,2) NOT NULL DEFAULT 0,
+      participacion_equipo DECIMAL(12,2) NOT NULL DEFAULT 0,
+      participacion_alex DECIMAL(12,2) NOT NULL DEFAULT 0,
+      minutos_trabajo INT NULL,
+      fecha_cobro DATE NULL,
+      creado_por INT NOT NULL,
+      creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      KEY idx_honorarios_periodo (periodo),
+      KEY idx_honorarios_encargado (encargado_id),
+      CONSTRAINT fk_honorarios_encargado FOREIGN KEY (encargado_id) REFERENCES usuarios(id),
+      CONSTRAINT fk_honorarios_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id),
+      CONSTRAINT fk_honorarios_caso FOREIGN KEY (caso_id) REFERENCES casos(id) ON DELETE SET NULL,
+      CONSTRAINT fk_honorarios_creado_por FOREIGN KEY (creado_por) REFERENCES usuarios(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
 }
 
 /**

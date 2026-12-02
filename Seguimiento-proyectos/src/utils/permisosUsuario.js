@@ -35,6 +35,7 @@ const SECCIONES = Object.freeze({
     auditorias: { nombre: 'Auditorías', ayuda: 'Registro y seguimiento de auditorías.' },
     calendario: { nombre: 'Mi Calendario', ayuda: 'Juntas y agenda.' },
     directorio: { nombre: 'Directorio', ayuda: 'Consulta de las cuentas del equipo.' },
+    honorarios: { nombre: 'Honorarios', ayuda: 'Honorarios por mes y su reparto.' },
   },
   documentos: {
     recepcion: { nombre: 'Nueva recepción', ayuda: 'Recibir documentos de los clientes.' },

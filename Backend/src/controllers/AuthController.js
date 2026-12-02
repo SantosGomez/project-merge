@@ -18,6 +18,7 @@ const { nowLocal, formatLocalDate } = require('../utils/dateUtils');
 const { eventos } = require('../utils/eventos');
 const bitacora = require('../utils/bitacoraSeguridad');
 const { usuarioTieneActividades } = require('../config/modulos');
+const { esEncargadoDeAlguna } = require('../models/HonorarioModel');
 const JuntaModel = require('../models/JuntaModel');
 const { esSecretaria } = require('../utils/accesoJuntas');
 const { JWT_SECRET, JWT_EXPIRES_IN, JWT_EXPIRES_IN_PERSISTENTE } = require('../config/jwt');
@@ -150,6 +151,8 @@ async function login(req, res) {
     sesion_persistente: persistente,
     // El frontend muestra «Mis actividades» solo si el módulo está habilitado para esta cuenta
     actividades_habilitadas: usuarioTieneActividades(cuenta.id),
+    // «Honorarios» es visible para el contador solo si es encargado de al menos una fila
+    honorarios_propios: await esEncargadoDeAlguna(cuenta.id),
     // Módulos que ve la cuenta (seguimiento, documentos…) con su rol dentro de cada uno
     modulos: await modulosDeUsuario(cuenta),
     // Nivel efectivo por sección (excepciones o, si no hay, el del rol)
@@ -297,6 +300,7 @@ async function obtenerPerfil(req, res) {
     correo: cuenta.correo,
     rol: cuenta.rol,
     actividades_habilitadas: usuarioTieneActividades(cuenta.id),
+    honorarios_propios: await esEncargadoDeAlguna(cuenta.id),
     modulos: await modulosDeUsuario(cuenta),
     permisos: await permisosEfectivos(cuenta),
     ...(await llaveAdministradoresAtendidos(cuenta)),

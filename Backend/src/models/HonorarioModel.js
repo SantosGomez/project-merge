@@ -1,0 +1,191 @@
+const { query } = require('../config/db');
+
+/**
+ * Honorarios por mes (rebanada 66b). Los montos son DECIMAL en la base y salen como texto con dos
+ * decimales; las sumas se hacen en centavos enteros para no arrastrar errores de punto flotante.
+ */
+
+const LONGITUD_DESCRIPCION_CASO = 80;
+
+const SELECCION = `
+  SELECT h.id,
+         DATE_FORMAT(h.periodo, '%Y-%m-%d') AS periodo,
+         h.encargado_id,
+         u.nombre AS encargado_nombre,
+         h.cliente_id,
+         c.clave AS cliente_clave,
+         c.nombre AS cliente_nombre,
+         h.caso_id,
+         ca.descripcion AS caso_descripcion,
+         h.concepto,
+         h.honorarios_total,
+         h.participacion_encargado,
+         h.participacion_equipo,
+         h.participacion_alex,
+         h.minutos_trabajo,
+         DATE_FORMAT(h.fecha_cobro, '%Y-%m-%d') AS fecha_cobro,
+         h.creado_por
+  FROM honorarios h
+  INNER JOIN usuarios u ON u.id = h.encargado_id
+  INNER JOIN clientes c ON c.id = h.cliente_id
+  LEFT JOIN casos ca ON ca.id = h.caso_id`;
+
+const CAMPOS_DE_MONTO = ['honorarios_total', 'participacion_encargado', 'participacion_equipo', 'participacion_alex'];
+
+/** @returns {number} Centavos que representa un monto en texto («80000.30» → 8000030). */
+function aCentavos(texto) {
+  const [enteros, decimales = ''] = String(texto).split('.');
+  return Number(enteros) * 100 + Number(decimales.padEnd(2, '0').slice(0, 2));
+}
+
+/** @returns {string} Texto con dos decimales para una cantidad de centavos (8000030 → «80000.30»). */
+function centavosATexto(centavos) {
+  return `${Math.floor(centavos / 100)}.${String(centavos % 100).padStart(2, '0')}`;
+}
+
+/** Deja la fila lista para la API: montos con dos decimales y descripción del caso breve. */
+function aFilaDeApi(fila) {
+  const salida = { ...fila };
+  for (const campo of CAMPOS_DE_MONTO) salida[campo] = centavosATexto(aCentavos(fila[campo]));
+  const descripcion = fila.caso_descripcion;
+  salida.caso_descripcion =
+    descripcion && descripcion.length > LONGITUD_DESCRIPCION_CASO
+      ? `${descripcion.slice(0, LONGITUD_DESCRIPCION_CASO - 1)}…`
+      : (descripcion ?? null);
+  return salida;
+}
+
+/**
+ * Filas de un mes y sus totales.
+ * @param {string} periodo - Primer día del mes, `AAAA-MM-01`.
+ * @param {{ encargadoId?: number }} [opciones] - Con `encargadoId`, solo las filas de esa persona.
+ * @returns {Promise<{ honorarios: Object[], totales: Object }>}
+ */
+async function listarDelMes(periodo, { encargadoId } = {}) {
+  const filtro = encargadoId === undefined ? '' : ' AND h.encargado_id = ?';
+  const filas = await query(`${SELECCION} WHERE h.periodo = ?${filtro} ORDER BY h.id`, [
+    periodo,
+    ...(encargadoId === undefined ? [] : [encargadoId]),
+  ]);
+  const honorarios = filas.map(aFilaDeApi);
+  const centavos = Object.fromEntries(CAMPOS_DE_MONTO.map((campo) => [campo, 0]));
+  let minutos = 0;
+  for (const fila of honorarios) {
+    for (const campo of CAMPOS_DE_MONTO) centavos[campo] += aCentavos(fila[campo]);
+    minutos += fila.minutos_trabajo ?? 0;
+  }
+  const totales = Object.fromEntries(CAMPOS_DE_MONTO.map((campo) => [campo, centavosATexto(centavos[campo])]));
+  return { honorarios, totales: { ...totales, minutos_trabajo: minutos } };
+}
+
+/** @returns {Promise<Object|null>} La fila con sus datos de encargado, cliente y caso, o null. */
+async function obtener(id) {
+  const [fila] = await query(`${SELECCION} WHERE h.id = ?`, [id]);
+  return fila ? aFilaDeApi(fila) : null;
+}
+
+/** @returns {Promise<boolean>} true si la cuenta es la encargada de al menos una fila, de cualquier mes. */
+async function esEncargadoDeAlguna(usuarioId) {
+  const [fila] = await query('SELECT 1 AS si FROM honorarios WHERE encargado_id = ? LIMIT 1', [usuarioId]);
+  return Boolean(fila);
+}
+
+/**
+ * El encargado puede ser un contador o un administrador (decisión del usuario, 2026-12-02: hay administradores
+ * que también llevan trabajos).
+ * @returns {Promise<boolean>} true si el id es de una cuenta con rol contador o administrador.
+ */
+async function puedeSerEncargado(usuarioId) {
+  const [fila] = await query("SELECT 1 AS si FROM usuarios WHERE id = ? AND rol IN ('contador', 'administrador')", [
+    usuarioId,
+  ]);
+  return Boolean(fila);
+}
+
+/** @returns {Promise<boolean>} true si el cliente existe en el catálogo y está activo. */
+async function clienteActivoExiste(clienteId) {
+  const [fila] = await query('SELECT 1 AS si FROM clientes WHERE id = ? AND activo = 1', [clienteId]);
+  return Boolean(fila);
+}
+
+/** @returns {Promise<boolean>} true si el caso existe y es del cliente indicado. */
+async function casoEsDelCliente(casoId, clienteId) {
+  const [fila] = await query('SELECT 1 AS si FROM casos WHERE id = ? AND cliente_id = ?', [casoId, clienteId]);
+  return Boolean(fila);
+}
+
+/**
+ * Inserta una fila ya validada.
+ * @param {Object} valores - Columnas de `honorarios` (montos como texto con dos decimales).
+ * @param {number} creadoPor - Cuenta que la da de alta.
+ * @returns {Promise<number>} Id de la fila.
+ */
+async function crear(valores, creadoPor) {
+  const resultado = await query(
+    `INSERT INTO honorarios (periodo, encargado_id, cliente_id, caso_id, concepto, honorarios_total,
+       participacion_encargado, participacion_equipo, participacion_alex, minutos_trabajo, fecha_cobro, creado_por)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      valores.periodo,
+      valores.encargado_id,
+      valores.cliente_id,
+      valores.caso_id,
+      valores.concepto,
+      valores.honorarios_total,
+      valores.participacion_encargado,
+      valores.participacion_equipo,
+      valores.participacion_alex,
+      valores.minutos_trabajo,
+      valores.fecha_cobro,
+      creadoPor,
+    ],
+  );
+  return resultado.insertId;
+}
+
+const COLUMNAS_EDITABLES = [
+  'periodo',
+  'encargado_id',
+  'cliente_id',
+  'caso_id',
+  'concepto',
+  ...CAMPOS_DE_MONTO,
+  'minutos_trabajo',
+  'fecha_cobro',
+];
+
+/**
+ * Actualiza solo las columnas indicadas (las que no están en la lista de editables se ignoran).
+ * @param {number} id - Fila.
+ * @param {Object} cambios - Columna → valor ya validado.
+ * @returns {Promise<void>}
+ */
+async function actualizar(id, cambios) {
+  const columnas = COLUMNAS_EDITABLES.filter((columna) => columna in cambios);
+  if (columnas.length === 0) return;
+  await query(`UPDATE honorarios SET ${columnas.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, [
+    ...columnas.map((c) => cambios[c]),
+    id,
+  ]);
+}
+
+/** Borra la fila. @returns {Promise<void>} */
+async function borrar(id) {
+  await query('DELETE FROM honorarios WHERE id = ?', [id]);
+}
+
+module.exports = {
+  CAMPOS_DE_MONTO,
+  COLUMNAS_EDITABLES,
+  aCentavos,
+  centavosATexto,
+  listarDelMes,
+  obtener,
+  esEncargadoDeAlguna,
+  puedeSerEncargado,
+  clienteActivoExiste,
+  casoEsDelCliente,
+  crear,
+  actualizar,
+  borrar,
+};

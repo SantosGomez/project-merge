@@ -47,6 +47,8 @@ const claveUno = 'Y' + Math.random().toString(36).slice(2, 5);
 const claveDos = 'X' + Math.random().toString(36).slice(2, 5);
 const canonicoUsuario = `ZZ TEST USUARIO ${SUFIJO} SA DE CV`;
 const varianteUsuario = `zz test usuario ${SUFIJO}, S.A. de C.V.`;
+const canonicoHonorarios = `ZZ TEST HONORARIOS ${SUFIJO} SA DE CV`;
+const varianteHonorarios = `zz test honorarios ${SUFIJO}, S.A. de C.V.`;
 
 describe('rebanada 56e: consolidar clientes repetidos', () => {
   let conservarId;
@@ -80,8 +82,11 @@ describe('rebanada 56e: consolidar clientes repetidos', () => {
       varianteObsoletoRenombrada,
       canonicoClaves,
       varianteClaves,
+      canonicoHonorarios,
+      varianteHonorarios,
     ];
     const marcas = nombres.map(() => '?').join(', ');
+    await query(`DELETE FROM honorarios WHERE cliente_id IN (SELECT id FROM clientes WHERE nombre IN (${marcas}))`, nombres);
     await query('DELETE FROM documentos WHERE folio IN (?, ?)', [folio, folioRenombre]);
     await query(`DELETE FROM auditorias WHERE Cliente IN (${marcas})`, nombres);
     await query(`DELETE FROM casos WHERE cliente IN (${marcas})`, nombres);
@@ -261,6 +266,31 @@ describe('rebanada 56e: consolidar clientes repetidos', () => {
       [canonicoRenombre],
       'el caso del conservado sigue coincidiendo con el nombre del cliente'
     );
+  });
+
+  test('al fusionar, los honorarios de la variante pasan al cliente conservado (rebanada 66b)', async () => {
+    const contador = await crearUsuarioDePrueba('contador');
+    const conservar = (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [canonicoHonorarios])).insertId;
+    const fusionar = (await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [varianteHonorarios])).insertId;
+    const honorario = (
+      await query(
+        `INSERT INTO honorarios (periodo, encargado_id, cliente_id, concepto, honorarios_total, creado_por)
+         VALUES ('2026-06-01', ?, ?, 'zz_test_ consolidar', 1000, ?)`,
+        [contador.id, fusionar, contador.id]
+      )
+    ).insertId;
+
+    await consolidarClientes({
+      canonicos: [canonicoHonorarios],
+      aplicar: true,
+      aprobar: async () => true,
+      limitarA: [conservar, fusionar],
+    });
+
+    const [fila] = await query('SELECT cliente_id FROM honorarios WHERE id = ?', [honorario]);
+    assert.strictEqual(Number(fila.cliente_id), conservar, 'el honorario se movió al conservado');
+    const variantes = await query('SELECT id FROM clientes WHERE id = ?', [fusionar]);
+    assert.strictEqual(variantes.length, 0, 'la variante se borró');
   });
 
   test('al fusionar, el conservado hereda la clave, el correo y el teléfono que no tenía', async () => {

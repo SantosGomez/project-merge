@@ -28,6 +28,7 @@ export const CATALOGO = {
         administrativo: 'edicion',
       },
       directorio: { recepcionista: 'lectura' },
+      honorarios: { administrador: 'edicion', administrativo: 'edicion', contador: 'lectura' },
     },
   },
   documentos: {
@@ -78,6 +79,7 @@ export const ROLES_QUE_PUEDEN_RECIBIR = {
   seguimiento: {
     resumen_equipo: ['administrador', 'contador', 'auxiliar'],
     auditorias: ['administrador', 'contador'],
+    honorarios: ['administrador', 'administrativo', 'contador'],
   },
 }
 
@@ -85,6 +87,7 @@ const ROL_EN_PLURAL = {
   administrador: 'administradores',
   contador: 'contadores',
   auxiliar: 'auxiliares',
+  administrativo: 'administrativos',
 }
 
 /** Texto con quiénes pueden tener una sección restringida, p. ej. «administradores y contadores». */
