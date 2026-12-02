@@ -29,6 +29,8 @@ import {
   setModulos as setModulosPorDefecto,
   getPermisos as getPermisosPorDefecto,
   setPermisos as setPermisosPorDefecto,
+  getHonorariosPropios as getHonorariosPropiosPorDefecto,
+  setHonorariosPropios as setHonorariosPropiosPorDefecto,
   getNombre as getNombrePorDefecto,
   getId as getIdPorDefecto,
   getRol as getRolPorDefecto,
@@ -105,6 +107,8 @@ const authServicePorDefecto = {
   setModulos: setModulosPorDefecto,
   getPermisos: getPermisosPorDefecto,
   setPermisos: setPermisosPorDefecto,
+  getHonorariosPropios: getHonorariosPropiosPorDefecto,
+  setHonorariosPropios: setHonorariosPropiosPorDefecto,
   setSesion: setSesionPorDefecto,
   limpiarSesion: limpiarSesionPorDefecto,
 }
@@ -146,6 +150,8 @@ export const crearSessionStore = (dependencias = {}) => {
         modulos: authService.getModulos?.() ?? [],
         /** Niveles por sección ({ [modulo]: { [seccion]: nivel } }); `nivelEn` los lee (65c). */
         permisos: authService.getPermisos?.() ?? {},
+        /** Es la persona encargada de alguna fila de honorarios: con nivel `lectura` basta para entrar (66c). */
+        honorariosPropios: authService.getHonorariosPropios?.() ?? false,
         /** Administradores cuya agenda administra la recepcionista (`[{ id, nombre }]`); solo en memoria. */
         administradoresAtendidos: [],
         /** Bandera de sesión caducada por inactividad, `exp` o 401 (RF-07/43). */
@@ -209,6 +215,7 @@ export const crearSessionStore = (dependencias = {}) => {
         this.actividadesHabilitadas = authService.getActividades()
         this.modulos = authService.getModulos?.() ?? []
         this.permisos = authService.getPermisos?.() ?? {}
+        this.honorariosPropios = authService.getHonorariosPropios?.() ?? false
       },
 
       /** Limpia solo el estado reactivo; no toca el almacén ni el temporizador. */
@@ -221,6 +228,7 @@ export const crearSessionStore = (dependencias = {}) => {
         this.actividadesHabilitadas = false
         this.modulos = []
         this.permisos = {}
+        this.honorariosPropios = false
         this.administradoresAtendidos = []
         this.ultimaActividad = null
       },
@@ -369,6 +377,10 @@ export const crearSessionStore = (dependencias = {}) => {
             authService.setPermisos?.(perfil.permisos)
             this.permisos = authService.getPermisos?.() ?? {}
           }
+          // También si es encargado de alguna fila de honorarios (decide si «Honorarios» se ofrece con `lectura`).
+          const propios = perfil?.honorarios_propios === true
+          authService.setHonorariosPropios?.(propios)
+          this.honorariosPropios = propios
           this.administradoresAtendidos = Array.isArray(perfil?.administradores_atendidos)
             ? perfil.administradores_atendidos
             : []

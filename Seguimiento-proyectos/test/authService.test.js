@@ -93,6 +93,8 @@ test('login hace POST /auth/login y guarda rol, id y nombre en el almacén, sin 
       modulos: [],
       // 65c: tampoco manda niveles por sección.
       permisos: {},
+      // 66c: el backend falso tampoco manda `honorarios_propios`.
+      honorariosPropios: false,
       administradoresAtendidos: [],
     },
     'login devuelve los datos de la sesión',

@@ -55,6 +55,8 @@ export const CLAVES_SESION = Object.freeze({
   modulos: 'delgrow_modulos',
   /** Niveles por sección en JSON: { [modulo]: { [seccion]: nivel } } (65c; el backend decide). */
   permisos: 'delgrow_permisos',
+  /** '1' si la cuenta es la persona encargada de alguna fila de honorarios (66c; el backend decide). */
+  honorariosPropios: 'delgrow_honorarios_propios',
 })
 
 /** Clasificación de los errores que entregan los servicios a las pantallas. */
@@ -187,6 +189,7 @@ const DATO_POR_RUTA = [
   [/^\/auditorias\/fases/, 'las fases de auditoría'],
   [/^\/auditorias\/[^/]+\/eventos/, 'la bitácora de la auditoría'],
   [/^\/auditorias/, 'las auditorías'],
+  [/^\/honorarios/, 'los honorarios'],
   [/^\/notificaciones/, 'tus avisos'],
   [/^\/eventos/, 'los avisos en tiempo real'],
   [/^\/usuarios\/restablecer-contrasena/, 'el restablecimiento de contraseña'],

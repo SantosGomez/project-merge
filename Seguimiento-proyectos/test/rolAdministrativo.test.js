@@ -81,10 +81,10 @@ describe('rol administrativo: datos y reglas', () => {
     }
   })
 
-  it('en el menú de Seguimiento solo tiene «Mi Calendario»', () => {
+  it('en el menú de Seguimiento solo tiene «Mi Calendario» y «Honorarios» (66c)', () => {
     assert.deepEqual(
       opcionesSeguimiento(sesionAdministrativo).map((o) => o.ruta),
-      ['juntas'],
+      ['juntas', 'honorarios'],
     )
   })
 
@@ -115,20 +115,21 @@ describe('rol administrativo: pantallas', () => {
     assert.doesNotMatch(sesion, /trabajaCasos: [^\n]*administrativo/)
   })
 
-  it('el menú lateral tiene solo «Mi Calendario» para el administrativo', () => {
+  it('el menú lateral tiene solo «Mi Calendario» y «Honorarios» para el administrativo', () => {
     const inicio = layout.indexOf('<template v-if="session.esAdministrativo">')
     assert.ok(inicio >= 0, 'falta la sección del administrativo')
     const seccion = layout.slice(inicio, layout.indexOf('</template>', inicio))
     assert.match(seccion, /name: 'juntas'/)
     assert.match(seccion, /Mi Calendario/)
+    assert.match(seccion, /name: 'honorarios'/)
     assert.doesNotMatch(seccion, /admin-directorio|contador-casos|auditorias/)
   })
 
-  it('el dock del administrativo solo lleva «Mi Calendario»', () => {
+  it('el dock del administrativo solo lleva «Mi Calendario» y «Honorarios»', () => {
     const inicio = layout.indexOf('if (session.esAdministrativo)')
     assert.ok(inicio >= 0, 'falta el bloque del dock')
     const bloque = layout.slice(inicio, layout.indexOf('}', inicio))
-    assert.match(bloque, /lista\.push\(calendario\)/)
+    assert.match(bloque, /lista\.push\(calendario, honorarios\)/)
   })
 
   it('el alta explica qué hace el rol administrativo', () => {

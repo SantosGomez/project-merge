@@ -87,6 +87,8 @@ export const crearAuthService = (opciones = {}) => {
   // Módulos (unión con documentos): JSON con [{ modulo, rol }]; un valor roto cuenta como ninguno.
   const getModulos = () => normalizarModulos(leerJson(CLAVES_SESION.modulos))
   const getPermisos = () => normalizarPermisos(leerJson(CLAVES_SESION.permisos))
+  /** true si la cuenta es la persona encargada de alguna fila de honorarios (66c). */
+  const getHonorariosPropios = () => leer(CLAVES_SESION.honorariosPropios) === '1'
   const leerJson = (clave) => {
     try {
       return JSON.parse(leer(clave) ?? 'null')
@@ -101,6 +103,8 @@ export const crearAuthService = (opciones = {}) => {
   const setCambioPendiente = (pendiente) =>
     escribir(CLAVES_SESION.cambioPendiente, pendiente ? '1' : null)
   const setActividades = (habilitado) => escribir(CLAVES_SESION.actividades, habilitado ? '1' : null)
+  const setHonorariosPropios = (propios) =>
+    escribir(CLAVES_SESION.honorariosPropios, propios ? '1' : null)
   const setModulos = (modulos) => {
     const lista = normalizarModulos(modulos)
     escribir(CLAVES_SESION.modulos, lista.length > 0 ? JSON.stringify(lista) : null)
@@ -129,6 +133,7 @@ export const crearAuthService = (opciones = {}) => {
     setActividades(sesion.actividades)
     setModulos(sesion.modulos)
     setPermisos(sesion.permisos)
+    setHonorariosPropios(sesion.honorariosPropios)
   }
 
   /**
@@ -166,6 +171,7 @@ export const crearAuthService = (opciones = {}) => {
       actividades: data.actividades_habilitadas === true,
       modulos: normalizarModulos(data.modulos),
       permisos: normalizarPermisos(data.permisos),
+      honorariosPropios: data.honorarios_propios === true,
     }
     setSesion(sesion)
     // Solo la recepcionista la recibe; vive en memoria (store), no en el almacén.
@@ -245,6 +251,8 @@ export const crearAuthService = (opciones = {}) => {
     setModulos,
     getPermisos,
     setPermisos,
+    getHonorariosPropios,
+    setHonorariosPropios,
     setSesion,
     setRol,
     setNombre,
@@ -269,6 +277,8 @@ export const getModulos = servicioPorDefecto.getModulos
 export const setModulos = servicioPorDefecto.setModulos
 export const getPermisos = servicioPorDefecto.getPermisos
 export const setPermisos = servicioPorDefecto.setPermisos
+export const getHonorariosPropios = servicioPorDefecto.getHonorariosPropios
+export const setHonorariosPropios = servicioPorDefecto.setHonorariosPropios
 export const getRol = servicioPorDefecto.getRol
 export const getNombre = servicioPorDefecto.getNombre
 export const getId = servicioPorDefecto.getId

@@ -13,6 +13,7 @@ import CambiarContrasenaPage from '../pages/CambiarContrasenaPage.vue'
 import ContadorDashboardPage from '../pages/ContadorDashboardPage.vue'
 import AjustesPage from '../pages/AjustesPage.vue'
 import CountersDirectoryPage from '../pages/CountersDirectoryPage.vue'
+import HonorariosPage from '../pages/HonorariosPage.vue'
 import JuntasPage from '../pages/JuntasPage.vue'
 import LoginPage from '../pages/LoginPage.vue'
 import MyCasesPage from '../pages/MyCasesPage.vue'
@@ -28,6 +29,7 @@ import { PROFILES } from '../utils/constants.js'
 import { accessDenied, arranqueFallido } from './accessState.js'
 import ModulosPage from '../pages/ModulosPage.vue'
 import { MODULOS, vistaInicialDocumentos } from '../utils/modulos.js'
+import { puedeVerHonorarios } from '../utils/honorarios.js'
 import { nivelEn } from '../utils/permisos.js'
 
 /*
@@ -189,6 +191,19 @@ const routes = [
           modulo: MODULOS.seguimiento,
           seccion: 'calendario',
           titulo: 'Mi Calendario',
+        },
+      },
+      {
+        // Honorarios por mes (66c). Con `lectura`, solo entra quien es encargado de alguna fila (lo decide la guardia).
+        path: 'honorarios',
+        name: 'honorarios',
+        component: HonorariosPage,
+        meta: {
+          requiereSesion: true,
+          perfil: [PROFILES.administrador, PROFILES.administrativo, PROFILES.contador],
+          modulo: MODULOS.seguimiento,
+          seccion: 'honorarios',
+          titulo: 'Honorarios',
         },
       },
       {
@@ -411,6 +426,10 @@ export default defineRouter((/* { store, ssrContext } */) => {
         return { name: 'documentos', replace: true }
       }
       if (to.meta.seccion && nivelEn(sesion, to.meta.modulo, to.meta.seccion) === 'sin_acceso') {
+        accessDenied.value = true
+      }
+      // «Honorarios» con `lectura`: solo para quien es encargado de alguna fila (el backend responde 403 al resto).
+      if (to.meta.seccion === 'honorarios' && !puedeVerHonorarios(sesion)) {
         accessDenied.value = true
       }
     }

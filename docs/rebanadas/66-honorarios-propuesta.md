@@ -149,3 +149,13 @@ Ninguna. Antes de 66a: confirmar con el usuario que la propuesta queda aprobada.
 - **Puertas:** backend sin fallos por archivo; `verificarPruebas` OK (110 archivos, 1311/1208); frontend 2613/2614 (fallo conocido), lint y build verdes. 0 filas `zz_test_%`.
 - **Ajustes aprobados por el usuario tras la revisión (2026-12-02, hechos por el orquestador):** `consolidarClientesRepetidos.js` mueve también `honorarios.cliente_id` (prueba nueva, en rojo sin el cambio); la FK `fk_honorarios_creado_por` se queda; **el encargado puede ser contador o administrador** (`HonorarioModel.puedeSerEncargado`, prueba nueva en rojo sin el cambio); pruebas de punta a punta de `sin_acceso` a administrador y administrativo y de la excepción ignorada a un auxiliar. `verificarPruebas` OK (110 archivos, 1316/1208), 0 filas de prueba.
 - **Nits sin hacer:** POST ignora campos desconocidos y PATCH da 400; PATCH sin `FOR UPDATE`.
+
+### 66c (implementada y aprobada por el reviewer-ligero, 2026-12-02; sin commit)
+
+- **Nuevos:** `pages/HonorariosPage.vue`, `services/honorarioService.js`, `utils/honorarios.js` (`puedeVerHonorarios`, formatos de monto, tiempo, cobro y mes) y `test/honorariosVista.test.js` (30).
+- **Sesión y acceso:** `honorariosPropios` en `authService.js` y `stores/session.js` (login y refresco desde `/auth/perfil`); ruta `/honorarios` con `meta.seccion` y guardia con `puedeVerHonorarios` (`edicion`, o `lectura` con filas propias); `/honorarios` en `DATO_POR_RUTA` de `api.js`.
+- **Menú:** «Honorarios» (`payments`) en el menú lateral y en `opcionesDock` para administrador, contador y administrativo, filtrado por `veSeccion('honorarios')`; ayuda del rol en `NewUserDialog.vue`.
+- **Página:** solo consulta; selector de mes propio (`q-menu` con año y 12 meses, flechas y «Este mes») porque `q-date` no cerraba al elegir mes; tabla desde 1340 px y tarjetas por debajo (la tabla de 8 columnas desbordaba 112 px a 1200); totales del servidor; «Tú»; chip de cobro con texto; estados de carga, vacío y error.
+- **Puertas:** frontend 2643/2644 (fallo conocido), lint y build verdes, Prettier sin empeorar. Navegador (implementer) con administrador, administrativo, contador encargado y contador sin filas; sin desborde de 1440 a 320. 0 filas `zz_test_%`.
+- **Tras la revisión (orquestador):** las tarjetas dicen «Participación del encargado/del equipo/de Alex» (la tabla conserva «Part.» para caber); la prueba de la guardia exige la condición completa. No verificado en navegador (texto que se parte dentro de una rejilla `minmax(0, 1fr)`).
+- **Pendiente:** el error con reintento no se probó en navegador.

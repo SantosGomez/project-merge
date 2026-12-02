@@ -47,11 +47,11 @@ const nombresDe = (sesion) => opcionesSeguimiento(sesion).map((o) => o.ruta)
 
 describe('menú de Seguimiento por sección (oráculo: el menú de siempre de cada rol)', () => {
   const MENU_DE_HOY = {
-    administrador: ['admin-dashboard', 'auditorias', 'juntas'],
+    administrador: ['admin-dashboard', 'auditorias', 'juntas', 'honorarios'],
     contador: ['contador-dashboard', 'contador-casos', 'auditorias', 'juntas'],
     auxiliar: ['contador-dashboard', 'contador-casos', 'juntas'],
     recepcionista: ['juntas', 'admin-directorio'],
-    administrativo: ['juntas'],
+    administrativo: ['juntas', 'honorarios'],
     usuarios_de_sistema: [],
   }
   for (const rol of ROLES) {
@@ -267,7 +267,7 @@ describe('menú lateral y dock', () => {
     )
     assert.match(
       layout,
-      /const veSeccion = \(seccion\) => nivelEn\(session, MODULOS\.seguimiento, seccion\) !== 'sin_acceso'/,
+      /const veSeccion = \(seccion\) =>\s+seccion === 'honorarios'\s+\? puedeVerHonorarios\(session\)\s+: nivelEn\(session, MODULOS\.seguimiento, seccion\) !== 'sin_acceso'/,
     )
   })
 })

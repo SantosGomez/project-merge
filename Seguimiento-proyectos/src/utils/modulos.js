@@ -3,6 +3,7 @@
 // se ordena la pantalla: a dónde ir al entrar, qué menú mostrar y qué permiso pide cada vista.
 
 import { PROFILES, RUTA_PRINCIPAL_POR_ROL } from './constants.js'
+import { puedeVerHonorarios } from './honorarios.js'
 import { nivelEn, tieneNivel } from './permisos.js'
 
 export const MODULOS = Object.freeze({
@@ -122,6 +123,15 @@ export const SECCIONES_SEGUIMIENTO = Object.freeze(
       'Ir a Mi Calendario',
     ],
     [
+      'honorarios',
+      'honorarios',
+      '/honorarios',
+      'Honorarios',
+      'Honorarios por mes y su reparto',
+      'payments',
+      'Ir a Honorarios',
+    ],
+    [
       'directorio',
       'admin-directorio',
       '/admin/directorio',
@@ -152,6 +162,8 @@ export const opcionesSeguimiento = (sesion) =>
   SECCIONES_SEGUIMIENTO.filter(
     ({ seccion }) =>
       nivelEn(sesion, MODULOS.seguimiento, seccion) !== 'sin_acceso' &&
+      // Con `lectura`, «Honorarios» solo se ofrece a quien es encargado de alguna fila (66c).
+      (seccion !== 'honorarios' || puedeVerHonorarios(sesion)) &&
       !(
         seccion === 'directorio' && [PROFILES.administrador, PROFILES.sistema].includes(sesion?.rol)
       ),

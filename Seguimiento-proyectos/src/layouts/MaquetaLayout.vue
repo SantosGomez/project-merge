@@ -186,6 +186,25 @@
                 <q-item-label caption>Juntas y vencimientos</q-item-label>
               </q-item-section>
             </q-item>
+
+            <q-item
+              clickable
+              v-ripple
+              class="q-item--nav"
+              active-class="q-item--nav-activo"
+              :to="{ name: 'honorarios' }"
+              v-if="veSeccion('honorarios')"
+              :aria-current="paginaActual('honorarios')"
+              aria-label="Ir a Honorarios"
+            >
+              <q-item-section avatar>
+                <q-icon name="payments" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>Honorarios</q-item-label>
+                <q-item-label caption>Honorarios por mes y su reparto</q-item-label>
+              </q-item-section>
+            </q-item>
           </template>
 
           <template v-if="session.trabajaCasos">
@@ -271,6 +290,25 @@
                 <q-item-label caption>Juntas y vencimientos</q-item-label>
               </q-item-section>
             </q-item>
+
+            <q-item
+              clickable
+              v-ripple
+              class="q-item--nav"
+              active-class="q-item--nav-activo"
+              :to="{ name: 'honorarios' }"
+              v-if="veSeccion('honorarios')"
+              :aria-current="paginaActual('honorarios')"
+              aria-label="Ir a Honorarios"
+            >
+              <q-item-section avatar>
+                <q-icon name="payments" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>Honorarios</q-item-label>
+                <q-item-label caption>Honorarios por mes y su reparto</q-item-label>
+              </q-item-section>
+            </q-item>
           </template>
 
           <template v-if="session.esRecepcionista">
@@ -334,6 +372,25 @@
               <q-item-section>
                 <q-item-label>Mi Calendario</q-item-label>
                 <q-item-label caption>Juntas y vencimientos</q-item-label>
+              </q-item-section>
+            </q-item>
+
+            <q-item
+              clickable
+              v-ripple
+              class="q-item--nav"
+              active-class="q-item--nav-activo"
+              :to="{ name: 'honorarios' }"
+              v-if="veSeccion('honorarios')"
+              :aria-current="paginaActual('honorarios')"
+              aria-label="Ir a Honorarios"
+            >
+              <q-item-section avatar>
+                <q-icon name="payments" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>Honorarios</q-item-label>
+                <q-item-label caption>Honorarios por mes y su reparto</q-item-label>
               </q-item-section>
             </q-item>
           </template>
@@ -545,6 +602,7 @@ import { useSessionStore } from '../stores/session.js'
 import { auditoriaConChatAbierto, avisoDeMensaje } from '../utils/avisosChat.js'
 import { formatearIniciales, formatearRol } from '../utils/formateadores.js'
 import { guardarMenuFijado, leerMenuFijado } from '../utils/preferenciaMenu.js'
+import { puedeVerHonorarios } from '../utils/honorarios.js'
 import { MODULOS, opcionesSeguimiento, seccionDeRuta } from '../utils/modulos.js'
 import { nivelPorOmision } from '../utils/permisosCatalogo.js'
 import { nivelEn } from '../utils/permisos.js'
@@ -763,7 +821,10 @@ const opcionesDocumentos = computed(() => {
 })
 
 /** ¿La sesión tiene acceso (lectura o edición) a la sección de Seguimiento? Lo que no, no sale en el menú (65d). */
-const veSeccion = (seccion) => nivelEn(session, MODULOS.seguimiento, seccion) !== 'sin_acceso'
+const veSeccion = (seccion) =>
+  seccion === 'honorarios'
+    ? puedeVerHonorarios(session)
+    : nivelEn(session, MODULOS.seguimiento, seccion) !== 'sin_acceso'
 
 /** Opción de Seguimiento (de `opcionesSeguimiento`) en el formato del menú lateral y del dock. */
 const opcionDeSeccion = (opcion) => ({
@@ -797,6 +858,14 @@ const opcionesDock = computed(() => {
     activa: activa ?? route.name === ruta,
   })
   const calendario = opcion('juntas', 'Mi Calendario', 'Juntas y vencimientos', 'event', 'juntas', 'Ir a Mi Calendario')
+  const honorarios = opcion(
+    'honorarios',
+    'Honorarios',
+    'Honorarios por mes y su reparto',
+    'payments',
+    'honorarios',
+    'Ir a Honorarios',
+  )
   const auditorias = opcion(
     'auditorias',
     'Auditorías',
@@ -812,6 +881,7 @@ const opcionesDock = computed(() => {
       opcion('admin-dashboard', 'Resumen del equipo', 'Ver conteos y casos', 'dashboard', 'admin-dashboard', 'Ir al resumen del equipo'),
       auditorias,
       calendario,
+      honorarios,
     )
   }
   if (session.trabajaCasos) {
@@ -820,7 +890,7 @@ const opcionesDock = computed(() => {
       opcion('contador-casos', 'Mi trabajo', 'Registrar, revisar y editar', 'list_alt', 'contador-casos', 'Ir a mi trabajo'),
     )
     if (session.esContador) lista.push(auditorias)
-    lista.push(calendario)
+    lista.push(calendario, honorarios)
   }
   if (session.esRecepcionista) {
     lista.push(
@@ -829,7 +899,7 @@ const opcionesDock = computed(() => {
     )
   }
   if (session.esAdministrativo) {
-    lista.push(calendario)
+    lista.push(calendario, honorarios)
   }
   // Las secciones sin acceso se ocultan y las que se subieron con una excepción se agregan al final (65d).
   return [...lista.filter((o) => veSeccion(seccionDeRuta(o.clave))), ...opcionesExtraSeguimiento.value]
