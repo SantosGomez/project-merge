@@ -69,7 +69,7 @@
               for="cambiar-nueva"
               v-model="form.nueva"
               :type="ver.nueva ? 'text' : 'password'"
-              placeholder="Al menos 8 caracteres"
+              placeholder="Mínimo 12 caracteres"
               autocomplete="new-password"
               outlined
               dense
@@ -98,7 +98,8 @@
                 </q-btn>
               </template>
             </q-input>
-            <p id="cambiar-nueva-ayuda" class="form-help">Al menos 8 caracteres y distinta a la actual.</p>
+            <p id="cambiar-nueva-ayuda" class="form-help">Mínimo 12 caracteres y distinta a la actual.</p>
+            <FuerzaContrasena :password="form.nueva" />
           </div>
 
           <div class="form-group">
@@ -176,6 +177,7 @@
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 
+import FuerzaContrasena from './FuerzaContrasena.vue'
 import { cambiarMiContrasena } from '../services/authService.js'
 import { validarCambioContrasenaPropia } from '../utils/validators.js'
 
@@ -187,7 +189,7 @@ const tarjeta = ref(null)
 const MENSAJES = {
   actual_requerida: 'Falta la contraseña actual. Escríbela para continuar.',
   password_requerida: 'Falta la contraseña nueva. Escríbela para continuar.',
-  password_corta: 'La contraseña nueva debe tener al menos 8 caracteres.',
+  password_corta: 'La contraseña nueva debe tener al menos 12 caracteres.',
   nueva_igual_actual: 'La contraseña nueva debe ser distinta a la actual.',
   confirmacion_requerida: 'Falta confirmar la contraseña nueva. Escríbela otra vez.',
   confirmacion_distinta: 'Las contraseñas nuevas no coinciden. Escríbelas igual.',

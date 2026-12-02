@@ -39,7 +39,10 @@ describe('PWA: manifest', () => {
     const tamanos = manifest.icons.map((icono) => icono.sizes)
     assert.ok(tamanos.includes('192x192') && tamanos.includes('512x512'))
     assert.ok(manifest.icons.some((icono) => icono.purpose === 'maskable'))
-    assert.ok(!manifest.icons.some((icono) => icono.purpose === 'monochrome'), 'sin ícono monocromático de Quasar')
+    assert.ok(
+      !manifest.icons.some((icono) => icono.purpose === 'monochrome'),
+      'sin ícono monocromático de Quasar',
+    )
     for (const icono of manifest.icons) {
       const [ancho, alto] = medidasPng(`../public/${icono.src}`)
       assert.equal(`${ancho}x${alto}`, icono.sizes, icono.src)
@@ -51,14 +54,22 @@ describe('PWA: service worker y etiquetas', () => {
   const config = leer('../quasar.config.js')
 
   it('el service worker no intercepta la API ni guarda los logos pesados', () => {
-    assert.match(config, /extendPWAGenerateSWOptions\s*\(cfg\)\s*\{[\s\S]*?navigateFallbackDenylist\.push\(\/\^\\\/api\\\/\/\)/)
-    assert.match(config, /globIgnores\.push\([^)]*'logos\/\*\*'/)
+    // Con InjectManifest (rebanada 44) la exclusión de /api vive en el service worker propio
+    assert.match(leer('../src-pwa/sw/custom-sw.js'), /denylist:\s*\[[\s\S]*?\/\^\\\/api\\\//)
+    assert.match(
+      config,
+      /extendPWAInjectManifestOptions\s*\(cfg\)\s*\{[\s\S]*?globIgnores\.push\([^)]*'logos\/\*\*'/,
+    )
   })
 
   it('las etiquetas del head no apuntan a íconos de Quasar que ya no existen', () => {
     assert.match(config, /injectPWAMetaTags\s*\(\{\s*pwaManifest\s*\}\)/)
     assert.doesNotMatch(config, /safari-pinned-tab|apple-icon-120x120/)
-    for (const archivo of ['safari-pinned-tab.svg', 'apple-icon-120x120.png', 'icon-monochrome-512x512.png']) {
+    for (const archivo of [
+      'safari-pinned-tab.svg',
+      'apple-icon-120x120.png',
+      'icon-monochrome-512x512.png',
+    ]) {
       assert.equal(existsSync(ruta(`../public/icons/${archivo}`)), false, `${archivo} es de Quasar`)
     }
   })
@@ -67,7 +78,10 @@ describe('PWA: service worker y etiquetas', () => {
 describe('PWA: publicación en Docker', () => {
   it('el Dockerfile instala src-pwa, compila en modo pwa y sirve dist/pwa', () => {
     const dockerfile = leer('../Dockerfile')
-    assert.match(dockerfile, /COPY src-pwa\/package\.json src-pwa\/package-lock\.json \.\/src-pwa\//)
+    assert.match(
+      dockerfile,
+      /COPY src-pwa\/package\.json src-pwa\/package-lock\.json \.\/src-pwa\//,
+    )
     assert.match(dockerfile, /npm ci --ignore-scripts --prefix src-pwa/)
     assert.match(dockerfile, /npx quasar build -m pwa/)
     assert.match(dockerfile, /COPY --from=compilacion \/app\/dist\/pwa \/usr\/share\/nginx\/html/)
@@ -80,7 +94,12 @@ describe('PWA: publicación en Docker', () => {
   it('Nginx nunca guarda en caché el service worker ni el manifest, para que cada despliegue llegue', () => {
     const nginx = leer('../nginx/default.conf')
     for (const archivo of ['sw.js', 'manifest.json']) {
-      assert.match(nginx, new RegExp(`location = /${archivo.replace('.', '\\.')} \\{\\s*add_header Cache-Control "no-cache";`))
+      assert.match(
+        nginx,
+        new RegExp(
+          `location = /${archivo.replace('.', '\\.')} \\{\\s*add_header Cache-Control "no-cache";`,
+        ),
+      )
     }
   })
 })

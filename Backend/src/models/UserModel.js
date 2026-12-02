@@ -179,9 +179,22 @@ async function contarCasosYAuxiliares(id) {
   return { casos: Number(filas[0].casos), auxiliares: Number(filas[0].auxiliares) };
 }
 
+/**
+ * Devuelve id, nombre y correo de las cuentas indicadas (omite ids vacíos o repetidos).
+ * @param {number[]} ids - IDs de usuario.
+ * @returns {Promise<Array<{ id: number, nombre: string, correo: string }>>}
+ */
+async function findCorreosByIds(ids) {
+  const unicos = [...new Set((ids || []).map(Number).filter((id) => Number.isInteger(id) && id > 0))];
+  if (unicos.length === 0) return [];
+  const placeholders = unicos.map(() => '?').join(', ');
+  return query(`SELECT id, nombre, correo FROM usuarios WHERE id IN (${placeholders})`, unicos);
+}
+
 module.exports = {
   update,
   contarCasosYAuxiliares,
+  findCorreosByIds,
   findByCorreo,
   findByCorreoOAlias,
   reemplazarHash,

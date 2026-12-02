@@ -10,7 +10,7 @@ Memoria entre sesiones (máx. ~50 líneas). Las reglas fijas están en `AGENTS.m
 - Base de prueba `delgrow_merge` (XAMPP 3306), rehecha el 2026-11-24 sin datos de producción. Respaldos fuera del proyecto en `~/respaldos-seguimiento-proyectos/` (último: `64-20261130-1557`).
 - Cuentas de prueba: `admin_seed@prueba.local` y `contador_seed@prueba.local` (documentos como contador dado a mano; se pierde si se rehace la base; no ve Direccionamiento). No hay cuentas de recepcionista/practicante/sistemas: crear `zz_test_` y borrarlas al terminar.
 - Adjuntos y firmas: `CARPETA_ADJUNTOS="../##RECEPCION DE PAPELERIA_CLIENTES"` en `Backend/.env`; falta la ruta del servidor real. Las rutas guardadas usan `\` en Windows: normalizar si pasan a Docker.
-- 2026-11-30: se trajeron los 3 commits de `status-conta/main` hasta 4b9f1e6 (limpieza de tooltips y protección móvil en selectores; píldora deslizante `v-pestanas-deslizantes` en los `q-tabs`). Único conflicto en `app.scss`: se conservan las pestañas y el `@import` de documentos al final. Frontend 2426/2427 (el mismo fallo de siempre), lint y build verdes; pestañas probadas en navegador a 1440 y 375.
+- 2026-12-02: se trajeron 9 commits de `status-conta/main` hasta c724fb2 (merge sin commit): franja «Volver a mi agenda», avisos por correo (`nodemailer`, `utils/correo.js`, sin `SMTP_*` no envía), Web Push (`web-push`, tabla `suscripciones_push` que crea el seed, `VAPID_*` en `.env.example` y `docker-compose.yml`; sin llaves `GET /push/clave` da 503) y contraseñas de 12 con `FuerzaContrasena.vue`. Conflictos: `.env.example`, `app.js`, `autorizacionMatriz.test.js` y `docker-compose.yml` (ambos), `CaseFormDialog.vue` (se queda `cliente_id`), tooltip de `ContadorAuxiliaresPage.vue` (el de status-conta) y `MEMORY.md` (el de la unión). Frontend 2579/2580 (el fallo de siempre), lint y build verdes; Prettier aplicado a lo traído salvo 5 archivos que ya estaban sin formato y cuyas pruebas de texto leen el código tal cual (`CambiarContrasenaDialog`, `NewUserDialog`, `ResetPasswordDialog`, `LoginPage`, `router/index.js`). status-conta anota que su base (`delgrow_contadores`) tiene columnas de la unión que le rompen 5 pruebas: efecto del seed corrido ahí en la 65b/65c.
 - Últimas puertas (antes de traer status-conta): frontend 2358/2359 (solo falla `selectorModulos` por `--dg-texto-oscuro`), lint y build verdes; backend 95 archivos, ~1028 pruebas OK.
 
 ## Nueva feature pendiente: «Honorarios» (pedida por el jefe, 2026-12-01)
@@ -41,7 +41,7 @@ Memoria entre sesiones (máx. ~50 líneas). Las reglas fijas están en `AGENTS.m
 
 ## Pendientes de seguimiento (status-conta)
 
-- Avisos por correo (24): esperan nodemailer y SMTP. Web Push con la app cerrada requiere aprobación.
+- Avisos por correo y Web Push ya llegaron de status-conta (2026-12-02); falta probarlos en la unión (Mailpit, llaves VAPID locales).
 - «Mis actividades»: los «para decidir» de `17-revision-ui-actividades.md`.
 - Recargas en silencio no limpian el error tras un fallo inicial (`cases.refrescarEnSilencio`, auditorías, «Mi perfil»). Opcionales de las rebanadas 29 a 33.
 - «Mi perfil»: revocar sesiones al cambiar la contraseña, límite de intentos, recortar espacios en el servidor.

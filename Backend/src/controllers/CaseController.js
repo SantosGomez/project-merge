@@ -15,6 +15,7 @@ const {
 const { buildError } = require('../utils/errorUtils');
 const bitacora = require('../utils/bitacoraSeguridad');
 const { eventos } = require('../utils/eventos');
+const { avisarPorCorreo } = require('../utils/correo');
 const {
   nowLocal,
   formatLocalDate,
@@ -438,6 +439,18 @@ async function updateCase(req, res) {
       mensaje,
     });
     eventos.enviarAUsuario(casoActual.contador_id, 'aviso-nuevo', { casoId: casoActual.id });
+    void avisarPorCorreo({
+      usuarioIds: [casoActual.contador_id],
+      asunto: `Actualización de caso: ${casoActual.cliente}`,
+      categoria: 'Casos',
+      texto: mensaje,
+      detalles: [
+        { etiqueta: 'Cliente', valor: casoActual.cliente },
+        { etiqueta: 'Estado', valor: estado },
+      ],
+      ruta: `/contador/casos?casoId=${casoActual.id}`,
+      textoBoton: 'Ver caso',
+    });
   }
 
   eventos.enviarARol('administrador', 'caso-actualizado', { casoId: casoActual.id, contadorId: casoActual.contador_id });
@@ -513,6 +526,18 @@ async function cambiarPrioridadComoAdmin(req, res) {
     // Tiempo real: la campanita del dueño y los demás administradores se enteran al instante
     if (avisaAlDueno) eventos.enviarAUsuario(casoActual.contador_id, 'aviso-nuevo', { casoId: casoActual.id });
     eventos.enviarARol('administrador', 'caso-actualizado', { casoId: casoActual.id, contadorId: casoActual.contador_id });
+    void avisarPorCorreo({
+      usuarioIds: [casoActual.contador_id],
+      asunto: `Cambio de prioridad en caso: ${casoActual.cliente}`,
+      categoria: 'Casos',
+      texto: mensaje,
+      detalles: [
+        { etiqueta: 'Cliente', valor: casoActual.cliente },
+        { etiqueta: 'Prioridad', valor: prioridad },
+      ],
+      ruta: `/contador/casos?casoId=${casoActual.id}`,
+      textoBoton: 'Ver caso',
+    });
   }
 
   const caso = await CaseModel.findById(casoActual.id);
@@ -563,6 +588,18 @@ async function asignarCaso(req, res) {
   // Tiempo real: la campanita del contador y los administradores se enteran al instante
   if (avisaAlContador) eventos.enviarAUsuario(contador.id, 'aviso-nuevo', { casoId });
   eventos.enviarARol('administrador', 'caso-actualizado', { casoId, contadorId: contador.id });
+  void avisarPorCorreo({
+    usuarioIds: [contador.id],
+    asunto: `Nuevo caso asignado: ${datos.cliente}`,
+    categoria: 'Casos',
+    texto: mensaje,
+    detalles: [
+      { etiqueta: 'Cliente', valor: datos.cliente },
+      { etiqueta: 'Prioridad', valor: datos.prioridad },
+    ],
+    ruta: `/contador/casos?casoId=${casoId}`,
+    textoBoton: 'Ver caso',
+  });
 
   const caso = await CaseModel.findById(casoId);
   return res.status(201).json({
@@ -620,6 +657,18 @@ async function crearCasoComoAuxiliar(req, res) {
   // Tiempo real: la campanita del contador y los administradores se enteran al instante
   eventos.enviarAUsuario(contador.id, 'aviso-nuevo', { casoId });
   eventos.enviarARol('administrador', 'caso-actualizado', { casoId, contadorId: contador.id });
+  void avisarPorCorreo({
+    usuarioIds: [contador.id],
+    asunto: `Nuevo caso asignado: ${datos.cliente}`,
+    categoria: 'Casos',
+    texto: mensaje,
+    detalles: [
+      { etiqueta: 'Cliente', valor: datos.cliente },
+      { etiqueta: 'Prioridad', valor: datos.prioridad },
+    ],
+    ruta: `/contador/casos?casoId=${casoId}`,
+    textoBoton: 'Ver caso',
+  });
 
   const caso = await CaseModel.findById(casoId);
   return res.status(201).json({
@@ -671,6 +720,18 @@ async function crearCasoParaMiAuxiliar(req, res) {
   // Tiempo real: la campanita del auxiliar y los administradores se enteran al instante
   eventos.enviarAUsuario(auxiliar.id, 'aviso-nuevo', { casoId });
   eventos.enviarARol('administrador', 'caso-actualizado', { casoId, contadorId: auxiliar.id });
+  void avisarPorCorreo({
+    usuarioIds: [auxiliar.id],
+    asunto: `Nuevo caso asignado: ${datos.cliente}`,
+    categoria: 'Casos',
+    texto: mensaje,
+    detalles: [
+      { etiqueta: 'Cliente', valor: datos.cliente },
+      { etiqueta: 'Prioridad', valor: datos.prioridad },
+    ],
+    ruta: `/contador/casos?casoId=${casoId}`,
+    textoBoton: 'Ver caso',
+  });
 
   const caso = await CaseModel.findById(casoId);
   return res.status(201).json({
@@ -739,8 +800,33 @@ async function pasarCaso(req, res) {
     );
   }
   // Tiempo real: campanita de quien recibe y de quien pierde el caso; administradores al instante
-  if (nuevoId !== contadorId) eventos.enviarAUsuario(nuevoId, 'aviso-nuevo', { casoId: caso.id });
-  if (anteriorId !== contadorId) eventos.enviarAUsuario(anteriorId, 'aviso-nuevo', { casoId: caso.id });
+  if (nuevoId !== contadorId) {
+    eventos.enviarAUsuario(nuevoId, 'aviso-nuevo', { casoId: caso.id });
+    void avisarPorCorreo({
+      usuarioIds: [nuevoId],
+      asunto: `Te pasaron un caso: ${caso.cliente}`,
+      categoria: 'Casos',
+      texto: mensajeNuevo,
+      detalles: [
+        { etiqueta: 'Cliente', valor: caso.cliente },
+        { etiqueta: 'Prioridad', valor: caso.prioridad },
+      ],
+      ruta: `/contador/casos?casoId=${caso.id}`,
+      textoBoton: 'Ver caso',
+    });
+  }
+  if (anteriorId !== contadorId) {
+    eventos.enviarAUsuario(anteriorId, 'aviso-nuevo', { casoId: caso.id });
+    void avisarPorCorreo({
+      usuarioIds: [anteriorId],
+      asunto: `Cambio de responsable en caso: ${caso.cliente}`,
+      categoria: 'Casos',
+      texto: mensajePierde,
+      detalles: [{ etiqueta: 'Cliente', valor: caso.cliente }],
+      ruta: '/contador/casos',
+      textoBoton: 'Ver mis casos',
+    });
+  }
   eventos.enviarARol('administrador', 'caso-actualizado', { casoId: caso.id, contadorId: nuevoId });
 
   const actualizado = await CaseModel.findById(caso.id);

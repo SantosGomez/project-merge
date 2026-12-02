@@ -29,36 +29,63 @@ describe('Página «Crea tu contraseña»', () => {
   })
 
   it('valida con reglas de Quasar que usan validarContrasenaNueva, sin errores puestos a mano', () => {
-    const nueva = plantilla.slice(plantilla.indexOf('ref="nuevaInput"'), plantilla.indexOf('</q-input>'))
+    const nueva = plantilla.slice(
+      plantilla.indexOf('ref="nuevaInput"'),
+      plantilla.indexOf('</q-input>'),
+    )
     const confirmacion = plantilla.slice(plantilla.indexOf('ref="confirmacionInput"'))
     assert.match(nueva, /:rules="\[reglaNueva\]"/)
     assert.match(nueva, /\blazy-rules\b/, 'la nueva se revisa al salir del campo')
     assert.match(confirmacion, /:rules="\[reglaConfirmacion\]"/)
-    assert.doesNotMatch(confirmacion.split('</q-input>')[0], /lazy-rules/, 'la confirmación se revisa mientras se escribe')
-    assert.doesNotMatch(plantilla, /:error="|:error-message="/, 'los errores los pone QInput con sus reglas')
+    assert.doesNotMatch(
+      confirmacion.split('</q-input>')[0],
+      /lazy-rules/,
+      'la confirmación se revisa mientras se escribe',
+    )
+    assert.doesNotMatch(
+      plantilla,
+      /:error="|:error-message="/,
+      'los errores los pone QInput con sus reglas',
+    )
     assert.match(pagina, /validarContrasenaNueva\(/)
   })
 
   it('la confirmación usa una regla asíncrona (Promise) y se vuelve a validar si cambia la nueva', () => {
     assert.match(pagina, /const reglaConfirmacion = \(valor\) =>\s*new Promise\(/)
-    assert.match(pagina, /watch\(\s*\(\) => form\.nueva,[\s\S]*?confirmacionInput\.value\?\.validate\(\)/)
+    assert.match(
+      pagina,
+      /watch\(\s*\(\) => form\.nueva,[\s\S]*?confirmacionInput\.value\?\.validate\(\)/,
+    )
   })
 
   it('cuando coinciden, los dos campos muestran palomita, borde y texto en verde', () => {
-    const iconos = plantilla.match(/<q-icon[^>]*v-if="coinciden"[^>]*name="check_circle"[^>]*color="dg-exito-oscuro"/g) ?? []
+    const iconos =
+      plantilla.match(
+        /<q-icon[^>]*v-if="coinciden"[^>]*name="check_circle"[^>]*color="dg-exito-oscuro"/g,
+      ) ?? []
     assert.equal(iconos.length, 2, 'una palomita en cada campo')
     assert.equal(
-      (plantilla.match(/:class="\{ 'cambio-form__control--coinciden': coinciden \}"/g) ?? []).length,
+      (plantilla.match(/:class="\{ 'cambio-form__control--coinciden': coinciden \}"/g) ?? [])
+        .length,
       2,
       'los dos campos se marcan en verde',
     )
     assert.match(plantilla, /:hint="coinciden \? 'Las contraseñas coinciden\.' : undefined"/)
-    assert.match(pagina, /\.cambio-form__control--coinciden :deep\(\.q-field__control::before\)[\s\S]*?var\(--dg-exito-oscuro\)/)
-    assert.match(pagina, /\.cambio-form__control--coinciden :deep\(\.q-field__bottom\)[\s\S]*?var\(--dg-exito-oscuro\)/)
+    assert.match(
+      pagina,
+      /\.cambio-form__control--coinciden :deep\(\.q-field__control::before\)[\s\S]*?var\(--dg-exito-oscuro\)/,
+    )
+    assert.match(
+      pagina,
+      /\.cambio-form__control--coinciden :deep\(\.q-field__bottom\)[\s\S]*?var\(--dg-exito-oscuro\)/,
+    )
   })
 
   it('el verde solo aparece si además la contraseña es válida (nunca junto a un error)', () => {
-    assert.match(pagina, /const coinciden = computed\(\s*\(\) =>\s*form\.confirmacion\.trim\(\) !== '' && validarContrasenaNueva\(form\.nueva, form\.confirmacion\)\.valido/)
+    assert.match(
+      pagina,
+      /const coinciden = computed\(\s*\(\) =>\s*form\.confirmacion\.trim\(\) !== '' && validarContrasenaNueva\(form\.nueva, form\.confirmacion\)\.valido/,
+    )
   })
 
   it('guarda con crearContrasenaPropia', () => {
@@ -83,7 +110,10 @@ describe('Ruta y guard de la contraseña propia', () => {
   const router = leer('../src/router/index.js')
 
   it('la ruta /cambiar-contrasena usa el layout del login y requiere sesión', () => {
-    assert.match(router, /import CambiarContrasenaPage from '\.\.\/pages\/CambiarContrasenaPage\.vue'/)
+    assert.match(
+      router,
+      /import CambiarContrasenaPage from '\.\.\/pages\/CambiarContrasenaPage\.vue'/,
+    )
     assert.match(
       router,
       /path: '\/cambiar-contrasena',\s*component: LoginLayout,[\s\S]*?name: 'cambiar-contrasena',\s*component: CambiarContrasenaPage/,
@@ -91,12 +121,18 @@ describe('Ruta y guard de la contraseña propia', () => {
   })
 
   it('con la marca solo deja ir a crear la contraseña o al login; sin ella, la ruta lleva a la pantalla del perfil', () => {
-    assert.match(router, /sesion\.debeCambiarContrasena && !\['cambiar-contrasena', 'login'\]\.includes\(to\.name\)/)
+    assert.match(
+      router,
+      /sesion\.debeCambiarContrasena && !\['cambiar-contrasena', 'login'\]\.includes\(to\.name\)/,
+    )
     assert.match(router, /to\.name === 'cambiar-contrasena' && !sesion\.debeCambiarContrasena/)
   })
 
   it('al recargar en el login con la marca se va a crear la contraseña', () => {
-    assert.match(router, /resultado\.estado === 'valida' && to\.name === 'login'[\s\S]*?resultado\.pantallaPrincipal/)
+    assert.match(
+      router,
+      /resultado\.estado === 'valida' && to\.name === 'login'[\s\S]*?resultado\.pantallaPrincipal/,
+    )
   })
 })
 
@@ -106,7 +142,7 @@ describe('Aviso al administrador en el alta y el restablecimiento', () => {
       assert.match(
         leer(`../src/components/${dialogo}`),
         // Revisión de UI, rebanada 8: una sola ayuda que dice que es temporal y que se cambia al entrar.
-        /Al menos 8 caracteres\. Es temporal: al iniciar sesión, la persona tendrá que cambiarla por la suya\./,
+        /Mínimo 12 caracteres\. Es temporal: al iniciar sesión, la persona tendrá que cambiarla por la suya\./,
       )
     })
   }

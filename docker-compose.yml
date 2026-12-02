@@ -54,6 +54,10 @@ services:
       ADMINISTRADORES_DE_RECEPCION: ${ADMINISTRADORES_DE_RECEPCION-}
       # Módulo de documentos: carpeta de los archivos subidos (volumen `adjuntos`)
       CARPETA_ADJUNTOS: /app/storage
+      # Llaves de los avisos push (vacías = sin avisos push)
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY-}
+      VAPID_CONTACTO: ${VAPID_CONTACTO-}
       TRUST_PROXY: "1"
       TZ: ${TZ}
     # Endurecimiento: sin capacidades de Linux, sistema de archivos de solo lectura

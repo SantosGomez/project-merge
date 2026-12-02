@@ -38,7 +38,7 @@ describe('rol recepcionista: datos y reglas', () => {
     const { valido, errores } = validarAltaUsuario(
       'Rosa Recepción',
       'rosa@delgrow.mx',
-      'Segura1234',
+      'Segura1234Larga',
       'recepcionista',
     )
     assert.equal(errores.rol, null)

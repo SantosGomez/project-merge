@@ -33,7 +33,10 @@ describe('Página 404', () => {
     assert.match(plantilla404, /<h1[^>]*>No encontramos esta página<\/h1>/)
     assert.match(plantilla404, /La dirección no existe o cambió/)
     assert.doesNotMatch(noEncontrada, /Oops|Nothing here|Go Home/, 'sin la plantilla en inglés')
-    assert.match(plantilla404, /<q-btn[\s\S]*?:label="destino\.etiqueta"[\s\S]*?:to="destino\.ruta"/)
+    assert.match(
+      plantilla404,
+      /<q-btn[\s\S]*?:label="destino\.etiqueta"[\s\S]*?:to="destino\.ruta"/,
+    )
     assert.match(plantilla404, /<q-tooltip>\{\{ destino\.ayuda \}\}<\/q-tooltip>/)
   })
 
@@ -61,8 +64,15 @@ describe('«Acceso denegado» sin textos de maqueta', () => {
 
   it('la ayuda habla de la app real: perfil de la cuenta y a quién pedir acceso', () => {
     assert.doesNotMatch(aviso, /maqueta|cuenta de ejemplo/i)
-    assert.match(aviso, /Si necesitas ver esta pantalla, pídele al administrador que revise tu perfil\./)
-    assert.equal((aviso.split('<script')[0].match(/<q-item[\s>]/g) ?? []).length, 2, 'dos puntos de ayuda')
+    assert.match(
+      aviso,
+      /Si necesitas ver esta pantalla, pídele al administrador que revise tu perfil\./,
+    )
+    assert.equal(
+      (aviso.split('<script')[0].match(/<q-item[\s>]/g) ?? []).length,
+      2,
+      'dos puntos de ayuda',
+    )
   })
 })
 
@@ -83,7 +93,8 @@ describe('Inicio de sesión: bloqueo por intentos y error de conexión', () => {
   it('sin red explica qué hacer en lenguaje llano', () => {
     const error = errorDeConexionLogin({
       estado: ESTADOS_ERROR.RED,
-      mensaje: 'Qué ocurrió: No se pudo conectar con el servidor. Sobre: la petición POST /auth/login. Qué hacer: x.',
+      mensaje:
+        'Qué ocurrió: No se pudo conectar con el servidor. Sobre: la petición POST /auth/login. Qué hacer: x.',
     })
     assert.doesNotMatch(error.mensaje, /POST|\/auth\/login|petición/)
     assert.match(error.mensaje, /No se pudo conectar con el servidor/)
@@ -95,20 +106,28 @@ describe('Inicio de sesión: bloqueo por intentos y error de conexión', () => {
   it('si el servidor falla sin explicar, el mensaje es del inicio de sesión; si explica, se respeta', () => {
     const sinTexto = errorDeConexionLogin({
       estado: ESTADOS_ERROR.SERVIDOR,
-      mensaje: 'Qué ocurrió: El servidor no pudo completar la petición. Sobre: la petición POST /auth/login. Qué hacer: x.',
+      mensaje:
+        'Qué ocurrió: El servidor no pudo completar la petición. Sobre: la petición POST /auth/login. Qué hacer: x.',
       datos: null,
     })
     assert.doesNotMatch(sinTexto.mensaje, /POST|petición/)
     assert.match(sinTexto.mensaje, /avisa al administrador/)
 
-    const delBackend = { estado: ESTADOS_ERROR.SERVIDOR, mensaje: 'Base de datos no disponible', datos: { mensaje: 'Base de datos no disponible' } }
+    const delBackend = {
+      estado: ESTADOS_ERROR.SERVIDOR,
+      mensaje: 'Base de datos no disponible',
+      datos: { mensaje: 'Base de datos no disponible' },
+    }
     assert.equal(errorDeConexionLogin(delBackend).mensaje, 'Base de datos no disponible')
   })
 })
 
 describe('Foco visible en «Mantener sesión iniciada»', () => {
   it('la casilla muestra el mismo anillo de foco que el resto de controles', () => {
-    assert.match(login, /\.login-form__mantener:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--dg-foco\)/)
+    assert.match(
+      login,
+      /\.login-form__mantener:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--dg-foco\)/,
+    )
   })
 })
 
@@ -119,7 +138,8 @@ const cambio = leer('../src/pages/CambiarContrasenaPage.vue')
 const plantillaCambio = cambio.split('<script')[0]
 const caducada = leer('../src/components/AvisoSesionCaducada.vue')
 const plantillaCaducada = caducada.split('<script')[0]
-const colorDe = (nombre) => variables.match(new RegExp(String.raw`\$${nombre}:\s*(#[0-9a-fA-F]{6})`))?.[1]
+const colorDe = (nombre) =>
+  variables.match(new RegExp(String.raw`\$${nombre}:\s*(#[0-9a-fA-F]{6})`))?.[1]
 const deLaPaleta = (nombre) =>
   variables
     .match(/\$dg-colores:\s*\(([\s\S]*?)\);/)?.[1]
@@ -143,7 +163,10 @@ describe('Tooltips y colores de aviso en toda la app', () => {
 describe('Textos de acceso en trato de tú y sin jerga', () => {
   it('el login no usa «usted» ni la palabra «Credenciales»', () => {
     assert.doesNotMatch(login, /Debe iniciar sesión|Verifique|Credenciales no válidas/)
-    assert.match(login, /'El usuario o la contraseña no son correctos\. Revísalos y vuelve a intentarlo\.'/)
+    assert.match(
+      login,
+      /'El usuario o la contraseña no son correctos\. Revísalos y vuelve a intentarlo\.'/,
+    )
     assert.match(plantillaLogin, /Inicia sesión para abrir esta pantalla\./)
     assert.match(plantillaLogin, /Tu sesión se cerró\. Vuelve a iniciar sesión para continuar\./)
   })
@@ -179,8 +202,11 @@ describe('Textos de acceso en trato de tú y sin jerga', () => {
 
 describe('Requisito de la contraseña nueva visible', () => {
   it('el requisito va como ayuda fija bajo el campo, no solo en un tooltip', () => {
-    const campo = plantillaCambio.slice(plantillaCambio.indexOf('ref="nuevaInput"'), plantillaCambio.indexOf('ref="confirmacionInput"'))
-    assert.match(campo, /hint="Mínimo 8 caracteres, distinta a la que te dio el administrador\."/)
+    const campo = plantillaCambio.slice(
+      plantillaCambio.indexOf('ref="nuevaInput"'),
+      plantillaCambio.indexOf('ref="confirmacionInput"'),
+    )
+    assert.match(campo, /hint="Mínimo 12 caracteres, distinta a la que te dio el administrador\."/)
     assert.doesNotMatch(campo, /cambio-form__help-icon/, 'ya no hace falta el icono de ayuda')
   })
 
@@ -191,9 +217,15 @@ describe('Requisito de la contraseña nueva visible', () => {
 
 describe('Áreas táctiles de 44 px en los botones del ojo', () => {
   it('el ojo de la contraseña mide al menos 44 px en el login y en el cambio', () => {
-    for (const [fuente, clase] of [[login, 'login-form__ver-contrasena'], [cambio, 'cambio-form__ver']]) {
+    for (const [fuente, clase] of [
+      [login, 'login-form__ver-contrasena'],
+      [cambio, 'cambio-form__ver'],
+    ]) {
       const plantilla = fuente.split('<script')[0]
-      const boton = plantilla.slice(plantilla.indexOf(`class="${clase}"`) - 40, plantilla.indexOf(`class="${clase}"`) + 200)
+      const boton = plantilla.slice(
+        plantilla.indexOf(`class="${clase}"`) - 40,
+        plantilla.indexOf(`class="${clase}"`) + 200,
+      )
       assert.doesNotMatch(boton, /\bdense\b/, `${clase}: sin dense`)
       assert.match(
         fuente,
@@ -212,19 +244,32 @@ const appScss = leer('../src/css/app.scss')
 describe('Detalles de las pantallas de acceso', () => {
   it('la pestaña del navegador lleva el nombre de la app', () => {
     assert.match(indexHtml, /<title>Seguimiento de Proyectos<\/title>/)
-    assert.match(indexHtml, /<meta name="description" content="Seguimiento de Proyectos · Grupo DelGrow S\.C\." \/>/)
+    assert.match(
+      indexHtml,
+      /<meta name="description" content="Seguimiento de Proyectos · Grupo DelGrow S\.C\." \/>/,
+    )
   })
 
   it('la bienvenida es neutra y los títulos de las tarjetas van en peso 600', () => {
     assert.match(plantillaLogin, /<h1 class="login-page__title">Te damos la bienvenida<\/h1>/)
-    for (const [fuente, clase] of [[login, 'login-page__title'], [cambio, 'cambio-page__title']]) {
-      assert.match(fuente, new RegExp(String.raw`\.${clase}\s*\{[^}]*font-weight:\s*600`), `${clase}: peso 600`)
+    for (const [fuente, clase] of [
+      [login, 'login-page__title'],
+      [cambio, 'cambio-page__title'],
+    ]) {
+      assert.match(
+        fuente,
+        new RegExp(String.raw`\.${clase}\s*\{[^}]*font-weight:\s*600`),
+        `${clase}: peso 600`,
+      )
     }
   })
 
   it('el logo, que es lo primero que se ve, carga de inmediato', () => {
     for (const fuente of [login, cambio, noEncontrada]) {
-      const logo = fuente.slice(fuente.indexOf('<q-img'), fuente.indexOf('/>', fuente.indexOf('<q-img')))
+      const logo = fuente.slice(
+        fuente.indexOf('<q-img'),
+        fuente.indexOf('/>', fuente.indexOf('<q-img')),
+      )
       assert.match(logo, /loading="eager"/)
       assert.match(logo, /fetchpriority="high"/)
     }
@@ -233,17 +278,35 @@ describe('Detalles de las pantallas de acceso', () => {
   // Revisión de UI, rebanada 9: usa la clase común `boton-presionable` (app.scss), que ya apaga la
   // escala con movimiento reducido; ya no hay una copia propia del efecto en cada pantalla.
   it('el botón principal responde al presionarlo (sin moverse con movimiento reducido)', () => {
-    for (const [fuente, clase] of [[login, 'login-form__submit'], [cambio, 'cambio-form__submit']]) {
-      assert.match(fuente, new RegExp(String.raw`class="${clase} control-touch boton-presionable"`), `${clase}: clase común`)
-      assert.doesNotMatch(fuente, new RegExp(String.raw`\.${clase}:active`), `${clase}: sin copia propia`)
+    for (const [fuente, clase] of [
+      [login, 'login-form__submit'],
+      [cambio, 'cambio-form__submit'],
+    ]) {
+      assert.match(
+        fuente,
+        new RegExp(String.raw`class="${clase} control-touch boton-presionable"`),
+        `${clase}: clase común`,
+      )
+      assert.doesNotMatch(
+        fuente,
+        new RegExp(String.raw`\.${clase}:active`),
+        `${clase}: sin copia propia`,
+      )
     }
-    assert.match(appScss, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.boton-presionable:active:not\(\.disabled\)\s*\{[^}]*transform:\s*none/)
+    assert.match(
+      appScss,
+      /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.boton-presionable:active:not\(\.disabled\)\s*\{[^}]*transform:\s*none/,
+    )
   })
 
   it('el movimiento reducido apaga las transiciones reales de campos y selectores', () => {
     const reducido = appScss.slice(appScss.indexOf('@media (prefers-reduced-motion: reduce)'))
     assert.ok(appScss.includes('@media (prefers-reduced-motion: reduce)'), 'existe la regla global')
-    for (const selector of ['.input-moderno .q-field__control', '.selector-moderno .q-field__control', '.selector-moderno .q-select__dropdown-icon']) {
+    for (const selector of [
+      '.input-moderno .q-field__control',
+      '.selector-moderno .q-field__control',
+      '.selector-moderno .q-select__dropdown-icon',
+    ]) {
       assert.ok(reducido.includes(selector), `apaga ${selector}`)
     }
     assert.match(reducido, /transition:\s*none !important/)

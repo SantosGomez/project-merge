@@ -1,10 +1,12 @@
 const MensajeAuditoriaModel = require('../models/MensajeAuditoriaModel');
 const NotificacionModel = require('../models/NotificacionModel');
+const UserModel = require('../models/UserModel');
 const { auditoriaPermitida } = require('./AuditoriaEventoController');
 const { formatLocalDate } = require('../utils/dateUtils');
 const { buildError } = require('../utils/errorUtils');
 const { avisarMensajeAuditoria } = require('../utils/avisosAuditoria');
 const { eventos } = require('../utils/eventos');
+const { avisarPorCorreo } = require('../utils/correo');
 
 const MAXIMO_CARACTERES = 1000;
 // Caracteres del mensaje que se citan en el aviso de la campana.
@@ -33,8 +35,32 @@ async function avisarEnCampana(auditoria, mensaje) {
   const destinatarios = auditoria.contadores.filter((contador) => contador.id !== mensaje.autor.id);
   const texto = textoDelAviso(mensaje.autor.nombre, auditoria.Cliente, mensaje.texto);
   for (const { id } of destinatarios) {
-    await NotificacionModel.crear({ usuarioId: id, casoId: null, mensaje: texto });
+    await NotificacionModel.crear({
+      usuarioId: id,
+      casoId: null,
+      mensaje: texto,
+      ruta: `/auditorias/${auditoria.IdAuditoria}?chat=1`,
+    });
     eventos.enviarAUsuario(id, 'aviso-nuevo', { auditoriaId: auditoria.IdAuditoria });
+  }
+  const administradores = await UserModel.findAll({ rol: 'administrador' });
+  const idsCorreo = [
+    ...destinatarios.map((d) => d.id),
+    ...administradores.filter((a) => Number(a.id) !== Number(mensaje.autor.id)).map((a) => a.id),
+  ];
+  if (idsCorreo.length > 0) {
+    void avisarPorCorreo({
+      usuarioIds: idsCorreo,
+      asunto: `Nuevo mensaje en auditoría: ${auditoria.Cliente}`,
+      categoria: 'Mensaje en auditoría',
+      texto,
+      detalles: [
+        { etiqueta: 'Auditoría', valor: auditoria.Cliente },
+        { etiqueta: 'De', valor: mensaje.autor.nombre },
+      ],
+      ruta: `/auditorias/${auditoria.IdAuditoria}?chat=1`,
+      textoBoton: 'Ver mensajes',
+    });
   }
 }
 

@@ -37,7 +37,7 @@
           :color="coinciden ? 'dg-exito-oscuro' : undefined"
           :rules="[reglaNueva]"
           lazy-rules
-          hint="Mínimo 8 caracteres, distinta a la que te dio el administrador."
+          hint="Mínimo 12 caracteres, distinta a la que te dio el administrador."
           @update:model-value="alEscribir"
         >
           <template #prepend>
@@ -65,6 +65,8 @@
             </q-btn>
           </template>
         </q-input>
+
+        <FuerzaContrasena :password="form.nueva" />
 
         <q-input
           ref="confirmacionInput"
@@ -101,7 +103,9 @@
               :aria-pressed="verConfirmacion"
               @click="verConfirmacion = !verConfirmacion"
             >
-              <q-tooltip>{{ verConfirmacion ? 'Ocultar contraseña' : 'Mostrar contraseña' }}</q-tooltip>
+              <q-tooltip>{{
+                verConfirmacion ? 'Ocultar contraseña' : 'Mostrar contraseña'
+              }}</q-tooltip>
             </q-btn>
           </template>
         </q-input>
@@ -129,7 +133,10 @@
           :disable="guardando || cerrando"
           @click="salir"
         >
-          <q-tooltip>Sal sin crear la contraseña; la próxima vez que entres se te pedirá de nuevo.</q-tooltip>
+          <q-tooltip
+            >Sal sin crear la contraseña; la próxima vez que entres se te pedirá de
+            nuevo.</q-tooltip
+          >
         </q-btn>
       </q-form>
     </div>
@@ -141,6 +148,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 
+import FuerzaContrasena from '../components/FuerzaContrasena.vue'
 import { useSessionStore } from '../stores/session.js'
 import { validarContrasenaNueva } from '../utils/validators.js'
 
@@ -154,7 +162,7 @@ const sesion = useSessionStore()
 
 const MENSAJES = {
   password_requerida: 'Falta la contraseña nueva. Escríbela para continuar.',
-  password_corta: 'La contraseña nueva debe tener al menos 8 caracteres.',
+  password_corta: 'La contraseña nueva debe tener al menos 12 caracteres.',
   confirmacion_requerida: 'Falta confirmar la contraseña. Escríbela otra vez.',
   confirmacion_distinta: 'Las contraseñas no coinciden. Escríbelas igual.',
 }
@@ -190,7 +198,8 @@ const reglaConfirmacion = (valor) =>
  * Exige que todo sea válido para que el verde nunca aparezca junto a un error.
  */
 const coinciden = computed(
-  () => form.confirmacion.trim() !== '' && validarContrasenaNueva(form.nueva, form.confirmacion).valido,
+  () =>
+    form.confirmacion.trim() !== '' && validarContrasenaNueva(form.nueva, form.confirmacion).valido,
 )
 
 // Si cambia la nueva después de confirmar, la confirmación se vuelve a revisar.
@@ -228,7 +237,8 @@ const guardar = async () => {
   }
 
   if (!resultado.ok) {
-    errorServidor.value = resultado.error?.mensaje ?? 'No se pudo guardar la contraseña. Inténtalo de nuevo.'
+    errorServidor.value =
+      resultado.error?.mensaje ?? 'No se pudo guardar la contraseña. Inténtalo de nuevo.'
     return
   }
 

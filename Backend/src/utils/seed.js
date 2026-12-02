@@ -80,6 +80,23 @@ async function crearTablasSiNoExisten() {
       FOREIGN KEY (caso_id) REFERENCES casos(id) ON DELETE CASCADE
     ) ENGINE=InnoDB
   `);
+
+  // Equipos suscritos a los avisos push (Web Push). Una cuenta puede tener varios (teléfono, PC);
+  // se borran con su cuenta. El endpoint es único: identifica al equipo.
+  await query(`
+    CREATE TABLE IF NOT EXISTS suscripciones_push (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      usuario_id INT NOT NULL,
+      endpoint VARCHAR(500) NOT NULL,
+      p256dh VARCHAR(255) NOT NULL,
+      auth VARCHAR(255) NOT NULL,
+      user_agent VARCHAR(255) NULL,
+      creada_en DATETIME NOT NULL,
+      UNIQUE KEY uq_suscripciones_push_endpoint (endpoint),
+      INDEX idx_suscripciones_push_usuario (usuario_id),
+      FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB
+  `);
 }
 
 /** Indica si la tabla usuarios todavía tiene la columna `usuario` (bases anteriores a la 5c). */

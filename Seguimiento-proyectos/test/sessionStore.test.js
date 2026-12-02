@@ -112,7 +112,8 @@ const crearAuthFalsa = ({
     getCambioPendiente: () => almacen.getItem(CLAVES_SESION.cambioPendiente) === '1',
     getPersistente: () => almacen.getItem(CLAVES_SESION.persistente) === '1',
     getActividades: () => almacen.getItem(CLAVES_SESION.actividades) === '1',
-    setActividades: (habilitado) => escribir(almacen, CLAVES_SESION.actividades, habilitado ? '1' : null),
+    setActividades: (habilitado) =>
+      escribir(almacen, CLAVES_SESION.actividades, habilitado ? '1' : null),
     setSesion: (sesion) => {
       escribir(almacen, CLAVES_SESION.rol, sesion.rol)
       escribir(almacen, CLAVES_SESION.nombre, sesion.nombre)
@@ -204,6 +205,7 @@ const montarSesion = (opciones = {}) => {
     ahora: reloj.ahora,
     setInterval: programador.setInterval,
     clearInterval: programador.clearInterval,
+    ...(opciones.desactivarPush ? { desactivarPush: opciones.desactivarPush } : {}),
   })
 
   return { store: useStore(), auth, reloj, programador, ganchos }
@@ -732,7 +734,10 @@ test('crearContrasenaPropia guarda la nueva, quita la marca y lleva al selector 
   const resultado = await store.crearContrasenaPropia('MiClavePropia2')
 
   assert.deepEqual(resultado, { ok: true, pantallaPrincipal: '/modulos' })
-  assert.deepEqual(auth.llamadas.at(-1), { accion: 'cambiarContrasena', password: 'MiClavePropia2' })
+  assert.deepEqual(auth.llamadas.at(-1), {
+    accion: 'cambiarContrasena',
+    password: 'MiClavePropia2',
+  })
   assert.equal(store.debeCambiarContrasena, false)
 })
 
@@ -825,7 +830,9 @@ test('al reabrir la app una sesión persistente guardada se restaura como persis
 // --- «Mis actividades» solo para las cuentas habilitadas ------------------------
 
 test('«Mis actividades»: sin la marca guardada la cuenta no tiene el módulo', () => {
-  const auth = crearAuthFalsa({ inicial: almacenConSesion({ rol: 'contador', id: 7, nombre: 'c' }) })
+  const auth = crearAuthFalsa({
+    inicial: almacenConSesion({ rol: 'contador', id: 7, nombre: 'c' }),
+  })
   const { store } = montarSesion({ auth })
 
   assert.equal(store.actividadesHabilitadas, false)
@@ -833,7 +840,10 @@ test('«Mis actividades»: sin la marca guardada la cuenta no tiene el módulo',
 
 test('«Mis actividades»: con la marca guardada la cuenta tiene el módulo', () => {
   const auth = crearAuthFalsa({
-    inicial: { ...almacenConSesion({ rol: 'contador', id: 7, nombre: 'c' }), [CLAVES_SESION.actividades]: '1' },
+    inicial: {
+      ...almacenConSesion({ rol: 'contador', id: 7, nombre: 'c' }),
+      [CLAVES_SESION.actividades]: '1',
+    },
   })
   const { store } = montarSesion({ auth })
 
@@ -842,7 +852,10 @@ test('«Mis actividades»: con la marca guardada la cuenta tiene el módulo', ()
 
 test('«Mis actividades»: al restaurar la sesión el perfil del backend manda sobre la marca guardada', async () => {
   const auth = crearAuthFalsa({
-    inicial: { ...almacenConSesion({ rol: 'contador', id: 7, nombre: 'c' }), [CLAVES_SESION.actividades]: '1' },
+    inicial: {
+      ...almacenConSesion({ rol: 'contador', id: 7, nombre: 'c' }),
+      [CLAVES_SESION.actividades]: '1',
+    },
   })
   auth.obtenerPerfil = async () => ({ id: 7, actividades_habilitadas: false })
   const { store } = montarSesion({ auth })
@@ -854,7 +867,9 @@ test('«Mis actividades»: al restaurar la sesión el perfil del backend manda s
 })
 
 test('«Mis actividades»: si el perfil la habilita, el store y la marca guardada la reflejan', async () => {
-  const auth = crearAuthFalsa({ inicial: almacenConSesion({ rol: 'contador', id: 7, nombre: 'c' }) })
+  const auth = crearAuthFalsa({
+    inicial: almacenConSesion({ rol: 'contador', id: 7, nombre: 'c' }),
+  })
   auth.obtenerPerfil = async () => ({ id: 7, actividades_habilitadas: true })
   const { store } = montarSesion({ auth })
 
@@ -866,7 +881,10 @@ test('«Mis actividades»: si el perfil la habilita, el store y la marca guardad
 
 test('«Mis actividades»: al caducar la sesión el estado vuelve a «no habilitado»', () => {
   const auth = crearAuthFalsa({
-    inicial: { ...almacenConSesion({ rol: 'contador', id: 7, nombre: 'c' }), [CLAVES_SESION.actividades]: '1' },
+    inicial: {
+      ...almacenConSesion({ rol: 'contador', id: 7, nombre: 'c' }),
+      [CLAVES_SESION.actividades]: '1',
+    },
   })
   const { store } = montarSesion({ auth })
 
@@ -935,4 +953,51 @@ test('administradores atendidos: al cerrar o caducar la sesión se limpian', asy
   await store.iniciarSesion('rosa@delgrow.mx', 'clave')
   store.caducarSesion()
   assert.deepEqual(store.administradoresAtendidos, [])
+})
+
+// --- avisos push al cerrar sesión (rebanada 44) ---------------------------------
+
+test('cerrarSesionVoluntaria quita la suscripción push de este equipo antes de revocar la sesión', async () => {
+  const auth = crearAuthFalsa({
+    inicial: almacenConSesion({ rol: 'contador', id: 3, nombre: 'ana' }),
+  })
+  const orden = []
+  const logoutOriginal = auth.logout
+  auth.logout = async () => {
+    orden.push('logout')
+    return logoutOriginal()
+  }
+  const { store } = montarSesion({
+    auth,
+    desactivarPush: async () => {
+      orden.push('desactivarPush')
+    },
+  })
+
+  const resultado = await store.cerrarSesionVoluntaria()
+
+  assert.deepEqual(
+    orden,
+    ['desactivarPush', 'logout'],
+    'sin sesión vigente el backend no podría quitarla',
+  )
+  assert.equal(resultado.ok, true)
+})
+
+test('si quitar la suscripción push falla, la sesión se cierra igual', async () => {
+  const auth = crearAuthFalsa({
+    inicial: almacenConSesion({ rol: 'contador', id: 3, nombre: 'ana' }),
+  })
+  const { store } = montarSesion({
+    auth,
+    desactivarPush: async () => {
+      throw new Error('sin red')
+    },
+  })
+
+  const resultado = await store.cerrarSesionVoluntaria()
+
+  assert.equal(resultado.ok, true)
+  assert.equal(store.autenticado, false)
+  assert.equal(auth.getRol(), null)
 })

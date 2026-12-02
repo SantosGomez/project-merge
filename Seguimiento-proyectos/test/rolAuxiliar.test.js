@@ -36,7 +36,12 @@ describe('rol auxiliar: datos y reglas', () => {
   })
 
   it('el alta de usuario acepta el rol auxiliar', () => {
-    const { valido, errores } = validarAltaUsuario('Ana Auxiliar', 'ana@delgrow.mx', 'Segura1234', 'auxiliar')
+    const { valido, errores } = validarAltaUsuario(
+      'Ana Auxiliar',
+      'ana@delgrow.mx',
+      'Segura1234Larga',
+      'auxiliar',
+    )
     assert.equal(errores.rol, null)
     assert.equal(valido, true)
   })

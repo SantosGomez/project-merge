@@ -323,7 +323,12 @@ const reintentarArranque = async () => {
 
   if (resultado.estado === 'valida' && resultado.pantallaPrincipal) {
     arranqueFallido.value = null
-    router.replace(resultado.pantallaPrincipal)
+    const redir = route.query?.redirect
+    const destino =
+      typeof redir === 'string' && redir.startsWith('/') && !redir.startsWith('//')
+        ? redir
+        : resultado.pantallaPrincipal
+    router.replace(destino)
     return
   }
 
@@ -393,8 +398,13 @@ const submit = async () => {
     return
   }
 
-  // La cuenta decide el perfil y su pantalla principal (RF-02, RF-08).
-  router.replace(resultado.pantallaPrincipal)
+  // La cuenta decide el perfil y su pantalla principal (RF-02, RF-08), o vuelve al enlace pendiente.
+  const redir = route.query?.redirect
+  const destino =
+    typeof redir === 'string' && redir.startsWith('/') && !redir.startsWith('//')
+      ? redir
+      : resultado.pantallaPrincipal
+  router.replace(destino)
 }
 </script>
 

@@ -1,20 +1,38 @@
 const { query } = require('../config/db');
 const { formatLocalDate, nowLocal } = require('../utils/dateUtils');
+const { enviarPush } = require('../utils/push');
+
+const TITULO_PUSH = 'Seguimiento de Proyectos';
+
+/**
+ * Ruta interna que abre el push al tocarlo; es la misma que usan los correos.
+ * @param {{ ruta?: string, casoId: number|null, juntaId: number|null }} aviso
+ * @returns {string}
+ */
+function rutaDelAviso({ ruta, casoId, juntaId }) {
+  if (ruta) return ruta;
+  if (juntaId) return `/juntas?juntaId=${juntaId}`;
+  if (casoId) return `/contador/casos?casoId=${casoId}`;
+  return '/';
+}
 
 /** Máximo de avisos que se devuelven en la lista (los más recientes). */
 const LIMITE_LISTA = 30;
 
 /**
- * Crea un aviso sin leer para una cuenta.
- * @param {{ usuarioId: number, casoId: number|null, juntaId?: number|null, mensaje: string }} datos
+ * Crea un aviso sin leer para una cuenta y lo manda también como push a sus equipos suscritos,
+ * sin esperar el envío (un fallo del push nunca rompe ni retrasa quien avisa).
+ * @param {{ usuarioId: number, casoId: number|null, juntaId?: number|null, mensaje: string, ruta?: string }} datos
  *   `juntaId` enlaza el aviso con una junta (y se borra con ella); sin él queda en NULL.
+ *   `ruta` es la pantalla que abre el push; sin ella se deduce del caso o la junta.
  * @param {Function} [ejecutar] - `query` o la función de una transacción (`conTransaccion`).
  */
-async function crear({ usuarioId, casoId, juntaId = null, mensaje }, ejecutar = query) {
+async function crear({ usuarioId, casoId, juntaId = null, mensaje, ruta }, ejecutar = query) {
   await ejecutar(
     'INSERT INTO notificaciones (usuario_id, caso_id, junta_id, mensaje, leida, creado_en) VALUES (?, ?, ?, ?, 0, ?)',
     [usuarioId, casoId, juntaId, mensaje, formatLocalDate(nowLocal())]
   );
+  void enviarPush(usuarioId, { titulo: TITULO_PUSH, cuerpo: mensaje, url: rutaDelAviso({ ruta, casoId, juntaId }) });
 }
 
 /**

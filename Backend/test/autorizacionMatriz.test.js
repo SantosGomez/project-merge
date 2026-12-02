@@ -161,6 +161,10 @@ const MATRIZ = [
   ['GET', '/doc/clientes/:x/requeridos', [ADMIN]],
   ['POST', '/doc/clientes/:x/requeridos', [ADMIN], {}],
   ['GET', '/doc/seguimiento', [ADMIN]],
+  // avisos push de cada equipo (cualquier sesión)
+  ['GET', '/push/clave', TODOS],
+  ['POST', '/push/suscripciones', TODOS, {}],
+  ['DELETE', '/push/suscripciones', TODOS],
 ];
 
 // Endpoints sin token de acceso: el inicio de sesión y la conexión de tiempo real (con pase).

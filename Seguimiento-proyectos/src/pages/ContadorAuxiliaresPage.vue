@@ -72,8 +72,9 @@
               @update:model-value="cambiarAvisos"
             >
               <q-tooltip
-                >Recibe una notificación de Windows cuando llegue un aviso y no estés viendo la
-                app.</q-tooltip
+                >Recibe una notificación en este equipo cuando llegue un aviso y no estés viendo la
+                app. Si instalaste la app en tu teléfono, también llega con la app
+                cerrada.</q-tooltip
               >
             </q-toggle>
             <p class="perfil-avisos__ayuda">{{ textoAyudaAvisos }}</p>
@@ -464,6 +465,7 @@ import { combinarCarteraConCasos, filtrarClientes } from '../utils/carteraClient
 import { fechaParaFormulario } from '../utils/fechasCaso.js'
 import { formatearIniciales, formatearRol } from '../utils/formateadores.js'
 import { crearNotificadorNavegador, mensajeDeActivacion } from '../utils/notificacionesNavegador.js'
+import { crearNotificadorPush } from '../utils/notificacionesPush.js'
 import { obtenerPerfil } from '../services/authService.js'
 import { eventos } from '../services/eventosService.js'
 import { listarMiCartera, quitarVinculo } from '../services/carteraService.js'
@@ -494,6 +496,8 @@ const CAMBIO_CONTRASENA_HABILITADO = false
 
 // «Avisos en este equipo»: la preferencia es por equipo (la guarda el notificador en localStorage).
 const notificador = crearNotificadorNavegador()
+// Web Push: al apagar el interruptor también se quita la suscripción de este equipo.
+const notificadorPush = crearNotificadorPush()
 const avisosActivos = ref(notificador.activas())
 const avisosBloqueados = ref(notificador.permiso() === 'denied')
 // Último resultado al pedir el permiso: si la ventana se cerró o el navegador no contestó, se explica aquí.
@@ -502,7 +506,7 @@ const textoAyudaAvisos = computed(() => {
   if (avisosBloqueados.value) return mensajeDeActivacion('denied')
   return (
     mensajeDeActivacion(resultadoActivacion.value) ||
-    'Recibe una notificación de Windows cuando llegue un aviso y no estés viendo la app. Al apagarlo dejarás de recibirlas en este equipo, pero el permiso del navegador sigue concedido: para retirarlo usa la configuración del sitio (candado junto a la dirección).'
+    'Recibe una notificación en este equipo cuando llegue un aviso y no estés viendo la app. Al apagarlo dejarás de recibirlas en este equipo, pero el permiso del navegador sigue concedido: para retirarlo usa la configuración del sitio (candado junto a la dirección).'
   )
 })
 
@@ -510,6 +514,7 @@ const cambiarAvisos = async (encender) => {
   if (!encender) {
     notificador.desactivar()
     avisosActivos.value = false
+    await notificadorPush.desactivar()
     return
   }
   resultadoActivacion.value = ''
@@ -518,7 +523,13 @@ const cambiarAvisos = async (encender) => {
   avisosBloqueados.value = resultado === 'denied'
   resultadoActivacion.value = resultado
   if (resultado === 'granted') {
-    $q.notify({ type: 'positive', message: 'Listo: te avisaremos aunque no estés viendo la app' })
+    const conPush = (await notificadorPush.activar()) === 'suscrito'
+    $q.notify({
+      type: 'positive',
+      message: conPush
+        ? 'Listo: te avisaremos aunque la app esté cerrada'
+        : 'Listo: te avisaremos aunque no estés viendo la app',
+    })
   }
 }
 

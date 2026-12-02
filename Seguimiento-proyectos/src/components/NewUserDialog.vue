@@ -97,7 +97,7 @@
               for="nuevo-password"
               v-model="password"
               :type="verPassword ? 'text' : 'password'"
-              placeholder="Al menos 8 caracteres"
+              placeholder="Mínimo 12 caracteres"
               autocomplete="new-password"
               outlined
               dense
@@ -139,8 +139,9 @@
               </template>
             </q-input>
             <p id="nuevo-password-ayuda" class="form-help">
-              Al menos 8 caracteres. Es temporal: al iniciar sesión, la persona tendrá que cambiarla por la suya. Compártela por un medio seguro.
+              Mínimo 12 caracteres. Es temporal: al iniciar sesión, la persona tendrá que cambiarla por la suya. Compártela por un medio seguro.
             </p>
+            <FuerzaContrasena :password="password" />
           </div>
 
           <div class="form-group">
@@ -293,6 +294,7 @@ import {
   crearUsuario,
   listarContadoresDeAuxiliar,
 } from '../services/userService.js'
+import FuerzaContrasena from './FuerzaContrasena.vue'
 import { useSessionStore } from '../stores/session.js'
 import { MENSAJES_VALIDACION, PROFILES } from '../utils/constants.js'
 import { formatearRol } from '../utils/formateadores.js'

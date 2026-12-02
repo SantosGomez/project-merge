@@ -26,12 +26,19 @@ const almacenFalso = () => ({
 describe('authService.cambiarMiContrasena', () => {
   it('envía PATCH /auth/mi-contrasena con la actual y la nueva', async () => {
     const llamadas = []
-    const api = { patch: async (url, cuerpo) => { llamadas.push([url, cuerpo]); return { data: { mensaje: 'ok' } } } }
+    const api = {
+      patch: async (url, cuerpo) => {
+        llamadas.push([url, cuerpo])
+        return { data: { mensaje: 'ok' } }
+      },
+    }
     const servicio = crearAuthService({ api, almacen: almacenFalso() })
 
-    await servicio.cambiarMiContrasena({ passwordActual: 'actual-x1', password: 'nueva-y2' })
+    await servicio.cambiarMiContrasena({ passwordActual: 'actual-x1', password: 'nueva-clave-y2' })
 
-    assert.deepEqual(llamadas, [['/auth/mi-contrasena', { password_actual: 'actual-x1', password: 'nueva-y2' }]])
+    assert.deepEqual(llamadas, [
+      ['/auth/mi-contrasena', { password_actual: 'actual-x1', password: 'nueva-clave-y2' }],
+    ])
   })
 
   it('no toca la sesión guardada', async () => {
@@ -39,23 +46,38 @@ describe('authService.cambiarMiContrasena', () => {
     const api = { patch: async () => ({ data: {} }) }
     const servicio = crearAuthService({ api, almacen: almacenFalso() })
 
-    await servicio.cambiarMiContrasena({ passwordActual: 'actual-x1', password: 'nueva-y2' })
+    await servicio.cambiarMiContrasena({ passwordActual: 'actual-x1', password: 'nueva-clave-y2' })
 
     assert.deepEqual(claves, [])
   })
 
   it('propaga el error normalizado', async () => {
-    const error = { estado: 'cliente', mensaje: 'Contraseña actual incorrecta sobre contraseña actual: revisa', codigoHttp: 400 }
-    const api = { patch: async () => { throw error } }
+    const error = {
+      estado: 'cliente',
+      mensaje: 'Contraseña actual incorrecta sobre contraseña actual: revisa',
+      codigoHttp: 400,
+    }
+    const api = {
+      patch: async () => {
+        throw error
+      },
+    }
     const servicio = crearAuthService({ api, almacen: almacenFalso() })
 
-    await assert.rejects(() => servicio.cambiarMiContrasena({ passwordActual: 'a', password: 'b' }), error)
+    await assert.rejects(
+      () => servicio.cambiarMiContrasena({ passwordActual: 'a', password: 'b' }),
+      error,
+    )
   })
 })
 
 describe('validarCambioContrasenaPropia', () => {
-  it('acepta actual, nueva de 8 o más distinta y confirmación igual', () => {
-    const { valido, errores } = validarCambioContrasenaPropia('actual-x1', 'nueva-y2z', 'nueva-y2z')
+  it('acepta actual, nueva de 12 o más distinta y confirmación igual', () => {
+    const { valido, errores } = validarCambioContrasenaPropia(
+      'actual-x1',
+      'nueva-clave-y2z',
+      'nueva-clave-y2z',
+    )
     assert.equal(valido, true)
     assert.deepEqual(errores, { actual: null, nueva: null, confirmacion: null })
   })
@@ -66,18 +88,26 @@ describe('validarCambioContrasenaPropia', () => {
     assert.ok(errores.actual && errores.nueva && errores.confirmacion)
   })
 
-  it('la nueva necesita 8 caracteres', () => {
+  it('la nueva necesita 12 caracteres', () => {
     assert.ok(validarCambioContrasenaPropia('actual-x1', 'corta', 'corta').errores.nueva)
   })
 
   it('la nueva no puede ser igual a la actual', () => {
-    const { valido, errores } = validarCambioContrasenaPropia('misma-clave1', 'misma-clave1', 'misma-clave1')
+    const { valido, errores } = validarCambioContrasenaPropia(
+      'misma-clave1',
+      'misma-clave1',
+      'misma-clave1',
+    )
     assert.equal(valido, false)
     assert.ok(errores.nueva)
   })
 
   it('la confirmación debe coincidir', () => {
-    const { valido, errores } = validarCambioContrasenaPropia('actual-x1', 'nueva-y2z', 'nueva-otra')
+    const { valido, errores } = validarCambioContrasenaPropia(
+      'actual-x1',
+      'nueva-clave-y2z',
+      'nueva-otra-clave',
+    )
     assert.equal(valido, false)
     assert.ok(errores.confirmacion)
   })
@@ -87,21 +117,34 @@ describe('«Mi cuenta»: botón «Cambiar contraseña»', () => {
   it('está en la sección «Mi cuenta», con tooltip, y abre el diálogo', () => {
     const cuenta = plantillaPagina.slice(0, plantillaPagina.indexOf('Mis auxiliares'))
     assert.match(cuenta, /label="Cambiar contraseña"/)
-    assert.match(cuenta, /<q-btn[^>]*label="Cambiar contraseña"[\s\S]*?<q-tooltip>[^<]+<\/q-tooltip>/)
+    assert.match(
+      cuenta,
+      /<q-btn[^>]*label="Cambiar contraseña"[\s\S]*?<q-tooltip>[^<]+<\/q-tooltip>/,
+    )
     assert.match(plantillaPagina, /<CambiarContrasenaDialog[^>]*v-model="dialogoContrasenaAbierto"/)
-    assert.match(pagina, /import CambiarContrasenaDialog from '..\/components\/CambiarContrasenaDialog\.vue'/)
+    assert.match(
+      pagina,
+      /import CambiarContrasenaDialog from '..\/components\/CambiarContrasenaDialog\.vue'/,
+    )
   })
 
   it('de momento está desactivado: el botón y el diálogo dependen de un interruptor apagado', () => {
     assert.match(pagina, /const CAMBIO_CONTRASENA_HABILITADO = false/)
-    assert.match(plantillaPagina, /<q-btn\s+v-if="CAMBIO_CONTRASENA_HABILITADO"[^>]*label="Cambiar contraseña"/)
+    assert.match(
+      plantillaPagina,
+      /<q-btn\s+v-if="CAMBIO_CONTRASENA_HABILITADO"[^>]*label="Cambiar contraseña"/,
+    )
     assert.match(plantillaPagina, /<CambiarContrasenaDialog\s+v-if="CAMBIO_CONTRASENA_HABILITADO"/)
   })
 })
 
 describe('CambiarContrasenaDialog', () => {
   it('tiene los tres campos con su etiqueta, asterisco aria-hidden y `label for`', () => {
-    for (const etiqueta of ['Contraseña actual', 'Contraseña nueva', 'Confirma la contraseña nueva']) {
+    for (const etiqueta of [
+      'Contraseña actual',
+      'Contraseña nueva',
+      'Confirma la contraseña nueva',
+    ]) {
       assert.ok(plantilla.includes(etiqueta), `falta ${etiqueta}`)
     }
     assert.equal((plantilla.match(/<label for="/g) ?? []).length, 3)
@@ -146,7 +189,10 @@ describe('CambiarContrasenaDialog', () => {
     assert.match(dialogo, /const nueva = form\.nueva\.trim\(\)/)
     assert.match(dialogo, /const confirmacion = form\.confirmacion\.trim\(\)/)
     assert.match(dialogo, /validarCambioContrasenaPropia\(actual, nueva, confirmacion\)/)
-    assert.match(dialogo, /cambiarMiContrasena\(\{\s*passwordActual: actual,\s*password: nueva\s*\}\)/)
+    assert.match(
+      dialogo,
+      /cambiarMiContrasena\(\{\s*passwordActual: actual,\s*password: nueva\s*\}\)/,
+    )
   })
 
   it('no escribe contraseñas literales', () => {
