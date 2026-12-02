@@ -318,8 +318,8 @@ describe('«Mi perfil»: sección «Mi cartera de clientes»', () => {
     assert.match(estilos, /\.cartera__lista--scroll \{[^}]*overscroll-behavior: contain/)
   })
 
-  it('«Vincular clientes» deja aire con la lista y los iconos de la cartera son de empresa', () => {
-    assert.match(estilos, /\.cartera__vincular \{[^}]*margin-bottom: 12px/)
+  it('la cabecera deja aire con la lista y los iconos de la cartera son de empresa', () => {
+    assert.match(estilos, /\.perfil-seccion__cabecera \{[^}]*margin-bottom: 16px/)
     assert.match(plantilla, /icon="add_business"\s+label="Vincular clientes"/)
     assert.match(
       plantilla,
@@ -404,5 +404,54 @@ describe('«Mi perfil»: detalles menores de la revisión UI', () => {
       /class="cartera-item__abiertos"\s+:class="\{ 'cartera-item__abiertos--sin': cliente\.abiertos === 0 \}"/,
     )
     assert.match(regla('.cartera-item__abiertos--sin'), /font-weight: 400/)
+  })
+})
+
+// 2026-12-02 (decisión del usuario, opción A): «Agregar auxiliar» y «Vincular clientes» son la
+// misma clase de acción, así que se ven igual (con borde) y van en la cabecera de su tarjeta.
+describe('«Mi perfil»: botones de acción de las tarjetas', () => {
+  const fuente = leer('../src/pages/ContadorAuxiliaresPage.vue')
+  const plantilla = plantillaDe(fuente)
+  const estilos = fuente.slice(fuente.indexOf('<style'))
+  const boton = (etiqueta) => {
+    const fin = plantilla.indexOf(`label="${etiqueta}"`)
+    return plantilla.slice(plantilla.lastIndexOf('<q-btn', fin), plantilla.indexOf('</q-btn>', fin))
+  }
+  const cabeceraDe = (idTitulo) => {
+    const inicio = plantilla.lastIndexOf(
+      '<div class="perfil-seccion__cabecera',
+      plantilla.indexOf(idTitulo),
+    )
+    return inicio === -1 ? '' : plantilla.slice(inicio, plantilla.indexOf('</p>', inicio))
+  }
+
+  it('los dos botones usan el mismo estilo: con borde y color primary', () => {
+    for (const etiqueta of ['Agregar auxiliar', 'Vincular clientes']) {
+      const btn = boton(etiqueta)
+      assert.match(btn, /\boutline\b/, etiqueta)
+      assert.doesNotMatch(btn, /\bunelevated\b/, etiqueta)
+      assert.match(btn, /color="primary"/, etiqueta)
+    }
+  })
+
+  it('cada botón va en la cabecera de su tarjeta, junto al título y antes del texto de ayuda', () => {
+    const auxiliares = cabeceraDe('id="perfil-titulo-auxiliares"')
+    assert.match(
+      auxiliares,
+      /id="perfil-titulo-auxiliares"[\s\S]*label="Agregar auxiliar"[\s\S]*<p /,
+    )
+    const cartera = cabeceraDe('id="perfil-titulo-cartera"')
+    assert.match(
+      cartera,
+      /id="perfil-titulo-cartera"[\s\S]*cartera__total[\s\S]*label="Vincular clientes"[\s\S]*<p /,
+    )
+  })
+
+  it('en celular el botón baja bajo el texto y ocupa todo el ancho', () => {
+    const celular = estilos.slice(estilos.indexOf('@media (max-width: 599px)'))
+    assert.match(
+      celular.slice(0, celular.indexOf('\n}')),
+      /\.perfil-seccion__cabecera > \.q-btn \{[^}]*order: 4;[^}]*flex: 1 1 100%/,
+    )
   })
 })

@@ -105,30 +105,29 @@
         <section v-if="session.esContador" aria-labelledby="perfil-titulo-auxiliares">
           <q-card flat bordered class="perfil-page__tarjeta">
             <q-card-section>
-              <div class="auxiliares-page__head">
-                <h2
-                  id="perfil-titulo-auxiliares"
-                  class="perfil-page__titulo-seccion auxiliares-page__title"
+              <div class="perfil-seccion__cabecera">
+                <div class="perfil-seccion__titulos">
+                  <h2 id="perfil-titulo-auxiliares" class="perfil-page__titulo-seccion">
+                    Mis auxiliares
+                  </h2>
+                </div>
+                <q-btn
+                  outline
+                  no-caps
+                  color="primary"
+                  icon="person_add"
+                  label="Agregar auxiliar"
+                  class="control-touch boton-presionable"
+                  @click="dialogoAgregarAbierto = true"
                 >
-                  Mis auxiliares
-                </h2>
+                  <q-tooltip>Elige de la lista a quienes te ayudarán con tus casos.</q-tooltip>
+                </q-btn>
                 <p class="auxiliares-page__lead">
                   Aquí están los auxiliares que te apoyan con tus casos. Pueden cambiar el estado de
                   tus casos y tú recibirás un aviso cada vez que lo hagan. Tú puedes agregar o
                   quitar auxiliares, y el despacho también puede hacerlo; si lo hace, te llegará un
                   aviso.
                 </p>
-                <q-btn
-                  unelevated
-                  no-caps
-                  color="primary"
-                  icon="person_add"
-                  label="Agregar auxiliar"
-                  class="control-touch boton-presionable auxiliares-page__agregar"
-                  @click="dialogoAgregarAbierto = true"
-                >
-                  <q-tooltip>Elige de la lista a quienes te ayudarán con tus casos.</q-tooltip>
-                </q-btn>
               </div>
 
               <ScreenLoader
@@ -276,35 +275,39 @@
         <section v-if="session.trabajaCasos" aria-labelledby="perfil-titulo-cartera">
           <q-card flat bordered class="perfil-page__tarjeta">
             <q-card-section>
-              <div class="cartera__cabecera">
-                <h2 id="perfil-titulo-cartera" class="perfil-page__titulo-seccion cartera__titulo">
-                  Mi cartera de clientes
-                </h2>
-                <span v-if="!carteraCargando && !carteraError" class="cartera__total">{{
-                  textoTotalClientes
-                }}</span>
+              <div class="perfil-seccion__cabecera">
+                <div class="perfil-seccion__titulos">
+                  <h2 id="perfil-titulo-cartera" class="perfil-page__titulo-seccion">
+                    Mi cartera de clientes
+                  </h2>
+                  <span v-if="!carteraCargando && !carteraError" class="cartera__total">{{
+                    textoTotalClientes
+                  }}</span>
+                </div>
+                <q-btn
+                  v-if="!carteraCargando && !carteraError"
+                  outline
+                  no-caps
+                  color="primary"
+                  icon="add_business"
+                  label="Vincular clientes"
+                  class="control-touch boton-presionable cartera__vincular"
+                  @click="dialogoVincularAbierto = true"
+                  aria-label="Vincular clientes del catálogo a tu cartera"
+                >
+                  <q-tooltip
+                    >Busca clientes activos del catálogo y agrégalos a tu cartera.</q-tooltip
+                  >
+                </q-btn>
+                <p class="auxiliares-page__lead cartera__ayuda">
+                  Cada caso ligado a un cliente del catálogo cuenta para ese cliente. Los casos sin
+                  cliente del catálogo se cuentan por nombre y pueden no aparecer; para ligarlos,
+                  usa el aviso de
+                  <router-link :to="{ name: 'contador-casos' }" class="cartera__enlace"
+                    >«Mis casos»</router-link
+                  >.
+                </p>
               </div>
-              <p class="auxiliares-page__lead cartera__ayuda">
-                Cada caso ligado a un cliente del catálogo cuenta para ese cliente. Los casos sin
-                cliente del catálogo se cuentan por nombre y pueden no aparecer; para ligarlos, usa
-                el aviso de
-                <router-link :to="{ name: 'contador-casos' }" class="cartera__enlace"
-                  >«Mis casos»</router-link
-                >.
-              </p>
-              <q-btn
-                v-if="!carteraCargando && !carteraError"
-                outline
-                no-caps
-                color="primary"
-                icon="add_business"
-                label="Vincular clientes"
-                class="control-touch boton-presionable cartera__vincular"
-                @click="dialogoVincularAbierto = true"
-                aria-label="Vincular clientes del catálogo a tu cartera"
-              >
-                <q-tooltip>Busca clientes activos del catálogo y agrégalos a tu cartera.</q-tooltip>
-              </q-btn>
 
               <ScreenLoader v-if="carteraCargando" text="Cargando tu cartera de clientes…" />
 
@@ -859,16 +862,35 @@ onBeforeUnmount(() => {
   padding: 16px;
 }
 
-.auxiliares-page__head {
+/* Cabecera de «Mis auxiliares» y «Mi cartera»: título (y cifra) a la izquierda, la acción a la
+   derecha y el texto de ayuda debajo. Las dos acciones se ven igual (decisión del usuario). */
+.perfil-seccion__cabecera {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 16px;
+  gap: 8px 16px;
   margin-bottom: 16px;
 }
 
-.auxiliares-page__title {
-  flex: 1 0 100%;
+.perfil-seccion__titulos {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.perfil-seccion__titulos .perfil-page__titulo-seccion {
+  margin: 0;
+}
+
+.perfil-seccion__cabecera > .q-btn {
+  flex: 0 0 auto;
+}
+
+.perfil-seccion__cabecera > .auxiliares-page__lead {
+  flex: 1 1 100%;
 }
 
 /* Una columna en celular y tableta; desde 1024 px «Mi cuenta» queda fija a la izquierda. */
@@ -970,10 +992,6 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-.auxiliares-page__agregar {
-  flex: 0 0 auto;
-}
-
 .auxiliares-page__lista {
   display: flex;
   flex-direction: column;
@@ -1006,9 +1024,10 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-/* En el celular el botón ocupa todo el ancho, bajo el texto */
+/* En el celular la acción baja bajo el texto de ayuda y ocupa todo el ancho. */
 @media (max-width: 599px) {
-  .auxiliares-page__agregar {
+  .perfil-seccion__cabecera > .q-btn {
+    order: 4;
     flex: 1 1 100%;
   }
 }
@@ -1044,27 +1063,10 @@ onBeforeUnmount(() => {
   gap: 16px;
 }
 
-.cartera__cabecera {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-  margin-bottom: 8px;
-}
-
-.cartera__titulo {
-  margin-bottom: 0;
-}
-
 .cartera__total {
   color: var(--dg-texto-secundario);
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
-}
-
-.cartera__ayuda {
-  margin-bottom: 16px;
 }
 
 .cartera__enlace {
@@ -1137,12 +1139,6 @@ onBeforeUnmount(() => {
 .cartera-item__finalizados {
   color: var(--dg-texto-secundario);
   font-size: 0.85rem;
-}
-
-.cartera__vincular {
-  margin-top: 8px;
-  margin-bottom: 12px;
-  min-height: 44px;
 }
 
 /* Cifras y «Quitar» en una sola línea: la fila no crece al doble de alto. */
