@@ -71,7 +71,7 @@ describe('rol recepcionista: pantallas', () => {
     assert.match(sesion, /esRecepcionista: \(state\) => state\.rol === 'recepcionista'/)
     assert.match(
       sesion,
-      /veCampana: \(state\) =>\s+\['administrador', 'contador', 'auxiliar', 'recepcionista'\]\.includes\(state\.rol\)/,
+      /veCampana: \(state\) =>\s+\['administrador', 'contador', 'auxiliar', 'recepcionista', 'administrativo'\]\.includes\(\s*state\.rol,?\s*\)/,
     )
     assert.doesNotMatch(sesion, /trabajaCasos: [^\n]*recepcionista/)
   })
@@ -111,6 +111,6 @@ describe('rol recepcionista: pantallas', () => {
   })
 
   it('el filtro «Rol» del directorio ofrece «Recepcionista»', () => {
-    assert.match(directorio, /PROFILES\.sistema, PROFILES\.recepcionista/)
+    assert.match(directorio, /PROFILES\.sistema,\s+PROFILES\.recepcionista/)
   })
 })

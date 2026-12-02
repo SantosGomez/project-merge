@@ -32,6 +32,7 @@ export const PRIORITY_COLORS = {
  * Perfiles de la app; el usuario de sistema solo da de alta cuentas (historia 9a).
  * El auxiliar trabaja casos como un contador y apoya a uno; no gestiona auxiliares ni auditorías.
  * La recepcionista consulta el directorio en solo lectura y entra por el calendario de juntas.
+ * El administrativo (66a) solo usa el calendario de juntas, como un contador sin casos.
  */
 export const PROFILES = {
   administrador: 'administrador',
@@ -39,6 +40,7 @@ export const PROFILES = {
   auxiliar: 'auxiliar',
   sistema: 'usuarios_de_sistema',
   recepcionista: 'recepcionista',
+  administrativo: 'administrativo',
 }
 
 /** Máximo de caracteres visibles del nombre del cliente: 80 se aceptan, 81 no. */
@@ -83,4 +85,5 @@ export const RUTA_PRINCIPAL_POR_ROL = Object.freeze({
   [PROFILES.auxiliar]: '/contador/casos',
   [PROFILES.sistema]: '/ajustes',
   [PROFILES.recepcionista]: '/juntas',
+  [PROFILES.administrativo]: '/juntas',
 })

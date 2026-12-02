@@ -179,7 +179,13 @@ const routes = [
         component: JuntasPage,
         meta: {
           requiereSesion: true,
-          perfil: [PROFILES.administrador, PROFILES.contador, PROFILES.auxiliar, PROFILES.recepcionista],
+          perfil: [
+            PROFILES.administrador,
+            PROFILES.contador,
+            PROFILES.auxiliar,
+            PROFILES.recepcionista,
+            PROFILES.administrativo,
+          ],
           modulo: MODULOS.seguimiento,
           seccion: 'calendario',
           titulo: 'Mi Calendario',

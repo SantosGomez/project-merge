@@ -193,11 +193,11 @@ describe('Directorio de usuarios: filtros de búsqueda y rol', () => {
     assert.match(buscador, /<q-tooltip>/)
   })
 
-  it('tiene lista de rol con «Todos los roles» y los cinco roles', () => {
+  it('tiene lista de rol con «Todos los roles» y los seis roles', () => {
     assert.match(plantilla, /<q-select[^>]*v-model="filtros\.rol"[^>]*:options="OPCIONES_ROL"/)
     // Revisión de UI, rebanada 8: los tres roles usan formatearRol, como el alta de usuario.
     assert.ok(pagina.includes("label: 'Todos los roles'"))
-    assert.match(pagina, /\[PROFILES\.administrador, PROFILES\.contador, PROFILES\.auxiliar, PROFILES\.sistema, PROFILES\.recepcionista\]\.map\(/)
+    assert.match(pagina, /\[\s*PROFILES\.administrador,\s*PROFILES\.contador,\s*PROFILES\.auxiliar,\s*PROFILES\.sistema,\s*PROFILES\.recepcionista,\s*PROFILES\.administrativo,\s*\]\.map\(/)
     assert.match(pagina, /label: formatearRol\(valor\)/)
   })
 

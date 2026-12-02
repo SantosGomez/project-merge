@@ -46,6 +46,7 @@ test('constants.js reúne los valores únicos del dominio', () => {
     auxiliar: 'auxiliar',
     sistema: 'usuarios_de_sistema',
     recepcionista: 'recepcionista',
+    administrativo: 'administrativo',
   })
   assert.equal(MAX_CLIENT_LENGTH, 80)
 })

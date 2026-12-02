@@ -53,10 +53,16 @@ describe('ruta /juntas', () => {
     assert.match(router, /import JuntasPage from '\.\.\/pages\/JuntasPage\.vue'/)
   })
 
-  it('admite a administrador, contador, auxiliar y recepcionista, y niega al usuario de sistema', () => {
+  it('admite a administrador, contador, auxiliar, recepcionista y administrativo, y niega al usuario de sistema', () => {
     assert.deepEqual(
       [...perfilesDeLaRuta()].sort(),
-      [PROFILES.administrador, PROFILES.auxiliar, PROFILES.contador, PROFILES.recepcionista].sort(),
+      [
+        PROFILES.administrador,
+        PROFILES.auxiliar,
+        PROFILES.contador,
+        PROFILES.recepcionista,
+        PROFILES.administrativo,
+      ].sort(),
     )
     const acceso = (rol) =>
       decidirAcceso({

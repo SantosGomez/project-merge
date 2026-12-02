@@ -105,6 +105,7 @@ const MINIMOS = {
   'prioridadAdmin.test.js': 6,
   'registrosTiempo.test.js': 13,
   'respuestasApi.test.js': 3,
+  'rolAdministrativo.test.js': 10,
   'rolAuxiliar.test.js': 10,
   'rolRecepcionista.test.js': 5,
   'roleMiddleware.test.js': 8,

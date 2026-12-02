@@ -13,6 +13,7 @@ const ROLES = new Map([
   ['auxiliar', 'Auxiliar'],
   ['usuarios_de_sistema', 'Usuario de sistema'],
   ['recepcionista', 'Recepcionista'],
+  ['administrativo', 'Administrativo'],
 ])
 
 /** Ayuda contextual de cada prioridad, en su código interno. */

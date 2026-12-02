@@ -376,7 +376,7 @@ function testCreateTableDeContadorAuxiliar() {
 }
 
 // Rol auxiliar (2026-11-10): en minúscula como los demás; corrige el 'Auxiliar' puesto a mano.
-const ENUM_ROL = "enum('administrador','contador','usuarios_de_sistema','auxiliar','recepcionista')";
+const ENUM_ROL = "enum('administrador','contador','usuarios_de_sistema','auxiliar','recepcionista','administrativo')";
 
 async function testMigracionAgregaElRolAuxiliar() {
   await seedDatabase({ cuentasDemo: false });
@@ -406,7 +406,7 @@ function testCreateTableDeUsuariosIncluyeAuxiliar() {
   const fuente = readFileSync(join(__dirname, '../src/utils/seed.js'), 'utf8');
   assert.match(
     fuente,
-    /rol ENUM\('administrador', 'contador', 'usuarios_de_sistema', 'auxiliar', 'recepcionista'\) NOT NULL/
+    /rol ENUM\('administrador', 'contador', 'usuarios_de_sistema', 'auxiliar', 'recepcionista', 'administrativo'\) NOT NULL/
   );
 }
 

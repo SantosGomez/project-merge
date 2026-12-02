@@ -21,7 +21,14 @@ import { nivelPorOmision } from '../src/utils/permisosCatalogo.js'
 const leer = (ruta) => readFileSync(fileURLToPath(new URL(ruta, import.meta.url)), 'utf8')
 const plantillaDe = (fuente) => fuente.split('<script')[0]
 
-const ROLES = ['administrador', 'contador', 'auxiliar', 'recepcionista', 'usuarios_de_sistema']
+const ROLES = [
+  'administrador',
+  'contador',
+  'auxiliar',
+  'recepcionista',
+  'administrativo',
+  'usuarios_de_sistema',
+]
 
 /** Sesión con los niveles que da el rol por omisión, más las excepciones que se indiquen. */
 const sesionDe = (rol, excepciones = {}) => ({
@@ -44,6 +51,7 @@ describe('menú de Seguimiento por sección (oráculo: el menú de siempre de ca
     contador: ['contador-dashboard', 'contador-casos', 'auditorias', 'juntas'],
     auxiliar: ['contador-dashboard', 'contador-casos', 'juntas'],
     recepcionista: ['juntas', 'admin-directorio'],
+    administrativo: ['juntas'],
     usuarios_de_sistema: [],
   }
   for (const rol of ROLES) {
@@ -233,7 +241,7 @@ describe('menú lateral y dock', () => {
       )
     }
     // Auditorías y calendario salen en dos o tres bloques de rol: todas llevan la condición.
-    assert.equal((plantilla.match(/v-if="veSeccion\('calendario'\)"/g) ?? []).length, 3)
+    assert.equal((plantilla.match(/v-if="veSeccion\('calendario'\)"/g) ?? []).length, 4)
     assert.equal((plantilla.match(/v-if="veSeccion\('auditorias'\)"/g) ?? []).length, 1)
     assert.match(plantilla, /v-if="session\.esContador"\s*v-show="veSeccion\('auditorias'\)"/)
   })

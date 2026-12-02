@@ -1,4 +1,10 @@
-const ROLES_CALENDARIO = ['administrador', 'contador', 'auxiliar', 'recepcionista']
+const ROLES_CALENDARIO = [
+  'administrador',
+  'contador',
+  'auxiliar',
+  'recepcionista',
+  'administrativo',
+]
 
 /**
  * Destino de un aviso de la campana.

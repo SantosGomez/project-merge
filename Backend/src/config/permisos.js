@@ -13,13 +13,19 @@ const NIVELES = ['sin_acceso', 'lectura', 'edicion'];
 
 const CATALOGO = {
   seguimiento: {
-    roles: ['administrador', 'contador', 'auxiliar', 'recepcionista', 'usuarios_de_sistema'],
+    roles: ['administrador', 'contador', 'auxiliar', 'recepcionista', 'administrativo', 'usuarios_de_sistema'],
     secciones: {
       resumen_equipo: { administrador: 'edicion' },
       mi_resumen: { contador: 'edicion', auxiliar: 'edicion' },
       mi_trabajo: { contador: 'edicion', auxiliar: 'edicion' },
       auditorias: { administrador: 'edicion', contador: 'edicion' },
-      calendario: { administrador: 'edicion', contador: 'edicion', auxiliar: 'edicion', recepcionista: 'edicion' },
+      calendario: {
+        administrador: 'edicion',
+        contador: 'edicion',
+        auxiliar: 'edicion',
+        recepcionista: 'edicion',
+        administrativo: 'edicion',
+      },
       directorio: { recepcionista: 'lectura' },
     },
   },

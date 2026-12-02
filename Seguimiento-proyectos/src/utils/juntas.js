@@ -767,7 +767,13 @@ export const marcasDeDiasConJuntas = (juntas, dias) =>
 
 // --- agendar desde el directorio de usuarios ---------------------------------------------------------
 
-const ROLES_CON_CALENDARIO = ['administrador', 'contador', 'auxiliar', 'recepcionista']
+const ROLES_CON_CALENDARIO = [
+  'administrador',
+  'contador',
+  'auxiliar',
+  'recepcionista',
+  'administrativo',
+]
 
 /**
  * Indica si el directorio ofrece «Agendar junta» en la fila: solo al administrador y a la recepcionista, en las

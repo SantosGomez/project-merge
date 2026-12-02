@@ -314,6 +314,29 @@
               </q-item-section>
             </q-item>
           </template>
+
+          <template v-if="session.esAdministrativo">
+            <q-item-label header>Agenda</q-item-label>
+
+            <q-item
+              clickable
+              v-ripple
+              class="q-item--nav"
+              active-class="q-item--nav-activo"
+              :to="{ name: 'juntas' }"
+              v-if="veSeccion('calendario')"
+              :aria-current="paginaActual('juntas')"
+              aria-label="Ir a Mi Calendario"
+            >
+              <q-item-section avatar>
+                <q-icon name="event" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>Mi Calendario</q-item-label>
+                <q-item-label caption>Juntas y vencimientos</q-item-label>
+              </q-item-section>
+            </q-item>
+          </template>
           </template>
 
           <!-- Secciones que la cuenta recibió por una excepción de permisos y que su rol no trae (65d). -->
@@ -804,6 +827,9 @@ const opcionesDock = computed(() => {
       calendario,
       opcion('admin-directorio', 'Directorio', 'Consultar cuentas del equipo', 'group', 'admin-directorio', 'Ir al directorio de usuarios'),
     )
+  }
+  if (session.esAdministrativo) {
+    lista.push(calendario)
   }
   // Las secciones sin acceso se ocultan y las que se subieron con una excepción se agregan al final (65d).
   return [...lista.filter((o) => veSeccion(seccionDeRuta(o.clave))), ...opcionesExtraSeguimiento.value]

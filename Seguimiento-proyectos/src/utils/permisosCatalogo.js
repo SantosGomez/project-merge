@@ -7,7 +7,14 @@ export const NIVELES = ['sin_acceso', 'lectura', 'edicion']
 
 export const CATALOGO = {
   seguimiento: {
-    roles: ['administrador', 'contador', 'auxiliar', 'recepcionista', 'usuarios_de_sistema'],
+    roles: [
+      'administrador',
+      'contador',
+      'auxiliar',
+      'recepcionista',
+      'administrativo',
+      'usuarios_de_sistema',
+    ],
     secciones: {
       resumen_equipo: { administrador: 'edicion' },
       mi_resumen: { contador: 'edicion', auxiliar: 'edicion' },
@@ -18,6 +25,7 @@ export const CATALOGO = {
         contador: 'edicion',
         auxiliar: 'edicion',
         recepcionista: 'edicion',
+        administrativo: 'edicion',
       },
       directorio: { recepcionista: 'lectura' },
     },

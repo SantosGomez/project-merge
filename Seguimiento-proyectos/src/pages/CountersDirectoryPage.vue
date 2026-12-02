@@ -603,7 +603,14 @@ const TODOS_LOS_ROLES = 'todos'
 const OPCIONES_ROL = [
   { label: 'Todos los roles', value: TODOS_LOS_ROLES },
   // Mismas etiquetas que el resto de la app (y que el alta de usuario).
-  ...[PROFILES.administrador, PROFILES.contador, PROFILES.auxiliar, PROFILES.sistema, PROFILES.recepcionista].map((valor) => ({
+  ...[
+    PROFILES.administrador,
+    PROFILES.contador,
+    PROFILES.auxiliar,
+    PROFILES.sistema,
+    PROFILES.recepcionista,
+    PROFILES.administrativo,
+  ].map((valor) => ({
     label: formatearRol(valor),
     value: valor,
   })),

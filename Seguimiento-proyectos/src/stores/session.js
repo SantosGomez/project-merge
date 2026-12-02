@@ -171,15 +171,24 @@ export const crearSessionStore = (dependencias = {}) => {
       trabajaCasos: (state) => ['contador', 'auxiliar'].includes(state.rol),
       /** «Mi perfil» lo tienen todos los roles; contador y auxiliar además ven equipo y cartera. */
       tienePerfil: (state) =>
-        ['administrador', 'contador', 'auxiliar', 'recepcionista', 'usuarios_de_sistema'].includes(
+        [
+          'administrador',
+          'contador',
+          'auxiliar',
+          'recepcionista',
+          'administrativo',
+          'usuarios_de_sistema',
+        ].includes(state.rol),
+      /** Los roles del calendario ven la campana de avisos; el usuario de sistema no. */
+      veCampana: (state) =>
+        ['administrador', 'contador', 'auxiliar', 'recepcionista', 'administrativo'].includes(
           state.rol,
         ),
-      /** Los 4 roles del calendario ven la campana de avisos; el usuario de sistema no. */
-      veCampana: (state) =>
-        ['administrador', 'contador', 'auxiliar', 'recepcionista'].includes(state.rol),
       esUsuarioSistema: (state) => state.rol === 'usuarios_de_sistema',
       /** La recepcionista consulta el directorio y usa el calendario; no trabaja casos. */
       esRecepcionista: (state) => state.rol === 'recepcionista',
+      /** El administrativo (66a) solo usa «Mi Calendario»; no trabaja casos. */
+      esAdministrativo: (state) => state.rol === 'administrativo',
       /** Nombre que se muestra en el menú; null si la sesión guardada no lo trae. */
       nombreVisible: (state) => state.nombre,
       /** Módulos de la unión con documentos. */

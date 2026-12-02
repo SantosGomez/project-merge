@@ -14,10 +14,16 @@ const ESPERADO_SEGUIMIENTO = {
   mi_resumen: { contador: 'edicion', auxiliar: 'edicion' },
   mi_trabajo: { contador: 'edicion', auxiliar: 'edicion' },
   auditorias: { administrador: 'edicion', contador: 'edicion' },
-  calendario: { administrador: 'edicion', contador: 'edicion', auxiliar: 'edicion', recepcionista: 'edicion' },
+  calendario: {
+    administrador: 'edicion',
+    contador: 'edicion',
+    auxiliar: 'edicion',
+    recepcionista: 'edicion',
+    administrativo: 'edicion',
+  },
   directorio: { recepcionista: 'lectura' },
 };
-const ROLES_SEGUIMIENTO = ['administrador', 'contador', 'auxiliar', 'recepcionista', 'usuarios_de_sistema'];
+const ROLES_SEGUIMIENTO = ['administrador', 'contador', 'auxiliar', 'recepcionista', 'administrativo', 'usuarios_de_sistema'];
 
 describe('catálogo de permisos por sección', () => {
   test('los niveles válidos son sin_acceso, lectura y edicion', () => {

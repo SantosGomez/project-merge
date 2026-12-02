@@ -98,7 +98,13 @@ describe('destinoDeAviso con juntas', () => {
   const aviso = { juntaId: 7, juntaInicio: '2026-12-01 09:00:00' }
 
   it('lleva a «Mi Calendario» con la fecha de la junta y su id para los 4 roles del calendario', () => {
-    for (const rol of ['administrador', 'contador', 'auxiliar', 'recepcionista']) {
+    for (const rol of [
+      'administrador',
+      'contador',
+      'auxiliar',
+      'recepcionista',
+      'administrativo',
+    ]) {
       assert.deepEqual(destinoDeAviso(aviso, rol), {
         name: 'juntas',
         query: { fecha: '2026-12-01', juntaId: '7' },
@@ -127,13 +133,21 @@ describe('destinoDeAviso con juntas', () => {
 describe('campana de la recepcionista', () => {
   const almacen = leer('../src/stores/session.js')
   const veCampana = (rol) => {
-    const coincidencia = almacen.match(/veCampana:\s*(\(state\)\s*=>\s*[^\n]+?),?\r?\n/)
+    const coincidencia = almacen.match(
+      /veCampana:\s*(\(state\)\s*=>\s*[\s\S]+?\.includes\(\s*state\.rol,?\s*\)),?\r?\n/,
+    )
     assert.ok(coincidencia, 'el store define veCampana')
     return new Function(`return (${coincidencia[1]})`)()({ rol })
   }
 
-  it('la ven los 4 roles del calendario y no el usuario de sistema', () => {
-    for (const rol of ['administrador', 'contador', 'auxiliar', 'recepcionista']) {
+  it('la ven los 5 roles del calendario y no el usuario de sistema', () => {
+    for (const rol of [
+      'administrador',
+      'contador',
+      'auxiliar',
+      'recepcionista',
+      'administrativo',
+    ]) {
       assert.equal(veCampana(rol), true, rol)
     }
     assert.equal(veCampana('usuarios_de_sistema'), false)
