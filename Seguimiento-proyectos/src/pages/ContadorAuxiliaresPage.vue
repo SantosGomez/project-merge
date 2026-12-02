@@ -363,7 +363,7 @@
                     :key="cliente.id"
                     class="cartera-item"
                   >
-                    <q-item-section>
+                    <q-item-section class="cartera-item__datos">
                       <q-item-label class="cartera-item__nombre">{{ cliente.nombre }}</q-item-label>
                       <q-item-label v-if="cliente.clave === null" class="cartera-item__sin-clave">
                         <q-chip
@@ -731,7 +731,8 @@ async function confirmarQuitarDeCartera(cliente) {
     : mensajeBase
 
   $q.dialog({
-    title: '¿Quitar de mi cartera?',
+    ...DIALOGO,
+    title: `¿Quitar a «${cliente.nombre}» de tu cartera?`,
     message: mensaje,
     cancel: {
       label: 'Cancelar',
@@ -1065,10 +1066,14 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
+/* Abiertos y finalizados en bloques separados: sin flex se leían pegados («abiertos0»). */
 .cartera-item__cifras {
+  display: flex;
+  flex-direction: column;
   align-items: flex-end;
   text-align: right;
   font-variant-numeric: tabular-nums;
+  flex: 1 1 auto;
 }
 
 .cartera-item__abiertos {
@@ -1095,13 +1100,6 @@ onBeforeUnmount(() => {
   min-width: 180px;
 }
 
-.cartera-item__cifras {
-  align-items: flex-end;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  flex: 1 1 auto;
-}
-
 .cartera-item__quitar {
   min-height: 44px;
   white-space: nowrap;
@@ -1123,17 +1121,34 @@ onBeforeUnmount(() => {
   margin: 0;
 }
 
-/* Responsive: en móvil las acciones van bajo las cifras */
+/*
+ * Responsive: en móvil los datos ocupan la primera línea y las cifras con «Quitar» la segunda.
+ * Antes la columna del nombre quedaba en 0 px y el nombre se partía letra por letra.
+ */
 @media (max-width: 599px) {
+  .cartera-item {
+    flex-wrap: wrap;
+  }
+
+  .cartera-item__datos {
+    flex: 1 1 100%;
+  }
+
   .cartera-item__acciones {
+    flex: 1 1 100%;
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
     min-width: 0;
-    width: 100%;
+    margin-top: 8px;
+    padding-left: 0;
   }
 
   .cartera-item__cifras {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
     text-align: left;
   }
 

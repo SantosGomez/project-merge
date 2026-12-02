@@ -248,4 +248,29 @@ describe('«Mi perfil»: sección «Mi cartera de clientes»', () => {
     const estilos = fuente.slice(fuente.indexOf('<style'))
     assert.doesNotMatch(estilos, /#[0-9a-fA-F]{3,8}\b/)
   })
+
+  // Revisión UI de «Mi perfil»: en celular la fila se aplastaba y las cifras salían pegadas.
+  const estilos = fuente.slice(fuente.indexOf('<style'))
+  const movil = estilos.slice(estilos.indexOf('@media (max-width: 599px)'))
+
+  it('en celular la fila se parte en dos líneas y el nombre conserva su ancho', () => {
+    assert.match(movil, /\.cartera-item \{[^}]*flex-wrap: wrap/)
+    assert.match(plantilla, /<q-item-section class="cartera-item__datos">/)
+    assert.match(movil, /\.cartera-item__datos \{[^}]*flex: 1 1 100%/)
+    assert.doesNotMatch(movil, /\.cartera-item__acciones \{[^}]*width: 100%/)
+    assert.match(movil, /\.cartera-item__acciones \{[^}]*flex: 1 1 100%/)
+  })
+
+  it('las cifras de casos van en bloques separados con una sola regla', () => {
+    const reglas = estilos.match(/\n\.cartera-item__cifras \{[^}]*\}/g) ?? []
+    assert.equal(reglas.length, 1)
+    assert.match(reglas[0], /display: flex/)
+    assert.match(reglas[0], /flex-direction: column/)
+  })
+
+  it('la confirmación de quitar nombra al cliente y usa el movimiento de los diálogos', () => {
+    const confirmar = fuente.slice(fuente.indexOf('async function confirmarQuitarDeCartera'))
+    assert.match(confirmar, /\$q\.dialog\(\{\s*\.\.\.DIALOGO,/)
+    assert.match(confirmar, /title: `¿Quitar a «\$\{cliente\.nombre\}» de tu cartera\?`/)
+  })
 })
