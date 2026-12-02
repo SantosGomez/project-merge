@@ -115,7 +115,7 @@
                   outline
                   no-caps
                   color="primary"
-                  icon="person_add"
+                  icon-right="person_add"
                   label="Agregar auxiliar"
                   class="control-touch boton-presionable"
                   @click="dialogoAgregarAbierto = true"
@@ -289,7 +289,7 @@
                   outline
                   no-caps
                   color="primary"
-                  icon="add_business"
+                  icon-right="add_business"
                   label="Vincular clientes"
                   class="control-touch boton-presionable cartera__vincular"
                   @click="dialogoVincularAbierto = true"
@@ -885,8 +885,61 @@ onBeforeUnmount(() => {
   margin: 0;
 }
 
+/* Texto a la izquierda e icono en su propio bloque a la derecha, separado por una línea; al pasar
+   el mouse el bloque cubre el botón (idea de Uiverse, EmaCoto/breezy-cobra-71). El relleno
+   derecho deja sitio al bloque, que va encima del texto. */
 .perfil-seccion__cabecera > .q-btn {
   flex: 0 0 auto;
+  padding: 0 56px 0 16px;
+}
+
+.perfil-seccion__cabecera > .q-btn :deep(.q-btn__content) {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+}
+
+.perfil-seccion__cabecera > .q-btn :deep(.block) {
+  transition: transform 300ms var(--dg-curva-salida);
+}
+
+.perfil-seccion__cabecera > .q-btn :deep(.on-right) {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  width: 44px;
+  height: auto;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  /* Borde completo: el fondo del bloque tapaba el contorno del botón arriba, a la derecha y abajo. */
+  border: 1px solid currentColor;
+  border-radius: 0 4px 4px 0;
+  background: var(--dg-fondo-seleccion);
+  transition: width 300ms var(--dg-curva-salida);
+}
+
+/* Solo con mouse: en el celular el hover se queda pegado tras un toque. Con el foco del teclado
+   no se anima, para no tapar el texto a quien navega con Tab. */
+@media (hover: hover) and (pointer: fine) {
+  .perfil-seccion__cabecera > .q-btn:hover :deep(.on-right) {
+    width: 100%;
+    border-radius: 4px;
+  }
+
+  .perfil-seccion__cabecera > .q-btn:hover :deep(.block) {
+    transform: translateX(24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .perfil-seccion__cabecera > .q-btn :deep(.on-right),
+  .perfil-seccion__cabecera > .q-btn :deep(.block) {
+    transition: none;
+  }
 }
 
 .perfil-seccion__cabecera > .auxiliares-page__lead {

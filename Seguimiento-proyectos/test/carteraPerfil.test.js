@@ -320,7 +320,7 @@ describe('«Mi perfil»: sección «Mi cartera de clientes»', () => {
 
   it('la cabecera deja aire con la lista y los iconos de la cartera son de empresa', () => {
     assert.match(estilos, /\.perfil-seccion__cabecera \{[^}]*margin-bottom: 16px/)
-    assert.match(plantilla, /icon="add_business"\s+label="Vincular clientes"/)
+    assert.match(plantilla, /icon-right="add_business"\s+label="Vincular clientes"/)
     assert.match(
       plantilla,
       /icon="domain_disabled"\s+label="Quitar"\s+class="[^"]*cartera-item__quitar"/,
@@ -452,6 +452,49 @@ describe('«Mi perfil»: botones de acción de las tarjetas', () => {
     assert.match(
       celular.slice(0, celular.indexOf('\n}')),
       /\.perfil-seccion__cabecera > \.q-btn \{[^}]*order: 4;[^}]*flex: 1 1 100%/,
+    )
+  })
+
+  // Idea de Uiverse (EmaCoto/breezy-cobra-71): texto a la izquierda e icono en su propio bloque a
+  // la derecha, separado por una línea; al pasar el mouse el bloque cubre el botón.
+  it('el icono va a la derecha, en su propio bloque separado por una línea', () => {
+    assert.match(boton('Agregar auxiliar'), /icon-right="person_add"/)
+    assert.match(boton('Vincular clientes'), /icon-right="add_business"/)
+    for (const etiqueta of ['Agregar auxiliar', 'Vincular clientes']) {
+      assert.doesNotMatch(boton(etiqueta), /\sicon="/, etiqueta)
+    }
+    const bloque = estilos.match(
+      /\.perfil-seccion__cabecera > \.q-btn :deep\(\.on-right\) \{[^}]*\}/,
+    )
+    assert.ok(bloque, 'falta la regla del bloque del icono')
+    assert.match(bloque[0], /border: 1px solid currentColor/)
+    assert.match(bloque[0], /background: var\(--dg-fondo-seleccion\)/)
+    assert.match(bloque[0], /position: absolute/)
+    assert.match(bloque[0], /width: 44px/)
+    assert.match(bloque[0], /transition: width 300ms var\(--dg-curva-salida\)/)
+  })
+
+  // 2026-12-02 (decisión del usuario): la animación de breezy-cobra-71. Solo con mouse (en el
+  // celular el hover se queda pegado tras un toque), nunca con el foco del teclado (taparía el
+  // texto a quien navega con Tab) y sin movimiento si el sistema pide reducirlo.
+  it('al pasar el mouse el bloque del icono cubre el botón y el texto se desliza', () => {
+    const conMouse = estilos.slice(estilos.indexOf('@media (hover: hover) and (pointer: fine)'))
+    assert.ok(conMouse.length > 0, 'falta el bloque @media (hover: hover) and (pointer: fine)')
+    const regla = conMouse.slice(0, conMouse.indexOf('\n}'))
+    assert.match(regla, /\.q-btn:hover :deep\(\.on-right\) \{[^}]*width: 100%/)
+    assert.match(regla, /\.q-btn:hover :deep\(\.block\) \{[^}]*transform: translateX\(/)
+    assert.doesNotMatch(
+      estilos,
+      /\.perfil-seccion__cabecera > \.q-btn:focus[^{]*:deep\(\.on-right\)/,
+    )
+  })
+
+  it('con movimiento reducido el botón no se anima', () => {
+    const reducido = estilos.slice(estilos.indexOf('@media (prefers-reduced-motion: reduce)'))
+    assert.ok(reducido.length > 0, 'falta el bloque de movimiento reducido')
+    assert.match(
+      reducido.slice(0, reducido.indexOf('\n}')),
+      /\.perfil-seccion__cabecera > \.q-btn :deep\(\.on-right\),[\s\S]*?transition: none/,
     )
   })
 })
