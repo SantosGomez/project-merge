@@ -1,4 +1,4 @@
-// Servicio de honorarios (rebanada 66c): consulta por mes.
+// Servicio de honorarios (rebanada 66c): consulta por mes y, desde la 66f, por año.
 // Sin Vue, sin Quasar y sin stores; la api se puede inyectar en pruebas.
 
 import { api as apiPorDefecto, crearErrorInesperado } from './api.js'
@@ -21,6 +21,25 @@ export const crearHonorarioService = (opciones = {}) => {
     if (
       !data ||
       !Array.isArray(data.honorarios) ||
+      typeof data.totales !== 'object' ||
+      data.totales === null
+    ) {
+      throw crearErrorInesperado('los honorarios')
+    }
+    return data
+  }
+
+  /**
+   * GET /honorarios?anio=AAAA: los 12 meses del año, cada uno con sus filas y totales, y la suma del año.
+   * @param {number|string} anio
+   * @returns {Promise<{ anio: string, meses: Object[], totales: Object }>}
+   */
+  const listarAnio = async (anio) => {
+    const { data } = await api.get('/honorarios', { params: { anio } })
+    if (
+      !data ||
+      !Array.isArray(data.meses) ||
+      data.meses.length !== 12 ||
       typeof data.totales !== 'object' ||
       data.totales === null
     ) {
@@ -90,12 +109,22 @@ export const crearHonorarioService = (opciones = {}) => {
     return data.casos
   }
 
-  return { listar, crear, editar, borrar, listarEncargados, buscarClientes, listarCasos }
+  return {
+    listar,
+    listarAnio,
+    crear,
+    editar,
+    borrar,
+    listarEncargados,
+    buscarClientes,
+    listarCasos,
+  }
 }
 
 const servicioPorDefecto = crearHonorarioService()
 
 export const listar = servicioPorDefecto.listar
+export const listarAnio = servicioPorDefecto.listarAnio
 export const crear = servicioPorDefecto.crear
 export const editar = servicioPorDefecto.editar
 export const borrar = servicioPorDefecto.borrar

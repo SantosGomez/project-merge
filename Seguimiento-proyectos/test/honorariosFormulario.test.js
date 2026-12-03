@@ -440,7 +440,8 @@ describe('diálogo y página: patrón de formulario y botones', () => {
     assert.match(pagina, /Agregar honorario/)
     assert.match(pagina, /puedeAgregarHonorario\(/)
     assert.match(pagina, /accionDeFila\(/)
-    assert.match(pagina, /Capturar tiempo/)
+    // Desde la 66f el botón «Capturar tiempo» vive en HonorariosMes.vue.
+    assert.match(leer('../src/components/HonorariosMes.vue'), /Capturar tiempo/)
     assert.match(pagina, /HonorarioFormDialog/)
     assert.match(pagina, /\$q\.notify\(\{ type: 'positive'/)
     assert.match(pagina, /aria-label=/)

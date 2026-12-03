@@ -55,6 +55,18 @@ function aFilaDeApi(fila) {
   return salida;
 }
 
+/** Suma montos (en centavos enteros) y minutos de filas ya listas para la API. */
+function sumarFilas(honorarios) {
+  const centavos = Object.fromEntries(CAMPOS_DE_MONTO.map((campo) => [campo, 0]));
+  let minutos = 0;
+  for (const fila of honorarios) {
+    for (const campo of CAMPOS_DE_MONTO) centavos[campo] += aCentavos(fila[campo]);
+    minutos += fila.minutos_trabajo ?? 0;
+  }
+  const totales = Object.fromEntries(CAMPOS_DE_MONTO.map((campo) => [campo, centavosATexto(centavos[campo])]));
+  return { ...totales, minutos_trabajo: minutos };
+}
+
 /**
  * Filas de un mes y sus totales.
  * @param {string} periodo - Primer día del mes, `AAAA-MM-01`.
@@ -68,14 +80,29 @@ async function listarDelMes(periodo, { encargadoId } = {}) {
     ...(encargadoId === undefined ? [] : [encargadoId]),
   ]);
   const honorarios = filas.map(aFilaDeApi);
-  const centavos = Object.fromEntries(CAMPOS_DE_MONTO.map((campo) => [campo, 0]));
-  let minutos = 0;
-  for (const fila of honorarios) {
-    for (const campo of CAMPOS_DE_MONTO) centavos[campo] += aCentavos(fila[campo]);
-    minutos += fila.minutos_trabajo ?? 0;
-  }
-  const totales = Object.fromEntries(CAMPOS_DE_MONTO.map((campo) => [campo, centavosATexto(centavos[campo])]));
-  return { honorarios, totales: { ...totales, minutos_trabajo: minutos } };
+  return { honorarios, totales: sumarFilas(honorarios) };
+}
+
+/**
+ * Los 12 meses de un año y la suma del año, con una sola consulta.
+ * @param {number} anio - Año de 4 cifras.
+ * @param {{ encargadoId?: number }} [opciones] - Con `encargadoId`, solo las filas de esa persona.
+ * @returns {Promise<{ meses: Array<{ periodo: string, honorarios: Object[], totales: Object }>, totales: Object }>}
+ */
+async function listarDelAnio(anio, { encargadoId } = {}) {
+  const filtro = encargadoId === undefined ? '' : ' AND h.encargado_id = ?';
+  const filas = await query(`${SELECCION} WHERE h.periodo BETWEEN ? AND ?${filtro} ORDER BY h.periodo, h.id`, [
+    `${anio}-01-01`,
+    `${anio}-12-01`,
+    ...(encargadoId === undefined ? [] : [encargadoId]),
+  ]);
+  const todas = filas.map(aFilaDeApi);
+  const meses = Array.from({ length: 12 }, (_, i) => {
+    const periodo = `${anio}-${String(i + 1).padStart(2, '0')}`;
+    const honorarios = todas.filter((fila) => fila.periodo.startsWith(periodo));
+    return { periodo, honorarios, totales: sumarFilas(honorarios) };
+  });
+  return { meses, totales: sumarFilas(todas) };
 }
 
 /** @returns {Promise<Object|null>} La fila con sus datos de encargado, cliente y caso, o null. */
@@ -219,6 +246,7 @@ module.exports = {
   aCentavos,
   centavosATexto,
   listarDelMes,
+  listarDelAnio,
   obtener,
   esEncargadoDeAlguna,
   puedeSerEncargado,

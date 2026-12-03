@@ -425,3 +425,59 @@ export const totalesDeFilas = (filas) => {
   totales.minutos_trabajo = filas.reduce((suma, fila) => suma + (fila.minutos_trabajo ?? 0), 0)
   return totales
 }
+
+// --- Vista por año (rebanada 66f) ---
+
+/**
+ * Suma, en centavos enteros, los honorarios de las filas que aún no tienen fecha de cobro.
+ * @param {Object[]} filas
+ * @returns {number} centavos por cobrar.
+ */
+export const porCobrarEnCentavos = (filas) =>
+  filas.reduce(
+    (suma, fila) => (fila.fecha_cobro ? suma : suma + (montoACentavos(fila.honorarios_total) || 0)),
+    0,
+  )
+
+/** @param {number} cantidad @returns {string} «1 trabajo» o «4 trabajos». */
+export const etiquetaTrabajos = (cantidad) =>
+  cantidad === 1 ? '1 trabajo' : `${cantidad} trabajos`
+
+/**
+ * Texto del encabezado de un mes, después de su nombre. Nunca depende solo del color.
+ * @param {Object[]} filas - filas visibles del mes.
+ * @param {boolean} hayFiltros - si hay filtros activos (cambia el texto de un mes sin filas).
+ * @returns {string} «4 trabajos · $230,000.00 · Por cobrar $80,000.00», «… · Todo cobrado» o el texto de mes vacío.
+ */
+export const detalleDeMes = (filas, hayFiltros) => {
+  if (filas.length === 0) {
+    return hayFiltros ? 'Ningún honorario coincide con los filtros' : 'Sin honorarios'
+  }
+  const total = formatearMonto(totalesDeFilas(filas).honorarios_total)
+  const porCobrar = porCobrarEnCentavos(filas)
+  const cobro =
+    porCobrar > 0 ? `Por cobrar ${formatearMonto(centavosAMonto(porCobrar))}` : 'Todo cobrado'
+  return `${etiquetaTrabajos(filas.length)} · ${total} · ${cobro}`
+}
+
+/**
+ * Meses que empiezan abiertos: el actual si se ve el año en curso; ninguno en otro año.
+ * @param {number} anio - año que se ve.
+ * @param {Date} [hoy]
+ * @returns {string[]} periodos AAAA-MM.
+ */
+export const mesesAbiertosPorOmision = (anio, hoy = new Date()) =>
+  hoy.getFullYear() === anio ? [mesActual(hoy)] : []
+
+/**
+ * Mes por omisión del formulario de alta: el último que la persona abrió en este año; si no, el mes actual
+ * (año en curso) o enero del año que se ve.
+ * @param {number} anio - año que se ve.
+ * @param {string|null} ultimoMesAbierto - AAAA-MM, o null.
+ * @param {Date} [hoy]
+ * @returns {string} AAAA-MM.
+ */
+export const periodoParaAlta = (anio, ultimoMesAbierto, hoy = new Date()) => {
+  if (ultimoMesAbierto && ultimoMesAbierto.startsWith(`${anio}-`)) return ultimoMesAbierto
+  return hoy.getFullYear() === anio ? mesActual(hoy) : `${anio}-01`
+}

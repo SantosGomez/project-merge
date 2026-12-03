@@ -294,6 +294,8 @@ describe('menú y ruta de «Honorarios»', () => {
 
 describe('página «Honorarios»', () => {
   const pagina = leer('../src/pages/HonorariosPage.vue')
+  // Desde la 66f la tabla y las tarjetas de cada mes viven en HonorariosMes.vue.
+  const mes = leer('../src/components/HonorariosMes.vue')
 
   it('muestra los estados de cargando, vacío y error con reintento', () => {
     assert.match(pagina, /Cargando honorarios/)
@@ -302,9 +304,10 @@ describe('página «Honorarios»', () => {
     assert.match(pagina, /@retry="cargar"/)
   })
 
-  it('la tabla tiene las dos etiquetas de vacío y no pagina', () => {
-    assert.match(pagina, /:no-data-label="textoVacio"/)
-    assert.match(pagina, /:no-results-label="textoVacio"/)
+  it('la tabla de cada mes tiene las dos etiquetas de vacío y no pagina', () => {
+    assert.match(mes, /no-data-label="Sin honorarios"/)
+    assert.match(mes, /no-results-label="Sin honorarios"/)
+    assert.match(mes, /hide-pagination/)
   })
 
   it('las columnas son las acordadas', () => {
@@ -318,13 +321,14 @@ describe('página «Honorarios»', () => {
       'Tiempo',
       'Cobro',
     ]) {
-      assert.ok(pagina.includes(`'${titulo}'`), titulo)
+      assert.ok(mes.includes(`'${titulo}'`), titulo)
     }
   })
 
-  it('el selector de mes tiene flechas con tooltip y aria-label', () => {
-    assert.match(pagina, /aria-label="Mes anterior"/)
-    assert.match(pagina, /aria-label="Mes siguiente"/)
+  it('el selector de año (66f, en lugar del de mes) tiene flechas con tooltip y aria-label', () => {
+    assert.match(pagina, /aria-label="Año anterior"/)
+    assert.match(pagina, /aria-label="Año siguiente"/)
+    assert.match(pagina, /<q-tooltip :delay="500">Muestra los honorarios del año anterior\./)
     assert.match(pagina, /transition-show="jump-down"/)
     assert.match(pagina, /:transition-duration="180"/)
   })

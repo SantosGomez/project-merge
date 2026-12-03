@@ -518,6 +518,83 @@ describe('listado del mes y totales', () => {
   });
 });
 
+describe('listado del año (66f)', () => {
+  const ANIO = '2031';
+
+  before(async () => {
+    await vaciarFilas();
+  });
+
+  test('trae los 12 meses en orden, con totales por mes y del año exactos en centavos, sin filas de otros años', async () => {
+    await crear('administrador', { periodo: `${ANIO}-03`, honorarios_total: '0.10', participacion_encargado: '0', participacion_alex: '0', minutos_trabajo: 10 });
+    await crear('administrador', { periodo: `${ANIO}-03`, honorarios_total: '0.20', participacion_encargado: '0.10', participacion_alex: '0', minutos_trabajo: 20 });
+    await crear('administrador', { periodo: `${ANIO}-11`, honorarios_total: '5.05', participacion_encargado: '0', participacion_alex: '0' });
+    await crear('administrador', { periodo: '2030-12', honorarios_total: '999.00', participacion_encargado: '0', participacion_alex: '0' });
+    await crear('administrador', { periodo: '2032-01', honorarios_total: '888.00', participacion_encargado: '0', participacion_alex: '0' });
+
+    const r = await pedir('administrador', 'GET', `/honorarios?anio=${ANIO}`);
+    assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
+    assert.strictEqual(r.body.anio, ANIO);
+    assert.deepStrictEqual(
+      r.body.meses.map((m) => m.periodo),
+      Array.from({ length: 12 }, (_, i) => `${ANIO}-${String(i + 1).padStart(2, '0')}`),
+    );
+    const marzo = r.body.meses[2];
+    assert.strictEqual(marzo.honorarios.length, 2);
+    assert.strictEqual(marzo.honorarios[0].periodo, `${ANIO}-03-01`);
+    assert.deepStrictEqual(marzo.totales, {
+      honorarios_total: '0.30',
+      participacion_encargado: '0.10',
+      participacion_equipo: '0.00',
+      participacion_alex: '0.00',
+      minutos_trabajo: 30,
+    });
+    const vacio = r.body.meses[0];
+    assert.deepStrictEqual(vacio.honorarios, []);
+    assert.deepStrictEqual(vacio.totales, {
+      honorarios_total: '0.00',
+      participacion_encargado: '0.00',
+      participacion_equipo: '0.00',
+      participacion_alex: '0.00',
+      minutos_trabajo: 0,
+    });
+    assert.strictEqual(r.body.meses[10].honorarios.length, 1);
+    assert.deepStrictEqual(r.body.totales, {
+      honorarios_total: '5.35',
+      participacion_encargado: '0.10',
+      participacion_equipo: '0.00',
+      participacion_alex: '0.00',
+      minutos_trabajo: 30,
+    });
+  });
+
+  test('con lectura solo salen las filas propias; sin filas propias da 403', async () => {
+    const r = await pedir('contador', 'GET', `/honorarios?anio=${ANIO}`);
+    assert.strictEqual(r.statusCode, 200);
+    const ids = r.body.meses.flatMap((m) => m.honorarios.map((h) => h.encargado_id));
+    assert.ok(ids.length > 0);
+    assert.ok(ids.every((id) => id === cuentas.contador.id));
+
+    await crear('administrador', { periodo: `${ANIO}-05`, encargado_id: cuentas.otroContador.id, cliente_id: otroCliente.id });
+    const otro = await pedir('contador', 'GET', `/honorarios?anio=${ANIO}`);
+    assert.strictEqual(otro.body.meses[4].honorarios.length, 0);
+
+    const sinFilas = await pedir('contadorSinFilas', 'GET', `/honorarios?anio=${ANIO}`);
+    assert.strictEqual(sinFilas.statusCode, 403);
+  });
+
+  test('un anio inválido, o anio junto con periodo, da 400', async () => {
+    for (const anio of ['26', '1999', '2101', 'abcd', '20260', '2026-06']) {
+      const r = await pedir('administrador', 'GET', `/honorarios?anio=${anio}`);
+      assert.strictEqual(r.statusCode, 400, anio);
+      assert.match(r.body.mensaje, /sobre el campo anio/);
+    }
+    const ambos = await pedir('administrador', 'GET', `/honorarios?anio=${ANIO}&periodo=${ANIO}-03`);
+    assert.strictEqual(ambos.statusCode, 400);
+    assert.match(ambos.body.mensaje, /anio/);
+  });
+});
+
 describe('honorarios_propios en login y perfil', () => {
   before(async () => {
     await vaciarFilas();

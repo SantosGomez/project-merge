@@ -180,20 +180,45 @@ async function validarFila(final, cambiados) {
   return null;
 }
 
+/** Lee `anio` (4 cifras, de 2000 a 2100). @returns {{valor: number}|{error: Object}} */
+function leerAnio(texto) {
+  const anio = typeof texto === 'string' && /^\d{4}$/.test(texto) ? Number(texto) : null;
+  return anio !== null && anio >= 2000 && anio <= 2100
+    ? { valor: anio }
+    : errorDeCampo('anio', 'El año no es válido', 'Escribe un año de 4 cifras entre 2000 y 2100, por ejemplo 2026');
+}
+
 /**
  * GET /honorarios?periodo=AAAA-MM — Filas del mes con sus totales.
+ * GET /honorarios?anio=AAAA — Los 12 meses del año, cada uno con sus filas y totales, y la suma del año.
  * Con `edicion` salen todas; con `lectura`, solo las propias, y quien no es encargado de ninguna fila no entra.
  */
 async function listar(req, res) {
-  const texto = req.query.periodo === undefined ? mesActual() : req.query.periodo;
-  const periodo = normalizarCampo('periodo', texto);
-  if (periodo.error) return res.status(400).json(periodo.error);
+  const { anio: textoAnio, periodo: textoPeriodo } = req.query;
+  if (textoAnio !== undefined && textoPeriodo !== undefined) {
+    return res.status(400).json(
+      errorDeCampo('anio', 'No se puede pedir un año y un mes a la vez', 'Envía solo anio o solo periodo').error,
+    );
+  }
+  let anio = null;
+  let periodo = null;
+  if (textoAnio !== undefined) {
+    anio = leerAnio(textoAnio);
+    if (anio.error) return res.status(400).json(anio.error);
+  } else {
+    periodo = normalizarCampo('periodo', textoPeriodo === undefined ? mesActual() : textoPeriodo);
+    if (periodo.error) return res.status(400).json(periodo.error);
+  }
 
   const usuarioId = Number(req.user.id);
   let opciones = {};
   if (!esEdicion(req)) {
     if (!(await HonorarioModel.esEncargadoDeAlguna(usuarioId))) return res.status(403).json(ERROR_SIN_ACCESO);
     opciones = { encargadoId: usuarioId };
+  }
+  if (anio) {
+    const { meses, totales } = await HonorarioModel.listarDelAnio(anio.valor, opciones);
+    return res.status(200).json({ anio: String(anio.valor), meses, totales });
   }
   const { honorarios, totales } = await HonorarioModel.listarDelMes(periodo.valor, opciones);
   return res.status(200).json({ periodo: periodo.valor.slice(0, 7), honorarios, totales });

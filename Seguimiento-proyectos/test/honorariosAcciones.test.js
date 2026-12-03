@@ -149,6 +149,8 @@ describe('honorarioService.borrar', () => {
 
 describe('página y diálogo de cobro: texto', () => {
   const pagina = leer('../src/pages/HonorariosPage.vue')
+  // Desde la 66f la tabla y las tarjetas de cada mes viven en HonorariosMes.vue.
+  const mes = leer('../src/components/HonorariosMes.vue')
   const cobro = leer('../src/components/HonorarioCobroDialog.vue')
 
   it('el diálogo de cobro envía solo fecha_cobro y usa el patrón de diálogos', () => {
@@ -166,20 +168,23 @@ describe('página y diálogo de cobro: texto', () => {
   })
 
   it('la página ofrece Marcar cobrado, Borrar y los dos filtros', () => {
-    assert.match(pagina, /Marcar cobrado/)
+    assert.match(mes, /Marcar cobrado/)
+    assert.match(mes, /Borrar/)
     assert.match(pagina, /Borrar/)
     assert.match(pagina, /No se puede deshacer/i)
     assert.match(pagina, /Fila borrada\./)
     assert.match(pagina, /Marcado como cobrado\./)
     assert.match(pagina, /Quitar filtros/)
-    assert.match(pagina, /Totales de \${nombreDelMes\.value} con los filtros/)
-    assert.match(pagina, /coincide con los filtros/)
+    assert.match(pagina, /Totales de \${mes\.nombreCompleto} con los filtros/)
+    // El texto del mes sin filas visibles vive en `detalleDeMes` (utils).
+    assert.match(leer('../src/utils/honorarios.js'), /coincide con los filtros/)
     // Tabla: las tres acciones a la vista como botones de solo icono, sin menú intermedio.
-    const celdaAcciones = pagina.match(/#body-cell-acciones[\s\S]*?<\/template>/)?.[0] ?? ''
+    const celdaAcciones = mes.match(/#body-cell-acciones[\s\S]*?<\/template>/)?.[0] ?? ''
+    assert.doesNotMatch(mes, /more_vert/)
     assert.doesNotMatch(pagina, /more_vert/)
     assert.doesNotMatch(celdaAcciones, /<q-menu/)
-    assert.match(celdaAcciones, /icon="check_circle"[\s\S]*@click="abrirCobro\(props\.row\)"/)
-    assert.match(celdaAcciones, /icon="delete"[\s\S]*@click="abrirBorrado\(props\.row\)"/)
+    assert.match(celdaAcciones, /icon="check_circle"[\s\S]*@click="emit\('cobrar', props\.row\)"/)
+    assert.match(celdaAcciones, /icon="delete"[\s\S]*@click="emit\('borrar', props\.row\)"/)
     assert.doesNotMatch(celdaAcciones, /\slabel=/)
     assert.match(pagina, /for="honorarios-filtro-encargado"/)
     assert.match(pagina, /for="honorarios-filtro-cobro"/)
@@ -187,8 +192,8 @@ describe('página y diálogo de cobro: texto', () => {
     assert.match(pagina, /map-options/)
     assert.match(pagina, /dialogo-entra/)
     assert.match(pagina, /color="dg-error"/)
-    assert.match(pagina, /:no-data-label="textoVacio"/)
-    assert.match(pagina, /:no-results-label="textoVacio"/)
+    assert.match(mes, /no-data-label=/)
+    assert.match(mes, /no-results-label=/)
   })
 
   it('el borrado tiene bandera de reentrada y el menú de estilos no es scoped', () => {

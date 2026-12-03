@@ -19,7 +19,7 @@ const { run } = require('node:test');
 // Mínimos de pruebas por archivo (los del plan 9.5 y los que se fueron sumando con cada rebanada).
 const MINIMOS = {
   'ajustes.test.js': 5,
-  'honorarios.test.js': 30,
+  'honorarios.test.js': 44,
   'permisosCatalogo.test.js': 4,
   'permisosPorSeccion.test.js': 25,
   'permisosDocumentosRutas.test.js': 40,

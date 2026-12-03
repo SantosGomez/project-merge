@@ -1,0 +1,196 @@
+// «Honorarios» (rebanada 66f): vista por año con un panel por mes.
+// Sin navegador y sin red: funciones puras, servicio con api falsa y pruebas de texto sobre la página y el componente.
+
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'fs'
+import { fileURLToPath } from 'url'
+
+import { crearHonorarioService } from '../src/services/honorarioService.js'
+import {
+  detalleDeMes,
+  etiquetaTrabajos,
+  mesesAbiertosPorOmision,
+  periodoParaAlta,
+  porCobrarEnCentavos,
+} from '../src/utils/honorarios.js'
+
+const leer = (relativa) => readFileSync(fileURLToPath(new URL(relativa, import.meta.url)), 'utf8')
+
+const fila = (total, cobro = null) => ({
+  honorarios_total: total,
+  participacion_encargado: '0.00',
+  participacion_equipo: '0.00',
+  participacion_alex: '0.00',
+  minutos_trabajo: null,
+  fecha_cobro: cobro,
+})
+
+describe('porCobrarEnCentavos', () => {
+  it('suma en centavos solo las filas sin fecha de cobro, sin errores de flotante', () => {
+    const filas = [fila('0.10'), fila('0.20'), fila('500.00', '2026-06-01')]
+    assert.equal(porCobrarEnCentavos(filas), 30)
+  })
+
+  it('sin filas o todo cobrado vale 0', () => {
+    assert.equal(porCobrarEnCentavos([]), 0)
+    assert.equal(porCobrarEnCentavos([fila('10.00', '2026-06-01')]), 0)
+  })
+})
+
+describe('etiquetaTrabajos', () => {
+  it('singular y plural', () => {
+    assert.equal(etiquetaTrabajos(1), '1 trabajo')
+    assert.equal(etiquetaTrabajos(4), '4 trabajos')
+  })
+})
+
+describe('detalleDeMes (texto del encabezado de cada mes)', () => {
+  it('con filas: trabajos, total y lo que falta por cobrar', () => {
+    const filas = [
+      fila('150000.00', '2026-06-01'),
+      fila('50000.00'),
+      fila('30000.00'),
+      fila('0.00', '2026-06-02'),
+    ]
+    assert.equal(detalleDeMes(filas, false), '4 trabajos · $230,000.00 · Por cobrar $80,000.00')
+  })
+
+  it('con todo cobrado dice «Todo cobrado» (nunca solo color)', () => {
+    assert.equal(
+      detalleDeMes([fila('10.00', '2026-06-01')], false),
+      '1 trabajo · $10.00 · Todo cobrado',
+    )
+  })
+
+  it('sin filas dice «Sin honorarios», o que ninguno coincide si hay filtros', () => {
+    assert.equal(detalleDeMes([], false), 'Sin honorarios')
+    assert.equal(detalleDeMes([], true), 'Ningún honorario coincide con los filtros')
+  })
+})
+
+describe('mesesAbiertosPorOmision', () => {
+  it('en el año en curso empieza abierto el mes actual; en otro año, ninguno', () => {
+    const hoy = new Date(2026, 11, 3)
+    assert.deepEqual(mesesAbiertosPorOmision(2026, hoy), ['2026-12'])
+    assert.deepEqual(mesesAbiertosPorOmision(2025, hoy), [])
+    assert.deepEqual(mesesAbiertosPorOmision(2027, hoy), [])
+  })
+})
+
+describe('periodoParaAlta (mes por omisión del formulario)', () => {
+  const hoy = new Date(2026, 11, 3)
+
+  it('usa el último mes abierto de este año', () => {
+    assert.equal(periodoParaAlta(2026, '2026-06', hoy), '2026-06')
+  })
+
+  it('sin mes abierto: el mes actual en el año en curso y enero en otro año', () => {
+    assert.equal(periodoParaAlta(2026, null, hoy), '2026-12')
+    assert.equal(periodoParaAlta(2025, null, hoy), '2025-01')
+  })
+
+  it('ignora un mes abierto de otro año', () => {
+    assert.equal(periodoParaAlta(2025, '2026-06', hoy), '2025-01')
+  })
+})
+
+describe('honorarioService.listarAnio', () => {
+  const respuesta = (meses = 12) => ({
+    anio: '2026',
+    meses: Array.from({ length: meses }, (_, i) => ({
+      periodo: `2026-${String(i + 1).padStart(2, '0')}`,
+      honorarios: [],
+      totales: {},
+    })),
+    totales: { honorarios_total: '0.00' },
+  })
+
+  it('pide el año y entrega los 12 meses y los totales tal como llegan', async () => {
+    const llamadas = []
+    const api = {
+      get: async (url, opciones) => {
+        llamadas.push({ url, opciones })
+        return { data: respuesta() }
+      },
+    }
+    const resultado = await crearHonorarioService({ api }).listarAnio(2026)
+    assert.deepEqual(llamadas, [{ url: '/honorarios', opciones: { params: { anio: 2026 } } }])
+    assert.equal(resultado.meses.length, 12)
+    assert.equal(resultado.totales.honorarios_total, '0.00')
+  })
+
+  it('una respuesta sin 12 meses o sin totales falla con el error de respuesta inesperada', async () => {
+    for (const data of [respuesta(11), { ...respuesta(), totales: null }, { anio: '2026' }, null]) {
+      const api = { get: async () => ({ data }) }
+      await assert.rejects(crearHonorarioService({ api }).listarAnio(2026), (error) => {
+        assert.match(error.mensaje, /formato esperado/)
+        return true
+      })
+    }
+  })
+})
+
+describe('página por año y componente de mes: texto', () => {
+  const pagina = leer('../src/pages/HonorariosPage.vue')
+  const mes = leer('../src/components/HonorariosMes.vue')
+
+  it('el selector de año tiene flechas con tooltip y aria-label, «Este año» y el año con cifras tabulares', () => {
+    assert.match(pagina, /aria-label="Año anterior"/)
+    assert.match(pagina, /aria-label="Año siguiente"/)
+    assert.match(pagina, /label="Este año"/)
+    assert.match(pagina, /tabular-nums/)
+    assert.doesNotMatch(pagina, /aria-label="Mes anterior"/)
+    assert.doesNotMatch(pagina, /aria-label="Mes siguiente"/)
+    assert.doesNotMatch(pagina, /<q-menu/)
+  })
+
+  it('un q-expansion-item por mes, con el mes vacío deshabilitado y varios abiertos a la vez', () => {
+    assert.match(pagina, /<q-expansion-item/)
+    assert.match(pagina, /v-for="mes in mesesVisibles"/)
+    assert.match(pagina, /:disable="mes\.filas\.length === 0"/)
+    assert.match(pagina, /<HonorariosMes/)
+    assert.match(pagina, /listarAnio/)
+  })
+
+  it('el resumen del año muestra el total y «Por cobrar», con «con los filtros» si hay filtros', () => {
+    assert.match(pagina, /Honorarios de \${anio\.value}/)
+    assert.match(pagina, /con los filtros/)
+    assert.match(pagina, /Por cobrar/)
+    assert.match(pagina, /Quitar filtros/)
+  })
+
+  it('estados: esqueleto, error con reintento y año sin filas', () => {
+    assert.match(pagina, /Cargando honorarios/)
+    assert.match(pagina, /<ErrorState/)
+    assert.match(pagina, /@retry="cargar"/)
+    assert.match(pagina, /No hay honorarios registrados en \${anio\.value}\./)
+    assert.match(pagina, /Agregar honorario/)
+  })
+
+  it('solo vale la última respuesta y las acciones vuelven a leer el año', () => {
+    assert.match(pagina, /ultimaPeticion/)
+    assert.match(pagina, /if \(esta !== ultimaPeticion\) return/)
+  })
+
+  it('el componente de mes tiene tabla con las dos etiquetas de vacío, tarjetas y las acciones', () => {
+    assert.match(mes, /no-data-label=/)
+    assert.match(mes, /no-results-label=/)
+    assert.match(mes, /emit\('editar'/)
+    assert.match(mes, /emit\('cobrar'/)
+    assert.match(mes, /emit\('borrar'/)
+    assert.match(mes, /Marcar cobrado/)
+    assert.match(mes, /Capturar tiempo/)
+    assert.match(mes, /encargadoDeFila\(/)
+    for (const titulo of ['Encargado', 'Cliente y concepto', 'Honorarios', 'Part. Alex', 'Cobro']) {
+      assert.ok(mes.includes(`'${titulo}'`), titulo)
+    }
+  })
+
+  it('ni la página ni el componente usan new Date con texto ni colores sueltos', () => {
+    for (const texto of [pagina, mes]) {
+      assert.doesNotMatch(texto, /new Date\(['"`]/)
+      assert.doesNotMatch(texto, /#[0-9a-fA-F]{3,8}\b/)
+    }
+  })
+})
