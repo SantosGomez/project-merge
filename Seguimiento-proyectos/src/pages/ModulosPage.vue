@@ -8,6 +8,43 @@
     <AvisoSesionCaducada />
   </div>
   <main v-else class="modulos-page">
+    <!--
+      Va primero en el DOM para que el orden del teclado siga al visual en el celular, donde los
+      botones están en las esquinas de arriba («Ajustes» a la izquierda, «Cerrar sesión» a la
+      derecha). En tableta y escritorio `order` los baja al final, como antes.
+    -->
+    <div class="modulos-page__acciones">
+      <q-btn
+        v-if="veAjustes"
+        unelevated
+        no-caps
+        type="button"
+        class="boton-ajustes"
+        aria-label="Ajustes"
+        @click="abrirAjustes"
+      >
+        <span class="boton-ajustes__icono" aria-hidden="true">
+          <q-icon name="settings" size="20px" />
+        </span>
+        <span class="boton-ajustes__texto">Ajustes</span>
+        <q-tooltip>Usuarios y clientes del despacho</q-tooltip>
+      </q-btn>
+      <q-btn
+        unelevated
+        no-caps
+        type="button"
+        class="boton-cerrar-sesion"
+        aria-label="Cerrar sesión"
+        :loading="cerrando"
+        @click="cerrarSesion"
+      >
+        <span class="boton-cerrar-sesion__icono" aria-hidden="true">
+          <q-icon name="logout" size="20px" />
+        </span>
+        <span class="boton-cerrar-sesion__texto">Cerrar sesión</span>
+      </q-btn>
+    </div>
+
     <div class="modulos-page__encabezado">
       <div class="modulos-page__intro">
         <q-img
@@ -101,38 +138,6 @@
         </div>
       </component>
     </nav>
-
-    <div class="modulos-page__acciones">
-      <q-btn
-        unelevated
-        no-caps
-        type="button"
-        class="boton-cerrar-sesion"
-        aria-label="Cerrar sesión"
-        :loading="cerrando"
-        @click="cerrarSesion"
-      >
-        <span class="boton-cerrar-sesion__icono" aria-hidden="true">
-          <q-icon name="logout" size="20px" />
-        </span>
-        <span class="boton-cerrar-sesion__texto">Cerrar sesión</span>
-      </q-btn>
-      <q-btn
-        v-if="veAjustes"
-        unelevated
-        no-caps
-        type="button"
-        class="boton-ajustes"
-        aria-label="Ajustes"
-        @click="abrirAjustes"
-      >
-        <span class="boton-ajustes__icono" aria-hidden="true">
-          <q-icon name="settings" size="20px" />
-        </span>
-        <span class="boton-ajustes__texto">Ajustes</span>
-        <q-tooltip>Usuarios y clientes del despacho</q-tooltip>
-      </q-btn>
-    </div>
   </main>
 </template>
 
@@ -585,8 +590,11 @@ const cerrarSesion = async () => {
   transform: translateX(4px);
 }
 
+/* En el DOM «Ajustes» va antes; `row-reverse` conserva el orden de siempre en pantalla. */
 .modulos-page__acciones {
+  order: 1;
   display: flex;
+  flex-direction: row-reverse;
   justify-content: center;
 }
 
@@ -793,6 +801,68 @@ const cerrarSesion = async () => {
 
 .boton-ajustes:active {
   transform: translate(2px, 2px);
+}
+
+/*
+ * Celular: los dos botones suben a las esquinas, a la altura del logo, y quedan como círculos
+ * solo con icono (el nombre va en el aria-label). No se expanden: tocarían el logo.
+ */
+@media (max-width: 599px) {
+  .modulos-page__acciones {
+    position: absolute;
+    top: 6px;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    flex-direction: row;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  .boton-ajustes,
+  .boton-cerrar-sesion {
+    pointer-events: auto;
+  }
+
+  /* Sin «Ajustes», «Cerrar sesión» sigue en la esquina derecha. */
+  .boton-cerrar-sesion {
+    margin-left: auto;
+  }
+
+  .boton-ajustes {
+    margin-left: 0;
+  }
+
+  .boton-ajustes,
+  .boton-ajustes:hover,
+  .boton-ajustes:focus-visible,
+  .boton-cerrar-sesion,
+  .boton-cerrar-sesion:hover,
+  .boton-cerrar-sesion:focus-visible {
+    width: 45px;
+    border-radius: 50%;
+  }
+
+  .boton-ajustes__icono,
+  .boton-ajustes:hover .boton-ajustes__icono,
+  .boton-ajustes:focus-visible .boton-ajustes__icono,
+  .boton-cerrar-sesion__icono,
+  .boton-cerrar-sesion:hover .boton-cerrar-sesion__icono,
+  .boton-cerrar-sesion:focus-visible .boton-cerrar-sesion__icono {
+    width: 100%;
+    padding-left: 0;
+  }
+
+  .boton-ajustes__texto,
+  .boton-ajustes:hover .boton-ajustes__texto,
+  .boton-ajustes:focus-visible .boton-ajustes__texto,
+  .boton-cerrar-sesion__texto,
+  .boton-cerrar-sesion:hover .boton-cerrar-sesion__texto,
+  .boton-cerrar-sesion:focus-visible .boton-cerrar-sesion__texto {
+    width: 0;
+    padding-right: 0;
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -63,6 +63,31 @@ describe('Selector de módulos: botón «Ajustes»', () => {
     assert.doesNotMatch(pagina, /transition:\s*all/)
     assert.doesNotMatch(pagina, /#[0-9a-fA-F]{3,8}\b/)
   })
+
+  it('en el celular «Ajustes» y «Cerrar sesión» suben a las esquinas como círculos de solo icono', () => {
+    // En el DOM van antes del encabezado (orden del teclado = orden visual en el celular).
+    const acciones = pagina.indexOf('class="modulos-page__acciones"')
+    assert.ok(acciones >= 0 && acciones < pagina.indexOf('class="modulos-page__encabezado"'))
+    assert.ok(
+      pagina.indexOf('class="boton-ajustes"', acciones) <
+        pagina.indexOf('class="boton-cerrar-sesion"', acciones),
+      '«Ajustes» a la izquierda, «Cerrar sesión» a la derecha',
+    )
+    // En tableta y escritorio siguen al final, con el orden de siempre.
+    assert.match(pagina, /\.modulos-page__acciones \{\s*order: 1;[^}]*flex-direction: row-reverse/s)
+
+    const celular = pagina.slice(pagina.indexOf('@media (max-width: 599px)'))
+    assert.match(
+      celular,
+      /\.modulos-page__acciones \{[^}]*position: absolute;[^}]*justify-content: space-between/s,
+    )
+    assert.match(celular, /\.boton-cerrar-sesion \{\s*margin-left: auto;/)
+    assert.match(celular, /\.boton-cerrar-sesion:focus-visible \{\s*width: 45px;/)
+    assert.match(
+      celular,
+      /\.boton-cerrar-sesion:focus-visible \.boton-cerrar-sesion__texto \{[^}]*opacity: 0/s,
+    )
+  })
 })
 
 describe('Selector de módulos: tarjeta de perfil', () => {
