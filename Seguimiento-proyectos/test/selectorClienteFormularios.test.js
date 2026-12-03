@@ -60,7 +60,8 @@ describe('SelectorCliente: un componente para los cuatro formularios', () => {
     assert.ok(plantilla.includes('Pídele a administración que lo dé de alta en Ajustes'))
     assert.match(plantilla, /<router-link :to="\{ name: 'mi-perfil' \}"/)
     assert.ok(plantilla.includes('«Vincular clientes»'))
-    assert.match(plantilla, /v-if="session\.trabajaCasos"/)
+    // 66d: una ayuda propia (`ayudaSinResultados`) va primero; sin ella, la de la cartera de siempre.
+    assert.match(plantilla, /v-else-if="session\.trabajaCasos"/)
   })
 
   it('un registro antiguo muestra «Antes: …» y el componente deja enfocar el campo', () => {

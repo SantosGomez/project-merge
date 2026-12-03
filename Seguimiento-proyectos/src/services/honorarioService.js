@@ -29,9 +29,64 @@ export const crearHonorarioService = (opciones = {}) => {
     return data
   }
 
-  return { listar }
+  /**
+   * POST /honorarios: da de alta una fila (solo con acceso total).
+   * @param {Object} datos - campos de la API.
+   * @returns {Promise<Object>} la fila creada.
+   */
+  const crear = async (datos) => {
+    const { data } = await api.post('/honorarios', datos)
+    if (!data?.honorario) throw crearErrorInesperado('el alta de honorarios')
+    return data.honorario
+  }
+
+  /**
+   * PATCH /honorarios/:id: cambia solo los campos enviados (con lectura, solo `minutos_trabajo`).
+   * @param {number} id
+   * @param {Object} cambios
+   * @returns {Promise<Object>} la fila actualizada.
+   */
+  const editar = async (id, cambios) => {
+    const { data } = await api.patch(`/honorarios/${id}`, cambios)
+    if (!data?.honorario) throw crearErrorInesperado('los cambios de honorarios')
+    return data.honorario
+  }
+
+  /** GET /honorarios/opciones/encargados: cuentas con rol contador o administrador. */
+  const listarEncargados = async () => {
+    const { data } = await api.get('/honorarios/opciones/encargados')
+    if (!Array.isArray(data?.encargados)) throw crearErrorInesperado('la lista de encargados')
+    return data.encargados
+  }
+
+  /**
+   * GET /honorarios/opciones/clientes: clientes activos del catálogo. Tiene la misma forma que
+   * `buscarClientesElegibles`, así que sirve al `SelectorCliente` (prop `servicio`).
+   * @param {{ q?: string }} [params]
+   */
+  const buscarClientes = async ({ q = '' } = {}) => {
+    const { data } = await api.get('/honorarios/opciones/clientes', { params: { q } })
+    if (!Array.isArray(data?.clientes)) throw crearErrorInesperado('la lista de clientes')
+    return data.clientes
+  }
+
+  /** GET /honorarios/opciones/casos: casos de un cliente. */
+  const listarCasos = async (clienteId) => {
+    const { data } = await api.get('/honorarios/opciones/casos', {
+      params: { cliente_id: clienteId },
+    })
+    if (!Array.isArray(data?.casos)) throw crearErrorInesperado('la lista de casos')
+    return data.casos
+  }
+
+  return { listar, crear, editar, listarEncargados, buscarClientes, listarCasos }
 }
 
 const servicioPorDefecto = crearHonorarioService()
 
 export const listar = servicioPorDefecto.listar
+export const crear = servicioPorDefecto.crear
+export const editar = servicioPorDefecto.editar
+export const listarEncargados = servicioPorDefecto.listarEncargados
+export const buscarClientes = servicioPorDefecto.buscarClientes
+export const listarCasos = servicioPorDefecto.listarCasos

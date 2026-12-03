@@ -1,7 +1,7 @@
 // Honorarios por mes (rebanada 66c). Funciones puras, sin Vue.
 // Los montos llegan de la API como texto con dos decimales y los totales los suma el backend: aquí solo se muestran.
 
-import { fechaParaFormulario } from './fechasCaso.js'
+import { fechaADominioBackend, fechaParaFormulario } from './fechasCaso.js'
 import { nivelEn } from './permisos.js'
 
 /** Nombres de los meses, de enero a diciembre. */
@@ -114,3 +114,241 @@ export const encargadoDeFila = (fila, sesionId) =>
  */
 export const clienteDeFila = (fila) =>
   fila.cliente_clave ? `${fila.cliente_clave} · ${fila.cliente_nombre}` : fila.cliente_nombre
+
+// --- Formulario de alta y edición (rebanada 66d) ---
+// Los montos del formulario son texto; las sumas se hacen en centavos enteros, nunca en flotante.
+
+const FORMATO_MONTO = /^\d{1,10}(\.\d{1,2})?$/
+const MAX_CONCEPTO = 255
+const ANIO_MINIMO = 2000
+const ANIO_MAXIMO = 2100
+
+/**
+ * Monto en texto a centavos enteros, sin pasar por flotante.
+ * @param {string} texto - «80000», «80000.3» o «80000.30».
+ * @returns {number|null} centavos; null si está vacío; NaN si no es un monto válido (máximo 2 decimales).
+ */
+export const montoACentavos = (texto) => {
+  const limpio = String(texto ?? '').trim()
+  if (limpio === '') return null
+  if (!FORMATO_MONTO.test(limpio)) return NaN
+  const [enteros, decimales = ''] = limpio.split('.')
+  return Number(enteros) * 100 + Number(decimales.padEnd(2, '0'))
+}
+
+/** @param {number} centavos @returns {string} texto con dos decimales (8000030 → «80000.30»). */
+export const centavosAMonto = (centavos) =>
+  `${Math.floor(centavos / 100)}.${String(centavos % 100).padStart(2, '0')}`
+
+/**
+ * Lo que queda del total sin repartir, en centavos (negativo si las participaciones lo pasan).
+ * @param {string} total - total del formulario.
+ * @param {string[]} participaciones - las tres participaciones del formulario (vacío cuenta como 0).
+ * @returns {number|null} centavos; null si el total está vacío o alguno de los montos no es válido.
+ */
+export const sinAsignarEnCentavos = (total, participaciones) => {
+  const centavosTotal = montoACentavos(total)
+  if (centavosTotal === null || Number.isNaN(centavosTotal)) return null
+  let repartido = 0
+  for (const participacion of participaciones) {
+    const centavos = montoACentavos(participacion)
+    if (Number.isNaN(centavos)) return null
+    repartido += centavos ?? 0
+  }
+  return centavosTotal - repartido
+}
+
+/** @returns {boolean} true si las participaciones suman más que el total. */
+export const sumaPasaDelTotal = (total, participaciones) => {
+  const sinAsignar = sinAsignarEnCentavos(total, participaciones)
+  return sinAsignar !== null && sinAsignar < 0
+}
+
+/**
+ * Minutos guardados a los dos campos del formulario.
+ * @param {number|null} minutos
+ * @returns {{ horas: string, minutos: string }} vacíos si no hay tiempo.
+ */
+export const tiempoDeMinutos = (minutos) =>
+  Number.isInteger(minutos) && minutos >= 0
+    ? { horas: String(Math.floor(minutos / 60)), minutos: String(minutos % 60) }
+    : { horas: '', minutos: '' }
+
+/**
+ * Horas y minutos del formulario a `minutos_trabajo` (h·60 + min).
+ * @param {string} horas
+ * @param {string} minutos - de 0 a 59.
+ * @returns {number|null} minutos; null si ambos están vacíos; NaN si alguno no es válido.
+ */
+export const minutosDeTiempo = (horas, minutos) => {
+  const h = String(horas ?? '').trim()
+  const m = String(minutos ?? '').trim()
+  if (h === '' && m === '') return null
+  if ((h !== '' && !/^\d{1,4}$/.test(h)) || (m !== '' && !/^\d{1,2}$/.test(m))) return NaN
+  if (Number(m || 0) > 59) return NaN
+  return Number(h || 0) * 60 + Number(m || 0)
+}
+
+/**
+ * Estado inicial del formulario: la fila al editar, o vacío (con el mes que se está viendo) al dar de alta.
+ * @param {Object|null} fila - fila de la API.
+ * @param {string} periodoVisto - AAAA-MM del mes que se muestra.
+ */
+export const formularioDeHonorario = (fila, periodoVisto) => {
+  const [anio, mes] = String(fila ? fila.periodo : periodoVisto).split('-')
+  const tiempo = tiempoDeMinutos(fila?.minutos_trabajo)
+  return {
+    anio,
+    mes,
+    encargadoId: fila?.encargado_id ?? null,
+    clienteId: fila?.cliente_id ?? null,
+    casoId: fila?.caso_id ?? null,
+    concepto: fila?.concepto ?? '',
+    total: fila?.honorarios_total ?? '',
+    partEncargado: fila?.participacion_encargado ?? '',
+    partEquipo: fila?.participacion_equipo ?? '',
+    partAlex: fila?.participacion_alex ?? '',
+    horas: tiempo.horas,
+    minutos: tiempo.minutos,
+    fechaCobro: fechaParaFormulario(fila?.fecha_cobro),
+  }
+}
+
+const aMontoDeApi = (texto) => centavosAMonto(montoACentavos(texto) ?? 0)
+
+/** Formulario ya válido a los campos de la API (montos con dos decimales, fecha AAAA-MM-DD, minutos o null). */
+const valoresDeApi = (f) => ({
+  periodo: `${String(f.anio).trim()}-${f.mes}`,
+  encargado_id: f.encargadoId,
+  cliente_id: f.clienteId,
+  caso_id: f.casoId,
+  concepto: String(f.concepto).trim(),
+  honorarios_total: aMontoDeApi(f.total),
+  participacion_encargado: aMontoDeApi(f.partEncargado),
+  participacion_equipo: aMontoDeApi(f.partEquipo),
+  participacion_alex: aMontoDeApi(f.partAlex),
+  minutos_trabajo: minutosDeTiempo(f.horas, f.minutos),
+  fecha_cobro: String(f.fechaCobro ?? '').trim() === '' ? null : fechaADominioBackend(f.fechaCobro),
+})
+
+/** @returns {Object} cuerpo del POST /honorarios con todos los campos del formulario. */
+export const datosDeAlta = (f) => valoresDeApi(f)
+
+/**
+ * Solo lo que cambió respecto a la fila guardada, para el PATCH.
+ * @param {Object} fila - fila de la API que se edita.
+ * @param {Object} f - formulario ya validado.
+ * @param {{ soloTiempo?: boolean }} [opciones] - modo contador: únicamente `minutos_trabajo`.
+ * @returns {Object} campo → valor nuevo; vacío si nada cambió.
+ */
+export const cambiosDeHonorario = (fila, f, { soloTiempo = false } = {}) => {
+  const nuevos = valoresDeApi(f)
+  const guardados = valoresDeApi(formularioDeHonorario(fila, ''))
+  const campos = soloTiempo ? ['minutos_trabajo'] : Object.keys(nuevos)
+  const cambios = {}
+  for (const campo of campos) {
+    if (nuevos[campo] !== guardados[campo]) cambios[campo] = nuevos[campo]
+  }
+  return cambios
+}
+
+/**
+ * Todos los errores del formulario de una vez, por campo ({} si está bien). Mensajes en tú.
+ * @param {Object} f - formulario.
+ * @param {{ soloTiempo?: boolean }} [opciones] - modo contador: solo se revisa el tiempo.
+ */
+export const erroresDeHonorario = (f, { soloTiempo = false } = {}) => {
+  const errores = {}
+  if (Number.isNaN(minutosDeTiempo(f.horas, f.minutos))) {
+    errores.tiempo = 'Escribe horas y minutos con números enteros. Los minutos van de 0 a 59.'
+  }
+  if (soloTiempo) return errores
+
+  const anio = Number(f.anio)
+  if (!/^\d{4}$/.test(String(f.anio).trim()) || anio < ANIO_MINIMO || anio > ANIO_MAXIMO) {
+    errores.anio = `Escribe un año de 4 cifras entre ${ANIO_MINIMO} y ${ANIO_MAXIMO}.`
+  }
+  if (f.encargadoId === null) errores.encargadoId = 'Elige la persona encargada.'
+  if (f.clienteId === null) errores.clienteId = 'Elige un cliente del catálogo.'
+  const concepto = String(f.concepto).trim()
+  if (concepto === '') errores.concepto = 'Escribe el concepto del trabajo.'
+  else if (concepto.length > MAX_CONCEPTO) {
+    errores.concepto = `El concepto no debe superar los ${MAX_CONCEPTO} caracteres.`
+  }
+
+  const MENSAJE_MONTO = 'Escribe un monto de cero o más, con máximo 2 decimales.'
+  if (montoACentavos(f.total) === null) errores.total = 'Escribe los honorarios totales.'
+  else if (Number.isNaN(montoACentavos(f.total))) errores.total = MENSAJE_MONTO
+  for (const campo of ['partEncargado', 'partEquipo', 'partAlex']) {
+    if (Number.isNaN(montoACentavos(f[campo]))) errores[campo] = MENSAJE_MONTO
+  }
+  if (sumaPasaDelTotal(f.total, [f.partEncargado, f.partEquipo, f.partAlex])) {
+    errores.reparto =
+      'Las participaciones suman más que los honorarios. Baja alguna o sube el total.'
+  }
+
+  if (String(f.fechaCobro ?? '').trim() !== '' && fechaADominioBackend(f.fechaCobro) === null) {
+    errores.fechaCobro = 'Escribe una fecha real con el formato DD-MM-AAAA o déjala vacía.'
+  }
+  return errores
+}
+
+const CAMPO_POR_NOMBRE_DE_API = {
+  periodo: 'anio',
+  encargado_id: 'encargadoId',
+  cliente_id: 'clienteId',
+  caso_id: 'casoId',
+  concepto: 'concepto',
+  honorarios_total: 'total',
+  participacion_encargado: 'partEncargado',
+  participacion_equipo: 'partEquipo',
+  participacion_alex: 'partAlex',
+  minutos_trabajo: 'tiempo',
+  fecha_cobro: 'fechaCobro',
+}
+
+/**
+ * Campo del formulario al que se refiere un error del backend («… sobre el campo X: …»), o null.
+ * El error de suma de participaciones nombra los tres campos y va al reparto.
+ * @param {string} mensaje
+ * @returns {string|null}
+ */
+export const campoDeHonorarioConError = (mensaje) => {
+  const sobre = /sobre el campo ([a-z_]+)(,| y )?/.exec(String(mensaje ?? ''))
+  if (!sobre) return null
+  if (sobre[2] && sobre[1].startsWith('participacion_')) return 'reparto'
+  return CAMPO_POR_NOMBRE_DE_API[sobre[1]] ?? null
+}
+
+/** @returns {boolean} true si la sesión puede dar de alta filas (nivel `edicion`). */
+export const puedeAgregarHonorario = (sesion) =>
+  nivelEn(sesion, 'seguimiento', 'honorarios') === 'edicion'
+
+/**
+ * Acción de la fila para la sesión: con `edicion`, «editar» en todas; con `lectura`, «capturar_tiempo» solo en
+ * las filas donde es la persona encargada.
+ * @returns {'editar'|'capturar_tiempo'|null}
+ */
+export const accionDeFila = (sesion, fila) => {
+  const nivel = nivelEn(sesion, 'seguimiento', 'honorarios')
+  if (nivel === 'edicion') return 'editar'
+  if (nivel === 'lectura' && Number(sesion?.id) === Number(fila.encargado_id))
+    return 'capturar_tiempo'
+  return null
+}
+
+/**
+ * Opciones del select de encargado con la persona actual de la fila: al editar se muestra su nombre aunque la
+ * lista no haya cargado o ya no la incluya (nunca el id numérico).
+ * @param {Array<{ value: number, label: string }>} opciones - lista cargada.
+ * @param {Object|null} fila - fila que se edita; null en el alta.
+ * @param {number|null} encargadoId - encargado elegido ahora en el formulario.
+ */
+export const conEncargadoActual = (opciones, fila, encargadoId) => {
+  if (!fila || encargadoId !== fila.encargado_id) return opciones
+  if (opciones.some((opcion) => opcion.value === encargadoId)) return opciones
+  return [...opciones, { value: encargadoId, label: fila.encargado_nombre }]
+}
+
+/** @returns {boolean} true si se eligió un cliente distinto del anterior (el mismo cliente no cambia el caso). */
+export const clienteCambio = (anterior, nuevo) => (anterior ?? null) !== (nuevo ?? null)

@@ -565,3 +565,75 @@ describe('bitácora', () => {
     assert.ok(propias.every((l) => l.honorarioId === propias[0].honorarioId));
   });
 });
+
+describe('listas para elegir en el formulario (66d)', () => {
+  for (const quien of ['administrador', 'administrativo', 'contadorConEdicion']) {
+    test(`${quien} obtiene encargados, clientes activos y casos del cliente pedido`, async () => {
+      const encargados = await pedir(quien, 'GET', '/honorarios/opciones/encargados');
+      assert.strictEqual(encargados.statusCode, 200, JSON.stringify(encargados.body));
+      const porId = new Map(encargados.body.encargados.map((e) => [e.id, e]));
+      assert.strictEqual(porId.get(cuentas.contador.id)?.rol, 'contador');
+      assert.strictEqual(porId.get(cuentas.administrador.id)?.rol, 'administrador');
+      assert.ok(typeof porId.get(cuentas.contador.id).nombre === 'string');
+      assert.ok(!porId.has(cuentas.auxiliar.id) && !porId.has(cuentas.administrativo.id));
+      const nombres = encargados.body.encargados.map((e) => e.nombre);
+      assert.deepStrictEqual(nombres, [...nombres].sort((a, b) => a.localeCompare(b, 'es')));
+
+      const clientes = await pedir(quien, 'GET', `/honorarios/opciones/clientes?q=${encodeURIComponent('zz_test_cliente_')}`);
+      assert.strictEqual(clientes.statusCode, 200, JSON.stringify(clientes.body));
+      const idsClientes = clientes.body.clientes.map((c) => c.id);
+      assert.ok(idsClientes.includes(cliente.id) && idsClientes.includes(otroCliente.id));
+      assert.ok(!idsClientes.includes(clienteInactivo.id), 'un cliente inactivo no se ofrece');
+      assert.deepStrictEqual(Object.keys(clientes.body.clientes[0]).sort(), ['clave', 'id', 'nombre']);
+      const filtrado = await pedir(quien, 'GET', `/honorarios/opciones/clientes?q=${encodeURIComponent(cliente.nombre)}`);
+      assert.deepStrictEqual(filtrado.body.clientes.map((c) => c.id), [cliente.id]);
+
+      const casos = await pedir(quien, 'GET', `/honorarios/opciones/casos?cliente_id=${cliente.id}`);
+      assert.strictEqual(casos.statusCode, 200, JSON.stringify(casos.body));
+      assert.deepStrictEqual(casos.body.casos.map((c) => c.id), [casoDelCliente]);
+      assert.deepStrictEqual(Object.keys(casos.body.casos[0]).sort(), ['descripcion', 'estado', 'id']);
+    });
+  }
+
+  test('casos: cliente_id faltante o no numérico da 400 y un cliente sin casos da lista vacía', async () => {
+    for (const ruta of ['/honorarios/opciones/casos', '/honorarios/opciones/casos?cliente_id=abc', '/honorarios/opciones/casos?cliente_id=0']) {
+      const r = await pedir('administrador', 'GET', ruta);
+      assert.strictEqual(r.statusCode, 400, ruta);
+      assert.match(r.body.mensaje, /cliente_id/);
+    }
+    const vacio = await pedir('administrador', 'GET', `/honorarios/opciones/casos?cliente_id=${clienteInactivo.id}`);
+    assert.deepStrictEqual(vacio.body.casos, []);
+  });
+
+  test('la búsqueda de clientes trata % y _ como texto, no como comodines, y limita q a 100 caracteres', async () => {
+    const sufijo = Math.random().toString(16).slice(2, 10);
+    const raro = await crearClienteDePrueba(cuentas.contador.id);
+    await query('UPDATE clientes SET nombre = ? WHERE id = ?', [`zz_test_aXb_${sufijo}`, raro.id]);
+    const buscar = async (q) => {
+      const r = await pedir('administrador', 'GET', `/honorarios/opciones/clientes?q=${encodeURIComponent(q)}`);
+      assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
+      return r.body.clientes.map((c) => c.id);
+    };
+    assert.deepStrictEqual(await buscar(`zz_test_aXb_${sufijo}`), [raro.id]);
+    assert.deepStrictEqual(await buscar(`zz_test_a_b_${sufijo}`), [], '«_» no debe comportarse como comodín');
+    assert.deepStrictEqual(await buscar(`zz_test_%${sufijo}`), [], '«%» no debe comportarse como comodín');
+    const larga = await pedir('administrador', 'GET', `/honorarios/opciones/clientes?q=${'a'.repeat(101)}`);
+    assert.strictEqual(larga.statusCode, 400);
+    assert.match(larga.body.mensaje, /sobre el campo q/);
+    const justa = await pedir('administrador', 'GET', `/honorarios/opciones/clientes?q=${'a'.repeat(100)}`);
+    assert.strictEqual(justa.statusCode, 200);
+  });
+
+  test('contador con lectura, auxiliar, recepcionista y sistemas reciben 403 en las tres listas', async () => {
+    for (const quien of ['contador', 'contadorSinFilas', 'auxiliar', 'recepcionista', 'sistema']) {
+      for (const ruta of [
+        '/honorarios/opciones/encargados',
+        '/honorarios/opciones/clientes',
+        `/honorarios/opciones/casos?cliente_id=${cliente.id}`,
+      ]) {
+        const r = await pedir(quien, 'GET', ruta);
+        assert.strictEqual(r.statusCode, 403, `${quien} ${ruta}`);
+      }
+    }
+  });
+});

@@ -107,6 +107,19 @@
       >
         <q-tooltip :delay="500">Vuelve al mes en curso.</q-tooltip>
       </q-btn>
+
+      <q-btn
+        v-if="puedeAgregar"
+        unelevated
+        no-caps
+        color="primary"
+        icon="add_circle"
+        label="Agregar honorario"
+        class="honorarios-page__agregar control-touch boton-presionable"
+        @click="abrirAlta"
+      >
+        <q-tooltip :delay="500">Agrega una fila de honorarios al mes que estás viendo.</q-tooltip>
+      </q-btn>
     </div>
 
     <!-- Esqueleto con la forma de la lista; el texto se anuncia a los lectores de pantalla. -->
@@ -183,6 +196,20 @@
               {{ etiquetaCobro(fila.fecha_cobro) }}
             </q-chip>
           </q-card-section>
+          <q-card-actions v-if="accionDeFila(session, fila)" align="right">
+            <q-btn
+              flat
+              no-caps
+              color="primary"
+              :icon="accionDeFila(session, fila) === 'editar' ? 'edit' : 'schedule'"
+              :label="etiquetaAccion(fila)"
+              :aria-label="`${etiquetaAccion(fila)}: ${clienteDeFila(fila)}, ${fila.concepto}`"
+              class="control-touch boton-presionable"
+              @click="abrirEdicion(fila)"
+            >
+              <q-tooltip :delay="500">{{ tooltipAccion(fila) }}</q-tooltip>
+            </q-btn>
+          </q-card-actions>
         </q-card>
 
         <q-card v-if="filas.length > 0" flat bordered class="honorarios-page__totales-tarjeta">
@@ -268,6 +295,24 @@
           </q-td>
         </template>
 
+        <template #body-cell-acciones="props">
+          <q-td :props="props" auto-width>
+            <q-btn
+              v-if="accionDeFila(session, props.row)"
+              flat
+              round
+              dense
+              color="primary"
+              :icon="accionDeFila(session, props.row) === 'editar' ? 'edit' : 'schedule'"
+              :aria-label="`${etiquetaAccion(props.row)}: ${clienteDeFila(props.row)}, ${props.row.concepto}`"
+              class="control-touch boton-presionable"
+              @click="abrirEdicion(props.row)"
+            >
+              <q-tooltip :delay="500">{{ tooltipAccion(props.row) }}</q-tooltip>
+            </q-btn>
+          </q-td>
+        </template>
+
         <template #bottom-row>
           <q-tr v-if="filas.length > 0" class="honorarios-page__totales">
             <q-td colspan="2" class="text-weight-bold">Totales de {{ nombreDelMes }}</q-td>
@@ -287,10 +332,19 @@
               formatearTiempo(totales?.minutos_trabajo)
             }}</q-td>
             <q-td />
+            <q-td />
           </q-tr>
         </template>
       </q-table>
     </template>
+
+    <HonorarioFormDialog
+      v-model="dialogoAbierto"
+      :honorario="filaEnEdicion"
+      :periodo="periodo"
+      :solo-tiempo="soloTiempo"
+      @guardado="alGuardar"
+    />
   </q-page>
 </template>
 
@@ -299,10 +353,12 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 
 import ErrorState from '../components/ErrorState.vue'
+import HonorarioFormDialog from '../components/HonorarioFormDialog.vue'
 import { listar } from '../services/honorarioService.js'
 import { useSessionStore } from '../stores/session.js'
 import {
   NOMBRES_DE_MESES,
+  accionDeFila,
   clienteDeFila,
   encargadoDeFila,
   etiquetaCobro,
@@ -312,6 +368,7 @@ import {
   mesAnterior,
   mesDePeriodo,
   mesSiguiente,
+  puedeAgregarHonorario,
 } from '../utils/honorarios.js'
 import { nivelEn } from '../utils/permisos.js'
 
@@ -333,7 +390,45 @@ const menuMesAbierto = ref(false)
 const anioDelMenu = ref(Number(periodo.value.slice(0, 4)))
 
 const veTodo = computed(() => nivelEn(session, 'seguimiento', 'honorarios') === 'edicion')
-// La tabla tiene ocho columnas: por debajo de este ancho no cabe sin desbordar y se usan tarjetas.
+const puedeAgregar = computed(() => puedeAgregarHonorario(session))
+
+// Diálogo de alta y edición (66d): sin fila es alta; con `soloTiempo` el contador captura únicamente su tiempo.
+const dialogoAbierto = ref(false)
+const filaEnEdicion = ref(null)
+const soloTiempo = ref(false)
+
+const etiquetaAccion = (fila) =>
+  accionDeFila(session, fila) === 'editar' ? 'Editar' : 'Capturar tiempo'
+const tooltipAccion = (fila) =>
+  accionDeFila(session, fila) === 'editar'
+    ? 'Cambia los datos de esta fila de honorarios.'
+    : 'Captura el tiempo que te llevó este trabajo.'
+
+const abrirAlta = () => {
+  filaEnEdicion.value = null
+  soloTiempo.value = false
+  dialogoAbierto.value = true
+}
+
+const abrirEdicion = (fila) => {
+  filaEnEdicion.value = fila
+  soloTiempo.value = accionDeFila(session, fila) === 'capturar_tiempo'
+  dialogoAbierto.value = true
+}
+
+// Tras guardar se avisa y se vuelve a leer el mes; si la fila quedó en otro mes, se va a ese mes.
+const alGuardar = (guardado) => {
+  const mensaje = soloTiempo.value
+    ? 'Tiempo guardado.'
+    : filaEnEdicion.value
+      ? 'Cambios guardados.'
+      : 'Honorario agregado.'
+  $q.notify({ type: 'positive', message: mensaje })
+  const periodoGuardado = guardado.periodo.slice(0, 7)
+  if (periodoGuardado === periodo.value) cargar()
+  else periodo.value = periodoGuardado
+}
+// La tabla tiene nueve columnas: por debajo de este ancho no cabe sin desbordar y se usan tarjetas.
 const ANCHO_MINIMO_TABLA = 1340
 const usaTarjetas = computed(() => $q.screen.width < ANCHO_MINIMO_TABLA)
 const nombreDelMes = computed(() => mesDePeriodo(periodo.value))
@@ -382,6 +477,8 @@ const columnas = [
     classes: 'honorarios-page__cifra',
   },
   { name: 'cobro', label: 'Cobro', align: 'left', field: 'fecha_cobro' },
+  // «Editar» (acceso total) o «Capturar tiempo» (filas propias): quien entra a la vista siempre tiene una.
+  { name: 'acciones', label: 'Acciones', align: 'center', field: 'id' },
 ]
 
 /** AAAA-MM del mes `indice` (0 a 11) del año que muestra el menú. */
@@ -434,6 +531,10 @@ onMounted(cargar)
   align-items: center;
   gap: 8px;
   margin-bottom: 16px;
+}
+
+.honorarios-page__agregar {
+  margin-left: auto;
 }
 
 .honorarios-page__mes-actual {
@@ -507,6 +608,13 @@ onMounted(cargar)
 
 .honorarios-page__tabla {
   background: var(--dg-superficie);
+}
+
+/* Celdas más angostas: con la columna de acciones, la tabla de nueve columnas no cabía a 1340 px. */
+.honorarios-page__tabla :deep(th),
+.honorarios-page__tabla :deep(td) {
+  padding-left: 10px;
+  padding-right: 10px;
 }
 
 .honorarios-page__totales td {

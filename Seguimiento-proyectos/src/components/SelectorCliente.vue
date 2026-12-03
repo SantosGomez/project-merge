@@ -68,7 +68,8 @@
           <q-item-section class="selector-cliente__aviso" role="status">
             <span v-if="textoBuscado">Ningún cliente coincide con «{{ textoBuscado }}».</span>
             <span v-else>Todavía no hay clientes que puedas elegir.</span>
-            <span v-if="session.trabajaCasos">
+            <span v-if="ayudaSinResultados">{{ ayudaSinResultados }}</span>
+            <span v-else-if="session.trabajaCasos">
               Si el cliente ya existe, vincúlalo desde
               <router-link :to="{ name: 'mi-perfil' }" class="selector-cliente__enlace"
                 >Mi perfil</router-link
@@ -144,6 +145,14 @@ const props = defineProps({
   describedBy: {
     type: String,
     default: null,
+  },
+  /**
+   * Ayuda cuando no hay resultados; reemplaza a la de la cartera (p. ej. en Honorarios, que busca en todo el
+   * catálogo). Vacía: la ayuda de siempre.
+   */
+  ayudaSinResultados: {
+    type: String,
+    default: '',
   },
   /** Servicio con `buscarClientesElegibles` (se inyecta en pruebas; por omisión, el real). */
   servicio: {

@@ -277,4 +277,33 @@ async function borrar(req, res) {
   return res.status(200).json({ mensaje: 'Fila de honorarios borrada' });
 }
 
-module.exports = { listar, crear, editar, borrar };
+const MAX_BUSQUEDA = 100;
+
+/** GET /honorarios/opciones/encargados — Cuentas que pueden ser la persona encargada (contador o administrador). */
+async function opcionesEncargados(req, res) {
+  return res.status(200).json({ encargados: await HonorarioModel.listarEncargados() });
+}
+
+/** GET /honorarios/opciones/clientes?q= — Clientes activos del catálogo, con filtro opcional por clave o razón social. */
+async function opcionesClientes(req, res) {
+  const texto = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (texto.length > MAX_BUSQUEDA) {
+    return res.status(400).json(
+      errorDeCampo('q', 'El texto de búsqueda es demasiado largo', `Escribe como máximo ${MAX_BUSQUEDA} caracteres`).error,
+    );
+  }
+  return res.status(200).json({ clientes: await HonorarioModel.listarClientesActivos(texto) });
+}
+
+/** GET /honorarios/opciones/casos?cliente_id= — Casos de un cliente, para ligar uno a la fila. */
+async function opcionesCasos(req, res) {
+  const clienteId = typeof req.query.cliente_id === 'string' ? leerId(req.query.cliente_id) : null;
+  if (clienteId === null) {
+    return res.status(400).json(
+      errorDeCampo('cliente_id', 'El cliente no es válido', 'Elige un cliente de la lista').error,
+    );
+  }
+  return res.status(200).json({ casos: await HonorarioModel.listarCasosDelCliente(clienteId) });
+}
+
+module.exports = { listar, crear, editar, borrar, opcionesEncargados, opcionesClientes, opcionesCasos };

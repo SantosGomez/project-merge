@@ -114,6 +114,45 @@ async function casoEsDelCliente(casoId, clienteId) {
   return Boolean(fila);
 }
 
+const LIMITE_CLIENTES_OPCIONES = 50;
+const LIMITE_CASOS_OPCIONES = 200;
+
+/** Escapa `%`, `_` y `\` para usar un texto en un LIKE. */
+const escaparComodines = (texto) => texto.replace(/[\\%_]/g, '\\$&');
+
+/** @returns {Promise<Array<{id: number, nombre: string, rol: string}>>} Cuentas que pueden ser encargadas, por nombre. */
+async function listarEncargados() {
+  return query("SELECT id, nombre, rol FROM usuarios WHERE rol IN ('contador', 'administrador') ORDER BY nombre ASC, id ASC");
+}
+
+/**
+ * @param {string} texto - Filtro por clave o razón social (puede ir vacío).
+ * @returns {Promise<Array<{id: number, clave: string|null, nombre: string}>>} Clientes activos del catálogo.
+ */
+async function listarClientesActivos(texto) {
+  const patron = `%${escaparComodines(texto)}%`;
+  return query(
+    `SELECT id, clave, nombre FROM clientes WHERE activo = 1 AND (nombre LIKE ? OR clave LIKE ?)
+     ORDER BY nombre ASC, id ASC LIMIT ${LIMITE_CLIENTES_OPCIONES}`,
+    [patron, patron],
+  );
+}
+
+/** @returns {Promise<Array<{id: number, descripcion: string|null, estado: string}>>} Casos de un cliente, los más nuevos primero. */
+async function listarCasosDelCliente(clienteId) {
+  const filas = await query(
+    `SELECT id, descripcion, estado FROM casos WHERE cliente_id = ? ORDER BY id DESC LIMIT ${LIMITE_CASOS_OPCIONES}`,
+    [clienteId],
+  );
+  return filas.map((fila) => ({
+    ...fila,
+    descripcion:
+      fila.descripcion && fila.descripcion.length > LONGITUD_DESCRIPCION_CASO
+        ? `${fila.descripcion.slice(0, LONGITUD_DESCRIPCION_CASO - 1)}…`
+        : (fila.descripcion ?? null),
+  }));
+}
+
 /**
  * Inserta una fila ya validada.
  * @param {Object} valores - Columnas de `honorarios` (montos como texto con dos decimales).
@@ -183,6 +222,9 @@ module.exports = {
   obtener,
   esEncargadoDeAlguna,
   puedeSerEncargado,
+  listarEncargados,
+  listarClientesActivos,
+  listarCasosDelCliente,
   clienteActivoExiste,
   casoEsDelCliente,
   crear,
