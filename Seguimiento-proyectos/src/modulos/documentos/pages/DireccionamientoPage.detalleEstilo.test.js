@@ -160,3 +160,32 @@ describe('rebanada 69 · estilo del detalle del documento', () => {
     assert.doesNotMatch(estilosDetalle, /#[0-9a-fA-F]{3,6}\b/)
   })
 })
+
+describe('rebanada 70 · entrega al cliente en el detalle de Direccionamiento', () => {
+  test('sección «Entrega al cliente» solo con fechaEntregaCliente, entre la del contador y las observaciones', () => {
+    assert.match(
+      PLANO,
+      /<template v-if="documentoSeleccionado\.fechaEntregaCliente">.*Entrega al cliente/,
+    )
+    const seccion = PLANO.slice(PLANO.indexOf('Entrega al cliente</div>'))
+    assert.match(seccion, />\s*Entregado el\s*</)
+    assert.match(seccion, />\s*Recogió\s*</)
+    assert.match(seccion, />\s*Entregó\s*</)
+    assert.match(seccion, /formatearFechaHora\(documentoSeleccionado\.fechaEntregaCliente\)/)
+    assert.match(seccion, /documentoSeleccionado\.recibeCliente \|\| '—'/)
+    assert.match(seccion, /documentoSeleccionado\.entregadoClientePor \|\| '—'/)
+    assert.ok(PLANO.indexOf('Entrega al contador') < PLANO.indexOf('Entrega al cliente</div>'))
+    assert.ok(
+      PLANO.indexOf('Entrega al cliente</div>') < PLANO.indexOf('Observación de la entrega'),
+    )
+  })
+
+  test('segundo chip «Entregado al cliente el …» en la banda del folio', () => {
+    assert.match(PLANO, /v-if="documentoSeleccionado\.fechaEntregaCliente"[^>]*icon="how_to_reg"/)
+    assert.match(PLANO, /chip-doc chip-doc--entregado/)
+    assert.match(
+      PLANO,
+      /Entregado al cliente el \{\{ formatearFechaHora\(documentoSeleccionado\.fechaEntregaCliente\) \}\}/,
+    )
+  })
+})

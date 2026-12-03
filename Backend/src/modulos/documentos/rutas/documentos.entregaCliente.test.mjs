@@ -7,7 +7,13 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
-import { rutaEntregarAlCliente, rutaListaPorEntregarCliente, rutaCambiarEstado } from './documentos.mjs'
+import {
+  rutaEntregarAlCliente,
+  rutaListaPorEntregarCliente,
+  rutaCambiarEstado,
+  rutaListaEntregados,
+  rutaListaDocumentos,
+} from './documentos.mjs'
 
 const CABECERA = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 const firmaPng = (marca) => {
@@ -210,6 +216,108 @@ describe('rutaEntregarAlCliente con base simulada', () => {
     assert.equal(texto.includes('data:image'), false)
     assert.equal(texto.includes(base), false)
     assert.equal(texto.includes('firma-'), false)
+  })
+})
+
+// Rebanada 70: las listas de Direccionamiento (entregados) y del Dashboard devuelven la entrega al cliente.
+// El pool lo cierra el `after` del bloque siguiente (comparten la conexión de la app).
+describe('listas con los datos de la entrega al cliente (MariaDB)', () => {
+  const require = createRequire(import.meta.url)
+  const { seedDatabase } = require('../../../utils/seed.js')
+  const { pool: poolApp } = require('../../../config/db.js')
+  const MARCA = `ZZT${Date.now().toString(36)}L-`
+
+  let pool = null
+  let motivo = null
+  let clienteId = null
+  let usuarioId = null
+  const ids = {}
+
+  before(async () => {
+    try {
+      await seedDatabase({ cuentasDemo: false })
+      pool = poolApp
+      const [u] = await pool.query(
+        "INSERT INTO usuarios (nombre, correo, password_hash, rol, creado_en, actualizado_en) VALUES (?, ?, 'x', 'recepcionista', NOW(), NOW())",
+        ['zz_test_entrega_lista', `zz_test_${MARCA}lista@ejemplo.com`],
+      )
+      usuarioId = u.insertId
+      const [c] = await pool.query(
+        "INSERT INTO clientes (usuario_id, nombre, clave, rfc, activo, creado_en) VALUES (NULL, ?, 'ZZ98', 'XAXX010101000', 1, NOW())",
+        [`${MARCA}Cliente`],
+      )
+      clienteId = c.insertId
+      const [[empresa]] = await pool.query('SELECT MIN(id) AS id FROM empresas')
+      const [[tipo]] = await pool.query('SELECT MIN(id) AS id FROM tipos_documento')
+      const [[departamento]] = await pool.query('SELECT MIN(id) AS id FROM departamentos')
+      const documento = async (clave, estado, extra = {}) => {
+        const [r] = await pool.query(
+          `INSERT INTO documentos (folio, cliente_id, empresa_id, tipo_doc_id, departamento_id,
+                                   usuario_recep_id, contador_id, via_entrega, fecha_recepcion, periodo, asunto, estado, prioridad,
+                                   observaciones, entrega_cliente_fecha, entrega_cliente_recibe, entrega_cliente_usuario_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'PRESENCIAL', '2036-11-02 09:00:00', '2036-11', 'Prueba', ?, 'MEDIA', ?, ?, ?, ?)`,
+          [
+            MARCA + clave, clienteId, empresa.id, tipo.id, departamento.id, usuarioId, usuarioId, estado,
+            extra.observaciones ?? null, extra.fecha ?? null, extra.recibe ?? null, extra.por ?? null,
+          ],
+        )
+        ids[clave] = r.insertId
+        await pool.query(
+          `INSERT INTO documento_historial (documento_id, usuario_id, estado_anterior, estado_nuevo, created_at)
+           VALUES (?, ?, 'RECEPCIONADO', 'EN_PROCESO', '2036-11-03 10:00:00')`,
+          [r.insertId, usuarioId],
+        )
+      }
+      await documento('CON', 'ENTREGADO_CLIENTE', {
+        observaciones: 'Observación de recepción',
+        fecha: '2036-11-20 16:05:09',
+        recibe: 'Laura Pérez',
+        por: usuarioId,
+      })
+      await documento('SIN', 'EN_PROCESO')
+    } catch (error) {
+      motivo = `no hay base de pruebas de la unión — ${error.message}`
+    }
+  })
+
+  after(async () => {
+    if (pool) {
+      await pool.query('DELETE FROM documentos WHERE folio LIKE ?', [`${MARCA}%`])
+      if (clienteId) await pool.query('DELETE FROM clientes WHERE id = ?', [clienteId])
+      if (usuarioId) await pool.query('DELETE FROM usuarios WHERE id = ?', [usuarioId])
+    }
+  })
+
+  const buscar = (lista, clave) => lista.find((d) => d.folio === MARCA + clave)
+
+  test('entregados: trae fecha local, quién recogió y quién entregó; sin entrega al cliente van en null', async (t) => {
+    if (motivo) return t.skip(motivo)
+    const res = await rutaListaEntregados(pool, { mes: '2036-11' })
+    assert.equal(res.status, 200, JSON.stringify(res.body))
+    const con = buscar(res.body.documentos, 'CON')
+    assert.equal(con.fechaEntregaCliente, '2036-11-20T16:05:09')
+    assert.equal(con.recibeCliente, 'Laura Pérez')
+    assert.equal(con.entregadoClientePor, 'zz_test_entrega_lista')
+    const sin = buscar(res.body.documentos, 'SIN')
+    assert.equal(sin.fechaEntregaCliente, null)
+    assert.equal(sin.recibeCliente, null)
+    assert.equal(sin.entregadoClientePor, null)
+  })
+
+  test('dashboard: trae los tres campos de la entrega y las observaciones', async (t) => {
+    if (motivo) return t.skip(motivo)
+    const res = await rutaListaDocumentos(pool, { periodo: '2036-11' })
+    assert.equal(res.status, 200, JSON.stringify(res.body))
+    const con = buscar(res.body.documentos, 'CON')
+    assert.equal(con.fechaEntregaCliente, '2036-11-20T16:05:09')
+    assert.equal(con.recibeCliente, 'Laura Pérez')
+    assert.equal(con.entregadoClientePor, 'zz_test_entrega_lista')
+    assert.equal(con.observaciones, 'Observación de recepción')
+    const sin = buscar(res.body.documentos, 'SIN')
+    assert.equal(sin.fechaEntregaCliente, null)
+    assert.equal(sin.recibeCliente, null)
+    assert.equal(sin.entregadoClientePor, null)
+    assert.equal(sin.observaciones, null)
   })
 })
 

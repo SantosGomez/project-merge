@@ -460,71 +460,192 @@
         :transition-duration="220"
         aria-label="Detalle del documento"
       >
-        <q-card class="dialogo-detalle">
-          <q-card-section class="bg-primary text-white row items-center">
-            <div class="text-h6">Detalle de Documento</div>
-            <q-space />
+        <q-card class="dialogo-doc">
+          <q-card-section class="cabecera-doc row items-center no-wrap">
+            <q-avatar size="40px" class="bg-dg-fondo-seleccion text-dg-acento q-mr-sm">
+              <q-icon name="description" size="24px" aria-hidden="true" />
+            </q-avatar>
+            <div class="col titulo-doc text-h6 text-weight-bold text-dg-texto">
+              Detalle del documento
+            </div>
             <q-btn
               icon="close"
               flat
               round
               dense
+              color="dg-texto-tenue"
               aria-label="Cerrar detalle del documento"
               v-close-popup
-              class="control-touch boton-presionable"
+              class="control-touch boton-presionable boton-cerrar-doc"
             >
               <q-tooltip>Cerrar detalle del documento</q-tooltip>
             </q-btn>
           </q-card-section>
-          <q-card-section v-if="docSeleccionado" class="q-gutter-y-sm">
-            <div><strong>Folio:</strong> {{ docSeleccionado.folio }}</div>
-            <div><strong>Cliente:</strong> {{ docSeleccionado.cliente }}</div>
-            <div><strong>Tipo:</strong> {{ docSeleccionado.tipo }}</div>
-            <div>
-              <strong>Periodo:</strong>
-              {{ formatearPeriodo(docSeleccionado.periodo, { mes: 'short' }) }}
+          <q-card-section v-if="docSeleccionado" class="cuerpo-doc q-pt-md">
+            <div class="row items-center justify-between banda-doc q-pa-sm q-mb-md">
+              <div>
+                <div class="text-caption text-dg-texto-tenue">Folio</div>
+                <strong class="text-h6 text-dg-acento cifras-doc">{{
+                  docSeleccionado.folio
+                }}</strong>
+              </div>
+              <div class="chips-doc">
+                <q-chip
+                  :class="estiloDeEstadoDocumento(docSeleccionado.estado).chip"
+                  size="sm"
+                  class="q-ma-none"
+                >
+                  {{ estiloDeEstadoDocumento(docSeleccionado.estado).etiqueta }}
+                </q-chip>
+                <q-chip
+                  v-if="docSeleccionado.fechaEntregaCliente"
+                  size="sm"
+                  icon="how_to_reg"
+                  class="chip-doc chip-doc--entregado q-ma-none"
+                >
+                  Entregado al cliente el
+                  {{ formatearFechaHora(docSeleccionado.fechaEntregaCliente) }}
+                </q-chip>
+              </div>
             </div>
-            <div>
-              <strong>Fecha Recepción:</strong>
-              {{ formatearFechaHora(docSeleccionado.fechaRecepcion) }}
+
+            <div class="titulo-seccion-doc text-dg-texto-tenue">Documento</div>
+            <div class="rejilla-doc q-mb-md">
+              <div class="campo-doc">
+                <q-icon name="business" size="20px" class="text-dg-acento" aria-hidden="true" />
+                <div class="col">
+                  <div class="etiqueta-doc text-dg-texto-tenue">Cliente</div>
+                  <div class="valor-doc text-dg-texto">{{ docSeleccionado.cliente }}</div>
+                </div>
+              </div>
+              <div class="campo-doc">
+                <q-icon name="article" size="20px" class="text-dg-acento" aria-hidden="true" />
+                <div class="col">
+                  <div class="etiqueta-doc text-dg-texto-tenue">Tipo</div>
+                  <div class="valor-doc text-dg-texto">{{ docSeleccionado.tipo }}</div>
+                </div>
+              </div>
+              <div class="campo-doc">
+                <q-icon name="event" size="20px" class="text-dg-acento" aria-hidden="true" />
+                <div class="col">
+                  <div class="etiqueta-doc text-dg-texto-tenue">Periodo</div>
+                  <div class="valor-doc text-dg-texto">
+                    {{ formatearPeriodo(docSeleccionado.periodo, { mes: 'short' }) }}
+                  </div>
+                </div>
+              </div>
+              <div class="campo-doc">
+                <q-icon name="flag" size="20px" class="text-dg-acento" aria-hidden="true" />
+                <div class="col">
+                  <div class="etiqueta-doc text-dg-texto-tenue">Prioridad</div>
+                  <div class="valor-doc text-dg-texto">
+                    <q-chip
+                      :class="estiloDePrioridadDocumento(docSeleccionado.prioridad).chip"
+                      size="sm"
+                      class="q-ma-none"
+                    >
+                      {{ textoPrioridad(docSeleccionado.prioridad) }}
+                    </q-chip>
+                  </div>
+                </div>
+              </div>
+              <div class="campo-doc">
+                <q-icon name="schedule" size="20px" class="text-dg-acento" aria-hidden="true" />
+                <div class="col">
+                  <div class="etiqueta-doc text-dg-texto-tenue">Fecha límite</div>
+                  <div class="valor-doc text-dg-texto">
+                    {{ formatearFecha(docSeleccionado.fechaLimite?.slice(0, 10)) }}
+                    <span
+                      v-if="textoDelPlazo(docSeleccionado, hoy)"
+                      :class="
+                        esVencido(docSeleccionado)
+                          ? 'text-dg-error text-weight-bold'
+                          : 'text-dg-texto-tenue'
+                      "
+                    >
+                      ({{ textoDelPlazo(docSeleccionado, hoy) }})
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div>
-              <strong>Fecha límite:</strong>
-              {{ formatearFecha(docSeleccionado.fechaLimite?.slice(0, 10)) }}
-              <span
-                v-if="textoDelPlazo(docSeleccionado, hoy)"
-                :class="
-                  esVencido(docSeleccionado) ? 'text-negative text-weight-bold' : 'text-grey-8'
-                "
-              >
-                ({{ textoDelPlazo(docSeleccionado, hoy) }})
-              </span>
+
+            <q-separator class="separador-doc q-mb-md" />
+            <div class="titulo-seccion-doc text-dg-texto-tenue">Recepción</div>
+            <div class="rejilla-doc q-mb-md">
+              <div class="campo-doc">
+                <q-icon
+                  name="move_to_inbox"
+                  size="20px"
+                  class="text-dg-acento"
+                  aria-hidden="true"
+                />
+                <div class="col">
+                  <div class="etiqueta-doc text-dg-texto-tenue">Fecha de recepción</div>
+                  <div class="valor-doc text-dg-texto cifras-doc">
+                    {{ formatearFechaHora(docSeleccionado.fechaRecepcion) }}
+                  </div>
+                </div>
+              </div>
             </div>
-            <div><strong>Prioridad:</strong> {{ textoPrioridad(docSeleccionado.prioridad) }}</div>
-            <div>
-              <strong>Estado Actual:</strong>
-              <q-chip :class="estiloDeEstadoDocumento(docSeleccionado.estado).chip" size="sm">
-                {{ estiloDeEstadoDocumento(docSeleccionado.estado).etiqueta }}
-              </q-chip>
-            </div>
+
+            <template v-if="docSeleccionado.fechaEntregaCliente">
+              <q-separator class="separador-doc q-mb-md" />
+              <div class="titulo-seccion-doc text-dg-texto-tenue">Entrega al cliente</div>
+              <div class="rejilla-doc q-mb-md">
+                <div class="campo-doc">
+                  <q-icon name="how_to_reg" size="20px" class="text-dg-acento" aria-hidden="true" />
+                  <div class="col">
+                    <div class="etiqueta-doc text-dg-texto-tenue">Entregado el</div>
+                    <div class="valor-doc text-dg-texto cifras-doc">
+                      {{ formatearFechaHora(docSeleccionado.fechaEntregaCliente) }}
+                    </div>
+                  </div>
+                </div>
+                <div class="campo-doc">
+                  <q-icon name="person_pin" size="20px" class="text-dg-acento" aria-hidden="true" />
+                  <div class="col">
+                    <div class="etiqueta-doc text-dg-texto-tenue">Recogió</div>
+                    <div class="valor-doc text-dg-texto">
+                      {{ docSeleccionado.recibeCliente || '—' }}
+                    </div>
+                  </div>
+                </div>
+                <div class="campo-doc">
+                  <q-icon name="person" size="20px" class="text-dg-acento" aria-hidden="true" />
+                  <div class="col">
+                    <div class="etiqueta-doc text-dg-texto-tenue">Entregó</div>
+                    <div class="valor-doc text-dg-texto">
+                      {{ docSeleccionado.entregadoClientePor || '—' }}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </template>
+
             <!-- Explica por qué no hay botón de cambio: la entrega firmada es en Direccionamiento -->
             <div
               v-if="puedeCambiarEstado && docSeleccionado.estado === 'RECEPCIONADO'"
-              class="text-caption text-grey-8"
+              class="text-caption text-dg-texto-tenue q-mb-md"
             >
               Pasa a «En proceso» cuando se entrega a un contador en Direccionamiento.
             </div>
-            <q-separator />
-            <div>
-              <strong>Observaciones:</strong>
-              {{ docSeleccionado.observaciones || 'Sin observaciones registradas.' }}
+
+            <div class="campo-doc">
+              <q-icon name="notes" size="20px" class="text-dg-acento" aria-hidden="true" />
+              <div class="col">
+                <div class="etiqueta-doc text-dg-texto-tenue">Observaciones</div>
+                <div class="texto-largo-doc text-dg-texto">
+                  {{ docSeleccionado.observaciones || 'Sin observaciones registradas.' }}
+                </div>
+              </div>
             </div>
           </q-card-section>
-          <q-card-actions align="right">
+          <q-card-actions align="right" class="acciones-doc q-pr-md q-py-sm">
             <q-btn
               flat
               label="Cerrar"
-              color="grey-8"
+              color="dg-texto-tenue"
               v-close-popup
               class="control-touch boton-presionable"
             />
@@ -669,6 +790,7 @@ import { mensajeParaUsuario } from '@/modulos/documentos/servicios/cliente.js'
 import { useSesion } from '@/modulos/documentos/composables/sesion.js'
 import { estadosPermitidos } from '../logica/estadosDocumento.js'
 import { estiloDeEstadoDocumento } from '@/modulos/documentos/composables/estadoDocumentoVista.js'
+import { estiloDePrioridadDocumento } from '@/modulos/documentos/composables/prioridadVista.js'
 import {
   contarPorEstado,
   esVencido as esDocumentoVencido,
@@ -1049,6 +1171,108 @@ watch([periodo, soloMisDocumentos], cargarDocumentos)
   max-width: 90vw;
   max-height: 85vh;
   overscroll-behavior: contain;
+}
+
+/* Detalle del documento: mismo estilo que el de Direccionamiento */
+.dialogo-doc {
+  width: 560px;
+  max-width: 95vw;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  background-color: var(--dg-superficie);
+}
+
+.cabecera-doc {
+  border-bottom: 1px solid var(--dg-borde);
+}
+
+.titulo-doc {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.boton-cerrar-doc {
+  flex: none;
+}
+
+.cuerpo-doc {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.acciones-doc {
+  border-top: 1px solid var(--dg-borde);
+}
+
+.banda-doc {
+  background-color: var(--dg-fondo-seleccion);
+  border: 1px solid var(--dg-acento);
+  border-radius: 8px;
+  gap: 8px;
+}
+
+.chips-doc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cifras-doc {
+  font-variant-numeric: tabular-nums;
+}
+
+.titulo-seccion-doc {
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.separador-doc {
+  background-color: var(--dg-borde);
+}
+
+.rejilla-doc {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+}
+
+.campo-doc {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.etiqueta-doc {
+  font-size: 0.75rem;
+}
+
+.valor-doc {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Textos largos (observaciones): recuadro con scroll propio */
+.texto-largo-doc {
+  background-color: var(--dg-fondo-panel);
+  border: 1px solid var(--dg-borde);
+  border-radius: 8px;
+  padding: 8px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+@media (max-width: 599px) {
+  .rejilla-doc {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Cliente y Tipo son texto largo: se recortan con puntos suspensivos sobre el

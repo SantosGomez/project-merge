@@ -386,10 +386,14 @@ export async function rutaListaDocumentos(pool, query = {}, usuario = null, solo
     let sql = `SELECT d.id, d.folio, c.nombre AS cliente, t.nombre AS tipo,
               d.periodo, d.fecha_recepcion AS fechaRecepcion,
               d.fecha_limite_sla AS fechaLimite, d.estado, d.prioridad,
-              d.contador_id AS contadorId
+              d.contador_id AS contadorId, d.observaciones,
+              d.entrega_cliente_fecha AS fechaEntregaCliente,
+              d.entrega_cliente_recibe AS recibeCliente,
+              uec.nombre AS entregadoClientePor
        FROM documentos d
        JOIN clientes c ON d.cliente_id = c.id
        JOIN tipos_documento t ON d.tipo_doc_id = t.id
+       LEFT JOIN usuarios uec ON uec.id = d.entrega_cliente_usuario_id
        WHERE ((d.fecha_recepcion >= ? AND d.fecha_recepcion < ?)
           OR (d.fecha_recepcion < ? AND d.estado IN ('RECEPCIONADO', 'EN_PROCESO', 'PENDIENTE_CLIENTE')))`;
     const params = [inicioMes, inicioSiguiente, inicioMes];
@@ -418,6 +422,10 @@ export async function rutaListaDocumentos(pool, query = {}, usuario = null, solo
           ...fila,
           fechaRecepcion: aTextoLocal(fila.fechaRecepcion),
           fechaLimite: fila.fechaLimite ? aTextoLocal(fila.fechaLimite) : null,
+          // La base devuelve null en lo que no aplica; solo se convierte la fecha.
+          ...(fila.fechaEntregaCliente && {
+            fechaEntregaCliente: aTextoLocal(fila.fechaEntregaCliente),
+          }),
         })),
       },
     };
@@ -542,7 +550,10 @@ export async function rutaListaEntregados(pool, query = {}, soloPropiosDe = null
               d.contador_id AS contadorId,
               uc.nombre AS contador,
               ue.nombre AS entregadoPor,
-              h.comentarios
+              h.comentarios,
+              d.entrega_cliente_fecha AS fechaEntregaCliente,
+              d.entrega_cliente_recibe AS recibeCliente,
+              uec.nombre AS entregadoClientePor
        FROM documento_historial h
        JOIN (SELECT documento_id, MAX(id) AS ultimoId
                FROM documento_historial
@@ -553,6 +564,7 @@ export async function rutaListaEntregados(pool, query = {}, soloPropiosDe = null
        JOIN tipos_documento t ON t.id = d.tipo_doc_id
        LEFT JOIN usuarios uc ON uc.id = d.contador_id
        LEFT JOIN usuarios ue ON ue.id = h.usuario_id
+       LEFT JOIN usuarios uec ON uec.id = d.entrega_cliente_usuario_id
        WHERE h.created_at >= ? AND h.created_at < ?${propio ? ` AND ${propio.sql}` : ""}
        ORDER BY h.created_at DESC, h.id DESC`,
       [inicioMes, inicioSiguiente, ...(propio ? propio.params : [])],
@@ -569,6 +581,10 @@ export async function rutaListaEntregados(pool, query = {}, soloPropiosDe = null
           contador: fila.contador ?? null,
           entregadoPor: fila.entregadoPor ?? null,
           comentarios: fila.comentarios ?? null,
+          // La base devuelve null en lo que no aplica; solo se convierte la fecha.
+          ...(fila.fechaEntregaCliente && {
+            fechaEntregaCliente: aTextoLocal(fila.fechaEntregaCliente),
+          }),
         })),
       },
     };

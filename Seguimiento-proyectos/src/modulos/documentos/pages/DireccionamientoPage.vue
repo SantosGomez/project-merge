@@ -732,17 +732,28 @@
                   documentoSeleccionado.folio
                 }}</strong>
               </div>
-              <q-chip
-                v-if="documentoSeleccionado.fechaEntrega"
-                size="sm"
-                icon="task_alt"
-                class="chip-doc chip-doc--completado"
-              >
-                Entregado el {{ formatearFechaHora(documentoSeleccionado.fechaEntrega) }}
-              </q-chip>
-              <q-chip v-else size="sm" icon="inventory_2" class="chip-doc chip-doc--en-proceso">
-                Por entregar
-              </q-chip>
+              <div class="chips-detalle">
+                <q-chip
+                  v-if="documentoSeleccionado.fechaEntrega"
+                  size="sm"
+                  icon="task_alt"
+                  class="chip-doc chip-doc--completado"
+                >
+                  Entregado el {{ formatearFechaHora(documentoSeleccionado.fechaEntrega) }}
+                </q-chip>
+                <q-chip v-else size="sm" icon="inventory_2" class="chip-doc chip-doc--en-proceso">
+                  Por entregar
+                </q-chip>
+                <q-chip
+                  v-if="documentoSeleccionado.fechaEntregaCliente"
+                  size="sm"
+                  icon="how_to_reg"
+                  class="chip-doc chip-doc--entregado"
+                >
+                  Entregado al cliente el
+                  {{ formatearFechaHora(documentoSeleccionado.fechaEntregaCliente) }}
+                </q-chip>
+              </div>
             </div>
 
             <div class="titulo-seccion-detalle text-dg-texto-tenue">Documento</div>
@@ -859,6 +870,40 @@
                     <div class="etiqueta-detalle text-dg-texto-tenue">Entregado por</div>
                     <div class="valor-detalle text-dg-texto">
                       {{ documentoSeleccionado.entregadoPor || '—' }}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <template v-if="documentoSeleccionado.fechaEntregaCliente">
+              <q-separator class="separador-detalle q-mb-md" />
+              <div class="titulo-seccion-detalle text-dg-texto-tenue">Entrega al cliente</div>
+              <div class="rejilla-detalle q-mb-md">
+                <div class="campo-detalle">
+                  <q-icon name="how_to_reg" size="20px" class="text-dg-acento" aria-hidden="true" />
+                  <div class="col">
+                    <div class="etiqueta-detalle text-dg-texto-tenue">Entregado el</div>
+                    <div class="valor-detalle text-dg-texto cifras-detalle">
+                      {{ formatearFechaHora(documentoSeleccionado.fechaEntregaCliente) }}
+                    </div>
+                  </div>
+                </div>
+                <div class="campo-detalle">
+                  <q-icon name="person_pin" size="20px" class="text-dg-acento" aria-hidden="true" />
+                  <div class="col">
+                    <div class="etiqueta-detalle text-dg-texto-tenue">Recogió</div>
+                    <div class="valor-detalle text-dg-texto">
+                      {{ documentoSeleccionado.recibeCliente || '—' }}
+                    </div>
+                  </div>
+                </div>
+                <div class="campo-detalle">
+                  <q-icon name="person" size="20px" class="text-dg-acento" aria-hidden="true" />
+                  <div class="col">
+                    <div class="etiqueta-detalle text-dg-texto-tenue">Entregó</div>
+                    <div class="valor-detalle text-dg-texto">
+                      {{ documentoSeleccionado.entregadoClientePor || '—' }}
                     </div>
                   </div>
                 </div>
@@ -1500,6 +1545,13 @@ onMounted(() => {
   border: 1px solid var(--dg-acento);
   border-radius: 8px;
   gap: 8px;
+}
+
+/* Chips de la banda: envuelven en celular */
+.chips-detalle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .cifras-detalle {
