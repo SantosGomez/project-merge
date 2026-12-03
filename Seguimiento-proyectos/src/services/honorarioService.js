@@ -52,6 +52,17 @@ export const crearHonorarioService = (opciones = {}) => {
     return data.honorario
   }
 
+  /**
+   * DELETE /honorarios/:id: borra la fila (solo con acceso total).
+   * @param {number} id
+   * @returns {Promise<string>} el mensaje del servidor.
+   */
+  const borrar = async (id) => {
+    const { data } = await api.delete(`/honorarios/${id}`)
+    if (!data?.mensaje) throw crearErrorInesperado('el borrado de honorarios')
+    return data.mensaje
+  }
+
   /** GET /honorarios/opciones/encargados: cuentas con rol contador o administrador. */
   const listarEncargados = async () => {
     const { data } = await api.get('/honorarios/opciones/encargados')
@@ -79,7 +90,7 @@ export const crearHonorarioService = (opciones = {}) => {
     return data.casos
   }
 
-  return { listar, crear, editar, listarEncargados, buscarClientes, listarCasos }
+  return { listar, crear, editar, borrar, listarEncargados, buscarClientes, listarCasos }
 }
 
 const servicioPorDefecto = crearHonorarioService()
@@ -87,6 +98,7 @@ const servicioPorDefecto = crearHonorarioService()
 export const listar = servicioPorDefecto.listar
 export const crear = servicioPorDefecto.crear
 export const editar = servicioPorDefecto.editar
+export const borrar = servicioPorDefecto.borrar
 export const listarEncargados = servicioPorDefecto.listarEncargados
 export const buscarClientes = servicioPorDefecto.buscarClientes
 export const listarCasos = servicioPorDefecto.listarCasos

@@ -352,3 +352,76 @@ export const conEncargadoActual = (opciones, fila, encargadoId) => {
 
 /** @returns {boolean} true si se eligió un cliente distinto del anterior (el mismo cliente no cambia el caso). */
 export const clienteCambio = (anterior, nuevo) => (anterior ?? null) !== (nuevo ?? null)
+
+// --- Marcar cobrado, filtros y borrado (rebanada 66e) ---
+
+/** @param {Date} [hoy] @returns {string} fecha local de hoy en DD-MM-AAAA (nunca `new Date('AAAA-MM-DD')`). */
+export const fechaDeHoy = (hoy = new Date()) =>
+  `${String(hoy.getDate()).padStart(2, '0')}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${hoy.getFullYear()}`
+
+/** @returns {boolean} true si la sesión puede marcar la fila como cobrada (nivel `edicion` y fila por cobrar). */
+export const admiteMarcarCobrado = (sesion, fila) =>
+  nivelEn(sesion, 'seguimiento', 'honorarios') === 'edicion' && !fila.fecha_cobro
+
+/**
+ * @param {Object[]} filas
+ * @param {{ encargado: number|'todos', cobro: 'todos'|'por_cobrar'|'cobrados' }} filtros
+ * @returns {Object[]} las filas que cumplen los dos filtros.
+ */
+export const filtrarFilas = (filas, { encargado, cobro }) =>
+  filas.filter((fila) => {
+    if (encargado !== 'todos' && fila.encargado_id !== encargado) return false
+    if (cobro === 'por_cobrar') return !fila.fecha_cobro
+    if (cobro === 'cobrados') return Boolean(fila.fecha_cobro)
+    return true
+  })
+
+/** @returns {boolean} true si algún filtro es distinto de «todos». */
+export const hayFiltrosActivos = ({ encargado, cobro }) =>
+  encargado !== 'todos' || cobro !== 'todos'
+
+/**
+ * Opciones del filtro de encargado: «Todos» y las personas encargadas de las filas cargadas («Tú» para la sesión).
+ * @param {Object[]} filas
+ * @param {string|number|null} sesionId
+ * @returns {Array<{ value: number|'todos', label: string }>}
+ */
+export const opcionesDeEncargado = (filas, sesionId) => {
+  const porId = new Map()
+  for (const fila of filas) {
+    if (!porId.has(fila.encargado_id)) {
+      porId.set(fila.encargado_id, {
+        value: fila.encargado_id,
+        label: encargadoDeFila(fila, sesionId),
+      })
+    }
+  }
+  const personas = [...porId.values()].sort((a, b) => {
+    if (a.label === 'Tú') return -1
+    if (b.label === 'Tú') return 1
+    return a.label.localeCompare(b.label, 'es')
+  })
+  return [{ value: 'todos', label: 'Todos' }, ...personas]
+}
+
+const CAMPOS_DE_MONTO = [
+  'honorarios_total',
+  'participacion_encargado',
+  'participacion_equipo',
+  'participacion_alex',
+]
+
+/**
+ * Totales de las filas dadas: montos en centavos enteros (nunca flotante) y minutos.
+ * @param {Object[]} filas
+ * @returns {Object} misma forma que `totales` del servidor.
+ */
+export const totalesDeFilas = (filas) => {
+  const totales = {}
+  for (const campo of CAMPOS_DE_MONTO) {
+    const centavos = filas.reduce((suma, fila) => suma + (montoACentavos(fila[campo]) || 0), 0)
+    totales[campo] = centavosAMonto(centavos)
+  }
+  totales.minutos_trabajo = filas.reduce((suma, fila) => suma + (fila.minutos_trabajo ?? 0), 0)
+  return totales
+}

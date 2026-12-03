@@ -122,6 +122,56 @@
       </q-btn>
     </div>
 
+    <!-- Filtros de presentación: se aplican a las filas ya cargadas y se conservan al cambiar de mes. -->
+    <div class="honorarios-page__filtros" role="group" aria-label="Filtrar los honorarios">
+      <div v-if="veTodo" class="honorarios-page__filtro">
+        <label for="honorarios-filtro-encargado" class="honorarios-page__filtro-etiqueta"
+          >Encargado</label
+        >
+        <q-select
+          v-model="filtroEncargado"
+          for="honorarios-filtro-encargado"
+          :options="opcionesFiltroEncargado"
+          outlined
+          dense
+          options-dense
+          emit-value
+          map-options
+          dropdown-icon="expand_more"
+          popup-content-class="menu-seleccion-custom"
+          transition-show="jump-down"
+          transition-hide="jump-up"
+          :transition-duration="180"
+          class="selector-moderno"
+        >
+          <template #prepend><q-icon name="person_search" /></template>
+          <q-tooltip :delay="500">Muestra solo los honorarios de una persona encargada.</q-tooltip>
+        </q-select>
+      </div>
+      <div class="honorarios-page__filtro">
+        <label for="honorarios-filtro-cobro" class="honorarios-page__filtro-etiqueta">Cobro</label>
+        <q-select
+          v-model="filtroCobro"
+          for="honorarios-filtro-cobro"
+          :options="OPCIONES_FILTRO_COBRO"
+          outlined
+          dense
+          options-dense
+          emit-value
+          map-options
+          dropdown-icon="expand_more"
+          popup-content-class="menu-seleccion-custom"
+          transition-show="jump-down"
+          transition-hide="jump-up"
+          :transition-duration="180"
+          class="selector-moderno"
+        >
+          <template #prepend><q-icon name="payments" /></template>
+          <q-tooltip :delay="500">Muestra solo los honorarios cobrados o por cobrar.</q-tooltip>
+        </q-select>
+      </div>
+    </div>
+
     <!-- Esqueleto con la forma de la lista; el texto se anuncia a los lectores de pantalla. -->
     <div v-if="cargando" class="honorarios-page__carga" role="status">
       <q-skeleton v-for="n in 3" :key="n" type="rect" height="64px" />
@@ -134,16 +184,34 @@
       <!-- Celular, tableta y laptops angostas: una tarjeta por fila, en vez de la tabla ancha. -->
       <div v-if="usaTarjetas" class="honorarios-page__tarjetas">
         <q-card
-          v-if="filas.length === 0"
+          v-if="filasVisibles.length === 0"
           flat
           bordered
           class="honorarios-page__vacio"
           role="status"
         >
           <q-card-section>{{ textoVacio }}</q-card-section>
+          <q-card-actions v-if="hayFiltros" align="left">
+            <q-btn
+              flat
+              no-caps
+              color="primary"
+              label="Quitar filtros"
+              class="control-touch boton-presionable"
+              @click="quitarFiltros"
+            >
+              <q-tooltip :delay="500">Vuelve a mostrar todos los honorarios del mes.</q-tooltip>
+            </q-btn>
+          </q-card-actions>
         </q-card>
 
-        <q-card v-for="fila in filas" :key="fila.id" flat bordered class="honorarios-page__tarjeta">
+        <q-card
+          v-for="fila in filasVisibles"
+          :key="fila.id"
+          flat
+          bordered
+          class="honorarios-page__tarjeta"
+        >
           <q-card-section>
             <div class="honorarios-page__tarjeta-cabecera">
               <div class="honorarios-page__tarjeta-titulo">
@@ -203,47 +271,80 @@
               color="primary"
               :icon="accionDeFila(session, fila) === 'editar' ? 'edit' : 'schedule'"
               :label="etiquetaAccion(fila)"
-              :aria-label="`${etiquetaAccion(fila)}: ${clienteDeFila(fila)}, ${fila.concepto}`"
+              :aria-label="textoAccion(etiquetaAccion(fila), fila)"
               class="control-touch boton-presionable"
               @click="abrirEdicion(fila)"
             >
               <q-tooltip :delay="500">{{ tooltipAccion(fila) }}</q-tooltip>
             </q-btn>
+            <q-btn
+              v-if="admiteMarcarCobrado(session, fila)"
+              flat
+              no-caps
+              color="primary"
+              icon="check_circle"
+              label="Marcar cobrado"
+              :aria-label="textoAccion('Marcar cobrado', fila)"
+              class="control-touch boton-presionable"
+              @click="abrirCobro(fila)"
+            >
+              <q-tooltip :delay="500">Guarda la fecha en que se cobró esta fila.</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="veTodo"
+              flat
+              no-caps
+              color="dg-error"
+              icon="delete"
+              label="Borrar"
+              :aria-label="textoAccion('Borrar', fila)"
+              class="control-touch boton-presionable"
+              @click="abrirBorrado(fila)"
+            >
+              <q-tooltip :delay="500"
+                >Borra esta fila de honorarios. No se puede deshacer.</q-tooltip
+              >
+            </q-btn>
           </q-card-actions>
         </q-card>
 
-        <q-card v-if="filas.length > 0" flat bordered class="honorarios-page__totales-tarjeta">
+        <q-card
+          v-if="filasVisibles.length > 0"
+          flat
+          bordered
+          class="honorarios-page__totales-tarjeta"
+        >
           <q-card-section>
-            <div class="honorarios-page__totales-titulo">Totales de {{ nombreDelMes }}</div>
+            <div class="honorarios-page__totales-titulo">{{ tituloTotales }}</div>
             <dl class="honorarios-page__reparto">
               <div>
                 <dt>Honorarios</dt>
                 <dd class="honorarios-page__cifra">
-                  {{ formatearMonto(totales?.honorarios_total) }}
+                  {{ formatearMonto(totalesVisibles?.honorarios_total) }}
                 </dd>
               </div>
               <div>
                 <dt>Participación del encargado</dt>
                 <dd class="honorarios-page__cifra">
-                  {{ formatearMonto(totales?.participacion_encargado) }}
+                  {{ formatearMonto(totalesVisibles?.participacion_encargado) }}
                 </dd>
               </div>
               <div>
                 <dt>Participación del equipo</dt>
                 <dd class="honorarios-page__cifra">
-                  {{ formatearMonto(totales?.participacion_equipo) }}
+                  {{ formatearMonto(totalesVisibles?.participacion_equipo) }}
                 </dd>
               </div>
               <div>
                 <dt>Participación de Alex</dt>
                 <dd class="honorarios-page__cifra">
-                  {{ formatearMonto(totales?.participacion_alex) }}
+                  {{ formatearMonto(totalesVisibles?.participacion_alex) }}
                 </dd>
               </div>
               <div>
                 <dt>Tiempo</dt>
                 <dd class="honorarios-page__cifra">
-                  {{ formatearTiempo(totales?.minutos_trabajo) }}
+                  {{ formatearTiempo(totalesVisibles?.minutos_trabajo) }}
                 </dd>
               </div>
             </dl>
@@ -258,7 +359,7 @@
         flat
         bordered
         :aria-label="`Honorarios de ${nombreDelMes}`"
-        :rows="filas"
+        :rows="filasVisibles"
         :columns="columnas"
         row-key="id"
         hide-pagination
@@ -266,6 +367,23 @@
         :no-data-label="textoVacio"
         :no-results-label="textoVacio"
       >
+        <template #no-data>
+          <div class="honorarios-page__sin-filas" role="status">
+            <span>{{ textoVacio }}</span>
+            <q-btn
+              v-if="hayFiltros"
+              flat
+              no-caps
+              color="primary"
+              label="Quitar filtros"
+              class="control-touch boton-presionable"
+              @click="quitarFiltros"
+            >
+              <q-tooltip :delay="500">Vuelve a mostrar todos los honorarios del mes.</q-tooltip>
+            </q-btn>
+          </div>
+        </template>
+
         <template #body-cell-encargado="props">
           <q-td :props="props">{{ encargadoDeFila(props.row, session.id) }}</q-td>
         </template>
@@ -297,39 +415,69 @@
 
         <template #body-cell-acciones="props">
           <q-td :props="props" auto-width>
-            <q-btn
-              v-if="accionDeFila(session, props.row)"
-              flat
-              round
-              dense
-              color="primary"
-              :icon="accionDeFila(session, props.row) === 'editar' ? 'edit' : 'schedule'"
-              :aria-label="`${etiquetaAccion(props.row)}: ${clienteDeFila(props.row)}, ${props.row.concepto}`"
-              class="control-touch boton-presionable"
-              @click="abrirEdicion(props.row)"
-            >
-              <q-tooltip :delay="500">{{ tooltipAccion(props.row) }}</q-tooltip>
-            </q-btn>
+            <div class="honorarios-page__acciones">
+              <q-btn
+                v-if="accionDeFila(session, props.row)"
+                flat
+                round
+                dense
+                color="primary"
+                :icon="accionDeFila(session, props.row) === 'editar' ? 'edit' : 'schedule'"
+                :aria-label="textoAccion(etiquetaAccion(props.row), props.row)"
+                class="control-touch boton-presionable"
+                @click="abrirEdicion(props.row)"
+              >
+                <q-tooltip :delay="500">{{ tooltipAccion(props.row) }}</q-tooltip>
+              </q-btn>
+              <q-btn
+                v-if="admiteMarcarCobrado(session, props.row)"
+                flat
+                round
+                dense
+                color="primary"
+                icon="check_circle"
+                :aria-label="textoAccion('Marcar cobrado', props.row)"
+                class="control-touch boton-presionable"
+                @click="abrirCobro(props.row)"
+              >
+                <q-tooltip :delay="500">Marca la fila como cobrada.</q-tooltip>
+              </q-btn>
+              <!-- Fila ya cobrada: hueco del mismo ancho para que «Borrar» quede alineado en todas. -->
+              <span v-else-if="veTodo" class="honorarios-page__hueco-accion" aria-hidden="true" />
+              <q-btn
+                v-if="veTodo"
+                flat
+                round
+                dense
+                color="dg-error"
+                icon="delete"
+                :aria-label="textoAccion('Borrar', props.row)"
+                class="control-touch boton-presionable"
+                @click="abrirBorrado(props.row)"
+              >
+                <q-tooltip :delay="500">Borra la fila. No se puede deshacer.</q-tooltip>
+              </q-btn>
+            </div>
           </q-td>
         </template>
 
         <template #bottom-row>
-          <q-tr v-if="filas.length > 0" class="honorarios-page__totales">
-            <q-td colspan="2" class="text-weight-bold">Totales de {{ nombreDelMes }}</q-td>
+          <q-tr v-if="filasVisibles.length > 0" class="honorarios-page__totales">
+            <q-td colspan="2" class="text-weight-bold">{{ tituloTotales }}</q-td>
             <q-td class="text-right honorarios-page__cifra">{{
-              formatearMonto(totales?.honorarios_total)
+              formatearMonto(totalesVisibles?.honorarios_total)
             }}</q-td>
             <q-td class="text-right honorarios-page__cifra">
-              {{ formatearMonto(totales?.participacion_encargado) }}
+              {{ formatearMonto(totalesVisibles?.participacion_encargado) }}
             </q-td>
             <q-td class="text-right honorarios-page__cifra">
-              {{ formatearMonto(totales?.participacion_equipo) }}
+              {{ formatearMonto(totalesVisibles?.participacion_equipo) }}
             </q-td>
             <q-td class="text-right honorarios-page__cifra">{{
-              formatearMonto(totales?.participacion_alex)
+              formatearMonto(totalesVisibles?.participacion_alex)
             }}</q-td>
             <q-td class="text-right honorarios-page__cifra">{{
-              formatearTiempo(totales?.minutos_trabajo)
+              formatearTiempo(totalesVisibles?.minutos_trabajo)
             }}</q-td>
             <q-td />
             <q-td />
@@ -345,6 +493,64 @@
       :solo-tiempo="soloTiempo"
       @guardado="alGuardar"
     />
+
+    <HonorarioCobroDialog v-model="cobroAbierto" :honorario="filaACobrar" @guardado="alCobrar" />
+
+    <!-- Confirmación de borrado: no se puede deshacer. -->
+    <q-dialog
+      v-model="borradoAbierto"
+      :persistent="borrando"
+      transition-show="dialogo-entra"
+      transition-hide="dialogo-sale"
+      :transition-duration="220"
+      aria-labelledby="honorarios-borrar-titulo"
+    >
+      <q-card class="honorarios-page__confirmar">
+        <q-card-section>
+          <h2 id="honorarios-borrar-titulo" class="honorarios-page__confirmar-titulo">
+            ¿Borrar esta fila?
+          </h2>
+          <p v-if="filaABorrar" class="honorarios-page__confirmar-texto">
+            {{ clienteDeFila(filaABorrar) }} · {{ filaABorrar.concepto }},
+            {{ mesDePeriodo(filaABorrar.periodo.slice(0, 7)) }},
+            {{ formatearMonto(filaABorrar.honorarios_total) }}.
+            <strong>No se puede deshacer.</strong>
+          </p>
+          <ErrorState
+            v-if="errorBorrado"
+            title="No se pudo borrar la fila"
+            :detail="errorBorrado.mensaje ?? 'el borrado de la fila.'"
+            :nivel-titulo="3"
+            @retry="confirmarBorrado"
+          />
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn
+            v-close-popup
+            autofocus
+            flat
+            no-caps
+            label="Cancelar"
+            class="control-touch boton-presionable"
+            :disable="borrando"
+          >
+            <q-tooltip>Cierra esta ventana sin borrar la fila.</q-tooltip>
+          </q-btn>
+          <q-btn
+            color="dg-error"
+            unelevated
+            no-caps
+            label="Borrar"
+            class="control-touch boton-presionable"
+            :loading="borrando"
+            :disable="borrando"
+            @click="confirmarBorrado"
+          >
+            <q-tooltip>Borra la fila de honorarios para siempre.</q-tooltip>
+          </q-btn>
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>
 
@@ -353,22 +559,28 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 
 import ErrorState from '../components/ErrorState.vue'
+import HonorarioCobroDialog from '../components/HonorarioCobroDialog.vue'
 import HonorarioFormDialog from '../components/HonorarioFormDialog.vue'
-import { listar } from '../services/honorarioService.js'
+import { borrar, listar } from '../services/honorarioService.js'
 import { useSessionStore } from '../stores/session.js'
 import {
   NOMBRES_DE_MESES,
   accionDeFila,
+  admiteMarcarCobrado,
   clienteDeFila,
   encargadoDeFila,
   etiquetaCobro,
   formatearMonto,
+  filtrarFilas,
   formatearTiempo,
+  hayFiltrosActivos,
   mesActual,
   mesAnterior,
   mesDePeriodo,
   mesSiguiente,
+  opcionesDeEncargado,
   puedeAgregarHonorario,
+  totalesDeFilas,
 } from '../utils/honorarios.js'
 import { nivelEn } from '../utils/permisos.js'
 
@@ -428,13 +640,108 @@ const alGuardar = (guardado) => {
   if (periodoGuardado === periodo.value) cargar()
   else periodo.value = periodoGuardado
 }
+// Marcar cobrado (66e) y borrado: cada acción vuelve a leer el mes al terminar.
+const cobroAbierto = ref(false)
+const filaACobrar = ref(null)
+const borradoAbierto = ref(false)
+const filaABorrar = ref(null)
+const borrando = ref(false)
+const errorBorrado = ref(null)
+
+const textoAccion = (accion, fila) => `${accion}: ${clienteDeFila(fila)}, ${fila.concepto}`
+
+const abrirCobro = (fila) => {
+  filaACobrar.value = fila
+  cobroAbierto.value = true
+}
+
+const alCobrar = () => {
+  $q.notify({ type: 'positive', message: 'Marcado como cobrado.' })
+  cargar()
+}
+
+const abrirBorrado = (fila) => {
+  filaABorrar.value = fila
+  errorBorrado.value = null
+  borradoAbierto.value = true
+}
+
+const confirmarBorrado = async () => {
+  if (borrando.value) return
+  borrando.value = true
+  errorBorrado.value = null
+  try {
+    await borrar(filaABorrar.value.id)
+    borradoAbierto.value = false
+    $q.notify({ type: 'positive', message: 'Fila borrada.' })
+    cargar()
+  } catch (error) {
+    errorBorrado.value = error
+  } finally {
+    borrando.value = false
+  }
+}
+
+// Filtros (66e): solo de presentación, sobre las filas cargadas; se conservan al cambiar de mes.
+const OPCIONES_FILTRO_COBRO = [
+  { value: 'todos', label: 'Todos' },
+  { value: 'por_cobrar', label: 'Por cobrar' },
+  { value: 'cobrados', label: 'Cobrados' },
+]
+const filtroEncargado = ref('todos')
+const filtroCobro = ref('todos')
+const filtros = computed(() => ({ encargado: filtroEncargado.value, cobro: filtroCobro.value }))
+const hayFiltros = computed(() => hayFiltrosActivos(filtros.value))
+const filasVisibles = computed(() => filtrarFilas(filas.value, filtros.value))
+
+// Si el encargado elegido no tiene filas en este mes, sigue en la lista con su nombre (no se borra el filtro solo).
+const nombresDeEncargados = {}
+const encargadosDelMes = computed(() => opcionesDeEncargado(filas.value, session.id))
+watch(
+  encargadosDelMes,
+  (opciones) => {
+    for (const opcion of opciones) nombresDeEncargados[opcion.value] = opcion.label
+  },
+  { immediate: true },
+)
+const opcionesFiltroEncargado = computed(() => {
+  const opciones = [...encargadosDelMes.value]
+  if (
+    filtroEncargado.value !== 'todos' &&
+    !opciones.some((opcion) => opcion.value === filtroEncargado.value)
+  ) {
+    opciones.push({
+      value: filtroEncargado.value,
+      label: nombresDeEncargados[filtroEncargado.value] ?? 'Persona elegida',
+    })
+  }
+  return opciones
+})
+
+const quitarFiltros = () => {
+  filtroEncargado.value = 'todos'
+  filtroCobro.value = 'todos'
+}
+
+// Con filtros se suman solo las filas visibles; sin ellos valen los totales del servidor.
+const totalesVisibles = computed(() =>
+  hayFiltros.value ? totalesDeFilas(filasVisibles.value) : totales.value,
+)
+const tituloTotales = computed(() =>
+  hayFiltros.value
+    ? `Totales de ${nombreDelMes.value} con los filtros`
+    : `Totales de ${nombreDelMes.value}`,
+)
+
 // La tabla tiene nueve columnas: por debajo de este ancho no cabe sin desbordar y se usan tarjetas.
 const ANCHO_MINIMO_TABLA = 1340
 const usaTarjetas = computed(() => $q.screen.width < ANCHO_MINIMO_TABLA)
 const nombreDelMes = computed(() => mesDePeriodo(periodo.value))
 const anioDelPeriodo = computed(() => Number(periodo.value.slice(0, 4)))
-const textoVacio = computed(
-  () => `No hay honorarios registrados en ${nombreDelMes.value.toLowerCase()}`,
+const textoVacio = computed(() =>
+  hayFiltros.value
+    ? `Ningún honorario de ${nombreDelMes.value.toLowerCase()} coincide con los filtros.`
+    : `No hay honorarios registrados en ${nombreDelMes.value.toLowerCase()}`,
 )
 const mensajeError = computed(() => errorCarga.value?.mensaje ?? 'los honorarios.')
 
@@ -531,6 +838,72 @@ onMounted(cargar)
   align-items: center;
   gap: 8px;
   margin-bottom: 16px;
+}
+
+.honorarios-page__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.honorarios-page__filtro {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 0 1 220px;
+  min-width: 0;
+}
+
+.honorarios-page__filtro-etiqueta {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--dg-texto);
+}
+
+@media (max-width: 599px) {
+  .honorarios-page__filtro {
+    flex: 1 1 100%;
+  }
+}
+
+.honorarios-page__acciones {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.honorarios-page__hueco-accion {
+  width: 44px;
+  flex-shrink: 0;
+}
+
+.honorarios-page__sin-filas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.honorarios-page__confirmar {
+  width: min(420px, calc(100vw - 32px));
+}
+
+.honorarios-page__confirmar-titulo {
+  margin: 0 0 8px;
+  color: var(--dg-texto);
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.honorarios-page__confirmar-texto {
+  margin: 0;
+  color: var(--dg-texto-secundario);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .honorarios-page__agregar {
