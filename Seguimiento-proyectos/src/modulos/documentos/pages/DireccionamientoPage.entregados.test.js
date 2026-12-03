@@ -33,9 +33,11 @@ describe('servicio obtenerEntregados', () => {
   })
 })
 
-describe('una sola tabla, sin pestañas', () => {
-  test('no quedan pestañas ni ?tab en la página', () => {
-    for (const rastro of ['q-tabs', 'q-tab-panel', 'tabDeQuery', 'query.tab', 'useRoute']) {
+// Rebanada 67b (aprobado por el usuario): Direccionamiento tiene las pestañas «Por entregar
+// al contador» y «Por entregar al cliente»; «Entregados» sigue siendo un interruptor.
+describe('una sola tabla en la pestaña del contador', () => {
+  test('«Entregados» no es una pestaña y la página tiene una sola tabla', () => {
+    for (const rastro of ['tabDeQuery', 'name="entregados"', 'label="Entregados"']) {
       assert.ok(!PAGINA.includes(rastro), `sigue habiendo «${rastro}»`)
     }
     assert.equal((PAGINA.match(/<q-table\b/g) || []).length, 1)

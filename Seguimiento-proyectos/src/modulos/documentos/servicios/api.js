@@ -104,6 +104,27 @@ export async function entregarDocumento(id, datos) {
 }
 
 /**
+ * Obtiene los trabajos «Completados» que esperan entregarse al cliente (Direccionamiento).
+ * @param {string} [mes] - Mes en que se completaron, 'YYYY-MM'; sin él, todos los meses
+ * @returns {Promise<Object>} Respuesta del endpoint: { documentos }
+ */
+export async function obtenerPorEntregarCliente(mes) {
+  const consulta = mes ? `?mes=${encodeURIComponent(mes)}` : ''
+  return get(`${BASE_DOC}/documentos/por-entregar-cliente${consulta}`)
+}
+
+/**
+ * Registra la entrega del trabajo terminado al cliente, con quién recoge y las dos firmas.
+ * @param {number} id - ID del documento
+ * @param {Object} datos - { recibe, firmaCliente, firmaRecepcion }
+ * @returns {Promise<Object>} Datos del acuse: { id, folio, cliente, clave, asunto, periodo,
+ *   contador, fechaRecepcion, fechaEntrega, recibe, entregadoPor }
+ */
+export async function entregarAlCliente(id, datos) {
+  return post(`${BASE_DOC}/documentos/${id}/entrega-cliente`, datos)
+}
+
+/**
  * Cambia el estado de un documento y deja la fila en su historial.
  * @param {number} id - ID del documento
  * @param {Object} datos - { estado, comentario? }
@@ -160,6 +181,22 @@ export async function subirArchivo(documentoId, file) {
  */
 export async function subirAcuse(documentoId, blob, folio) {
   const nombre = `acuse-${folio || 'dca'}.pdf`
+  const params = new URLSearchParams()
+  params.append('nombreOriginal', nombre)
+  params.append('mimeType', 'application/pdf')
+  const url = `${BASE_DOC}/documentos/${documentoId}/archivos?${params.toString()}`
+  return subirArchivoCrudo(url, blob, 'application/pdf')
+}
+
+/**
+ * Sube el acuse de entrega al cliente en PDF a un documento ya entregado.
+ * @param {number} documentoId - ID del documento
+ * @param {Blob} blob - PDF del acuse de entrega
+ * @param {string} folio - Folio del documento (para el nombre)
+ * @returns {Promise<Object>}
+ */
+export async function subirAcuseEntrega(documentoId, blob, folio) {
+  const nombre = `acuse-entrega-${folio || 'dca'}.pdf`
   const params = new URLSearchParams()
   params.append('nombreOriginal', nombre)
   params.append('mimeType', 'application/pdf')

@@ -7,6 +7,8 @@
  */
 
 const EN_PROCESO = new Set(['RECEPCIONADO', 'EN_PROCESO'])
+// El trabajo terminado, esté en recepción o ya entregado al cliente.
+const TERMINADOS = new Set(['COMPLETADO', 'ENTREGADO_CLIENTE'])
 
 /**
  * @param {Array<{ estado: string }>} expedientes
@@ -15,7 +17,7 @@ const EN_PROCESO = new Set(['RECEPCIONADO', 'EN_PROCESO'])
 export const resumirSeguimiento = (expedientes) => ({
   necesitanAlgo: expedientes.filter((e) => e.estado === 'PENDIENTE_CLIENTE').length,
   enProceso: expedientes.filter((e) => EN_PROCESO.has(e.estado)).length,
-  completados: expedientes.filter((e) => e.estado === 'COMPLETADO').length,
+  completados: expedientes.filter((e) => TERMINADOS.has(e.estado)).length,
 })
 
 /**

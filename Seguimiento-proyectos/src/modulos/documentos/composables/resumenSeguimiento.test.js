@@ -53,3 +53,10 @@ describe('ordenarPorAtencion (orden de la lista)', () => {
     )
   })
 })
+
+describe('«Entregado al cliente» en el portal de seguimiento (67b)', () => {
+  test('cuenta como completado: el trabajo está terminado', () => {
+    const resumen = resumirSeguimiento([exp('A', 'COMPLETADO'), exp('B', 'ENTREGADO_CLIENTE')])
+    assert.deepStrictEqual(resumen, { necesitanAlgo: 0, enProceso: 0, completados: 2 })
+  })
+})

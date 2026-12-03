@@ -40,6 +40,7 @@ describe('contarPorEstado', () => {
       PENDIENTE_CLIENTE: 0,
       COMPLETADO: 0,
       CANCELADO: 0,
+      ENTREGADO_CLIENTE: 0,
     })
   })
 })
@@ -86,5 +87,19 @@ describe('textoDelPlazo', () => {
 
   test('sin fecha límite lo dice', () => {
     assert.equal(textoDelPlazo(doc('RECEPCIONADO', null), HOY), 'Sin fecha límite')
+  })
+})
+
+describe('«Entregado al cliente» (67b)', () => {
+  test('cuenta en su propio estado y no suma en «Completado»', () => {
+    const cuentas = contarPorEstado([doc('ENTREGADO_CLIENTE'), doc('COMPLETADO')])
+    assert.equal(cuentas.ENTREGADO_CLIENTE, 1)
+    assert.equal(cuentas.COMPLETADO, 1)
+  })
+
+  test('cuenta como terminado: nunca vencido y sin plazo que contar', () => {
+    const entregado = doc('ENTREGADO_CLIENTE', '2026-10-01T12:00:00')
+    assert.equal(esVencido(entregado, HOY), false)
+    assert.equal(textoDelPlazo(entregado, HOY), '')
   })
 })

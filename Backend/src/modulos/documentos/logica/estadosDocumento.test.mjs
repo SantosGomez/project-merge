@@ -96,6 +96,33 @@ describe('motivoTransicionInvalida', () => {
   });
 });
 
+describe('ENTREGADO_CLIENTE (entrega firmada al cliente)', () => {
+  test('⚠️ no se llega desde el Dashboard: la entrega firmada es en Direccionamiento', () => {
+    for (const desde of ['EN_PROCESO', 'PENDIENTE_CLIENTE', 'COMPLETADO', 'CANCELADO']) {
+      assert.equal(
+        motivoTransicionInvalida(desde, 'ENTREGADO_CLIENTE'),
+        'Este trabajo se entrega al cliente desde Direccionamiento, con las firmas de recepción y del cliente.',
+        desde,
+      );
+    }
+  });
+
+  test('⚠️ es final: de ahí no se pasa a ningún estado', () => {
+    for (const hacia of ['RECEPCIONADO', 'EN_PROCESO', 'PENDIENTE_CLIENTE', 'COMPLETADO', 'CANCELADO']) {
+      assert.equal(
+        motivoTransicionInvalida('ENTREGADO_CLIENTE', hacia),
+        'Este trabajo ya se entregó al cliente: su estado ya no cambia.',
+        hacia,
+      );
+    }
+  });
+
+  test('completado sigue ofreciendo solo En proceso y Cancelado, y entregado no ofrece nada', () => {
+    assert.deepEqual(estadosPermitidos(doc('COMPLETADO'), ASIGNADO), ['EN_PROCESO', 'CANCELADO']);
+    assert.deepEqual(estadosPermitidos(doc('ENTREGADO_CLIENTE'), ADMIN), []);
+  });
+});
+
 describe('estadosPermitidos (lo que el Dashboard ofrece en la lista)', () => {
   test('al contador asignado le ofrece los cambios de su estado', () => {
     assert.deepEqual(estadosPermitidos(doc('EN_PROCESO'), ASIGNADO), [

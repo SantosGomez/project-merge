@@ -914,7 +914,7 @@ async function migrarTablasDocumentos() {
       observaciones TEXT NULL,
       asunto VARCHAR(255) NOT NULL,
       prioridad ENUM('BAJA', 'MEDIA', 'ALTA', 'URGENTE') DEFAULT 'MEDIA',
-      estado ENUM('RECEPCIONADO', 'EN_PROCESO', 'PENDIENTE_CLIENTE', 'COMPLETADO', 'CANCELADO') DEFAULT 'RECEPCIONADO',
+      estado ENUM('RECEPCIONADO', 'EN_PROCESO', 'PENDIENTE_CLIENTE', 'COMPLETADO', 'CANCELADO', 'ENTREGADO_CLIENTE') DEFAULT 'RECEPCIONADO',
       firma_cliente LONGTEXT NULL,
       firma_recep LONGTEXT NULL,
       firma_contador_recep LONGTEXT NULL,
@@ -941,6 +941,25 @@ async function migrarTablasDocumentos() {
       ADD COLUMN IF NOT EXISTS firma_recep_ruta VARCHAR(255) NULL,
       ADD COLUMN IF NOT EXISTS firma_contador_recep_ruta VARCHAR(255) NULL,
       ADD COLUMN IF NOT EXISTS firma_contador_ruta VARCHAR(255) NULL
+  `);
+  // Rebanada 67a: entrega del trabajo terminado al cliente. Repetible y sin borrar datos:
+  // MODIFY del ENUM conserva los valores que ya hay y solo agrega el nuevo al final.
+  await query(`
+    ALTER TABLE documentos
+      MODIFY estado ENUM('RECEPCIONADO', 'EN_PROCESO', 'PENDIENTE_CLIENTE', 'COMPLETADO', 'CANCELADO', 'ENTREGADO_CLIENTE') DEFAULT 'RECEPCIONADO'
+  `);
+  await query(`
+    ALTER TABLE documentos
+      ADD COLUMN IF NOT EXISTS entrega_cliente_fecha DATETIME NULL,
+      ADD COLUMN IF NOT EXISTS entrega_cliente_usuario_id INT NULL,
+      ADD COLUMN IF NOT EXISTS entrega_cliente_recibe VARCHAR(150) NULL,
+      ADD COLUMN IF NOT EXISTS firma_cliente_entrega_ruta VARCHAR(255) NULL,
+      ADD COLUMN IF NOT EXISTS firma_recep_entrega_ruta VARCHAR(255) NULL
+  `);
+  await query(`
+    ALTER TABLE documentos
+      ADD CONSTRAINT fk_documentos_entrega_cliente_usuario
+      FOREIGN KEY IF NOT EXISTS (entrega_cliente_usuario_id) REFERENCES usuarios(id)
   `);
   await query(`
     CREATE TABLE IF NOT EXISTS documento_archivos (

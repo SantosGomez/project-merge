@@ -174,8 +174,10 @@ const RUTAS = [
   ['GET', '/doc/documentos', null, ['ver_directorio']],
   ['GET', '/doc/documentos/direccionamiento', null, ['registrar_recepcion']],
   ['GET', '/doc/documentos/entregados', null, ['registrar_recepcion']],
+  ['GET', '/doc/documentos/por-entregar-cliente', null, ['registrar_recepcion']],
   ['POST', '/doc/documentos/999999999/estado', { estado: 'EN_PROCESO' }, ['cambiar_estado']],
   ['POST', '/doc/documentos/999999999/entrega', {}, ['registrar_recepcion']],
+  ['POST', '/doc/documentos/999999999/entrega-cliente', {}, ['registrar_recepcion']],
   ['POST', '/doc/documentos/999999999/archivos', {}, ['registrar_recepcion']],
   ['GET', '/doc/documentos/999999999/archivos/1', null, ['ver_seguimiento']],
   ['GET', '/doc/clientes/frecuentes', null, ['registrar_recepcion']],
@@ -213,8 +215,12 @@ const SECCIONES = {
     lectura: [
       ['GET', '/doc/documentos/direccionamiento'],
       ['GET', '/doc/documentos/entregados'],
+      ['GET', '/doc/documentos/por-entregar-cliente'],
     ],
-    edicion: [['POST', '/doc/documentos/999999999/entrega', {}]],
+    edicion: [
+      ['POST', '/doc/documentos/999999999/entrega', {}],
+      ['POST', '/doc/documentos/999999999/entrega-cliente', {}],
+    ],
   },
   dashboard: {
     lectura: [['GET', '/doc/documentos']],

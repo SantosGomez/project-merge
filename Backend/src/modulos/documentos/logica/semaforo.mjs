@@ -42,14 +42,18 @@
 
 import { aFechaLocal, aMedianoche } from './fechas.mjs'
 
-/** Los cinco valores del ENUM `documentos.estado`. */
+/** Los seis valores del ENUM `documentos.estado`. */
 const ESTADOS_CONOCIDOS = [
   'RECEPCIONADO',
   'EN_PROCESO',
   'PENDIENTE_CLIENTE',
   'COMPLETADO',
-  'CANCELADO'
+  'CANCELADO',
+  'ENTREGADO_CLIENTE'
 ]
+
+/** Estados de un trabajo terminado: nunca se vencen (el entregado al cliente cuenta como completado). */
+const ESTADOS_TERMINADOS = ['COMPLETADO', 'ENTREGADO_CLIENTE']
 
 /** Los tres estados de un documento que sigue vivo: dan ÁMBAR mientras dure. */
 const ESTADOS_ACTIVOS = ['RECEPCIONADO', 'EN_PROCESO', 'PENDIENTE_CLIENTE']
@@ -89,7 +93,7 @@ export const semaforoDe = (documentos, hoy) => {
   for (const documento of documentos) {
     if (documento.estado === 'CANCELADO') return 'ROJO'
 
-    if (documento.estado !== 'COMPLETADO' && documento.fechaLimite != null) {
+    if (!ESTADOS_TERMINADOS.includes(documento.estado) && documento.fechaLimite != null) {
       const limite = aMedianoche(aFechaLocal(documento.fechaLimite))
       if (limite < hoyDe) return 'ROJO'
     }

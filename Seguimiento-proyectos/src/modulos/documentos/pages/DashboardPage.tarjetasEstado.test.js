@@ -14,14 +14,12 @@ describe('Dashboard — tarjetas por estado y selector «Estado» como un solo f
     assert.doesNotMatch(FUENTE, /filtroMostrar|opcionesMostrar|tarjetaActiva/)
   })
 
-  test('el selector vuelve a ser «Estado» con Todos y los cinco estados, sin grupos', () => {
+  test('el selector vuelve a ser «Estado» con Todos y los seis estados, sin grupos', () => {
     assert.match(FUENTE, /v-model="filtroEstado"[\S\s]{0,400}label="Estado"/)
     assert.match(FUENTE, /aria-label="Filtrar documentos por estado"/)
     assert.doesNotMatch(FUENTE, /encabezado|q-item-label v-if=[^>]*header/)
-    assert.match(
-      SCRIPT,
-      /\['RECEPCIONADO', 'EN_PROCESO', 'PENDIENTE_CLIENTE', 'COMPLETADO', 'CANCELADO'\]/,
-    )
+    // 67b: con «Entregado al cliente» son seis (ver DashboardPage.entregadoCliente.test.js)
+    assert.match(SCRIPT, /'COMPLETADO',\s*'ENTREGADO_CLIENTE',\s*'CANCELADO'/)
   })
 
   test('hay cuatro tarjetas, una por estado, con el título de estiloDeEstadoDocumento', () => {

@@ -23,6 +23,7 @@
             <q-tooltip>Recargar la lista de documentos pendientes</q-tooltip>
           </q-btn>
           <q-btn
+            v-if="pestana === 'contador'"
             icon="print"
             color="primary"
             label="Imprimir Relación"
@@ -36,365 +37,400 @@
         </div>
       </div>
 
-      <!-- Con nivel «lectura» en direccionamiento se consultan los documentos, sin entregarlos -->
-      <AvisoSoloLectura
-        seccion="los documentos por entregar"
-        accion="entregarlos al contador"
-        v-if="!puedeEntregar"
-      />
+      <q-tabs
+        v-model="pestana"
+        no-caps
+        inline-label
+        align="left"
+        active-color="primary"
+        indicator-color="primary"
+        class="q-mb-md"
+      >
+        <q-tab name="contador" icon="inventory_2" label="Por entregar al contador">
+          <q-tooltip>Documentos recibidos que faltan por entregar al contador</q-tooltip>
+        </q-tab>
+        <q-tab name="cliente" icon="how_to_reg" label="Por entregar al cliente">
+          <q-tooltip>Trabajos que el contador terminó y el cliente aún no recoge</q-tooltip>
+        </q-tab>
+      </q-tabs>
 
-      <!-- Tarjetas: se calculan con los mismos pendientes de la tabla -->
-      <div class="row q-col-gutter-md q-mb-lg">
-        <div class="col-12 col-sm-6 col-md-4">
-          <q-card class="shadow-1 rounded-borders bg-white">
-            <q-card-section class="row items-center">
-              <q-avatar
-                icon="inventory_2"
-                color="secondary"
-                text-color="primary"
-                size="44px"
-                class="q-mr-md"
-              />
-              <div>
-                <div class="text-subtitle2 text-grey-8">Pendientes de entrega</div>
-                <div class="text-h6 text-weight-bold text-primary">
-                  {{ resumen.porEntregar }}
-                </div>
-              </div>
-            </q-card-section>
-          </q-card>
-        </div>
-        <div class="col-12 col-sm-6 col-md-4">
-          <q-card class="shadow-1 rounded-borders bg-white">
-            <q-card-section class="row items-center">
-              <q-avatar
-                icon="priority_high"
-                color="warning"
-                text-color="primary"
-                size="44px"
-                class="q-mr-md"
-              />
-              <div>
-                <div class="text-subtitle2 text-grey-8">Prioridad urgente</div>
-                <div class="text-h6 text-weight-bold text-primary">{{ resumen.urgentes }}</div>
-              </div>
-            </q-card-section>
-          </q-card>
-        </div>
-        <div class="col-12 col-sm-6 col-md-4">
-          <q-card class="shadow-1 rounded-borders bg-white">
-            <q-card-section class="row items-center">
-              <q-avatar
-                icon="warning"
-                color="negative"
-                text-color="white"
-                size="44px"
-                class="q-mr-md"
-              />
-              <div>
-                <div class="text-subtitle2 text-grey-8">Fuera de plazo</div>
-                <div class="text-h6 text-weight-bold text-negative">{{ resumen.vencidos }}</div>
-              </div>
-            </q-card-section>
-          </q-card>
-        </div>
-      </div>
+      <q-tab-panels v-model="pestana" class="bg-transparent">
+        <q-tab-panel name="contador" class="q-pa-none">
+          <!-- Con nivel «lectura» en direccionamiento se consultan los documentos, sin entregarlos -->
+          <AvisoSoloLectura
+            seccion="los documentos por entregar"
+            accion="entregarlos al contador"
+            v-if="!puedeEntregar"
+          />
 
-      <!-- Filtros y Tabla -->
-      <q-card class="shadow-2 rounded-borders bg-white">
-        <q-card-section class="row items-center justify-between q-pb-none q-col-gutter-md">
-          <div class="col-12 col-sm text-h6 text-weight-bold text-grey-8">
-            Documentos por Entregar
+          <!-- Tarjetas: se calculan con los mismos pendientes de la tabla -->
+          <div class="row q-col-gutter-md q-mb-lg">
+            <div class="col-12 col-sm-6 col-md-4">
+              <q-card class="shadow-1 rounded-borders bg-white">
+                <q-card-section class="row items-center">
+                  <q-avatar
+                    icon="inventory_2"
+                    color="secondary"
+                    text-color="primary"
+                    size="44px"
+                    class="q-mr-md"
+                  />
+                  <div>
+                    <div class="text-subtitle2 text-grey-8">Pendientes de entrega</div>
+                    <div class="text-h6 text-weight-bold text-primary">
+                      {{ resumen.porEntregar }}
+                    </div>
+                  </div>
+                </q-card-section>
+              </q-card>
+            </div>
+            <div class="col-12 col-sm-6 col-md-4">
+              <q-card class="shadow-1 rounded-borders bg-white">
+                <q-card-section class="row items-center">
+                  <q-avatar
+                    icon="priority_high"
+                    color="warning"
+                    text-color="primary"
+                    size="44px"
+                    class="q-mr-md"
+                  />
+                  <div>
+                    <div class="text-subtitle2 text-grey-8">Prioridad urgente</div>
+                    <div class="text-h6 text-weight-bold text-primary">{{ resumen.urgentes }}</div>
+                  </div>
+                </q-card-section>
+              </q-card>
+            </div>
+            <div class="col-12 col-sm-6 col-md-4">
+              <q-card class="shadow-1 rounded-borders bg-white">
+                <q-card-section class="row items-center">
+                  <q-avatar
+                    icon="warning"
+                    color="negative"
+                    text-color="white"
+                    size="44px"
+                    class="q-mr-md"
+                  />
+                  <div>
+                    <div class="text-subtitle2 text-grey-8">Fuera de plazo</div>
+                    <div class="text-h6 text-weight-bold text-negative">{{ resumen.vencidos }}</div>
+                  </div>
+                </q-card-section>
+              </q-card>
+            </div>
           </div>
-          <div class="col-12 col-sm-auto row q-col-gutter-sm items-center">
-            <q-toggle
-              v-model="mostrarEntregados"
-              label="Mostrar entregados"
-              color="primary"
-              class="toggle-entregados"
-            >
-              <q-tooltip>
-                Agrega a la tabla los documentos que ya se entregaron al contador en el mes elegido
-              </q-tooltip>
-            </q-toggle>
-            <q-select
-              v-if="mostrarEntregados"
-              v-model="mesEntrega"
-              :options="opcionesMesEntrega"
-              emit-value
-              map-options
-              dense
-              outlined
-              options-dense
-              dropdown-icon="expand_more"
-              label="Mes de entrega"
-              aria-label="Seleccionar el mes en que se entregaron los documentos"
-              name="mesEntrega"
-              class="selector-mes-entrega selector-moderno"
-              popup-content-class="menu-seleccion-custom"
-              transition-show="jump-down"
-              transition-hide="jump-up"
-            >
-              <template #prepend>
-                <q-icon name="calendar_month" size="18px" class="text-primary" />
-              </template>
-              <template #selected-item="scope">
-                <span class="text-weight-medium text-primary text-capitalize ellipsis">
-                  {{ scope.opt?.label ?? scope.opt }}
-                </span>
-              </template>
-              <template #option="{ itemProps, opt, selected }">
-                <q-item
-                  v-bind="itemProps"
-                  :class="['item-opcion-custom', { 'opcion-seleccionada': selected }]"
-                >
-                  <q-item-section avatar class="item-seccion-icono">
-                    <q-icon
-                      :name="opt.value === mesActual ? 'today' : 'event'"
-                      size="18px"
-                      :class="selected ? 'text-primary' : 'text-grey-8'"
-                    />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label class="text-capitalize text-weight-medium">
-                      {{ opt.label }}
-                    </q-item-label>
-                  </q-item-section>
-                  <q-item-section v-if="opt.value === mesActual" side>
-                    <q-badge color="primary" label="Actual" rounded />
-                  </q-item-section>
-                  <q-item-section v-else-if="selected" side>
-                    <q-icon name="check" size="16px" color="primary" />
-                  </q-item-section>
-                </q-item>
-              </template>
-              <q-tooltip>Mes en que se firmó la entrega al contador</q-tooltip>
-            </q-select>
-            <q-select
-              v-model="filtroCliente"
-              :options="opcionesClientes"
-              label="Cliente"
-              aria-label="Filtrar documentos por cliente"
-              name="filtroCliente"
-              outlined
-              dense
-              options-dense
-              dropdown-icon="expand_more"
-              popup-content-class="menu-seleccion-custom"
-              transition-show="jump-down"
-              transition-hide="jump-up"
-              clearable
-              class="filtro-cliente selector-moderno"
-            >
-              <template #prepend>
-                <q-icon name="storefront" size="18px" class="text-primary" />
-              </template>
-              <template #selected-item="scope">
-                <span class="text-weight-medium text-primary ellipsis">
-                  {{ scope.opt?.label ?? scope.opt }}
-                </span>
-              </template>
-              <template #option="{ itemProps, opt, selected }">
-                <q-item
-                  v-bind="itemProps"
-                  :class="['item-opcion-custom', { 'opcion-seleccionada': selected }]"
-                >
-                  <q-item-section avatar class="item-seccion-icono">
-                    <q-icon
-                      name="storefront"
-                      size="18px"
-                      :class="selected ? 'text-primary' : 'text-grey-8'"
-                    />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label class="text-weight-medium">{{ opt?.label ?? opt }}</q-item-label>
-                  </q-item-section>
-                  <q-item-section v-if="selected" side>
-                    <q-icon name="check" size="16px" color="primary" />
-                  </q-item-section>
-                </q-item>
-              </template>
-            </q-select>
-            <q-select
-              v-model="filtroContador"
-              :options="opcionesContadores"
-              label="Contador"
-              aria-label="Filtrar documentos por contador"
-              name="filtroContador"
-              outlined
-              dense
-              options-dense
-              dropdown-icon="expand_more"
-              popup-content-class="menu-seleccion-custom"
-              transition-show="jump-down"
-              transition-hide="jump-up"
-              clearable
-              class="filtro-contador selector-moderno"
-            >
-              <template #prepend>
-                <q-icon name="person" size="18px" class="text-primary" />
-              </template>
-              <template #selected-item="scope">
-                <span class="text-weight-medium text-primary ellipsis">
-                  {{ scope.opt?.label ?? scope.opt }}
-                </span>
-              </template>
-              <template #option="{ itemProps, opt, selected }">
-                <q-item
-                  v-bind="itemProps"
-                  :class="['item-opcion-custom', { 'opcion-seleccionada': selected }]"
-                >
-                  <q-item-section avatar class="item-seccion-icono">
-                    <q-icon
-                      name="person"
-                      size="18px"
-                      :class="selected ? 'text-primary' : 'text-grey-8'"
-                    />
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label class="text-weight-medium">{{ opt?.label ?? opt }}</q-item-label>
-                  </q-item-section>
-                  <q-item-section v-if="selected" side>
-                    <q-icon name="check" size="16px" color="primary" />
-                  </q-item-section>
-                </q-item>
-              </template>
-            </q-select>
-            <q-input
-              v-model="busqueda"
-              dense
-              outlined
-              aria-label="Buscar documentos por folio o cliente"
-              name="busqueda"
-              autocomplete="off"
-              placeholder="Buscar folio o cliente…"
-              class="filtro-busqueda input-busqueda-moderno"
-            >
-              <template #append>
-                <q-icon name="search" aria-hidden="true" />
-              </template>
-            </q-input>
-          </div>
-        </q-card-section>
 
-        <q-card-section>
-          <q-table
-            :rows="filasTabla"
-            :columns="columns"
-            row-key="id"
-            flat
-            bordered
-            :no-data-label="mensajeTablaVacia"
-            no-results-label="No hay documentos que coincidan con el filtro"
-            loading-label="Cargando documentos…"
-            :pagination="{ rowsPerPage: 6 }"
-            rows-per-page-label="Documentos por página:"
-            :pagination-label="etiquetaPaginacion"
-            :loading="cargando || cargandoEntregados"
-          >
-            <template #body-cell-cliente="props">
-              <q-td :props="props" class="celda-texto">
-                <q-tooltip>{{ props.row.cliente }}</q-tooltip>
-                <div class="text-weight-bold text-grey-8">{{ props.row.cliente }}</div>
-                <div class="text-caption text-primary">RFC: {{ textoRfc(props.row.rfc) }}</div>
-                <!-- En móvil se ocultan Folio y Situación: aquí se muestran bajo el cliente -->
-                <div class="text-caption text-grey-8 solo-en-xs">
-                  {{ props.row.folio }} · {{ textoSituacion(props.row) }}
-                </div>
-              </q-td>
-            </template>
-
-            <!-- Situación con texto, no solo con color: «Por entregar» o «Entregado el …» -->
-            <template #body-cell-situacion="props">
-              <q-td :props="props" class="celda-texto celda-situacion">
-                <q-tooltip>{{ textoSituacion(props.row) }}</q-tooltip>
-                <q-chip
-                  v-if="props.row.situacion === 'entregado'"
-                  size="sm"
-                  icon="task_alt"
-                  class="chip-doc chip-doc--completado"
-                >
-                  Entregado el {{ formatearFechaHora(props.row.fechaEntrega) }}
-                </q-chip>
-                <q-chip v-else size="sm" icon="inventory_2" class="chip-doc chip-doc--en-proceso">
-                  Por entregar
-                </q-chip>
-              </q-td>
-            </template>
-
-            <template #body-cell-tipo="props">
-              <q-td :props="props" class="celda-texto celda-tipo">
-                <q-tooltip>{{ props.value }}</q-tooltip>
-                {{ props.value }}
-              </q-td>
-            </template>
-
-            <template #body-cell-contador="props">
-              <q-td :props="props" class="celda-texto celda-contador">
-                <q-tooltip v-if="props.value">{{ props.value }}</q-tooltip>
-                {{ props.value }}
-              </q-td>
-            </template>
-
-            <!-- La fecha se pinta con Intl, no en crudo (venía como "09/10/2026 09:12") -->
-            <template #body-cell-fechaRecepcion="props">
-              <q-td :props="props">{{ formatearFechaHora(props.value) }}</q-td>
-            </template>
-
-            <template #body-cell-prioridad="props">
-              <q-td :props="props">
-                <q-chip :class="estiloDePrioridadDocumento(props.value).chip" size="sm">
-                  {{ props.value }}
-                </q-chip>
-              </q-td>
-            </template>
-
-            <!-- Fecha límite: se marca solo cuando ya pasó (la de hoy sigue en plazo) -->
-            <template #body-cell-fechaLimite="props">
-              <q-td
-                :props="props"
-                :class="{ 'text-negative text-weight-bold': estaVencida(props.row) }"
-              >
-                <span v-if="estaVencida(props.row)">
-                  <q-icon name="warning" size="16px" aria-hidden="true" class="q-mr-xs" />
-                  {{ formatearDia(props.value) }}
-                </span>
-                <span v-else>{{ formatearDia(props.value) }}</span>
-              </q-td>
-            </template>
-
-            <template #body-cell-acciones="props">
-              <q-td :props="props" class="text-center">
-                <q-btn
-                  v-if="puedeEntregar && props.row.situacion === 'por-entregar'"
-                  flat
-                  round
-                  dense
-                  icon="draw"
+          <!-- Filtros y Tabla -->
+          <q-card class="shadow-2 rounded-borders bg-white">
+            <q-card-section class="row items-center justify-between q-pb-none q-col-gutter-md">
+              <div class="col-12 col-sm text-h6 text-weight-bold text-grey-8">
+                Documentos por Entregar
+              </div>
+              <div class="col-12 col-sm-auto row q-col-gutter-sm items-center">
+                <q-toggle
+                  v-model="mostrarEntregados"
+                  label="Mostrar entregados"
                   color="primary"
-                  :aria-label="`Formalizar entrega del documento ${props.row.folio}`"
-                  @click="abrirDialogoEntrega(props.row)"
-                  class="control-touch boton-presionable"
+                  class="toggle-entregados"
                 >
-                  <q-tooltip>Formalizar entrega y recepción con firmas</q-tooltip>
-                </q-btn>
-                <q-btn
-                  flat
-                  round
+                  <q-tooltip>
+                    Agrega a la tabla los documentos que ya se entregaron al contador en el mes
+                    elegido
+                  </q-tooltip>
+                </q-toggle>
+                <q-select
+                  v-if="mostrarEntregados"
+                  v-model="mesEntrega"
+                  :options="opcionesMesEntrega"
+                  emit-value
+                  map-options
                   dense
-                  icon="visibility"
-                  color="grey-8"
-                  :aria-label="`Ver detalle del documento ${props.row.folio}`"
-                  @click="verDetalle(props.row)"
-                  class="control-touch boton-presionable"
+                  outlined
+                  options-dense
+                  dropdown-icon="expand_more"
+                  label="Mes de entrega"
+                  aria-label="Seleccionar el mes en que se entregaron los documentos"
+                  name="mesEntrega"
+                  class="selector-mes-entrega selector-moderno"
+                  popup-content-class="menu-seleccion-custom"
+                  transition-show="jump-down"
+                  transition-hide="jump-up"
                 >
-                  <q-tooltip>Ver detalle del documento</q-tooltip>
-                </q-btn>
-              </q-td>
-            </template>
-          </q-table>
-        </q-card-section>
-      </q-card>
+                  <template #prepend>
+                    <q-icon name="calendar_month" size="18px" class="text-primary" />
+                  </template>
+                  <template #selected-item="scope">
+                    <span class="text-weight-medium text-primary text-capitalize ellipsis">
+                      {{ scope.opt?.label ?? scope.opt }}
+                    </span>
+                  </template>
+                  <template #option="{ itemProps, opt, selected }">
+                    <q-item
+                      v-bind="itemProps"
+                      :class="['item-opcion-custom', { 'opcion-seleccionada': selected }]"
+                    >
+                      <q-item-section avatar class="item-seccion-icono">
+                        <q-icon
+                          :name="opt.value === mesActual ? 'today' : 'event'"
+                          size="18px"
+                          :class="selected ? 'text-primary' : 'text-grey-8'"
+                        />
+                      </q-item-section>
+                      <q-item-section>
+                        <q-item-label class="text-capitalize text-weight-medium">
+                          {{ opt.label }}
+                        </q-item-label>
+                      </q-item-section>
+                      <q-item-section v-if="opt.value === mesActual" side>
+                        <q-badge color="primary" label="Actual" rounded />
+                      </q-item-section>
+                      <q-item-section v-else-if="selected" side>
+                        <q-icon name="check" size="16px" color="primary" />
+                      </q-item-section>
+                    </q-item>
+                  </template>
+                  <q-tooltip>Mes en que se firmó la entrega al contador</q-tooltip>
+                </q-select>
+                <q-select
+                  v-model="filtroCliente"
+                  :options="opcionesClientes"
+                  label="Cliente"
+                  aria-label="Filtrar documentos por cliente"
+                  name="filtroCliente"
+                  outlined
+                  dense
+                  options-dense
+                  dropdown-icon="expand_more"
+                  popup-content-class="menu-seleccion-custom"
+                  transition-show="jump-down"
+                  transition-hide="jump-up"
+                  clearable
+                  class="filtro-cliente selector-moderno"
+                >
+                  <template #prepend>
+                    <q-icon name="storefront" size="18px" class="text-primary" />
+                  </template>
+                  <template #selected-item="scope">
+                    <span class="text-weight-medium text-primary ellipsis">
+                      {{ scope.opt?.label ?? scope.opt }}
+                    </span>
+                  </template>
+                  <template #option="{ itemProps, opt, selected }">
+                    <q-item
+                      v-bind="itemProps"
+                      :class="['item-opcion-custom', { 'opcion-seleccionada': selected }]"
+                    >
+                      <q-item-section avatar class="item-seccion-icono">
+                        <q-icon
+                          name="storefront"
+                          size="18px"
+                          :class="selected ? 'text-primary' : 'text-grey-8'"
+                        />
+                      </q-item-section>
+                      <q-item-section>
+                        <q-item-label class="text-weight-medium">{{
+                          opt?.label ?? opt
+                        }}</q-item-label>
+                      </q-item-section>
+                      <q-item-section v-if="selected" side>
+                        <q-icon name="check" size="16px" color="primary" />
+                      </q-item-section>
+                    </q-item>
+                  </template>
+                </q-select>
+                <q-select
+                  v-model="filtroContador"
+                  :options="opcionesContadores"
+                  label="Contador"
+                  aria-label="Filtrar documentos por contador"
+                  name="filtroContador"
+                  outlined
+                  dense
+                  options-dense
+                  dropdown-icon="expand_more"
+                  popup-content-class="menu-seleccion-custom"
+                  transition-show="jump-down"
+                  transition-hide="jump-up"
+                  clearable
+                  class="filtro-contador selector-moderno"
+                >
+                  <template #prepend>
+                    <q-icon name="person" size="18px" class="text-primary" />
+                  </template>
+                  <template #selected-item="scope">
+                    <span class="text-weight-medium text-primary ellipsis">
+                      {{ scope.opt?.label ?? scope.opt }}
+                    </span>
+                  </template>
+                  <template #option="{ itemProps, opt, selected }">
+                    <q-item
+                      v-bind="itemProps"
+                      :class="['item-opcion-custom', { 'opcion-seleccionada': selected }]"
+                    >
+                      <q-item-section avatar class="item-seccion-icono">
+                        <q-icon
+                          name="person"
+                          size="18px"
+                          :class="selected ? 'text-primary' : 'text-grey-8'"
+                        />
+                      </q-item-section>
+                      <q-item-section>
+                        <q-item-label class="text-weight-medium">{{
+                          opt?.label ?? opt
+                        }}</q-item-label>
+                      </q-item-section>
+                      <q-item-section v-if="selected" side>
+                        <q-icon name="check" size="16px" color="primary" />
+                      </q-item-section>
+                    </q-item>
+                  </template>
+                </q-select>
+                <q-input
+                  v-model="busqueda"
+                  dense
+                  outlined
+                  aria-label="Buscar documentos por folio o cliente"
+                  name="busqueda"
+                  autocomplete="off"
+                  placeholder="Buscar folio o cliente…"
+                  class="filtro-busqueda input-busqueda-moderno"
+                >
+                  <template #append>
+                    <q-icon name="search" aria-hidden="true" />
+                  </template>
+                </q-input>
+              </div>
+            </q-card-section>
+
+            <q-card-section>
+              <q-table
+                :rows="filasTabla"
+                :columns="columns"
+                row-key="id"
+                flat
+                bordered
+                :no-data-label="mensajeTablaVacia"
+                no-results-label="No hay documentos que coincidan con el filtro"
+                loading-label="Cargando documentos…"
+                :pagination="{ rowsPerPage: 6 }"
+                rows-per-page-label="Documentos por página:"
+                :pagination-label="etiquetaPaginacion"
+                :loading="cargando || cargandoEntregados"
+              >
+                <template #body-cell-cliente="props">
+                  <q-td :props="props" class="celda-texto">
+                    <q-tooltip>{{ props.row.cliente }}</q-tooltip>
+                    <div class="text-weight-bold text-grey-8">{{ props.row.cliente }}</div>
+                    <div class="text-caption text-primary">RFC: {{ textoRfc(props.row.rfc) }}</div>
+                    <!-- En móvil se ocultan Folio y Situación: aquí se muestran bajo el cliente -->
+                    <div class="text-caption text-grey-8 solo-en-xs">
+                      {{ props.row.folio }} · {{ textoSituacion(props.row) }}
+                    </div>
+                  </q-td>
+                </template>
+
+                <!-- Situación con texto, no solo con color: «Por entregar» o «Entregado el …» -->
+                <template #body-cell-situacion="props">
+                  <q-td :props="props" class="celda-texto celda-situacion">
+                    <q-tooltip>{{ textoSituacion(props.row) }}</q-tooltip>
+                    <q-chip
+                      v-if="props.row.situacion === 'entregado'"
+                      size="sm"
+                      icon="task_alt"
+                      class="chip-doc chip-doc--completado"
+                    >
+                      Entregado el {{ formatearFechaHora(props.row.fechaEntrega) }}
+                    </q-chip>
+                    <q-chip
+                      v-else
+                      size="sm"
+                      icon="inventory_2"
+                      class="chip-doc chip-doc--en-proceso"
+                    >
+                      Por entregar
+                    </q-chip>
+                  </q-td>
+                </template>
+
+                <template #body-cell-tipo="props">
+                  <q-td :props="props" class="celda-texto celda-tipo">
+                    <q-tooltip>{{ props.value }}</q-tooltip>
+                    {{ props.value }}
+                  </q-td>
+                </template>
+
+                <template #body-cell-contador="props">
+                  <q-td :props="props" class="celda-texto celda-contador">
+                    <q-tooltip v-if="props.value">{{ props.value }}</q-tooltip>
+                    {{ props.value }}
+                  </q-td>
+                </template>
+
+                <!-- La fecha se pinta con Intl, no en crudo (venía como "09/10/2026 09:12") -->
+                <template #body-cell-fechaRecepcion="props">
+                  <q-td :props="props">{{ formatearFechaHora(props.value) }}</q-td>
+                </template>
+
+                <template #body-cell-prioridad="props">
+                  <q-td :props="props">
+                    <q-chip :class="estiloDePrioridadDocumento(props.value).chip" size="sm">
+                      {{ props.value }}
+                    </q-chip>
+                  </q-td>
+                </template>
+
+                <!-- Fecha límite: se marca solo cuando ya pasó (la de hoy sigue en plazo) -->
+                <template #body-cell-fechaLimite="props">
+                  <q-td
+                    :props="props"
+                    :class="{ 'text-negative text-weight-bold': estaVencida(props.row) }"
+                  >
+                    <span v-if="estaVencida(props.row)">
+                      <q-icon name="warning" size="16px" aria-hidden="true" class="q-mr-xs" />
+                      {{ formatearDia(props.value) }}
+                    </span>
+                    <span v-else>{{ formatearDia(props.value) }}</span>
+                  </q-td>
+                </template>
+
+                <template #body-cell-acciones="props">
+                  <q-td :props="props" class="text-center">
+                    <q-btn
+                      v-if="puedeEntregar && props.row.situacion === 'por-entregar'"
+                      flat
+                      round
+                      dense
+                      icon="draw"
+                      color="primary"
+                      :aria-label="`Formalizar entrega del documento ${props.row.folio}`"
+                      @click="abrirDialogoEntrega(props.row)"
+                      class="control-touch boton-presionable"
+                    >
+                      <q-tooltip>Formalizar entrega y recepción con firmas</q-tooltip>
+                    </q-btn>
+                    <q-btn
+                      flat
+                      round
+                      dense
+                      icon="visibility"
+                      color="grey-8"
+                      :aria-label="`Ver detalle del documento ${props.row.folio}`"
+                      @click="verDetalle(props.row)"
+                      class="control-touch boton-presionable"
+                    >
+                      <q-tooltip>Ver detalle del documento</q-tooltip>
+                    </q-btn>
+                  </q-td>
+                </template>
+              </q-table>
+            </q-card-section>
+          </q-card>
+        </q-tab-panel>
+
+        <q-tab-panel name="cliente" class="q-pa-none">
+          <EntregasClientePanel ref="panelCliente" />
+        </q-tab-panel>
+      </q-tab-panels>
       <!-- Diálogo de Firma de Entrega al Contador -->
       <q-dialog
         v-model="mostrarDialogoEntrega"
@@ -832,7 +868,9 @@
 
 <script setup>
 import SeccionAnimada from '@/modulos/documentos/components/SeccionAnimada.vue'
+import EntregasClientePanel from '@/modulos/documentos/components/EntregasClientePanel.vue'
 import AvisoSoloLectura from '@/components/AvisoSoloLectura.vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '@/stores/session.js'
 import { nivelEn } from '@/utils/permisos.js'
 import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount, reactive } from 'vue'
@@ -863,6 +901,15 @@ const sesionApp = useSessionStore()
 const puedeEntregar = computed(
   () => nivelEn(sesionApp, 'documentos', 'direccionamiento') === 'edicion',
 )
+
+// Pestaña en la URL (?tab=cliente): al recargar se vuelve a la misma lista.
+const route = useRoute()
+const router = useRouter()
+const pestana = computed({
+  get: () => (route.query.tab === 'cliente' ? 'cliente' : 'contador'),
+  set: (valor) => router.replace({ query: { ...route.query, tab: valor } }),
+})
+const panelCliente = ref(null)
 
 const zonaImpresion = ref(null)
 const generando = ref(false)
@@ -1046,6 +1093,10 @@ const cargarPendientes = async () => {
 }
 
 const actualizarTabla = () => {
+  if (pestana.value === 'cliente') {
+    panelCliente.value?.recargar()
+    return
+  }
   cargarPendientes()
   cargarEntregados()
 }

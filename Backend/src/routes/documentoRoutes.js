@@ -20,6 +20,8 @@ const {
   rutaListaEntregados,
   rutaCambiarEstado,
   rutaEntregarDocumento,
+  rutaListaPorEntregarCliente,
+  rutaEntregarAlCliente,
   rutaSubirArchivo,
   rutaDescargarArchivo,
 } = require('../modulos/documentos/rutas/documentos.mjs');
@@ -172,6 +174,11 @@ router.get(
   permiso('direccionamiento', 'lectura', 'Tu cuenta no tiene permisos para ver los documentos entregados.'),
   manejar((req) => rutaListaEntregados(pool, req.query, propiosDe(req)))
 );
+router.get(
+  '/documentos/por-entregar-cliente',
+  permiso('direccionamiento', 'lectura', 'Tu cuenta no tiene permisos para ver los trabajos por entregar al cliente.'),
+  manejar((req) => rutaListaPorEntregarCliente(pool, req.query, propiosDe(req)))
+);
 router.post(
   '/documentos/:id/estado',
   permiso('dashboard', 'edicion', 'Tu cuenta no tiene permisos para cambiar el estado de los documentos.'),
@@ -182,6 +189,12 @@ router.post(
   permiso('direccionamiento', 'edicion', 'Tu cuenta no tiene permisos para entregar documentos al contador.'),
   exigirDocumentoPropio,
   manejar((req) => rutaEntregarDocumento(pool, id(req.params.id), req.body || {}, req.documentos.id, carpetaAdjuntos()))
+);
+router.post(
+  '/documentos/:id/entrega-cliente',
+  permiso('direccionamiento', 'edicion', 'Tu cuenta no tiene permisos para entregar trabajos al cliente.'),
+  exigirDocumentoPropio,
+  manejar((req) => rutaEntregarAlCliente(pool, id(req.params.id), req.body || {}, req.documentos.id, carpetaAdjuntos()))
 );
 router.get(
   '/documentos/:id/archivos/:archivoId',

@@ -410,6 +410,40 @@ function testCreateTableDeUsuariosIncluyeAuxiliar() {
   );
 }
 
+// ---------- Rebanada 67a: entrega del trabajo al cliente (estado ENTREGADO_CLIENTE) ----------
+async function testMigracionAgregaLaEntregaAlCliente() {
+  await seedDatabase({ cuentasDemo: false });
+  await seedDatabase({ cuentasDemo: false }); // repetible
+  const columnas = await query('SHOW COLUMNS FROM documentos');
+  const porNombre = Object.fromEntries(columnas.map((c) => [c.Field, c]));
+  assert.match(porNombre.estado.Type, /^enum\('RECEPCIONADO','EN_PROCESO','PENDIENTE_CLIENTE','COMPLETADO','CANCELADO','ENTREGADO_CLIENTE'\)$/);
+  assert.strictEqual(porNombre.estado.Default, 'RECEPCIONADO');
+  assert.match(porNombre.entrega_cliente_fecha.Type, /^datetime/);
+  assert.match(porNombre.entrega_cliente_usuario_id.Type, /^int/);
+  assert.match(porNombre.entrega_cliente_recibe.Type, /^varchar\(150\)/);
+  assert.match(porNombre.firma_cliente_entrega_ruta.Type, /^varchar\(255\)/);
+  assert.match(porNombre.firma_recep_entrega_ruta.Type, /^varchar\(255\)/);
+  for (const c of ['entrega_cliente_fecha', 'entrega_cliente_usuario_id', 'entrega_cliente_recibe', 'firma_cliente_entrega_ruta', 'firma_recep_entrega_ruta']) {
+    assert.strictEqual(porNombre[c].Null, 'YES', c);
+  }
+  const fk = await query(
+    `SELECT REFERENCED_TABLE_NAME AS tabla FROM information_schema.KEY_COLUMN_USAGE
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'documentos' AND COLUMN_NAME = 'entrega_cliente_usuario_id'
+       AND REFERENCED_TABLE_NAME IS NOT NULL`
+  );
+  assert.deepStrictEqual(fk.map((f) => f.tabla), ['usuarios'], 'una sola FK a usuarios');
+}
+
+function testCreateTableDeDocumentosIncluyeEntregadoCliente() {
+  const fuente = readFileSync(join(__dirname, '../src/utils/seed.js'), 'utf8');
+  const inicio = fuente.indexOf('CREATE TABLE IF NOT EXISTS documentos (');
+  const tabla = fuente.slice(inicio, fuente.indexOf(') ${opciones}', inicio));
+  assert.match(
+    tabla,
+    /estado ENUM\('RECEPCIONADO', 'EN_PROCESO', 'PENDIENTE_CLIENTE', 'COMPLETADO', 'CANCELADO', 'ENTREGADO_CLIENTE'\) DEFAULT 'RECEPCIONADO'/
+  );
+}
+
 describe('seed de datos maestros', () => {
   before(async () => {
     await prepararBaseDeDatos();
@@ -447,6 +481,8 @@ describe('seed de datos maestros', () => {
   test('se guarda un usuario con rol auxiliar', testSeGuardaUnUsuarioConRolAuxiliar);
   test('se guarda un usuario con rol recepcionista', testSeGuardaUnUsuarioConRolRecepcionista);
   test('una base nueva crea usuarios con los roles auxiliar y recepcionista', testCreateTableDeUsuariosIncluyeAuxiliar);
+  test('la migración agrega ENTREGADO_CLIENTE y las columnas de la entrega al cliente, y se puede repetir', testMigracionAgregaLaEntregaAlCliente);
+  test('una base nueva crea documentos con el estado ENTREGADO_CLIENTE', testCreateTableDeDocumentosIncluyeEntregadoCliente);
 });
 
 describe('cuentas demo en producción (S2)', () => {

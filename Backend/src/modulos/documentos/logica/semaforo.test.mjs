@@ -56,6 +56,13 @@ describe('cada uno de los cuatro estados', () => {
     assert.equal(semaforoDe(documentos, HOY), 'ÁMBAR')
   })
 
+  test('⚠️ un documento entregado al cliente cuenta como completado: VERDE, nunca vencido', () => {
+    assert.equal(semaforoDe([documento('ENTREGADO_CLIENTE')], HOY), 'VERDE')
+    assert.equal(semaforoDe([documento('ENTREGADO_CLIENTE', VENCIDA)], HOY), 'VERDE')
+    assert.equal(semaforoDe([documento('ENTREGADO_CLIENTE'), documento('EN_PROCESO', FUTURA)], HOY), 'ÁMBAR')
+    assert.equal(semaforoDe([documento('ENTREGADO_CLIENTE'), documento('CANCELADO')], HOY), 'ROJO')
+  })
+
   test('un documento completado da VERDE', () => {
     assert.equal(semaforoDe([documento('COMPLETADO')], HOY), 'VERDE')
   })

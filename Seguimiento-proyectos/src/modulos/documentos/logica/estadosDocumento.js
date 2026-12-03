@@ -23,6 +23,8 @@ const TRANSICIONES = Object.freeze({
   PENDIENTE_CLIENTE: Object.freeze(['EN_PROCESO', 'COMPLETADO', 'CANCELADO']),
   COMPLETADO: Object.freeze(['EN_PROCESO', 'CANCELADO']),
   CANCELADO: Object.freeze(['EN_PROCESO']),
+  // Final: solo se llega por la entrega firmada al cliente y de ahí no se sale.
+  ENTREGADO_CLIENTE: Object.freeze([]),
 });
 
 /**
@@ -49,7 +51,15 @@ export const esResponsable = (documento, usuario) => {
  * @returns {string|null} El motivo, para mostrarlo tal cual.
  */
 export const motivoTransicionInvalida = (desde, hacia) => {
-  if (desde === hacia) return 'El documento ya tiene ese estado. Elige uno distinto.';
+  if (desde === hacia && desde !== 'ENTREGADO_CLIENTE') {
+    return 'El documento ya tiene ese estado. Elige uno distinto.';
+  }
+  if (desde === 'ENTREGADO_CLIENTE') {
+    return 'Este trabajo ya se entregó al cliente: su estado ya no cambia.';
+  }
+  if (hacia === 'ENTREGADO_CLIENTE') {
+    return 'Este trabajo se entrega al cliente desde Direccionamiento, con las firmas de recepción y del cliente.';
+  }
   if (hacia === 'RECEPCIONADO') {
     return 'Un documento no puede volver a «Recepcionado»: desharía la entrega firmada al contador.';
   }

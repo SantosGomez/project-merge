@@ -776,13 +776,265 @@ export async function rutaEntregarDocumento(
   }
 }
 
-/** Los cinco valores del ENUM `documentos.estado` (Backend/schema.sql). */
+/** Fecha y hora local como `AAAA-MM-DD HH:mm:ss` (la del acuse de entrega al cliente). */
+const aTextoConEspacio = (valor) => aTextoLocal(valor).replace("T", " ");
+
+/**
+ * GET /documentos/por-entregar-cliente
+ *
+ * Lista los trabajos que el contador marcó «Completado» y están en recepción
+ * esperando a que el cliente los recoja, sin importar el mes en que se
+ * recibieron. `fechaCompletado` es el último paso del historial a `COMPLETADO`
+ * (puede ser null en documentos sin historial). Con `mes` (`AAAA-MM`) solo
+ * salen los completados ese mes; sin historial cuenta la fecha de recepción.
+ * Un `mes` inválido se ignora. Solo consulta.
+ *
+ * @param {Pool} pool - Conexiones de base de datos.
+ * @param {object} query - searchParams parseados (`mes`: 'AAAA-MM', opcional).
+ * @param {number|null} [soloPropiosDe=null] - Cuenta cuyos documentos propios se listan (sección subida, 65c).
+ * @returns {Promise<{ status: number, body: object }>}
+ */
+export async function rutaListaPorEntregarCliente(pool, query = {}, soloPropiosDe = null) {
+  try {
+    const propio = soloPropiosDe ? documentoPropio(soloPropiosDe) : null;
+    const fechaDe = `COALESCE((SELECT MAX(h.created_at) FROM documento_historial h
+                                WHERE h.documento_id = d.id AND h.estado_nuevo = 'COMPLETADO'), d.fecha_recepcion)`;
+    const condiciones = ["d.estado = 'COMPLETADO'"];
+    const params = [];
+
+    if (typeof query.mes === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(query.mes)) {
+      const [anio, numeroMes] = query.mes.split("-").map(Number);
+      const dos = (n) => String(n).padStart(2, "0");
+      condiciones.push(`${fechaDe} >= ? AND ${fechaDe} < ?`);
+      params.push(
+        `${anio}-${dos(numeroMes)}-01 00:00:00`,
+        numeroMes === 12 ? `${anio + 1}-01-01 00:00:00` : `${anio}-${dos(numeroMes + 1)}-01 00:00:00`,
+      );
+    }
+    if (propio) {
+      condiciones.push(propio.sql);
+      params.push(...propio.params);
+    }
+
+    const [filas] = await pool.query(
+      `SELECT d.id, d.folio, c.nombre AS cliente, c.clave, c.rfc, d.asunto, d.periodo,
+              d.prioridad, d.estado,
+              d.fecha_recepcion AS fechaRecepcion,
+              (SELECT MAX(h.created_at) FROM documento_historial h
+                WHERE h.documento_id = d.id AND h.estado_nuevo = 'COMPLETADO') AS fechaCompletado,
+              d.contador_id AS contadorId,
+              uc.nombre AS contador
+       FROM documentos d
+       JOIN clientes c ON c.id = d.cliente_id
+       LEFT JOIN usuarios uc ON uc.id = d.contador_id
+       WHERE ${condiciones.join(" AND ")}
+       ORDER BY ${fechaDe} ASC, d.id ASC`,
+      params,
+    );
+
+    return {
+      status: 200,
+      body: {
+        documentos: filas.map((fila) => ({
+          ...fila,
+          fechaRecepcion: aTextoLocal(fila.fechaRecepcion),
+          fechaCompletado: fila.fechaCompletado ? aTextoLocal(fila.fechaCompletado) : null,
+          contadorId: fila.contadorId ?? null,
+          contador: fila.contador ?? null,
+        })),
+      },
+    };
+  } catch (error) {
+    const motivo = clasificarFallo(error);
+    if (motivo === "SIN_CONEXION" || motivo === "ESQUEMA_NO_APLICADO") {
+      return {
+        status: 503,
+        body: { error: motivo, mensaje: mensajeDeFallo(motivo) },
+      };
+    }
+    return {
+      status: 500,
+      body: { error: "INTERNO", mensaje: mensajeDeFallo("OTRO") },
+    };
+  }
+}
+
+/**
+ * POST /documentos/:id/entrega-cliente
+ *
+ * Formaliza la entrega al cliente de un trabajo «Completado»: guarda las firmas
+ * del cliente y de recepción, anota quién recoge y pasa el documento a
+ * `ENTREGADO_CLIENTE`, todo en una transacción. Devuelve los datos del acuse.
+ *
+ * @param {Pool} pool - Conexiones de base de datos.
+ * @param {number} documentoId - ID del documento (de la ruta).
+ * @param {object} datos - { recibe, firmaCliente, firmaRecepcion }.
+ * @param {number} usuarioId - ID de quien entrega en recepción (de la sesión).
+ * @param {string} [carpetaBase] - Raíz donde se guardan los archivos; ahí van los PNG de las firmas.
+ * @returns {Promise<{ status: number, body: object }>}
+ */
+export async function rutaEntregarAlCliente(
+  pool,
+  documentoId,
+  datos,
+  usuarioId,
+  carpetaBase = carpetaPorOmision(),
+) {
+  // Se valida antes de pedir conexión: lo incompleto no llega a la base
+  const recibe = typeof datos?.recibe === "string" ? datos.recibe.trim() : "";
+  if (recibe.length < 2 || recibe.length > 150) {
+    return {
+      status: 400,
+      body: {
+        error: "VALIDACION",
+        mensaje: "Escribe el nombre de quien recoge el trabajo.",
+      },
+    };
+  }
+  const firmaClientePng = decodificarFirmaPng(datos?.firmaCliente);
+  const firmaRecepcionPng = decodificarFirmaPng(datos?.firmaRecepcion);
+  if (!firmaClientePng || !firmaRecepcionPng) {
+    return {
+      status: 400,
+      body: {
+        error: "VALIDACION",
+        mensaje: "Las dos firmas son obligatorias para confirmar la entrega al cliente.",
+      },
+    };
+  }
+
+  const conexion = await pool.getConnection();
+  let firmasEscritas = null;
+  try {
+    await conexion.beginTransaction();
+
+    // Bloqueo de fila: dos entregas simultáneas no pueden pasar las dos
+    const [filas] = await conexion.query(
+      `SELECT d.estado, d.folio, d.periodo, d.asunto, d.fecha_recepcion AS fechaRecepcion,
+              c.clave, c.nombre AS razonSocial, uc.nombre AS contador
+       FROM documentos d
+       LEFT JOIN clientes c ON c.id = d.cliente_id
+       LEFT JOIN usuarios uc ON uc.id = d.contador_id
+       WHERE d.id = ? FOR UPDATE`,
+      [documentoId],
+    );
+    if (filas.length === 0) {
+      await conexion.rollback();
+      return {
+        status: 404,
+        body: {
+          error: "NO_ENCONTRADO",
+          mensaje: "El documento no existe o ya no está disponible.",
+        },
+      };
+    }
+    const documento = filas[0];
+    if (documento.estado !== "COMPLETADO") {
+      await conexion.rollback();
+      return {
+        status: 400,
+        body: {
+          error: "VALIDACION",
+          mensaje:
+            documento.estado === "ENTREGADO_CLIENTE"
+              ? "Este trabajo ya se entregó al cliente."
+              : "Solo se entrega al cliente un trabajo que el contador marcó como «Completado».",
+        },
+      };
+    }
+
+    // Firmas: PNG en la carpeta del documento; en la base solo la ruta relativa.
+    const carpetaCliente = await buscarCarpetaCliente(
+      carpetaBase,
+      documento.clave,
+      documento.razonSocial,
+    );
+    firmasEscritas = await escribirFirmas(
+      carpetaBase,
+      { carpetaCliente, periodo: documento.periodo, folio: documento.folio },
+      {
+        "firma-cliente-entrega.png": firmaClientePng,
+        "firma-recepcion-entrega.png": firmaRecepcionPng,
+      },
+    );
+
+    await conexion.query(
+      `UPDATE documentos
+       SET estado = 'ENTREGADO_CLIENTE', entrega_cliente_fecha = NOW(), entrega_cliente_usuario_id = ?,
+           entrega_cliente_recibe = ?, firma_cliente_entrega_ruta = ?, firma_recep_entrega_ruta = ?
+       WHERE id = ?`,
+      [
+        usuarioId,
+        recibe,
+        firmasEscritas.rutas["firma-cliente-entrega.png"],
+        firmasEscritas.rutas["firma-recepcion-entrega.png"],
+        documentoId,
+      ],
+    );
+    await conexion.query(
+      `INSERT INTO documento_historial (documento_id, usuario_id, estado_anterior, estado_nuevo, comentarios)
+       VALUES (?, ?, ?, ?, ?)`,
+      [documentoId, usuarioId, "COMPLETADO", "ENTREGADO_CLIENTE", `Recoge: ${recibe}`],
+    );
+    const [[entrega]] = await conexion.query(
+      `SELECT d.entrega_cliente_fecha AS fechaEntrega, u.nombre AS entregadoPor
+       FROM documentos d
+       LEFT JOIN usuarios u ON u.id = d.entrega_cliente_usuario_id
+       WHERE d.id = ?`,
+      [documentoId],
+    );
+
+    await conexion.commit();
+
+    return {
+      status: 200,
+      body: {
+        id: documentoId,
+        folio: documento.folio,
+        cliente: documento.razonSocial,
+        clave: documento.clave,
+        asunto: documento.asunto,
+        periodo: documento.periodo,
+        contador: documento.contador ?? null,
+        fechaRecepcion: aTextoConEspacio(documento.fechaRecepcion),
+        fechaEntrega: aTextoConEspacio(entrega.fechaEntrega),
+        recibe,
+        entregadoPor: entrega.entregadoPor ?? null,
+      },
+    };
+  } catch (error) {
+    // Si ya se habían escrito las firmas, no deben quedar sueltas en la carpeta
+    if (firmasEscritas) await borrarFirmas(carpetaBase, firmasEscritas);
+    try {
+      await conexion.rollback();
+    } catch {
+      // Ignorar errores de rollback
+    }
+
+    const motivo = clasificarFallo(error);
+    if (motivo === "SIN_CONEXION" || motivo === "ESQUEMA_NO_APLICADO") {
+      return {
+        status: 503,
+        body: { error: motivo, mensaje: mensajeDeFallo(motivo) },
+      };
+    }
+    return {
+      status: 500,
+      body: { error: "INTERNO", mensaje: mensajeDeFallo("OTRO") },
+    };
+  } finally {
+    conexion.release();
+  }
+}
+
+/** Los seis valores del ENUM `documentos.estado` (el último solo se alcanza por la entrega firmada al cliente). */
 const ESTADOS_DOCUMENTO = [
   "RECEPCIONADO",
   "EN_PROCESO",
   "PENDIENTE_CLIENTE",
   "COMPLETADO",
   "CANCELADO",
+  "ENTREGADO_CLIENTE",
 ];
 
 /**

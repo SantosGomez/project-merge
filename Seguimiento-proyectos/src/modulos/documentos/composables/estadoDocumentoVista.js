@@ -49,6 +49,15 @@ const ESTILOS_POR_ESTADO = new Map([
     },
   ],
   [
+    'ENTREGADO_CLIENTE',
+    {
+      etiqueta: 'Entregado al cliente',
+      fondo: 'bg-positive',
+      chip: 'chip-doc chip-doc--entregado',
+      icono: 'task_alt',
+    },
+  ],
+  [
     'CANCELADO',
     {
       etiqueta: 'Cancelado',
@@ -59,7 +68,7 @@ const ESTILOS_POR_ESTADO = new Map([
   ],
 ])
 
-/** Respaldo de cualquier valor que no sea de los cinco: píldora neutra con texto legible. */
+/** Respaldo de cualquier valor que no sea de los seis: píldora neutra con texto legible. */
 const ESTILO_DESCONOCIDO = {
   etiqueta: 'Estado no reconocido',
   fondo: 'bg-secondary-white-alternative',

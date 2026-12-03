@@ -725,15 +725,20 @@ const anclaMesLocal = (periodo) => new Date(`${periodo}-01T12:00:00`)
 const formatearMesAnio = (valor) => (valor ? fmtMesAnio.format(anclaMesLocal(valor)) : '—')
 
 // El color, la etiqueta y el icono de cada estado los pone `estadoDocumentoVista.js`.
-// Filtro de estado: los cinco valores del ENUM `documentos.estado`, con su etiqueta.
+// Filtro de estado: los seis valores del ENUM `documentos.estado`, con su etiqueta.
 const opcionesEstado = [
   { label: 'Todos', value: 'Todos' },
-  ...['RECEPCIONADO', 'EN_PROCESO', 'PENDIENTE_CLIENTE', 'COMPLETADO', 'CANCELADO'].map(
-    (estado) => ({
-      label: estiloDeEstadoDocumento(estado).etiqueta,
-      value: estado,
-    }),
-  ),
+  ...[
+    'RECEPCIONADO',
+    'EN_PROCESO',
+    'PENDIENTE_CLIENTE',
+    'COMPLETADO',
+    'ENTREGADO_CLIENTE',
+    'CANCELADO',
+  ].map((estado) => ({
+    label: estiloDeEstadoDocumento(estado).etiqueta,
+    value: estado,
+  })),
 ]
 
 const opcionesTipo = computed(() => [
@@ -846,15 +851,22 @@ const tarjetas = computed(() => {
       icono: 'check_circle',
       colorIcono: 'positive',
     },
-  ].map((t) => {
-    const titulo = estiloDeEstadoDocumento(t.estado).etiqueta
-    return {
-      textoIcono: 'white',
-      ...t,
-      titulo,
-      ayuda: `Mostrar solo los documentos en estado «${titulo}»`,
-    }
-  })
+  ]
+    .map((t) => {
+      const titulo = estiloDeEstadoDocumento(t.estado).etiqueta
+      return {
+        textoIcono: 'white',
+        ...t,
+        titulo,
+        ayuda: `Mostrar solo los documentos en estado «${titulo}»`,
+      }
+    })
+    .map((t) =>
+      // «Completado» no es el final: el trabajo sigue en recepción hasta que el cliente lo recoge.
+      t.estado === 'COMPLETADO'
+        ? { ...t, ayuda: `${t.ayuda}. Terminado: está en recepción, por entregar al cliente` }
+        : t,
+    )
 })
 const esVencido = (row) => esDocumentoVencido(row, hoy.value)
 

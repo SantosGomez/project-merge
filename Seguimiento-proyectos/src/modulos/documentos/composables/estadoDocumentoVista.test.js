@@ -63,3 +63,14 @@ test('un estado desconocido sale neutro, nunca como completado', () => {
     assert.deepEqual(estiloDeEstadoDocumento(estado), neutro, String(estado))
   }
 })
+
+// 67b: el estado final de la entrega firmada al cliente. Su píldora reutiliza colores de la
+// paleta (verde de éxito) con un icono distinto al de «Completado».
+test('«Entregado al cliente» sale en español con su píldora y su icono', () => {
+  assert.deepEqual(estiloDeEstadoDocumento('ENTREGADO_CLIENTE'), {
+    etiqueta: 'Entregado al cliente',
+    fondo: 'bg-positive',
+    chip: 'chip-doc chip-doc--entregado',
+    icono: 'task_alt',
+  })
+})

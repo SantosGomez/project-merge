@@ -13,8 +13,8 @@
 /** Estados de un documento que sigue vivo (los mismos que dan ÁMBAR en el semáforo). */
 const ESTADOS_EN_TRAMITE = ['RECEPCIONADO', 'EN_PROCESO', 'PENDIENTE_CLIENTE']
 
-/** Los cinco valores del ENUM `documentos.estado`. */
-const ESTADOS = [...ESTADOS_EN_TRAMITE, 'COMPLETADO', 'CANCELADO']
+/** Los seis valores del ENUM `documentos.estado`. */
+const ESTADOS = [...ESTADOS_EN_TRAMITE, 'COMPLETADO', 'CANCELADO', 'ENTREGADO_CLIENTE']
 
 /** Un día en milisegundos, para contar días entre dos fechas. */
 const UN_DIA = 24 * 60 * 60 * 1000
