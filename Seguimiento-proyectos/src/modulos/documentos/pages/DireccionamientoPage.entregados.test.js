@@ -151,9 +151,9 @@ describe('detalle de una entrega', () => {
     for (const campo of ['fechaEntrega', 'entregadoPor', 'comentarios']) {
       assert.ok(detalle.includes(`documentoSeleccionado.${campo}`), campo)
     }
-    assert.match(detalle, /Entregado el:/)
-    assert.match(detalle, /Entregado por:/)
-    assert.match(detalle, /Observación de la entrega:/)
+    assert.match(detalle, />\s*Entregado el\s*</)
+    assert.match(detalle, />\s*Entregado por\s*</)
+    assert.match(detalle, />\s*Observación de la entrega\s*</)
   })
 
   test('no interpreta fechas AAAA-MM-DD con new Date (se correría un día)', () => {

@@ -702,122 +702,198 @@
         :transition-duration="220"
         aria-label="Detalle del documento"
       >
-        <q-card class="dialogo-detalle q-pa-sm">
-          <q-card-section class="row items-center cabecera-detalle rounded-borders">
-            <q-icon
-              name="description"
-              color="primary"
-              class="q-mr-sm"
-              size="28px"
-              aria-hidden="true"
-            />
-            <div class="text-h6 text-weight-bold text-grey-9">Detalle del Documento</div>
-            <q-space />
+        <q-card class="dialogo-detalle">
+          <q-card-section class="encabezado-detalle row items-center no-wrap">
+            <q-avatar size="40px" class="bg-dg-fondo-seleccion text-dg-acento q-mr-sm">
+              <q-icon name="description" size="24px" aria-hidden="true" />
+            </q-avatar>
+            <div class="col titulo-detalle text-h6 text-weight-bold text-dg-texto">
+              Detalle del documento
+            </div>
             <q-btn
               icon="close"
               flat
               round
               dense
+              color="dg-texto-tenue"
               aria-label="Cerrar detalle del documento"
               v-close-popup
-              class="control-touch boton-presionable"
+              class="control-touch boton-presionable boton-cerrar-detalle"
             >
               <q-tooltip>Cerrar detalle del documento</q-tooltip>
             </q-btn>
           </q-card-section>
-          <q-card-section>
-            <q-list separator dense>
-              <q-item>
-                <q-item-section class="text-grey-8">Folio:</q-item-section>
-                <q-item-section side class="text-weight-bold">{{
+
+          <q-card-section class="cuerpo-detalle q-pt-md">
+            <div class="row items-center justify-between banda-detalle q-pa-sm q-mb-md">
+              <div>
+                <div class="text-caption text-dg-texto-tenue">Folio</div>
+                <strong class="text-h6 text-dg-acento cifras-detalle">{{
                   documentoSeleccionado.folio
-                }}</q-item-section>
-              </q-item>
-              <q-item>
-                <q-item-section class="text-grey-8">Cliente:</q-item-section>
-                <q-item-section side class="text-weight-bold">{{
-                  documentoSeleccionado.cliente
-                }}</q-item-section>
-              </q-item>
-              <q-item>
-                <q-item-section class="text-grey-8">Tipo de documento:</q-item-section>
-                <q-item-section side class="text-weight-bold">{{
-                  documentoSeleccionado.tipo
-                }}</q-item-section>
-              </q-item>
-              <q-item>
-                <q-item-section class="text-grey-8">Prioridad:</q-item-section>
-                <q-item-section side class="text-weight-bold">{{
-                  documentoSeleccionado.prioridad
-                }}</q-item-section>
-              </q-item>
-              <q-item v-if="documentoSeleccionado.fechaEntrega">
-                <q-item-section class="text-grey-8">Estado actual:</q-item-section>
-                <q-item-section side class="text-weight-bold">{{
-                  estiloDeEstadoDocumento(documentoSeleccionado.estado).etiqueta
-                }}</q-item-section>
-              </q-item>
-              <q-item v-if="documentoSeleccionado.fechaEntrega">
-                <q-item-section class="text-grey-8">Contador que recibió:</q-item-section>
-                <q-item-section side class="text-weight-bold">{{
-                  documentoSeleccionado.contador || 'Sin contador'
-                }}</q-item-section>
-              </q-item>
-              <q-item v-if="documentoSeleccionado.fechaEntrega">
-                <q-item-section class="text-grey-8">Entregado el:</q-item-section>
-                <q-item-section side class="text-weight-bold">{{
-                  formatearFechaHora(documentoSeleccionado.fechaEntrega)
-                }}</q-item-section>
-              </q-item>
-              <q-item v-if="documentoSeleccionado.fechaEntrega">
-                <q-item-section class="text-grey-8">Entregado por:</q-item-section>
-                <q-item-section side class="text-weight-bold">{{
-                  documentoSeleccionado.entregadoPor || '—'
-                }}</q-item-section>
-              </q-item>
-              <q-item v-if="documentoSeleccionado.comentarios">
-                <q-item-section class="text-grey-8">Observación de la entrega:</q-item-section>
-                <q-item-section side class="text-weight-bold texto-observacion">{{
-                  documentoSeleccionado.comentarios
-                }}</q-item-section>
-              </q-item>
-              <q-item v-if="!documentoSeleccionado.fechaEntrega">
-                <q-item-section class="text-grey-8">Recibido por:</q-item-section>
-                <q-item-section side class="text-weight-bold">{{
-                  documentoSeleccionado.recibidoPor
-                }}</q-item-section>
-              </q-item>
-              <q-item>
-                <q-item-section class="text-grey-8">Recepción:</q-item-section>
-                <q-item-section side class="text-weight-bold">{{
-                  formatearFechaHora(documentoSeleccionado.fechaRecepcion)
-                }}</q-item-section>
-              </q-item>
-              <q-item v-if="!documentoSeleccionado.fechaEntrega">
-                <q-item-section class="text-grey-8">Fecha límite:</q-item-section>
-                <q-item-section side class="text-weight-bold">{{
-                  formatearDia(documentoSeleccionado.fechaLimite)
-                }}</q-item-section>
-              </q-item>
-              <q-item>
-                <q-item-section class="text-grey-8">Periodo:</q-item-section>
-                <q-item-section side class="text-weight-bold">{{
-                  documentoSeleccionado.periodo
-                }}</q-item-section>
-              </q-item>
-              <q-item v-if="documentoSeleccionado.observaciones">
-                <q-item-section class="text-grey-8">Observaciones:</q-item-section>
-                <q-item-section side class="text-weight-bold">{{
-                  documentoSeleccionado.observaciones
-                }}</q-item-section>
-              </q-item>
-            </q-list>
+                }}</strong>
+              </div>
+              <q-chip
+                v-if="documentoSeleccionado.fechaEntrega"
+                size="sm"
+                icon="task_alt"
+                class="chip-doc chip-doc--completado"
+              >
+                Entregado el {{ formatearFechaHora(documentoSeleccionado.fechaEntrega) }}
+              </q-chip>
+              <q-chip v-else size="sm" icon="inventory_2" class="chip-doc chip-doc--en-proceso">
+                Por entregar
+              </q-chip>
+            </div>
+
+            <div class="titulo-seccion-detalle text-dg-texto-tenue">Documento</div>
+            <div class="rejilla-detalle q-mb-md">
+              <div class="campo-detalle">
+                <q-icon name="business" size="20px" class="text-dg-acento" aria-hidden="true" />
+                <div class="col">
+                  <div class="etiqueta-detalle text-dg-texto-tenue">Cliente</div>
+                  <div class="valor-detalle text-dg-texto">{{ documentoSeleccionado.cliente }}</div>
+                </div>
+              </div>
+              <div class="campo-detalle">
+                <q-icon name="article" size="20px" class="text-dg-acento" aria-hidden="true" />
+                <div class="col">
+                  <div class="etiqueta-detalle text-dg-texto-tenue">Tipo de documento</div>
+                  <div class="valor-detalle text-dg-texto">{{ documentoSeleccionado.tipo }}</div>
+                </div>
+              </div>
+              <div class="campo-detalle">
+                <q-icon name="flag" size="20px" class="text-dg-acento" aria-hidden="true" />
+                <div class="col">
+                  <div class="etiqueta-detalle text-dg-texto-tenue">Prioridad</div>
+                  <div class="valor-detalle text-dg-texto">
+                    <q-chip
+                      :class="estiloDePrioridadDocumento(documentoSeleccionado.prioridad).chip"
+                      size="sm"
+                      class="q-ma-none"
+                    >
+                      {{ etiquetaDePrioridad(documentoSeleccionado.prioridad) }}
+                    </q-chip>
+                  </div>
+                </div>
+              </div>
+              <div class="campo-detalle">
+                <q-icon name="event" size="20px" class="text-dg-acento" aria-hidden="true" />
+                <div class="col">
+                  <div class="etiqueta-detalle text-dg-texto-tenue">Periodo</div>
+                  <div class="valor-detalle text-dg-texto">{{ documentoSeleccionado.periodo }}</div>
+                </div>
+              </div>
+              <div v-if="!documentoSeleccionado.fechaEntrega" class="campo-detalle">
+                <q-icon name="schedule" size="20px" class="text-dg-acento" aria-hidden="true" />
+                <div class="col">
+                  <div class="etiqueta-detalle text-dg-texto-tenue">Fecha límite</div>
+                  <div class="valor-detalle text-dg-texto">
+                    {{ formatearDia(documentoSeleccionado.fechaLimite) }}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <q-separator class="separador-detalle q-mb-md" />
+            <div class="titulo-seccion-detalle text-dg-texto-tenue">Recepción</div>
+            <div class="rejilla-detalle q-mb-md">
+              <div v-if="!documentoSeleccionado.fechaEntrega" class="campo-detalle">
+                <q-icon name="person" size="20px" class="text-dg-acento" aria-hidden="true" />
+                <div class="col">
+                  <div class="etiqueta-detalle text-dg-texto-tenue">Recibido por</div>
+                  <div class="valor-detalle text-dg-texto">
+                    {{ documentoSeleccionado.recibidoPor }}
+                  </div>
+                </div>
+              </div>
+              <div class="campo-detalle">
+                <q-icon
+                  name="move_to_inbox"
+                  size="20px"
+                  class="text-dg-acento"
+                  aria-hidden="true"
+                />
+                <div class="col">
+                  <div class="etiqueta-detalle text-dg-texto-tenue">Recepción</div>
+                  <div class="valor-detalle text-dg-texto cifras-detalle">
+                    {{ formatearFechaHora(documentoSeleccionado.fechaRecepcion) }}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <template v-if="documentoSeleccionado.fechaEntrega">
+              <q-separator class="separador-detalle q-mb-md" />
+              <div class="titulo-seccion-detalle text-dg-texto-tenue">Entrega al contador</div>
+              <div class="rejilla-detalle q-mb-md">
+                <div class="campo-detalle">
+                  <q-icon name="sync_alt" size="20px" class="text-dg-acento" aria-hidden="true" />
+                  <div class="col">
+                    <div class="etiqueta-detalle text-dg-texto-tenue">Estado actual</div>
+                    <div class="valor-detalle text-dg-texto">
+                      {{ estiloDeEstadoDocumento(documentoSeleccionado.estado).etiqueta }}
+                    </div>
+                  </div>
+                </div>
+                <div class="campo-detalle">
+                  <q-icon name="badge" size="20px" class="text-dg-acento" aria-hidden="true" />
+                  <div class="col">
+                    <div class="etiqueta-detalle text-dg-texto-tenue">Contador que recibió</div>
+                    <div class="valor-detalle text-dg-texto">
+                      {{ documentoSeleccionado.contador || 'Sin contador' }}
+                    </div>
+                  </div>
+                </div>
+                <div class="campo-detalle">
+                  <q-icon name="task_alt" size="20px" class="text-dg-acento" aria-hidden="true" />
+                  <div class="col">
+                    <div class="etiqueta-detalle text-dg-texto-tenue">Entregado el</div>
+                    <div class="valor-detalle text-dg-texto cifras-detalle">
+                      {{ formatearFechaHora(documentoSeleccionado.fechaEntrega) }}
+                    </div>
+                  </div>
+                </div>
+                <div class="campo-detalle">
+                  <q-icon name="person" size="20px" class="text-dg-acento" aria-hidden="true" />
+                  <div class="col">
+                    <div class="etiqueta-detalle text-dg-texto-tenue">Entregado por</div>
+                    <div class="valor-detalle text-dg-texto">
+                      {{ documentoSeleccionado.entregadoPor || '—' }}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <div v-if="documentoSeleccionado.comentarios" class="bloque-texto-detalle q-mb-md">
+              <div class="campo-detalle">
+                <q-icon name="comment" size="20px" class="text-dg-acento" aria-hidden="true" />
+                <div class="col">
+                  <div class="etiqueta-detalle text-dg-texto-tenue">Observación de la entrega</div>
+                  <div class="texto-largo-detalle text-dg-texto">
+                    {{ documentoSeleccionado.comentarios }}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div v-if="documentoSeleccionado.observaciones" class="bloque-texto-detalle">
+              <div class="campo-detalle">
+                <q-icon name="notes" size="20px" class="text-dg-acento" aria-hidden="true" />
+                <div class="col">
+                  <div class="etiqueta-detalle text-dg-texto-tenue">Observaciones</div>
+                  <div class="texto-largo-detalle text-dg-texto">
+                    {{ documentoSeleccionado.observaciones }}
+                  </div>
+                </div>
+              </div>
+            </div>
           </q-card-section>
-          <q-card-actions align="right" class="q-pr-md q-pb-md">
+
+          <q-card-actions align="right" class="acciones-detalle q-pr-md q-py-sm">
             <q-btn
               flat
               label="Cerrar"
-              color="grey-8"
+              color="dg-texto-tenue"
               v-close-popup
               class="control-touch boton-presionable"
             />
@@ -893,6 +969,7 @@ import { resumirPendientes } from '@/modulos/documentos/composables/resumenDirec
 import { textoRfc } from '@/modulos/documentos/composables/clientesVista.js'
 import { estiloDeEstadoDocumento } from '@/modulos/documentos/composables/estadoDocumentoVista.js'
 import { estiloDePrioridadDocumento } from '@/modulos/documentos/composables/prioridadVista.js'
+import { etiquetaDePrioridad } from '@/modulos/documentos/composables/etiquetaPrioridad.js'
 import { combinarFilas, filtrarFilas } from '@/modulos/documentos/composables/entregadosVista.js'
 import { crearLienzoFirma, tintaDePaleta } from '@/modulos/documentos/composables/lienzoFirma.js'
 
@@ -1384,20 +1461,105 @@ onMounted(() => {
 }
 
 .dialogo-detalle {
-  width: 520px;
+  width: 560px;
   max-width: 95vw;
   max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  background-color: var(--dg-superficie);
+}
+
+.encabezado-detalle {
+  border-bottom: 1px solid var(--dg-borde);
+}
+
+.titulo-detalle {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.boton-cerrar-detalle {
+  flex: none;
+}
+
+.cuerpo-detalle {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.acciones-detalle {
+  border-top: 1px solid var(--dg-borde);
+}
+
+/* Banda del folio con la situación del documento */
+.banda-detalle {
+  background-color: var(--dg-fondo-seleccion);
+  border: 1px solid var(--dg-acento);
+  border-radius: 8px;
+  gap: 8px;
+}
+
+.cifras-detalle {
+  font-variant-numeric: tabular-nums;
+}
+
+.titulo-seccion-detalle {
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.separador-detalle {
+  background-color: var(--dg-borde);
+}
+
+/* Rejilla de campos: dos columnas en escritorio, una en celular */
+.rejilla-detalle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+}
+
+.campo-detalle {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.etiqueta-detalle {
+  font-size: 0.75rem;
+}
+
+.valor-detalle {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Textos largos (observaciones): recuadro con scroll propio */
+.texto-largo-detalle {
+  background-color: var(--dg-fondo-panel);
+  border: 1px solid var(--dg-borde);
+  border-radius: 8px;
+  padding: 8px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+@media (max-width: 599px) {
+  .rejilla-detalle {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* El diálogo de confirmación no necesita ancho fijo: se ajusta a su contenido */
 .dialogo-confirmacion {
   max-width: 90vw;
-}
-
-/* Cabecera del detalle: neutro institucional (en lugar de `bg-grey-2`) */
-.cabecera-detalle {
-  background-color: $secondary-white-alternative;
 }
 
 /* Banda de contexto del cliente y tipo de documento. Antes `bg-blue-1` (#e3f2fd),
@@ -1450,13 +1612,6 @@ onMounted(() => {
 /* Selector del mes de entrega (aparece con el toggle «Mostrar entregados») */
 .selector-mes-entrega {
   width: 224px;
-}
-
-/* Observación de la entrega: puede ser larga, se acomoda en varias líneas */
-.texto-observacion {
-  white-space: normal;
-  text-align: right;
-  max-width: 60%;
 }
 
 /* Anchos de los filtros, para que no se compriman en pantallas medianas */
