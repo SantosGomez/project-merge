@@ -21,7 +21,13 @@ describe('rebanada 50 · encabezado y secciones', () => {
     contiene('Recepción de documentos')
     contiene('Registra lo que entrega el cliente y genera su acuse firmado.')
     contiene('El folio se asigna al registrar.')
-    assert.doesNotMatch(SOLO_PLANTILLA, /<q-chip/, 'el chip del folio ya no existe')
+    // Rebanada 68 (aprobado por el usuario): el diálogo del acuse sí usa chips (prioridad y
+    // guardado); la prohibición sigue para el formulario, donde estaba el chip del folio.
+    const inicioAcuse = SOLO_PLANTILLA.search(/<q-dialog\s+v-model="mostrarAcuse"/)
+    assert.notEqual(inicioAcuse, -1, 'no se encontró el diálogo del acuse')
+    const finAcuse = SOLO_PLANTILLA.indexOf('</q-dialog>', inicioAcuse)
+    const sinAcuse = SOLO_PLANTILLA.slice(0, inicioAcuse) + SOLO_PLANTILLA.slice(finAcuse)
+    assert.doesNotMatch(sinAcuse, /<q-chip/, 'el chip del folio ya no existe')
   })
 
   test('secciones sin mayúsculas tipo inglés', () => {

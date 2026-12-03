@@ -733,18 +733,49 @@
             @show="guardarAcuseEnCarpeta"
           >
             <q-card class="dialogo-acuse">
-              <q-card-section class="row items-center bg-primary text-white rounded-borders">
-                <q-icon name="verified" size="32px" class="q-mr-sm" />
-                <div>
-                  <div class="text-h6 text-weight-bold">Acuse de recepción</div>
-                  <div class="text-caption">Grupo DCA — Recepción de Documentación</div>
+              <q-card-section class="encabezado-acuse row items-center no-wrap">
+                <q-avatar size="40px" class="bg-dg-fondo-seleccion text-dg-acento q-mr-sm">
+                  <q-icon name="verified" size="24px" aria-hidden="true" />
+                </q-avatar>
+                <div class="col">
+                  <div class="text-h6 text-weight-bold text-dg-texto">Acuse de recepción</div>
+                  <div class="text-caption text-dg-texto-tenue">
+                    Grupo DCA — Recepción de Documentación
+                  </div>
+                  <div aria-live="polite" class="q-mt-xs">
+                    <q-chip
+                      v-if="subiendoArchivos"
+                      dense
+                      class="chip-guardado bg-dg-fondo-seleccion text-dg-texto"
+                      aria-label="Guardando los archivos y el acuse en la carpeta del cliente…"
+                    >
+                      <q-spinner color="dg-acento" size="14px" class="q-mr-xs" />
+                      Guardando…
+                      <q-tooltip
+                        >Guardando los archivos y el acuse en la carpeta del cliente…</q-tooltip
+                      >
+                    </q-chip>
+                    <q-chip
+                      v-else-if="archivosGuardados"
+                      dense
+                      class="chip-guardado bg-dg-exito-fondo text-dg-exito"
+                      aria-label="Los archivos y el acuse quedaron guardados en la carpeta del cliente."
+                    >
+                      <q-icon name="check_circle" size="16px" class="q-mr-xs" aria-hidden="true" />
+                      Guardado en la carpeta del cliente
+                      <q-tooltip
+                        >Los archivos y el acuse quedaron guardados en la carpeta del
+                        cliente.</q-tooltip
+                      >
+                    </q-chip>
+                  </div>
                 </div>
-                <q-space />
                 <q-btn
                   icon="close"
                   flat
                   round
                   dense
+                  color="dg-texto-tenue"
                   aria-label="Cerrar acuse de recepción"
                   v-close-popup
                   class="control-touch boton-presionable"
@@ -753,88 +784,159 @@
                 </q-btn>
               </q-card-section>
 
-              <q-card-section class="q-pt-md">
+              <q-card-section class="cuerpo-acuse q-pt-md">
+                <q-banner
+                  v-if="!subiendoArchivos && !archivosGuardados && archivosPendientes.length"
+                  class="bg-dg-importante-fondo text-dg-importante-texto q-mb-md"
+                  rounded
+                  role="alert"
+                >
+                  <template #avatar>
+                    <q-icon name="cloud_off" aria-hidden="true" />
+                  </template>
+                  {{ textoArchivosPendientes(archivosPendientes) }} El documento sí quedó
+                  registrado.
+                  <template #action>
+                    <q-btn
+                      flat
+                      no-caps
+                      icon="refresh"
+                      label="Reintentar"
+                      :loading="reintentando"
+                      @click="reintentarPendientes"
+                      class="control-touch boton-presionable"
+                    >
+                      <q-tooltip
+                        >Volver a intentar guardar estos archivos en la carpeta del
+                        cliente</q-tooltip
+                      >
+                    </q-btn>
+                  </template>
+                </q-banner>
+
                 <div
                   class="row justify-between items-center q-mb-md banda-acuse q-pa-sm rounded-borders"
                 >
                   <div>
-                    <span class="text-caption text-black">Folio</span><br />
-                    <strong class="text-subtitle1 text-secondary-black">{{
+                    <span class="text-caption text-dg-texto-tenue">Folio</span><br />
+                    <strong class="text-h6 text-dg-acento cifras-acuse">{{
                       acuseData.folio
                     }}</strong>
                   </div>
                   <div class="text-right">
-                    <span class="text-caption text-black">Fecha y hora</span><br />
-                    <strong class="text-caption">{{
+                    <span class="text-caption text-dg-texto-tenue">Fecha y hora</span><br />
+                    <strong class="text-dg-texto cifras-acuse">{{
                       formatearFechaHora(acuseData.fechaRecepcion)
                     }}</strong>
                   </div>
                 </div>
 
-                <q-list separator dense>
-                  <q-item
-                    ><q-item-section class="text-grey-8">Empresa</q-item-section
-                    ><q-item-section class="text-right text-weight-bold">{{
-                      acuseData.empresa
-                    }}</q-item-section></q-item
-                  >
-                  <q-item
-                    ><q-item-section class="text-grey-8">Cliente</q-item-section
-                    ><q-item-section class="text-right text-weight-bold">{{
-                      acuseData.cliente
-                    }}</q-item-section></q-item
-                  >
-                  <q-item
-                    ><q-item-section class="text-grey-8">Asunto</q-item-section
-                    ><q-item-section class="text-right text-weight-bold">{{
-                      acuseData.asunto
-                    }}</q-item-section></q-item
-                  >
-                  <q-item
-                    ><q-item-section class="text-grey-8">Departamento</q-item-section
-                    ><q-item-section class="text-right text-weight-bold">{{
-                      acuseData.departamento
-                    }}</q-item-section></q-item
-                  >
-                  <q-item
-                    ><q-item-section class="text-grey-8">Prioridad</q-item-section
-                    ><q-item-section class="text-right text-weight-bold">{{
-                      etiquetaDePrioridad(acuseData.prioridad)
-                    }}</q-item-section></q-item
-                  >
-                  <q-item
-                    ><q-item-section class="text-grey-8">Vía de entrega</q-item-section
-                    ><q-item-section class="text-right text-weight-bold">{{
-                      acuseData.viaEntrega
-                    }}</q-item-section></q-item
-                  >
-                  <q-item
-                    ><q-item-section class="text-grey-8">Fecha límite de atención</q-item-section
-                    ><q-item-section class="text-right text-weight-bold">{{
-                      formatearFecha(acuseData.fechaLimite)
-                    }}</q-item-section></q-item
-                  >
-                  <q-item
-                    ><q-item-section class="text-grey-8">Periodo</q-item-section
-                    ><q-item-section class="text-right text-weight-bold">{{
-                      acuseData.periodo
-                    }}</q-item-section></q-item
-                  >
-                  <q-item
-                    ><q-item-section class="text-grey-8">Archivos</q-item-section
-                    ><q-item-section class="text-right text-weight-bold">{{
-                      acuseData.archivos + ' archivo(s)'
-                    }}</q-item-section></q-item
-                  >
-                </q-list>
+                <div class="titulo-seccion-acuse text-dg-texto-tenue">Documento</div>
+                <div class="rejilla-acuse q-mb-md">
+                  <div class="campo-acuse">
+                    <q-icon name="subject" size="20px" class="text-dg-acento" aria-hidden="true" />
+                    <div class="col">
+                      <div class="etiqueta-acuse text-dg-texto-tenue">Asunto</div>
+                      <div class="valor-acuse text-dg-texto">{{ acuseData.asunto }}</div>
+                    </div>
+                  </div>
+                  <div class="campo-acuse">
+                    <q-icon name="event" size="20px" class="text-dg-acento" aria-hidden="true" />
+                    <div class="col">
+                      <div class="etiqueta-acuse text-dg-texto-tenue">Periodo</div>
+                      <div class="valor-acuse text-dg-texto">{{ acuseData.periodo }}</div>
+                    </div>
+                  </div>
+                  <div class="campo-acuse">
+                    <q-icon
+                      name="apartment"
+                      size="20px"
+                      class="text-dg-acento"
+                      aria-hidden="true"
+                    />
+                    <div class="col">
+                      <div class="etiqueta-acuse text-dg-texto-tenue">Departamento</div>
+                      <div class="valor-acuse text-dg-texto">{{ acuseData.departamento }}</div>
+                    </div>
+                  </div>
+                  <div class="campo-acuse">
+                    <q-icon name="flag" size="20px" class="text-dg-acento" aria-hidden="true" />
+                    <div class="col">
+                      <div class="etiqueta-acuse text-dg-texto-tenue">Prioridad</div>
+                      <div class="valor-acuse text-dg-texto">
+                        <q-chip
+                          :class="estiloDePrioridadDocumento(acuseData.prioridad).chip"
+                          size="sm"
+                          class="q-ma-none"
+                          >{{ etiquetaDePrioridad(acuseData.prioridad) }}</q-chip
+                        >
+                      </div>
+                    </div>
+                  </div>
+                  <div class="campo-acuse">
+                    <q-icon
+                      name="attach_file"
+                      size="20px"
+                      class="text-dg-acento"
+                      aria-hidden="true"
+                    />
+                    <div class="col">
+                      <div class="etiqueta-acuse text-dg-texto-tenue">Archivos</div>
+                      <div class="valor-acuse text-dg-texto">
+                        {{ acuseData.archivos + ' archivo(s)' }}
+                      </div>
+                    </div>
+                  </div>
+                  <div class="campo-acuse">
+                    <q-icon name="schedule" size="20px" class="text-dg-acento" aria-hidden="true" />
+                    <div class="col">
+                      <div class="etiqueta-acuse text-dg-texto-tenue">Fecha límite de atención</div>
+                      <div class="valor-acuse text-dg-texto cifras-acuse">
+                        {{ formatearFecha(acuseData.fechaLimite) }}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <q-separator color="dg-borde" class="q-mb-md" />
+
+                <div class="titulo-seccion-acuse text-dg-texto-tenue">Entrega</div>
+                <div class="rejilla-acuse">
+                  <div class="campo-acuse">
+                    <q-icon name="person" size="20px" class="text-dg-acento" aria-hidden="true" />
+                    <div class="col">
+                      <div class="etiqueta-acuse text-dg-texto-tenue">Cliente</div>
+                      <div class="valor-acuse text-dg-texto">{{ acuseData.cliente }}</div>
+                    </div>
+                  </div>
+                  <div class="campo-acuse">
+                    <q-icon name="business" size="20px" class="text-dg-acento" aria-hidden="true" />
+                    <div class="col">
+                      <div class="etiqueta-acuse text-dg-texto-tenue">Empresa</div>
+                      <div class="valor-acuse text-dg-texto">{{ acuseData.empresa }}</div>
+                    </div>
+                  </div>
+                  <div class="campo-acuse">
+                    <q-icon
+                      name="local_shipping"
+                      size="20px"
+                      class="text-dg-acento"
+                      aria-hidden="true"
+                    />
+                    <div class="col">
+                      <div class="etiqueta-acuse text-dg-texto-tenue">Vía de entrega</div>
+                      <div class="valor-acuse text-dg-texto">{{ acuseData.viaEntrega }}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <q-separator color="dg-borde" class="q-my-md" />
 
                 <!-- Sección de Firmas Estampadas en el Acuse -->
-                <div class="q-mt-md text-h6 text-weight-bold text-grey-8">
-                  Firmas de conformidad
-                </div>
+                <div class="titulo-seccion-acuse text-dg-texto-tenue">Firmas de conformidad</div>
                 <div class="row q-col-gutter-sm q-mt-xs">
                   <div class="col-6 text-center">
-                    <div class="q-pa-xs borde-firma rounded-borders bg-white">
+                    <div class="borde-firma q-pa-xs">
                       <img
                         v-if="acuseData.firmaClienteUrl"
                         :src="acuseData.firmaClienteUrl"
@@ -845,12 +947,14 @@
                       />
                       <div v-else class="sin-firma">Sin firma dibujada</div>
                     </div>
-                    <div class="text-caption text-weight-bold q-mt-xs text-grey-8">Entregó</div>
-                    <div class="pie-firma text-grey-8">{{ acuseData.cliente || 'Cliente' }}</div>
+                    <div class="text-caption text-weight-bold q-mt-xs text-dg-texto">Entregó</div>
+                    <div class="pie-firma text-dg-texto-tenue">
+                      {{ acuseData.cliente || 'Cliente' }}
+                    </div>
                   </div>
 
                   <div class="col-6 text-center">
-                    <div class="q-pa-xs borde-firma rounded-borders bg-white">
+                    <div class="borde-firma q-pa-xs">
                       <img
                         v-if="acuseData.firmaRecepcionUrl"
                         :src="acuseData.firmaRecepcionUrl"
@@ -861,60 +965,28 @@
                       />
                       <div v-else class="sin-firma">Sin firma dibujada</div>
                     </div>
-                    <div class="text-caption text-weight-bold q-mt-xs text-grey-8">Recibió</div>
-                    <div class="pie-firma text-grey-8">
+                    <div class="text-caption text-weight-bold q-mt-xs text-dg-texto">Recibió</div>
+                    <div class="pie-firma text-dg-texto-tenue">
                       {{ acuseData.empresa || 'Recepción DCA' }}
                     </div>
                   </div>
                 </div>
 
-                <div class="q-mt-md nota-acuse q-pa-sm rounded-borders">
-                  Este acuse confirma que el Grupo DCA recibió la documentación para su revisión
-                  contable.
-                </div>
-
-                <!-- Estado del guardado en la carpeta del cliente -->
-                <div aria-live="polite" class="q-mt-md">
-                  <div v-if="subiendoArchivos" class="row items-center no-wrap text-grey-8">
-                    <q-spinner color="primary" size="18px" class="q-mr-sm" />
-                    Guardando los archivos y el acuse en la carpeta del cliente…
-                  </div>
-                  <div v-else-if="archivosGuardados" class="row items-center no-wrap text-primary">
-                    <q-icon name="check_circle" size="18px" class="q-mr-sm" />
-                    Los archivos y el acuse quedaron guardados en la carpeta del cliente.
-                  </div>
-                  <q-banner v-else-if="archivosPendientes.length" class="aviso-pendientes" rounded>
-                    <template #avatar>
-                      <q-icon name="cloud_off" />
-                    </template>
-                    {{ textoArchivosPendientes(archivosPendientes) }} El documento sí quedó
-                    registrado.
-                    <template #action>
-                      <q-btn
-                        flat
-                        no-caps
-                        icon="refresh"
-                        label="Reintentar"
-                        :loading="reintentando"
-                        @click="reintentarPendientes"
-                        class="control-touch boton-presionable"
-                      >
-                        <q-tooltip
-                          >Volver a intentar guardar estos archivos en la carpeta del
-                          cliente</q-tooltip
-                        >
-                      </q-btn>
-                    </template>
-                  </q-banner>
+                <div class="q-mt-md nota-acuse row no-wrap items-start text-dg-texto-tenue">
+                  <q-icon name="info" size="18px" class="q-mr-xs" aria-hidden="true" />
+                  <span
+                    >Este acuse confirma que el Grupo DCA recibió la documentación para su revisión
+                    contable.</span
+                  >
                 </div>
               </q-card-section>
 
-              <q-card-actions align="right" class="q-pr-md q-pb-md">
+              <q-card-actions align="right" class="acciones-acuse q-pr-md q-py-sm">
                 <q-btn
                   flat
                   no-caps
                   label="Cerrar"
-                  color="grey-8"
+                  color="dg-texto-tenue"
                   v-close-popup
                   class="control-touch boton-presionable"
                 />
@@ -957,6 +1029,7 @@ import {
   TIPOS_RECEPCION,
 } from '@/modulos/documentos/composables/autollenado.js'
 import { esErrorHTTP, detallesDeError } from '@/modulos/documentos/servicios/cliente.js'
+import { estiloDePrioridadDocumento } from '@/modulos/documentos/composables/prioridadVista.js'
 import AcuseImprimir from '@/modulos/documentos/components/AcuseImprimir.vue'
 import SelectorClienteDialogo from '@/modulos/documentos/components/SelectorClienteDialogo.vue'
 import AutollenadoDialogo from '@/modulos/documentos/components/AutollenadoDialogo.vue'
@@ -1515,17 +1588,76 @@ const resetForm = () => {
   cursor: pointer;
 }
 
-/* Diálogo del acuse: las medidas van en clase, no en estilo en línea */
+/* Diálogo del acuse: tarjeta en columna; encabezado y acciones fijos, solo el cuerpo hace scroll */
 .dialogo-acuse {
   width: 580px;
   max-width: 95vw;
   max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  background-color: var(--dg-superficie);
+}
+
+.encabezado-acuse {
+  border-bottom: 1px solid var(--dg-borde);
+}
+
+.cuerpo-acuse {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.acciones-acuse {
+  border-top: 1px solid var(--dg-borde);
 }
 
 /* Banda del folio y la fecha dentro del acuse */
 .banda-acuse {
-  background-color: $secondary;
+  background-color: var(--dg-fondo-seleccion);
+  border: 1px solid var(--dg-acento);
+  border-radius: 8px;
+}
+
+.cifras-acuse {
+  font-variant-numeric: tabular-nums;
+}
+
+.titulo-seccion-acuse {
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+/* Rejilla de campos: dos columnas en escritorio, una en celular */
+.rejilla-acuse {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+}
+
+.campo-acuse {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.etiqueta-acuse {
+  font-size: 0.75rem;
+}
+
+.valor-acuse {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 599px) {
+  .rejilla-acuse {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Prioridad BAJA: neutro institucional, porque es la que no requiere atención */
@@ -1543,15 +1675,12 @@ const resetForm = () => {
   background-color: $secondary-white-alternative;
 }
 
-/* Marco de las firmas estampadas en el acuse. Antes el borde era de 1px en
-   $secondary-white-alternative y no se veía nada; el comprobante impreso
-   necesita que se distinga la firma del resto. */
+/* Cada firma va sobre una línea; la imagen declara width y height en el marcado para que
+   no salte al mostrarse y el CSS solo la adapta al ancho disponible. */
 .borde-firma {
-  border: 1px solid $secondary-white;
+  border-bottom: 1px solid var(--dg-borde-fuerte);
 }
 
-/* La imagen declara width y height en el marcado para que el marco no salte al
-   mostrarse; el CSS solo la adapta al ancho disponible. */
 .firma-imagen {
   max-width: 100%;
   object-fit: contain;
@@ -1560,18 +1689,17 @@ const resetForm = () => {
 .sin-firma {
   height: 60px;
   line-height: 60px;
-  color: $primary;
+  color: var(--dg-texto-tenue);
 }
 
 /* Pie de firma: 0.8rem es más legible que el 0.7rem que llevaba en línea */
 .pie-firma {
   font-size: 0.8rem;
+  overflow-wrap: anywhere;
 }
 
-/* Nota al pie del acuse: neutro institucional (en lugar de `bg-grey-2`) */
+/* Nota al pie del acuse: sin fondo, en texto tenue */
 .nota-acuse {
-  background-color: $secondary-white-alternative;
-  color: $primary;
   font-size: 0.8rem;
 }
 
