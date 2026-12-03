@@ -175,9 +175,18 @@ describe('rebanada 70 · entrega al cliente en el detalle de Direccionamiento', 
     assert.match(seccion, /documentoSeleccionado\.recibeCliente \|\| '—'/)
     assert.match(seccion, /documentoSeleccionado\.entregadoClientePor \|\| '—'/)
     assert.ok(PLANO.indexOf('Entrega al contador') < PLANO.indexOf('Entrega al cliente</div>'))
-    assert.ok(
-      PLANO.indexOf('Entrega al cliente</div>') < PLANO.indexOf('Observación de la entrega'),
+  })
+
+  test('«Observación de la entrega» va dentro de «Entrega al contador», antes de la del cliente', () => {
+    const contador = PLANO.indexOf('Entrega al contador')
+    const observacion = PLANO.indexOf('Observación de la entrega')
+    const cliente = PLANO.indexOf('Entrega al cliente</div>')
+    assert.ok(contador < observacion && observacion < cliente)
+    // Sigue dentro del bloque que solo existe con fechaEntrega
+    const bloque = PLANO.slice(
+      PLANO.indexOf('<template v-if="documentoSeleccionado.fechaEntrega">'),
     )
+    assert.ok(bloque.indexOf('Observación de la entrega') < bloque.indexOf('</template>'))
   })
 
   test('segundo chip «Entregado al cliente el …» en la banda del folio', () => {

@@ -874,6 +874,19 @@
                   </div>
                 </div>
               </div>
+              <div v-if="documentoSeleccionado.comentarios" class="bloque-texto-detalle q-mb-md">
+                <div class="campo-detalle">
+                  <q-icon name="comment" size="20px" class="text-dg-acento" aria-hidden="true" />
+                  <div class="col">
+                    <div class="etiqueta-detalle text-dg-texto-tenue">
+                      Observación de la entrega
+                    </div>
+                    <div class="texto-largo-detalle text-dg-texto">
+                      {{ documentoSeleccionado.comentarios }}
+                    </div>
+                  </div>
+                </div>
+              </div>
             </template>
 
             <template v-if="documentoSeleccionado.fechaEntregaCliente">
@@ -909,18 +922,6 @@
                 </div>
               </div>
             </template>
-
-            <div v-if="documentoSeleccionado.comentarios" class="bloque-texto-detalle q-mb-md">
-              <div class="campo-detalle">
-                <q-icon name="comment" size="20px" class="text-dg-acento" aria-hidden="true" />
-                <div class="col">
-                  <div class="etiqueta-detalle text-dg-texto-tenue">Observación de la entrega</div>
-                  <div class="texto-largo-detalle text-dg-texto">
-                    {{ documentoSeleccionado.comentarios }}
-                  </div>
-                </div>
-              </div>
-            </div>
             <div v-if="documentoSeleccionado.observaciones" class="bloque-texto-detalle">
               <div class="campo-detalle">
                 <q-icon name="notes" size="20px" class="text-dg-acento" aria-hidden="true" />
