@@ -794,8 +794,8 @@ describe("rutaEntregarDocumento (entrega formal al contador)", () => {
       {
         contadorId: 13,
         // En la base ya no va el Base64 sino la ruta relativa del PNG.
-        firmaRecep: path.join("0042 ACME SA", "2026", "10 OCTUBRE", "DCA-2026-0005", "firma-entrega.png"),
-        firmaContador: path.join("0042 ACME SA", "2026", "10 OCTUBRE", "DCA-2026-0005", "firma-contador.png"),
+        firmaRecep: path.join("0042 ACME SA", "10 OCTUBRE", "DCA-2026-0005 firma-entrega.png"),
+        firmaContador: path.join("0042 ACME SA", "10 OCTUBRE", "DCA-2026-0005 firma-contador.png"),
         documentoId: 5,
       },
     ]);

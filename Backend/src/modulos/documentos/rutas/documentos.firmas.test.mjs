@@ -87,9 +87,9 @@ describe('rutaDocumentos: firmas de la recepción como archivos', () => {
     const res = await rutaDocumentos(bd.pool, datos(), 1, base)
 
     assert.equal(res.status, 200, JSON.stringify(res.body))
-    const carpeta = path.join('0042 ACME TRANSLOGISTICS SA DE CV', '2026', '10 OCTUBRE', res.body.folio)
-    const rutaCliente = path.join(carpeta, 'firma-cliente.png')
-    const rutaRecep = path.join(carpeta, 'firma-recepcion.png')
+    const carpeta = path.join('0042 ACME TRANSLOGISTICS SA DE CV', '10 OCTUBRE')
+    const rutaCliente = path.join(carpeta, `${res.body.folio} firma-cliente.png`)
+    const rutaRecep = path.join(carpeta, `${res.body.folio} firma-recepcion.png`)
     assert.deepEqual(await fs.readFile(path.join(base, rutaCliente)), CLIENTE.bytes)
     assert.deepEqual(await fs.readFile(path.join(base, rutaRecep)), RECEPCION.bytes)
 
@@ -159,13 +159,14 @@ describe('rutaDocumentos: firmas de la recepción como archivos', () => {
   test('⚠️ nunca pisa un archivo que ya se llame firma-cliente.png en la carpeta del documento', async () => {
     const base = await carpetaTemporal()
     const primero = await rutaDocumentos(poolSimulado().pool, datos(), 1, base)
-    const carpeta = path.join(base, '0042 ACME TRANSLOGISTICS SA DE CV', '2026', '10 OCTUBRE', primero.body.folio)
-    const original = await fs.readFile(path.join(carpeta, 'firma-cliente.png'))
+    const carpeta = path.join(base, '0042 ACME TRANSLOGISTICS SA DE CV', '10 OCTUBRE')
+    const archivo = `${primero.body.folio} firma-cliente.png`
+    const original = await fs.readFile(path.join(carpeta, archivo))
     // Misma carpeta otra vez (mismo consecutivo simulado): el archivo anterior se conserva.
     const bd = poolSimulado()
     const segundo = await rutaDocumentos(bd.pool, datos(), 1, base)
     assert.equal(segundo.status, 200)
-    assert.deepEqual(await fs.readFile(path.join(carpeta, 'firma-cliente.png')), original)
+    assert.deepEqual(await fs.readFile(path.join(carpeta, archivo)), original)
     const insercion = bd.consultas.find((c) => c.sql.includes('INSERT INTO documentos'))
     assert.ok(insercion.params.some((p) => typeof p === 'string' && p.endsWith('firma-cliente (2).png')))
   })
@@ -217,7 +218,9 @@ describe('rutaEntregarDocumento: firmas de la entrega como archivos', () => {
     return estado
   }
   const entrega = () => ({ contadorId: 13, firmaEntrega: ENTREGA.dataUrl, firmaContador: CONTADOR.dataUrl })
-  const CARPETA = path.join('0042 ACME TRANSLOGISTICS SA DE CV', '2026', '10 OCTUBRE', 'DCA-2026-0005')
+  const CARPETA = path.join('0042 ACME TRANSLOGISTICS SA DE CV', '10 OCTUBRE')
+  const FIRMA_ENTREGA = 'DCA-2026-0005 firma-entrega.png'
+  const FIRMA_CONTADOR = 'DCA-2026-0005 firma-contador.png'
 
   test('guarda las firmas de la entrega como PNG junto al resto del documento y en la base solo las rutas', async () => {
     const base = await carpetaTemporal()
@@ -226,13 +229,13 @@ describe('rutaEntregarDocumento: firmas de la entrega como archivos', () => {
     const res = await rutaEntregarDocumento(bd.pool, 5, entrega(), 9, base)
 
     assert.equal(res.status, 200, JSON.stringify(res.body))
-    assert.deepEqual(await fs.readFile(path.join(base, CARPETA, 'firma-entrega.png')), ENTREGA.bytes)
-    assert.deepEqual(await fs.readFile(path.join(base, CARPETA, 'firma-contador.png')), CONTADOR.bytes)
+    assert.deepEqual(await fs.readFile(path.join(base, CARPETA, FIRMA_ENTREGA)), ENTREGA.bytes)
+    assert.deepEqual(await fs.readFile(path.join(base, CARPETA, FIRMA_CONTADOR)), CONTADOR.bytes)
     const { sql, params } = bd.actualizaciones[0]
     assert.match(sql, /firma_contador_recep_ruta = \?/)
     assert.match(sql, /firma_contador_ruta = \?/)
     assert.doesNotMatch(sql, /firma_contador_recep = |firma_contador = /)
-    assert.deepEqual(params, [13, path.join(CARPETA, 'firma-entrega.png'), path.join(CARPETA, 'firma-contador.png'), 5])
+    assert.deepEqual(params, [13, path.join(CARPETA, FIRMA_ENTREGA), path.join(CARPETA, FIRMA_CONTADOR), 5])
     assert.equal(bd.forUpdate, true, 'la entrega sigue bloqueando la fila')
     assert.equal(bd.confirmada, true)
   })
@@ -286,14 +289,14 @@ describe('rutaEntregarDocumento: firmas de la entrega como archivos', () => {
     const base = await carpetaTemporal()
     await fs.mkdir(path.join(base, CARPETA), { recursive: true })
     await fs.writeFile(path.join(base, CARPETA, 'acuse.pdf'), 'acuse')
-    await fs.writeFile(path.join(base, CARPETA, 'firma-entrega.png'), 'adjunto con el mismo nombre')
+    await fs.writeFile(path.join(base, CARPETA, FIRMA_ENTREGA), 'adjunto con el mismo nombre')
 
     const bd = baseSimulada()
     const res = await rutaEntregarDocumento(bd.pool, 5, entrega(), 9, base)
 
     assert.equal(res.status, 200)
     assert.equal(await fs.readFile(path.join(base, CARPETA, 'acuse.pdf'), 'utf8'), 'acuse')
-    assert.equal(await fs.readFile(path.join(base, CARPETA, 'firma-entrega.png'), 'utf8'), 'adjunto con el mismo nombre')
+    assert.equal(await fs.readFile(path.join(base, CARPETA, FIRMA_ENTREGA), 'utf8'), 'adjunto con el mismo nombre')
     assert.ok(bd.actualizaciones[0].params[1].endsWith('firma-entrega (2).png'))
   })
 })

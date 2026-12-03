@@ -268,9 +268,9 @@ describe('módulo de documentos: recepción de punta a punta', () => {
     for (const [columna, nombre] of Object.entries(nombres)) {
       assert.ok(fila[columna], `${columna} tiene ruta`);
       assert.ok(!path.isAbsolute(fila[columna]), 'la ruta es relativa');
-      assert.strictEqual(path.basename(fila[columna]), nombre);
+      assert.strictEqual(path.basename(fila[columna]), `${documento.folio} ${nombre}`);
       assert.ok(fs.existsSync(path.join(carpeta, fila[columna])), `${nombre} existe en disco`);
-      assert.ok(fila[columna].includes(documento.folio), 'va en la carpeta del folio');
+      assert.ok(fila[columna].includes(documento.folio), 'el nombre del archivo lleva el folio');
     }
     for (const columna of ['firma_cliente', 'firma_recep', 'firma_contador_recep', 'firma_contador']) {
       assert.strictEqual(fila[columna], null, `${columna} (Base64) ya no se escribe`);

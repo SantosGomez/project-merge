@@ -1,11 +1,13 @@
 // Dónde y cómo se guardan en disco los archivos de una recepción (adjuntos y
-// acuse). La estructura sigue la de `##RECEPCION DE PAPELERIA_CLIENTES`, con un
-// nivel de año para no mezclar el noviembre de un año con el del siguiente:
+// acuse). La estructura es la misma de `##RECEPCION DE PAPELERIA_CLIENTES`
+// (carpeta del cliente y, dentro, una por mes), sin carpeta de año ni de folio:
 //
-//   {clave} {razón social} / {año} / {MM MES} / {folio} / {archivo}
-//   0001 ACME TRANSLOGISTICS SA DE CV / 2026 / 11 NOVIEMBRE / DCA-2026-10016 / factura.pdf
+//   {clave} {razón social} / {MM MES} / {folio} {archivo}
+//   0001 ACME TRANSLOGISTICS SA DE CV / 11 NOVIEMBRE / DCA-2026-10016 factura.pdf
 //
-// El mes sale del PERIODO del documento, no del día en que se recibió.
+// Como los archivos de varios folios conviven en la carpeta del mes, el nombre
+// lleva el folio al inicio (`nombreConFolio`). El mes sale del PERIODO del
+// documento, no del día en que se recibió.
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -82,15 +84,24 @@ export const buscarCarpetaCliente = async (carpetaBase, clave, razonSocial) => {
 
 /**
  * Segmentos de la carpeta del documento, relativos a la carpeta base.
- * @param {{ carpetaCliente: string, periodo: string, folio: string }} datos
- * @returns {string[]} `[cliente, año, mes, folio]`.
+ * @param {{ carpetaCliente: string, periodo: string }} datos
+ * @returns {string[]} `[cliente, mes]`.
  */
-export const segmentosCarpeta = ({ carpetaCliente, periodo, folio }) => [
-  carpetaCliente,
-  String(periodo).slice(0, 4),
-  carpetaDeMes(periodo),
-  sanitizarNombreArchivo(folio),
-];
+export const segmentosCarpeta = ({ carpetaCliente, periodo }) => [carpetaCliente, carpetaDeMes(periodo)];
+
+/**
+ * Nombre del archivo con el folio al inicio, para distinguir los archivos de
+ * cada recepción dentro de la carpeta del mes. Si el nombre ya trae el folio
+ * (p. ej. `acuse-DCA-2026-0001.pdf`) se deja igual.
+ * @param {string} folio
+ * @param {string} nombre
+ * @returns {string}
+ */
+export const nombreConFolio = (folio, nombre) => {
+  const limpio = sanitizarNombreArchivo(nombre);
+  const folioLimpio = sanitizarNombreArchivo(folio);
+  return limpio.includes(folioLimpio) ? limpio : `${folioLimpio} ${limpio}`;
+};
 
 /**
  * Ruta relativa (con separadores del sistema) del archivo dentro de la carpeta base.
@@ -98,7 +109,7 @@ export const segmentosCarpeta = ({ carpetaCliente, periodo, folio }) => [
  * @returns {string}
  */
 export const rutaRelativaArchivo = ({ carpetaCliente, periodo, folio, nombreOriginal }) =>
-  path.join(...segmentosCarpeta({ carpetaCliente, periodo, folio }), sanitizarNombreArchivo(nombreOriginal));
+  path.join(...segmentosCarpeta({ carpetaCliente, periodo }), nombreConFolio(folio, nombreOriginal));
 
 /**
  * Crea la carpeta si no existe y escribe el archivo SIN pisar uno que ya esté:
@@ -177,7 +188,7 @@ export const escribirFirmas = async (carpetaBase, datos, firmas) => {
   const escritas = { rutas: {}, archivos: [], carpeta };
   try {
     for (const [nombre, bytes] of Object.entries(firmas)) {
-      const { rutaRelativa } = await escribirArchivo(carpetaBase, path.join(carpeta, nombre), bytes);
+      const { rutaRelativa } = await escribirArchivo(carpetaBase, path.join(carpeta, nombreConFolio(datos.folio, nombre)), bytes);
       escritas.rutas[nombre] = rutaRelativa;
       escritas.archivos.push(rutaRelativa);
     }
@@ -189,8 +200,7 @@ export const escribirFirmas = async (carpetaBase, datos, firmas) => {
 };
 
 /**
- * Deshace `escribirFirmas`: borra solo los archivos que esa llamada creó y, si la
- * carpeta del documento quedó vacía, la quita. Nunca lanza.
+ * Deshace `escribirFirmas`: borra solo los archivos que esa llamada creó. Nunca lanza.
  * @param {string} carpetaBase - Raíz de los adjuntos.
  * @param {{ archivos: string[], carpeta: string }} escritas - Lo que devolvió `escribirFirmas`.
  */
@@ -198,6 +208,5 @@ export const borrarFirmas = async (carpetaBase, escritas) => {
   for (const relativa of escritas.archivos) {
     await fs.rm(path.resolve(carpetaBase, relativa), { force: true }).catch(() => {});
   }
-  // `rmdir` solo quita carpetas vacías: si hay un acuse o un adjunto, se queda.
-  await fs.rmdir(path.resolve(carpetaBase, escritas.carpeta)).catch(() => {});
+  // Ya no hay carpeta por folio: la del mes es compartida y nunca se borra.
 };

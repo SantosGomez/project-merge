@@ -9,6 +9,7 @@ import {
   nombreCarpetaCliente,
   buscarCarpetaCliente,
   segmentosCarpeta,
+  nombreConFolio,
   rutaRelativaArchivo,
   escribirArchivo,
   decodificarFirmaPng,
@@ -95,13 +96,18 @@ describe('buscarCarpetaCliente', () => {
 })
 
 describe('segmentosCarpeta y rutaRelativaArchivo', () => {
-  test('cliente / año / mes / folio', () => {
+  test('cliente / mes, igual que las carpetas de ##RECEPCION DE PAPELERIA_CLIENTES', () => {
     assert.deepEqual(
       segmentosCarpeta({ carpetaCliente: '0001 ACME SA', periodo: '2026-11', folio: 'DCA-2026-10016' }),
-      ['0001 ACME SA', '2026', '11 NOVIEMBRE', 'DCA-2026-10016'],
+      ['0001 ACME SA', '11 NOVIEMBRE'],
     )
   })
-  test('la ruta del archivo termina en el nombre saneado', () => {
+  test('el nombre del archivo lleva el folio al inicio, salvo que ya lo traiga', () => {
+    assert.equal(nombreConFolio('DCA-2026-0001', 'factura.pdf'), 'DCA-2026-0001 factura.pdf')
+    assert.equal(nombreConFolio('DCA-2026-0001', 'acuse-DCA-2026-0001.pdf'), 'acuse-DCA-2026-0001.pdf')
+    assert.equal(nombreConFolio('DCA-2026-0001', 'a/b.pdf'), 'DCA-2026-0001 a_b.pdf')
+  })
+  test('la ruta del archivo termina en el nombre saneado con el folio', () => {
     assert.equal(
       rutaRelativaArchivo({
         carpetaCliente: '0001 ACME SA',
@@ -109,7 +115,7 @@ describe('segmentosCarpeta y rutaRelativaArchivo', () => {
         folio: 'F',
         nombreOriginal: 'a/b.pdf',
       }),
-      path.join('0001 ACME SA', '2026', '11 NOVIEMBRE', 'F', 'a_b.pdf'),
+      path.join('0001 ACME SA', '11 NOVIEMBRE', 'F a_b.pdf'),
     )
   })
 })
@@ -164,14 +170,14 @@ describe('escribirFirmas y borrarFirmas', () => {
   test('guarda cada PNG en la carpeta del documento y devuelve rutas relativas', async () => {
     const base = await carpetaTemporal()
     const { rutas } = await escribirFirmas(base, datos, { 'firma-cliente.png': PNG_BYTES })
-    const esperada = path.join('0042 ACME SA', '2026', '11 NOVIEMBRE', 'DCA-2026-0001', 'firma-cliente.png')
+    const esperada = path.join('0042 ACME SA', '11 NOVIEMBRE', 'DCA-2026-0001 firma-cliente.png')
     assert.equal(rutas['firma-cliente.png'], esperada)
     assert.deepEqual(await fs.readFile(path.join(base, esperada)), PNG_BYTES)
   })
 
   test('⚠️ no pisa un archivo que ya tenga ese nombre: usa otro y lo reporta', async () => {
     const base = await carpetaTemporal()
-    const rel = path.join('0042 ACME SA', '2026', '11 NOVIEMBRE', 'DCA-2026-0001', 'firma-cliente.png')
+    const rel = path.join('0042 ACME SA', '11 NOVIEMBRE', 'DCA-2026-0001 firma-cliente.png')
     await escribirArchivo(base, rel, Buffer.from('adjunto del usuario'))
     const { rutas } = await escribirFirmas(base, datos, { 'firma-cliente.png': PNG_BYTES })
     assert.notEqual(rutas['firma-cliente.png'], rel)
@@ -179,16 +185,16 @@ describe('escribirFirmas y borrarFirmas', () => {
     assert.deepEqual(await fs.readFile(path.join(base, rutas['firma-cliente.png'])), PNG_BYTES)
   })
 
-  test('borrarFirmas quita lo escrito y la carpeta vacía', async () => {
+  test('borrarFirmas quita lo escrito pero deja la carpeta del mes, que es compartida', async () => {
     const base = await carpetaTemporal()
     const escritas = await escribirFirmas(base, datos, { 'firma-cliente.png': PNG_BYTES, 'firma-recepcion.png': PNG_BYTES })
     await borrarFirmas(base, escritas)
-    await assert.rejects(fs.stat(path.join(base, '0042 ACME SA', '2026', '11 NOVIEMBRE', 'DCA-2026-0001')))
+    assert.deepEqual(await fs.readdir(path.join(base, '0042 ACME SA', '11 NOVIEMBRE')), [])
   })
 
   test('borrarFirmas no toca otros archivos de la carpeta', async () => {
     const base = await carpetaTemporal()
-    const rel = path.join('0042 ACME SA', '2026', '11 NOVIEMBRE', 'DCA-2026-0001', 'factura.pdf')
+    const rel = path.join('0042 ACME SA', '11 NOVIEMBRE', 'DCA-2026-0001 factura.pdf')
     await escribirArchivo(base, rel, Buffer.from('x'))
     const escritas = await escribirFirmas(base, datos, { 'firma-cliente.png': PNG_BYTES })
     await borrarFirmas(base, escritas)

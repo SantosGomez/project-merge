@@ -65,7 +65,7 @@ function rutaSegura(carpetaBase, rutaRelativa) {
  * @returns {Promise<{ modo: string, documentos: Array<object>, migradas: number, omitidas: Array<object>, errores: Array<object> }>}
  */
 async function migrarFirmas({ aplicar = false, carpetaBase = carpetaPorOmision(), ids, consola = console } = {}) {
-  const { decodificarFirmaPng, buscarCarpetaCliente, segmentosCarpeta, escribirFirmas, borrarFirmas, leerArchivo } =
+  const { decodificarFirmaPng, buscarCarpetaCliente, segmentosCarpeta, nombreConFolio, escribirFirmas, borrarFirmas, leerArchivo } =
     await cargarAlmacenamiento();
 
   const filas = await documentosCon((f) => `(${tieneTexto('d', f.base64)} AND d.${f.ruta} IS NULL)`, ids);
@@ -86,7 +86,7 @@ async function migrarFirmas({ aplicar = false, carpetaBase = carpetaPorOmision()
     resultado.documentos.push({
       id: fila.id,
       folio: fila.folio,
-      firmas: porEscribir.map((f) => ({ columna: f.base64, destino: path.join(...segmentosCarpeta(datos), f.archivo) })),
+      firmas: porEscribir.map((f) => ({ columna: f.base64, destino: path.join(...segmentosCarpeta(datos), nombreConFolio(fila.folio, f.archivo)) })),
     });
     if (!aplicar) continue;
 

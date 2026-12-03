@@ -95,8 +95,7 @@ const archivosEn = (base) =>
     .map((e) => path.relative(base, path.join(e.parentPath ?? e.path, e.name)))
     .sort();
 
-const carpetaDelDocumento = (folio, periodo = '2091-11') =>
-  path.join('sin-clave', periodo.slice(0, 4), '11 NOVIEMBRE', folio);
+const carpetaDelDocumento = () => path.join('sin-clave', '11 NOVIEMBRE');
 
 describe('rebanada 64: migrar firmas de documentos a archivos', () => {
   let restaurarSalida;
@@ -161,7 +160,7 @@ describe('rebanada 64: migrar firmas de documentos a archivos', () => {
 
     assert.strictEqual(resultado.migradas, 4);
     assert.deepStrictEqual(resultado.errores, []);
-    const carpeta = carpetaDelDocumento(doc.folio);
+    const carpeta = carpetaDelDocumento();
     const despues = await fila(doc.id);
     const esperadas = {
       firma_cliente_ruta: ['firma-cliente.png', FIRMAS.cliente],
@@ -170,7 +169,7 @@ describe('rebanada 64: migrar firmas de documentos a archivos', () => {
       firma_contador_ruta: ['firma-contador.png', FIRMAS.contador],
     };
     for (const [columna, [archivo, firmaEsperada]] of Object.entries(esperadas)) {
-      assert.strictEqual(despues[columna], path.join(carpeta, archivo), columna);
+      assert.strictEqual(despues[columna], path.join(carpeta, `${doc.folio} ${archivo}`), columna);
       assert.deepStrictEqual(fs.readFileSync(path.join(base, despues[columna])), firmaEsperada.bytes, columna);
     }
     assert.strictEqual(despues.firma_cliente, FIRMAS.cliente.dataUrl, 'el Base64 NO se vacía');
@@ -264,7 +263,7 @@ describe('rebanada 64: migrar firmas de documentos a archivos', () => {
   test('--deshacer quita las rutas y los PNG que creó, sin tocar el Base64 ni otros archivos', async () => {
     const base = carpetaTemporal();
     const doc = await crearDocumento(completo());
-    const carpeta = carpetaDelDocumento(doc.folio);
+    const carpeta = carpetaDelDocumento();
     fs.mkdirSync(path.join(base, carpeta), { recursive: true });
     fs.writeFileSync(path.join(base, carpeta, 'acuse.pdf'), 'acuse');
     await migrarFirmas({ aplicar: true, carpetaBase: base, ids: [doc.id], consola: { log() {} } });

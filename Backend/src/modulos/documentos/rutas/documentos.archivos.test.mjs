@@ -28,8 +28,8 @@ test('rutaSubirArchivo guarda el archivo y devuelve 200', async () => {
   assert.equal(res.body.id, 7)
   assert.equal(res.body.tamanoBytes, 4)
 
-  // Cliente / año / mes del periodo / folio, como las carpetas de clientes.
-  const rel = path.join('0042 ACME TRANSLOGISTICS SA DE CV', '2026', '10 OCTUBRE', 'DCA-2026-0001', 'x.pdf')
+  // Cliente / mes del periodo, como las carpetas de clientes; el nombre lleva el folio.
+  const rel = path.join('0042 ACME TRANSLOGISTICS SA DE CV', '10 OCTUBRE', 'DCA-2026-0001 x.pdf')
   assert.equal(res.body.rutaStorage, rel)
   const leido = await fs.readFile(path.join(base, rel), 'utf8')
   assert.equal(leido, 'hola')
@@ -56,10 +56,10 @@ test('rutaSubirArchivo usa la carpeta del cliente que ya existe y no pisa un arc
   await rutaSubirArchivo(pool, base, 1, 'x.pdf', 'application/pdf', Buffer.from('uno'), 1)
   await rutaSubirArchivo(pool, base, 1, 'x.pdf', 'application/pdf', Buffer.from('dos'), 1)
 
-  const carpeta = path.join('0042 ACME NOMBRE ANTERIOR', '2026', '11 NOVIEMBRE', 'F1')
-  assert.deepEqual(guardadas, [path.join(carpeta, 'x.pdf'), path.join(carpeta, 'x (2).pdf')])
-  assert.equal(await fs.readFile(path.join(base, carpeta, 'x.pdf'), 'utf8'), 'uno')
-  assert.equal(await fs.readFile(path.join(base, carpeta, 'x (2).pdf'), 'utf8'), 'dos')
+  const carpeta = path.join('0042 ACME NOMBRE ANTERIOR', '11 NOVIEMBRE')
+  assert.deepEqual(guardadas, [path.join(carpeta, 'F1 x.pdf'), path.join(carpeta, 'F1 x (2).pdf')])
+  assert.equal(await fs.readFile(path.join(base, carpeta, 'F1 x.pdf'), 'utf8'), 'uno')
+  assert.equal(await fs.readFile(path.join(base, carpeta, 'F1 x (2).pdf'), 'utf8'), 'dos')
 })
 
 test('rutaSubirArchivo devuelve 404 si el documento no existe', async () => {
