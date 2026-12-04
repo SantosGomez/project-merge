@@ -3,7 +3,7 @@
 - **Riesgo:** alto (correos a personas fuera del despacho; cambia `utils/correo.js`, que usan todos los módulos)
 - **Implementa:** Claude (`implementer`, Sonnet)
 - **Revisa:** Claude (`reviewer` con modelo Opus)
-- **Estado:** refinada (pendiente de aprobación del usuario)
+- **Estado:** implementada y probada por el usuario (2026-12-04); commit `6311314`. El reporte del implementer y el veredicto del reviewer no se transcribieron.
 
 ## Historia
 
@@ -57,3 +57,9 @@ Fuera de esta lista, el implementer para y pregunta.
 ## Veredicto del reviewer (vuelta 1)
 
 VEREDICTO:
+
+---
+
+## Prueba del usuario (2026-12-04)
+
+El usuario probó la rebanada por su cuenta y funcionó. El alcance final incluyó el acuse PDF adjunto al correo, aprobado después de la propuesta (la nota «NO entra» de las Notas del orquestador quedó sin efecto).
