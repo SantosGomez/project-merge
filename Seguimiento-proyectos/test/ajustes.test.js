@@ -138,8 +138,13 @@ describe('Ajustes: menú de Seguimiento (dock y menú lateral)', () => {
     assert.doesNotMatch(seccion, /q-tooltip/)
   })
 
-  it('sistemas ya no tiene sección propia en el menú de Seguimiento', () => {
-    assert.doesNotMatch(layout, /session\.esUsuarioSistema/)
+  it('sistemas tiene su sección en el menú de Seguimiento con Mi Calendario (73)', () => {
+    const inicio = layout.indexOf('<template v-if="session.esUsuarioSistema">')
+    assert.ok(inicio >= 0, 'falta la sección del usuario de sistema')
+    const seccion = layout.slice(inicio, layout.indexOf('\n          </template>', inicio))
+    assert.match(seccion, /name: 'juntas'/)
+    assert.match(seccion, /Mi Calendario/)
+    assert.doesNotMatch(seccion, /admin-directorio|Usuarios/)
   })
 })
 

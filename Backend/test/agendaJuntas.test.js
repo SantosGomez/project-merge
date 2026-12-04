@@ -87,16 +87,16 @@ describe('GET /juntas/agenda/:usuarioId', () => {
     await cerrarBaseDeDatos();
   });
 
-  test('responde { usuario, juntas } y los 4 roles del calendario pueden consultar a cualquiera de ellos', async () => {
-    for (const quien of ['admin', 'contador', 'auxiliar', 'recepcion']) {
-      for (const de of ['admin', 'contador', 'auxiliar', 'recepcion']) {
+  test('responde { usuario, juntas } y los roles del calendario pueden consultar a cualquiera de ellos', async () => {
+    for (const quien of ['admin', 'contador', 'auxiliar', 'recepcion', 'sistema']) {
+      for (const de of ['admin', 'contador', 'auxiliar', 'recepcion', 'sistema']) {
         const r = await agendaDe(quien, de);
         assert.strictEqual(r.statusCode, 200, `${quien} consulta a ${de}: ${JSON.stringify(r.body)}`);
         assert.deepStrictEqual(Object.keys(r.body).sort(), ['juntas', 'usuario']);
         assert.deepStrictEqual(r.body.usuario, {
           id: cuentas[de].id,
           nombre: cuentas[de].nombre,
-          rol: { admin: 'administrador', contador: 'contador', auxiliar: 'auxiliar', recepcion: 'recepcionista' }[de],
+          rol: { admin: 'administrador', contador: 'contador', auxiliar: 'auxiliar', recepcion: 'recepcionista', sistema: 'usuarios_de_sistema' }[de],
         });
         assert.ok(Array.isArray(r.body.juntas));
       }
@@ -246,17 +246,16 @@ describe('GET /juntas/agenda/:usuarioId', () => {
     }
   });
 
-  test('un usuarioId inexistente o sin rol del calendario da 404 y uno no numérico 400', async () => {
+  test('un usuarioId inexistente da 404 y uno no numérico 400', async () => {
     assert.strictEqual((await api('auxiliar', 'GET', `/juntas/agenda/${ID_INEXISTENTE}${RANGO}`)).statusCode, 404);
-    assert.strictEqual((await agendaDe('auxiliar', 'sistema')).statusCode, 404);
     const mala = await api('auxiliar', 'GET', `/juntas/agenda/abc${RANGO}`);
     assert.strictEqual(mala.statusCode, 400);
     assert.match(mala.body.mensaje, / sobre .+: /);
   });
 
-  test('usuarios_de_sistema recibe 403 y sin token 401', async () => {
+  test('usuarios_de_sistema usa el calendario (73) y sin token 401', async () => {
     const ruta = `/juntas/agenda/${cuentas.admin.id}${RANGO}`;
-    assert.strictEqual((await api('sistema', 'GET', ruta)).statusCode, 403);
+    assert.strictEqual((await api('sistema', 'GET', ruta)).statusCode, 200);
     assert.strictEqual((await peticion(servidor.puerto, 'GET', ruta)).statusCode, 401);
   });
 

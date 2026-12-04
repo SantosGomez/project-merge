@@ -52,7 +52,7 @@ describe('menú de Seguimiento por sección (oráculo: el menú de siempre de ca
     auxiliar: ['contador-dashboard', 'contador-casos', 'juntas'],
     recepcionista: ['juntas', 'admin-directorio'],
     administrativo: ['juntas', 'honorarios'],
-    usuarios_de_sistema: [],
+    usuarios_de_sistema: ['juntas'],
   }
   for (const rol of ROLES) {
     it(`sin excepciones, ${rol} ve las mismas opciones y en el mismo orden`, () => {
@@ -105,9 +105,10 @@ describe('menú de Seguimiento por sección (oráculo: el menú de siempre de ca
 })
 
 describe('pantalla principal y acceso a Seguimiento', () => {
-  it('sin excepciones, cada rol llega a la pantalla de siempre', () => {
+  it('sin excepciones, cada rol llega a su pantalla de siempre (sistemas, a Mi Calendario, 73)', () => {
     for (const rol of ROLES) {
-      assert.equal(rutaPrincipalSeguimiento(sesionDe(rol)), RUTA_PRINCIPAL_POR_ROL[rol])
+      const esperado = rol === 'usuarios_de_sistema' ? '/juntas' : RUTA_PRINCIPAL_POR_ROL[rol]
+      assert.equal(rutaPrincipalSeguimiento(sesionDe(rol)), esperado, rol)
     }
   })
 
@@ -126,9 +127,10 @@ describe('pantalla principal y acceso a Seguimiento', () => {
     )
   })
 
-  it('sistemas conserva Ajustes y un rol sin pantalla no tiene ninguna', () => {
+  it('sistemas entra a Mi Calendario y conserva Ajustes si no le queda ninguna sección (73)', () => {
+    assert.equal(rutaPrincipalSeguimiento(sesionDe('usuarios_de_sistema')), '/juntas')
     assert.equal(
-      rutaPrincipalSeguimiento(sesionDe('usuarios_de_sistema', { mi_trabajo: 'edicion' })),
+      rutaPrincipalSeguimiento(sesionDe('usuarios_de_sistema', { calendario: 'sin_acceso' })),
       '/ajustes',
     )
     assert.equal(rutaPrincipalSeguimiento({ rol: 'cliente', permisos: {} }), null)
@@ -148,6 +150,10 @@ describe('pantalla principal y acceso a Seguimiento', () => {
         'usuarios_de_sistema',
         sesionDe('usuarios_de_sistema').permisos,
       ),
+      true,
+    )
+    assert.equal(
+      tieneAccesoSeguimiento(modulos, 'usuarios_de_sistema', { seguimiento: sinNada }),
       false,
     )
     assert.equal(
@@ -241,7 +247,7 @@ describe('menú lateral y dock', () => {
       )
     }
     // Auditorías y calendario salen en dos o tres bloques de rol: todas llevan la condición.
-    assert.equal((plantilla.match(/v-if="veSeccion\('calendario'\)"/g) ?? []).length, 4)
+    assert.equal((plantilla.match(/v-if="veSeccion\('calendario'\)"/g) ?? []).length, 5)
     assert.equal((plantilla.match(/v-if="veSeccion\('auditorias'\)"/g) ?? []).length, 1)
     assert.match(plantilla, /v-if="session\.esContador"\s*v-show="veSeccion\('auditorias'\)"/)
   })

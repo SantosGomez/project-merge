@@ -97,13 +97,14 @@ describe('notificacionService: avisos de juntas', () => {
 describe('destinoDeAviso con juntas', () => {
   const aviso = { juntaId: 7, juntaInicio: '2026-12-01 09:00:00' }
 
-  it('lleva a «Mi Calendario» con la fecha de la junta y su id para los 4 roles del calendario', () => {
+  it('lleva a «Mi Calendario» con la fecha de la junta y su id para los roles del calendario', () => {
     for (const rol of [
       'administrador',
       'contador',
       'auxiliar',
       'recepcionista',
       'administrativo',
+      'usuarios_de_sistema',
     ]) {
       assert.deepEqual(destinoDeAviso(aviso, rol), {
         name: 'juntas',
@@ -112,8 +113,8 @@ describe('destinoDeAviso con juntas', () => {
     }
   })
 
-  it('el usuario de sistema no tiene enlace', () => {
-    assert.equal(destinoDeAviso(aviso, 'usuarios_de_sistema'), null)
+  it('un rol fuera del calendario no tiene enlace', () => {
+    assert.equal(destinoDeAviso(aviso, null), null)
   })
 
   it('un aviso de caso conserva su comportamiento', () => {
@@ -140,17 +141,17 @@ describe('campana de la recepcionista', () => {
     return new Function(`return (${coincidencia[1]})`)()({ rol })
   }
 
-  it('la ven los 5 roles del calendario y no el usuario de sistema', () => {
+  it('la ven los roles del calendario', () => {
     for (const rol of [
       'administrador',
       'contador',
       'auxiliar',
       'recepcionista',
       'administrativo',
+      'usuarios_de_sistema',
     ]) {
       assert.equal(veCampana(rol), true, rol)
     }
-    assert.equal(veCampana('usuarios_de_sistema'), false)
   })
 })
 

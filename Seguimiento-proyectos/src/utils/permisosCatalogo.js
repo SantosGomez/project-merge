@@ -26,6 +26,7 @@ export const CATALOGO = {
         auxiliar: 'edicion',
         recepcionista: 'edicion',
         administrativo: 'edicion',
+        usuarios_de_sistema: 'edicion',
       },
       directorio: { recepcionista: 'lectura' },
       honorarios: { administrador: 'edicion', administrativo: 'edicion', contador: 'lectura' },

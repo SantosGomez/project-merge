@@ -344,12 +344,14 @@ describe('subir una sección a quien no la tiene', () => {
     await restablecer();
   });
 
-  test('calendario a una cuenta de sistema: las reglas de juntas siguen igual (lista propia vacía)', async () => {
+  test('calendario de una cuenta de sistema: lo trae en edición por omisión (73)', async () => {
     await restablecer();
-    assert.strictEqual((await pedir('sistema', 'GET', '/juntas')).statusCode, 403);
+    const lista = await pedir('sistema', 'GET', '/juntas?desde=2031-03-01&hasta=2031-03-31');
+    assert.strictEqual(lista.statusCode, 200, JSON.stringify(lista.body));
+    // Con la sesión y el cuerpo vacío, el alta llega a la validación: no la bloquea el permiso.
+    assert.strictEqual((await pedir('sistema', 'POST', '/juntas', {})).statusCode, 400);
+    // En lectura ya no puede escribir.
     await fijar('sistema', 'calendario', 'lectura');
-    const r = await pedir('sistema', 'GET', '/juntas?desde=2031-03-01&hasta=2031-03-31');
-    assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
     assert.strictEqual((await pedir('sistema', 'POST', '/juntas', {})).statusCode, 403);
     await restablecer();
   });

@@ -4,6 +4,7 @@ const ROLES_CALENDARIO = [
   'auxiliar',
   'recepcionista',
   'administrativo',
+  'usuarios_de_sistema',
 ]
 
 /**

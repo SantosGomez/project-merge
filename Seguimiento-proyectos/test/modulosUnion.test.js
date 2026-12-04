@@ -69,10 +69,20 @@ describe('selector de módulos: Ajustes y tarjetas sin acceso', () => {
     }
   })
 
-  it('sistemas no entra a Seguimiento aunque tenga el módulo; los demás sí si lo tienen', () => {
+  it('sin permisos de sesión, sistemas no entra a Seguimiento; con Mi Calendario sí (73)', () => {
     assert.equal(tieneAccesoSeguimiento([SEGUIMIENTO], 'contador'), true)
     assert.equal(tieneAccesoSeguimiento([SEGUIMIENTO, doc('administrador')], 'administrador'), true)
-    assert.equal(tieneAccesoSeguimiento([SEGUIMIENTO], 'usuarios_de_sistema'), false)
+    assert.equal(
+      tieneAccesoSeguimiento([SEGUIMIENTO], 'usuarios_de_sistema'),
+      false,
+      'sesión vieja sin permisos',
+    )
+    assert.equal(
+      tieneAccesoSeguimiento([SEGUIMIENTO], 'usuarios_de_sistema', {
+        seguimiento: { calendario: 'edicion' },
+      }),
+      true,
+    )
     assert.equal(tieneAccesoSeguimiento([doc('contador')], 'contador'), false)
     assert.equal(tieneAccesoSeguimiento([], 'contador'), true, 'sesión vieja sin módulos')
     assert.equal(tieneAccesoSeguimiento([], null), false, 'sin rol (sesión recién cerrada)')

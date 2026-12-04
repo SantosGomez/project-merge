@@ -185,11 +185,16 @@ export const crearSessionStore = (dependencias = {}) => {
           'administrativo',
           'usuarios_de_sistema',
         ].includes(state.rol),
-      /** Los roles del calendario ven la campana de avisos; el usuario de sistema no. */
+      /** Los roles del calendario ven la campana de avisos, incluido el usuario de sistema (73). */
       veCampana: (state) =>
-        ['administrador', 'contador', 'auxiliar', 'recepcionista', 'administrativo'].includes(
-          state.rol,
-        ),
+        [
+          'administrador',
+          'contador',
+          'auxiliar',
+          'recepcionista',
+          'administrativo',
+          'usuarios_de_sistema',
+        ].includes(state.rol),
       esUsuarioSistema: (state) => state.rol === 'usuarios_de_sistema',
       /** La recepcionista consulta el directorio y usa el calendario; no trabaja casos. */
       esRecepcionista: (state) => state.rol === 'recepcionista',

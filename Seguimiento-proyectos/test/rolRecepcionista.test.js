@@ -71,7 +71,7 @@ describe('rol recepcionista: pantallas', () => {
     assert.match(sesion, /esRecepcionista: \(state\) => state\.rol === 'recepcionista'/)
     assert.match(
       sesion,
-      /veCampana: \(state\) =>\s+\['administrador', 'contador', 'auxiliar', 'recepcionista', 'administrativo'\]\.includes\(\s*state\.rol,?\s*\)/,
+      /veCampana: \(state\) =>[\s\S]*?'recepcionista'[\s\S]*?\.includes\(\s*state\.rol,?\s*\)/,
     )
     assert.doesNotMatch(sesion, /trabajaCasos: [^\n]*recepcionista/)
   })

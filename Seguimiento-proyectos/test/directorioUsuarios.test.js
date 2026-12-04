@@ -146,7 +146,13 @@ describe('Directorio de usuarios (rebanada 5: se retiran las pantallas viejas de
   })
 
   it('el menú de Seguimiento solo lleva al directorio desde la sección de la recepcionista', () => {
-    assert.doesNotMatch(menu, /<template v-if="session\.esUsuarioSistema">/)
+    const inicioSistema = menu.indexOf('<template v-if="session.esUsuarioSistema">')
+    assert.ok(inicioSistema >= 0, 'falta la sección del usuario de sistema')
+    const seccionSistema = menu.slice(
+      inicioSistema,
+      menu.indexOf('\n          </template>', inicioSistema),
+    )
+    assert.doesNotMatch(seccionSistema, /admin-directorio/)
     const inicio = menu.indexOf('<template v-if="session.esRecepcionista">')
     const seccion = menu.slice(inicio, menu.indexOf('</template>', inicio))
     const destinos = [...seccion.matchAll(/:to="\{ name: '([^']+)' \}"/g)].map((m) => m[1])

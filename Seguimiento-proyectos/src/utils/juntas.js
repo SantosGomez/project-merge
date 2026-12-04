@@ -773,6 +773,7 @@ const ROLES_CON_CALENDARIO = [
   'auxiliar',
   'recepcionista',
   'administrativo',
+  'usuarios_de_sistema',
 ]
 
 /**

@@ -979,7 +979,14 @@ describe('agendar junta desde el directorio (rebanada 36)', () => {
 
   describe('puedeAgendarDesdeDirectorio', () => {
     it('el administrador y la recepcionista lo ven en las cuentas que usan el calendario', () => {
-      for (const rolClave of ['administrador', 'contador', 'auxiliar', 'recepcionista']) {
+      for (const rolClave of [
+        'administrador',
+        'contador',
+        'auxiliar',
+        'recepcionista',
+        'administrativo',
+        'usuarios_de_sistema',
+      ]) {
         assert.equal(puedeAgendarDesdeDirectorio('administrador', { id: 5, rolClave }, 1), true)
         assert.equal(puedeAgendarDesdeDirectorio('recepcionista', { id: 5, rolClave }, 8), true)
       }
@@ -991,8 +998,8 @@ describe('agendar junta desde el directorio (rebanada 36)', () => {
       }
     })
 
-    it('no sale en la fila del usuario de sistema ni en la de quien tiene la sesión', () => {
-      assert.equal(puedeAgendarDesdeDirectorio('administrador', sistema, 1), false)
+    it('la fila del usuario de sistema también ofrece agendar (73) y no sale en la de quien tiene la sesión', () => {
+      assert.equal(puedeAgendarDesdeDirectorio('administrador', sistema, 1), true)
       assert.equal(puedeAgendarDesdeDirectorio('administrador', contador, '5'), false)
       assert.equal(puedeAgendarDesdeDirectorio('administrador', contador, 5), false)
     })

@@ -53,7 +53,7 @@ describe('ruta /juntas', () => {
     assert.match(router, /import JuntasPage from '\.\.\/pages\/JuntasPage\.vue'/)
   })
 
-  it('admite a administrador, contador, auxiliar, recepcionista y administrativo, y niega al usuario de sistema', () => {
+  it('admite a administrador, contador, auxiliar, recepcionista, administrativo y usuario de sistema (73)', () => {
     assert.deepEqual(
       [...perfilesDeLaRuta()].sort(),
       [
@@ -62,6 +62,7 @@ describe('ruta /juntas', () => {
         PROFILES.contador,
         PROFILES.recepcionista,
         PROFILES.administrativo,
+        PROFILES.sistema,
       ].sort(),
     )
     const acceso = (rol) =>
@@ -69,10 +70,16 @@ describe('ruta /juntas', () => {
         ruta: { requiereSesion: true, perfil: perfilesDeLaRuta() },
         sesion: { autenticado: true, rol },
       }).accion
-    for (const rol of ['administrador', 'contador', 'auxiliar', 'recepcionista']) {
+    for (const rol of [
+      'administrador',
+      'contador',
+      'auxiliar',
+      'recepcionista',
+      'administrativo',
+      'usuarios_de_sistema',
+    ]) {
       assert.equal(acceso(rol), 'permitir', rol)
     }
-    assert.equal(acceso('usuarios_de_sistema'), 'denegar')
   })
 
   it('la pantalla principal de la recepcionista es «Juntas»; los demás perfiles no cambian', () => {
@@ -96,6 +103,7 @@ describe('menú lateral: ítem «Mi Calendario»', () => {
     ['Administración', 'session.esAdministrador'],
     ['Mi trabajo', 'session.trabajaCasos'],
     ['Recepción', 'session.esRecepcionista'],
+    ['Sistema', 'session.esUsuarioSistema'],
   ]) {
     it(`la sección «${nombre}» tiene «Mi Calendario» con su subtítulo y sin tooltip`, () => {
       const cuerpo = seccion(condicion)
@@ -107,8 +115,10 @@ describe('menú lateral: ítem «Mi Calendario»', () => {
     })
   }
 
-  it('el usuario de sistema no ve «Mi Calendario» (ni tiene sección en este menú)', () => {
-    assert.doesNotMatch(layout, /<template v-if="session\.esUsuarioSistema">/)
+  it('el usuario de sistema ve «Mi Calendario» en su sección del menú (73)', () => {
+    const cuerpo = seccion('session.esUsuarioSistema')
+    assert.match(cuerpo, /<q-item-label>Mi Calendario<\/q-item-label>/)
+    assert.equal((cuerpo.match(/name: 'juntas'/g) ?? []).length, 1)
   })
 })
 

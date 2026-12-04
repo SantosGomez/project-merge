@@ -187,6 +187,7 @@ const routes = [
             PROFILES.auxiliar,
             PROFILES.recepcionista,
             PROFILES.administrativo,
+            PROFILES.sistema,
           ],
           modulo: MODULOS.seguimiento,
           seccion: 'calendario',

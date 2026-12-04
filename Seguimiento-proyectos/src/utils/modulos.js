@@ -171,13 +171,15 @@ export const opcionesSeguimiento = (sesion) =>
 
 /**
  * Pantalla principal en Seguimiento: la de su rol si conserva el acceso a esa sección; si no, la primera
- * sección con acceso. Sistemas conserva Ajustes. Sin rol con pantalla: null.
+ * sección con acceso. Sistemas trabaja en Ajustes, pero si tiene alguna sección de Seguimiento (73) entra
+ * por la primera. Sin rol con pantalla: null.
  * @param {{ rol?: string, permisos?: Object }|null} sesion - store de sesión.
  * @returns {string|null} ruta (path).
  */
 export const rutaPrincipalSeguimiento = (sesion) => {
   const propia = RUTA_PRINCIPAL_POR_ROL[sesion?.rol] ?? null
-  if (propia === null || sesion.rol === PROFILES.sistema) return propia
+  if (propia === null) return null
+  if (sesion.rol === PROFILES.sistema) return opcionesSeguimiento(sesion)[0]?.path ?? propia
   const deSuRol = SECCIONES_SEGUIMIENTO.find((s) => s.path === propia)
   if (!deSuRol || tieneNivel(sesion, MODULOS.seguimiento, deSuRol.seccion, 'lectura')) return propia
   return opcionesSeguimiento(sesion)[0]?.path ?? propia

@@ -161,12 +161,15 @@ describe('rebanada 63b-2: cliente_id obligatorio y lista de elegibles', () => {
       assert.strictEqual(una.body.clientes.length, 2);
     });
 
-    test('q demasiado larga o limite inválido dan 400; Sistemas recibe 403 y sin sesión 401', async () => {
+    test('q demasiado larga o limite inválido dan 400; Sistemas ya entra y ve su lista vacía (73); sin sesión 401', async () => {
       assert.strictEqual((await api('admin', 'GET', `/clientes/elegibles?q=${'a'.repeat(151)}`)).statusCode, 400);
       for (const limite of ['0', '-1', 'abc', '1.5']) {
         assert.strictEqual((await api('admin', 'GET', `/clientes/elegibles?limite=${limite}`)).statusCode, 400, limite);
       }
-      assert.strictEqual((await api('sistema', 'GET', '/clientes/elegibles')).statusCode, 403);
+      // Sistemas tiene el calendario en edición (73): pasa el permiso y, como no tiene cartera, la lista queda vacía.
+      const sistema = await api('sistema', 'GET', '/clientes/elegibles');
+      assert.strictEqual(sistema.statusCode, 200, JSON.stringify(sistema.body));
+      assert.deepStrictEqual(sistema.body.clientes, []);
       assert.strictEqual((await peticion(servidor.puerto, 'GET', '/clientes/elegibles')).statusCode, 401);
     });
   });

@@ -645,8 +645,11 @@ describe('Drawer compacto — verificación estática', () => {
 describe('Sección «Usuarios» y aviso de acceso (historia 9a) — verificación estática', () => {
   const aviso = read('../src/components/AccessDenied.vue')
 
-  it('el menú de Seguimiento no tiene sección para el usuario de sistema: su trabajo está en Ajustes', () => {
-    assert.doesNotMatch(src, /<template v-if="session\.esUsuarioSistema">/)
+  it('el menú de Seguimiento del usuario de sistema solo lleva a Mi Calendario (73)', () => {
+    const inicio = src.indexOf('<template v-if="session.esUsuarioSistema">')
+    assert.ok(inicio >= 0, 'falta la sección del usuario de sistema')
+    const seccion = src.slice(inicio, src.indexOf('\n          </template>', inicio))
+    assert.match(seccion, /name: 'juntas'/)
     assert.doesNotMatch(src, /<q-item-label header>Usuarios<\/q-item-label>/)
   })
 

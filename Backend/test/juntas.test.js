@@ -103,7 +103,7 @@ describe('/juntas', () => {
     assert.match(sqlPart, /PRIMARY KEY \(`junta_id`,`usuario_id`\)/);
   });
 
-  test('solo administrador, contador, auxiliar y recepcionista: usuarios_de_sistema recibe 403 y sin token 401', async () => {
+  test('los seis roles usan el calendario: sin token 401 y usuarios_de_sistema ya no recibe 403 (73)', async () => {
     for (const [metodo, ruta] of [
       ['GET', '/juntas/participantes-disponibles'],
       ['POST', '/juntas'],
@@ -113,10 +113,9 @@ describe('/juntas', () => {
       ['DELETE', `/juntas/${ID_INEXISTENTE}`],
     ]) {
       const cuerpo = ['POST', 'PATCH'].includes(metodo) ? cuerpoJunta() : undefined;
-      assert.strictEqual((await api('sistema', metodo, ruta, cuerpo)).statusCode, 403, `${metodo} ${ruta}`);
       assert.strictEqual((await peticion(servidor.puerto, metodo, ruta, cuerpo)).statusCode, 401, `${metodo} ${ruta}`);
     }
-    for (const quien of ['admin', 'contador1', 'auxiliar', 'recepcion']) {
+    for (const quien of ['admin', 'contador1', 'auxiliar', 'recepcion', 'sistema']) {
       assert.strictEqual((await api(quien, 'GET', '/juntas/participantes-disponibles')).statusCode, 200, quien);
     }
   });
@@ -126,12 +125,12 @@ describe('/juntas', () => {
     assert.strictEqual(r.statusCode, 200);
     for (const u of r.body.usuarios) {
       assert.deepStrictEqual(Object.keys(u).sort(), ['id', 'nombre', 'rol']);
-      assert.ok(['administrador', 'contador', 'auxiliar', 'recepcionista', 'administrativo'].includes(u.rol), u.rol);
+      assert.ok(['administrador', 'contador', 'auxiliar', 'recepcionista', 'administrativo', 'usuarios_de_sistema'].includes(u.rol), u.rol);
     }
     const ids = r.body.usuarios.map((u) => u.id);
     assert.ok(!ids.includes(cuentas.contador1.id), 'no incluye a quien pide');
-    assert.ok(!ids.includes(cuentas.sistema.id), 'no incluye a usuarios_de_sistema');
-    for (const nombre of ['admin', 'contador2', 'auxiliar', 'recepcion']) {
+    assert.ok(ids.includes(cuentas.sistema.id), 'incluye a usuarios_de_sistema');
+    for (const nombre of ['admin', 'contador2', 'auxiliar', 'recepcion', 'sistema']) {
       assert.ok(ids.includes(cuentas[nombre].id), `incluye a ${nombre}`);
     }
     const mios = r.body.usuarios.filter((u) => Object.values(cuentas).some((c) => c.id === u.id)).map((u) => u.nombre);
@@ -239,7 +238,6 @@ describe('/juntas', () => {
       [{ participantes: [c.contador1.id] }, 'el propio creador'],
       [{ participantes: [c.contador2.id, c.contador2.id] }, 'repetidos'],
       [{ participantes: [ID_INEXISTENTE] }, 'id inexistente'],
-      [{ participantes: [c.sistema.id] }, 'usuarios_de_sistema como invitado'],
       [{ participantes: ['abc'] }, 'id no numérico'],
       [{ privada: 'si' }, 'privada que no es booleano'],
       [{ participantes: Array.from({ length: 51 }, (_, i) => i + 1000000) }, 'más de 50'],

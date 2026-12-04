@@ -9,7 +9,7 @@ const { esAdministradorAtendido, permisosDeJunta, veAgendaCompleta } = require('
  * Los invitados se arman con `?` a mano en los `IN`, porque `db.js` solo acepta valores primitivos.
  */
 
-const ROLES_CALENDARIO = ['administrador', 'contador', 'auxiliar', 'recepcionista', 'administrativo'];
+const ROLES_CALENDARIO = ['administrador', 'contador', 'auxiliar', 'recepcionista', 'administrativo', 'usuarios_de_sistema'];
 const MARCAS_ROLES = ROLES_CALENDARIO.map(() => '?').join(', ');
 
 /**

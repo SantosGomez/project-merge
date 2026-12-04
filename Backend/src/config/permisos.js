@@ -25,6 +25,7 @@ const CATALOGO = {
         auxiliar: 'edicion',
         recepcionista: 'edicion',
         administrativo: 'edicion',
+        usuarios_de_sistema: 'edicion',
       },
       directorio: { recepcionista: 'lectura' },
       // Rebanada 66: el contador consulta solo las filas donde es el encargado (lo aplica HonorarioModel).

@@ -21,11 +21,18 @@ function veCampanaPara(rol) {
 describe('La campana de avisos del menú', () => {
   const layout = leer('../src/layouts/MaquetaLayout.vue')
 
-  it('la ven el administrador, el contador y el auxiliar, y no el usuario de sistema', () => {
-    assert.equal(veCampanaPara('administrador'), true)
-    assert.equal(veCampanaPara('contador'), true)
-    assert.equal(veCampanaPara('auxiliar'), true)
-    assert.equal(veCampanaPara('usuarios_de_sistema'), false)
+  it('la ven todos los roles del calendario, incluido el usuario de sistema (73)', () => {
+    for (const rol of [
+      'administrador',
+      'contador',
+      'auxiliar',
+      'recepcionista',
+      'administrativo',
+      'usuarios_de_sistema',
+    ]) {
+      assert.equal(veCampanaPara(rol), true, rol)
+    }
+    assert.equal(veCampanaPara(null), false)
   })
 
   it('aparece en la barra móvil y en el encabezado de escritorio, condicionada por veCampana', () => {

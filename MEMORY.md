@@ -4,12 +4,16 @@ Memoria entre sesiones (máx. ~50 líneas). Las reglas fijas están en `AGENTS.m
 
 ## Estado (2026-12-04)
 
-- Repo `SantosGomez/project-merge`, rama `unificacion/fase-0`, último commit `28a7272`, árbol limpio y sincronizado con `origin`. Fases 0 a 4 hechas; la unión es una alpha local (XAMPP, base `delgrow_merge` en 3306), sin Docker; la fase 5 (publicar) en pausa. `main` = status-conta sin la unión.
+- Repo `SantosGomez/project-merge`, rama `unificacion/fase-0`, último commit `e9059e8`, con la rebanada 73 sin commit; árbol con cambios locales. Fases 0 a 4 hechas; la unión es una alpha local (XAMPP, base `delgrow_merge` en 3306), sin Docker; la fase 5 (publicar) en pausa. `main` = status-conta sin la unión.
 - Módulos: seguimiento (casos, auditorías, actividades, Mi Calendario), documentos (recepción, direccionamiento, dashboard, clientes, seguimiento) y honorarios (66a-66f). Permisos por sección (65a-65e): rol general + rol por módulo + excepciones en `usuario_permisos`; el backend aplica `requierePermiso` y fija `req.alcance`.
 - Base de prueba `delgrow_merge` rehecha el 2026-11-24 sin datos de producción; respaldos fuera del proyecto en `~/respaldos-seguimiento-proyectos/` (último `64-20261130-1557`). Cuentas: `admin_seed@prueba.local` y `contador_seed@prueba.local` (documentos como contador dado a mano; se pierde si se rehace la base; no ve Direccionamiento); no hay de recepcionista/practicante/sistemas: crear `zz_test_` y borrarlas al terminar.
 - Adjuntos y firmas: `CARPETA_ADJUNTOS="../##RECEPCION DE PAPELERIA_CLIENTES"` en `Backend/.env`; en las pruebas del 2026-12-02 se usó `Y:\SANTOS DE JESUS GOMEZ\prueba\##RECEPCION DE PAPELERIA_CLIENTES` (la anterior quedó comentada); falta la ruta del servidor real. Tras cambiar el `.env` hay que reiniciar el backend. Estructura `{clave} {razón social}/{MM MES}/{folio} {archivo}`; las rutas guardadas usan `\` en Windows.
 - Correo: `utils/correo.js` (`avisarPorCorreo`, `enviarCorreoExterno`); sin `SMTP_*` no envía. `Backend/.env` envía hoy con el Gmail de pruebas (Mailpit comentado); Mailpit se probó con el contenedor Docker `mailpit` (web 8025) porque el `.exe` de winget lo bloquea el Control de aplicaciones. **Pendiente (usuario):** cuenta @delgrow.mx para envíos reales (remitente, «Responder a», SPF/DKIM). **Futuro:** volver a notificar al cliente a mano.
 - 2026-12-02: se trajeron 9 commits de `status-conta/main` hasta `c724fb2` (franja «Volver a mi agenda», avisos por correo, Web Push y contraseñas de 12). Conflictos resueltos; frontend 2579/2580, lint y build verdes.
+
+## Mi Calendario para todos (73)
+
+- `usuarios_de_sistema` tiene `calendario: edicion` (catálogo backend y copia del frontend), usa `JuntaModel.ROLES_CALENDARIO` (organiza, es invitado, consulta agendas y recibe avisos), entra a Seguimiento por `/juntas` y ve «Sistema → Mi Calendario» en el menú lateral y en el dock. Sin cartera de clientes (igual que `administrativo`): `GET /clientes/elegibles` da 200 con lista vacía y el cliente de una junta es opcional. No ve vencimientos de casos. Tres pruebas de texto que negaban la sección (`ajustes`, `directorioUsuarios`, `layout-drawer-check`) se actualizaron; detalle en `docs/rebanadas/73-calendario-para-todos.md`.
 
 ## Honorarios (66)
 
