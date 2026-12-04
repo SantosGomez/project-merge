@@ -330,6 +330,12 @@ describe("rutaCambiarEstado (cambio de estado desde el Dashboard)", () => {
           base.documentos[params[1]] = params[0];
           return [{ affectedRows: 1 }];
         }
+        if (sql.includes("FROM documento_historial")) {
+          const yaCompletado = base.historial.some(
+            (h) => h.documentoId === params[0] && h.estadoNuevo === "COMPLETADO",
+          );
+          return [yaCompletado ? [{ 1: 1 }] : []];
+        }
         if (sql.includes("INSERT INTO documento_historial")) {
           const [
             documentoId,
@@ -355,6 +361,7 @@ describe("rutaCambiarEstado (cambio de estado desde el Dashboard)", () => {
         base.conexiones++;
         return conexion;
       },
+      query: async () => [[]],
     };
     return base;
   };
@@ -734,6 +741,12 @@ describe("rutaEntregarDocumento (entrega formal al contador)", () => {
           base.documentos[documentoId] = "EN_PROCESO";
           return [{ affectedRows: 1 }];
         }
+        if (sql.includes("FROM documento_historial")) {
+          const yaCompletado = base.historial.some(
+            (h) => h.documentoId === params[0] && h.estadoNuevo === "COMPLETADO",
+          );
+          return [yaCompletado ? [{ 1: 1 }] : []];
+        }
         if (sql.includes("INSERT INTO documento_historial")) {
           const [
             documentoId,
@@ -759,6 +772,7 @@ describe("rutaEntregarDocumento (entrega formal al contador)", () => {
         base.conexiones++;
         return conexion;
       },
+      query: async () => [[]],
     };
     return base;
   };
@@ -1640,5 +1654,176 @@ describe("rutaListaEntregados (documentos ya entregados al contador, por mes de 
     const res = await rutaListaEntregados(poolCaido, { mes: "2026-11" });
     assert.strictEqual(res.status, 503);
     assert.strictEqual(res.body.error, "SIN_CONEXION");
+  });
+});
+
+describe("correo al cliente al marcar COMPLETADO (rebanada 72)", () => {
+  const { configurarCorreoPrueba } = createRequire(import.meta.url)(
+    "../../../utils/correo.js",
+  );
+  const { configurarSalida } = createRequire(import.meta.url)(
+    "../../../utils/bitacoraSeguridad.js",
+  );
+
+  const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+  const esperarEnvios = async (enviados, cuantos) => {
+    for (let i = 0; i < 100 && enviados.length < cuantos; i++) await esperar(10);
+  };
+
+  const crearBase = ({
+    estado = "EN_PROCESO",
+    notificarCorreo = 1,
+    email = "cliente@ejemplo.com",
+    yaCompletadoAntes = false,
+    falla = null,
+  } = {}) => {
+    const historial = yaCompletadoAntes
+      ? [{ documentoId: 5, estadoNuevo: "COMPLETADO" }]
+      : [];
+    const conexion = {
+      beginTransaction: async () => {},
+      commit: async () => {},
+      rollback: async () => {},
+      release: () => {},
+      query: async (sql) => {
+        if (falla && sql.includes(falla)) {
+          throw Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" });
+        }
+        if (sql.includes("SELECT estado, contador_id AS contadorId FROM documentos")) {
+          return [[{ estado, contadorId: 9 }]];
+        }
+        if (sql.includes("FROM documento_historial")) {
+          return [historial.some((h) => h.estadoNuevo === "COMPLETADO") ? [{ 1: 1 }] : []];
+        }
+        if (sql.includes("UPDATE documentos")) return [{ affectedRows: 1 }];
+        if (sql.includes("INSERT INTO documento_historial")) {
+          historial.push({ documentoId: 5, estadoNuevo: "COMPLETADO" });
+          return [{ insertId: historial.length }];
+        }
+        return [[]];
+      },
+    };
+    return {
+      getConnection: async () => conexion,
+      query: async (sql) => {
+        if (sql.includes("FROM documentos d")) {
+          return [
+            [
+              {
+                folio: "DCA-2026-0099",
+                asunto: "Declaración anual",
+                periodo: "2026-11",
+                notificarCorreo,
+                clienteId: 5,
+                cliente: "ACME SA",
+                email,
+                empresa: "Grupo DelGrow",
+              },
+            ],
+          ];
+        }
+        return [[]];
+      },
+    };
+  };
+
+  test("envía al cliente la primera vez que pasa a COMPLETADO y no repite la segunda vez", async () => {
+    const prevUrl = process.env.APP_URL;
+    process.env.APP_URL = "http://localhost:9012";
+    const enviados = [];
+    const restaurar = configurarCorreoPrueba({
+      sendMail: async (op) => enviados.push(op),
+    });
+    try {
+      const pool1 = crearBase({ yaCompletadoAntes: false });
+      const r1 = await rutaCambiarEstado(
+        pool1,
+        5,
+        { estado: "COMPLETADO", comentario: "OBSERVACION SECRETA" },
+        9,
+        "Contador",
+      );
+      assert.strictEqual(r1.status, 200);
+      await esperarEnvios(enviados, 1);
+      assert.strictEqual(enviados.length, 1);
+      assert.strictEqual(enviados[0].to, "cliente@ejemplo.com");
+      assert.strictEqual(enviados[0].subject, "Tu trabajo está listo para recoger");
+      assert.match(enviados[0].text, /Folio: DCA-2026-0099/);
+      assert.strictEqual(enviados[0].text.includes("OBSERVACION SECRETA"), false);
+      assert.strictEqual(enviados[0].html.includes("http://localhost:9012"), false);
+
+      // Segunda vez: no repite
+      const pool2 = crearBase({ yaCompletadoAntes: true });
+      const r2 = await rutaCambiarEstado(
+        pool2,
+        5,
+        { estado: "COMPLETADO" },
+        9,
+        "Contador",
+      );
+      assert.strictEqual(r2.status, 200);
+      await esperar(60);
+      assert.strictEqual(enviados.length, 1);
+    } finally {
+      restaurar();
+      if (prevUrl === undefined) delete process.env.APP_URL;
+      else process.env.APP_URL = prevUrl;
+    }
+  });
+
+  test("no envía con notificar_correo apagado ni cuando la operación falla", async () => {
+    const enviados = [];
+    const restaurar = configurarCorreoPrueba({
+      sendMail: async (op) => enviados.push(op),
+    });
+    try {
+      const rApagado = await rutaCambiarEstado(
+        crearBase({ notificarCorreo: 0 }),
+        5,
+        { estado: "COMPLETADO" },
+        9,
+        "Contador",
+      );
+      assert.strictEqual(rApagado.status, 200);
+      const rFallo = await rutaCambiarEstado(
+        crearBase({ falla: "UPDATE documentos" }),
+        5,
+        { estado: "COMPLETADO" },
+        9,
+        "Contador",
+      );
+      assert.strictEqual(rFallo.status, 503);
+      await esperar(60);
+      assert.strictEqual(enviados.length, 0);
+    } finally {
+      restaurar();
+    }
+  });
+
+  test("sin correo del cliente no envía y registra en bitácora", async () => {
+    const enviados = [];
+    const eventos = [];
+    const restaurarCorreo = configurarCorreoPrueba({
+      sendMail: async (op) => enviados.push(op),
+    });
+    const restaurarBitacora = configurarSalida((linea) => eventos.push(JSON.parse(linea)));
+    try {
+      const r = await rutaCambiarEstado(
+        crearBase({ email: "" }),
+        5,
+        { estado: "COMPLETADO" },
+        9,
+        "Contador",
+      );
+      assert.strictEqual(r.status, 200);
+      await esperar(60);
+      assert.strictEqual(enviados.length, 0);
+      assert.ok(
+        eventos.some((e) => e.evento === "documento.sin_correo_cliente" && e.momento === "completado"),
+      );
+    } finally {
+      restaurarCorreo();
+      restaurarBitacora();
+    }
   });
 });

@@ -6,6 +6,7 @@ const {
   armarUrlEnlace,
   avisarPorCorreo,
   configurarCorreoPrueba,
+  enviarCorreoExterno,
   escaparHtml,
   leerConfiguracionSmtp,
 } = require('../src/utils/correo');
@@ -206,5 +207,113 @@ test('avisarPorCorreo incluye categoría, detalles y botón con enlace cuando ha
     restaurar();
     if (prev === undefined) delete process.env.APP_URL;
     else process.env.APP_URL = prev;
+  }
+});
+
+test('enviarCorreoExterno omite el envío en entorno de pruebas si no hay transportador', async () => {
+  const resultado = await enviarCorreoExterno({
+    para: 'cliente@ejemplo.com',
+    nombre: 'ACME SA',
+    asunto: 'Recibimos tu documentación',
+    texto: 'Confirmamos tu recepción.',
+  });
+  assert.deepEqual(resultado, { enviados: 0, motivo: 'entorno_pruebas' });
+});
+
+test('enviarCorreoExterno omite el envío si falta correo válido', async () => {
+  const enviados = [];
+  const restaurar = configurarCorreoPrueba({
+    async sendMail(opciones) {
+      enviados.push(opciones);
+    },
+  });
+  try {
+    const resultado = await enviarCorreoExterno({
+      para: '',
+      nombre: 'ACME SA',
+      asunto: 'Prueba',
+      texto: 'Mensaje',
+    });
+    assert.deepEqual(resultado, { enviados: 0, motivo: 'sin_destinatario' });
+    assert.equal(enviados.length, 0);
+  } finally {
+    restaurar();
+  }
+});
+
+test('enviarCorreoExterno envía sin botón ni enlace a la app y con pie para externos', async () => {
+  const prev = process.env.APP_URL;
+  process.env.APP_URL = 'http://localhost:9012';
+  const enviados = [];
+  const restaurar = configurarCorreoPrueba({
+    async sendMail(opciones) {
+      enviados.push(opciones);
+    },
+  });
+  try {
+    const resultado = await enviarCorreoExterno({
+      para: 'cliente@ejemplo.com',
+      nombre: 'ACME SA',
+      asunto: 'Recibimos tu documentación',
+      categoria: 'Documentos',
+      texto: 'Confirmamos la recepción de tu documentación.',
+      detalles: [{ etiqueta: 'Folio', valor: 'DCA-2026-0010' }],
+    });
+    assert.deepEqual(resultado, { enviados: 1 });
+    assert.equal(enviados.length, 1);
+    assert.equal(enviados[0].to, 'cliente@ejemplo.com');
+    assert.match(enviados[0].text, /Hola, ACME SA:/);
+    assert.match(enviados[0].text, /Folio: DCA-2026-0010/);
+    assert.match(enviados[0].text, /comunícate con el despacho/);
+    assert.match(enviados[0].html, /Este correo se envió automáticamente; para cualquier duda comunícate con el despacho\./);
+    assert.equal(enviados[0].html.includes('http://localhost:9012'), false);
+    assert.equal(enviados[0].text.includes('http://localhost:9012'), false);
+    assert.equal(enviados[0].html.includes('<a '), false);
+  } finally {
+    restaurar();
+    if (prev === undefined) delete process.env.APP_URL;
+    else process.env.APP_URL = prev;
+  }
+});
+
+test('enviarCorreoExterno incluye adjuntos cuando se proporcionan', async () => {
+  const enviados = [];
+  const restaurar = configurarCorreoPrueba({
+    async sendMail(opciones) {
+      enviados.push(opciones);
+    },
+  });
+  try {
+    const pdf = Buffer.from('%PDF-1.4 prueba');
+    const resultado = await enviarCorreoExterno({
+      para: 'cliente@ejemplo.com',
+      nombre: 'ACME SA',
+      asunto: 'Recibimos tu documentación',
+      texto: 'Confirmamos.',
+      adjuntos: [{ filename: 'acuse-DCA-2026-0010.pdf', content: pdf, contentType: 'application/pdf' }],
+    });
+    assert.deepEqual(resultado, { enviados: 1 });
+    assert.ok(enviados[0].attachments.some((a) => a.filename === 'acuse-DCA-2026-0010.pdf'));
+  } finally {
+    restaurar();
+  }
+});
+
+test('enviarCorreoExterno no lanza error si sendMail falla', async () => {
+  const restaurar = configurarCorreoPrueba({
+    async sendMail() {
+      throw new Error('SMTP caído');
+    },
+  });
+  try {
+    const resultado = await enviarCorreoExterno({
+      para: 'cliente@ejemplo.com',
+      nombre: 'ACME SA',
+      asunto: 'Prueba',
+      texto: 'Mensaje',
+    });
+    assert.deepEqual(resultado, { enviados: 0, motivo: 'error' });
+  } finally {
+    restaurar();
   }
 });

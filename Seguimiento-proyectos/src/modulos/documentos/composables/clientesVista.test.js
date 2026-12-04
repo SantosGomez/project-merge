@@ -40,6 +40,15 @@ describe('opcionesDeClientes', () => {
     const valores = opcionesDeClientes(CLIENTES).map((o) => o.value)
     assert.deepEqual(valores, [3, 7, 9, 1])
   })
+
+  test('expone tieneCorreo como booleano para avisar en la recepción', () => {
+    const opciones = opcionesDeClientes([
+      { id: 1, clave: '0001', razonSocial: 'Con Correo', tieneCorreo: 1 },
+      { id: 2, clave: '0002', razonSocial: 'Sin Correo', tieneCorreo: 0 },
+    ])
+    assert.equal(opciones[0].tieneCorreo, true)
+    assert.equal(opciones[1].tieneCorreo, false)
+  })
 })
 
 describe('filtrarOpcionesClientes', () => {

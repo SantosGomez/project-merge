@@ -136,3 +136,17 @@ describe('rebanada 50 · prioridades y acuse', () => {
     }
   })
 })
+
+describe('rebanada 72 · aviso por correo al cliente', () => {
+  test('texto del interruptor y aviso cuando el cliente no tiene correo', () => {
+    contiene('Avisar al cliente por correo (recepción, trabajo listo y entrega)')
+    contiene(
+      'Este cliente no tiene correo registrado: no recibirá avisos. Agrégalo en Ajustes → Clientes.',
+    )
+    assert.equal(
+      PLANA.includes('Notificar al cliente por correo al finalizar'),
+      false,
+      'no debe quedar el texto anterior del interruptor',
+    )
+  })
+})

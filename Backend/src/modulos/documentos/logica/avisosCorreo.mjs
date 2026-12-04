@@ -76,3 +76,64 @@ export function destinatarioDelAviso({ contadorId, principalDelCliente, usuarioI
   if (destino == null || Number(destino) === Number(usuarioId)) return null;
   return Number(destino);
 }
+
+/**
+ * Correo al cliente cuando se recibe su documentación (rebanada 72).
+ * Sin botón, sin contador/usuario interno, sin observaciones, prioridad ni fecha límite.
+ * @param {{folio: string, fechaRecepcion: string, cliente: string, asunto: string, tipoDocumento: string, periodo: string, empresa: string}} d
+ */
+export function armarCorreoClienteRecepcion(d) {
+  return {
+    nombre: d.cliente,
+    asunto: "Recibimos tu documentación",
+    texto: `Confirmamos la recepción de tu documentación en ${d.empresa}. Estos son los datos de tu registro:`,
+    categoria: "Documentos",
+    detalles: [
+      { etiqueta: "Folio", valor: d.folio },
+      { etiqueta: "Fecha de recepción", valor: formatearFechaLimite(d.fechaRecepcion) },
+      { etiqueta: "Asunto", valor: d.asunto },
+      { etiqueta: "Tipo de documento", valor: d.tipoDocumento },
+      { etiqueta: "Periodo", valor: d.periodo },
+      { etiqueta: "Empresa", valor: d.empresa },
+    ],
+  };
+}
+
+/**
+ * Correo al cliente cuando su trabajo queda completado y listo para recoger (rebanada 72).
+ * @param {{folio: string, cliente: string, asunto: string, periodo: string, empresa: string}} d
+ */
+export function armarCorreoClienteCompletado(d) {
+  return {
+    nombre: d.cliente,
+    asunto: "Tu trabajo está listo para recoger",
+    texto: `Tu trabajo ya está listo para que pases a recogerlo en ${d.empresa}.`,
+    categoria: "Documentos",
+    detalles: [
+      { etiqueta: "Folio", valor: d.folio },
+      { etiqueta: "Asunto", valor: d.asunto },
+      { etiqueta: "Periodo", valor: d.periodo },
+      { etiqueta: "Empresa", valor: d.empresa },
+    ],
+  };
+}
+
+/**
+ * Correo al cliente cuando recoge su trabajo en recepción (rebanada 72).
+ * @param {{folio: string, cliente: string, asunto: string, periodo: string, fechaEntrega: string, recibe: string}} d
+ */
+export function armarCorreoClienteEntrega(d) {
+  return {
+    nombre: d.cliente,
+    asunto: "Recogiste tu trabajo",
+    texto: "Confirmamos la entrega de tu trabajo. Estos son los detalles:",
+    categoria: "Documentos",
+    detalles: [
+      { etiqueta: "Folio", valor: d.folio },
+      { etiqueta: "Asunto", valor: d.asunto },
+      { etiqueta: "Periodo", valor: d.periodo },
+      { etiqueta: "Fecha de entrega", valor: formatearFechaLimite(d.fechaEntrega) },
+      { etiqueta: "Recogió", valor: d.recibe },
+    ],
+  };
+}

@@ -27,6 +27,7 @@ export const opcionesDeClientes = (clientes) =>
       clave: c.clave ?? null,
       razonSocial: c.razonSocial,
       rfc: c.rfc ?? null,
+      tieneCorreo: Boolean(c.tieneCorreo),
     }))
 
 /** Filtra las opciones por clave, razón social o RFC. Sin término, las devuelve todas. */

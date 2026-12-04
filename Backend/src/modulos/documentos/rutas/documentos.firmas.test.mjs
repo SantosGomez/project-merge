@@ -6,7 +6,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
-import { rutaDocumentos, rutaEntregarDocumento } from './documentos.mjs'
+import { rutaDocumentos, rutaEntregarDocumento, rutaSubirArchivo } from './documentos.mjs'
 
 const CABECERA = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 /** Firma de prueba: cabecera PNG más un texto que la distingue de las demás. */
@@ -436,6 +436,134 @@ describe('avisos por correo de recepción y entrega', () => {
       await esperar(80)
     } finally {
       restaurar()
+    }
+  })
+})
+
+// Rebanada 72: correo al cliente con acuse PDF adjunto al subir el acuse de recepción o entrega al cliente.
+describe('correo al cliente con acuse PDF adjunto (rebanada 72)', () => {
+  const { configurarCorreoPrueba } = createRequire(import.meta.url)('../../../utils/correo.js')
+  const { configurarSalida } = createRequire(import.meta.url)('../../../utils/bitacoraSeguridad.js')
+
+  const esperar = (ms) => new Promise((r) => setTimeout(r, ms))
+  const esperarEnvios = async (enviados, cuantos) => {
+    for (let i = 0; i < 100 && enviados.length < cuantos; i++) await esperar(10)
+  }
+
+  const baseSimuladaArchivo = ({
+    email = 'cliente@ejemplo.com',
+    notificarCorreo = 1,
+    yaSubidoAntes = false,
+  } = {}) => ({
+    query: async (sql) => {
+      if (sql.includes('SELECT d.folio, d.periodo, c.clave')) {
+        return [[{ folio: 'DCA-2026-0005', periodo: '2026-10', clave: '0042', razonSocial: 'ACME SA' }]]
+      }
+      if (sql.includes('FROM documento_archivos') && sql.includes('ruta_storage IS NOT NULL')) {
+        return [yaSubidoAntes ? [{ 1: 1 }] : []]
+      }
+      if (sql.includes('UPDATE documento_archivos')) return [{ affectedRows: 0 }]
+      if (sql.includes('INSERT INTO documento_archivos')) return [{ insertId: 88 }]
+      if (sql.includes('FROM documentos d')) {
+        return [[{
+          folio: 'DCA-2026-0005',
+          asunto: 'Facturas de octubre',
+          periodo: '2026-10',
+          fechaRecepcion: '2026-10-01 09:00:00',
+          notificarCorreo,
+          clienteId: 5,
+          fechaEntrega: '2026-10-22 16:30:00',
+          recibe: 'Juan Pérez',
+          cliente: 'ACME SA',
+          email,
+          empresa: 'Grupo DelGrow',
+          tipoDocumento: 'Contabilidad',
+        }]]
+      }
+      return [[]]
+    },
+  })
+
+  test('subir acuse de recepción envía correo al cliente con el PDF adjunto y sin APP_URL', async () => {
+    const prevUrl = process.env.APP_URL
+    process.env.APP_URL = 'http://localhost:9012'
+    const enviados = []
+    const restaurar = configurarCorreoPrueba({ sendMail: async (op) => enviados.push(op) })
+    try {
+      const base = await carpetaTemporal()
+      const pdf = Buffer.from('%PDF-1.4 acuse recepcion')
+      const res = await rutaSubirArchivo(baseSimuladaArchivo(), base, 5, 'acuse-DCA-2026-0005.pdf', 'application/pdf', pdf, 9)
+      assert.equal(res.status, 200)
+      await esperarEnvios(enviados, 1)
+      assert.equal(enviados.length, 1)
+      assert.equal(enviados[0].to, 'cliente@ejemplo.com')
+      assert.equal(enviados[0].subject, 'Recibimos tu documentación')
+      assert.match(enviados[0].text, /Tipo de documento: Contabilidad/)
+      assert.match(enviados[0].text, /Empresa: Grupo DelGrow/)
+      assert.equal(enviados[0].html.includes('http://localhost:9012'), false)
+      const adj = enviados[0].attachments.find((a) => a.filename === 'acuse-DCA-2026-0005.pdf')
+      assert.ok(adj, 'debe incluir el PDF del acuse adjunto')
+      assert.equal(Buffer.isBuffer(adj.content), true)
+    } finally {
+      restaurar()
+      if (prevUrl === undefined) delete process.env.APP_URL
+      else process.env.APP_URL = prevUrl
+    }
+  })
+
+  test('subir acuse de entrega al cliente envía correo con quién recogió y el PDF adjunto', async () => {
+    const enviados = []
+    const restaurar = configurarCorreoPrueba({ sendMail: async (op) => enviados.push(op) })
+    try {
+      const base = await carpetaTemporal()
+      const pdf = Buffer.from('%PDF-1.4 acuse entrega')
+      const res = await rutaSubirArchivo(baseSimuladaArchivo(), base, 5, 'acuse-entrega-DCA-2026-0005.pdf', 'application/pdf', pdf, 9)
+      assert.equal(res.status, 200)
+      await esperarEnvios(enviados, 1)
+      assert.equal(enviados.length, 1)
+      assert.equal(enviados[0].to, 'cliente@ejemplo.com')
+      assert.equal(enviados[0].subject, 'Recogiste tu trabajo')
+      assert.match(enviados[0].text, /Recogió: Juan Pérez/)
+      assert.match(enviados[0].text, /Fecha de entrega: 22-10-2026 16:30/)
+      assert.ok(enviados[0].attachments.some((a) => a.filename === 'acuse-entrega-DCA-2026-0005.pdf'))
+    } finally {
+      restaurar()
+    }
+  })
+
+  test('no envía con interruptor apagado, con archivo normal ni si el acuse ya se había subido', async () => {
+    const enviados = []
+    const restaurar = configurarCorreoPrueba({ sendMail: async (op) => enviados.push(op) })
+    try {
+      const base = await carpetaTemporal()
+      const pdf = Buffer.from('%PDF-1.4')
+      await rutaSubirArchivo(baseSimuladaArchivo({ notificarCorreo: 0 }), base, 5, 'acuse-DCA-2026-0005.pdf', 'application/pdf', pdf, 9)
+      await rutaSubirArchivo(baseSimuladaArchivo(), base, 5, 'factura.pdf', 'application/pdf', pdf, 9)
+      await rutaSubirArchivo(baseSimuladaArchivo({ yaSubidoAntes: true }), base, 5, 'acuse-DCA-2026-0005.pdf', 'application/pdf', pdf, 9)
+      await esperar(80)
+      assert.equal(enviados.length, 0)
+    } finally {
+      restaurar()
+    }
+  })
+
+  test('sin correo del cliente registra en bitácora y no envía', async () => {
+    const enviados = []
+    const eventos = []
+    const restaurarCorreo = configurarCorreoPrueba({ sendMail: async (op) => enviados.push(op) })
+    const restaurarBitacora = configurarSalida((linea) => eventos.push(JSON.parse(linea)))
+    try {
+      const base = await carpetaTemporal()
+      const pdf = Buffer.from('%PDF-1.4')
+      await rutaSubirArchivo(baseSimuladaArchivo({ email: '' }), base, 5, 'acuse-DCA-2026-0005.pdf', 'application/pdf', pdf, 9)
+      await rutaSubirArchivo(baseSimuladaArchivo({ email: null }), base, 5, 'acuse-entrega-DCA-2026-0005.pdf', 'application/pdf', pdf, 9)
+      await esperar(80)
+      assert.equal(enviados.length, 0)
+      assert.ok(eventos.some((e) => e.evento === 'documento.sin_correo_cliente' && e.momento === 'recepcion'))
+      assert.ok(eventos.some((e) => e.evento === 'documento.sin_correo_cliente' && e.momento === 'entrega'))
+    } finally {
+      restaurarCorreo()
+      restaurarBitacora()
     }
   })
 })

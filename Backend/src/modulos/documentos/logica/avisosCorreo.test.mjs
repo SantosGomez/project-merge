@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import {
   armarAvisoRecepcion,
   armarAvisoEntrega,
+  armarCorreoClienteRecepcion,
+  armarCorreoClienteCompletado,
+  armarCorreoClienteEntrega,
   destinatarioDelAviso,
   formatearFechaLimite,
 } from "./avisosCorreo.mjs";
@@ -85,5 +88,83 @@ describe("destinatarioDelAviso", () => {
   test("no avisa a quien hizo la operación", () => {
     assert.equal(destinatarioDelAviso({ contadorId: 13, principalDelCliente: 4, usuarioId: 13 }), null);
     assert.equal(destinatarioDelAviso({ contadorId: null, principalDelCliente: 4, usuarioId: 4 }), null);
+  });
+});
+
+describe("correos externos al cliente (rebanada 72)", () => {
+  test("armarCorreoClienteRecepcion incluye solo los detalles permitidos y sin ruta/botón", () => {
+    const correo = armarCorreoClienteRecepcion({
+      folio: "DCA-2026-0020",
+      fechaRecepcion: "2026-12-03T10:15:00",
+      cliente: "ACME SA",
+      asunto: "Declaración mensual",
+      tipoDocumento: "Contabilidad",
+      periodo: "2026-11",
+      empresa: "Grupo DelGrow",
+      observaciones: "SECRETO INTERNO",
+      contador: "CP Laura",
+      prioridad: "URGENTE",
+      fechaLimite: "2026-12-05T18:00:00",
+    });
+    assert.equal(correo.nombre, "ACME SA");
+    assert.equal(correo.asunto, "Recibimos tu documentación");
+    assert.equal(correo.ruta, undefined);
+    assert.equal(correo.textoBoton, undefined);
+    assert.deepEqual(correo.detalles, [
+      { etiqueta: "Folio", valor: "DCA-2026-0020" },
+      { etiqueta: "Fecha de recepción", valor: "03-12-2026 10:15" },
+      { etiqueta: "Asunto", valor: "Declaración mensual" },
+      { etiqueta: "Tipo de documento", valor: "Contabilidad" },
+      { etiqueta: "Periodo", valor: "2026-11" },
+      { etiqueta: "Empresa", valor: "Grupo DelGrow" },
+    ]);
+    const serial = JSON.stringify(correo);
+    assert.equal(serial.includes("SECRETO INTERNO"), false);
+    assert.equal(serial.includes("CP Laura"), false);
+    assert.equal(serial.includes("URGENTE"), false);
+  });
+
+  test("armarCorreoClienteCompletado incluye folio, asunto, periodo y empresa", () => {
+    const correo = armarCorreoClienteCompletado({
+      folio: "DCA-2026-0020",
+      cliente: "ACME SA",
+      asunto: "Declaración mensual",
+      periodo: "2026-11",
+      empresa: "Grupo DelGrow",
+      observaciones: "OCULTA",
+      contador: "CP Laura",
+    });
+    assert.equal(correo.asunto, "Tu trabajo está listo para recoger");
+    assert.equal(correo.ruta, undefined);
+    assert.deepEqual(correo.detalles, [
+      { etiqueta: "Folio", valor: "DCA-2026-0020" },
+      { etiqueta: "Asunto", valor: "Declaración mensual" },
+      { etiqueta: "Periodo", valor: "2026-11" },
+      { etiqueta: "Empresa", valor: "Grupo DelGrow" },
+    ]);
+    assert.equal(JSON.stringify(correo).includes("OCULTA"), false);
+    assert.equal(JSON.stringify(correo).includes("CP Laura"), false);
+  });
+
+  test("armarCorreoClienteEntrega incluye fecha de entrega y quién recogió", () => {
+    const correo = armarCorreoClienteEntrega({
+      folio: "DCA-2026-0020",
+      cliente: "ACME SA",
+      asunto: "Declaración mensual",
+      periodo: "2026-11",
+      fechaEntrega: "2026-12-03 17:45:00",
+      recibe: "Juan Pérez",
+      entregadoPor: "Recepcionista Interna",
+    });
+    assert.equal(correo.asunto, "Recogiste tu trabajo");
+    assert.equal(correo.ruta, undefined);
+    assert.deepEqual(correo.detalles, [
+      { etiqueta: "Folio", valor: "DCA-2026-0020" },
+      { etiqueta: "Asunto", valor: "Declaración mensual" },
+      { etiqueta: "Periodo", valor: "2026-11" },
+      { etiqueta: "Fecha de entrega", valor: "03-12-2026 17:45" },
+      { etiqueta: "Recogió", valor: "Juan Pérez" },
+    ]);
+    assert.equal(JSON.stringify(correo).includes("Recepcionista Interna"), false);
   });
 });

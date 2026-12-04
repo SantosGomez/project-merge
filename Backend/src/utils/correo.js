@@ -124,7 +124,7 @@ function limpiarDetalles(detalles) {
  * @param {{ nombre: string, categoria?: string, texto: string, detalles?: Array<{ etiqueta: string, valor: string }>, enlace?: string, textoBoton?: string }} datos
  * @returns {string}
  */
-function armarTextoPlano({ nombre, categoria, texto, detalles, enlace, textoBoton }) {
+function armarTextoPlano({ nombre, categoria, texto, detalles, enlace, textoBoton, pie }) {
   const partes = [];
   if (categoria) partes.push(`[${categoria}]`);
   partes.push(`Hola, ${nombre}:`, '', texto);
@@ -138,16 +138,16 @@ function armarTextoPlano({ nombre, categoria, texto, detalles, enlace, textoBoto
     partes.push('', `${textoBoton || 'Abrir en la app'}: ${enlace}`);
   }
 
-  partes.push('', '--', 'Seguimiento de Proyectos · Grupo DelGrow');
+  partes.push('', '--', pie || 'Seguimiento de Proyectos · Grupo DelGrow');
   return partes.join('\n');
 }
 
 /**
  * Construye la tarjeta HTML del aviso (compatible con clientes de correo como Gmail y Outlook).
- * @param {{ nombre: string, categoria?: string, texto: string, detalles?: Array<{ etiqueta: string, valor: string }>, enlace?: string, textoBoton?: string }} datos
+ * @param {{ nombre: string, categoria?: string, texto: string, detalles?: Array<{ etiqueta: string, valor: string }>, enlace?: string, textoBoton?: string, conIsotipo?: boolean, pie?: string }} datos
  * @returns {string} HTML del correo.
  */
-function armarHtmlAviso({ nombre, categoria, texto, detalles, enlace, textoBoton, conIsotipo = false }) {
+function armarHtmlAviso({ nombre, categoria, texto, detalles, enlace, textoBoton, conIsotipo = false, pie }) {
   const lista = limpiarDetalles(detalles);
   const filasDetalles = lista
     .map(
@@ -205,7 +205,7 @@ function armarHtmlAviso({ nombre, categoria, texto, detalles, enlace, textoBoton
     '    </tr>',
     '    <tr>',
     '      <td style="padding: 14px 24px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b;">',
-    '        Este correo se envió automáticamente desde Seguimiento de Proyectos.',
+    `        ${escaparHtml(pie || 'Este correo se envió automáticamente desde Seguimiento de Proyectos.')}`,
     '      </td>',
     '    </tr>',
     '  </table>',
@@ -274,10 +274,73 @@ async function avisarPorCorreo({ usuarioIds, asunto, texto, categoria, detalles,
   }
 }
 
+const PIE_EXTERNO = 'Este correo se envió automáticamente; para cualquier duda comunícate con el despacho.';
+
+/**
+ * Envía un correo a un destinatario externo (por ejemplo, un cliente) sin enlace ni botón hacia la app.
+ * Si no hay `SMTP_HOST` configurado (o en `node --test` sin transportador de prueba), no envía nada.
+ * @param {{ para: string, nombre?: string, asunto: string, texto: string, categoria?: string, detalles?: Array<{ etiqueta: string, valor: string }>, adjuntos?: Array<{ filename: string, content: Buffer|Uint8Array|string, contentType?: string }> }} datos
+ * @returns {Promise<{ enviados: number, motivo?: string }>}
+ */
+async function enviarCorreoExterno({ para, nombre, asunto, texto, categoria, detalles, adjuntos }) {
+  try {
+    if (process.env.NODE_TEST_CONTEXT && !transportadorPrueba) {
+      return { enviados: 0, motivo: 'entorno_pruebas' };
+    }
+
+    const config = leerConfiguracionSmtp();
+    if (!config && !transportadorPrueba) {
+      return { enviados: 0, motivo: 'sin_smtp' };
+    }
+
+    const correo = typeof para === 'string' ? para.trim() : '';
+    if (!correo || !correo.includes('@')) {
+      return { enviados: 0, motivo: 'sin_destinatario' };
+    }
+
+    const destinatarioNombre = (typeof nombre === 'string' && nombre.trim()) || 'Cliente';
+    const transportador = obtenerTransportador(config || {});
+    const from = config?.from || REMITENTE_POR_DEFECTO;
+    const conIsotipo = fs.existsSync(RUTA_ISOTIPO);
+    const listaAdjuntos = [
+      ...(conIsotipo ? [{ filename: 'delgrow-isotipo.png', path: RUTA_ISOTIPO, cid: CID_ISOTIPO }] : []),
+      ...(Array.isArray(adjuntos) ? adjuntos : []),
+    ];
+
+    await transportador.sendMail({
+      from,
+      to: correo,
+      subject: asunto,
+      text: armarTextoPlano({
+        nombre: destinatarioNombre,
+        categoria,
+        texto,
+        detalles,
+        pie: PIE_EXTERNO,
+      }),
+      html: armarHtmlAviso({
+        nombre: destinatarioNombre,
+        categoria,
+        texto,
+        detalles,
+        conIsotipo,
+        pie: PIE_EXTERNO,
+      }),
+      ...(listaAdjuntos.length > 0 ? { attachments: listaAdjuntos } : {}),
+    });
+
+    return { enviados: 1 };
+  } catch (error) {
+    registrarError('correo.envio_externo_fallido', error);
+    return { enviados: 0, motivo: 'error' };
+  }
+}
+
 module.exports = {
   armarUrlEnlace,
   avisarPorCorreo,
   configurarCorreoPrueba,
+  enviarCorreoExterno,
   escaparHtml,
   leerConfiguracionSmtp,
   leerUrlApp,

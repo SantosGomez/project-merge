@@ -24,14 +24,17 @@ import { createRequire } from "node:module";
 import {
   armarAvisoRecepcion,
   armarAvisoEntrega,
+  armarCorreoClienteRecepcion,
+  armarCorreoClienteCompletado,
+  armarCorreoClienteEntrega,
   destinatarioDelAviso,
 } from "../logica/avisosCorreo.mjs";
 
 // El modelo de contadores es CommonJS: aquí solo se toma su subconsulta del contador principal.
 const requerir = createRequire(import.meta.url);
 const { SQL_PRINCIPAL_DE_C } = requerir("../../../models/ClienteContadorModel.js");
-const { avisarPorCorreo } = requerir("../../../utils/correo.js");
-const { registrarError } = requerir("../../../utils/bitacoraSeguridad.js");
+const { avisarPorCorreo, enviarCorreoExterno } = requerir("../../../utils/correo.js");
+const { registrar, registrarError } = requerir("../../../utils/bitacoraSeguridad.js");
 
 /**
  * Avisa por correo sin esperar: nunca retrasa ni cambia la respuesta de la operación.
@@ -292,6 +295,11 @@ export async function rutaDocumentos(
       // Confirmar transacción
       await conexion.commit();
 
+      const fechaRecepcionLocal = (() => {
+        const f = aFechaLocal(new Date());
+        return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}T${String(f.getHours()).padStart(2, "0")}:${String(f.getMinutes()).padStart(2, "0")}:${String(f.getSeconds()).padStart(2, "0")}`;
+      })();
+
       // Aviso al contador del documento o, si falta, al principal del cliente
       avisarSinEsperar(async () => {
         let principalDelCliente = null;
@@ -307,18 +315,19 @@ export async function rutaDocumentos(
           principalDelCliente,
           usuarioId,
         });
-        if (destino == null) return;
-        await avisarPorCorreo({
-          usuarioIds: [destino],
-          ...armarAvisoRecepcion({
-            folio,
-            cliente: clienteEstado[0].razonSocial,
-            periodo: datos.periodo,
-            asunto: datos.asunto,
-            prioridad: datos.prioridad,
-            fechaLimite: datos.fechaLimiteSla,
-          }),
-        });
+        if (destino != null) {
+          await avisarPorCorreo({
+            usuarioIds: [destino],
+            ...armarAvisoRecepcion({
+              folio,
+              cliente: clienteEstado[0].razonSocial,
+              periodo: datos.periodo,
+              asunto: datos.asunto,
+              prioridad: datos.prioridad,
+              fechaLimite: datos.fechaLimiteSla,
+            }),
+          });
+        }
       });
 
       // Respuesta exitosa
@@ -328,10 +337,7 @@ export async function rutaDocumentos(
           id: documentoId,
           folio,
           periodo: datos.periodo,
-          fechaRecepcion: (() => {
-            const f = aFechaLocal(new Date());
-            return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}T${String(f.getHours()).padStart(2, "0")}:${String(f.getMinutes()).padStart(2, "0")}:${String(f.getSeconds()).padStart(2, "0")}`;
-          })(),
+          fechaRecepcion: fechaRecepcionLocal,
           fechaLimite: datos.fechaLimiteSla ?? null,
           firmas: {
             cliente: true,
@@ -1194,6 +1200,15 @@ export async function rutaCambiarEstado(
       return { status: 400, body: { error: "VALIDACION", mensaje: motivo } };
     }
 
+    let yaFueCompletado = false;
+    if (datos.estado === "COMPLETADO") {
+      const [previos] = await conexion.query(
+        "SELECT 1 FROM documento_historial WHERE documento_id = ? AND estado_nuevo = 'COMPLETADO' LIMIT 1",
+        [documentoId],
+      );
+      yaFueCompletado = previos.length > 0;
+    }
+
     await conexion.query("UPDATE documentos SET estado = ? WHERE id = ?", [
       datos.estado,
       documentoId,
@@ -1211,6 +1226,42 @@ export async function rutaCambiarEstado(
     );
 
     await conexion.commit();
+
+    if (datos.estado === "COMPLETADO" && !yaFueCompletado) {
+      avisarSinEsperar(async () => {
+        const [docs] = await pool.query(
+          `SELECT d.folio, d.asunto, d.periodo, d.notificar_correo AS notificarCorreo,
+                  c.id AS clienteId, c.nombre AS cliente, c.email, e.nombre AS empresa
+           FROM documentos d
+           LEFT JOIN clientes c ON c.id = d.cliente_id
+           LEFT JOIN empresas e ON e.id = d.empresa_id
+           WHERE d.id = ?`,
+          [documentoId],
+        );
+        const doc = docs[0];
+        if (!doc || !doc.notificarCorreo) return;
+        const emailCliente = typeof doc.email === "string" ? doc.email.trim() : "";
+        if (!emailCliente || !emailCliente.includes("@")) {
+          registrar("documento.sin_correo_cliente", null, {
+            documentoId,
+            folio: doc.folio,
+            clienteId: doc.clienteId,
+            momento: "completado",
+          });
+          return;
+        }
+        await enviarCorreoExterno({
+          para: emailCliente,
+          ...armarCorreoClienteCompletado({
+            folio: doc.folio,
+            cliente: doc.cliente,
+            asunto: doc.asunto,
+            periodo: doc.periodo,
+            empresa: doc.empresa ?? "",
+          }),
+        });
+      });
+    }
 
     return {
       status: 200,
@@ -1312,6 +1363,20 @@ export async function rutaSubirArchivo(
       };
     }
     const { folio, periodo, clave, razonSocial } = filas[0];
+    const nombreArchivo = nombreOriginal.trim();
+    const esAcuseRecepcion = nombreArchivo === `acuse-${folio}.pdf`;
+    const esAcuseEntrega = nombreArchivo === `acuse-entrega-${folio}.pdf`;
+
+    let yaSubidoAntes = false;
+    if (esAcuseRecepcion || esAcuseEntrega) {
+      const [previos] = await pool.query(
+        `SELECT 1 FROM documento_archivos
+         WHERE documento_id = ? AND nombre_original = ? AND ruta_storage IS NOT NULL
+         LIMIT 1`,
+        [documentoId, nombreArchivo],
+      );
+      yaSubidoAntes = previos.length > 0;
+    }
 
     // Carpeta del cliente / año / mes del periodo / folio. Si ya hay una carpeta
     // con su clave se reutiliza, y un archivo con el mismo nombre no se pisa: la
@@ -1325,7 +1390,7 @@ export async function rutaSubirArchivo(
       carpetaCliente,
       periodo,
       folio,
-      nombreOriginal: nombreOriginal.trim(),
+      nombreOriginal: nombreArchivo,
     });
     const { rutaRelativa } = await escribirArchivo(
       carpetaBase,
@@ -1343,7 +1408,7 @@ export async function rutaSubirArchivo(
         mimeType ?? null,
         contenido.length,
         documentoId,
-        nombreOriginal.trim(),
+        nombreArchivo,
       ],
     );
 
@@ -1361,7 +1426,7 @@ export async function rutaSubirArchivo(
         [
           documentoId,
           rutaRelativa,
-          nombreOriginal.trim(),
+          nombreArchivo,
           mimeType ?? null,
           contenido.length,
         ],
@@ -1369,11 +1434,75 @@ export async function rutaSubirArchivo(
       archivoId = ins.insertId;
     }
 
+    if ((esAcuseRecepcion || esAcuseEntrega) && !yaSubidoAntes) {
+      const pdfBytes = Buffer.from(contenido);
+      avisarSinEsperar(async () => {
+        const [docs] = await pool.query(
+          `SELECT d.folio, d.asunto, d.periodo, d.fecha_recepcion AS fechaRecepcion,
+                  d.notificar_correo AS notificarCorreo, d.cliente_id AS clienteId,
+                  d.entrega_cliente_fecha AS fechaEntrega, d.entrega_cliente_recibe AS recibe,
+                  c.nombre AS cliente, c.email,
+                  e.nombre AS empresa, td.nombre AS tipoDocumento
+           FROM documentos d
+           LEFT JOIN clientes c ON c.id = d.cliente_id
+           LEFT JOIN empresas e ON e.id = d.empresa_id
+           LEFT JOIN tipos_documento td ON td.id = d.tipo_doc_id
+           WHERE d.id = ?`,
+          [documentoId],
+        );
+        const doc = docs[0];
+        if (!doc || !doc.notificarCorreo) return;
+        const emailCliente = typeof doc.email === "string" ? doc.email.trim() : "";
+        if (!emailCliente || !emailCliente.includes("@")) {
+          registrar("documento.sin_correo_cliente", null, {
+            documentoId,
+            folio: doc.folio,
+            clienteId: doc.clienteId,
+            momento: esAcuseRecepcion ? "recepcion" : "entrega",
+          });
+          return;
+        }
+        const adjunto = {
+          filename: nombreArchivo,
+          content: pdfBytes,
+          contentType: mimeType || "application/pdf",
+        };
+        if (esAcuseRecepcion) {
+          await enviarCorreoExterno({
+            para: emailCliente,
+            ...armarCorreoClienteRecepcion({
+              folio: doc.folio,
+              fechaRecepcion: aTextoConEspacio(doc.fechaRecepcion),
+              cliente: doc.cliente,
+              asunto: doc.asunto,
+              tipoDocumento: doc.tipoDocumento ?? "",
+              periodo: doc.periodo,
+              empresa: doc.empresa ?? "",
+            }),
+            adjuntos: [adjunto],
+          });
+        } else {
+          await enviarCorreoExterno({
+            para: emailCliente,
+            ...armarCorreoClienteEntrega({
+              folio: doc.folio,
+              cliente: doc.cliente,
+              asunto: doc.asunto,
+              periodo: doc.periodo,
+              fechaEntrega: aTextoConEspacio(doc.fechaEntrega),
+              recibe: doc.recibe ?? "",
+            }),
+            adjuntos: [adjunto],
+          });
+        }
+      });
+    }
+
     return {
       status: 200,
       body: {
         id: archivoId,
-        nombreOriginal: nombreOriginal.trim(),
+        nombreOriginal: nombreArchivo,
         rutaStorage: rutaRelativa,
         tamanoBytes: contenido.length,
       },

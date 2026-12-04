@@ -540,11 +540,24 @@
                   <div class="col-12 col-sm-6">
                     <q-toggle
                       v-model="form.notificarCorreo"
-                      label="Notificar al cliente por correo al finalizar"
+                      label="Avisar al cliente por correo (recepción, trabajo listo y entrega)"
                       name="notificarCorreo"
                       color="primary"
                       :disable="formularioBloqueado"
-                    />
+                    >
+                      <q-tooltip>
+                        Envía un correo automático al cliente al recibir, completar y entregar su
+                        documentación
+                      </q-tooltip>
+                    </q-toggle>
+                    <div
+                      v-if="form.notificarCorreo && clienteSeleccionadoSinCorreo"
+                      class="text-caption text-dg-advertencia q-mt-xs"
+                      role="status"
+                    >
+                      Este cliente no tiene correo registrado: no recibirá avisos. Agrégalo en
+                      Ajustes → Clientes.
+                    </div>
                   </div>
                 </div>
 
@@ -1074,6 +1087,11 @@ const opcionesClientesFrecuentes = computed(() => opcionesDeClientes(clientesFre
 const etiquetaCliente = computed(
   () => opcionesClientes.value.find((o) => o.value === form.cliente)?.label ?? '',
 )
+const clienteSeleccionadoSinCorreo = computed(() => {
+  if (!form.cliente) return false
+  const opcion = opcionesClientes.value.find((o) => o.value === form.cliente)
+  return opcion ? !opcion.tieneCorreo : false
+})
 const abrirSelectorCliente = () => {
   if (!formularioBloqueado.value) mostrarSelectorCliente.value = true
 }

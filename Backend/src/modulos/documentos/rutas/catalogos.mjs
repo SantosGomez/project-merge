@@ -55,6 +55,7 @@ export async function rutaCatalogos(pool, clientesPropiosDe = null) {
     const propio = clientesPropiosDe ? clientePropio(clientesPropiosDe) : null;
     const [clientes] = await pool.query(
       `SELECT c.id, c.clave, c.nombre AS razonSocial, c.rfc,
+              (c.email IS NOT NULL AND TRIM(c.email) <> '') AS tieneCorreo,
               (SELECT p.usuario_id FROM usuario_modulos p
                WHERE p.usuario_id = ${SQL_PRINCIPAL_DE_C} AND p.modulo = 'documentos' AND p.rol = 'contador') AS contadorId
        FROM clientes c${propio ? `
@@ -70,7 +71,7 @@ export async function rutaCatalogos(pool, clientesPropiosDe = null) {
         tiposDocumento,
         departamentos,
         contadores,
-        clientes,
+        clientes: clientes.map((c) => ({ ...c, tieneCorreo: Boolean(c.tieneCorreo) })),
       },
     };
   } catch (error) {
