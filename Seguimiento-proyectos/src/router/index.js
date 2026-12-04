@@ -75,7 +75,7 @@ const routes = [
         path: '',
         name: 'modulos',
         component: ModulosPage,
-        meta: { requiereSesion: true, titulo: 'Elige un módulo', comun: true },
+        meta: { requiereSesion: true, titulo: 'Inicio', comun: true },
       },
     ],
   },
@@ -435,6 +435,13 @@ export default defineRouter((/* { store, ssrContext } */) => {
       }
     }
     return true
+  })
+
+  Router.afterEach((to) => {
+    const titulo = to.meta?.titulo
+    document.title = titulo
+      ? `${titulo} | Delgrow Flow`
+      : 'Delgrow Flow'
   })
 
   return Router
