@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { createRequire } from 'node:module'
 import { rutaDocumentos, rutaEntregarDocumento } from './documentos.mjs'
 
 const CABECERA = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
@@ -298,5 +299,143 @@ describe('rutaEntregarDocumento: firmas de la entrega como archivos', () => {
     assert.equal(await fs.readFile(path.join(base, CARPETA, 'acuse.pdf'), 'utf8'), 'acuse')
     assert.equal(await fs.readFile(path.join(base, CARPETA, FIRMA_ENTREGA), 'utf8'), 'adjunto con el mismo nombre')
     assert.ok(bd.actualizaciones[0].params[1].endsWith('firma-entrega (2).png'))
+  })
+})
+
+// Rebanada 71: avisos internos por correo. Transportador falso: ninguna prueba envía correo real.
+describe('avisos por correo de recepción y entrega', () => {
+  const { configurarCorreoPrueba } = createRequire(import.meta.url)('../../../utils/correo.js')
+
+  const esperar = (ms) => new Promise((r) => setTimeout(r, ms))
+  /** Espera (hasta 1 s) a que el envío, que corre sin bloquear la respuesta, llegue al transportador. */
+  const esperarEnvios = async (enviados, cuantos) => {
+    for (let i = 0; i < 100 && enviados.length < cuantos; i++) await esperar(10)
+  }
+
+  /** Base simulada para recepción y entrega; `falla` es un texto de consulta que debe fallar. */
+  const baseSimulada = ({ falla, estado = 'RECEPCIONADO' } = {}) => {
+    const conexion = {
+      beginTransaction: async () => {},
+      commit: async () => {},
+      rollback: async () => {},
+      release: () => {},
+      query: async (sql) => {
+        if (falla && sql.includes(falla)) throw Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' })
+        if (sql.includes('AS estado FROM clientes')) {
+          return [[{ estado: 'ACTIVO', clave: '0042', razonSocial: 'ACME SA' }]]
+        }
+        if (sql.includes('SELECT u.id FROM usuarios')) return [[{ id: 13 }]]
+        if (sql.includes('SELECT consecutivo FROM contador_folio')) return [[{ consecutivo: 10 }]]
+        if (sql.includes('INSERT INTO documentos')) return [{ insertId: 77 }]
+        if (sql.includes('FROM documentos d') && sql.includes('FOR UPDATE')) {
+          return [[{ estado, contadorId: 13, contadorCliente: null, folio: 'DCA-2026-0005', periodo: '2026-10', clave: '0042', razonSocial: 'ACME SA' }]]
+        }
+        if (sql.includes('SELECT u.id, u.nombre FROM usuarios')) return [[{ id: 13, nombre: 'Ana Martínez' }]]
+        if (/UPDATE documentos\s+SET contador_id/.test(sql)) return [{ affectedRows: 1 }]
+        return [[]]
+      },
+    }
+    return {
+      getConnection: async () => conexion,
+      query: async (sql) => {
+        if (sql.includes('SELECT nombre FROM usuarios')) return [[{ nombre: 'Rosa Pérez' }]]
+        return [[]]
+      },
+    }
+  }
+
+  const recepcion = () => ({
+    clienteId: 5, empresaId: 1, tipoDocId: 2, departamentoId: 1, contadorId: 13,
+    asunto: 'Facturas de octubre', prioridad: 'ALTA', periodo: '2026-10', viaEntrega: 'CORREO',
+    observaciones: 'NOTA INTERNA SECRETA', fechaLimiteSla: '2026-10-20T14:30:00',
+    firmaCliente: CLIENTE.dataUrl, firmaRecep: RECEPCION.dataUrl, adjuntos: [],
+  })
+  const entrega = () => ({
+    contadorId: 13, firmaEntrega: ENTREGA.dataUrl, firmaContador: CONTADOR.dataUrl, observaciones: 'NOTA DE ENTREGA',
+  })
+
+  /** Corre `fn` con el correo de prueba activo y devuelve lo que se "envió". */
+  const conCorreo = async (fn) => {
+    const enviados = []
+    const restaurar = configurarCorreoPrueba(
+      { sendMail: async (opciones) => { enviados.push(opciones) } },
+      async (ids) => ids.map((id) => ({ id, nombre: `Contador ${id}`, correo: `zz_test_${id}@ejemplo.com` })),
+    )
+    try {
+      await fn(enviados)
+    } finally {
+      restaurar()
+    }
+  }
+
+  test('la recepción avisa por correo al contador del documento, sin observaciones', async () => {
+    await conCorreo(async (enviados) => {
+      const base = await carpetaTemporal()
+      const res = await rutaDocumentos(baseSimulada(), recepcion(), 9, base)
+      assert.equal(res.status, 200, JSON.stringify(res.body))
+      await esperarEnvios(enviados, 1)
+      assert.equal(enviados.length, 1)
+      assert.equal(enviados[0].to, 'zz_test_13@ejemplo.com')
+      assert.equal(enviados[0].subject, 'Documentación recibida: ACME SA')
+      assert.match(enviados[0].text, /Folio: DCA-\d{4}-\d{4}/)
+      assert.match(enviados[0].text, /Fecha límite: 20-10-2026 14:30/)
+      assert.equal(enviados[0].text.includes('SECRETA'), false)
+      assert.equal(enviados[0].html.includes('SECRETA'), false)
+    })
+  })
+
+  test('la entrega avisa al contador que recibió, con quién entregó y sin la observación', async () => {
+    await conCorreo(async (enviados) => {
+      const base = await carpetaTemporal()
+      const res = await rutaEntregarDocumento(baseSimulada(), 5, entrega(), 9, base)
+      assert.equal(res.status, 200, JSON.stringify(res.body))
+      await esperarEnvios(enviados, 1)
+      assert.equal(enviados.length, 1)
+      assert.equal(enviados[0].to, 'zz_test_13@ejemplo.com')
+      assert.equal(enviados[0].subject, 'Documentación entregada: ACME SA')
+      assert.match(enviados[0].text, /Entregó: Rosa Pérez/)
+      assert.equal(enviados[0].text.includes('NOTA DE ENTREGA'), false)
+    })
+  })
+
+  test('⚠️ si la recepción o la entrega fallan, no se envía ningún correo', async () => {
+    await conCorreo(async (enviados) => {
+      const base = await carpetaTemporal()
+      const r1 = await rutaDocumentos(baseSimulada({ falla: 'INSERT INTO documento_historial' }), recepcion(), 9, base)
+      assert.equal(r1.status, 503)
+      const r2 = await rutaEntregarDocumento(baseSimulada({ estado: 'EN_PROCESO' }), 5, entrega(), 9, base)
+      assert.equal(r2.status, 400)
+      const r3 = await rutaEntregarDocumento(baseSimulada({ falla: 'UPDATE documentos' }), 5, entrega(), 9, base)
+      assert.equal(r3.status, 503)
+      await esperar(80)
+      assert.equal(enviados.length, 0)
+    })
+  })
+
+  test('no se avisa a quien hizo la operación si es el mismo contador', async () => {
+    await conCorreo(async (enviados) => {
+      const base = await carpetaTemporal()
+      const r1 = await rutaDocumentos(baseSimulada(), recepcion(), 13, base)
+      const r2 = await rutaEntregarDocumento(baseSimulada(), 5, entrega(), 13, base)
+      assert.equal(r1.status, 200)
+      assert.equal(r2.status, 200)
+      await esperar(80)
+      assert.equal(enviados.length, 0)
+    })
+  })
+
+  test('si el envío falla, la operación responde igual con su 200', async () => {
+    const restaurar = configurarCorreoPrueba(
+      { sendMail: async () => { throw new Error('SMTP caído') } },
+      async (ids) => ids.map((id) => ({ id, nombre: 'Ana', correo: `zz_test_${id}@ejemplo.com` })),
+    )
+    try {
+      const base = await carpetaTemporal()
+      const res = await rutaDocumentos(baseSimulada(), recepcion(), 9, base)
+      assert.equal(res.status, 200)
+      await esperar(80)
+    } finally {
+      restaurar()
+    }
   })
 })

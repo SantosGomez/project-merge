@@ -21,9 +21,28 @@ import {
 } from "../logica/almacenamiento.mjs";
 
 import { createRequire } from "node:module";
+import {
+  armarAvisoRecepcion,
+  armarAvisoEntrega,
+  destinatarioDelAviso,
+} from "../logica/avisosCorreo.mjs";
 
 // El modelo de contadores es CommonJS: aquí solo se toma su subconsulta del contador principal.
-const { SQL_PRINCIPAL_DE_C } = createRequire(import.meta.url)("../../../models/ClienteContadorModel.js");
+const requerir = createRequire(import.meta.url);
+const { SQL_PRINCIPAL_DE_C } = requerir("../../../models/ClienteContadorModel.js");
+const { avisarPorCorreo } = requerir("../../../utils/correo.js");
+const { registrarError } = requerir("../../../utils/bitacoraSeguridad.js");
+
+/**
+ * Avisa por correo sin esperar: nunca retrasa ni cambia la respuesta de la operación.
+ * Si algo falla al armar o enviar el aviso, solo se registra en la bitácora.
+ * @param {() => Promise<void>} tarea
+ */
+function avisarSinEsperar(tarea) {
+  void Promise.resolve()
+    .then(tarea)
+    .catch((error) => registrarError("correo.aviso_documentos", error));
+}
 
 /**
  * Raíz donde se guardan los archivos (`CARPETA_ADJUNTOS`). El router la pasa siempre;
@@ -272,6 +291,35 @@ export async function rutaDocumentos(
 
       // Confirmar transacción
       await conexion.commit();
+
+      // Aviso al contador del documento o, si falta, al principal del cliente
+      avisarSinEsperar(async () => {
+        let principalDelCliente = null;
+        if (datos.contadorId == null) {
+          const [filasPrincipal] = await pool.query(
+            `SELECT ${SQL_PRINCIPAL_DE_C} AS id FROM clientes c WHERE c.id = ?`,
+            [datos.clienteId],
+          );
+          principalDelCliente = filasPrincipal[0]?.id ?? null;
+        }
+        const destino = destinatarioDelAviso({
+          contadorId: datos.contadorId,
+          principalDelCliente,
+          usuarioId,
+        });
+        if (destino == null) return;
+        await avisarPorCorreo({
+          usuarioIds: [destino],
+          ...armarAvisoRecepcion({
+            folio,
+            cliente: clienteEstado[0].razonSocial,
+            periodo: datos.periodo,
+            asunto: datos.asunto,
+            prioridad: datos.prioridad,
+            fechaLimite: datos.fechaLimiteSla,
+          }),
+        });
+      });
 
       // Respuesta exitosa
       return {
@@ -757,6 +805,29 @@ export async function rutaEntregarDocumento(
     );
 
     await conexion.commit();
+
+    // Aviso al contador que recibió, con el nombre de quien entregó
+    avisarSinEsperar(async () => {
+      const destino = destinatarioDelAviso({
+        contadorId: datos.contadorId,
+        principalDelCliente: null,
+        usuarioId,
+      });
+      if (destino == null) return;
+      const [quien] = await pool.query(
+        "SELECT nombre FROM usuarios WHERE id = ?",
+        [usuarioId],
+      );
+      await avisarPorCorreo({
+        usuarioIds: [destino],
+        ...armarAvisoEntrega({
+          folio: filas[0].folio,
+          cliente: filas[0].razonSocial,
+          periodo: filas[0].periodo,
+          entregadoPor: quien[0]?.nombre ?? "",
+        }),
+      });
+    });
 
     return {
       status: 200,

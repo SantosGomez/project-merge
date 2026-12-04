@@ -29,6 +29,12 @@ Memoria entre sesiones (máx. ~50 líneas). Las reglas fijas están en `AGENTS.m
 - **70** entrega al cliente en los detalles (aprobada por reviewer opus y probada en navegador, sin commit): `rutaListaEntregados` y `rutaListaDocumentos` devuelven `fechaEntregaCliente`, `recibeCliente`, `entregadoClientePor` (y la segunda `observaciones`, que faltaba: el Dashboard siempre decía «Sin observaciones registradas.»); sección «Entrega al cliente» en los dos detalles; el del Dashboard con el estilo de la 69 (clases `*-doc`; `.dialogo-detalle` es del diálogo «Cambiar estado»). Trampa: con el panel del navegador oculto (`visibilityState` hidden) las animaciones de Quasar no corren y las capturas se congelan; terminar con `document.getAnimations().forEach(a=>a.finish())` y verificar por DOM.
 - 2026-12-03 (sin commit): en el selector `/modulos`, bajo 600 px, «Ajustes» (izquierda) y «Cerrar sesión» (derecha) suben a las esquinas a la altura del logo, círculos de 45 px solo con icono; en el DOM van antes del encabezado (orden del teclado) y en ≥600 px `order: 1` + `row-reverse` los dejan abajo como antes. Prueba nueva en `selectorModulos.test.js`; probado a 375/320/1280.
 
+## Feature en curso: correo en Recepción de documentos (2026-12-03)
+
+- `utils/correo.js` (`avisarPorCorreo`) ya existía para Casos/Juntas/Auditorías; documentos no enviaba nada y el interruptor «Notificar al cliente por correo» (`documentos.notificar_correo`) solo se guarda. Sin `SMTP_*`/`APP_URL` en `.env` no sale ningún correo.
+- Fase 1 (avisos internos) = **71** (`docs/rebanadas/71-correo-avisos-internos-documentos.md`, aprobada por el reviewer, **sin commit**). Correo al contador al recibir y al entregar, armado en `logica/avisosCorreo.mjs` y enviado tras el `commit` con `avisarSinEsperar`; sin campana (no hay `documento_id` en `notificaciones`) ni aviso por cambio de estado. Por decidir: quitar el respaldo al contador principal (no se alcanza: `validarDocumento` exige `contadorId`). Sin probar con SMTP real (Mailpit pendiente).
+- Fase 2 (por decidir): correo al cliente en `COMPLETADO` o `ENTREGADO_CLIENTE` (sugerido `COMPLETADO`), sin enlace a la app, registro en `documento_historial`; requiere una variante de `correo.js` para destinatario externo y SPF/DKIM del dominio.
+
 ## Pendientes de la unión
 
 - Para otra sesión (ya platicados, no se hacen todavía): **probar Mailpit** (avisos por correo en local) y **probar la ubicación y escritura de los acuses** en la carpeta compartida del servidor (`CARPETA_ADJUNTOS` real).
