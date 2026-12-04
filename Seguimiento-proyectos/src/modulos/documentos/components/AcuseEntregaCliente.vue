@@ -10,50 +10,80 @@
     <div class="zona-impresion" aria-hidden="true">
       <div ref="paginaAcuse" class="pagina-acuse">
         <header class="encabezado-acuse">
-          <h1 class="titulo-monument">Acuse de entrega al cliente</h1>
-          <p class="subtitulo">Grupo DCA — Entrega de trabajo terminado</p>
+          <div class="sello-encabezado" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+              <path
+                d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"
+              />
+            </svg>
+          </div>
+          <div>
+            <h1 class="titulo-acuse">Acuse de entrega al cliente</h1>
+            <p class="subtitulo">Grupo DCA — Entrega de trabajo terminado</p>
+          </div>
         </header>
 
         <section class="banda-folio">
           <div class="bloque-folio">
-            <span class="etiqueta">Folio:</span>
-            <strong class="valor-folio">{{ acuseData.folio || '—' }}</strong>
+            <span class="etiqueta">Folio</span>
+            <strong class="valor-folio cifras-acuse">{{ acuseData.folio || '—' }}</strong>
           </div>
           <div class="bloque-fecha">
-            <span class="etiqueta">Fecha y hora de entrega:</span>
-            <strong class="valor-fecha">{{ formatearFechaHora(acuseData.fechaEntrega) }}</strong>
+            <span class="etiqueta">Fecha y hora de entrega</span>
+            <strong class="valor-fecha cifras-acuse">{{
+              formatearFechaHora(acuseData.fechaEntrega)
+            }}</strong>
           </div>
         </section>
 
-        <section class="datos-acuse">
-          <div class="fila-dato">
-            <span class="label-dato">Cliente:</span>
-            <span class="valor-dato">{{ acuseData.cliente || '—' }}</span>
-          </div>
-          <div class="fila-dato">
-            <span class="label-dato">Asunto:</span>
-            <span class="valor-dato">{{ acuseData.asunto || '—' }}</span>
-          </div>
-          <div class="fila-dato">
-            <span class="label-dato">Periodo:</span>
-            <span class="valor-dato">{{ acuseData.periodo || '—' }}</span>
-          </div>
-          <div class="fila-dato">
-            <span class="label-dato">Contador que hizo el trabajo:</span>
-            <span class="valor-dato">{{ acuseData.contador || '—' }}</span>
-          </div>
-          <div class="fila-dato">
-            <span class="label-dato">Fecha de recepción:</span>
-            <span class="valor-dato">{{ formatearFechaHora(acuseData.fechaRecepcion) }}</span>
-          </div>
-          <div class="fila-dato">
-            <span class="label-dato">Entregó (recepción):</span>
-            <span class="valor-dato">{{ acuseData.entregadoPor || '—' }}</span>
+        <section class="seccion-acuse">
+          <h2 class="titulo-seccion">Documento</h2>
+          <div class="rejilla-acuse">
+            <div class="campo-acuse">
+              <span class="label-dato">Asunto</span>
+              <span class="valor-dato">{{ acuseData.asunto || '—' }}</span>
+            </div>
+            <div class="campo-acuse">
+              <span class="label-dato">Periodo</span>
+              <span class="valor-dato">{{ acuseData.periodo || '—' }}</span>
+            </div>
+            <div class="campo-acuse">
+              <span class="label-dato">Contador que hizo el trabajo</span>
+              <span class="valor-dato">{{ acuseData.contador || '—' }}</span>
+            </div>
+            <div class="campo-acuse">
+              <span class="label-dato">Fecha de recepción</span>
+              <span class="valor-dato cifras-acuse">{{
+                formatearFechaHora(acuseData.fechaRecepcion)
+              }}</span>
+            </div>
           </div>
         </section>
+
+        <div class="separador-acuse" />
+
+        <section class="seccion-acuse">
+          <h2 class="titulo-seccion">Entrega al cliente</h2>
+          <div class="rejilla-acuse">
+            <div class="campo-acuse">
+              <span class="label-dato">Cliente</span>
+              <span class="valor-dato">{{ acuseData.cliente || '—' }}</span>
+            </div>
+            <div class="campo-acuse">
+              <span class="label-dato">Recibió</span>
+              <span class="valor-dato">{{ acuseData.recibe || '—' }}</span>
+            </div>
+            <div class="campo-acuse">
+              <span class="label-dato">Entregó (recepción)</span>
+              <span class="valor-dato">{{ acuseData.entregadoPor || '—' }}</span>
+            </div>
+          </div>
+        </section>
+
+        <div class="separador-acuse" />
 
         <section class="seccion-firmas">
-          <h2 class="titulo-firmas">Firmas de conformidad</h2>
+          <h2 class="titulo-seccion">Firmas de conformidad</h2>
           <div class="bloques-firmas">
             <div class="bloque-firma">
               <div class="marco-firma">
@@ -66,7 +96,7 @@
                 <div v-else class="sin-firma">Sin firma dibujada</div>
               </div>
               <div class="pie-firma">
-                <strong>Firma de quien recibe</strong><br />
+                <strong class="rol-firma">Firma de quien recibe</strong><br />
                 <span>{{ acuseData.recibe || 'Cliente' }}</span>
               </div>
             </div>
@@ -81,7 +111,7 @@
                 <div v-else class="sin-firma">Sin firma dibujada</div>
               </div>
               <div class="pie-firma">
-                <strong>Firma de quien entrega</strong><br />
+                <strong class="rol-firma">Firma de quien entrega</strong><br />
                 <span>{{ acuseData.entregadoPor || 'Recepción DCA' }}</span>
               </div>
             </div>
@@ -89,8 +119,8 @@
         </section>
 
         <aside class="nota-acuse">
-          <strong>Nota:</strong> Este acuse confirma que el cliente recibió el trabajo terminado
-          descrito arriba, con el contador y las fechas indicadas.
+          Este acuse confirma que el cliente recibió el trabajo terminado descrito arriba, con el
+          contador y las fechas indicadas.
         </aside>
       </div>
     </div>
@@ -153,7 +183,7 @@ defineExpose({ generarPdf })
 </script>
 
 <style lang="scss" scoped>
-/* Mismo diseño institucional que `AcuseImprimir.vue`: paleta `$primary` / `$secondary`. */
+/* Mismo diseño claro que `AcuseImprimir.vue` (paleta `--dg-*`). */
 
 .zona-impresion {
   position: fixed;
@@ -161,52 +191,66 @@ defineExpose({ generarPdf })
   top: 0;
   width: 190mm;
   background-color: #ffffff;
-  color: $primary;
+  color: var(--dg-texto);
   font-family: 'Matter', 'Roboto', sans-serif;
 }
 
 .pagina-acuse {
   box-sizing: border-box;
   width: 100%;
-  padding: 10mm 8mm;
+  padding: 10mm 9mm;
   background-color: #ffffff;
   /* Van aquí y no solo en la zona: el clon de html2pdf no hereda de ella. */
-  color: $primary;
+  color: var(--dg-texto);
   font-family: 'Matter', 'Roboto', sans-serif;
 }
 
 .encabezado-acuse {
-  background-color: $primary;
-  color: #ffffff;
-  padding: 7mm 6mm;
-  border-radius: 4px 4px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 3.5mm;
+  padding-bottom: 4.5mm;
+  border-bottom: 1px solid var(--dg-borde);
+  margin-bottom: 5mm;
 }
 
-.titulo-monument {
-  font-family: 'MonumentExtended', sans-serif;
+.sello-encabezado {
+  width: 10mm;
+  height: 10mm;
+  border-radius: 50%;
+  background-color: var(--dg-fondo-seleccion);
+  color: var(--dg-acento);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.titulo-acuse {
+  font-family: 'Matter', 'Roboto', sans-serif;
   font-weight: 700;
-  font-size: 18pt;
-  line-height: 1.15;
-  margin: 0 0 3mm 0;
-  color: #ffffff;
+  font-size: 14pt;
+  line-height: 1.2;
+  margin: 0;
+  color: var(--dg-texto);
 }
 
 .subtitulo {
   font-family: 'Matter', 'Roboto', sans-serif;
-  font-size: 9pt;
-  margin: 0;
-  color: #ffffff;
+  font-size: 8.5pt;
+  margin: 0.5mm 0 0 0;
+  color: var(--dg-texto-tenue);
 }
 
 .banda-folio {
-  background-color: $secondary;
-  color: $secondary-black;
-  padding: 5mm 6mm;
-  border-radius: 0 0 4px 4px;
+  background-color: var(--dg-fondo-seleccion);
+  border: 1px solid var(--dg-acento);
+  border-radius: 8px;
+  padding: 3.5mm 4.5mm;
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 7mm;
+  align-items: center;
+  margin-bottom: 6mm;
 }
 
 .bloque-folio,
@@ -215,62 +259,77 @@ defineExpose({ generarPdf })
   flex-direction: column;
 }
 
-.etiqueta {
-  font-size: 7.5pt;
-  color: $secondary-black;
-}
-
-.valor-folio,
-.valor-fecha {
-  font-size: 12pt;
-  font-weight: 700;
-  color: $secondary-black;
-  line-height: 1.2;
-}
-
-.datos-acuse {
-  border-top: 1.5pt solid $primary;
-  border-bottom: 0.5pt solid $secondary-white;
-  padding: 3mm 0;
-}
-
-.fila-dato {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  padding: 1.5mm 0;
-  border-bottom: 0.5pt solid $secondary-white-alternative;
-}
-
-.fila-dato:last-child {
-  border-bottom: none;
-}
-
-.label-dato {
-  flex: 1 1 auto;
-  font-size: 9.5pt;
-  font-weight: 500;
-  color: $primary;
-}
-
-.valor-dato {
-  flex: 0 0 55%;
-  font-size: 9.5pt;
-  font-weight: 600;
-  color: $secondary-black;
+.bloque-fecha {
   text-align: right;
 }
 
-.seccion-firmas {
-  margin-top: 6mm;
+.etiqueta {
+  font-size: 7.5pt;
+  color: var(--dg-texto-tenue);
 }
 
-.titulo-firmas {
-  font-family: 'Matter', 'Roboto', sans-serif;
-  font-size: 11pt;
+.valor-folio {
+  font-size: 13pt;
   font-weight: 700;
+  color: var(--dg-acento);
+  line-height: 1.25;
+}
+
+.valor-fecha {
+  font-size: 10pt;
+  font-weight: 700;
+  color: var(--dg-texto);
+  line-height: 1.25;
+}
+
+.cifras-acuse {
+  font-variant-numeric: tabular-nums;
+}
+
+.seccion-acuse {
+  margin-bottom: 4.5mm;
+}
+
+.titulo-seccion {
+  font-family: 'Matter', 'Roboto', sans-serif;
+  font-size: 8.5pt;
+  font-weight: 700;
+  color: var(--dg-texto-tenue);
   margin: 0 0 3mm 0;
-  color: $primary;
+}
+
+.rejilla-acuse {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3.5mm 5mm;
+}
+
+.campo-acuse {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.label-dato {
+  font-size: 7.5pt;
+  color: var(--dg-texto-tenue);
+  margin-bottom: 0.5mm;
+}
+
+.valor-dato {
+  font-size: 9.5pt;
+  font-weight: 600;
+  color: var(--dg-texto);
+  overflow-wrap: anywhere;
+}
+
+.separador-acuse {
+  border-top: 1px solid var(--dg-borde);
+  margin: 4.5mm 0;
+}
+
+.seccion-firmas {
+  margin-top: 2mm;
 }
 
 .bloques-firmas {
@@ -285,42 +344,43 @@ defineExpose({ generarPdf })
 }
 
 .marco-firma {
-  border: 0.75pt solid $secondary-white;
-  border-radius: 4px;
-  background-color: #ffffff;
-  padding: 4mm 2mm;
-  min-height: 26mm;
+  border-bottom: 1px solid var(--dg-borde-fuerte);
+  padding: 2mm;
+  min-height: 20mm;
 }
 
 .imagen-firma {
   display: block;
   max-width: 100%;
-  max-height: 18mm;
+  max-height: 17mm;
   margin: 0 auto;
   object-fit: contain;
 }
 
 .sin-firma {
-  height: 18mm;
-  line-height: 18mm;
-  font-size: 9pt;
-  color: $primary;
+  height: 17mm;
+  line-height: 17mm;
+  font-size: 8.5pt;
+  color: var(--dg-texto-tenue);
 }
 
 .pie-firma {
   margin-top: 2mm;
   font-size: 8pt;
   line-height: 1.35;
-  color: $primary;
+  color: var(--dg-texto-tenue);
+}
+
+.rol-firma {
+  color: var(--dg-texto);
 }
 
 .nota-acuse {
-  margin-top: 7mm;
-  padding: 3mm 4mm;
-  background-color: $secondary-white-alternative;
-  color: $primary;
+  margin-top: 6mm;
+  padding-top: 3mm;
+  border-top: 1px solid var(--dg-borde);
+  color: var(--dg-texto-tenue);
   font-size: 8pt;
-  line-height: 1.35;
-  border-radius: 4px;
+  line-height: 1.4;
 }
 </style>
