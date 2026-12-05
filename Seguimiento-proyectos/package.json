@@ -1,8 +1,8 @@
 {
-  "name": "seguimiento-proyectos",
-  "version": "0.0.1",
-  "description": "A Quasar Project",
-  "productName": "DelGrow Status",
+  "name": "DelgrowBussinesApp",
+  "version": "2.0.1",
+  "description": "Aplicacipara el seguimiento de los proyectos y recepcion de documentos de DelGrow S.A",
+  "productName": "DelGrowApp",
   "author": "SantosGomez <sentinela103@gmail.com>",
   "type": "module",
   "private": true,
