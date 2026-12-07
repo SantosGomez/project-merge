@@ -1,11 +1,12 @@
 <template>
   <q-dialog
     v-model="dialogoAbierto"
-    :persistent="guardando"
+    :persistent="guardando || hayDatosSinGuardar"
     transition-show="dialogo-entra"
     transition-hide="dialogo-sale"
     :transition-duration="220"
     aria-labelledby="honorario-cobro-titulo"
+    @shake="pedirDescartar"
   >
     <q-card class="honorario-cobro">
       <q-form
@@ -58,6 +59,7 @@
                   <q-date
                     v-model="fecha"
                     mask="DD-MM-YYYY"
+                    :options="diaPermitidoParaCobro"
                     today-btn
                     @update:model-value="errorFecha = null"
                   >
@@ -89,7 +91,7 @@
             label="Cancelar"
             class="control-touch boton-presionable"
             :disable="guardando"
-            @click="dialogoAbierto = false"
+            @click="cerrar"
           >
             <q-tooltip>Cierra esta ventana sin marcar la fila como cobrada.</q-tooltip>
           </q-btn>
@@ -108,6 +110,48 @@
           </q-btn>
         </q-card-actions>
       </q-form>
+
+      <!-- Esc, un clic fuera o «Cancelar» con la fecha cambiada: se pregunta antes de perderla. -->
+      <q-dialog
+        v-model="confirmacionAbierta"
+        transition-show="dialogo-entra"
+        transition-hide="dialogo-sale"
+        :transition-duration="220"
+        aria-labelledby="honorario-cobro-descartar-titulo"
+      >
+        <q-card class="honorario-cobro__descartar">
+          <q-card-section>
+            <h2 id="honorario-cobro-descartar-titulo" class="honorario-cobro__titulo">
+              ¿Descartar los cambios?
+            </h2>
+            <p class="honorario-cobro__descartar-texto">
+              Lo que escribiste en este formulario se perderá.
+            </p>
+          </q-card-section>
+          <q-card-actions align="right">
+            <q-btn
+              v-close-popup
+              autofocus
+              flat
+              no-caps
+              label="Seguir editando"
+              class="control-touch boton-presionable"
+            >
+              <q-tooltip>Vuelve al formulario con la fecha que escribiste.</q-tooltip>
+            </q-btn>
+            <q-btn
+              color="dg-error"
+              unelevated
+              no-caps
+              label="Descartar"
+              class="control-touch boton-presionable"
+              @click="descartar"
+            >
+              <q-tooltip>Cierra el formulario y pierde la fecha que escribiste.</q-tooltip>
+            </q-btn>
+          </q-card-actions>
+        </q-card>
+      </q-dialog>
     </q-card>
   </q-dialog>
 </template>
@@ -117,7 +161,14 @@ import { computed, ref, watch } from 'vue'
 
 import ErrorState from './ErrorState.vue'
 import { editar } from '../services/honorarioService.js'
-import { clienteDeFila, fechaDeHoy, formatearMonto } from '../utils/honorarios.js'
+import {
+  MENSAJE_FECHA_COBRO_FUTURA,
+  clienteDeFila,
+  diaPermitidoParaCobro,
+  fechaCobroFutura,
+  fechaDeHoy,
+  formatearMonto,
+} from '../utils/honorarios.js'
 import { fechaADominioBackend } from '../utils/fechasCaso.js'
 
 /*
@@ -136,18 +187,43 @@ const fecha = ref('')
 const errorFecha = ref(null)
 const errorGuardado = ref(null)
 const guardando = ref(false)
+const confirmacionAbierta = ref(false)
+const fechaInicial = ref('')
 
 const mensajeError = computed(
   () => errorGuardado.value?.mensaje ?? 'la fecha de cobro de este honorario.',
 )
 
+// Hay algo que se perdería al cerrar: la fecha escrita difiere de la que se puso al abrir (hoy).
+const hayDatosSinGuardar = computed(() => fecha.value !== fechaInicial.value)
+
 watch(dialogoAbierto, (abierto) => {
   if (!abierto) return
   fecha.value = fechaDeHoy()
+  fechaInicial.value = fecha.value
   errorFecha.value = null
   errorGuardado.value = null
   guardando.value = false
 })
+
+const pedirDescartar = () => {
+  if (guardando.value) return
+  confirmacionAbierta.value = true
+}
+
+const cerrar = () => {
+  if (guardando.value) return
+  if (hayDatosSinGuardar.value) {
+    confirmacionAbierta.value = true
+    return
+  }
+  dialogoAbierto.value = false
+}
+
+const descartar = () => {
+  confirmacionAbierta.value = false
+  dialogoAbierto.value = false
+}
 
 const guardar = async () => {
   if (guardando.value) return
@@ -155,6 +231,10 @@ const guardar = async () => {
   const fechaApi = fechaADominioBackend(fecha.value)
   if (fechaApi === null) {
     errorFecha.value = 'Escribe una fecha real con el formato DD-MM-AAAA.'
+    return
+  }
+  if (fechaCobroFutura(fecha.value)) {
+    errorFecha.value = MENSAJE_FECHA_COBRO_FUTURA
     return
   }
   guardando.value = true
@@ -211,6 +291,16 @@ const guardar = async () => {
   margin: 4px 0;
   color: var(--dg-texto-tenue);
   font-size: 0.85rem;
+}
+
+.honorario-cobro__descartar {
+  width: min(400px, calc(100vw - 32px));
+}
+
+.honorario-cobro__descartar-texto {
+  margin: 0;
+  color: var(--dg-texto-secundario);
+  line-height: 1.5;
 }
 
 .honorario-cobro__icono {

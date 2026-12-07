@@ -431,6 +431,34 @@ describe('montos y validaciones', () => {
     assert.strictEqual(r.body.honorario.minutos_trabajo, null);
   });
 
+  test('una fecha de cobro posterior a hoy da 400 en alta y edición; hoy se acepta', async () => {
+    const aTexto = (d) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const hoy = new Date();
+    const manana = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1);
+    const [{ antes }] = await query('SELECT COUNT(*) AS antes FROM honorarios');
+
+    const altaFutura = await pedir('administrador', 'POST', '/honorarios', fila({ fecha_cobro: aTexto(manana) }));
+    assert.strictEqual(altaFutura.statusCode, 400);
+    assert.match(altaFutura.body.mensaje, / sobre [^:]*fecha_cobro[^:]*: /);
+    const [{ despues }] = await query('SELECT COUNT(*) AS despues FROM honorarios');
+    assert.strictEqual(Number(despues), Number(antes));
+
+    const altaHoy = await crear('administrador', { fecha_cobro: aTexto(hoy) });
+    assert.strictEqual(altaHoy.fecha_cobro, aTexto(hoy));
+
+    const f = await crear('administrador', {});
+    const edicionFutura = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { fecha_cobro: aTexto(manana) });
+    assert.strictEqual(edicionFutura.statusCode, 400);
+    assert.match(edicionFutura.body.mensaje, / sobre [^:]*fecha_cobro[^:]*: /);
+    const [dato] = await query('SELECT fecha_cobro FROM honorarios WHERE id = ?', [f.id]);
+    assert.strictEqual(dato.fecha_cobro, null);
+
+    const edicionHoy = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { fecha_cobro: aTexto(hoy) });
+    assert.strictEqual(edicionHoy.statusCode, 200);
+    assert.strictEqual(edicionHoy.body.honorario.fecha_cobro, aTexto(hoy));
+  });
+
   test('PATCH y DELETE de una fila que no existe dan 404; un id no numérico da 400', async () => {
     assert.strictEqual((await pedir('administrador', 'PATCH', `/honorarios/${ID_INEXISTENTE}`, { concepto: 'x' })).statusCode, 404);
     assert.strictEqual((await pedir('administrador', 'DELETE', `/honorarios/${ID_INEXISTENTE}`)).statusCode, 404);

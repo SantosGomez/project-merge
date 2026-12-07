@@ -15,10 +15,15 @@ import {
   conEncargadoActual,
   centavosAMonto,
   datosDeAlta,
+  diaPermitidoParaCobro,
   erroresDeHonorario,
+  fechaCobroFutura,
+  formatearMontoEnCampo,
+  formularioComparable,
   formularioDeHonorario,
   minutosDeTiempo,
   montoACentavos,
+  montoParaApi,
   puedeAgregarHonorario,
   sinAsignarEnCentavos,
   sumaPasaDelTotal,
@@ -494,5 +499,173 @@ describe('correcciones de la revisión de 66d', () => {
       dialogo,
       /ayuda-sin-resultados="Si el cliente no existe o está inactivo, dalo de alta o actívalo en Ajustes → Clientes\."/,
     )
+  })
+})
+
+describe('montos con separador de miles (87)', () => {
+  it('al salir del campo, un monto válido se reescribe con comas y dos decimales', () => {
+    assert.equal(formatearMontoEnCampo('80000'), '80,000.00')
+    assert.equal(formatearMontoEnCampo('1234.5'), '1,234.50')
+    assert.equal(formatearMontoEnCampo('80000.00'), '80,000.00')
+    assert.equal(formatearMontoEnCampo('80,000.00'), '80,000.00')
+    assert.equal(formatearMontoEnCampo('0'), '0.00')
+    assert.equal(formatearMontoEnCampo('1,000,000.00'), '1,000,000.00')
+    assert.equal(formatearMontoEnCampo(' 12.5 '), '12.50')
+  })
+
+  it('un valor vacío o inválido no se toca', () => {
+    for (const malo of [
+      '',
+      '   ',
+      'abc',
+      '8,0000',
+      '1,5',
+      '1.234',
+      '-5',
+      '1,,000',
+      ',100',
+      '12345678901',
+    ]) {
+      assert.equal(formatearMontoEnCampo(malo), malo, malo)
+    }
+  })
+
+  it('montoACentavos acepta comas de miles solo en posiciones correctas', () => {
+    assert.equal(montoACentavos('80,000.00'), 8000000)
+    assert.equal(montoACentavos('80,000'), 8000000)
+    assert.equal(montoACentavos('1,000,000.5'), 100000050)
+    assert.equal(montoACentavos('999'), 99900)
+    for (const malo of [
+      '8,0000',
+      '80,00',
+      '1,5',
+      ',000',
+      '1,000,',
+      '1,,000',
+      '0,000,000,000,001',
+    ]) {
+      assert.equal(montoACentavos(malo), NaN, malo)
+    }
+  })
+
+  it('las sumas y «sin asignar» entienden las comas', () => {
+    assert.equal(sinAsignarEnCentavos('80,000.00', ['15,000', '', '65,000.00']), 0)
+    assert.equal(sinAsignarEnCentavos('100', ['1,000', '', '']), -90000)
+  })
+
+  it('montoParaApi quita las comas y deja dos decimales; lo inválido se deja igual', () => {
+    assert.equal(montoParaApi('80,000.00'), '80000.00')
+    assert.equal(montoParaApi('80000'), '80000.00')
+    assert.equal(montoParaApi('1,234.5'), '1234.50')
+    assert.equal(montoParaApi(''), '')
+    assert.equal(montoParaApi('8,0000'), '8,0000')
+  })
+
+  it('el alta y la edición envían los montos sin comas', () => {
+    const f = {
+      ...formularioDeHonorario(null, '2026-06'),
+      encargadoId: 5,
+      clienteId: 9,
+      concepto: 'x',
+      total: '80,000.00',
+      partEncargado: '15,000.50',
+    }
+    const alta = datosDeAlta(f)
+    assert.equal(alta.honorarios_total, '80000.00')
+    assert.equal(alta.participacion_encargado, '15000.50')
+    assert.deepEqual(
+      cambiosDeHonorario(fila, { ...formularioDeHonorario(fila, '2026-06'), total: '80,000.00' }),
+      {},
+    )
+  })
+
+  it('reescribir 80000.00 como 80,000.00 no cuenta como cambio sin guardar', () => {
+    const inicial = formularioDeHonorario(fila, '2026-06')
+    const escrito = { ...inicial, total: '80,000.00', partAlex: '65,000.00' }
+    assert.equal(
+      JSON.stringify(formularioComparable(escrito)),
+      JSON.stringify(formularioComparable(inicial)),
+    )
+    assert.notEqual(
+      JSON.stringify(formularioComparable({ ...inicial, total: '80,001.00' })),
+      JSON.stringify(formularioComparable(inicial)),
+    )
+  })
+})
+
+describe('fecha de cobro no posterior a hoy (87)', () => {
+  const hoy = new Date(2026, 11, 7, 23, 59)
+
+  it('detecta una fecha posterior a hoy (fecha local)', () => {
+    assert.equal(fechaCobroFutura('08-12-2026', hoy), true)
+    assert.equal(fechaCobroFutura('01-01-2027', hoy), true)
+    assert.equal(fechaCobroFutura('07-12-2026', hoy), false)
+    assert.equal(fechaCobroFutura('06-12-2026', hoy), false)
+    assert.equal(fechaCobroFutura('', hoy), false)
+    assert.equal(fechaCobroFutura('31-02-2026', hoy), false)
+  })
+
+  it('el calendario solo permite hoy y días anteriores', () => {
+    assert.equal(diaPermitidoParaCobro('2026/12/07', hoy), true)
+    assert.equal(diaPermitidoParaCobro('2026/12/06', hoy), true)
+    assert.equal(diaPermitidoParaCobro('2026/12/08', hoy), false)
+    assert.equal(diaPermitidoParaCobro('2027/01/01', hoy), false)
+  })
+
+  it('la validación del formulario marca la fecha futura con un mensaje en tres partes', () => {
+    const manana = new Date()
+    manana.setDate(manana.getDate() + 1)
+    const texto = `${String(manana.getDate()).padStart(2, '0')}-${String(manana.getMonth() + 1).padStart(2, '0')}-${manana.getFullYear()}`
+    const errores = erroresDeHonorario({
+      ...formularioDeHonorario(null, '2026-06'),
+      encargadoId: 5,
+      clienteId: 9,
+      concepto: 'x',
+      total: '100',
+      fechaCobro: texto,
+    })
+    assert.match(errores.fechaCobro, /no puede ser posterior a hoy/)
+    assert.match(errores.fechaCobro, /hoy o antes/)
+  })
+})
+
+describe('formulario en bloques y diálogo de cobro (87)', () => {
+  const dialogo = leer('../src/components/HonorarioFormDialog.vue')
+  const cobro = leer('../src/components/HonorarioCobroDialog.vue')
+
+  it('tiene tres bloques con subtítulo y el cliente va antes que el encargado', () => {
+    for (const titulo of ['Trabajo', 'Reparto', 'Tiempo y cobro']) {
+      assert.match(dialogo, new RegExp(`<h3[^>]*>\\s*${titulo}\\s*</h3>`), titulo)
+    }
+    assert.ok(
+      dialogo.indexOf('for="honorario-cliente"') < dialogo.indexOf('for="honorario-encargado"'),
+    )
+    assert.ok(
+      dialogo.indexOf('for="honorario-encargado"') < dialogo.indexOf('for="honorario-total"'),
+    )
+  })
+
+  it('textos nuevos del reparto', () => {
+    assert.match(dialogo, /Total de honorarios/)
+    assert.doesNotMatch(dialogo, /Honorarios total/)
+    assert.match(dialogo, /Reparto completo/)
+    assert.match(dialogo, /Sin asignar: /)
+  })
+
+  it('los montos se reescriben al salir del campo y el calendario bloquea días futuros', () => {
+    assert.match(dialogo, /formatearMontoEnCampo/)
+    assert.match(dialogo, /@blur=/)
+    assert.match(dialogo, /:options="diaPermitidoParaCobro"/)
+    assert.match(dialogo, /formularioComparable/)
+  })
+
+  it('el diálogo de cobro pide confirmar el descarte y rechaza fechas futuras', () => {
+    assert.match(cobro, /hayDatosSinGuardar/)
+    assert.match(cobro, /:persistent="guardando \|\| hayDatosSinGuardar"/)
+    assert.match(cobro, /@shake="pedirDescartar"/)
+    assert.match(cobro, /¿Descartar los cambios\?/)
+    assert.match(cobro, /fechaCobroFutura/)
+    assert.match(cobro, /:options="diaPermitidoParaCobro"/)
+    assert.doesNotMatch(cobro, /new Date\(['"`]/)
   })
 })

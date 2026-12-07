@@ -118,27 +118,69 @@ export const clienteDeFila = (fila) =>
 // --- Formulario de alta y edición (rebanada 66d) ---
 // Los montos del formulario son texto; las sumas se hacen en centavos enteros, nunca en flotante.
 
-const FORMATO_MONTO = /^\d{1,10}(\.\d{1,2})?$/
+// Enteros sin comas, o con comas de miles solo en su lugar («80,000» sí; «8,0000» no); hasta 2 decimales.
+const FORMATO_MONTO = /^(\d+|\d{1,3}(,\d{3})+)(\.\d{1,2})?$/
+const MAX_CIFRAS_ENTERAS = 10
 const MAX_CONCEPTO = 255
 const ANIO_MINIMO = 2000
 const ANIO_MAXIMO = 2100
 
 /**
  * Monto en texto a centavos enteros, sin pasar por flotante.
- * @param {string} texto - «80000», «80000.3» o «80000.30».
+ * @param {string} texto - «80000», «80,000.3» o «80000.30» (las comas de miles son opcionales).
  * @returns {number|null} centavos; null si está vacío; NaN si no es un monto válido (máximo 2 decimales).
  */
 export const montoACentavos = (texto) => {
   const limpio = String(texto ?? '').trim()
   if (limpio === '') return null
   if (!FORMATO_MONTO.test(limpio)) return NaN
-  const [enteros, decimales = ''] = limpio.split('.')
+  const [conComas, decimales = ''] = limpio.split('.')
+  const enteros = conComas.replaceAll(',', '')
+  if (enteros.length > MAX_CIFRAS_ENTERAS) return NaN
   return Number(enteros) * 100 + Number(decimales.padEnd(2, '0'))
 }
 
 /** @param {number} centavos @returns {string} texto con dos decimales (8000030 → «80000.30»). */
 export const centavosAMonto = (centavos) =>
   `${Math.floor(centavos / 100)}.${String(centavos % 100).padStart(2, '0')}`
+
+/**
+ * Monto válido reescrito con comas de miles y dos decimales (80000 → «80,000.00»). Lo vacío o inválido
+ * se devuelve igual, para que la validación lo marque.
+ * @param {string} texto
+ * @returns {string}
+ */
+export const formatearMontoEnCampo = (texto) => {
+  const centavos = montoACentavos(texto)
+  if (centavos === null || Number.isNaN(centavos)) return texto
+  const [enteros, decimales] = centavosAMonto(centavos).split('.')
+  return `${enteros.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${decimales}`
+}
+
+/**
+ * Monto del campo tal como va a la API: sin comas y con dos decimales («80,000» → «80000.00»).
+ * Lo vacío o inválido se devuelve igual.
+ * @param {string} texto
+ * @returns {string}
+ */
+export const montoParaApi = (texto) => {
+  const centavos = montoACentavos(texto)
+  return centavos === null || Number.isNaN(centavos) ? texto : centavosAMonto(centavos)
+}
+
+const CAMPOS_DE_MONTO_DEL_FORMULARIO = ['total', 'partEncargado', 'partEquipo', 'partAlex']
+
+/**
+ * Copia del formulario con los montos en su forma de API, para comparar sin que «80000.00» y «80,000.00»
+ * cuenten como un cambio.
+ * @param {Object} f - formulario.
+ * @returns {Object}
+ */
+export const formularioComparable = (f) => {
+  const copia = { ...f }
+  for (const campo of CAMPOS_DE_MONTO_DEL_FORMULARIO) copia[campo] = montoParaApi(copia[campo])
+  return copia
+}
 
 /**
  * Lo que queda del total sin repartir, en centavos (negativo si las participaciones lo pasan).
@@ -289,6 +331,8 @@ export const erroresDeHonorario = (f, { soloTiempo = false } = {}) => {
 
   if (String(f.fechaCobro ?? '').trim() !== '' && fechaADominioBackend(f.fechaCobro) === null) {
     errores.fechaCobro = 'Escribe una fecha real con el formato DD-MM-AAAA o déjala vacía.'
+  } else if (fechaCobroFutura(f.fechaCobro)) {
+    errores.fechaCobro = MENSAJE_FECHA_COBRO_FUTURA
   }
   return errores
 }
@@ -358,6 +402,30 @@ export const clienteCambio = (anterior, nuevo) => (anterior ?? null) !== (nuevo 
 /** @param {Date} [hoy] @returns {string} fecha local de hoy en DD-MM-AAAA (nunca `new Date('AAAA-MM-DD')`). */
 export const fechaDeHoy = (hoy = new Date()) =>
   `${String(hoy.getDate()).padStart(2, '0')}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${hoy.getFullYear()}`
+
+/** Mensaje cuando la fecha de cobro es posterior a hoy (mismo texto en el formulario y en «Marcar cobrado»). */
+export const MENSAJE_FECHA_COBRO_FUTURA =
+  'La fecha de cobro no puede ser posterior a hoy. Elige la fecha en que se cobró, hoy o antes.'
+
+/**
+ * @param {string} fecha - fecha del formulario, DD-MM-AAAA (vacía o irreal no cuenta como futura).
+ * @param {Date} [hoy]
+ * @returns {boolean} true si es posterior a hoy (comparación de texto AAAA-MM-DD en hora local).
+ */
+export const fechaCobroFutura = (fecha, hoy = new Date()) => {
+  const texto = String(fecha ?? '').trim()
+  const iso = texto === '' ? null : fechaADominioBackend(texto)
+  return iso !== null && iso > fechaADominioBackend(fechaDeHoy(hoy))
+}
+
+/**
+ * Para el `options` de `q-date`: solo hoy y días anteriores.
+ * @param {string} dia - día del calendario en AAAA/MM/DD.
+ * @param {Date} [hoy]
+ * @returns {boolean}
+ */
+export const diaPermitidoParaCobro = (dia, hoy = new Date()) =>
+  dia.replaceAll('/', '-') <= fechaADominioBackend(fechaDeHoy(hoy))
 
 /** @returns {boolean} true si la sesión puede marcar la fila como cobrada (nivel `edicion` y fila por cobrar). */
 export const admiteMarcarCobrado = (sesion, fila) =>

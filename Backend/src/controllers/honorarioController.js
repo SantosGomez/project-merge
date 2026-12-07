@@ -58,6 +58,12 @@ function mesActual() {
   return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}`;
 }
 
+/** Fecha local de hoy como `AAAA-MM-DD` (nunca `toISOString()`, que da la fecha UTC). */
+function fechaDeHoy() {
+  const hoy = new Date();
+  return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+}
+
 /** Interpreta `AAAA-MM-DD` sin pasar por `new Date('AAAA-MM-DD')` (se leería como UTC). */
 function esFechaReal(texto) {
   const partes = FORMATO_FECHA.exec(texto);
@@ -125,9 +131,13 @@ function normalizarCampo(campo, valor) {
     }
     case 'fecha_cobro':
       if (valor === null) return { valor: null };
-      return typeof valor === 'string' && esFechaReal(valor)
-        ? { valor }
-        : errorDeCampo(campo, 'La fecha de cobro no es válida', 'Escribe una fecha real con el formato AAAA-MM-DD');
+      if (typeof valor !== 'string' || !esFechaReal(valor)) {
+        return errorDeCampo(campo, 'La fecha de cobro no es válida', 'Escribe una fecha real con el formato AAAA-MM-DD');
+      }
+      // AAAA-MM-DD se compara como texto contra la fecha local de hoy.
+      return valor > fechaDeHoy()
+        ? errorDeCampo(campo, 'La fecha de cobro es posterior a hoy', 'Escribe la fecha en que se cobró, hoy o antes')
+        : { valor };
     default:
       return errorDeCampo(campo, 'El campo no se puede editar', 'Quita ese campo de la petición');
   }
