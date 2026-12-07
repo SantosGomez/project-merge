@@ -361,9 +361,19 @@ const refrescar = async () => {
  */
 const bitacora = ref(null)
 const refrescarEnSilencio = async () => {
-  if (cargando.value || errorCarga.value || !auditoria.value) return
+  if (cargando.value || (!auditoria.value && !errorCarga.value)) return
+  const veniaConError = Boolean(errorCarga.value)
   try {
-    auditoria.value = await obtenerAuditoria(route.params.id)
+    const [datos, catalogo, asignables] = await Promise.all([
+      obtenerAuditoria(route.params.id),
+      veniaConError ? listarFases() : null,
+      veniaConError && session.esAdministrador && puedeEditar.value ? listCounters() : null,
+    ])
+    auditoria.value = datos
+    // Si la carga inicial había fallado, la ficha ya llegó: la pantalla sale del error.
+    if (catalogo) fases.value = catalogo
+    if (asignables) contadores.value = asignables
+    errorCarga.value = null
   } catch {
     return
   }

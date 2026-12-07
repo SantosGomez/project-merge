@@ -44,8 +44,9 @@ describe('catálogo: la sección «clientes_ajustes»', () => {
     }
     assert.equal(puedeRecibirSeccion('seguimiento', 'contador', 'clientes_ajustes'), true)
     assert.equal(puedeRecibirSeccion('seguimiento', 'administrativo', 'clientes_ajustes'), true)
-    assert.equal(puedeRecibirSeccion('seguimiento', 'auxiliar', 'clientes_ajustes'), false)
-    assert.equal(puedeRecibirSeccion('seguimiento', 'recepcionista', 'clientes_ajustes'), false)
+    for (const rol of ['administrador', 'usuarios_de_sistema', 'auxiliar', 'recepcionista']) {
+      assert.equal(puedeRecibirSeccion('seguimiento', rol, 'clientes_ajustes'), false, rol)
+    }
   })
 
   it('el diálogo «Permisos» la nombra y solo deja subirla a contador y administrativo', () => {
@@ -60,8 +61,23 @@ describe('catálogo: la sección «clientes_ajustes»', () => {
     )
     assert.match(
       notaDeSeccion('seguimiento', 'auxiliar', 'clientes_ajustes'),
-      /administradores, usuarios de sistema, contadores y administrativos/,
+      /contadores y administrativos/,
     )
+  })
+
+  it('para administrador y sistemas la sección queda fija en «Puede editar» (77)', () => {
+    for (const rol of ['administrador', 'usuarios_de_sistema']) {
+      const opciones = opcionesDeNivel('seguimiento', rol, 'clientes_ajustes')
+      assert.deepEqual(
+        opciones.filter((o) => !o.disable).map((o) => o.value),
+        ['edicion'],
+        rol,
+      )
+      assert.match(
+        notaDeSeccion('seguimiento', rol, 'clientes_ajustes'),
+        /contadores y administrativos/,
+      )
+    }
   })
 })
 

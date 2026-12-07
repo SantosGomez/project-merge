@@ -143,8 +143,9 @@ for (const quien of ['contador', 'administrativo']) {
 }
 
 describe('quién puede recibir la excepción', () => {
+  // Nunca se editan los propios permisos: el administrador lo hace sobre sistemas y viceversa.
   const guardar = (quien, nivel) =>
-    pedir('administrador', 'PUT', `/ajustes/usuarios/${cuentas[quien].id}/permisos`, {
+    pedir(quien === 'administrador' ? 'sistemas' : 'administrador', 'PUT', `/ajustes/usuarios/${cuentas[quien].id}/permisos`, {
       modulos: [{ modulo: 'seguimiento', secciones: [{ seccion: 'clientes_ajustes', nivel }] }],
     });
 
@@ -162,9 +163,35 @@ describe('quién puede recibir la excepción', () => {
       assert.match(r.body.mensaje, /Modificar clientes \(Ajustes\)/);
     }
   });
+
+  test('a administrador y sistemas no se les puede quitar ni bajar (400) y no queda nada guardado (77)', async () => {
+    for (const quien of ['administrador', 'sistemas']) {
+      for (const nivel of ['sin_acceso', 'lectura']) {
+        const r = await guardar(quien, nivel);
+        assert.strictEqual(r.statusCode, 400, `${quien} ${nivel}`);
+        assert.match(r.body.mensaje, /contadores y administrativos/);
+      }
+      const filas = await query(
+        "SELECT 1 FROM usuario_permisos WHERE usuario_id = ? AND seccion = 'clientes_ajustes'",
+        [cuentas[quien].id],
+      );
+      assert.strictEqual(filas.length, 0, quien);
+    }
+  });
 });
 
 describe('administrador, sistemas y recepcionista siguen como antes', () => {
+  test('una fila `sin_acceso` guardada a mano se ignora: conservan el PATCH y su perfil en edición (77)', async () => {
+    for (const quien of ['administrador', 'sistemas']) {
+      await fijar(quien, 'sin_acceso');
+      const cliente = await crearClienteDePrueba();
+      const r = await pedir(quien, 'PATCH', `/ajustes/clientes/${cliente.id}`, { telefono: '5522222222' });
+      assert.strictEqual(r.statusCode, 200, `${quien}: ${JSON.stringify(r.body)}`);
+      const perfil = await pedir(quien, 'GET', '/auth/perfil');
+      assert.strictEqual(perfil.body.permisos.seguimiento.clientes_ajustes, 'edicion', quien);
+    }
+  });
+
   test('administrador y sistemas editan todo, incluido `activo`, sin excepción', async () => {
     for (const quien of ['administrador', 'sistemas']) {
       const cliente = await crearClienteDePrueba();

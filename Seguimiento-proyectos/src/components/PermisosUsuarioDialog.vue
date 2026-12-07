@@ -183,7 +183,7 @@
           icon="restart_alt"
           label="Restablecer según el rol"
           color="primary"
-          class="control-touch boton-presionable"
+          class="control-touch boton-presionable permisos-dialogo__restablecer"
           :disable="guardando || !form || !hayDiferenciasConElRol(form)"
           @click="restablecer"
         >
@@ -422,6 +422,25 @@ const guardar = async () => {
 .permisos-dialogo__acciones {
   flex-wrap: wrap;
   gap: 4px;
+}
+
+/* En celular: «Restablecer» arriba y «Cancelar» y «Guardar» juntos a la derecha. */
+@media (max-width: 599.98px) {
+  .permisos-dialogo__acciones {
+    justify-content: flex-end;
+  }
+
+  .permisos-dialogo__restablecer {
+    flex: 1 0 100%;
+  }
+
+  .permisos-dialogo__restablecer :deep(.q-btn__content) {
+    justify-content: flex-start;
+  }
+
+  .permisos-dialogo__acciones :deep(.q-space) {
+    display: none;
+  }
 }
 
 .permisos-modulo {

@@ -2,16 +2,16 @@
   <!--
     Animación de entrada de las vistas (Animated Content de vue-bits, con gsap).
     Cada hijo directo es una sección y aparece por su cuenta, en orden
-    aleatorio: desenfoque de 12px, 40px de desplazamiento, 1 s y barrido desde
+    aleatorio: desenfoque de 6px, 40px de desplazamiento, 0.5 s y barrido desde
     la izquierda. Con «reducir movimiento» activado el contenido sale sin
     animar (lo resuelve AnimatedContent).
   -->
   <AnimatedContent
     :distance="40"
     direction="vertical"
-    :duration="1"
+    :duration="0.5"
     ease="power3.out"
-    :blur="12"
+    :blur="6"
     :stagger="0.08"
     :threshold="0.1"
     wipe="left"

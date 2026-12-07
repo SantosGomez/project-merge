@@ -828,13 +828,17 @@ const refrescarEnSilencio = async () => {
     await recargarCarteraEnSilencio()
   }
   if (session.esContador) auxiliares.refrescarAuxiliaresEnSilencio(Number(session.id))
-  if (session.esAuxiliar && !cargandoContadores.value && !errorContadores.value) {
+  if (session.esAuxiliar && !cargandoContadores.value) {
     const resultado = await auxiliares.listarContadoresQueMeTienenComoAuxiliar(Number(session.id))
-    if (resultado.ok) contadoresQueApoyo.value = resultado.contadores ?? []
+    if (resultado.ok) {
+      contadoresQueApoyo.value = resultado.contadores ?? []
+      errorContadores.value = null
+    }
   }
-  if (!cargandoPerfil.value && !errorPerfil.value) {
+  if (!cargandoPerfil.value) {
     try {
       perfil.value = await obtenerPerfil()
+      errorPerfil.value = null
     } catch {
       // Se conservan los datos de la cuenta que ya se ven.
     }

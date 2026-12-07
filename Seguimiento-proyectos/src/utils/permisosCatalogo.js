@@ -31,7 +31,8 @@ export const CATALOGO = {
       directorio: { recepcionista: 'lectura' },
       honorarios: { administrador: 'edicion', administrativo: 'edicion', contador: 'lectura' },
       // Rebanada 75: editar los datos de todos los clientes en Ajustes. Por omisión solo quien ya los edita;
-      // contador y administrativo la reciben por excepción (la única útil es «edicion»).
+      // contador y administrativo la reciben por excepción (la única útil es «edicion»). Rebanada 77: a
+      // administrador y sistemas nunca se les quita (no pueden recibir excepciones en esta sección).
       clientes_ajustes: { administrador: 'edicion', usuarios_de_sistema: 'edicion' },
     },
   },
@@ -70,7 +71,7 @@ export const ROLES_QUE_PUEDEN_RECIBIR = {
     resumen_equipo: ['administrador', 'contador', 'auxiliar'],
     auditorias: ['administrador', 'contador'],
     honorarios: ['administrador', 'administrativo', 'contador'],
-    clientes_ajustes: ['administrador', 'usuarios_de_sistema', 'contador', 'administrativo'],
+    clientes_ajustes: ['contador', 'administrativo'],
   },
 }
 

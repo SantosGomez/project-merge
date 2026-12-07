@@ -1,9 +1,16 @@
 const assert = require('node:assert');
-const { describe, test, before, after } = require('node:test');
+const crypto = require('node:crypto');
+const { describe, test, before, after, beforeEach, afterEach } = require('node:test');
 const { crearLimitadorCuenta } = require('../src/middlewares/limiteCuentaMiddleware');
 const { crearApp } = require('../src/app');
-const { pool } = require('../src/config/db');
+const { pool, query } = require('../src/config/db');
 const { iniciarServidor, peticion } = require('../soporte-pruebas/http');
+const {
+  prepararBaseDeDatos,
+  crearUsuarioDePrueba,
+  limpiarDatosDePrueba,
+  cerrarBaseDeDatos,
+} = require('../soporte-pruebas/bd');
 
 /**
  * Bloqueo por cuenta (S2): 5 intentos fallidos por correo en 15 minutos → 429,
@@ -46,7 +53,6 @@ describe('POST /auth/login con bloqueo por cuenta', () => {
   });
   after(async () => {
     await servidor.cerrar();
-    await pool.end();
   });
 
   test('al sexto intento sobre un correo inexistente responde 429 en tres partes', async () => {
@@ -59,5 +65,87 @@ describe('POST /auth/login con bloqueo por cuenta', () => {
     assert.strictEqual(bloqueado.statusCode, 429);
     assert.match(bloqueado.body.mensaje, /^Demasiados intentos fallidos sobre .+: .+/);
     assert.ok(!/existe|encontr/i.test(bloqueado.body.mensaje), 'no revela si el correo existe');
+  });
+});
+
+describe('POST /auth/login: el límite cuenta por cuenta, no por texto escrito (rebanada 76)', () => {
+  let servidor;
+  const entrar = (identificador, password) =>
+    peticion(servidor.puerto, 'POST', '/auth/login', { correo: identificador, password });
+
+  /** Cuenta de prueba con alias propio. */
+  async function cuentaConAlias() {
+    const cuenta = await crearUsuarioDePrueba('contador');
+    const alias = `zz_test_alias_${crypto.randomBytes(3).toString('hex')}`;
+    await query('UPDATE usuarios SET alias = ? WHERE id = ?', [alias, cuenta.id]);
+    return { ...cuenta, alias };
+  }
+
+  before(async () => {
+    await prepararBaseDeDatos();
+  });
+  beforeEach(async () => {
+    // Un servidor por prueba: el contador y el límite por IP viven en memoria de cada app.
+    servidor = await iniciarServidor(crearApp({ limitarLogin: true, limitarPeticiones: false }));
+  });
+  afterEach(async () => {
+    await servidor.cerrar();
+  });
+  after(async () => {
+    await limpiarDatosDePrueba();
+    await cerrarBaseDeDatos();
+  });
+
+  test('3 fallos con el correo y 2 con el alias bloquean la cuenta con cualquiera de los dos', async () => {
+    const cuenta = await cuentaConAlias();
+    for (let i = 0; i < 3; i++) assert.strictEqual((await entrar(cuenta.correo, 'Mala12345678')).statusCode, 401);
+    for (let i = 0; i < 2; i++) assert.strictEqual((await entrar(cuenta.alias, 'Mala12345678')).statusCode, 401);
+    const porCorreo = await entrar(cuenta.correo, cuenta.password);
+    assert.strictEqual(porCorreo.statusCode, 429, 'ni con la contraseña correcta entra bloqueada');
+    assert.match(porCorreo.body.mensaje, /^Demasiados intentos fallidos sobre .+: .+/);
+    assert.strictEqual((await entrar(cuenta.alias.toUpperCase(), cuenta.password)).statusCode, 429);
+  });
+
+  test('dos cuentas distintas no se bloquean entre sí', async () => {
+    const a = await cuentaConAlias();
+    const b = await cuentaConAlias();
+    for (let i = 0; i < 5; i++) await entrar(a.correo, 'Mala12345678');
+    assert.strictEqual((await entrar(a.alias, a.password)).statusCode, 429);
+    assert.strictEqual((await entrar(b.alias, b.password)).statusCode, 200);
+  });
+
+  test('un inicio correcto con el alias limpia lo contado con el correo', async () => {
+    const cuenta = await cuentaConAlias();
+    for (let i = 0; i < 4; i++) await entrar(cuenta.correo, 'Mala12345678');
+    assert.strictEqual((await entrar(cuenta.alias, cuenta.password)).statusCode, 200);
+    for (let i = 0; i < 4; i++) assert.strictEqual((await entrar(cuenta.correo, 'Mala12345678')).statusCode, 401);
+  });
+
+  test('escribir «cuenta:{id}» no suma fallos a esa cuenta (las llaves de texto no chocan con las de cuenta)', async () => {
+    const cuenta = await cuentaConAlias();
+    // 5 intentos (el tope por cuenta), por debajo del tope de 10 por IP; mayúsculas y espacios incluidos.
+    for (let i = 0; i < 5; i++) await entrar(` CUENTA:${cuenta.id} `, 'Mala12345678');
+    assert.strictEqual((await entrar(cuenta.correo, cuenta.password)).statusCode, 200);
+  });
+
+  test('el 429 de una cuenta que existe es igual al de un texto que no es de ninguna cuenta', async () => {
+    const cuenta = await cuentaConAlias();
+    for (let i = 0; i < 5; i++) await entrar(cuenta.alias, 'Mala12345678');
+    const existente = await entrar(cuenta.correo, 'Mala12345678');
+    const inexistente = await iniciarServidor(crearApp({ limitarLogin: true, limitarPeticiones: false }));
+    try {
+      for (let i = 0; i < 5; i++) {
+        await peticion(inexistente.puerto, 'POST', '/auth/login', { correo: 'zz_test_nadie', password: 'x' });
+      }
+      const sinCuenta = await peticion(inexistente.puerto, 'POST', '/auth/login', {
+        correo: 'zz_test_nadie',
+        password: 'x',
+      });
+      assert.strictEqual(existente.statusCode, 429);
+      assert.strictEqual(sinCuenta.statusCode, 429);
+      assert.deepStrictEqual(existente.body, sinCuenta.body);
+    } finally {
+      await inexistente.cerrar();
+    }
   });
 });

@@ -8,7 +8,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-const leer = (ruta) => fs.readFileSync(fileURLToPath(new URL(ruta, import.meta.url)), 'utf8')
+// Se normaliza CRLF: en Windows (autocrlf) los archivos llegan con \r\n y las búsquedas usan \n.
+const leer = (ruta) =>
+  fs.readFileSync(fileURLToPath(new URL(ruta, import.meta.url)), 'utf8').replace(/\r\n/g, '\n')
 const PAGINA = leer('./DireccionamientoPage.vue')
 const API = leer('../servicios/api.js')
 

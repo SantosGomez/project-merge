@@ -10,30 +10,32 @@ Memoria entre sesiones (máx. ~50 líneas). Las reglas fijas están en `AGENTS.m
 - Adjuntos y firmas: carpeta real `Y:\##RECEPCION DE PAPELERIA_CLIENTES` (`Y:` = `\\192.168.1.150\mis archivos`) en `Backend/.env`, probada en local el 2026-12-07 (escribe, usa la carpeta existente por clave, no pisa; 149 de 150 claves con carpeta). Producción: `docker-compose.yml` la monta por CIFS (volumen `compartida` en `/app/compartida`, variables `SMB_*` obligatorias); al publicar, poner la cuenta SMB en el `.env` del servidor y copiar lo del volumen `adjuntos` a la compartida. No probar recepciones completas en Y: (dejaría acuses en carpetas de clientes reales). Tras cambiar el `.env` hay que reiniciar el backend. Estructura `{clave} {razón social}/{MM MES}/{folio} {archivo}`; las rutas guardadas usan `\` en Windows.
 - Correo: `utils/correo.js` (`avisarPorCorreo`, `enviarCorreoExterno`); sin `SMTP_*` no envía. `Backend/.env` envía hoy con el Gmail de pruebas (Mailpit comentado); Mailpit se probó con el contenedor Docker `mailpit` (web 8025) porque el `.exe` de winget lo bloquea el Control de aplicaciones. **Pendiente (usuario):** cuenta @delgrow.mx para envíos reales (remitente, «Responder a», SPF/DKIM). **Futuro:** volver a notificar al cliente a mano.
 
-## Nombre, sistemas y «Modificar clientes» (2026-12-07, sin commit)
+## Nombre, sistemas y «Modificar clientes» (74-75, commit `a27238e` con push)
 
 - La app se llama «Delgrow Flow» (pestaña, push, notificaciones, correos); «Seguimiento de Proyectos» sigue siendo el nombre del módulo. Paleta: `texto-oscuro` (#000, el negro que ya se veía); el botón «Ajustes» de `/modulos` es transparente a propósito (antes `var(--q-error)`, que no existe).
-- 74: el rol `sistemas` de documentos sin ninguna sección; tarjeta apagada con `tieneAccesoDocumentos`. 75: sección `clientes_ajustes` (por excepción `edicion` a contador y administrativo): Ajustes solo Clientes, edita datos de todos los clientes. Reviewer (opus): aprobado. Duda abierta: ¿se puede bajar `clientes_ajustes` a un administrador o sistemas? (hoy sí; perdería el PATCH y la pantalla no lo refleja). `contador_seed` (id 2) quedó con esa excepción de la prueba.
-- 3 pruebas rojas previas en documentos: `IndexPage.textos` («SLA») y `DireccionamientoPage.entregados` (2).
+- 74: el rol `sistemas` de documentos sin ninguna sección; tarjeta apagada con `tieneAccesoDocumentos`. 75: sección `clientes_ajustes` (por excepción `edicion` a contador y administrativo): Ajustes solo Clientes, edita datos de todos los clientes. Reviewer (opus): aprobado. `contador_seed` (id 2) quedó con esa excepción de la prueba.
+
+## Deuda técnica (76-80, 2026-12-07, sin commit)
+
+- 76: el límite del login cuenta por cuenta (`cuenta:{id}`; textos sin cuenta con `texto:`, para que escribir «cuenta:5» no bloquee a otro). 77: `clientes_ajustes` solo se da a contador y administrativo; a quien no puede recibir una sección no se le guarda otro nivel que el de su rol. 78: la recarga en silencio limpia el error de carga (casos, Auditorías, ficha, «Mi perfil»). 79 retirada (el duplicado de color ya estaba resuelto). 80: Usuarios 600-1024 px con correo bajo el nombre y píldoras en dos líneas (600-768), pie de «Permisos» en dos filas en celular, odómetro copia la cifra real, `SeccionAnimada` 0.5 s. Reviewers: aprobados tras corregir. Se acepta que entre 600 y 767 px un nombre largo se parta.
+- Las pruebas de texto deben normalizar `\r\n` (el árbol es CRLF por `autocrlf`); `prettier --check` necesita `--end-of-line auto`.
 
 ## Honorarios (66)
 
-- Vista como el Excel `Para Santos.xlsx` (propuesta en `docs/rebanadas/66-honorarios-propuesta.md`). 66a-66f con commit; 66f (vista por año, `GET /honorarios?anio=AAAA`) la probó el usuario antes del commit (`db8f39a`).
 - Acceso total = administrador, rol nuevo `administrativo` (solo Honorarios y Mi Calendario) y excepción `edicion` desde «Permisos»; el contador entra solo si es encargado de alguna fila, ve toda la fila y solo cambia el tiempo. El alcance sale del nivel (`edicion` = todo, `lectura` = propio), no de `alcanceDe`. Trampas: Quasar deshabilita `.q-item` con opacidad 0.6; `limpiarDatosDePrueba` borra honorarios antes que usuarios y clientes; `vue/no-side-effects-in-computed-properties`.
 
 ## Entrega al cliente y correo en documentos (67, 71-72)
 
 - 67: `ENTREGADO_CLIENTE` (final) y regreso automático a recepción al marcar «Completado» (sin firma del contador); pestaña «Por entregar al cliente» en Direccionamiento, nombre obligatorio de quien recoge, firmas de cliente y recepción y acuse PDF en la carpeta del cliente. 67a backend y 67b frontend con commit (`6ea3575`). **Decisión del usuario (2026-12-04):** no se probará en navegador con admin/sistemas ni el botón «Reintentar» (no lo considera prudente).
-- 71 avisa al contador al recibir y al entregar (armado en `logica/avisosCorreo.mjs`, tras el `commit` con `avisarSinEsperar`; sin campana). Commit `e2afc60` con push; probado con Mailpit (folio DCA-2026-0642).
 - 72 avisa a `clientes.email` si `notificar_correo`, en recepción, completado (una sola vez, por historial) y entrega; sin enlace a la app ni observaciones, y con el acuse PDF adjunto (se aprobó después de la propuesta). «Sin correo» va a la bitácora, no a `documento_historial`. Commit `6311314` con push; probada por el usuario (2026-12-04) y funcionó; el reporte y el veredicto del archivo siguen sin transcribir. `28a7272` (2026-12-04): estilo claro en los PDF de acuse de recepción y entrega.
 
 ## Pendientes de la unión
 
-- Probar la ubicación y escritura de los acuses en la carpeta compartida real (`CARPETA_ADJUNTOS`), y en navegador las rebanadas 59-61 y un registro completo de documentos con cada rol.
+- Probar en navegador las rebanadas 59-61 y un registro completo de documentos con cada rol.
 - 63: respaldo para que admin/sistemas liguen casos ajenos; FK de `cliente_id` y retiro de la columna de texto (requieren permiso). 51: guarda de `fechaRecepcion` null en la ficha y la «X» de 34 px.
 - 56d: error 400 de vincular dentro del diálogo (hoy es aviso), reentrada de «Quitar de mi cartera» y `text-grey-8` en `ExpedienteClienteDialog.vue`. 56e: `INSERT IGNORE` de `cartera_actividad`; para producción, respaldo, vista previa revisada, ensayo en copia y orden consolidar → importar.
 - 65: preguntas abiertas 1-3 y que la API dé/quite Seguimiento.
-- Deuda: color por prioridad duplicado en `IndexPage`/`DireccionamientoPage`; `SeccionAnimada` de 1 s; `CambiarContrasenaPage` sin `AvisoSesionCaducada`; el límite de intentos del login cuenta por separado correo y alias; etiqueta de rol cortada a ~800 px y «Guardar» suelto a 375; copiar una cifra del odómetro copia dígitos ocultos; Prettier pendiente en ~180 archivos (commit aparte).
+- Deuda: `CambiarContrasenaPage` sin `AvisoSesionCaducada`; Prettier en 107 archivos del frontend (para después, decisión del usuario): excluir las copias `normalizar.js` y `estadosDocumento.js` (`.prettierignore`), y `lint:check` no revisa formato (le falta `--check`). Opcional: nota de `clientes_ajustes` para admin/sistemas en «Permisos» se lee contradictoria.
 - Documentos (en espera de definición): tabla real de «tipos de recepción» con plantilla por cliente (el autollenado es maqueta) y documentos requeridos por cliente. Requieren aprobación: índice único en `contador_auxiliar(auxiliar_id)` y campos del boceto de auditorías. Dudoso: `usuarios_de_sistema` puede crear/promover administradores; `GET /eventos` no revisa la sesión al canjear el pase.
 
 ## Producción
@@ -43,7 +45,7 @@ Memoria entre sesiones (máx. ~50 líneas). Las reglas fijas están en `AGENTS.m
 ## Pendientes de seguimiento (status-conta)
 
 - Avisos por correo y Web Push llegaron de status-conta (2026-12-02); falta probarlos en la unión (Mailpit, llaves VAPID locales). «Mis actividades»: los «para decidir» de `17-revision-ui-actividades.md`.
-- Recargas en silencio no limpian el error tras un fallo inicial (`cases.refrescarEnSilencio`, auditorías, «Mi perfil»); opcionales de las rebanadas 29 a 33. «Mi perfil»: revocar sesiones al cambiar la contraseña, límite de intentos y recortar espacios en el servidor.
+- Opcionales de las rebanadas 29 a 33. «Mi perfil»: revocar sesiones al cambiar la contraseña, límite de intentos y recortar espacios en el servidor.
 
 ## Decisiones y trampas
 

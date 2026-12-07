@@ -55,17 +55,17 @@ describe('catálogo de permisos por sección', () => {
     }
   });
 
-  test('«Modificar clientes (Ajustes)» solo la pueden recibir administrador, sistemas, contador y administrativo (75)', () => {
-    for (const rol of ['administrador', 'usuarios_de_sistema', 'contador', 'administrativo']) {
+  test('«Modificar clientes (Ajustes)» solo la pueden recibir contador y administrativo (75, 77)', () => {
+    for (const rol of ['contador', 'administrativo']) {
       assert.strictEqual(puedeRecibirSeccion('seguimiento', rol, 'clientes_ajustes'), true, rol);
     }
-    for (const rol of ['auxiliar', 'recepcionista']) {
+    for (const rol of ['administrador', 'usuarios_de_sistema', 'auxiliar', 'recepcionista']) {
       assert.strictEqual(puedeRecibirSeccion('seguimiento', rol, 'clientes_ajustes'), false, rol);
     }
     assert.strictEqual(nombreSeccionRestringida('clientes_ajustes'), 'Modificar clientes (Ajustes)');
     assert.strictEqual(
       quienesPuedenRecibir('seguimiento', 'clientes_ajustes'),
-      'administradores, usuarios de sistema, contadores y administrativos',
+      'contadores y administrativos',
     );
   });
 

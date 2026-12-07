@@ -124,6 +124,8 @@ export const crearCasesStore = (dependencias = {}) => {
           const casos = await servicio.getMisCasos()
           if (versionActual !== version || this.guardando) return
           this.casos = casos
+          // Si la carga inicial había fallado, la lista ya llegó: la pantalla sale del error.
+          this.error = null
         } catch {
           // Silencioso a propósito: el siguiente aviso o la recarga lo reintentan
         }

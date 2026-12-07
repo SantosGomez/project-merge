@@ -7,6 +7,7 @@ const {
   CATALOGO,
   seccionesDe,
   puedeRecibirSeccion,
+  nivelPorOmision,
   quienesPuedenRecibir,
   nombreSeccionRestringida,
 } = require('../config/permisos');
@@ -103,7 +104,12 @@ async function guardarPermisos(req, res) {
   for (const m of validado.modulos) {
     const rol = m.modulo === 'seguimiento' ? cuenta.rol : undefined;
     for (const { seccion, nivel } of m.secciones) {
-      if (nivel !== 'sin_acceso' && rol !== undefined && !puedeRecibirSeccion(m.modulo, rol, seccion)) {
+      // Solo vale el nivel que ya da el rol: una sección restringida no se sube ni se le quita a quien no la recibe.
+      if (
+        rol !== undefined &&
+        nivel !== nivelPorOmision(m.modulo, rol, seccion) &&
+        !puedeRecibirSeccion(m.modulo, rol, seccion)
+      ) {
         return res
           .status(400)
           .json(

@@ -1,5 +1,5 @@
 <template>
-  <span class="contador-rodante">
+  <span ref="raiz" class="contador-rodante" @copy="alCopiar">
     <span class="sr-only">{{ texto }}</span>
     <span class="contador-rodante__visible" aria-hidden="true">
       <template v-for="celda in celdas" :key="celda.clave">
@@ -31,7 +31,7 @@
  * Número tipo odómetro (prueba en «experimento», idea del Counter de Vue Bits): cuando el valor
  * cambia, cada dígito rueda hasta el nuevo, en cascada desde la derecha y con un pequeño rebote.
  * Los caracteres que no son dígito quedan fijos. Hereda tipografía y color del contenedor.
- * El lector de pantalla lee el texto normal; con «reducir movimiento» no hay animación.
+ * Los dígitos que ruedan no se seleccionan y al copiar sale la cifra real. El lector de pantalla lee el texto normal; con «reducir movimiento» no hay animación.
  */
 import { computed, ref, watch } from 'vue'
 
@@ -47,6 +47,7 @@ const ALTO_DIGITO = 1.2
 const RETRASO_POR_CIFRA = 40
 
 const texto = computed(() => String(props.valor))
+const raiz = ref(null)
 const celdas = ref(celdasDelContador(texto.value, null, []))
 
 const sinMovimiento = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
@@ -54,6 +55,17 @@ const sinMovimiento = () => window.matchMedia?.('(prefers-reduced-motion: reduce
 watch(texto, (nuevo, viejo) => {
   celdas.value = celdasDelContador(nuevo, viejo, celdas.value, { sinMovimiento: sinMovimiento() })
 })
+
+// Si la selección queda dentro del número, se copia la cifra real y no los dígitos de las tiras.
+// Sin texto seleccionado (solo el cursor) no se toca el portapapeles.
+const alCopiar = (evento) => {
+  const seleccion = window.getSelection?.()
+  const dentro = (nodo) => Boolean(nodo && raiz.value?.contains(nodo))
+  const fuera = !dentro(seleccion?.anchorNode) || !dentro(seleccion?.focusNode)
+  if (!seleccion || seleccion.isCollapsed || fuera) return
+  evento.clipboardData.setData('text/plain', texto.value)
+  evento.preventDefault()
+}
 
 // Tras rodar por el tramo de arriba o de abajo, vuelve al de en medio sin que se note.
 const alTerminar = (celda) => {
@@ -73,6 +85,7 @@ const alTerminar = (celda) => {
   line-height: 1.2em;
   font-variant-numeric: tabular-nums;
   vertical-align: bottom;
+  user-select: none;
 }
 
 .contador-rodante__columna {

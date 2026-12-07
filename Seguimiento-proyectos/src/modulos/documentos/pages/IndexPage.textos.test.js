@@ -8,7 +8,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-const FUENTE = readFileSync(fileURLToPath(new URL('./IndexPage.vue', import.meta.url)), 'utf8')
+// Se normaliza CRLF: en Windows (autocrlf) los archivos llegan con \r\n y las búsquedas usan \n.
+const FUENTE = readFileSync(
+  fileURLToPath(new URL('./IndexPage.vue', import.meta.url)),
+  'utf8',
+).replace(/\r\n/g, '\n')
 const PLANTILLA = FUENTE.replace(/<!--[\s\S]*?-->/g, '')
 const CODIGO = PLANTILLA.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
 const SOLO_PLANTILLA = PLANTILLA.slice(0, PLANTILLA.indexOf('</template>\n\n<script'))

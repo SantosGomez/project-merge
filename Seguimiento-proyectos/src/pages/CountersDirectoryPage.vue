@@ -216,6 +216,14 @@
             </div>
           </template>
 
+          <!-- Entre 600 y 1024 px la columna «Correo» se oculta y el correo baja bajo el nombre. -->
+          <template #body-cell-nombre="props">
+            <q-td :props="props" class="directory-cell">
+              <span class="directory-cell__nombre">{{ props.value }}</span>
+              <div class="text-dg-texto-tenue gt-xs lt-md">{{ props.row.correo }}</div>
+            </q-td>
+          </template>
+
           <template #body-cell-modulos="props">
             <q-td :props="props" class="directory-modulos">
               <ModulosDeCuenta :resumen="resumenDe(props.row.id)" />
@@ -556,7 +564,15 @@ const filas = computed(() => usuarios.value.map(usuarioAFila).filter((fila) => f
 // Columnas de la tabla; el texto largo se parte en varias líneas, nunca se recorta (RNF-9, RNF-10).
 const columnasBase = [
   { name: 'nombre', label: 'Nombre', field: 'nombre', align: 'left', sortable: true, classes: 'directory-cell' },
-  { name: 'correo', label: 'Correo', field: 'correo', align: 'left', sortable: true, classes: 'directory-cell' },
+  {
+    name: 'correo',
+    label: 'Correo',
+    field: 'correo',
+    align: 'left',
+    sortable: true,
+    classes: 'directory-cell gt-sm',
+    headerClasses: 'gt-sm',
+  },
   { name: 'rol', label: 'Rol', field: 'rol', align: 'left', sortable: true },
   {
     name: 'ultimoAcceso',
@@ -954,6 +970,14 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', alVolver)
   white-space: normal;
 }
 
+/* Desde 768 px el nombre no se parte a media palabra: la columna conserva el ancho de su palabra más larga.
+   Más angosto no cabe (la tabla desbordaría), así que ahí sigue partiéndose como antes. */
+@media (min-width: 768px) {
+  .directory-cell__nombre {
+    overflow-wrap: break-word;
+  }
+}
+
 .directory-table :deep(.directory-cell) {
   overflow-wrap: anywhere;
   white-space: normal;
@@ -1016,6 +1040,19 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', alVolver)
 
 .directory-modulos__bajo-rol {
   margin-top: 4px;
+}
+
+/* Entre 600 y 768 px la píldora larga del Rol parte su texto en dos líneas para que la tabla no desborde. */
+@media (min-width: 600px) and (max-width: 767.98px) {
+  .directory-modulos__bajo-rol :deep(.q-chip) {
+    height: auto;
+    min-height: 24px;
+    max-width: 100%;
+  }
+
+  .directory-modulos__bajo-rol :deep(.q-chip__content .ellipsis) {
+    white-space: normal;
+  }
 }
 
 .directory-card-wrap {

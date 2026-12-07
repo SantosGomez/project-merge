@@ -31,7 +31,8 @@ const CATALOGO = {
       // Rebanada 66: el contador consulta solo las filas donde es el encargado (lo aplica HonorarioModel).
       honorarios: { administrador: 'edicion', administrativo: 'edicion', contador: 'lectura' },
       // Rebanada 75: editar los datos de todos los clientes en Ajustes. Por omisión solo quien ya los edita;
-      // contador y administrativo la reciben por excepción (la única útil es «edicion»).
+      // contador y administrativo la reciben por excepción (la única útil es «edicion»). Rebanada 77: a
+      // administrador y sistemas nunca se les quita (no pueden recibir excepciones en esta sección).
       clientes_ajustes: { administrador: 'edicion', usuarios_de_sistema: 'edicion' },
     },
   },
@@ -59,7 +60,7 @@ const ROLES_QUE_PUEDEN_RECIBIR = {
     // Decisión del usuario (2026-12-02): las auditorías solo son de administradores y contadores.
     auditorias: ['administrador', 'contador'],
     honorarios: ['administrador', 'administrativo', 'contador'],
-    clientes_ajustes: ['administrador', 'usuarios_de_sistema', 'contador', 'administrativo'],
+    clientes_ajustes: ['contador', 'administrativo'],
   },
 };
 

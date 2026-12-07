@@ -25,7 +25,7 @@ describe('animación de entrada de las secciones', () => {
     assert.ok(paquete.dependencies?.gsap, 'falta gsap en dependencies')
   })
 
-  test('SeccionAnimada aplica el preset: desenfoque 12, distancia 40, 1 s, barrido a la izquierda, orden aleatorio', () => {
+  test('SeccionAnimada aplica el preset: desenfoque 6, distancia 40, 0.5 s, barrido a la izquierda, orden aleatorio', () => {
     const fuente = leer('./SeccionAnimada.vue')
     assert.match(
       fuente,
@@ -33,8 +33,8 @@ describe('animación de entrada de las secciones', () => {
     )
     for (const prop of [
       ':distance="40"',
-      ':duration="1"',
-      ':blur="12"',
+      ':duration="0.5"',
+      ':blur="6"',
       'wipe="left"',
       'stagger-from="random"',
     ]) {

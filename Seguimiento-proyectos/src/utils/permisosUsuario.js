@@ -61,7 +61,9 @@ export const OPCIONES_NIVEL = Object.freeze([
 ])
 
 /**
- * Opciones del selector de nivel de una sección (65e): si el rol no puede recibirla, solo «Sin acceso» está activa.
+ * Opciones del selector de nivel de una sección (65e): si el rol no puede recibirla, solo está activo el nivel
+ * que ya le da su rol (p. ej. «Sin acceso» a una recepcionista en «Auditorías», «Puede editar» a un administrador
+ * en «Modificar clientes»).
  * @param {string} modulo
  * @param {string|null} rol - Rol de la cuenta en el módulo.
  * @param {string} seccion
@@ -69,7 +71,10 @@ export const OPCIONES_NIVEL = Object.freeze([
 export const opcionesDeNivel = (modulo, rol, seccion) =>
   puedeRecibirSeccion(modulo, rol, seccion)
     ? OPCIONES_NIVEL
-    : OPCIONES_NIVEL.map((opcion) => ({ ...opcion, disable: opcion.value !== 'sin_acceso' }))
+    : OPCIONES_NIVEL.map((opcion) => ({
+        ...opcion,
+        disable: opcion.value !== nivelPorOmision(modulo, rol, seccion),
+      }))
 
 /**
  * Nota corta bajo una sección del diálogo: por qué no se puede subir (65e) o qué no cambia «Puede editar».

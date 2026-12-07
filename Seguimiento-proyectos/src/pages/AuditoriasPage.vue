@@ -410,13 +410,18 @@ onMounted(cargarAuditoriasSinCliente)
 
 // Relee la lista sin esqueleto (al volver a la ventana o cuando otro cambia una auditoría).
 const refrescarEnSilencio = async () => {
-  if (cargando.value || errorCarga.value) return
-  try {
-    auditorias.value = await listarAuditorias()
-  } catch {
-    // Se conserva la lista que ya se ve; la siguiente visita la actualiza.
-  }
+  if (cargando.value) return
   cargarAuditoriasSinCliente()
+  const conError = Boolean(errorCarga.value)
+  try {
+    const conAsignables = conError && session.esAdministrador && puedeEditar.value
+    const [lista, asignables] = await Promise.all([listarAuditorias(), conAsignables && listCounters()])
+    auditorias.value = lista
+    if (asignables) contadores.value = asignables
+    errorCarga.value = null // la carga inicial había fallado y la lista ya llegó
+  } catch {
+    // Se conserva lo que ya se ve; la siguiente visita lo actualiza.
+  }
 }
 
 // Al volver a la ventana (por ejemplo, al día siguiente) el semáforo y los días se refrescan.
