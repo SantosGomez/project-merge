@@ -1,0 +1,22 @@
+# Carpeta compartida del despacho para el módulo de documentos (se suma a docker-compose.yml).
+# Se activa cuando ya existe la cuenta SMB, agregando al .env de la raíz las variables SMB_* y:
+#   COMPOSE_FILE=docker-compose.yml;docker-compose.compartida.yml
+# Los documentos guardados antes en el volumen `adjuntos` se copian a mano a la carpeta compartida.
+
+services:
+  backend:
+    environment:
+      # La misma `##RECEPCION DE PAPELERIA_CLIENTES` que consultan en la red
+      CARPETA_ADJUNTOS: /app/compartida
+    volumes:
+      - compartida:/app/compartida
+
+volumes:
+  # Carpeta compartida de la red (SMB). La ruta y la cuenta van en .env; la contraseña no puede llevar comas.
+  # uid/gid 1000 = usuario `node` del contenedor, para que pueda escribir.
+  compartida:
+    driver: local
+    driver_opts:
+      type: cifs
+      device: ${SMB_RUTA:?Defina SMB_RUTA en .env (p. ej. //192.168.1.150/mis archivos/##RECEPCION DE PAPELERIA_CLIENTES)}
+      o: addr=${SMB_SERVIDOR:?Defina SMB_SERVIDOR en .env},username=${SMB_USUARIO:?Defina SMB_USUARIO en .env},password=${SMB_CONTRASENA:?Defina SMB_CONTRASENA en .env},vers=3.0,uid=1000,gid=1000,file_mode=0664,dir_mode=0775
