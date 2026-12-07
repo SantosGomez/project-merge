@@ -443,6 +443,8 @@
                         label="Quitar"
                         class="control-touch boton-presionable cartera-item__quitar"
                         :aria-label="`Quitar a ${cliente.nombre} de tu cartera`"
+                        :loading="quitandoClienteId === cliente.id"
+                        :disable="quitandoClienteId !== null"
                         @click="confirmarQuitarDeCartera(cliente)"
                       >
                         <q-tooltip
@@ -751,7 +753,13 @@ const alVincular = async (resultado) => {
   await recargarCarteraEnSilencio()
 }
 
+// Reentrada de «Quitar»: una confirmación abierta o una petición en curso bloquean otra pulsación.
+const quitandoClienteId = ref(null)
+let confirmandoQuitar = false
+
 async function confirmarQuitarDeCartera(cliente) {
+  if (quitandoClienteId.value !== null || confirmandoQuitar) return
+  confirmandoQuitar = true
   const inactivo = !cliente.activo
   const mensajeBase = `Dejarás de verlo en Mi cartera, Mis actividades y Documentos. El cliente no se borra.`
   const mensaje = inactivo
@@ -776,33 +784,45 @@ async function confirmarQuitarDeCartera(cliente) {
       class: 'control-touch boton-presionable',
     },
     focus: 'cancel',
-  }).onOk(async () => {
-    try {
-      await quitarVinculo(cliente.id)
-      $q.notify({ type: 'positive', message: `Cliente «${cliente.nombre}» quitado de tu cartera.` })
-      await recargarCarteraEnSilencio()
-    } catch (error) {
-      if (error?.codigoHttp === 404 || error?.estado === 'no_encontrado') {
-        $q.notify({ type: 'info', message: 'Ese cliente ya no estaba en tu cartera.' })
-        await recargarCarteraEnSilencio()
-        return
-      }
-      $q.notify({
-        type: 'negative',
-        message: `No se pudo quitar a «${cliente.nombre}».`,
-        caption: error?.mensaje ?? 'Revisa tu conexión y vuelve a intentarlo.',
-        timeout: 8000,
-        actions: [
-          {
-            label: 'Reintentar',
-            color: 'dg-texto-claro',
-            noCaps: true,
-            handler: () => confirmarQuitarDeCartera(cliente),
-          },
-        ],
-      })
-    }
   })
+    .onOk(async () => {
+      // Un segundo clic en «Quitar» mientras el diálogo se cierra vuelve a disparar onOk.
+      if (quitandoClienteId.value !== null) return
+      quitandoClienteId.value = cliente.id
+      try {
+        await quitarVinculo(cliente.id)
+        $q.notify({
+          type: 'positive',
+          message: `Cliente «${cliente.nombre}» quitado de tu cartera.`,
+        })
+        await recargarCarteraEnSilencio()
+      } catch (error) {
+        if (error?.codigoHttp === 404 || error?.estado === 'no_encontrado') {
+          $q.notify({ type: 'info', message: 'Ese cliente ya no estaba en tu cartera.' })
+          await recargarCarteraEnSilencio()
+          return
+        }
+        $q.notify({
+          type: 'negative',
+          message: `No se pudo quitar a «${cliente.nombre}».`,
+          caption: error?.mensaje ?? 'Revisa tu conexión y vuelve a intentarlo.',
+          timeout: 8000,
+          actions: [
+            {
+              label: 'Reintentar',
+              color: 'dg-texto-claro',
+              noCaps: true,
+              handler: () => confirmarQuitarDeCartera(cliente),
+            },
+          ],
+        })
+      } finally {
+        quitandoClienteId.value = null
+      }
+    })
+    .onDismiss(() => {
+      confirmandoQuitar = false
+    })
 }
 
 onMounted(() => {

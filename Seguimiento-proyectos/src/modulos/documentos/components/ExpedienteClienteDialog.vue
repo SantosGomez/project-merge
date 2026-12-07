@@ -18,16 +18,15 @@
           <div id="doc-expediente-titulo" class="text-h6 text-weight-bold text-primary">
             Expediente del cliente
           </div>
-          <div class="text-caption text-grey-8">
-            Datos del cliente y sus recepciones más recientes. Es una consulta: para corregir datos
-            usa «Editar».
+          <div class="text-caption text-dg-texto-secundario">
+            Datos del cliente y sus recepciones más recientes. Es solo de consulta: los datos se
+            corrigen en Ajustes.
           </div>
         </div>
         <q-btn
           v-close-popup
           flat
           round
-          dense
           icon="close"
           color="primary"
           class="control-touch"
@@ -59,7 +58,7 @@
                 <q-item-label class="texto-largo">
                   <q-badge
                     v-if="dato.etiqueta === 'Estado'"
-                    :color="expediente.cliente.activo ? 'positive' : 'grey-8'"
+                    :color="expediente.cliente.activo ? 'positive' : 'dg-texto-tenue'"
                     :label="dato.valor"
                   />
                   <template v-else>{{ dato.valor }}</template>
@@ -69,15 +68,15 @@
           </q-list>
 
           <div class="row items-center justify-between q-mt-md q-mb-xs">
-            <div class="text-subtitle1 text-weight-bold text-grey-9">Recepciones</div>
-            <div class="text-caption text-grey-8">
+            <div class="text-subtitle1 text-weight-bold text-dg-texto">Recepciones</div>
+            <div class="text-caption text-dg-texto-secundario">
               {{ textoTotalRecepciones }}
             </div>
           </div>
 
           <div
             v-if="expediente.recepciones.length === 0"
-            class="text-grey-8 q-pa-md text-center rounded-borders sin-recepciones"
+            class="text-dg-texto-secundario q-pa-md text-center rounded-borders sin-recepciones"
           >
             Este cliente aún no tiene recepciones registradas.
           </div>
@@ -88,7 +87,7 @@
                   {{ recepcion.folio }} · {{ recepcion.tipo }}
                 </q-item-label>
                 <q-item-label caption>
-                  Periodo {{ recepcion.periodoTexto }} · Recibido el {{ recepcion.fechaTexto }}
+                  Periodo {{ recepcion.periodoTexto }} · {{ recepcion.fechaTexto }}
                 </q-item-label>
               </q-item-section>
               <q-item-section side>
@@ -100,7 +99,7 @@
           </q-list>
         </template>
 
-        <p v-if="expediente" class="text-caption text-grey-8 q-mt-md q-mb-none">
+        <p v-if="expediente" class="text-caption text-dg-texto-secundario q-mt-md q-mb-none">
           Para cambiar los datos o los contadores de este cliente, pide el cambio a administración.
         </p>
       </q-card-section>
@@ -185,7 +184,9 @@ const recepciones = computed(() =>
     ...r,
     estilo: estiloDeEstadoDocumento(r.estado),
     periodoTexto: formatearPeriodo(r.periodo),
-    fechaTexto: formatearFecha(r.fechaRecepcion.slice(0, 10)),
+    fechaTexto: r.fechaRecepcion
+      ? `Recibido el ${formatearFecha(r.fechaRecepcion.slice(0, 10))}`
+      : 'Sin fecha de recepción',
   })),
 )
 
@@ -231,7 +232,6 @@ async function cargar() {
   max-width: 640px;
   border-radius: 12px;
 }
-
 /* En pantalla completa (celular) no se limita el alto */
 .expediente-dialog--ajustado {
   max-height: 90vh;

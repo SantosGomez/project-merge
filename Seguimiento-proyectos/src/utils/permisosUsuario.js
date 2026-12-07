@@ -82,6 +82,10 @@ export const opcionesDeNivel = (modulo, rol, seccion) =>
  */
 export const notaDeSeccion = (modulo, rol, seccion) => {
   if (!puedeRecibirSeccion(modulo, rol, seccion)) {
+    const nivelDelRol = nivelPorOmision(modulo, rol, seccion)
+    if (nivelDelRol !== 'sin_acceso') {
+      return `Su rol ya le da «${etiquetaNivel(nivelDelRol)}» en esta sección; no se cambia aquí.`
+    }
     return `Esta sección solo la pueden tener ${quienesPuedenRecibir(modulo, seccion)}.`
   }
   if (

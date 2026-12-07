@@ -157,6 +157,8 @@ const PARES_DE_TEXTO = [
   ['texto-claro', 'texto'],
   ['texto-claro', 'error'],
   ['texto-claro', 'exito'],
+  // Rebanada 81: badge «Inactivo» del expediente del cliente
+  ['texto-claro', 'texto-tenue'],
   // Dock: iniciales en blanco sobre el tono claro del azulejo
   ['texto-claro', 'dock-azulejo'],
   // Revisión de UI, rebanada 3: fila de caso importante y etiqueta «Vencido»

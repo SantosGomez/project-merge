@@ -73,9 +73,10 @@ describe('catálogo: la sección «clientes_ajustes»', () => {
         ['edicion'],
         rol,
       )
+      // Rebanada 81: la nota ya no contradice al selector («Puede editar»).
       assert.match(
         notaDeSeccion('seguimiento', rol, 'clientes_ajustes'),
-        /contadores y administrativos/,
+        /Su rol ya le da «Puede editar»/,
       )
     }
   })

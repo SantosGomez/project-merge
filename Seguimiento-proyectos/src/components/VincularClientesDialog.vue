@@ -104,6 +104,10 @@
             </q-item-section>
           </q-item>
         </q-list>
+
+        <div v-if="errorVincular" class="error-banner vincular-dialog__error-vincular" role="alert">
+          {{ errorVincular }}
+        </div>
       </q-card-section>
 
       <q-separator />
@@ -159,6 +163,7 @@ const resultados = ref([])
 const cargando = ref(false)
 const errorCarga = ref(null)
 const guardando = ref(false)
+const errorVincular = ref('')
 let temporizadorBusqueda = null
 
 // Ids marcados: se guardan aparte de los resultados para que una búsqueda nueva no los pierda.
@@ -208,6 +213,7 @@ const alEscribir = () => {
 
 const alternar = (cliente) => {
   if (cliente.vinculado) return
+  errorVincular.value = ''
   seleccionados.value = estaSeleccionado(cliente)
     ? seleccionados.value.filter((id) => id !== cliente.id)
     : [...seleccionados.value, cliente.id]
@@ -251,6 +257,7 @@ const alAbrir = () => {
   busqueda.value = ''
   resultados.value = []
   seleccionados.value = []
+  errorVincular.value = ''
   hayBusquedaPendiente = false
   buscarCatalogo()
 }
@@ -258,17 +265,15 @@ const alAbrir = () => {
 const vincular = async () => {
   if (guardando.value || seleccionados.value.length === 0) return
   guardando.value = true
+  errorVincular.value = ''
   try {
     const resultado = await vincularClientes([...seleccionados.value])
     dialogoAbierto.value = false
     emit('vinculados', resultado)
   } catch (error) {
-    $q.notify({
-      type: 'negative',
-      message: 'No se pudieron vincular los clientes.',
-      caption: error?.mensaje ?? 'Revisa tu conexión y vuelve a intentarlo.',
-      timeout: 8000,
-    })
+    errorVincular.value =
+      error?.mensaje ??
+      'No se pudieron vincular los clientes. Revisa tu conexión y vuelve a intentarlo.'
   } finally {
     guardando.value = false
   }
@@ -315,6 +320,10 @@ const vincular = async () => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.vincular-dialog__error-vincular {
+  margin-top: 12px;
 }
 
 .vincular-dialog__vacio {
