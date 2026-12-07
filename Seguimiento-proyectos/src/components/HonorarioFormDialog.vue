@@ -419,11 +419,12 @@
               @update:model-value="quitarError('fechaCobro')"
             >
               <template #append>
-                <q-icon
-                  name="event"
-                  class="honorario-form__icono-accion"
-                  tabindex="0"
-                  role="button"
+                <q-btn
+                  flat
+                  round
+                  dense
+                  icon="event"
+                  color="dg-acento"
                   aria-label="Abrir calendario de la fecha de cobro"
                 >
                   <q-tooltip>Elegir la fecha de cobro en el calendario.</q-tooltip>
@@ -445,7 +446,7 @@
                       </div>
                     </q-date>
                   </q-popup-proxy>
-                </q-icon>
+                </q-btn>
               </template>
             </q-input>
             <p id="honorario-fecha-cobro-ayuda" class="form-help">
@@ -956,11 +957,6 @@ const guardar = async () => {
   font-size: 0.85rem;
   line-height: 1.45;
   white-space: normal;
-}
-
-.honorario-form__icono-accion {
-  cursor: pointer;
-  color: var(--dg-acento);
 }
 
 .honorario-form__actions {

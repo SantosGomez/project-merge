@@ -602,8 +602,8 @@ describe('Editar caso — CaseFormDialog en modo edición', () => {
       const grupo = caseFormSource.slice(inicio, caseFormSource.indexOf('</q-input>', inicio))
       assert.match(
         grupo,
-        /<q-icon\s[^>]*name="event"[\s\S]*?<q-popup-proxy[\s\S]*?<q-date/,
-        `${campo}: ícono que abre el calendario`,
+        /<q-btn\s[^>]*icon="event"[\s\S]*?<q-popup-proxy[\s\S]*?<q-date/,
+        `${campo}: botón que abre el calendario`,
       )
       assert.match(
         grupo,
@@ -611,7 +611,7 @@ describe('Editar caso — CaseFormDialog en modo edición', () => {
         `${campo}: mismo formato del campo`,
       )
       assert.match(grupo, /aria-label="Abrir calendario/, `${campo}: nombre accesible`)
-      assert.match(grupo, /<q-tooltip>/, `${campo}: tooltip del ícono`)
+      assert.match(grupo, /<q-tooltip>/, `${campo}: tooltip del botón`)
       assert.match(grupo, /v-close-popup/, `${campo}: botón para cerrar el calendario`)
     }
     assert.match(

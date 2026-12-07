@@ -25,11 +25,11 @@
               :error-message="periodo.errores.desde"
             >
               <template #append>
-                <q-icon
-                  name="event"
-                  class="informes__calendario-icono"
-                  tabindex="0"
-                  role="button"
+                <q-btn
+                  flat
+                  round
+                  dense
+                  icon="event"
                   aria-label="Abrir calendario de la fecha Desde"
                 >
                   <q-tooltip>Elegir la fecha de inicio del periodo en el calendario.</q-tooltip>
@@ -45,7 +45,7 @@
                       </div>
                     </q-date>
                   </q-popup-proxy>
-                </q-icon>
+                </q-btn>
               </template>
               <q-tooltip>Primer día del periodo, con el formato DD-MM-AAAA.</q-tooltip>
             </q-input>
@@ -66,11 +66,11 @@
               :error-message="periodo.errores.hasta"
             >
               <template #append>
-                <q-icon
-                  name="event"
-                  class="informes__calendario-icono"
-                  tabindex="0"
-                  role="button"
+                <q-btn
+                  flat
+                  round
+                  dense
+                  icon="event"
                   aria-label="Abrir calendario de la fecha Hasta"
                 >
                   <q-tooltip>Elegir la fecha final del periodo en el calendario.</q-tooltip>
@@ -86,7 +86,7 @@
                       </div>
                     </q-date>
                   </q-popup-proxy>
-                </q-icon>
+                </q-btn>
               </template>
               <q-tooltip
                 >Último día del periodo, con el formato DD-MM-AAAA (máximo 366 días).</q-tooltip
@@ -850,15 +850,6 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', alVolverA
     align-items: flex-start;
     padding-top: 24px;
   }
-}
-
-.informes__calendario-icono {
-  cursor: pointer;
-}
-
-.informes__calendario-icono:focus-visible {
-  outline: 3px solid var(--dg-foco);
-  outline-offset: 2px;
 }
 
 .informes__cabecera-seccion {

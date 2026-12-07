@@ -200,8 +200,8 @@ describe('«Corregir horas»: cambiar de día no descarta lo escrito sin pregunt
     assert.match(guarda, /form\.fecha = fechaParaFormulario\(fechaCargada\.value\)/)
   })
 
-  it('el icono del calendario muestra el foco del teclado', () => {
-    assert.match(fuente, /\.jornada-form__calendario:focus-visible/)
+  it('el calendario se abre desde un botón real, que recibe el foco del teclado', () => {
+    assert.match(fuente, /<q-btn\s[^>]*icon="event"[^>]*aria-label="Abrir calendario del día"/)
   })
 })
 

@@ -76,11 +76,12 @@
               @update:model-value="clearError('fecha')"
             >
               <template #append>
-                <q-icon
-                  name="event"
-                  class="junta-form__icono-accion"
-                  tabindex="0"
-                  role="button"
+                <q-btn
+                  flat
+                  round
+                  dense
+                  icon="event"
+                  color="dg-acento"
                   aria-label="Abrir el calendario para elegir la fecha"
                 >
                   <q-tooltip>Elegir la fecha en el calendario.</q-tooltip>
@@ -102,7 +103,7 @@
                       </div>
                     </q-date>
                   </q-popup-proxy>
-                </q-icon>
+                </q-btn>
               </template>
             </q-input>
           </div>
@@ -128,11 +129,12 @@
                 @update:model-value="clearError(campo.clave)"
               >
                 <template #append>
-                  <q-icon
-                    name="schedule"
-                    class="junta-form__icono-accion"
-                    tabindex="0"
-                    role="button"
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    icon="schedule"
+                    color="dg-acento"
                     :aria-label="`Abrir el reloj para elegir la ${campo.etiqueta.toLowerCase()}`"
                   >
                     <q-tooltip>Elegir la {{ campo.etiqueta.toLowerCase() }} en el reloj.</q-tooltip>
@@ -154,7 +156,7 @@
                         </div>
                       </q-time>
                     </q-popup-proxy>
-                  </q-icon>
+                  </q-btn>
                 </template>
               </q-input>
             </div>
@@ -888,11 +890,6 @@ const submit = async () => {
   background: var(--dg-aviso-fondo);
   color: var(--dg-aviso-texto);
   font-size: 0.9rem;
-}
-
-.junta-form__icono-accion {
-  cursor: pointer;
-  color: var(--dg-acento);
 }
 
 .junta-form__reintentar {

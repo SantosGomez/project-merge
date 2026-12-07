@@ -194,13 +194,16 @@
                   <q-icon name="calendar_month" />
                 </template>
                 <template #append>
-                  <q-icon
-                    name="event"
-                    class="bitacora__cal"
-                    tabindex="0"
-                    role="button"
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    icon="event"
+                    color="dg-acento"
+                    class="control-touch boton-presionable"
                     :aria-label="`Abrir calendario: ${campo.etiqueta}`"
                   >
+                    <q-tooltip>Elegir la fecha «{{ campo.etiqueta }}» en el calendario.</q-tooltip>
                     <q-popup-proxy
                       :breakpoint="700"
                       transition-show="jump-down"
@@ -228,7 +231,7 @@
                         </div>
                       </q-date>
                     </q-popup-proxy>
-                  </q-icon>
+                  </q-btn>
                 </template>
               </q-input>
             </div>
@@ -1199,11 +1202,6 @@ const confirmarBorrado = (ev) => {
 
 .bitacora__ancho {
   grid-column: 1 / -1;
-}
-
-.bitacora__cal {
-  cursor: pointer;
-  color: var(--dg-acento);
 }
 
 .bitacora__error {

@@ -48,13 +48,7 @@
               @update:model-value="erroresCampo.fecha = null"
             >
               <template #append>
-                <q-icon
-                  name="event"
-                  class="jornada-form__calendario"
-                  tabindex="0"
-                  role="button"
-                  aria-label="Abrir calendario del día"
-                >
+                <q-btn flat round dense icon="event" aria-label="Abrir calendario del día">
                   <q-tooltip
                     >Elegir el día en el calendario. No se puede elegir un día futuro.</q-tooltip
                   >
@@ -76,7 +70,7 @@
                       </div>
                     </q-date>
                   </q-popup-proxy>
-                </q-icon>
+                </q-btn>
               </template>
               <q-tooltip v-if="!erroresCampo.fecha"
                 >Día cuya jornada vas a corregir. Hoy o un día anterior.</q-tooltip
@@ -485,15 +479,6 @@ const guardar = async () => {
   .jornada-form__horas {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.jornada-form__calendario {
-  cursor: pointer;
-}
-
-.jornada-form__calendario:focus-visible {
-  outline: 3px solid var(--dg-foco);
-  outline-offset: 2px;
 }
 
 .form-label__nota {

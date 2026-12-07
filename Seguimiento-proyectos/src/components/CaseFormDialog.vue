@@ -117,11 +117,12 @@
               @update:model-value="clearFormError('fecha_inicio_invalido')"
             >
               <template #append>
-                <q-icon
-                  name="event"
-                  class="registro-caso__calendario-icono"
-                  tabindex="0"
-                  role="button"
+                <q-btn
+                  flat
+                  round
+                  dense
+                  icon="event"
+                  color="dg-acento"
                   aria-label="Abrir calendario de la fecha de inicio"
                 >
                   <q-tooltip>Elegir la fecha de inicio en el calendario.</q-tooltip>
@@ -142,7 +143,7 @@
                       </div>
                     </q-date>
                   </q-popup-proxy>
-                </q-icon>
+                </q-btn>
               </template>
             </q-input>
             <p id="fecha-inicio-help" class="form-help">{{ textos.ayudaFecha }}</p>
@@ -168,11 +169,12 @@
               @update:model-value="clearFormError('fecha_vencimiento_invalido')"
             >
               <template #append>
-                <q-icon
-                  name="event"
-                  class="registro-caso__calendario-icono"
-                  tabindex="0"
-                  role="button"
+                <q-btn
+                  flat
+                  round
+                  dense
+                  icon="event"
+                  color="dg-acento"
                   aria-label="Abrir calendario de la fecha de vencimiento"
                 >
                   <q-tooltip>Elegir la fecha de vencimiento en el calendario.</q-tooltip>
@@ -194,7 +196,7 @@
                       </div>
                     </q-date>
                   </q-popup-proxy>
-                </q-icon>
+                </q-btn>
                 <q-icon
                   name="info"
                   class="registro-caso__ayuda-icono"
@@ -1089,11 +1091,6 @@ const submitCase = async () => {
   min-height: 44px;
   color: var(--dg-texto);
   font-weight: 600;
-}
-
-.registro-caso__calendario-icono {
-  cursor: pointer;
-  color: var(--dg-acento);
 }
 
 .registro-caso__ayuda-icono {
