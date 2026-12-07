@@ -11,6 +11,8 @@ import {
   detalleDeMes,
   etiquetaTrabajos,
   mesesAbiertosPorOmision,
+  mesesConPorCobrar,
+  partesDelDetalleDeMes,
   periodoParaAlta,
   porCobrarEnCentavos,
 } from '../src/utils/honorarios.js'
@@ -66,6 +68,55 @@ describe('detalleDeMes (texto del encabezado de cada mes)', () => {
   it('sin filas dice «Sin honorarios», o que ninguno coincide si hay filtros', () => {
     assert.equal(detalleDeMes([], false), 'Sin honorarios')
     assert.equal(detalleDeMes([], true), 'Ningún honorario coincide con los filtros')
+  })
+})
+
+describe('partesDelDetalleDeMes (encabezado con «Por cobrar» aparte)', () => {
+  it('separa el resumen del «Por cobrar» cuando hay pendientes', () => {
+    const filas = [fila('150000.00', '2026-06-01'), fila('80000.00')]
+    assert.deepEqual(partesDelDetalleDeMes(filas, false), {
+      resumen: '2 trabajos · $230,000.00',
+      porCobrar: 'Por cobrar $80,000.00',
+    })
+  })
+
+  it('todo cobrado: «Todo cobrado» va en el resumen y no hay «Por cobrar»', () => {
+    assert.deepEqual(partesDelDetalleDeMes([fila('10.00', '2026-06-01')], false), {
+      resumen: '1 trabajo · $10.00 · Todo cobrado',
+      porCobrar: null,
+    })
+  })
+
+  it('mes vacío: solo el texto de vacío, con o sin filtros', () => {
+    assert.deepEqual(partesDelDetalleDeMes([], false), {
+      resumen: 'Sin honorarios',
+      porCobrar: null,
+    })
+    assert.deepEqual(partesDelDetalleDeMes([], true), {
+      resumen: 'Ningún honorario coincide con los filtros',
+      porCobrar: null,
+    })
+  })
+})
+
+describe('mesesConPorCobrar (meses que se abren al cargar el año)', () => {
+  const meses = [
+    { periodo: '2026-01', honorarios: [{ ...fila('10.00'), encargado_id: 1 }] },
+    { periodo: '2026-02', honorarios: [{ ...fila('10.00', '2026-02-10'), encargado_id: 1 }] },
+    { periodo: '2026-03', honorarios: [] },
+    { periodo: '2026-04', honorarios: [{ ...fila('20.00'), encargado_id: 2 }] },
+  ]
+
+  it('devuelve los meses con filas por cobrar', () => {
+    assert.deepEqual(mesesConPorCobrar(meses, { encargado: 'todos', cobro: 'todos' }), [
+      '2026-01',
+      '2026-04',
+    ])
+  })
+
+  it('respeta los filtros visibles', () => {
+    assert.deepEqual(mesesConPorCobrar(meses, { encargado: 2, cobro: 'todos' }), ['2026-04'])
+    assert.deepEqual(mesesConPorCobrar(meses, { encargado: 'todos', cobro: 'cobrados' }), [])
   })
 })
 
@@ -171,6 +222,19 @@ describe('página por año y componente de mes: texto', () => {
   it('solo vale la última respuesta y las acciones vuelven a leer el año', () => {
     assert.match(pagina, /ultimaPeticion/)
     assert.match(pagina, /if \(esta !== ultimaPeticion\) return/)
+  })
+
+  it('«Por cobrar» del encabezado va aparte en color de aviso y el del resumen filtra con un botón', () => {
+    assert.match(pagina, /mes\.porCobrar/)
+    assert.match(pagina, /bg-dg-aviso-fondo/)
+    assert.match(pagina, /text-dg-aviso-texto/)
+    // El nombre accesible incluye la cifra (la lee el lector de pantalla) y la acción.
+    assert.match(
+      pagina,
+      /:aria-label="`Por cobrar \$\{[^`]+\}\. Mostrar solo los honorarios por cobrar`"/,
+    )
+    assert.match(pagina, /filtroCobro\.value = 'por_cobrar'/)
+    assert.match(pagina, /mesesConPorCobrar\(/)
   })
 
   it('el componente de mes tiene tabla con las dos etiquetas de vacío, tarjetas y las acciones', () => {

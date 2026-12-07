@@ -24,6 +24,7 @@ Memoria entre sesiones (máx. ~50 líneas). Las reglas fijas están en `AGENTS.m
 
 ## Honorarios (66)
 
+- 84 (2026-12-07, sin commit): sale de la crítica de diseño de Honorarios (28/40). «Por cobrar» del encabezado en etiqueta ámbar (`partesDelDetalleDeMes`; `detalleDeMes` conserva sus cadenas), la primera lectura de un año abre los meses con pendientes (`mesesConPorCobrar`) y la cifra del resumen filtra al hacer clic. **El usuario descartó juntar los meses vacíos.** Quedan de la crítica: recarga sin parpadeo (P1), huecos de `tabular-nums` con Matter (P2), formulario en bloques y montos con miles (P2), icono `schedule` repetido (P2).
 - Acceso total = administrador, rol nuevo `administrativo` (solo Honorarios y Mi Calendario) y excepción `edicion` desde «Permisos»; el contador entra solo si es encargado de alguna fila, ve toda la fila y solo cambia el tiempo. El alcance sale del nivel (`edicion` = todo, `lectura` = propio), no de `alcanceDe`. Trampas: Quasar deshabilita `.q-item` con opacidad 0.6; `limpiarDatosDePrueba` borra honorarios antes que usuarios y clientes; `vue/no-side-effects-in-computed-properties`.
 
 ## Entrega al cliente y correo en documentos (67, 71-72)

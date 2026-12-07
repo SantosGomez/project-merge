@@ -153,9 +153,29 @@
                 {{ formatearMonto(totalesVisibles?.honorarios_total) }}
               </div>
             </div>
-            <div>
+            <q-btn
+              v-if="porCobrarVisible > 0 && filtroCobro !== 'por_cobrar'"
+              flat
+              no-caps
+              dense
+              :aria-label="`Por cobrar ${formatearMonto(centavosAMonto(porCobrarVisible))}. Mostrar solo los honorarios por cobrar`"
+              class="honorarios-page__resumen-boton control-touch boton-presionable"
+              @click="mostrarSoloPorCobrar"
+            >
+              <div class="honorarios-page__resumen-boton-contenido">
+                <div class="honorarios-page__resumen-etiqueta">Por cobrar</div>
+                <div class="honorarios-page__resumen-cifra text-dg-aviso-texto">
+                  {{ formatearMonto(centavosAMonto(porCobrarVisible)) }}
+                </div>
+              </div>
+              <q-tooltip :delay="500">Mostrar solo los honorarios por cobrar</q-tooltip>
+            </q-btn>
+            <div v-else>
               <div class="honorarios-page__resumen-etiqueta">Por cobrar</div>
-              <div class="honorarios-page__resumen-cifra">
+              <div
+                class="honorarios-page__resumen-cifra"
+                :class="{ 'text-dg-aviso-texto': porCobrarVisible > 0 }"
+              >
                 {{ formatearMonto(centavosAMonto(porCobrarVisible)) }}
               </div>
             </div>
@@ -191,7 +211,14 @@
             <q-item-section>
               <div class="honorarios-page__mes-titulo">
                 <span class="honorarios-page__mes-nombre">{{ mes.nombre }}</span>
-                <span class="honorarios-page__mes-detalle">· {{ mes.detalle }}</span>
+                <span class="honorarios-page__mes-detalle">· {{ mes.resumen }}</span>
+                <span
+                  v-if="mes.porCobrar"
+                  class="honorarios-page__mes-porcobrar bg-dg-aviso-fondo text-dg-aviso-texto"
+                >
+                  <q-icon name="schedule" size="16px" aria-hidden="true" />
+                  {{ mes.porCobrar }}
+                </span>
               </div>
             </q-item-section>
           </template>
@@ -293,13 +320,14 @@ import {
   accionDeFila,
   centavosAMonto,
   clienteDeFila,
-  detalleDeMes,
   filtrarFilas,
   formatearMonto,
   hayFiltrosActivos,
   mesDePeriodo,
   mesesAbiertosPorOmision,
+  mesesConPorCobrar,
   opcionesDeEncargado,
+  partesDelDetalleDeMes,
   periodoParaAlta,
   porCobrarEnCentavos,
   puedeAgregarHonorario,
@@ -343,8 +371,12 @@ const alCambiarMes = (periodo, abierto) => {
 }
 
 // Cambiar de año reinicia qué meses están abiertos (o abre el que se pida, como el de una fila guardada).
+// Solo la primera lectura de un año abre, además, los meses con algo por cobrar; las recargas conservan `abiertos`.
+let abrirMesesConPendientes = true
+
 const irAAnio = (nuevo, mesAAbrir = null) => {
   anio.value = nuevo
+  abrirMesesConPendientes = !mesAAbrir
   abiertos.value = mesAAbrir ? [mesAAbrir] : mesesAbiertosPorOmision(nuevo)
   ultimoMesAbierto.value = mesAAbrir
   cargar()
@@ -452,7 +484,7 @@ const mesesVisibles = computed(() =>
       filas: filasDelMes,
       // Con filtros se suman solo las filas visibles; sin ellos valen los totales del servidor.
       totales: hayFiltros.value ? totalesDeFilas(filasDelMes) : mes.totales,
-      detalle: detalleDeMes(filasDelMes, hayFiltros.value),
+      ...partesDelDetalleDeMes(filasDelMes, hayFiltros.value),
     }
   }),
 )
@@ -497,6 +529,16 @@ const opcionesFiltroEncargado = computed(() => {
   return opciones
 })
 
+// Desde el resumen: deja solo lo por cobrar y abre los meses que quedan con filas.
+const mostrarSoloPorCobrar = () => {
+  filtroCobro.value = 'por_cobrar'
+  const conPendientes = mesesConPorCobrar(meses.value, {
+    encargado: filtroEncargado.value,
+    cobro: 'por_cobrar',
+  })
+  abiertos.value = [...new Set([...abiertos.value, ...conPendientes])]
+}
+
 const quitarFiltros = () => {
   filtroEncargado.value = 'todos'
   filtroCobro.value = 'todos'
@@ -519,6 +561,11 @@ const cargar = async () => {
     if (esta !== ultimaPeticion) return
     meses.value = respuesta.meses
     totalesAnio.value = respuesta.totales
+    if (abrirMesesConPendientes) {
+      abrirMesesConPendientes = false
+      const conPendientes = mesesConPorCobrar(respuesta.meses, filtros.value)
+      abiertos.value = [...new Set([...abiertos.value, ...conPendientes])]
+    }
   } catch (error) {
     if (esta !== ultimaPeticion) return
     meses.value = []
@@ -650,6 +697,15 @@ onMounted(cargar)
   color: var(--dg-texto-tenue);
 }
 
+.honorarios-page__resumen-boton {
+  padding: 0 8px;
+  text-align: left;
+}
+
+.honorarios-page__resumen-boton-contenido {
+  text-align: left;
+}
+
 .honorarios-page__resumen-cifra {
   font-size: 1.35rem;
   font-weight: 700;
@@ -682,6 +738,17 @@ onMounted(cargar)
   color: var(--dg-texto-secundario);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+
+.honorarios-page__mes-porcobrar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border: 1px solid var(--dg-aviso-borde);
+  border-radius: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Un mes sin filas no se abre, pero su texto se sigue leyendo con el contraste de la paleta. */

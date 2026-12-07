@@ -444,21 +444,48 @@ export const etiquetaTrabajos = (cantidad) =>
   cantidad === 1 ? '1 trabajo' : `${cantidad} trabajos`
 
 /**
+ * Encabezado de un mes en dos partes, para pintar «Por cobrar» aparte. Nunca depende solo del color.
+ * @param {Object[]} filas - filas visibles del mes.
+ * @param {boolean} hayFiltros - si hay filtros activos (cambia el texto de un mes sin filas).
+ * @returns {{ resumen: string, porCobrar: string|null }} `porCobrar` es «Por cobrar $80,000.00» o null.
+ */
+export const partesDelDetalleDeMes = (filas, hayFiltros) => {
+  if (filas.length === 0) {
+    return {
+      resumen: hayFiltros ? 'Ningún honorario coincide con los filtros' : 'Sin honorarios',
+      porCobrar: null,
+    }
+  }
+  const total = formatearMonto(totalesDeFilas(filas).honorarios_total)
+  const porCobrar = porCobrarEnCentavos(filas)
+  const base = `${etiquetaTrabajos(filas.length)} · ${total}`
+  if (porCobrar > 0) {
+    return { resumen: base, porCobrar: `Por cobrar ${formatearMonto(centavosAMonto(porCobrar))}` }
+  }
+  return { resumen: `${base} · Todo cobrado`, porCobrar: null }
+}
+
+/**
  * Texto del encabezado de un mes, después de su nombre. Nunca depende solo del color.
  * @param {Object[]} filas - filas visibles del mes.
  * @param {boolean} hayFiltros - si hay filtros activos (cambia el texto de un mes sin filas).
  * @returns {string} «4 trabajos · $230,000.00 · Por cobrar $80,000.00», «… · Todo cobrado» o el texto de mes vacío.
  */
 export const detalleDeMes = (filas, hayFiltros) => {
-  if (filas.length === 0) {
-    return hayFiltros ? 'Ningún honorario coincide con los filtros' : 'Sin honorarios'
-  }
-  const total = formatearMonto(totalesDeFilas(filas).honorarios_total)
-  const porCobrar = porCobrarEnCentavos(filas)
-  const cobro =
-    porCobrar > 0 ? `Por cobrar ${formatearMonto(centavosAMonto(porCobrar))}` : 'Todo cobrado'
-  return `${etiquetaTrabajos(filas.length)} · ${total} · ${cobro}`
+  const { resumen, porCobrar } = partesDelDetalleDeMes(filas, hayFiltros)
+  return porCobrar ? `${resumen} · ${porCobrar}` : resumen
 }
+
+/**
+ * Meses con algo por cobrar entre las filas visibles con los filtros dados.
+ * @param {Array<{ periodo: string, honorarios: Object[] }>} meses - meses del año tal como llegan de la API.
+ * @param {{ encargado: number|'todos', cobro: 'todos'|'por_cobrar'|'cobrados' }} filtros
+ * @returns {string[]} periodos AAAA-MM.
+ */
+export const mesesConPorCobrar = (meses, filtros) =>
+  meses
+    .filter((mes) => porCobrarEnCentavos(filtrarFilas(mes.honorarios, filtros)) > 0)
+    .map((mes) => mes.periodo)
 
 /**
  * Meses que empiezan abiertos: el actual si se ve el año en curso; ninguno en otro año.
