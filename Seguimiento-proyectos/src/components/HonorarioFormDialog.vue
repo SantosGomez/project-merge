@@ -901,10 +901,6 @@ const guardar = async () => {
   overflow-wrap: anywhere;
 }
 
-.honorario-form__cifra {
-  font-variant-numeric: tabular-nums;
-}
-
 .honorario-form__reparto {
   display: flex;
   align-items: center;
@@ -912,7 +908,6 @@ const guardar = async () => {
   margin: 0;
   color: var(--dg-texto-secundario);
   font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
 }
 
 .honorario-form__reparto--aviso {

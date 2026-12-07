@@ -318,3 +318,29 @@ describe('recarga sin parpadeo (rebanada 85)', () => {
     assert.match(mes, /var\(--dg-curva-salida\)/)
   })
 })
+
+describe('rebanada 86: montos sin huecos e icono de «Capturar tiempo»', () => {
+  const archivos = [
+    '../src/pages/HonorariosPage.vue',
+    '../src/components/HonorariosMes.vue',
+    '../src/components/HonorarioFormDialog.vue',
+    '../src/components/HonorarioCobroDialog.vue',
+  ]
+
+  it('ningún monto usa tabular-nums; solo el año lo conserva', () => {
+    for (const ruta of archivos) {
+      const texto = leer(ruta).replace(/\r\n/g, '\n')
+      const reglas = texto.match(/[^{}]+\{[^{}]*tabular-nums[^{}]*\}/g) || []
+      for (const regla of reglas) {
+        assert.match(regla, /honorarios-page__anio-texto/, `${ruta}: ${regla.trim()}`)
+      }
+    }
+  })
+
+  it('«Capturar tiempo» usa el icono timer y schedule queda para «Por cobrar»', () => {
+    const mes = leer('../src/components/HonorariosMes.vue').replace(/\r\n/g, '\n')
+    assert.equal((mes.match(/'edit' : 'timer'/g) || []).length, 2)
+    assert.doesNotMatch(mes, /'edit' : 'schedule'/)
+    assert.equal((mes.match(/'check_circle' : 'schedule'/g) || []).length, 2)
+  })
+})

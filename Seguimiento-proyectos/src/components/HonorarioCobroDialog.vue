@@ -192,7 +192,6 @@ const guardar = async () => {
 
 .honorario-cobro__monto {
   color: var(--dg-texto);
-  font-variant-numeric: tabular-nums;
 }
 
 .honorario-cobro__etiqueta {

@@ -765,7 +765,6 @@ onMounted(cargar)
 .honorarios-page__resumen-cifra {
   font-size: 1.35rem;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
   color: var(--dg-texto);
 }
 
@@ -792,7 +791,6 @@ onMounted(cargar)
 
 .honorarios-page__mes-detalle {
   color: var(--dg-texto-secundario);
-  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
@@ -804,7 +802,6 @@ onMounted(cargar)
   border: 1px solid var(--dg-aviso-borde);
   border-radius: 12px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 /* Un mes sin filas no se abre, pero su texto se sigue leyendo con el contraste de la paleta. */
