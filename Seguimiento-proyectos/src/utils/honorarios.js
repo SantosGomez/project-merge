@@ -592,3 +592,21 @@ export const filtrarOpcionesPorTexto = (opciones, texto) => {
   const buscado = limpiar(texto ?? '').trim()
   return buscado ? opciones.filter((opcion) => limpiar(opcion.label).includes(buscado)) : opciones
 }
+
+/**
+ * Iniciales para el círculo de una persona: las de las dos primeras palabras, en mayúsculas y con acentos.
+ * @param {string|null|undefined} nombre
+ * @returns {string} «AL» para «ana lópez»; «T» para «Tú»; «?» si no hay nombre.
+ */
+export const inicialesDeNombre = (nombre) => {
+  const palabras = String(nombre ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+  if (palabras.length === 0) return '?'
+  return palabras
+    .slice(0, 2)
+    .map((palabra) => Array.from(palabra)[0])
+    .join('')
+    .toLocaleUpperCase('es')
+}

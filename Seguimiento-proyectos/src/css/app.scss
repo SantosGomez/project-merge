@@ -485,6 +485,83 @@ $curva-salida: cubic-bezier(0.23, 1, 0.32, 1);
   transition: box-shadow 150ms $curva-salida;
 }
 
+/*
+ * ── Filtro en píldora (rebanada 91) ───────────────────────────────────────────
+ * q-select con la etiqueta dentro (prop `prefix`, p. ej. «Encargado:»). Con un filtro puesto se agrega
+ * `.filtro-pildora--activo`: fondo, borde y texto azules suaves. 44 px de alto para tocarlo bien.
+ */
+.q-field.filtro-pildora {
+  min-width: 200px;
+  max-width: 100%;
+}
+
+.filtro-pildora .q-field__control {
+  min-height: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background-color: var(--dg-fondo-panel);
+  box-shadow: var(--dg-sombra-campo);
+  transition:
+    background-color 150ms $curva-salida,
+    box-shadow 150ms $curva-salida;
+}
+
+.filtro-pildora .q-field__control:before {
+  border-color: var(--dg-borde);
+  border-radius: inherit;
+}
+
+.filtro-pildora.q-field--focused .q-field__control {
+  box-shadow: var(--dg-anillo-foco);
+}
+
+.filtro-pildora .q-field__marginal {
+  height: 44px;
+}
+
+.filtro-pildora .q-field__prepend .q-icon {
+  color: var(--dg-texto-tenue);
+  font-size: 20px;
+}
+
+.filtro-pildora .q-field__prefix {
+  padding-right: 4px;
+  color: var(--dg-texto-tenue);
+  white-space: nowrap;
+}
+
+.filtro-pildora .q-field__native,
+.filtro-pildora .q-field__native span {
+  font-weight: 500;
+  color: var(--dg-texto);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filtro-pildora--activo .q-field__control {
+  background-color: var(--dg-info-fondo);
+}
+
+.filtro-pildora--activo .q-field__control:before {
+  border-color: var(--dg-info-borde);
+}
+
+.filtro-pildora--activo .q-field__prefix,
+.filtro-pildora--activo .q-field__native,
+.filtro-pildora--activo .q-field__native span,
+.filtro-pildora--activo .q-field__prepend .q-icon,
+.filtro-pildora--activo .q-field__append .q-icon {
+  color: var(--dg-info-texto);
+}
+
+/* «×» propia del filtro: q-btn redondo; la especificidad evita que `.q-btn--dense` le quite los 44 px de `.control-touch`. */
+.q-btn.filtro-pildora__quitar {
+  min-width: 44px;
+  min-height: 44px;
+  color: inherit;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .q-btn.boton-moderno:hover:not(.disabled) {
     box-shadow: var(--dg-sombra-campo-hover);
@@ -502,6 +579,14 @@ $curva-salida: cubic-bezier(0.23, 1, 0.32, 1);
 
   .selector-pildora:hover {
     box-shadow: var(--dg-sombra-campo-hover);
+  }
+
+  .filtro-pildora:hover .q-field__control {
+    box-shadow: var(--dg-sombra-campo-hover);
+  }
+
+  .filtro-pildora--activo:hover .q-field__control:before {
+    border-color: var(--dg-info-texto);
   }
 }
 
@@ -543,7 +628,8 @@ $curva-salida: cubic-bezier(0.23, 1, 0.32, 1);
   .q-btn.boton-moderno,
   .q-btn.boton-tonal,
   .q-btn.accion-tonal,
-  .selector-pildora {
+  .selector-pildora,
+  .filtro-pildora .q-field__control {
     transition: none;
     transform: none;
   }

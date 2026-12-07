@@ -371,7 +371,7 @@ describe('rebanada 88: filtro de encargado con búsqueda y tabla desde 1280 px',
 
   it('el filtro de encargado se puede escribir, con «Todos» y mensaje sin coincidencias', () => {
     const pagina = leer('../src/pages/HonorariosPage.vue').replace(/\r\n/g, '\n')
-    const select = pagina.match(/<q-select\s+v-model="filtroEncargado"[\s\S]*?<\/q-select>/)[0]
+    const select = pagina.match(/<q-select\s+:model-value="filtroEncargado"[\s\S]*?<\/q-select>/)[0]
     for (const atributo of ['use-input', 'hide-selected', 'fill-input', 'input-debounce="0"']) {
       assert.ok(select.includes(atributo), atributo)
     }
