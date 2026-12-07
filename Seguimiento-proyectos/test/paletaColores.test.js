@@ -36,6 +36,8 @@ const NOMBRES = [
   'texto',
   'texto-secundario',
   'texto-tenue',
+  // Botón «Ajustes» del selector de módulos, sobre el fondo en degradado
+  'texto-oscuro',
   'foco',
   'acento',
   'borde',
@@ -127,6 +129,7 @@ const PARES_DE_TEXTO = [
   ['texto', 'degradado-2'],
   ['texto-secundario', 'degradado-2'],
   ['texto-tenue', 'degradado-2'],
+  ['texto-oscuro', 'degradado-1'],
   ['texto', 'fondo-panel'],
   ['texto-secundario', 'fondo-panel'],
   ['texto', 'fondo-seleccion'],

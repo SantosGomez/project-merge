@@ -95,7 +95,7 @@ describe('enviarPush', () => {
     await suscribir(cuentaA.id);
     await suscribir(cuentaB.id);
     const resultado = await enviarPush(cuentaA.id, {
-      titulo: 'Seguimiento de Proyectos',
+      titulo: 'Delgrow Flow',
       cuerpo: 'Ana cambió el estado del caso «zz_test».',
       url: '/contador/casos?casoId=7',
     });
@@ -104,7 +104,7 @@ describe('enviarPush', () => {
     const endpoints = enviados.map((e) => e.suscripcion.endpoint).sort();
     assert.deepStrictEqual(endpoints, (await endpointsDe(cuentaA.id)).sort());
     assert.deepStrictEqual(JSON.parse(enviados[0].carga), {
-      titulo: 'Seguimiento de Proyectos',
+      titulo: 'Delgrow Flow',
       cuerpo: 'Ana cambió el estado del caso «zz_test».',
       url: '/contador/casos?casoId=7',
     });
@@ -185,7 +185,7 @@ describe('NotificacionModel.crear dispara el push', () => {
     await NotificacionModel.crear({ usuarioId: cuentaA.id, casoId: null, mensaje: 'zz_test_ aviso sin destino' });
     await esperarHasta(() => enviados.length === 1);
     assert.deepStrictEqual(JSON.parse(enviados[0].carga), {
-      titulo: 'Seguimiento de Proyectos',
+      titulo: 'Delgrow Flow',
       cuerpo: 'zz_test_ aviso sin destino',
       url: '/',
     });

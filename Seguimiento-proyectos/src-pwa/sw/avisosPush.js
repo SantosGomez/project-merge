@@ -1,7 +1,7 @@
 // Lógica de los avisos push dentro del service worker. Sin API del service worker a la vista:
 // las ventanas y las funciones para mostrar o abrir se inyectan, así que se prueba sin navegador.
 
-const TITULO_POR_DEFECTO = 'Seguimiento de Proyectos'
+const TITULO_POR_DEFECTO = 'Delgrow Flow'
 const ICONO = 'icons/icon-192x192.png'
 
 /**

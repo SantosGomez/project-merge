@@ -188,17 +188,38 @@ const RUTAS = [
   ['GET', '/doc/seguimiento', null, ['ver_seguimiento']],
 ];
 
+const ACCIONES_DE_LA_TABLA = [
+  'registrar_recepcion',
+  'ver_directorio',
+  'cambiar_estado',
+  'ver_usuarios',
+  'administrar_usuarios',
+  'ver_seguimiento',
+];
+
 describe('sin excepciones guardadas nadie gana ni pierde acceso (oráculo: tabla vieja de errores.mjs)', () => {
   for (const [metodo, ruta, cuerpo, acciones] of RUTAS) {
     test(`${metodo} ${ruta}`, async () => {
       for (const [quien, nombreRol] of Object.entries(NOMBRES_ROL)) {
-        const esperado403 = acciones.length > 0 && !acciones.some((a) => hayAcceso(nombreRol, a));
+        // Sin acciones (catálogo): cualquiera con algún acceso al módulo; quien no puede ninguna acción (Sistemas, 74) recibe 403.
+        const lista = acciones.length > 0 ? acciones : ACCIONES_DE_LA_TABLA;
+        const esperado403 = !lista.some((a) => hayAcceso(nombreRol, a));
         const r = await pedir(quien, metodo, ruta, cuerpo ?? undefined);
         assert.strictEqual(r.statusCode === 403, esperado403, `${quien}: respondió ${r.statusCode}`);
         if (esperado403) assert.strictEqual(r.body.error, 'SIN_PERMISO');
       }
     });
   }
+});
+
+describe('rol sistemas en Documentos (rebanada 74)', () => {
+  test('las rutas de las cinco secciones dan 403 SIN_PERMISO, sin depender del oráculo', async () => {
+    for (const [metodo, ruta, cuerpo] of RUTAS) {
+      const r = await pedir('sistemas', metodo, ruta, cuerpo ?? undefined);
+      assert.strictEqual(r.statusCode, 403, `${metodo} ${ruta}`);
+      assert.strictEqual(r.body.error, 'SIN_PERMISO', `${metodo} ${ruta}`);
+    }
+  });
 });
 
 // Rutas de cada sección, con su nivel: lectura (GET) o edición (escrituras).

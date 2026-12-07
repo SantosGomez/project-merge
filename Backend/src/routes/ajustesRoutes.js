@@ -1,7 +1,12 @@
 const express = require('express');
 const router = express.Router();
 const { authenticateToken } = require('../middlewares/authMiddleware');
-const { requireAdminOrSistema, requireAltaClientes } = require('../middlewares/roleMiddleware');
+const {
+  requireAdminOrSistema,
+  requireAltaClientes,
+  requireConsultaClientesAjustes,
+} = require('../middlewares/roleMiddleware');
+const { requierePermiso } = require('../middlewares/permisos');
 const {
   listarClientes,
   listarContadores,
@@ -12,17 +17,24 @@ const {
 const { resumenPermisos, obtenerPermisos, guardarPermisos } = require('../controllers/PermisosController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
-// GET /ajustes/clientes — Catálogo de clientes (administrador, usuarios_de_sistema y recepcionista)
-router.get('/clientes', authenticateToken, requireAltaClientes, asyncHandler(listarClientes));
+// GET /ajustes/clientes — Catálogo de clientes (administrador, usuarios_de_sistema y recepcionista, o quien
+// tenga «Modificar clientes (Ajustes)»)
+router.get('/clientes', authenticateToken, requireConsultaClientesAjustes, asyncHandler(listarClientes));
 
-// GET /ajustes/contadores — Cuentas que pueden llevar clientes (las mismas tres que dan de alta)
-router.get('/contadores', authenticateToken, requireAltaClientes, asyncHandler(listarContadores));
+// GET /ajustes/contadores — Cuentas que pueden llevar clientes (las mismas que consultan el catálogo)
+router.get('/contadores', authenticateToken, requireConsultaClientesAjustes, asyncHandler(listarContadores));
 
 // POST /ajustes/clientes — Alta de un cliente (administrador, usuarios_de_sistema y recepcionista)
 router.post('/clientes', authenticateToken, requireAltaClientes, asyncHandler(crearCliente));
 
-// PATCH /ajustes/clientes/:id — Editar datos y estado (solo administrador o usuarios_de_sistema)
-router.patch('/clientes/:id', authenticateToken, requireAdminOrSistema, asyncHandler(actualizarCliente));
+// PATCH /ajustes/clientes/:id — Editar datos (con «Modificar clientes (Ajustes)», de todos los clientes, sin alcance
+// propio) y estado (el estado solo lo cambian administrador y usuarios_de_sistema: lo exige el controlador)
+router.patch(
+  '/clientes/:id',
+  authenticateToken,
+  requierePermiso('seguimiento', 'clientes_ajustes', 'edicion'),
+  asyncHandler(actualizarCliente)
+);
 
 // PUT /ajustes/clientes/:id/contadores — Reemplazar sus contadores (solo administrador o usuarios_de_sistema)
 router.put(

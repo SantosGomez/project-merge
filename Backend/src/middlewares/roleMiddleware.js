@@ -177,6 +177,23 @@ async function requireAltaClientes(req, res, next) {
 }
 
 /**
+ * Middleware para consultar el catálogo de clientes en Ajustes: pasa quien da de alta clientes
+ * (administrador, usuarios_de_sistema y recepcionista, `requireAltaClientes`) o quien tiene «edicion» en la
+ * sección «Modificar clientes (Ajustes)» (contador o administrativo con esa excepción, rebanada 75).
+ * @param {Object} req - Objeto de petición (debe contener req.user con id y rol).
+ * @param {Object} res - Objeto de respuesta.
+ * @param {Function} next - Función siguiente del middleware.
+ */
+async function requireConsultaClientesAjustes(req, res, next) {
+  if (req.user && ['administrador', 'usuarios_de_sistema', 'recepcionista'].includes(req.user.rol)) {
+    next();
+    return;
+  }
+  const { requierePermiso } = require('./permisos');
+  await requierePermiso('seguimiento', 'clientes_ajustes', 'edicion')(req, res, next);
+}
+
+/**
  * Middleware de la cartera propia de clientes: permite a quien puede llevar clientes (rol contador o
  * auxiliar, o rol Contador en Documentos; ver `ClienteContadorModel.idsQueNoPuedenLlevarClientes`).
  * No exige el módulo «Mis actividades»: «Mi perfil» lo ve todo el que trabaja casos.
@@ -272,6 +289,7 @@ module.exports = {
   requireContadorOAuxiliar,
   requireConsultaDirectorio,
   requireAltaClientes,
+  requireConsultaClientesAjustes,
   requireLlevaClientes,
   requireCalendario,
   requireElegirCliente,

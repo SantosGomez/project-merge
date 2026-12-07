@@ -36,6 +36,11 @@ const SECCIONES = Object.freeze({
     calendario: { nombre: 'Mi Calendario', ayuda: 'Juntas y agenda.' },
     directorio: { nombre: 'Directorio', ayuda: 'Consulta de las cuentas del equipo.' },
     honorarios: { nombre: 'Honorarios', ayuda: 'Honorarios por mes y su reparto.' },
+    clientes_ajustes: {
+      nombre: 'Modificar clientes (Ajustes)',
+      ayuda:
+        'Editar la razón social, clave, RFC, correo y teléfono de cualquier cliente en Ajustes. No da de alta, activa ni cambia contadores.',
+    },
   },
   documentos: {
     recepcion: { nombre: 'Nueva recepción', ayuda: 'Recibir documentos de los clientes.' },

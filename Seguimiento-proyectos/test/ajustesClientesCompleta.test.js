@@ -258,9 +258,11 @@ describe('Ajustes clientes: AjustesPage muestra «Clientes» a la recepcionista'
   const pagina = leer('../src/pages/AjustesPage.vue')
 
   it('veClientes incluye a la recepcionista', () => {
+    // La regla vive en pestanasDeAjustes (modulos.js); aquí se comprueba que la página la use.
+    assert.match(pagina, /veClientes = computed\(\(\) => pestanas\.value\.clientes\)/)
     assert.match(
-      pagina,
-      /veClientes = computed\(\s*\(\) =>\s*session\.esAdministrador \|\| session\.esUsuarioSistema \|\| session\.esRecepcionista/,
+      leer('../src/utils/modulos.js'),
+      /clientes: delDespacho \|\| recepcionista \|\| tienePermisoDeClientes\(sesion\)/,
     )
   })
 
@@ -302,7 +304,7 @@ describe('Ajustes clientes: tabla con acciones por rol', () => {
     assert.match(lista, /Activar/)
     assert.match(lista, /name: 'acciones'/)
     assert.match(lista, /v-if="puedeEditar"/)
-    assert.match(lista, /puedeEditar\.value\s*\?\s*\[\s*\{\s*name: 'acciones'/)
+    assert.match(lista, /puedeEditarDatos\.value\s*\?\s*\[\s*\{\s*name: 'acciones'/)
   })
 
   it('desactivar y activar piden confirmación y desactivar avisa de Recepción', () => {

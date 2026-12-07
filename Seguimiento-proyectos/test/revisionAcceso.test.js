@@ -243,10 +243,10 @@ const appScss = leer('../src/css/app.scss')
 
 describe('Detalles de las pantallas de acceso', () => {
   it('la pestaña del navegador lleva el nombre de la app', () => {
-    assert.match(indexHtml, /<title>Seguimiento de Proyectos<\/title>/)
+    assert.match(indexHtml, /<title>Delgrow Flow<\/title>/)
     assert.match(
       indexHtml,
-      /<meta name="description" content="Seguimiento de Proyectos · Grupo DelGrow S\.C\." \/>/,
+      /<meta name="description" content="Delgrow Flow · Grupo DelGrow S\.C\." \/>/,
     )
   })
 

@@ -1,6 +1,14 @@
 const assert = require('node:assert');
 const { describe, test } = require('node:test');
-const { NIVELES, CATALOGO, nivelPorOmision, seccionesDe } = require('../src/config/permisos');
+const {
+  NIVELES,
+  CATALOGO,
+  nivelPorOmision,
+  seccionesDe,
+  puedeRecibirSeccion,
+  nombreSeccionRestringida,
+  quienesPuedenRecibir,
+} = require('../src/config/permisos');
 const { hayAcceso } = require('../src/modulos/documentos/logica/errores.mjs');
 
 /**
@@ -24,6 +32,8 @@ const ESPERADO_SEGUIMIENTO = {
   },
   directorio: { recepcionista: 'lectura' },
   honorarios: { administrador: 'edicion', administrativo: 'edicion', contador: 'lectura' },
+  // Rebanada 75: por omisión solo quien ya edita clientes hoy; contador y administrativo la reciben por excepción.
+  clientes_ajustes: { administrador: 'edicion', usuarios_de_sistema: 'edicion' },
 };
 const ROLES_SEGUIMIENTO = ['administrador', 'contador', 'auxiliar', 'recepcionista', 'administrativo', 'usuarios_de_sistema'];
 
@@ -43,6 +53,20 @@ describe('catálogo de permisos por sección', () => {
         );
       }
     }
+  });
+
+  test('«Modificar clientes (Ajustes)» solo la pueden recibir administrador, sistemas, contador y administrativo (75)', () => {
+    for (const rol of ['administrador', 'usuarios_de_sistema', 'contador', 'administrativo']) {
+      assert.strictEqual(puedeRecibirSeccion('seguimiento', rol, 'clientes_ajustes'), true, rol);
+    }
+    for (const rol of ['auxiliar', 'recepcionista']) {
+      assert.strictEqual(puedeRecibirSeccion('seguimiento', rol, 'clientes_ajustes'), false, rol);
+    }
+    assert.strictEqual(nombreSeccionRestringida('clientes_ajustes'), 'Modificar clientes (Ajustes)');
+    assert.strictEqual(
+      quienesPuedenRecibir('seguimiento', 'clientes_ajustes'),
+      'administradores, usuarios de sistema, contadores y administrativos',
+    );
   });
 
   test('Documentos: el nivel por omisión de cada rol reproduce hayAcceso', () => {
@@ -68,6 +92,13 @@ describe('catálogo de permisos por sección', () => {
       for (const [seccion, nivel] of Object.entries(esperado)) {
         assert.strictEqual(nivelPorOmision('documentos', rol, seccion), nivel, `${seccion} / ${rol}`);
       }
+    }
+  });
+
+  test('Documentos: el rol sistemas sigue en el módulo pero sin acceso a ninguna sección (rebanada 74)', () => {
+    assert.ok(CATALOGO.documentos.roles.includes('sistemas'));
+    for (const seccion of seccionesDe('documentos')) {
+      assert.strictEqual(nivelPorOmision('documentos', 'sistemas', seccion), 'sin_acceso', seccion);
     }
   });
 

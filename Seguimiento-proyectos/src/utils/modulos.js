@@ -70,6 +70,18 @@ export const vistaInicialDocumentos = (sesion) =>
     tieneNivel(sesion, MODULOS.documentos, seccion, 'lectura'),
   )?.[0] ?? null
 
+/**
+ * Si la cuenta puede abrir «Recepción de documentos» desde el selector: tiene el módulo y alguna sección con
+ * acceso (74: el rol sistemas conserva el módulo pero no tiene ninguna). Una sesión vieja sin permisos de
+ * documentos se decide por el rol, como antes.
+ * @param {{ modulos?: Array, permisos?: Object }|null} sesion - store de sesión.
+ */
+export const tieneAccesoDocumentos = (sesion) => {
+  if (!rolDocumentosDe(sesion?.modulos)) return false
+  if (Object.keys(sesion?.permisos?.[MODULOS.documentos] ?? {}).length === 0) return true
+  return vistaInicialDocumentos(sesion) !== null
+}
+
 /*
  * Secciones de Seguimiento (65d), en el orden del menú: cada una con su vista y los textos de su opción.
  * Reproducen el menú de cada rol (administrador: resumen, auditorías, calendario; contador: resumen, trabajo,
@@ -193,11 +205,41 @@ export const rutaPrincipalSeguimiento = (sesion) => {
 export const destinoTrasEntrar = () => RUTA_SELECTOR_MODULOS
 
 /**
- * Quién ve el botón «Ajustes» del selector: administrador, sistemas y recepcionista.
- * @param {string|null|undefined} rol - rol general de la cuenta.
+ * Si la sesión tiene «edicion» en «Modificar clientes (Ajustes)» (75): el permiso por persona de contador y
+ * administrativo para editar los datos de los clientes; administrador y sistemas lo traen por su rol.
+ * @param {{ permisos?: Object }|null|undefined} sesion - store de sesión.
  */
-export const puedeAbrirAjustes = (rol) =>
-  [PROFILES.administrador, PROFILES.sistema, PROFILES.recepcionista].includes(rol)
+const tienePermisoDeClientes = (sesion) =>
+  nivelEn(sesion, MODULOS.seguimiento, 'clientes_ajustes') === 'edicion'
+
+/**
+ * Quién ve el botón «Ajustes» del selector: administrador, sistemas, recepcionista y quien tiene
+ * «Modificar clientes (Ajustes)» (en ese caso solo ve la pestaña «Clientes»).
+ * @param {string|null|undefined} rol - rol general de la cuenta.
+ * @param {{ permisos?: Object }|null} [sesion] - store de sesión (sin ella solo cuenta el rol).
+ */
+export const puedeAbrirAjustes = (rol, sesion) =>
+  [PROFILES.administrador, PROFILES.sistema, PROFILES.recepcionista].includes(rol) ||
+  tienePermisoDeClientes(sesion)
+
+/**
+ * Pestañas de Ajustes que ve la sesión. «Clientes»: administrador, sistemas, recepcionista y quien tiene
+ * «Modificar clientes (Ajustes)». «Usuarios»: administrador, sistemas y la recepcionista con la sección
+ * «Directorio» (65d); quien solo tiene el permiso de clientes no la ve.
+ * @param {{ rol?: string, permisos?: Object }|null} sesion - store de sesión.
+ * @returns {{ clientes: boolean, usuarios: boolean }}
+ */
+export const pestanasDeAjustes = (sesion) => {
+  const rol = sesion?.rol
+  const delDespacho = [PROFILES.administrador, PROFILES.sistema].includes(rol)
+  const recepcionista = rol === PROFILES.recepcionista
+  return {
+    clientes: delDespacho || recepcionista || tienePermisoDeClientes(sesion),
+    usuarios:
+      delDespacho ||
+      (recepcionista && nivelEn(sesion, MODULOS.seguimiento, 'directorio') !== 'sin_acceso'),
+  }
+}
 
 /**
  * Quién da de alta clientes en Ajustes: administrador, sistemas y recepcionista (igual que el backend).
@@ -211,6 +253,15 @@ export const puedeAgregarClientes = (rol) =>
  * @param {string|null|undefined} rol - rol general de la cuenta.
  */
 export const puedeEditarClientes = (rol) => [PROFILES.administrador, PROFILES.sistema].includes(rol)
+
+/**
+ * Quién edita los datos de los clientes (razón social, clave, RFC, correo y teléfono): administrador, sistemas y
+ * quien tiene «Modificar clientes (Ajustes)». Activar, desactivar y asignar contadores sigue en `puedeEditarClientes`.
+ * @param {string|null|undefined} rol - rol general de la cuenta.
+ * @param {{ permisos?: Object }|null} [sesion] - store de sesión.
+ */
+export const puedeEditarDatosDeClientes = (rol, sesion) =>
+  puedeEditarClientes(rol) || tienePermisoDeClientes(sesion)
 
 /**
  * Si la cuenta puede entrar a Seguimiento desde el selector. Sistemas tiene el módulo pero su

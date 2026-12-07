@@ -97,13 +97,13 @@ export const mensajeDeFallo = (motivo) => {
 // todos los permisos.
 
 const PERMISOS = Object.freeze({
-  // Sistemas (soporte) puede lo mismo que el Administrador; Practicante solo consulta.
-  registrar_recepcion: Object.freeze(['Recepcionista', 'Administrador', 'Sistemas']),
-  ver_directorio: Object.freeze(['Contador', 'Administrador', 'Practicante', 'Sistemas']),
-  cambiar_estado: Object.freeze(['Contador', 'Administrador', 'Sistemas']),
-  ver_usuarios: Object.freeze(['Administrador', 'Sistemas']),
-  administrar_usuarios: Object.freeze(['Administrador', 'Sistemas']),
-  ver_seguimiento: Object.freeze(['Cliente', 'Contador', 'Administrador', 'Practicante', 'Sistemas'])
+  // Sistemas (soporte) no tiene acceso a Recepción de documentos (rebanada 74); Practicante solo consulta.
+  registrar_recepcion: Object.freeze(['Recepcionista', 'Administrador']),
+  ver_directorio: Object.freeze(['Contador', 'Administrador', 'Practicante']),
+  cambiar_estado: Object.freeze(['Contador', 'Administrador']),
+  ver_usuarios: Object.freeze(['Administrador']),
+  administrar_usuarios: Object.freeze(['Administrador']),
+  ver_seguimiento: Object.freeze(['Cliente', 'Contador', 'Administrador', 'Practicante'])
 })
 
 /**

@@ -7,7 +7,7 @@
 // - Con más de 3 avisos a la vez sale un solo resumen.
 
 const CLAVE_PREFERENCIA = 'avisosNavegador'
-const TITULO = 'Seguimiento de Proyectos'
+const TITULO = 'Delgrow Flow'
 const ICONO = '/icons/icon-192x192.png'
 const MAXIMO_INDIVIDUALES = 3
 // Algunos navegadores (Opera GX con el aviso silenciado) nunca contestan la petición de permiso.

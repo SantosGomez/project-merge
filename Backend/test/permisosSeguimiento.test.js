@@ -88,7 +88,15 @@ describe('inventario: toda ruta de una sección pasa por requierePermiso', () =>
   // Rutas de seguimiento que NO pertenecen a una sección (perfil, avisos, ajustes, auth, cartera, «Mis actividades»…).
   const FUERA_DE_SECCION = new Set([
     'actividadRoutes',
-    'ajustesRoutes',
+    // Ajustes (rebanada 75): solo PATCH /clientes/:id pide la sección «clientes_ajustes» con requierePermiso; las
+    // lecturas del catálogo la combinan con el rol (requireConsultaClientesAjustes) y el resto sigue con el rol.
+    'ajustesRoutes:get:/clientes',
+    'ajustesRoutes:get:/contadores',
+    'ajustesRoutes:post:/clientes',
+    'ajustesRoutes:put:/clientes/:id/contadores',
+    'ajustesRoutes:get:/usuarios/permisos',
+    'ajustesRoutes:get:/usuarios/:id/permisos',
+    'ajustesRoutes:put:/usuarios/:id/permisos',
     'authRoutes',
     'clienteRoutes:/', // «Mis actividades»
     'clienteRoutes:/mi-cartera',

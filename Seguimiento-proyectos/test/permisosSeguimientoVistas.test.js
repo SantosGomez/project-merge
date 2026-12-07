@@ -199,7 +199,11 @@ describe('router y guardia', () => {
   })
 
   it('con sección declarada el perfil por rol no bloquea y el nivel de la sesión decide', () => {
-    assert.match(router, /perfil: to\.meta\.seccion \? null : \(to\.meta\.perfil \?\? null\)/)
+    // Ajustes (75) también deja pasar sin perfil a quien tiene «Modificar clientes (Ajustes)».
+    assert.match(
+      router,
+      /perfil: to\.meta\.seccion \|\| abreAjustes \? null : \(to\.meta\.perfil \?\? null\)/,
+    )
     assert.match(
       router,
       /if \(to\.meta\.seccion && nivelEn\(sesion, to\.meta\.modulo, to\.meta\.seccion\) === 'sin_acceso'\) \{\s*accessDenied\.value = true/,
@@ -396,10 +400,12 @@ describe('acciones de escritura según el nivel', () => {
 
   it('«Directorio»: la pestaña «Usuarios» de Ajustes sigue la sección y «Contador que apoya» es de quien gestiona', () => {
     const ajustes = leer('../src/pages/AjustesPage.vue')
+    // La regla vive en pestanasDeAjustes (modulos.js, 75); su prueba de comportamiento está en permisoModificarClientes.test.js.
     assert.match(
-      ajustes,
-      /!session\.esRecepcionista \|\| nivelEn\(session, 'seguimiento', 'directorio'\) !== 'sin_acceso'/,
+      leer('../src/utils/modulos.js'),
+      /recepcionista && nivelEn\(sesion, MODULOS\.seguimiento, 'directorio'\) !== 'sin_acceso'/,
     )
+    assert.match(ajustes, /veUsuarios = computed\(\(\) => pestanas\.value\.usuarios\)/)
     assert.match(ajustes, /<q-tab v-if="veUsuarios" name="usuarios"/)
     const directorio = leer('../src/pages/CountersDirectoryPage.vue').replace(/\r\n/g, '\n')
     assert.equal((directorio.match(/v-show="puedeGestionarPermisos"/g) ?? []).length, 2)

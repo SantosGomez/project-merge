@@ -4,7 +4,7 @@ const nodemailer = require('nodemailer');
 const UserModel = require('../models/UserModel');
 const { registrarError } = require('./bitacoraSeguridad');
 
-const REMITENTE_POR_DEFECTO = 'Seguimiento de Proyectos <no-responder@delgrow.local>';
+const REMITENTE_POR_DEFECTO = 'Delgrow Flow <no-responder@delgrow.local>';
 const RUTA_ISOTIPO = path.join(__dirname, '..', 'assets', 'delgrow-isotipo.png');
 const CID_ISOTIPO = 'delgrow-isotipo';
 
@@ -138,7 +138,7 @@ function armarTextoPlano({ nombre, categoria, texto, detalles, enlace, textoBoto
     partes.push('', `${textoBoton || 'Abrir en la app'}: ${enlace}`);
   }
 
-  partes.push('', '--', pie || 'Seguimiento de Proyectos · Grupo DelGrow');
+  partes.push('', '--', pie || 'Delgrow Flow · Grupo DelGrow');
   return partes.join('\n');
 }
 
@@ -188,7 +188,7 @@ function armarHtmlAviso({ nombre, categoria, texto, detalles, enlace, textoBoton
     '        <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>',
     `          ${celdaLogo}`,
     '          <td style="vertical-align: middle;">',
-    '            <div style="font-size: 15px; font-weight: 700; color: #ffffff;">Seguimiento de Proyectos</div>',
+    '            <div style="font-size: 15px; font-weight: 700; color: #ffffff;">Delgrow Flow</div>',
     '            <div style="font-size: 12px; color: #94a3b8; margin-top: 2px;">Grupo DelGrow</div>',
     '          </td>',
     '        </tr></table>',
@@ -205,7 +205,7 @@ function armarHtmlAviso({ nombre, categoria, texto, detalles, enlace, textoBoton
     '    </tr>',
     '    <tr>',
     '      <td style="padding: 14px 24px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b;">',
-    `        ${escaparHtml(pie || 'Este correo se envió automáticamente desde Seguimiento de Proyectos.')}`,
+    `        ${escaparHtml(pie || 'Este correo se envió automáticamente desde Delgrow Flow.')}`,
     '      </td>',
     '    </tr>',
     '  </table>',

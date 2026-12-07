@@ -30,31 +30,20 @@ export const CATALOGO = {
       },
       directorio: { recepcionista: 'lectura' },
       honorarios: { administrador: 'edicion', administrativo: 'edicion', contador: 'lectura' },
+      // Rebanada 75: editar los datos de todos los clientes en Ajustes. Por omisión solo quien ya los edita;
+      // contador y administrativo la reciben por excepción (la única útil es «edicion»).
+      clientes_ajustes: { administrador: 'edicion', usuarios_de_sistema: 'edicion' },
     },
   },
   documentos: {
     roles: ['administrador', 'contador', 'recepcionista', 'practicante', 'sistemas'],
     secciones: {
-      recepcion: { administrador: 'edicion', recepcionista: 'edicion', sistemas: 'edicion' },
-      direccionamiento: { administrador: 'edicion', recepcionista: 'edicion', sistemas: 'edicion' },
-      dashboard: {
-        administrador: 'edicion',
-        contador: 'edicion',
-        practicante: 'lectura',
-        sistemas: 'edicion',
-      },
-      clientes: {
-        administrador: 'lectura',
-        contador: 'lectura',
-        practicante: 'lectura',
-        sistemas: 'lectura',
-      },
-      seguimiento: {
-        administrador: 'lectura',
-        contador: 'lectura',
-        practicante: 'lectura',
-        sistemas: 'lectura',
-      },
+      // Rebanada 74: el rol sistemas sigue en `roles` pero no tiene nivel en ninguna sección (sin acceso).
+      recepcion: { administrador: 'edicion', recepcionista: 'edicion' },
+      direccionamiento: { administrador: 'edicion', recepcionista: 'edicion' },
+      dashboard: { administrador: 'edicion', contador: 'edicion', practicante: 'lectura' },
+      clientes: { administrador: 'lectura', contador: 'lectura', practicante: 'lectura' },
+      seguimiento: { administrador: 'lectura', contador: 'lectura', practicante: 'lectura' },
     },
   },
 }
@@ -81,6 +70,7 @@ export const ROLES_QUE_PUEDEN_RECIBIR = {
     resumen_equipo: ['administrador', 'contador', 'auxiliar'],
     auditorias: ['administrador', 'contador'],
     honorarios: ['administrador', 'administrativo', 'contador'],
+    clientes_ajustes: ['administrador', 'usuarios_de_sistema', 'contador', 'administrativo'],
   },
 }
 
@@ -89,6 +79,7 @@ const ROL_EN_PLURAL = {
   contador: 'contadores',
   auxiliar: 'auxiliares',
   administrativo: 'administrativos',
+  usuarios_de_sistema: 'usuarios de sistema',
 }
 
 /** Texto con quiénes pueden tener una sección restringida, p. ej. «administradores y contadores». */

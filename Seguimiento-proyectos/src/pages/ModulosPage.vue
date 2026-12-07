@@ -154,6 +154,7 @@ import {
   mensajeSinAccesoModulo,
   puedeAbrirAjustes,
   rutaPrincipalSeguimiento,
+  tieneAccesoDocumentos,
   tieneAccesoSeguimiento,
 } from '../utils/modulos.js'
 import { formatearRol } from '../utils/formateadores.js'
@@ -171,7 +172,7 @@ const session = useSessionStore()
 const router = useRouter()
 const cerrando = ref(false)
 
-const veAjustes = computed(() => puedeAbrirAjustes(session.rol))
+const veAjustes = computed(() => puedeAbrirAjustes(session.rol, session))
 const nombrePerfil = computed(() => session.nombreVisible || 'Tu cuenta')
 const rolPerfil = computed(() => formatearRol(session.rol))
 
@@ -187,7 +188,7 @@ const modulos = computed(() => [
   {
     clave: MODULOS.documentos,
     ...DATOS_MODULO[MODULOS.documentos],
-    tieneAcceso: Boolean(session.rolDocumentos),
+    tieneAcceso: tieneAccesoDocumentos(session),
     destino: RUTA_DOCUMENTOS,
     rol: session.rolDocumentos,
     imagen: imgDocumentos,
@@ -728,7 +729,8 @@ const cerrarSesion = async () => {
   border: none;
   border-radius: 50%;
   overflow: hidden;
-  background-color: var(--q-error);
+  /* Transparente a propósito (decisión del usuario): deja ver el degradado del fondo */
+  background-color: transparent;
   color: var(--dg-texto-oscuro);
   box-shadow: var(--dg-sombra-tarjeta);
   transition:

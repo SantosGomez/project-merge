@@ -36,26 +36,24 @@ import { useRoute, useRouter } from 'vue-router'
 import AjustesClientes from '../components/AjustesClientes.vue'
 import CountersDirectoryPage from './CountersDirectoryPage.vue'
 import { useSessionStore } from '../stores/session.js'
-import { nivelEn } from '../utils/permisos.js'
+import { pestanasDeAjustes } from '../utils/modulos.js'
 
 /*
  * Ajustes: «Usuarios» (el directorio de cuentas) y «Clientes» (catálogo: lista, alta, edición y contadores).
  * La pestaña viaja en la URL (?tab=clientes|usuarios); por omisión se abre «Usuarios» (también con el
  * antiguo ?tab=accesos: el acceso a módulos y los permisos se administran con «Permisos» en Usuarios).
- * «Clientes» la ven el administrador, el usuario de sistemas y la recepcionista (ella solo lista y da de alta).
+ * «Clientes» la ven el administrador, el usuario de sistemas y la recepcionista (ella solo lista y da de alta), y
+ * quien tiene «Modificar clientes (Ajustes)» (solo edita los datos).
  */
 const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
 
-const veClientes = computed(
-  () => session.esAdministrador || session.esUsuarioSistema || session.esRecepcionista,
-)
-
 // La recepcionista consulta el directorio con la sección «Directorio» (65d): sin acceso a ella, no hay pestaña «Usuarios».
-const veUsuarios = computed(
-  () => !session.esRecepcionista || nivelEn(session, 'seguimiento', 'directorio') !== 'sin_acceso',
-)
+// Quien solo tiene «Modificar clientes (Ajustes)» (75) ve únicamente «Clientes».
+const pestanas = computed(() => pestanasDeAjustes(session))
+const veClientes = computed(() => pestanas.value.clientes)
+const veUsuarios = computed(() => pestanas.value.usuarios)
 
 const pestana = computed({
   get: () => {

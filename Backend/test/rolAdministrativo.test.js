@@ -112,6 +112,7 @@ describe('rol administrativo', () => {
       calendario: 'edicion',
       directorio: 'sin_acceso',
       honorarios: 'edicion',
+      clientes_ajustes: 'sin_acceso', // 75: solo por excepción
     });
   });
 

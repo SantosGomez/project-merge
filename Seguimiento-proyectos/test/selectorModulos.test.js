@@ -24,7 +24,10 @@ describe('Selector de módulos: botón «Ajustes»', () => {
     assert.match(boton, /@click="abrirAjustes"/)
     assert.match(boton, /<span class="boton-ajustes__texto">Ajustes<\/span>/)
     assert.match(boton, /<q-tooltip>Usuarios y clientes del despacho<\/q-tooltip>/)
-    assert.match(pagina, /const veAjustes = computed\(\(\) => puedeAbrirAjustes\(session\.rol\)\)/)
+    assert.match(
+      pagina,
+      /const veAjustes = computed\(\(\) => puedeAbrirAjustes\(session\.rol, session\)\)/,
+    )
   })
 
   it('abrirAjustes está definida y navega a la ruta ajustes', () => {
@@ -47,8 +50,31 @@ describe('Selector de módulos: botón «Ajustes»', () => {
     assert.match(tactil, /\.boton-ajustes__texto \{[^}]*opacity: 1/s)
   })
 
+  it('el fondo del botón «Ajustes» es transparente a propósito (decisión del usuario)', () => {
+    // Antes salía transparente por accidente: usaba var(--q-error), que Quasar no define.
+    assert.match(pagina, /\.boton-ajustes \{[^}]*background-color: transparent;/s)
+    assert.doesNotMatch(pagina, /var\(--q-error\)/, 'Quasar no define --q-error')
+  })
+
   it('el CSS usa solo variables de la paleta que existen y el movimiento reducido tiene todas sus comas', () => {
-    assert.doesNotMatch(pagina, /--dg-primary|--dg-texto-oscuro/)
+    // Toda variable --dg-* de la página debe existir: un color de la paleta $dg-colores (que app.scss
+    // publica como --dg-{nombre}) o una variable definida en app.scss. Una inexistente deja el estilo sin efecto.
+    const variables = leer('../src/css/quasar.variables.scss')
+    const mapa = variables.slice(variables.indexOf('$dg-colores: ('))
+    const deLaPaleta = [...mapa.slice(0, mapa.indexOf(');')).matchAll(/^\s+([\w-]+):\s*#/gm)].map(
+      (m) => `--dg-${m[1]}`,
+    )
+    const deAppScss = [...leer('../src/css/app.scss').matchAll(/(--dg-[\w-]+)\s*:/g)].map(
+      (m) => m[1],
+    )
+    const existentes = new Set([...deLaPaleta, ...deAppScss])
+    const usadas = [...new Set([...pagina.matchAll(/var\((--dg-[\w-]+)/g)].map((m) => m[1]))]
+    assert.ok(existentes.has('--dg-texto'), 'no se pudo leer la paleta')
+    assert.deepEqual(
+      usadas.filter((nombre) => !existentes.has(nombre)),
+      [],
+      'variables --dg-* que no existen',
+    )
     assert.doesNotMatch(
       pagina,
       /outline:[^;]*--dg-anillo-foco/,
@@ -162,7 +188,7 @@ describe('Selector de módulos: tarjetas sin acceso', () => {
       pagina,
       /tieneAccesoSeguimiento\(session\.modulos, session\.rol, session\.permisos\)/,
     )
-    assert.match(pagina, /Boolean\(session\.rolDocumentos\)/)
+    assert.match(pagina, /tieneAccesoDocumentos\(session\)/)
     assert.match(pagina, /:aria-disabled="modulo\.tieneAcceso \? undefined : 'true'"/)
     assert.match(pagina, /modulo-tarjeta--sin-acceso/)
     assert.doesNotMatch(pagina, /(?<!aria-)disabled/, 'un botón disabled no recibe foco')

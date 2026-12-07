@@ -167,10 +167,9 @@ describe('Ajustes: pantalla con pestañas', () => {
 
   it('la pestaña «Clientes» la ven administrador, sistemas y la recepcionista (56c)', () => {
     const pagina = leer('../src/pages/AjustesPage.vue')
-    assert.match(
-      pagina,
-      /session\.esAdministrador \|\| session\.esUsuarioSistema \|\| session\.esRecepcionista/,
-    )
+    // La regla (los tres roles, más quien tiene «Modificar clientes», 75) vive en pestanasDeAjustes y su prueba
+    // de comportamiento está en permisoModificarClientes.test.js.
+    assert.match(pagina, /veClientes = computed\(\(\) => pestanas\.value\.clientes\)/)
     assert.match(pagina, /<q-tab v-if="veClientes" name="clientes"/)
     assert.match(pagina, /<q-tab-panel v-if="veClientes" name="clientes"/)
     assert.match(pagina, /veClientes\.value && route\.query\.tab === 'clientes'/)

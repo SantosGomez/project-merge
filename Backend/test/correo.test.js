@@ -47,7 +47,7 @@ test('leerConfiguracionSmtp arma la configuración local de Mailpit sin auth', a
       host: 'localhost',
       port: 1025,
       secure: false,
-      from: 'Seguimiento de Proyectos <no-responder@delgrow.local>',
+      from: 'Delgrow Flow <no-responder@delgrow.local>',
     });
   });
 });

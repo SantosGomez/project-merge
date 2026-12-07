@@ -303,10 +303,10 @@ describe('permisos de los roles Practicante y Sistemas (2026-11-04)', () => {
     'ver_seguimiento',
   ]
 
-  test('Sistemas puede lo mismo que Administrador', () => {
+  test('Sistemas no tiene acceso a ninguna acción (rebanada 74), el Administrador sí a todas', () => {
     for (const accion of ACCIONES) {
-      assert.equal(hayAcceso('Sistemas', accion), hayAcceso('Administrador', accion), accion)
-      assert.equal(hayAcceso('Sistemas', accion), true, accion)
+      assert.equal(hayAcceso('Sistemas', accion), false, accion)
+      assert.equal(hayAcceso('Administrador', accion), true, accion)
     }
   })
 

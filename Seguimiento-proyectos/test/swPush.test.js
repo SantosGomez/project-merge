@@ -36,12 +36,12 @@ describe('leerAviso', () => {
 
   it('con datos incompletos o sin cuerpo usa el título de la app y la pantalla principal', () => {
     assert.deepEqual(leerAviso(eventoConDatos({ cuerpo: 'Hola' })), {
-      titulo: 'Seguimiento de Proyectos',
+      titulo: 'Delgrow Flow',
       cuerpo: 'Hola',
       url: '/',
     })
     assert.deepEqual(leerAviso({ data: null }), {
-      titulo: 'Seguimiento de Proyectos',
+      titulo: 'Delgrow Flow',
       cuerpo: '',
       url: '/',
     })
@@ -95,7 +95,7 @@ describe('atenderPush', () => {
       mostradas,
       parametros: {
         aviso: {
-          titulo: 'Seguimiento de Proyectos',
+          titulo: 'Delgrow Flow',
           cuerpo: 'Ana te escribió',
           url: '/auditorias/5?chat=1',
         },
@@ -112,7 +112,7 @@ describe('atenderPush', () => {
     assert.equal(await atenderPush(parametros), true)
 
     assert.equal(mostradas.length, 1)
-    assert.equal(mostradas[0].titulo, 'Seguimiento de Proyectos')
+    assert.equal(mostradas[0].titulo, 'Delgrow Flow')
     assert.equal(mostradas[0].opciones.body, 'Ana te escribió')
     assert.deepEqual(mostradas[0].opciones.data, { url: '/auditorias/5?chat=1' })
     assert.equal(mostradas[0].opciones.icon, 'https://app.example/icons/icon-192x192.png')

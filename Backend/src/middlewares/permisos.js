@@ -18,6 +18,7 @@ const ETIQUETAS_SEGUIMIENTO = {
   calendario: 'Mi Calendario',
   directorio: 'Directorio',
   honorarios: 'Honorarios',
+  clientes_ajustes: 'Modificar clientes (Ajustes)',
 };
 
 /**

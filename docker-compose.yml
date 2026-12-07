@@ -52,8 +52,9 @@ services:
       USUARIOS_CON_ACTIVIDADES: ${USUARIOS_CON_ACTIVIDADES-}
       # Ids de los administradores que atiende la recepcionista (vacío = ninguno)
       ADMINISTRADORES_DE_RECEPCION: ${ADMINISTRADORES_DE_RECEPCION-}
-      # Módulo de documentos: carpeta de los archivos subidos (volumen `adjuntos`)
-      CARPETA_ADJUNTOS: /app/storage
+      # Módulo de documentos: los archivos se guardan en la carpeta compartida del despacho
+      # (volumen `compartida`, la misma `##RECEPCION DE PAPELERIA_CLIENTES` que consultan en la red)
+      CARPETA_ADJUNTOS: /app/compartida
       # Llaves de los avisos push (vacías = sin avisos push)
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY-}
@@ -67,8 +68,10 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=64m,mode=1777
-    # Única carpeta persistente y escribible: los archivos del módulo de documentos
+    # Carpetas escribibles: la compartida de la red (donde se guardan los documentos) y
+    # `adjuntos`, que conserva los archivos guardados antes de usar la compartida
     volumes:
+      - compartida:/app/compartida
       - adjuntos:/app/storage
     mem_limit: 512m
     cpus: 1.0
@@ -120,6 +123,14 @@ volumes:
   db_datos:
   # Archivos subidos al módulo de documentos. Sobrevive a reconstruir la imagen; respáldalo junto con db_datos.
   adjuntos:
+  # Carpeta compartida de la red (SMB). La ruta y la cuenta van en .env; la contraseña no puede llevar comas.
+  # uid/gid 1000 = usuario `node` del contenedor, para que pueda escribir.
+  compartida:
+    driver: local
+    driver_opts:
+      type: cifs
+      device: ${SMB_RUTA:?Defina SMB_RUTA en .env (p. ej. //192.168.1.150/mis archivos/##RECEPCION DE PAPELERIA_CLIENTES)}
+      o: addr=${SMB_SERVIDOR:?Defina SMB_SERVIDOR en .env},username=${SMB_USUARIO:?Defina SMB_USUARIO en .env},password=${SMB_CONTRASENA:?Defina SMB_CONTRASENA en .env},vers=3.0,uid=1000,gid=1000,file_mode=0664,dir_mode=0775
 
 networks:
   interna:

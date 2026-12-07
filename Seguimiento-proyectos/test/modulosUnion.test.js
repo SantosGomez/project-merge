@@ -11,6 +11,7 @@ import {
   mensajeSinAccesoModulo,
   puedeAbrirAjustes,
   rolDocumentosDe,
+  tieneAccesoDocumentos,
   tieneAccesoSeguimiento,
   vistaInicialDocumentos,
 } from '../src/utils/modulos.js'
@@ -127,6 +128,41 @@ describe('rol y permisos dentro de documentos', () => {
     )
     assert.equal(vistaInicialDocumentos(sesion(sin)), null)
     assert.equal(vistaInicialDocumentos(null), null)
+  })
+
+  it('«Recepción de documentos» se abre solo con el módulo y alguna sección con acceso (74)', () => {
+    const sesion = (rol, documentos) => ({ modulos: [doc(rol)], permisos: { documentos } })
+    const sinNada = {
+      recepcion: 'sin_acceso',
+      direccionamiento: 'sin_acceso',
+      dashboard: 'sin_acceso',
+      clientes: 'sin_acceso',
+      seguimiento: 'sin_acceso',
+    }
+    // Sistemas conserva el módulo en usuario_modulos pero su rol no da ninguna sección.
+    assert.equal(tieneAccesoDocumentos(sesion('sistemas', sinNada)), false)
+    assert.equal(
+      tieneAccesoDocumentos(sesion('contador', { ...sinNada, dashboard: 'edicion' })),
+      true,
+    )
+    // Sin el módulo no hay acceso, aunque lleguen secciones.
+    assert.equal(
+      tieneAccesoDocumentos({
+        modulos: [SEGUIMIENTO],
+        permisos: { documentos: { ...sinNada, dashboard: 'edicion' } },
+      }),
+      false,
+    )
+    // Una sesión vieja sin permisos de documentos se decide por el rol, como antes.
+    assert.equal(tieneAccesoDocumentos({ modulos: [doc('contador')], permisos: {} }), true)
+    assert.equal(tieneAccesoDocumentos(null), false)
+  })
+
+  it('el selector pinta «Recepción de documentos» con tieneAccesoDocumentos', () => {
+    assert.match(
+      leer('../src/pages/ModulosPage.vue'),
+      /tieneAcceso: tieneAccesoDocumentos\(session\)/,
+    )
   })
 })
 

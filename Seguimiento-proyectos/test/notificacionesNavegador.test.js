@@ -81,7 +81,7 @@ describe('notificarNuevos: cuándo sale una notificación', () => {
     notificador.registrarVistos([aviso(1)])
     notificador.notificarNuevos([aviso(2), aviso(1)])
     assert.equal(creadas.length, 1)
-    assert.equal(creadas[0].titulo, 'Seguimiento de Proyectos')
+    assert.equal(creadas[0].titulo, 'Delgrow Flow')
     assert.equal(creadas[0].opciones.body, 'Aviso 2')
     assert.equal(creadas[0].opciones.icon, '/icons/icon-192x192.png')
     assert.equal(creadas[0].opciones.tag, 'aviso-2')

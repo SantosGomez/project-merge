@@ -36,6 +36,11 @@ const ERROR_CLAVE_OBLIGATORIA = buildError(
   'Escribe una clave de 1 a 4 caracteres sin espacios'
 );
 const ERROR_ACTIVO = buildError('El valor no es válido', 'activo', 'Envía verdadero o falso');
+const ERROR_ACTIVO_SOLO_ADMIN = buildError(
+  'No tienes permiso para activar o desactivar clientes',
+  'activo',
+  'Pide a un administrador que cambie el estado del cliente'
+);
 const ERROR_SIN_CAMBIOS = buildError(
   'No se envió ningún dato para cambiar',
   'cliente solicitado',
@@ -151,8 +156,8 @@ async function crearCliente(req, res) {
 }
 
 /**
- * PATCH /ajustes/clientes/:id — Cambia nombre, clave, RFC, correo, teléfono o estado; solo se tocan los
- * campos enviados y nunca los contadores.
+ * PATCH /ajustes/clientes/:id — Cambia nombre, clave, RFC, correo, teléfono o estado (este último solo
+ * administrador y usuarios_de_sistema, 403 para los demás); solo se tocan los campos enviados y nunca los contadores.
  * @param {Object} req - Petición Express.
  * @param {Object} res - Respuesta Express.
  */
@@ -161,6 +166,10 @@ async function actualizarCliente(req, res) {
   if (id === null) return res.status(400).json(ERROR_ID_INVALIDO);
 
   const cuerpo = req.body || {};
+  // Con el permiso «Modificar clientes (Ajustes)» solo se cambian los datos; el estado es de administrador y sistemas.
+  if (cuerpo.activo !== undefined && !['administrador', 'usuarios_de_sistema'].includes(req.user.rol)) {
+    return res.status(403).json(ERROR_ACTIVO_SOLO_ADMIN);
+  }
   const enviados = CAMPOS_EDITABLES.filter((campo) => cuerpo[campo] !== undefined);
   if (cuerpo.activo !== undefined && typeof cuerpo.activo !== 'boolean') return res.status(400).json(ERROR_ACTIVO);
   if (enviados.length === 0 && cuerpo.activo === undefined) return res.status(400).json(ERROR_SIN_CAMBIOS);

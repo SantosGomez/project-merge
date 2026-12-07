@@ -30,16 +30,20 @@ const CATALOGO = {
       directorio: { recepcionista: 'lectura' },
       // Rebanada 66: el contador consulta solo las filas donde es el encargado (lo aplica HonorarioModel).
       honorarios: { administrador: 'edicion', administrativo: 'edicion', contador: 'lectura' },
+      // Rebanada 75: editar los datos de todos los clientes en Ajustes. Por omisión solo quien ya los edita;
+      // contador y administrativo la reciben por excepción (la única útil es «edicion»).
+      clientes_ajustes: { administrador: 'edicion', usuarios_de_sistema: 'edicion' },
     },
   },
   documentos: {
     roles: ['administrador', 'contador', 'recepcionista', 'practicante', 'sistemas'],
     secciones: {
-      recepcion: { administrador: 'edicion', recepcionista: 'edicion', sistemas: 'edicion' },
-      direccionamiento: { administrador: 'edicion', recepcionista: 'edicion', sistemas: 'edicion' },
-      dashboard: { administrador: 'edicion', contador: 'edicion', practicante: 'lectura', sistemas: 'edicion' },
-      clientes: { administrador: 'lectura', contador: 'lectura', practicante: 'lectura', sistemas: 'lectura' },
-      seguimiento: { administrador: 'lectura', contador: 'lectura', practicante: 'lectura', sistemas: 'lectura' },
+      // Rebanada 74: el rol sistemas sigue en `roles` pero no tiene nivel en ninguna sección (sin acceso).
+      recepcion: { administrador: 'edicion', recepcionista: 'edicion' },
+      direccionamiento: { administrador: 'edicion', recepcionista: 'edicion' },
+      dashboard: { administrador: 'edicion', contador: 'edicion', practicante: 'lectura' },
+      clientes: { administrador: 'lectura', contador: 'lectura', practicante: 'lectura' },
+      seguimiento: { administrador: 'lectura', contador: 'lectura', practicante: 'lectura' },
     },
   },
 };
@@ -55,6 +59,7 @@ const ROLES_QUE_PUEDEN_RECIBIR = {
     // Decisión del usuario (2026-12-02): las auditorías solo son de administradores y contadores.
     auditorias: ['administrador', 'contador'],
     honorarios: ['administrador', 'administrativo', 'contador'],
+    clientes_ajustes: ['administrador', 'usuarios_de_sistema', 'contador', 'administrativo'],
   },
 };
 
@@ -63,12 +68,14 @@ const NOMBRE_SECCION_RESTRINGIDA = {
   resumen_equipo: 'Resumen del equipo',
   auditorias: 'Auditorías',
   honorarios: 'Honorarios',
+  clientes_ajustes: 'Modificar clientes (Ajustes)',
 };
 const ROL_EN_PLURAL = {
   administrador: 'administradores',
   contador: 'contadores',
   auxiliar: 'auxiliares',
   administrativo: 'administrativos',
+  usuarios_de_sistema: 'usuarios de sistema',
 };
 
 /**

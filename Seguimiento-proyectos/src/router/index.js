@@ -28,7 +28,7 @@ import { decidirAcceso } from '../utils/accessRules.js'
 import { PROFILES } from '../utils/constants.js'
 import { accessDenied, arranqueFallido } from './accessState.js'
 import ModulosPage from '../pages/ModulosPage.vue'
-import { MODULOS, vistaInicialDocumentos } from '../utils/modulos.js'
+import { MODULOS, puedeAbrirAjustes, vistaInicialDocumentos } from '../utils/modulos.js'
 import { puedeVerHonorarios } from '../utils/honorarios.js'
 import { nivelEn } from '../utils/permisos.js'
 
@@ -91,6 +91,8 @@ const routes = [
         meta: {
           requiereSesion: true,
           perfil: [PROFILES.administrador, PROFILES.sistema, PROFILES.recepcionista],
+          // Contador y administrativo con «Modificar clientes (Ajustes)» (75) también entran, aunque su perfil no esté arriba.
+          ajustes: true,
           titulo: 'Ajustes',
         },
       },
@@ -395,10 +397,12 @@ export default defineRouter((/* { store, ssrContext } */) => {
     }
 
     // Con sección declarada (65d), el nivel de la sesión decide; el perfil por rol ya no bloquea.
+    // Ajustes también lo abre quien tiene «Modificar clientes (Ajustes)» (75).
+    const abreAjustes = to.meta.ajustes === true && puedeAbrirAjustes(sesion.rol, sesion)
     const decision = decidirAcceso({
       ruta: {
         requiereSesion: to.meta.requiereSesion === true,
-        perfil: to.meta.seccion ? null : (to.meta.perfil ?? null),
+        perfil: to.meta.seccion || abreAjustes ? null : (to.meta.perfil ?? null),
       },
       sesion: { autenticado: sesion.autenticado, rol: sesion.rol },
     })

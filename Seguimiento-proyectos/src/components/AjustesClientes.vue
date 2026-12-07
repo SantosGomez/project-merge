@@ -156,13 +156,23 @@
                   <q-item-section avatar><q-icon name="edit" aria-hidden="true" /></q-item-section>
                   <q-item-section>Editar datos</q-item-section>
                 </q-item>
-                <q-item clickable class="control-touch" @click="abrirContadores(props.row)">
+                <q-item
+                  v-if="puedeEditar"
+                  clickable
+                  class="control-touch"
+                  @click="abrirContadores(props.row)"
+                >
                   <q-item-section avatar>
                     <q-icon name="groups" aria-hidden="true" />
                   </q-item-section>
                   <q-item-section>Contadores</q-item-section>
                 </q-item>
-                <q-item clickable class="control-touch" @click="confirmarCambioDeEstado(props.row)">
+                <q-item
+                  v-if="puedeEditar"
+                  clickable
+                  class="control-touch"
+                  @click="confirmarCambioDeEstado(props.row)"
+                >
                   <q-item-section avatar>
                     <q-icon
                       :name="props.row.activo ? 'toggle_off' : 'toggle_on'"
@@ -189,6 +199,7 @@
               <q-tooltip>Editar datos de este cliente</q-tooltip>
             </q-btn>
             <q-btn
+              v-if="puedeEditar"
               :id="`cliente-contadores-${props.row.id}`"
               flat
               round
@@ -202,6 +213,7 @@
               <q-tooltip>Contadores: elige quién lleva a este cliente</q-tooltip>
             </q-btn>
             <q-btn
+              v-if="puedeEditar"
               :id="`cliente-estado-${props.row.id}`"
               flat
               round
@@ -248,7 +260,7 @@
                 :label="props.row.estado"
               />
             </q-card-section>
-            <q-card-actions v-if="puedeEditar" class="ajustes-clientes__tarjeta-acciones">
+            <q-card-actions v-if="puedeEditarDatos" class="ajustes-clientes__tarjeta-acciones">
               <q-btn
                 :id="`cliente-editar-${props.row.id}`"
                 flat
@@ -262,6 +274,7 @@
                 @click="abrirEdicion(props.row)"
               />
               <q-btn
+                v-if="puedeEditar"
                 :id="`cliente-contadores-${props.row.id}`"
                 flat
                 no-caps
@@ -274,6 +287,7 @@
                 @click="abrirContadores(props.row)"
               />
               <q-btn
+                v-if="puedeEditar"
                 :id="`cliente-estado-${props.row.id}`"
                 flat
                 no-caps
@@ -315,7 +329,11 @@ import EmptyState from './EmptyState.vue'
 import ErrorState from './ErrorState.vue'
 import { editarCliente, listarClientes } from '../services/ajustesService.js'
 import { useSessionStore } from '../stores/session.js'
-import { puedeAgregarClientes, puedeEditarClientes } from '../utils/modulos.js'
+import {
+  puedeAgregarClientes,
+  puedeEditarClientes,
+  puedeEditarDatosDeClientes,
+} from '../utils/modulos.js'
 import { SCREEN_STATES, screenState } from '../utils/screenState.js'
 
 /*
@@ -328,13 +346,20 @@ const $q = useQuasar()
 const session = useSessionStore()
 
 const puedeAgregar = computed(() => puedeAgregarClientes(session.rol))
+// Activar o desactivar y asignar contadores: solo administrador y sistemas.
 const puedeEditar = computed(() => puedeEditarClientes(session.rol))
+// Editar los datos del cliente: también quien tiene «Modificar clientes (Ajustes)» (75).
+const puedeEditarDatos = computed(() => puedeEditarDatosDeClientes(session.rol, session))
 
-const textoAyuda = computed(() =>
-  puedeEditar.value
-    ? 'Consulta los clientes con su clave, razón social, RFC, contadores y estado. Aquí puedes dar de alta clientes, editar sus datos, asignarles contadores y desactivarlos o activarlos.'
-    : 'Consulta los clientes con su clave, razón social, RFC, contadores y estado. Puedes dar de alta un cliente nuevo; para cambiar uno ya registrado, pídelo a un administrador.',
-)
+const textoAyuda = computed(() => {
+  if (puedeEditar.value) {
+    return 'Consulta los clientes con su clave, razón social, RFC, contadores y estado. Aquí puedes dar de alta clientes, editar sus datos, asignarles contadores y desactivarlos o activarlos.'
+  }
+  if (puedeEditarDatos.value) {
+    return 'Consulta los clientes con su clave, razón social, RFC, contadores y estado. Puedes editar los datos de cualquier cliente; para dar de alta, activar, desactivar o cambiar los contadores de uno, pídelo a un administrador.'
+  }
+  return 'Consulta los clientes con su clave, razón social, RFC, contadores y estado. Puedes dar de alta un cliente nuevo; para cambiar uno ya registrado, pídelo a un administrador.'
+})
 
 const clientes = ref([])
 const cargando = ref(true)
@@ -414,7 +439,7 @@ const columnas = computed(() => [
   },
   { name: 'contador', label: 'Contador', field: 'contador', align: 'left', sortable: true },
   { name: 'estado', label: 'Estado', field: 'estado', align: 'left', sortable: true },
-  ...(puedeEditar.value
+  ...(puedeEditarDatos.value
     ? [{ name: 'acciones', label: 'Acciones', field: 'id', align: 'center' }]
     : []),
 ])

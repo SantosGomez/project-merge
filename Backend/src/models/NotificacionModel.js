@@ -2,7 +2,7 @@ const { query } = require('../config/db');
 const { formatLocalDate, nowLocal } = require('../utils/dateUtils');
 const { enviarPush } = require('../utils/push');
 
-const TITULO_PUSH = 'Seguimiento de Proyectos';
+const TITULO_PUSH = 'Delgrow Flow';
 
 /**
  * Ruta interna que abre el push al tocarlo; es la misma que usan los correos.
