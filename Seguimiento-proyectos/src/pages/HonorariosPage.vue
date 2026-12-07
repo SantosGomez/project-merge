@@ -75,10 +75,14 @@
         <q-select
           v-model="filtroEncargado"
           for="honorarios-filtro-encargado"
-          :options="opcionesFiltroEncargado"
+          :options="encargadosFiltrados"
           outlined
           dense
           options-dense
+          use-input
+          hide-selected
+          fill-input
+          input-debounce="0"
           emit-value
           map-options
           dropdown-icon="expand_more"
@@ -87,8 +91,14 @@
           transition-hide="jump-up"
           :transition-duration="180"
           class="selector-moderno"
+          @filter="filtrarEncargados"
         >
           <template #prepend><q-icon name="person_search" /></template>
+          <template #no-option>
+            <q-item>
+              <q-item-section role="status">Sin coincidencias</q-item-section>
+            </q-item>
+          </template>
           <q-tooltip :delay="500">Muestra solo los honorarios de una persona encargada.</q-tooltip>
         </q-select>
       </div>
@@ -336,6 +346,7 @@ import {
   centavosAMonto,
   clienteDeFila,
   filtrarFilas,
+  filtrarOpcionesPorTexto,
   formatearMonto,
   hayFiltrosActivos,
   mesDePeriodo,
@@ -563,6 +574,17 @@ const opcionesFiltroEncargado = computed(() => {
   return opciones
 })
 
+// Lista que se ve en el filtro mientras se escribe para buscar a la persona (sin acentos ni mayúsculas).
+const encargadosFiltrados = ref([])
+watch(opcionesFiltroEncargado, (opciones) => (encargadosFiltrados.value = opciones), {
+  immediate: true,
+})
+const filtrarEncargados = (texto, update) => {
+  update(() => {
+    encargadosFiltrados.value = filtrarOpcionesPorTexto(opcionesFiltroEncargado.value, texto)
+  })
+}
+
 // Desde el resumen: deja solo lo por cobrar y abre los meses que quedan con filas.
 const mostrarSoloPorCobrar = () => {
   filtroCobro.value = 'por_cobrar'
@@ -579,7 +601,7 @@ const quitarFiltros = () => {
 }
 
 // La tabla tiene nueve columnas: por debajo de este ancho no cabe sin desbordar y se usan tarjetas.
-const ANCHO_MINIMO_TABLA = 1340
+const ANCHO_MINIMO_TABLA = 1260
 const usaTarjetas = computed(() => $q.screen.width < ANCHO_MINIMO_TABLA)
 const mensajeError = computed(() => errorCarga.value?.mensaje ?? 'los honorarios.')
 

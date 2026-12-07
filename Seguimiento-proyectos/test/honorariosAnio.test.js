@@ -10,6 +10,7 @@ import { crearHonorarioService } from '../src/services/honorarioService.js'
 import {
   detalleDeMes,
   etiquetaTrabajos,
+  filtrarOpcionesPorTexto,
   mesesAbiertosPorOmision,
   mesesConPorCobrar,
   partesDelDetalleDeMes,
@@ -342,5 +343,69 @@ describe('rebanada 86: montos sin huecos e icono de «Capturar tiempo»', () => 
     assert.equal((mes.match(/'edit' : 'timer'/g) || []).length, 2)
     assert.doesNotMatch(mes, /'edit' : 'schedule'/)
     assert.equal((mes.match(/'check_circle' : 'schedule'/g) || []).length, 2)
+  })
+})
+
+describe('rebanada 88: filtro de encargado con búsqueda y tabla desde 1280 px', () => {
+  const opciones = [
+    { value: 'todos', label: 'Todos' },
+    { value: 1, label: 'Ángela Pérez (administrador)' },
+    { value: 2, label: 'Jose Núñez' },
+  ]
+
+  it('filtrarOpcionesPorTexto ignora acentos, mayúsculas y espacios de los bordes', () => {
+    assert.deepEqual(
+      filtrarOpcionesPorTexto(opciones, '  angela ').map((o) => o.value),
+      [1],
+    )
+    assert.deepEqual(
+      filtrarOpcionesPorTexto(opciones, 'NUNEZ').map((o) => o.value),
+      [2],
+    )
+    assert.deepEqual(filtrarOpcionesPorTexto(opciones, 'zzz'), [])
+  })
+
+  it('sin texto devuelve todas las opciones', () => {
+    assert.deepEqual(filtrarOpcionesPorTexto(opciones, '   '), opciones)
+  })
+
+  it('el filtro de encargado se puede escribir, con «Todos» y mensaje sin coincidencias', () => {
+    const pagina = leer('../src/pages/HonorariosPage.vue').replace(/\r\n/g, '\n')
+    const select = pagina.match(/<q-select\s+v-model="filtroEncargado"[\s\S]*?<\/q-select>/)[0]
+    for (const atributo of ['use-input', 'hide-selected', 'fill-input', 'input-debounce="0"']) {
+      assert.ok(select.includes(atributo), atributo)
+    }
+    assert.match(select, /@filter="filtrarEncargados"/)
+    assert.match(select, /<template #no-option>[\s\S]*Sin coincidencias/)
+    assert.match(select, /for="honorarios-filtro-encargado"/)
+    assert.match(select, /<q-tooltip/)
+    assert.match(pagina, /filtrarOpcionesPorTexto\(opcionesFiltroEncargado\.value, texto\)/)
+  })
+
+  it('la tabla aparece desde 1280 px', () => {
+    const pagina = leer('../src/pages/HonorariosPage.vue')
+    const ancho = Number(pagina.match(/const ANCHO_MINIMO_TABLA = (\d+)/)[1])
+    assert.ok(ancho >= 1240 && ancho <= 1280, `ANCHO_MINIMO_TABLA vale ${ancho}`)
+  })
+
+  it('«Encargado» y «Cliente y concepto» se recortan con «…» y muestran el texto completo en tooltip', () => {
+    const mes = leer('../src/components/HonorariosMes.vue').replace(/\r\n/g, '\n')
+    const celdaEncargado = mes.match(/#body-cell-encargado[\s\S]*?<\/template>/)[0]
+    const celdaCliente = mes.match(/#body-cell-cliente[\s\S]*?<\/template>/)[0]
+    assert.match(celdaEncargado, /honorarios-mes__recorte/)
+    assert.match(celdaEncargado, /<q-tooltip/)
+    assert.match(celdaCliente, /honorarios-mes__recorte/)
+    assert.match(celdaCliente, /<q-tooltip/)
+    assert.match(mes, /\.honorarios-mes__recorte\s*\{[^}]*text-overflow: ellipsis/)
+    // El límite de ancho también vive en el bloque que recorta, sin depender de la celda.
+    assert.match(
+      mes,
+      /\.honorarios-mes__celda-cliente \.honorarios-mes__recorte\s*\{[^}]*max-width: \d+px/,
+    )
+    assert.match(
+      mes,
+      /\.honorarios-mes__celda-encargado \.honorarios-mes__recorte\s*\{[^}]*max-width: \d+px/,
+    )
+    assert.match(mes, /\.honorarios-mes__linea \.honorarios-mes__recorte\s*\{[^}]*min-width: 0/)
   })
 })

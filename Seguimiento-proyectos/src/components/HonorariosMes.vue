@@ -160,16 +160,30 @@
       no-results-label="Sin honorarios"
     >
       <template #body-cell-encargado="props">
-        <q-td :props="props">{{ encargadoDeFila(props.row, session.id) }}</q-td>
+        <q-td :props="props" class="honorarios-mes__celda-encargado">
+          <div class="honorarios-mes__recorte">
+            {{ encargadoDeFila(props.row, session.id) }}
+            <q-tooltip :delay="500">{{ encargadoDeFila(props.row, session.id) }}</q-tooltip>
+          </div>
+        </q-td>
       </template>
 
       <template #body-cell-cliente="props">
         <q-td :props="props" class="honorarios-mes__celda-cliente">
-          <div class="honorarios-mes__cliente">{{ clienteDeFila(props.row) }}</div>
-          <div class="honorarios-mes__concepto">{{ props.row.concepto }}</div>
+          <div class="honorarios-mes__cliente honorarios-mes__recorte">
+            {{ clienteDeFila(props.row) }}
+            <q-tooltip :delay="500">{{ clienteDeFila(props.row) }}</q-tooltip>
+          </div>
+          <div class="honorarios-mes__concepto honorarios-mes__recorte">
+            {{ props.row.concepto }}
+            <q-tooltip :delay="500">{{ props.row.concepto }}</q-tooltip>
+          </div>
           <div v-if="props.row.caso_id" class="honorarios-mes__linea">
             <q-icon name="link" size="16px" aria-hidden="true" />
-            <span>Caso: {{ props.row.caso_descripcion }}</span>
+            <span class="honorarios-mes__recorte"
+              >Caso: {{ props.row.caso_descripcion }}
+              <q-tooltip :delay="500">Caso: {{ props.row.caso_descripcion }}</q-tooltip></span
+            >
           </div>
         </q-td>
       </template>
@@ -179,6 +193,7 @@
           <q-chip
             dense
             square
+            class="honorarios-mes__chip-cobro"
             :icon="props.row.fecha_cobro ? 'check_circle' : 'schedule'"
             :color="props.row.fecha_cobro ? 'dg-exito-fondo' : 'dg-aviso-fondo'"
             :text-color="props.row.fecha_cobro ? 'dg-exito' : 'dg-aviso-texto'"
@@ -391,9 +406,43 @@ const columnas = [
 }
 
 .honorarios-mes__celda-cliente {
+  min-width: 160px;
+  max-width: 260px;
+}
+
+.honorarios-mes__celda-encargado {
+  max-width: 140px;
+}
+
+/* Texto largo en una sola línea con «…»; el texto completo sale en el tooltip. */
+.honorarios-mes__recorte {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.honorarios-mes__celda-cliente .honorarios-mes__recorte {
+  max-width: 240px;
+}
+
+.honorarios-mes__celda-encargado .honorarios-mes__recorte {
+  max-width: 120px;
+}
+
+/* Dentro de la línea flex, sin esto el texto no se encoge y no se recorta. */
+.honorarios-mes__linea .honorarios-mes__recorte {
+  min-width: 0;
+}
+
+/* «Cobrado el» y la fecha pueden ir en dos líneas, en vez de ensanchar la columna. */
+.honorarios-mes__chip-cobro {
+  height: auto;
+  min-height: 24px;
+  max-width: 110px;
+}
+
+.honorarios-mes__chip-cobro :deep(.q-chip__content) {
   white-space: normal;
-  min-width: 220px;
-  max-width: 340px;
 }
 
 .honorarios-mes__tabla {

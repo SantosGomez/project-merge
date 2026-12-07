@@ -576,3 +576,19 @@ export const periodoParaAlta = (anio, ultimoMesAbierto, hoy = new Date()) => {
   if (ultimoMesAbierto && ultimoMesAbierto.startsWith(`${anio}-`)) return ultimoMesAbierto
   return hoy.getFullYear() === anio ? mesActual(hoy) : `${anio}-01`
 }
+
+/**
+ * Búsqueda en un select con `use-input`: ignora acentos, mayúsculas y espacios de los bordes.
+ * @param {Array<{ value: *, label: string }>} opciones
+ * @param {string} texto - lo escrito en el campo.
+ * @returns {Array} las opciones cuyo texto contiene lo escrito; todas si no se escribió nada.
+ */
+export const filtrarOpcionesPorTexto = (opciones, texto) => {
+  const limpiar = (valor) =>
+    String(valor)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLocaleLowerCase('es')
+  const buscado = limpiar(texto ?? '').trim()
+  return buscado ? opciones.filter((opcion) => limpiar(opcion.label).includes(buscado)) : opciones
+}
