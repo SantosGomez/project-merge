@@ -33,12 +33,12 @@ describe("armarAvisoRecepcion", () => {
     observaciones: "NOTA INTERNA SECRETA",
   };
 
-  test("arma asunto, categoría, detalles y botón hacia Direccionamiento", () => {
+  test("arma asunto, categoría, detalles y botón hacia Documentos (el contador no tiene Direccionamiento)", () => {
     const aviso = armarAvisoRecepcion(base);
     assert.equal(aviso.asunto, "Documentación recibida: ACME SA");
     assert.equal(aviso.categoria, "Documentos");
-    assert.equal(aviso.ruta, "/documentos/direccionamiento");
-    assert.equal(aviso.textoBoton, "Ver en Direccionamiento");
+    assert.equal(aviso.ruta, "/documentos/dashboard");
+    assert.equal(aviso.textoBoton, "Ver en Documentos");
     assert.deepEqual(aviso.detalles, [
       { etiqueta: "Folio", valor: "DCA-2026-0007" },
       { etiqueta: "Cliente", valor: "ACME SA" },

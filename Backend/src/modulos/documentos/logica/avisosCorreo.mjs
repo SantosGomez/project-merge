@@ -41,8 +41,9 @@ export function armarAvisoRecepcion(d) {
     texto: `Llegó documentación de tu cliente ${d.cliente}. Está pendiente de entrega en Direccionamiento.`,
     categoria: "Documentos",
     detalles,
-    ruta: "/documentos/direccionamiento",
-    textoBoton: "Ver en Direccionamiento",
+    // El contador no tiene Direccionamiento: el botón lo lleva al estado de sus clientes.
+    ruta: "/documentos/dashboard",
+    textoBoton: "Ver en Documentos",
   };
 }
 
