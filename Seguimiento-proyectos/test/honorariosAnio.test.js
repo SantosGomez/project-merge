@@ -258,3 +258,63 @@ describe('página por año y componente de mes: texto', () => {
     }
   })
 })
+
+describe('recarga sin parpadeo (rebanada 85)', () => {
+  const pagina = leer('../src/pages/HonorariosPage.vue')
+  const mes = leer('../src/components/HonorariosMes.vue')
+
+  it('la recarga en silencio no activa el esqueleto y muestra una barra con texto accesible', () => {
+    assert.match(pagina, /const recargando = ref\(false\)/)
+    assert.match(pagina, /<q-linear-progress[^>]*v-if="recargando"/)
+    assert.match(pagina, /indeterminate/)
+    assert.match(pagina, /Actualizando honorarios…/)
+    assert.match(pagina, /aria-busy="recargando \? 'true' : 'false'"/)
+    // El esqueleto solo se enciende en la carga normal.
+    assert.match(
+      pagina,
+      /if \(enSilencio\) \{\s*recargando\.value = true\s*\} else \{\s*cargando\.value = true/,
+    )
+  })
+
+  it('guardar (mismo año), cobrar y borrar recargan en silencio; cambiar de año no', () => {
+    assert.match(
+      pagina,
+      /alCambiarMes\(periodoGuardado, true\)\s*resaltarFila\(guardado\.id\)\s*cargar\(\{ enSilencio: true \}\)/,
+    )
+    assert.match(pagina, /Marcado como cobrado\.' \}\)[\s\S]*?cargar\(\{ enSilencio: true \}\)/)
+    assert.match(pagina, /Fila borrada\.' \}\)\s*cargar\(\{ enSilencio: true \}\)/)
+    assert.match(
+      pagina,
+      /abrirMesesConPendientes = !mesAAbrir\s*abiertos\.value = [^\n]*\s*ultimoMesAbierto\.value = mesAAbrir\s*cargar\(\)/,
+    )
+  })
+
+  it('si falla la recarga en silencio se conservan los datos y se avisa en tres partes', () => {
+    assert.match(pagina, /type: 'warning'/)
+    assert.match(
+      pagina,
+      /No se pudo actualizar la lista de honorarios\. Tu cambio sí quedó guardado\. Recarga la página para ver los cambios\./,
+    )
+    // En silencio el catch no vacía las filas ni muestra ErrorState.
+    assert.match(pagina, /if \(enSilencio\) \{\s*\$q\.notify\(\{\s*type: 'warning'/)
+  })
+
+  it('resalta la fila guardada o cobrada un momento y limpia el temporizador', () => {
+    assert.match(pagina, /const idResaltado = ref\(null\)/)
+    assert.match(pagina, /:id-resaltado="idResaltado"/)
+    assert.match(pagina, /resaltarFila\(guardado\.id\)/)
+    assert.match(pagina, /resaltarFila\(filaACobrar\.value\.id\)/)
+    assert.match(pagina, /clearTimeout\(temporizadorResaltado\)/)
+    assert.match(pagina, /onBeforeUnmount\(/)
+    assert.doesNotMatch(pagina, /Fila borrada\.[\s\S]{0,80}resaltarFila/)
+  })
+
+  it('HonorariosMes recibe idResaltado y lo pinta en tabla y tarjetas con fondo de la paleta', () => {
+    assert.match(mes, /idResaltado: \{ type: \[Number, String\], default: null \}/)
+    assert.match(mes, /honorarios-mes__tarjeta--resaltada/)
+    assert.match(mes, /:table-row-class-fn=/)
+    assert.match(mes, /var\(--dg-info-fondo\)/)
+    assert.match(mes, /transition: background-color/)
+    assert.match(mes, /var\(--dg-curva-salida\)/)
+  })
+})

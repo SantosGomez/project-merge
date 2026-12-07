@@ -2,7 +2,14 @@
   <div class="honorarios-mes">
     <!-- Celular, tableta y laptops angostas: una tarjeta por fila, en vez de la tabla ancha. -->
     <div v-if="usaTarjetas" class="honorarios-mes__tarjetas">
-      <q-card v-for="fila in filas" :key="fila.id" flat bordered class="honorarios-mes__tarjeta">
+      <q-card
+        v-for="fila in filas"
+        :key="fila.id"
+        flat
+        bordered
+        class="honorarios-mes__tarjeta"
+        :class="{ 'honorarios-mes__tarjeta--resaltada': esResaltada(fila) }"
+      >
         <q-card-section>
           <div class="honorarios-mes__tarjeta-cabecera">
             <div class="honorarios-mes__tarjeta-titulo">
@@ -146,6 +153,7 @@
       :rows="filas"
       :columns="columnas"
       row-key="id"
+      :table-row-class-fn="(fila) => (esResaltada(fila) ? 'honorarios-mes__fila--resaltada' : '')"
       hide-pagination
       :pagination="{ rowsPerPage: 0 }"
       no-data-label="Sin honorarios"
@@ -274,7 +282,7 @@ import { nivelEn } from '../utils/permisos.js'
  * acciones de la fila y los totales del mes. No guarda nada: avisa a la página con `editar`, `cobrar` y `borrar`.
  */
 
-defineProps({
+const props = defineProps({
   /** Filas visibles del mes (ya filtradas). */
   filas: { type: Array, required: true },
   /** Totales de esas filas, con la forma del servidor. */
@@ -283,7 +291,12 @@ defineProps({
   /** «Junio 2026», para el nombre accesible de la tabla. */
   nombreDelMes: { type: String, required: true },
   usaTarjetas: { type: Boolean, default: false },
+  /** Id de la fila que se acaba de guardar o cobrar: se resalta un momento (85). */
+  idResaltado: { type: [Number, String], default: null },
 })
+
+const esResaltada = (fila) =>
+  props.idResaltado !== null && String(fila.id) === String(props.idResaltado)
 
 const emit = defineEmits(['editar', 'cobrar', 'borrar'])
 
@@ -420,6 +433,25 @@ const columnas = [
 
 .honorarios-mes__totales-tarjeta {
   background: var(--dg-fondo-suave);
+}
+
+/* Resaltado de la fila cambiada (85): entra rápido y se desvanece al quitarse la clase. */
+.honorarios-mes__tarjeta {
+  transition: background-color 1200ms var(--dg-curva-salida);
+}
+
+.honorarios-mes__tarjeta--resaltada {
+  background: var(--dg-info-fondo);
+  transition-duration: 150ms;
+}
+
+.honorarios-mes__tabla :deep(tbody tr td) {
+  transition: background-color 1200ms var(--dg-curva-salida);
+}
+
+.honorarios-mes__tabla :deep(tr.honorarios-mes__fila--resaltada td) {
+  background: var(--dg-info-fondo);
+  transition-duration: 150ms;
 }
 
 .honorarios-mes__tarjeta-cabecera {

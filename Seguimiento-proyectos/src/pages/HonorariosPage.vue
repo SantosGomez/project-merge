@@ -116,126 +116,141 @@
       </div>
     </div>
 
-    <!-- Esqueleto con la forma de la lista; el texto se anuncia a los lectores de pantalla. -->
-    <div v-if="cargando" class="honorarios-page__carga" role="status">
-      <q-skeleton v-for="n in 3" :key="n" type="rect" height="64px" />
-      <p class="honorarios-page__carga-texto">Cargando honorarios…</p>
+    <!-- Recarga en silencio (85): la lista sigue a la vista; el hueco de la barra es fijo para no empujar nada. -->
+    <div class="honorarios-page__barra">
+      <q-linear-progress
+        v-if="recargando"
+        indeterminate
+        color="primary"
+        size="4px"
+        role="status"
+        aria-label="Actualizando honorarios…"
+      />
     </div>
 
-    <ErrorState v-else-if="errorCarga" :detail="mensajeError" @retry="cargar" />
+    <div :aria-busy="recargando ? 'true' : 'false'">
+      <!-- Esqueleto con la forma de la lista; el texto se anuncia a los lectores de pantalla. -->
+      <div v-if="cargando" class="honorarios-page__carga" role="status">
+        <q-skeleton v-for="n in 3" :key="n" type="rect" height="64px" />
+        <p class="honorarios-page__carga-texto">Cargando honorarios…</p>
+      </div>
 
-    <q-card v-else-if="anioSinFilas" flat bordered class="honorarios-page__vacio" role="status">
-      <q-card-section>{{ textoVacioAnio }}</q-card-section>
-      <q-card-actions v-if="puedeAgregar" align="left">
-        <q-btn
-          unelevated
-          no-caps
-          color="primary"
-          icon="add_circle"
-          label="Agregar honorario"
-          class="control-touch boton-presionable"
-          @click="abrirAlta"
-        >
-          <q-tooltip :delay="500">Agrega la primera fila de honorarios de este año.</q-tooltip>
-        </q-btn>
-      </q-card-actions>
-    </q-card>
+      <ErrorState v-else-if="errorCarga" :detail="mensajeError" @retry="cargar" />
 
-    <template v-else>
-      <!-- Resumen del año: con filtros, las dos cifras salen de las filas visibles. -->
-      <q-card flat bordered class="honorarios-page__resumen">
-        <q-card-section>
-          <h2 class="honorarios-page__resumen-titulo">{{ tituloResumen }}</h2>
-          <div class="honorarios-page__resumen-cifras">
-            <div>
-              <div class="honorarios-page__resumen-etiqueta">Total</div>
-              <div class="honorarios-page__resumen-cifra">
-                {{ formatearMonto(totalesVisibles?.honorarios_total) }}
-              </div>
-            </div>
-            <q-btn
-              v-if="porCobrarVisible > 0 && filtroCobro !== 'por_cobrar'"
-              flat
-              no-caps
-              dense
-              :aria-label="`Por cobrar ${formatearMonto(centavosAMonto(porCobrarVisible))}. Mostrar solo los honorarios por cobrar`"
-              class="honorarios-page__resumen-boton control-touch boton-presionable"
-              @click="mostrarSoloPorCobrar"
-            >
-              <div class="honorarios-page__resumen-boton-contenido">
-                <div class="honorarios-page__resumen-etiqueta">Por cobrar</div>
-                <div class="honorarios-page__resumen-cifra text-dg-aviso-texto">
-                  {{ formatearMonto(centavosAMonto(porCobrarVisible)) }}
-                </div>
-              </div>
-              <q-tooltip :delay="500">Mostrar solo los honorarios por cobrar</q-tooltip>
-            </q-btn>
-            <div v-else>
-              <div class="honorarios-page__resumen-etiqueta">Por cobrar</div>
-              <div
-                class="honorarios-page__resumen-cifra"
-                :class="{ 'text-dg-aviso-texto': porCobrarVisible > 0 }"
-              >
-                {{ formatearMonto(centavosAMonto(porCobrarVisible)) }}
-              </div>
-            </div>
-          </div>
-        </q-card-section>
-        <q-card-actions v-if="hayFiltros && filasVisibles.length === 0" align="left">
+      <q-card v-else-if="anioSinFilas" flat bordered class="honorarios-page__vacio" role="status">
+        <q-card-section>{{ textoVacioAnio }}</q-card-section>
+        <q-card-actions v-if="puedeAgregar" align="left">
           <q-btn
-            flat
+            unelevated
             no-caps
             color="primary"
-            label="Quitar filtros"
+            icon="add_circle"
+            label="Agregar honorario"
             class="control-touch boton-presionable"
-            @click="quitarFiltros"
+            @click="abrirAlta"
           >
-            <q-tooltip :delay="500">Vuelve a mostrar todos los honorarios del año.</q-tooltip>
+            <q-tooltip :delay="500">Agrega la primera fila de honorarios de este año.</q-tooltip>
           </q-btn>
         </q-card-actions>
       </q-card>
 
-      <!-- Un panel por mes; se pueden abrir varios a la vez. Un mes sin filas visibles no se abre. -->
-      <q-list bordered separator class="honorarios-page__meses">
-        <q-expansion-item
-          v-for="mes in mesesVisibles"
-          :key="mes.periodo"
-          :model-value="abiertos.includes(mes.periodo)"
-          :disable="mes.filas.length === 0"
-          :hide-expand-icon="mes.filas.length === 0"
-          :class="{ 'honorarios-page__mes--vacio': mes.filas.length === 0 }"
-          header-class="honorarios-page__mes-cabecera"
-          @update:model-value="(abierto) => alCambiarMes(mes.periodo, abierto)"
-        >
-          <template #header>
-            <q-item-section>
-              <div class="honorarios-page__mes-titulo">
-                <span class="honorarios-page__mes-nombre">{{ mes.nombre }}</span>
-                <span class="honorarios-page__mes-detalle">· {{ mes.resumen }}</span>
-                <span
-                  v-if="mes.porCobrar"
-                  class="honorarios-page__mes-porcobrar bg-dg-aviso-fondo text-dg-aviso-texto"
-                >
-                  <q-icon name="schedule" size="16px" aria-hidden="true" />
-                  {{ mes.porCobrar }}
-                </span>
+      <template v-else>
+        <!-- Resumen del año: con filtros, las dos cifras salen de las filas visibles. -->
+        <q-card flat bordered class="honorarios-page__resumen">
+          <q-card-section>
+            <h2 class="honorarios-page__resumen-titulo">{{ tituloResumen }}</h2>
+            <div class="honorarios-page__resumen-cifras">
+              <div>
+                <div class="honorarios-page__resumen-etiqueta">Total</div>
+                <div class="honorarios-page__resumen-cifra">
+                  {{ formatearMonto(totalesVisibles?.honorarios_total) }}
+                </div>
               </div>
-            </q-item-section>
-          </template>
-          <HonorariosMes
-            v-if="mes.filas.length > 0"
-            :filas="mes.filas"
-            :totales="mes.totales"
-            :titulo-totales="tituloTotalesDe(mes)"
-            :nombre-del-mes="mes.nombreCompleto"
-            :usa-tarjetas="usaTarjetas"
-            @editar="abrirEdicion"
-            @cobrar="abrirCobro"
-            @borrar="abrirBorrado"
-          />
-        </q-expansion-item>
-      </q-list>
-    </template>
+              <q-btn
+                v-if="porCobrarVisible > 0 && filtroCobro !== 'por_cobrar'"
+                flat
+                no-caps
+                dense
+                :aria-label="`Por cobrar ${formatearMonto(centavosAMonto(porCobrarVisible))}. Mostrar solo los honorarios por cobrar`"
+                class="honorarios-page__resumen-boton control-touch boton-presionable"
+                @click="mostrarSoloPorCobrar"
+              >
+                <div class="honorarios-page__resumen-boton-contenido">
+                  <div class="honorarios-page__resumen-etiqueta">Por cobrar</div>
+                  <div class="honorarios-page__resumen-cifra text-dg-aviso-texto">
+                    {{ formatearMonto(centavosAMonto(porCobrarVisible)) }}
+                  </div>
+                </div>
+                <q-tooltip :delay="500">Mostrar solo los honorarios por cobrar</q-tooltip>
+              </q-btn>
+              <div v-else>
+                <div class="honorarios-page__resumen-etiqueta">Por cobrar</div>
+                <div
+                  class="honorarios-page__resumen-cifra"
+                  :class="{ 'text-dg-aviso-texto': porCobrarVisible > 0 }"
+                >
+                  {{ formatearMonto(centavosAMonto(porCobrarVisible)) }}
+                </div>
+              </div>
+            </div>
+          </q-card-section>
+          <q-card-actions v-if="hayFiltros && filasVisibles.length === 0" align="left">
+            <q-btn
+              flat
+              no-caps
+              color="primary"
+              label="Quitar filtros"
+              class="control-touch boton-presionable"
+              @click="quitarFiltros"
+            >
+              <q-tooltip :delay="500">Vuelve a mostrar todos los honorarios del año.</q-tooltip>
+            </q-btn>
+          </q-card-actions>
+        </q-card>
+
+        <!-- Un panel por mes; se pueden abrir varios a la vez. Un mes sin filas visibles no se abre. -->
+        <q-list bordered separator class="honorarios-page__meses">
+          <q-expansion-item
+            v-for="mes in mesesVisibles"
+            :key="mes.periodo"
+            :model-value="abiertos.includes(mes.periodo)"
+            :disable="mes.filas.length === 0"
+            :hide-expand-icon="mes.filas.length === 0"
+            :class="{ 'honorarios-page__mes--vacio': mes.filas.length === 0 }"
+            header-class="honorarios-page__mes-cabecera"
+            @update:model-value="(abierto) => alCambiarMes(mes.periodo, abierto)"
+          >
+            <template #header>
+              <q-item-section>
+                <div class="honorarios-page__mes-titulo">
+                  <span class="honorarios-page__mes-nombre">{{ mes.nombre }}</span>
+                  <span class="honorarios-page__mes-detalle">· {{ mes.resumen }}</span>
+                  <span
+                    v-if="mes.porCobrar"
+                    class="honorarios-page__mes-porcobrar bg-dg-aviso-fondo text-dg-aviso-texto"
+                  >
+                    <q-icon name="schedule" size="16px" aria-hidden="true" />
+                    {{ mes.porCobrar }}
+                  </span>
+                </div>
+              </q-item-section>
+            </template>
+            <HonorariosMes
+              v-if="mes.filas.length > 0"
+              :filas="mes.filas"
+              :totales="mes.totales"
+              :titulo-totales="tituloTotalesDe(mes)"
+              :nombre-del-mes="mes.nombreCompleto"
+              :usa-tarjetas="usaTarjetas"
+              :id-resaltado="idResaltado"
+              @editar="abrirEdicion"
+              @cobrar="abrirCobro"
+              @borrar="abrirBorrado"
+            />
+          </q-expansion-item>
+        </q-list>
+      </template>
+    </div>
 
     <HonorarioFormDialog
       v-model="dialogoAbierto"
@@ -306,7 +321,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 
 import ErrorState from '../components/ErrorState.vue'
@@ -351,7 +366,24 @@ const anio = ref(anioEnCurso())
 const meses = ref([])
 const totalesAnio = ref(null)
 const cargando = ref(true)
+// Recarga en silencio (85): tras guardar, cobrar o borrar la lista sigue a la vista y solo se ve una barra fina.
+const recargando = ref(false)
 const errorCarga = ref(null)
+
+// Fila que se resalta un momento tras guardarla o marcarla cobrada (85).
+const DURACION_RESALTADO_MS = 1500
+const idResaltado = ref(null)
+let temporizadorResaltado = null
+
+const resaltarFila = (id) => {
+  clearTimeout(temporizadorResaltado)
+  idResaltado.value = id
+  temporizadorResaltado = setTimeout(() => {
+    idResaltado.value = null
+  }, DURACION_RESALTADO_MS)
+}
+
+onBeforeUnmount(() => clearTimeout(temporizadorResaltado))
 
 // Meses abiertos (AAAA-MM) y el último que la persona abrió: es el mes por omisión del alta.
 const abiertos = ref(mesesAbiertosPorOmision(anio.value))
@@ -416,7 +448,8 @@ const alGuardar = (guardado) => {
     return
   }
   alCambiarMes(periodoGuardado, true)
-  cargar()
+  resaltarFila(guardado.id)
+  cargar({ enSilencio: true })
 }
 
 // Marcar cobrado (66e) y borrado: cada acción vuelve a leer el año al terminar.
@@ -434,7 +467,8 @@ const abrirCobro = (fila) => {
 
 const alCobrar = () => {
   $q.notify({ type: 'positive', message: 'Marcado como cobrado.' })
-  cargar()
+  resaltarFila(filaACobrar.value.id)
+  cargar({ enSilencio: true })
 }
 
 const abrirBorrado = (fila) => {
@@ -451,7 +485,7 @@ const confirmarBorrado = async () => {
     await borrar(filaABorrar.value.id)
     borradoAbierto.value = false
     $q.notify({ type: 'positive', message: 'Fila borrada.' })
-    cargar()
+    cargar({ enSilencio: true })
   } catch (error) {
     errorBorrado.value = error
   } finally {
@@ -552,9 +586,15 @@ const mensajeError = computed(() => errorCarga.value?.mensaje ?? 'los honorarios
 // Si el año cambia mientras llega una respuesta, solo vale la de la última petición.
 let ultimaPeticion = 0
 
-const cargar = async () => {
+// `enSilencio`: recarga tras una acción; no cambia la lista por el esqueleto y, si falla, solo avisa.
+const cargar = async ({ enSilencio = false } = {}) => {
   const esta = ++ultimaPeticion
-  cargando.value = true
+  if (enSilencio) {
+    recargando.value = true
+  } else {
+    cargando.value = true
+    recargando.value = false
+  }
   errorCarga.value = null
   try {
     const respuesta = await listarAnio(anio.value)
@@ -568,11 +608,22 @@ const cargar = async () => {
     }
   } catch (error) {
     if (esta !== ultimaPeticion) return
+    if (enSilencio) {
+      $q.notify({
+        type: 'warning',
+        message:
+          'No se pudo actualizar la lista de honorarios. Tu cambio sí quedó guardado. Recarga la página para ver los cambios.',
+      })
+      return
+    }
     meses.value = []
     totalesAnio.value = null
     errorCarga.value = error
   } finally {
-    if (esta === ultimaPeticion) cargando.value = false
+    if (esta === ultimaPeticion) {
+      cargando.value = false
+      recargando.value = false
+    }
   }
 }
 
@@ -654,6 +705,11 @@ onMounted(cargar)
 
 .honorarios-page__agregar {
   margin-left: auto;
+}
+
+.honorarios-page__barra {
+  height: 4px;
+  margin-bottom: 8px;
 }
 
 .honorarios-page__carga {
