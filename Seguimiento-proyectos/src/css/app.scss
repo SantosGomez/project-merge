@@ -414,6 +414,98 @@ $curva-salida: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 /*
+ * ── Botones modernos ──────────────────────────────────────────────────────────
+ * Se combinan con `.boton-presionable` (la escala al presionar se conserva: por eso cada transición
+ * incluye `transform 120ms`). El hover solo aplica con ratón.
+ *  - boton-moderno: botón sólido (q-btn unelevated con color) con el radio de los campos, sombra tenue y
+ *    sombra más marcada al pasar el ratón.
+ *  - boton-tonal: botón secundario (q-btn flat sin color): fondo neutro suave y texto principal.
+ *  - accion-tonal + --info / --exito / --error: acción de fila (q-btn flat sin color, redondo o con texto):
+ *    fondo suave del color, icono y texto del color y borde interior al pasar el ratón.
+ *  - selector-pildora: contenedor redondeado que agrupa flechas planas y un valor (selector de año).
+ */
+.q-btn.boton-moderno {
+  border-radius: 10px;
+  box-shadow: var(--dg-sombra-campo);
+  transition:
+    box-shadow 150ms $curva-salida,
+    transform 120ms $curva-salida;
+}
+
+.q-btn.boton-tonal {
+  border-radius: 10px;
+  background-color: var(--dg-neutro-fondo);
+  color: var(--dg-texto);
+  transition:
+    background-color 150ms $curva-salida,
+    transform 120ms $curva-salida;
+}
+
+.q-btn.accion-tonal {
+  transition:
+    background-color 150ms $curva-salida,
+    box-shadow 150ms $curva-salida,
+    transform 120ms $curva-salida;
+}
+
+.q-btn.accion-tonal:not(.q-btn--round) {
+  border-radius: 10px;
+}
+
+.q-btn.accion-tonal--info {
+  --accion-tonal-fondo: var(--dg-info-fondo);
+  background-color: var(--accion-tonal-fondo);
+  color: var(--dg-info-texto);
+  --accion-tonal-borde: var(--dg-info-borde);
+}
+
+.q-btn.accion-tonal--exito {
+  --accion-tonal-fondo: var(--dg-exito-fondo);
+  background-color: var(--accion-tonal-fondo);
+  color: var(--dg-exito);
+  --accion-tonal-borde: var(--dg-exito-borde);
+}
+
+.q-btn.accion-tonal--error {
+  --accion-tonal-fondo: var(--dg-error-fondo);
+  background-color: var(--accion-tonal-fondo);
+  color: var(--dg-error);
+  --accion-tonal-borde: var(--dg-error);
+}
+
+.selector-pildora {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--dg-borde);
+  border-radius: 999px;
+  background-color: var(--dg-fondo-panel);
+  box-shadow: var(--dg-sombra-campo);
+  transition: box-shadow 150ms $curva-salida;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .q-btn.boton-moderno:hover:not(.disabled) {
+    box-shadow: var(--dg-sombra-campo-hover);
+  }
+
+  .q-btn.boton-tonal:hover:not(.disabled) {
+    background-color: var(--dg-borde);
+  }
+
+  .q-btn.accion-tonal:hover:not(.disabled) {
+    /* El fondo sube de tono con el color del borde mezclado; el anillo refuerza el contorno. */
+    background-color: color-mix(in srgb, var(--accion-tonal-borde) 14%, var(--accion-tonal-fondo));
+    box-shadow: inset 0 0 0 1px var(--accion-tonal-borde);
+  }
+
+  .selector-pildora:hover {
+    box-shadow: var(--dg-sombra-campo-hover);
+  }
+}
+
+/*
  * Diálogos: entran en 220 ms desde 0.95 (nunca desde 0) y salen más rápido, en 150 ms.
  * Uso: transition-show="dialogo-entra" transition-hide="dialogo-sale" :transition-duration="220".
  */
@@ -443,6 +535,15 @@ $curva-salida: cubic-bezier(0.23, 1, 0.32, 1);
 @media (prefers-reduced-motion: reduce) {
   .boton-presionable,
   .boton-presionable:active:not(.disabled) {
+    transition: none;
+    transform: none;
+  }
+
+  /* Botones y píldora de la rebanada 90: sin transiciones ni escala. */
+  .q-btn.boton-moderno,
+  .q-btn.boton-tonal,
+  .q-btn.accion-tonal,
+  .selector-pildora {
     transition: none;
     transform: none;
   }

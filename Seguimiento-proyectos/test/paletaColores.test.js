@@ -142,6 +142,9 @@ const PARES_DE_TEXTO = [
   ['prioridad-media', 'prioridad-media-fondo'],
   ['prioridad-baja', 'prioridad-baja-fondo'],
   ['texto-secundario', 'neutro-fondo'],
+  // Rebanada 90: botón tonal de Honorarios (reposo sobre neutro-fondo, hover sobre borde)
+  ['texto', 'neutro-fondo'],
+  ['texto', 'borde'],
   ['aviso-texto', 'aviso-fondo'],
   ['info-texto', 'info-fondo'],
   ['exito-oscuro', 'exito-fondo'],

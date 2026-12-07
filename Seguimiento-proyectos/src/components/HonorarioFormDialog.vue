@@ -91,6 +91,7 @@
                 class="selector-moderno"
                 aria-required="true"
                 aria-describedby="honorario-mes-ayuda"
+                :error="false"
               >
                 <template #prepend><q-icon name="calendar_month" /></template>
               </q-select>
@@ -116,7 +117,9 @@
                 :error="!!errorDeCampo('anio')"
                 :error-message="errorDeCampo('anio')"
                 @update:model-value="quitarError('anio')"
-              />
+              >
+                <template #prepend><q-icon name="calendar_today" /></template>
+              </q-input>
             </div>
 
             <div class="form-group honorario-form__ancho-completo">
@@ -154,7 +157,9 @@
                 :error="!!errorDeCampo('concepto')"
                 :error-message="errorDeCampo('concepto')"
                 @update:model-value="quitarError('concepto')"
-              />
+              >
+                <template #prepend><q-icon name="description" /></template>
+              </q-input>
               <p id="honorario-concepto-ayuda" class="form-help">
                 Describe el trabajo, por ejemplo «Regularización 2014-2018». Máximo 255 caracteres.
               </p>
@@ -278,7 +283,9 @@
                 :error-message="errorDeCampo('total')"
                 @update:model-value="quitarError('total', 'reparto')"
                 @blur="form.total = formatearMontoEnCampo(form.total)"
-              />
+              >
+                <template #prepend><q-icon name="request_quote" /></template>
+              </q-input>
               <p id="honorario-total-ayuda" class="form-help">En pesos, con máximo 2 decimales.</p>
             </div>
 
@@ -299,7 +306,9 @@
                 :error-message="errorDeCampo('partEncargado')"
                 @update:model-value="quitarError('partEncargado', 'reparto')"
                 @blur="form.partEncargado = formatearMontoEnCampo(form.partEncargado)"
-              />
+              >
+                <template #prepend><q-icon name="badge" /></template>
+              </q-input>
             </div>
 
             <div class="form-group">
@@ -317,7 +326,9 @@
                 :error-message="errorDeCampo('partEquipo')"
                 @update:model-value="quitarError('partEquipo', 'reparto')"
                 @blur="form.partEquipo = formatearMontoEnCampo(form.partEquipo)"
-              />
+              >
+                <template #prepend><q-icon name="groups" /></template>
+              </q-input>
             </div>
 
             <div class="form-group">
@@ -335,7 +346,9 @@
                 :error-message="errorDeCampo('partAlex')"
                 @update:model-value="quitarError('partAlex', 'reparto')"
                 @blur="form.partAlex = formatearMontoEnCampo(form.partAlex)"
-              />
+              >
+                <template #prepend><q-icon name="person" /></template>
+              </q-input>
             </div>
 
             <!-- Resumen del reparto: se calcula en centavos enteros. -->
@@ -377,7 +390,9 @@
               aria-describedby="honorario-tiempo-ayuda"
               :error="!!errorDeCampo('tiempo')"
               @update:model-value="quitarError('tiempo')"
-            />
+            >
+              <template #prepend><q-icon name="timer" /></template>
+            </q-input>
             <p id="honorario-tiempo-ayuda" class="form-help">
               Deja horas y minutos vacíos si todavía no hay tiempo registrado.
             </p>
@@ -399,7 +414,9 @@
               :error="!!errorDeCampo('tiempo')"
               :error-message="errorDeCampo('tiempo')"
               @update:model-value="quitarError('tiempo')"
-            />
+            >
+              <template #prepend><q-icon name="hourglass_bottom" /></template>
+            </q-input>
           </div>
 
           <div v-if="!soloTiempo" class="form-group">
@@ -418,6 +435,7 @@
               :error-message="errorDeCampo('fechaCobro')"
               @update:model-value="quitarError('fechaCobro')"
             >
+              <template #prepend><q-icon name="paid" /></template>
               <template #append>
                 <q-btn
                   flat
@@ -471,7 +489,7 @@
             flat
             no-caps
             label="Cancelar"
-            class="control-touch boton-presionable"
+            class="boton-tonal control-touch boton-presionable"
             :disable="guardando"
             @click="cerrar"
           >
@@ -484,7 +502,7 @@
             :icon="honorario ? 'save' : 'add_circle'"
             no-caps
             unelevated
-            class="control-touch boton-presionable"
+            class="boton-moderno control-touch boton-presionable"
             :loading="guardando"
             :disable="guardando || (honorario !== null && !hayCambios)"
           >
@@ -517,7 +535,7 @@
               flat
               no-caps
               label="Seguir editando"
-              class="control-touch boton-presionable"
+              class="boton-tonal control-touch boton-presionable"
             >
               <q-tooltip>Vuelve al formulario con todo lo que escribiste.</q-tooltip>
             </q-btn>
@@ -526,7 +544,7 @@
               unelevated
               no-caps
               label="Descartar"
-              class="control-touch boton-presionable"
+              class="boton-moderno control-touch boton-presionable"
               @click="descartar"
             >
               <q-tooltip>Cierra el formulario y pierde lo que escribiste.</q-tooltip>

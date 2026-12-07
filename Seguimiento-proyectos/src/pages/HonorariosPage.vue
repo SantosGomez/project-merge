@@ -7,44 +7,45 @@
       >
     </p>
 
-    <div class="honorarios-page__anio" role="group" aria-label="Elegir el año">
-      <q-btn
-        outline
-        no-caps
-        dense
-        color="primary"
-        icon="chevron_left"
-        aria-label="Año anterior"
-        :disable="anio <= ANIO_MINIMO"
-        class="control-touch boton-presionable"
-        @click="irAAnio(anio - 1)"
-      >
-        <q-tooltip :delay="500">Muestra los honorarios del año anterior.</q-tooltip>
-      </q-btn>
+    <div class="honorarios-page__anio">
+      <div class="selector-pildora" role="group" aria-label="Elegir el año">
+        <q-btn
+          flat
+          round
+          dense
+          color="primary"
+          icon="chevron_left"
+          aria-label="Año anterior"
+          :disable="anio <= ANIO_MINIMO"
+          class="control-touch boton-presionable"
+          @click="irAAnio(anio - 1)"
+        >
+          <q-tooltip :delay="500">Muestra los honorarios del año anterior.</q-tooltip>
+        </q-btn>
 
-      <span class="honorarios-page__anio-texto" aria-live="polite">{{ anio }}</span>
+        <span class="honorarios-page__anio-texto" aria-live="polite">{{ anio }}</span>
 
-      <q-btn
-        outline
-        no-caps
-        dense
-        color="primary"
-        icon="chevron_right"
-        aria-label="Año siguiente"
-        :disable="anio >= ANIO_MAXIMO"
-        class="control-touch boton-presionable"
-        @click="irAAnio(anio + 1)"
-      >
-        <q-tooltip :delay="500">Muestra los honorarios del año siguiente.</q-tooltip>
-      </q-btn>
+        <q-btn
+          flat
+          round
+          dense
+          color="primary"
+          icon="chevron_right"
+          aria-label="Año siguiente"
+          :disable="anio >= ANIO_MAXIMO"
+          class="control-touch boton-presionable"
+          @click="irAAnio(anio + 1)"
+        >
+          <q-tooltip :delay="500">Muestra los honorarios del año siguiente.</q-tooltip>
+        </q-btn>
+      </div>
 
       <q-btn
         v-if="anio !== anioEnCurso()"
         flat
         no-caps
-        color="primary"
         label="Este año"
-        class="control-touch boton-presionable"
+        class="boton-tonal control-touch boton-presionable"
         @click="irAAnio(anioEnCurso())"
       >
         <q-tooltip :delay="500">Vuelve al año en curso.</q-tooltip>
@@ -57,7 +58,7 @@
         color="primary"
         icon="add_circle"
         label="Agregar honorario"
-        class="honorarios-page__agregar control-touch boton-presionable"
+        class="honorarios-page__agregar boton-moderno control-touch boton-presionable"
         @click="abrirAlta"
       >
         <q-tooltip :delay="500"
@@ -156,7 +157,7 @@
             color="primary"
             icon="add_circle"
             label="Agregar honorario"
-            class="control-touch boton-presionable"
+            class="boton-moderno control-touch boton-presionable"
             @click="abrirAlta"
           >
             <q-tooltip :delay="500">Agrega la primera fila de honorarios de este año.</q-tooltip>
@@ -208,9 +209,8 @@
             <q-btn
               flat
               no-caps
-              color="primary"
               label="Quitar filtros"
-              class="control-touch boton-presionable"
+              class="boton-tonal control-touch boton-presionable"
               @click="quitarFiltros"
             >
               <q-tooltip :delay="500">Vuelve a mostrar todos los honorarios del año.</q-tooltip>
@@ -307,7 +307,7 @@
             flat
             no-caps
             label="Cancelar"
-            class="control-touch boton-presionable"
+            class="boton-tonal control-touch boton-presionable"
             :disable="borrando"
           >
             <q-tooltip>Cierra esta ventana sin borrar la fila.</q-tooltip>
@@ -317,7 +317,7 @@
             unelevated
             no-caps
             label="Borrar"
-            class="control-touch boton-presionable"
+            class="boton-moderno control-touch boton-presionable"
             :loading="borrando"
             :disable="borrando"
             @click="confirmarBorrado"

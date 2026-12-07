@@ -41,6 +41,7 @@
             :error-message="errorFecha"
             @update:model-value="errorFecha = null"
           >
+            <template #prepend><q-icon name="paid" /></template>
             <template #append>
               <q-btn
                 flat
@@ -90,7 +91,7 @@
             flat
             no-caps
             label="Cancelar"
-            class="control-touch boton-presionable"
+            class="boton-tonal control-touch boton-presionable"
             :disable="guardando"
             @click="cerrar"
           >
@@ -103,7 +104,7 @@
             no-caps
             icon="check_circle"
             label="Marcar cobrado"
-            class="control-touch boton-presionable"
+            class="boton-moderno control-touch boton-presionable"
             :loading="guardando"
             :disable="guardando"
           >
@@ -136,7 +137,7 @@
               flat
               no-caps
               label="Seguir editando"
-              class="control-touch boton-presionable"
+              class="boton-tonal control-touch boton-presionable"
             >
               <q-tooltip>Vuelve al formulario con la fecha que escribiste.</q-tooltip>
             </q-btn>
@@ -145,7 +146,7 @@
               unelevated
               no-caps
               label="Descartar"
-              class="control-touch boton-presionable"
+              class="boton-moderno control-touch boton-presionable"
               @click="descartar"
             >
               <q-tooltip>Cierra el formulario y pierde la fecha que escribiste.</q-tooltip>

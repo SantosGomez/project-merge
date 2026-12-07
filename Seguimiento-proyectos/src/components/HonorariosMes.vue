@@ -66,11 +66,10 @@
           <q-btn
             flat
             no-caps
-            color="primary"
             :icon="accionDeFila(session, fila) === 'editar' ? 'edit' : 'timer'"
             :label="etiquetaAccion(fila)"
             :aria-label="textoAccion(etiquetaAccion(fila), fila)"
-            class="control-touch boton-presionable"
+            class="accion-tonal accion-tonal--info control-touch boton-presionable"
             @click="emit('editar', fila)"
           >
             <q-tooltip :delay="500">{{ tooltipAccion(fila) }}</q-tooltip>
@@ -79,11 +78,10 @@
             v-if="admiteMarcarCobrado(session, fila)"
             flat
             no-caps
-            color="primary"
             icon="check_circle"
             label="Marcar cobrado"
             :aria-label="textoAccion('Marcar cobrado', fila)"
-            class="control-touch boton-presionable"
+            class="accion-tonal accion-tonal--exito control-touch boton-presionable"
             @click="emit('cobrar', fila)"
           >
             <q-tooltip :delay="500">Guarda la fecha en que se cobró esta fila.</q-tooltip>
@@ -92,11 +90,10 @@
             v-if="veTodo"
             flat
             no-caps
-            color="dg-error"
             icon="delete"
             label="Borrar"
             :aria-label="textoAccion('Borrar', fila)"
-            class="control-touch boton-presionable"
+            class="accion-tonal accion-tonal--error control-touch boton-presionable"
             @click="emit('borrar', fila)"
           >
             <q-tooltip :delay="500">Borra esta fila de honorarios. No se puede deshacer.</q-tooltip>
@@ -211,10 +208,9 @@
               flat
               round
               dense
-              color="primary"
               :icon="accionDeFila(session, props.row) === 'editar' ? 'edit' : 'timer'"
               :aria-label="textoAccion(etiquetaAccion(props.row), props.row)"
-              class="control-touch boton-presionable"
+              class="accion-tonal accion-tonal--info control-touch boton-presionable"
               @click="emit('editar', props.row)"
             >
               <q-tooltip :delay="500">{{ tooltipAccion(props.row) }}</q-tooltip>
@@ -224,10 +220,9 @@
               flat
               round
               dense
-              color="primary"
               icon="check_circle"
               :aria-label="textoAccion('Marcar cobrado', props.row)"
-              class="control-touch boton-presionable"
+              class="accion-tonal accion-tonal--exito control-touch boton-presionable"
               @click="emit('cobrar', props.row)"
             >
               <q-tooltip :delay="500">Marca la fila como cobrada.</q-tooltip>
@@ -239,10 +234,9 @@
               flat
               round
               dense
-              color="dg-error"
               icon="delete"
               :aria-label="textoAccion('Borrar', props.row)"
-              class="control-touch boton-presionable"
+              class="accion-tonal accion-tonal--error control-touch boton-presionable"
               @click="emit('borrar', props.row)"
             >
               <q-tooltip :delay="500">Borra la fila. No se puede deshacer.</q-tooltip>
