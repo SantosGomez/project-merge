@@ -62,7 +62,11 @@ test('calcularMinutosInactividad funciona al cruzar la medianoche', () => {
 test('estaInactivo no marca inactividad antes del límite de 30 minutos', () => {
   const ultimaActividad = fecha(10, 0)
 
-  for (const [hora, minuto] of [[10, 0], [10, 15], [10, 29]]) {
+  for (const [hora, minuto] of [
+    [10, 0],
+    [10, 15],
+    [10, 29],
+  ]) {
     assert.equal(
       estaInactivo(ultimaActividad, fecha(hora, minuto), LIMITE_MINUTOS),
       false,

@@ -27,7 +27,11 @@ describe('Fondo de página explícito', () => {
 
 describe('Errores de carga en lenguaje llano', () => {
   it('api.js y los stores ya no hablan de usted ni muestran la petición técnica', () => {
-    for (const [nombre, fuente] of [['api.js', api], ['cases.js', casesStore], ['counters.js', countersStore]]) {
+    for (const [nombre, fuente] of [
+      ['api.js', api],
+      ['cases.js', casesStore],
+      ['counters.js', countersStore],
+    ]) {
       assert.doesNotMatch(fuente, /Reintente|Verifique|avise al/, `${nombre}: trato de tú`)
     }
     assert.doesNotMatch(api, /la petición \$\{/, 'sin «la petición GET /ruta»')
@@ -44,7 +48,10 @@ describe('Errores de carga en lenguaje llano', () => {
 
 describe('El menú lateral es la navegación principal', () => {
   it('la lista del menú está dentro de un <nav> con nombre, y el panel ya no se anuncia como complementario', () => {
-    const drawer = plantillaLayout.slice(plantillaLayout.indexOf('<q-drawer'), plantillaLayout.indexOf('>', plantillaLayout.indexOf('<q-drawer')))
+    const drawer = plantillaLayout.slice(
+      plantillaLayout.indexOf('<q-drawer'),
+      plantillaLayout.indexOf('>', plantillaLayout.indexOf('<q-drawer')),
+    )
     assert.doesNotMatch(drawer, /aria-label=/)
     assert.match(plantillaLayout, /<nav aria-label="Navegación principal">\s*<q-list padding>/)
     assert.match(plantillaLayout, /<\/q-list>\s*<\/nav>/)
@@ -61,11 +68,16 @@ describe('El menú lateral es la navegación principal', () => {
           : `:aria-current="paginaActual('${nombre}')"`
       assert.ok(plantillaLayout.includes(marca), `${nombre}: marca la página actual`)
     }
-    assert.match(layout, /const paginaActual = \(nombre\) => \(route\.name === nombre \? 'page' : undefined\)/)
+    assert.match(
+      layout,
+      /const paginaActual = \(nombre\) => \(route\.name === nombre \? 'page' : undefined\)/,
+    )
   })
 
   it('hay un enlace «Saltar al contenido» que lleva al contenido de la página', () => {
-    const boton = plantillaLayout.slice(plantillaLayout.lastIndexOf('<q-btn', plantillaLayout.indexOf('saltar-contenido')))
+    const boton = plantillaLayout.slice(
+      plantillaLayout.lastIndexOf('<q-btn', plantillaLayout.indexOf('saltar-contenido')),
+    )
     assert.match(boton.slice(0, boton.indexOf('/>')), /label="Saltar al contenido"/)
     assert.match(boton.slice(0, boton.indexOf('/>')), /@click="saltarAlContenido"/)
     assert.match(plantillaLayout, /<q-page-container\s+id="contenido-principal"\s+tabindex="-1"/)
@@ -73,7 +85,11 @@ describe('El menú lateral es la navegación principal', () => {
       plantillaLayout.indexOf('saltar-contenido') < plantillaLayout.indexOf('<q-drawer'),
       'es lo primero que recibe el foco',
     )
-    assert.match(layout, /\.saltar-contenido:not\(:focus\)\s*\{[^}]*clip/, 'oculto hasta recibir el foco')
+    assert.match(
+      layout,
+      /\.saltar-contenido:not\(:focus\)\s*\{[^}]*clip/,
+      'oculto hasta recibir el foco',
+    )
   })
 })
 
@@ -117,7 +133,10 @@ describe('Menú compacto: se despliega con intención', () => {
     const reducido = layout.slice(layout.indexOf('@media (prefers-reduced-motion: reduce)'))
     assert.ok(layout.includes('@media (prefers-reduced-motion: reduce)'))
     // El menú puede compartir la regla con otros selectores (el contenido que lo acompaña).
-    assert.match(reducido, /:global\(\.q-body--layout-animate \.q-drawer:has\(> \.menu-lateral\)\)[^{]*\{[^}]*transition:\s*none !important/)
+    assert.match(
+      reducido,
+      /:global\(\.q-body--layout-animate \.q-drawer:has\(> \.menu-lateral\)\)[^{]*\{[^}]*transition:\s*none !important/,
+    )
   })
 })
 
@@ -139,14 +158,22 @@ describe('Diálogo de cerrar sesión', () => {
   })
 
   it('el foco cae en «Cancelar», la opción segura', () => {
-    const cancelar = tarjeta.slice(tarjeta.lastIndexOf('<q-btn', tarjeta.indexOf('label="Cancelar"')), tarjeta.indexOf('label="Cancelar"'))
+    const cancelar = tarjeta.slice(
+      tarjeta.lastIndexOf('<q-btn', tarjeta.indexOf('label="Cancelar"')),
+      tarjeta.indexOf('label="Cancelar"'),
+    )
     assert.match(cancelar, /\bautofocus\b/)
   })
 })
 
 describe('Menú del celular', () => {
   it('el botón de menú dice si el menú está abierto y cuál controla', () => {
-    const boton = plantillaLayout.slice(plantillaLayout.lastIndexOf('<q-btn', plantillaLayout.indexOf('aria-label="Abrir menú de navegación"')))
+    const boton = plantillaLayout.slice(
+      plantillaLayout.lastIndexOf(
+        '<q-btn',
+        plantillaLayout.indexOf('aria-label="Abrir menú de navegación"'),
+      ),
+    )
     const apertura = boton.slice(0, boton.indexOf('/>'))
     assert.match(apertura, /:aria-expanded="drawerOpen \? 'true' : 'false'"/)
     assert.match(apertura, /aria-controls="menu-lateral"/)
@@ -169,14 +196,20 @@ describe('Menú del celular', () => {
   })
 
   it('en el celular el logo siempre entra al recorrido con Tab (todas las cuentas tienen selector)', () => {
-    const logo = plantillaLayout.slice(plantillaLayout.lastIndexOf('<q-btn', plantillaLayout.indexOf('drawer-marca__logo-boton')))
+    const logo = plantillaLayout.slice(
+      plantillaLayout.lastIndexOf('<q-btn', plantillaLayout.indexOf('drawer-marca__logo-boton')),
+    )
     assert.doesNotMatch(logo.slice(0, logo.indexOf('>')), /tabindex/)
   })
 })
 
 describe('Títulos de estados y nombres accesibles', () => {
   it('los títulos de vacío, error y del diálogo van en peso 600 y con alto de línea propio', () => {
-    for (const [fuente, clase] of [[errorStateB, 'error-state__title'], [emptyState, 'empty-state__title'], [layout, 'dialogo-cierre__titulo']]) {
+    for (const [fuente, clase] of [
+      [errorStateB, 'error-state__title'],
+      [emptyState, 'empty-state__title'],
+      [layout, 'dialogo-cierre__titulo'],
+    ]) {
       const regla = fuente.match(new RegExp(String.raw`\.${clase}\s*\{([^}]*)\}`))?.[1] ?? ''
       assert.match(regla, /font-weight:\s*600/, `${clase}: peso 600`)
       assert.match(regla, /line-height:\s*1\.3/, `${clase}: alto de línea 1.3`)
@@ -192,11 +225,18 @@ describe('Títulos de estados y nombres accesibles', () => {
       .filter((bloque) => bloque.includes('class="q-item--nav"'))
       // Las opciones generadas con v-for (menú de documentos) se revisan en sus datos: «Ir a {nombre}».
       .filter((bloque) => !bloque.includes('v-for='))
-      .map((bloque) => [bloque, bloque.match(/aria-label="([^"]+)"/)?.[1] ?? '', bloque.match(/<q-item-label>([^<]+)<\/q-item-label>/)?.[1] ?? ''])
+      .map((bloque) => [
+        bloque,
+        bloque.match(/aria-label="([^"]+)"/)?.[1] ?? '',
+        bloque.match(/<q-item-label>([^<]+)<\/q-item-label>/)?.[1] ?? '',
+      ])
     assert.ok(opciones.length >= 7, 'opciones revisadas')
     for (const [, nombre, visible] of opciones) {
       assert.ok(nombre && visible, 'cada opción tiene nombre accesible y texto visible')
-      assert.ok(nombre.toLowerCase().includes(visible.trim().toLowerCase()), `«${nombre}» contiene «${visible.trim()}»`)
+      assert.ok(
+        nombre.toLowerCase().includes(visible.trim().toLowerCase()),
+        `«${nombre}» contiene «${visible.trim()}»`,
+      )
     }
   })
 })
@@ -206,14 +246,18 @@ const leerC = (relativa) => readFileSync(fileURLToPath(new URL(relativa, import.
 const layoutC = leerC('../src/layouts/MaquetaLayout.vue')
 const plantillaC = layoutC.split('<script')[0]
 const estilosC = layoutC.slice(layoutC.indexOf('<style'))
-const reglaDe = (fuente, clase) => fuente.match(new RegExp(String.raw`\.${clase}\s*\{([^}]*)\}`))?.[1]
+const reglaDe = (fuente, clase) =>
+  fuente.match(new RegExp(String.raw`\.${clase}\s*\{([^}]*)\}`))?.[1]
 
 describe('Grupo C: textos del menú en tú y sin ambigüedad', () => {
   it('«Cerrar sesión» en minúscula y el diálogo de cierre en tú', () => {
     assert.doesNotMatch(plantillaC, /Cerrar Sesión/)
     assert.match(plantillaC, /<q-item-label>Cerrar sesión<\/q-item-label>/)
     assert.doesNotMatch(plantillaC, /Tendrá que/)
-    assert.match(plantillaC, /<p class="dialogo-cierre__texto">Tendrás que iniciar sesión de nuevo\.<\/p>/)
+    assert.match(
+      plantillaC,
+      /<p class="dialogo-cierre__texto">Tendrás que iniciar sesión de nuevo\.<\/p>/,
+    )
   })
 
   it('el menú del administrador dice «Resumen del equipo» y la pantalla se titula igual', () => {
@@ -244,13 +288,22 @@ describe('Grupo C: colores desde la paleta', () => {
   it('ScreenLoader usa el texto secundario de la paleta', () => {
     const loader = leerC('../src/components/ScreenLoader.vue')
     assert.doesNotMatch(loader, /#[0-9a-fA-F]{3,6}\b/)
-    assert.match(reglaDe(loader, 'screen-loader__text') ?? '', /color:\s*var\(--dg-texto-secundario\)/)
+    assert.match(
+      reglaDe(loader, 'screen-loader__text') ?? '',
+      /color:\s*var\(--dg-texto-secundario\)/,
+    )
   })
 
   it('el layout no tiene rgba sueltos: el borde y el fondo activo del menú están en la paleta', () => {
     assert.doesNotMatch(estilosC, /rgba\(/)
-    assert.match(reglaDe(estilosC, 'drawer-usuario') ?? '', /border-top:\s*1px solid var\(--dg-borde-menu\)/)
-    assert.match(reglaDe(estilosC, 'q-item--nav-activo') ?? '', /background:\s*var\(--dg-fondo-menu-activo\)/)
+    assert.match(
+      reglaDe(estilosC, 'drawer-usuario') ?? '',
+      /border-top:\s*1px solid var\(--dg-borde-menu\)/,
+    )
+    assert.match(
+      reglaDe(estilosC, 'q-item--nav-activo') ?? '',
+      /background:\s*var\(--dg-fondo-menu-activo\)/,
+    )
     const variables = leerC('../src/css/quasar.variables.scss')
     assert.match(variables, /borde-menu:\s*rgba\(255, 255, 255, 0\.16\)/)
     assert.match(variables, /fondo-menu-activo:\s*rgba\(255, 255, 255, 0\.1\)/)
@@ -285,7 +338,13 @@ describe('Grupo C: un solo h1 por pantalla (el del encabezado)', () => {
 describe('Grupo C: fecha de los avisos de la campana', () => {
   it('la fecha usa el texto tenue de la paleta (no el gris de Quasar)', () => {
     const campana = leerC('../src/components/CampanaAvisos.vue')
-    assert.match(campana.split('<script')[0], /<q-item-label caption class="campana-avisos__fecha">/)
-    assert.match(reglaDe(campana, 'campana-avisos__fecha') ?? '', /color:\s*var\(--dg-texto-tenue\)/)
+    assert.match(
+      campana.split('<script')[0],
+      /<q-item-label caption class="campana-avisos__fecha">/,
+    )
+    assert.match(
+      reglaDe(campana, 'campana-avisos__fecha') ?? '',
+      /color:\s*var\(--dg-texto-tenue\)/,
+    )
   })
 })

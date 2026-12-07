@@ -78,7 +78,11 @@ describe('proximaJunta', () => {
 
   it('redondea hacia arriba: a menos de un segundo de empezar todavía marca 1 s, no 0', () => {
     const casi = new Date(2026, 10, 23, 10, 29, 59, 600)
-    const resultado = proximaJunta([junta(1, '2026-11-23 10:30:00', '2026-11-23 11:00:00')], casi, YO)
+    const resultado = proximaJunta(
+      [junta(1, '2026-11-23 10:30:00', '2026-11-23 11:00:00')],
+      casi,
+      YO,
+    )
     assert.equal(resultado.enCurso, false)
     assert.equal(resultado.segundos, 1)
   })

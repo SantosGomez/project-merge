@@ -21,7 +21,13 @@ describe('A: textos', () => {
   it('«Último acceso» se lee DD-MM-AAAA HH:mm y «Aún no ha entrado»; el orden sigue igual', () => {
     assert.equal(textoUltimoAcceso('2026-11-09 10:22:33'), '09-11-2026 10:22')
     assert.equal(textoUltimoAcceso(null), 'Aún no ha entrado')
-    const fila = usuarioAFila({ id: 1, nombre: 'A', correo: 'a@b.mx', rol: 'contador', ultimo_acceso_en: null })
+    const fila = usuarioAFila({
+      id: 1,
+      nombre: 'A',
+      correo: 'a@b.mx',
+      rol: 'contador',
+      ultimo_acceso_en: null,
+    })
     assert.equal(fila.ultimoAccesoTexto, 'Aún no ha entrado')
     assert.match(plantillaDe(pagina), /\{\{ props\.row\.ultimoAccesoTexto \}\}/)
     assert.match(scriptDe(pagina), /format: \(_valor, fila\) => fila\.ultimoAccesoTexto/)
@@ -36,19 +42,31 @@ describe('A: textos', () => {
   })
 
   it('el correo repetido y la cuenta que ya no existe se explican en tú', () => {
-    assert.match(alta, /Ese correo ya tiene una cuenta\. Usa otro o restablece la contraseña de esa cuenta\./)
+    assert.match(
+      alta,
+      /Ese correo ya tiene una cuenta\. Usa otro o restablece la contraseña de esa cuenta\./,
+    )
     assert.match(restablecer, /Esta cuenta ya no existe; puede que otra persona la haya borrado\./)
     assert.match(restablecer, /emit\('cuenta-inexistente'\)/)
   })
 
   it('avisos de éxito con el nombre de la cuenta', () => {
-    assert.ok(pagina.includes('`Cuenta de ${nombre} creada. Comparte la contraseña temporal por un medio seguro.`'))
-    assert.ok(pagina.includes('`Contraseña de ${nombre} restablecida; sus sesiones abiertas se cerraron.`'))
+    assert.ok(
+      pagina.includes(
+        '`Cuenta de ${nombre} creada. Comparte la contraseña temporal por un medio seguro.`',
+      ),
+    )
+    assert.ok(
+      pagina.includes('`Contraseña de ${nombre} restablecida; sus sesiones abiertas se cerraron.`'),
+    )
   })
 
   it('una sola ayuda de contraseña y aviso al restablecer la propia cuenta', () => {
     for (const fuente of [alta, restablecer]) {
-      assert.match(fuente, /Es temporal: al iniciar sesión, la persona tendrá que cambiarla por la suya\./)
+      assert.match(
+        fuente,
+        /Es temporal: al iniciar sesión, la persona tendrá que cambiarla\s+por la suya\./,
+      )
       assert.doesNotMatch(fuente, /compártela con la persona por un medio seguro\.<\/q-tooltip>/)
     }
     assert.match(plantillaDe(restablecer), /Es tu propia cuenta: al guardar se cerrará tu sesión/)
@@ -56,7 +74,10 @@ describe('A: textos', () => {
 })
 
 describe('B: comportamiento', () => {
-  for (const [nombre, fuente] of [['alta', alta], ['restablecer', restablecer]]) {
+  for (const [nombre, fuente] of [
+    ['alta', alta],
+    ['restablecer', restablecer],
+  ]) {
     it(`${nombre}: no pierde lo escrito y lleva el foco al primer campo y al primer error`, () => {
       const plantilla = plantillaDe(fuente)
       assert.match(plantilla, /:persistent="guardando \|\| hayDatosSinGuardar"/)
@@ -85,7 +106,10 @@ describe('B: comportamiento', () => {
     assert.match(script, /const refrescar = async/)
     assert.match(script, /addEventListener\('visibilitychange', alVolver\)/)
     assert.match(script, /removeEventListener\('visibilitychange', alVolver\)/)
-    const alCrear = script.slice(script.indexOf('const alCrearUsuario'), script.indexOf('const alVolver'))
+    const alCrear = script.slice(
+      script.indexOf('const alCrearUsuario'),
+      script.indexOf('const alVolver'),
+    )
     assert.match(alCrear, /refrescar\(\{ avisarFallo: true \}\)/)
     assert.doesNotMatch(alCrear, /\bcargar\(\)/)
   })
@@ -105,7 +129,10 @@ describe('C: accesibilidad y paleta', () => {
 
   it('botones de 44 px, sin hexadecimales, paginación de 10 y roles escritos en un solo lugar', () => {
     const plantilla = plantillaDe(pagina)
-    const botones = plantilla.split('<q-btn').slice(1).map((b) => b.slice(0, b.indexOf('>')))
+    const botones = plantilla
+      .split('<q-btn')
+      .slice(1)
+      .map((b) => b.slice(0, b.indexOf('>')))
     for (const b of botones) assert.doesNotMatch(b, /\bdense\b/)
     assert.doesNotMatch(estilosDe(pagina), /#[0-9a-fA-F]{3,6}\b/)
     assert.match(scriptDe(pagina), /const paginacion = ref\(\{ rowsPerPage: 10 \}\)/)
@@ -123,7 +150,10 @@ describe('C: accesibilidad y paleta', () => {
 })
 
 describe('D: movimiento', () => {
-  for (const [nombre, fuente] of [['alta', alta], ['restablecer', restablecer]]) {
+  for (const [nombre, fuente] of [
+    ['alta', alta],
+    ['restablecer', restablecer],
+  ]) {
     it(`${nombre}: entra y sale como los demás diálogos y sus botones responden al presionar`, () => {
       const plantilla = plantillaDe(fuente)
       assert.match(plantilla, /transition-show="dialogo-entra"\s+transition-hide="dialogo-sale"/)
@@ -132,7 +162,10 @@ describe('D: movimiento', () => {
   }
 
   it('«Nuevo usuario» responde al presionar', () => {
-    assert.match(plantillaDe(pagina), /label="Nuevo usuario"[\s\S]*?class="control-touch boton-presionable"/)
+    assert.match(
+      plantillaDe(pagina),
+      /label="Nuevo usuario"[\s\S]*?class="control-touch boton-presionable"/,
+    )
   })
 })
 

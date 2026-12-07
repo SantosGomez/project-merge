@@ -7,7 +7,8 @@ import assert from 'node:assert/strict'
 import { createPinia, setActivePinia } from 'pinia'
 
 // El módulo aún no existe: importarlo debe lanzar MODULE_NOT_FOUND (en rojo).
-const crearAuxiliarService = (await import('../src/services/auxiliarService.js')).crearAuxiliarService
+const crearAuxiliarService = (await import('../src/services/auxiliarService.js'))
+  .crearAuxiliarService
 const crearAuxiliaresStore = (await import('../src/stores/auxiliares.js')).crearAuxiliaresStore
 
 const montarStore = (servicio) => {
@@ -29,7 +30,10 @@ beforeEach(() => {
 
 const apiFalso = {
   get: async () => ({
-    data: { auxiliares: [{ id: 2, nombre: 'Auxiliar Dos' }], contadores: [{ id: 2, nombre: 'Auxiliar Dos' }] },
+    data: {
+      auxiliares: [{ id: 2, nombre: 'Auxiliar Dos' }],
+      contadores: [{ id: 2, nombre: 'Auxiliar Dos' }],
+    },
   }),
   post: async () => ({ data: { mensaje: 'Auxiliar asignado.' } }),
   delete: async () => ({ data: { mensaje: 'Auxiliar quitado.' } }),
@@ -81,7 +85,11 @@ describe('Grupo B: store de auxiliares', () => {
   })
 
   it('al fallar la carga, error tiene tres partes y no se vacía la lista previa', async () => {
-    const servicioFallo = { listarAuxiliares: async () => { throw new Error('caída') } }
+    const servicioFallo = {
+      listarAuxiliares: async () => {
+        throw new Error('caída')
+      },
+    }
     const store = montarStore(servicioFallo)
     store.auxiliares = [{ id: 5, nombre: 'Previo' }]
 
@@ -97,7 +105,10 @@ describe('Grupo B: store de auxiliares', () => {
   it('asignarAuxiliar deshabilita mientras guarda y limpia el error', async () => {
     let llamada = 0
     const servicio = {
-      asignarAuxiliar: async () => { llamada += 1; return { mensaje: 'Ok.' } },
+      asignarAuxiliar: async () => {
+        llamada += 1
+        return { mensaje: 'Ok.' }
+      },
       listarAuxiliares: async () => [],
     }
     const store = montarStore(servicio)

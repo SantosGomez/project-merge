@@ -1,0 +1,3 @@
+# Copias del backend: deben quedar idénticas a las de Backend/src/modulos/documentos/logica
+src/modulos/documentos/logica/normalizar.js
+src/modulos/documentos/logica/estadosDocumento.js

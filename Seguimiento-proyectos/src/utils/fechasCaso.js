@@ -8,9 +8,7 @@ const FORMATO_ISO = /^(\d{4})-(\d{2})-(\d{2})$/
 /** Comprueba que el día exista en ese mes (rechaza 31-02, 32-01...). */
 const fechaReal = (anio, mes, dia) => {
   const fecha = new Date(anio, mes - 1, dia)
-  return (
-    fecha.getFullYear() === anio && fecha.getMonth() === mes - 1 && fecha.getDate() === dia
-  )
+  return fecha.getFullYear() === anio && fecha.getMonth() === mes - 1 && fecha.getDate() === dia
 }
 
 /**

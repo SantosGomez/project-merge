@@ -299,7 +299,11 @@ test('login con la casilla envía mantener_sesion y deja la sesión marcada como
 
   const sesion = await servicio.login('admin@prueba.local', 'clave', true)
 
-  assert.deepEqual(api.llamadas[0].cuerpo, { correo: 'admin@prueba.local', password: 'clave', mantener_sesion: true })
+  assert.deepEqual(api.llamadas[0].cuerpo, {
+    correo: 'admin@prueba.local',
+    password: 'clave',
+    mantener_sesion: true,
+  })
   assert.equal(sesion.persistente, true)
   assert.equal(almacen.getItem(CLAVES_SESION.persistente), '1')
   assert.equal(servicio.getPersistente(), true)
@@ -318,7 +322,10 @@ test('login sin la casilla no envía mantener_sesion ni marca la sesión', async
 })
 
 test('setSesion borra lo de la sesión anterior antes de guardar la nueva', () => {
-  const almacen = crearAlmacenFalso({ [CLAVES_SESION.persistente]: '1', [CLAVES_SESION.cambioPendiente]: '1' })
+  const almacen = crearAlmacenFalso({
+    [CLAVES_SESION.persistente]: '1',
+    [CLAVES_SESION.cambioPendiente]: '1',
+  })
   const servicio = crearAuthService({ api: crearApiFalsa(), almacen })
 
   servicio.setSesion({ rol: 'contador', id: 3, nombre: 'C', persistente: false })
@@ -329,7 +336,12 @@ test('setSesion borra lo de la sesión anterior antes de guardar la nueva', () =
 })
 
 test('login guarda la marca de «Mis actividades» solo si el backend la envía en true', async () => {
-  for (const [enviado, esperado] of [[true, '1'], [false, null], [undefined, null], ['true', null]]) {
+  for (const [enviado, esperado] of [
+    [true, '1'],
+    [false, null],
+    [undefined, null],
+    ['true', null],
+  ]) {
     const api = crearApiFalsa({ datos: { ...CUERPO_LOGIN, actividades_habilitadas: enviado } })
     const almacen = crearAlmacenFalso()
     const servicio = crearAuthService({ api, almacen })

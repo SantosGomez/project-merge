@@ -70,7 +70,9 @@
               class="control-touch gt-xs boton-presionable"
               @click="chatAbierto = true"
             >
-              <q-tooltip>Abre el chat con el administrador y los contadores de esta auditoría.</q-tooltip>
+              <q-tooltip
+                >Abre el chat con el administrador y los contadores de esta auditoría.</q-tooltip
+              >
             </q-btn>
             <q-btn
               flat
@@ -226,7 +228,9 @@
           aria-haspopup="dialog"
           @click="chatAbierto = true"
         >
-          <q-tooltip anchor="center left" self="center right">Abre el chat de esta auditoría.</q-tooltip>
+          <q-tooltip anchor="center left" self="center right"
+            >Abre el chat de esta auditoría.</q-tooltip
+          >
         </q-btn>
       </q-page-sticky>
     </template>
@@ -350,7 +354,8 @@ const refrescar = async () => {
   } catch {
     $q.notify({
       type: 'negative',
-      message: 'El evento se guardó, pero el semáforo y el próximo plazo no se actualizaron. Recarga la página.',
+      message:
+        'El evento se guardó, pero el semáforo y el próximo plazo no se actualizaron. Recarga la página.',
     })
   }
 }
@@ -634,7 +639,6 @@ const imprimir = () => window.print()
 .ficha__contador {
   margin: 0 4px 4px 0;
 }
-
 
 @media (min-width: 1024px) {
   .ficha {

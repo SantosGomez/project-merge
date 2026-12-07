@@ -8,7 +8,12 @@
       'caso-item--sin-estrella': soloCambiaEstado || !puedeMarcarImportante || soloConsulta,
     }"
   >
-    <q-item-section v-if="!soloLectura && !soloCambiaEstado && puedeMarcarImportante" avatar v-show="!soloConsulta" class="caso-item__estrella">
+    <q-item-section
+      v-if="!soloLectura && !soloCambiaEstado && puedeMarcarImportante"
+      avatar
+      v-show="!soloConsulta"
+      class="caso-item__estrella"
+    >
       <q-btn
         flat
         round
@@ -52,12 +57,20 @@
         </span>
       </q-item-label>
 
-      <q-item-label v-if="caso.description" caption lines="2" class="caso-item__descripcion" :title="caso.description">
+      <q-item-label
+        v-if="caso.description"
+        caption
+        lines="2"
+        class="caso-item__descripcion"
+        :title="caso.description"
+      >
         {{ caso.description }}
       </q-item-label>
 
       <q-item-label caption class="caso-item__fechas">
-        <span v-if="caso.startDate"><q-icon name="event" aria-hidden="true" /> Inicio {{ caso.startDate }}</span>
+        <span v-if="caso.startDate"
+          ><q-icon name="event" aria-hidden="true" /> Inicio {{ caso.startDate }}</span
+        >
         <span
           v-if="caso.dueDate"
           class="caso-item__vence"
@@ -68,7 +81,8 @@
           <q-tooltip>{{ ayudaVence }}</q-tooltip>
         </span>
         <span v-if="caso.inProgressSince && !soloLectura" class="caso-item__ayuda">
-          <q-icon name="play_circle_outline" aria-hidden="true" /> En proceso desde {{ caso.inProgressSince }}
+          <q-icon name="play_circle_outline" aria-hidden="true" /> En proceso desde
+          {{ caso.inProgressSince }}
           <q-tooltip>Primer día en que el caso pasó a «En proceso».</q-tooltip>
         </span>
       </q-item-label>
@@ -127,11 +141,15 @@
             </q-item-section>
           </q-item>
         </template>
-        <q-tooltip v-if="!selectorAbierto">Cambia la prioridad y avisa al contador. La fecha de vencimiento no cambia.</q-tooltip>
+        <q-tooltip v-if="!selectorAbierto"
+          >Cambia la prioridad y avisa al contador. La fecha de vencimiento no cambia.</q-tooltip
+        >
       </q-select>
       <span class="caso-item__estado-fijo">
         {{ STATUS_LABELS[caso.status] ?? caso.status }}
-        <q-tooltip>Pendiente: sin empezar. En proceso: en trabajo. Finalizado: terminado.</q-tooltip>
+        <q-tooltip
+          >Pendiente: sin empezar. En proceso: en trabajo. Finalizado: terminado.</q-tooltip
+        >
       </span>
     </q-item-section>
 
@@ -165,7 +183,9 @@
           <div class="row items-center q-gutter-x-xs no-wrap">
             <span
               class="punto-estado-sm"
-              :style="{ '--dot-color': `var(--dg-estado-${(scope.opt?.value ?? caso.status)?.replace(/_/g, '-')})` }"
+              :style="{
+                '--dot-color': `var(--dg-estado-${(scope.opt?.value ?? caso.status)?.replace(/_/g, '-')})`,
+              }"
             />
             <span class="text-weight-medium">{{ scope.opt?.label ?? scope.opt }}</span>
           </div>
@@ -194,7 +214,9 @@
       <!-- Con «Mi trabajo» en lectura el estado se ve como texto: no se puede cambiar. -->
       <span v-else class="caso-item__estado-fijo">
         {{ STATUS_LABELS[caso.status] ?? caso.status }}
-        <q-tooltip>Pendiente: sin empezar. En proceso: en trabajo. Finalizado: terminado.</q-tooltip>
+        <q-tooltip
+          >Pendiente: sin empezar. En proceso: en trabajo. Finalizado: terminado.</q-tooltip
+        >
       </span>
       <q-btn
         flat
@@ -208,7 +230,9 @@
         class="control-touch boton-presionable"
         @click="emit('ver')"
       >
-        <q-tooltip>Abre la ficha del caso en modo consulta. Desde ahí no puedes modificar nada.</q-tooltip>
+        <q-tooltip
+          >Abre la ficha del caso en modo consulta. Desde ahí no puedes modificar nada.</q-tooltip
+        >
       </q-btn>
       <q-btn
         v-if="destinosPasar.length > 0"
@@ -252,7 +276,10 @@
         class="control-touch boton-presionable"
         @click="emit('editar')"
       >
-        <q-tooltip>Abre el formulario para cambiar la información del caso, incluida la prioridad.</q-tooltip>
+        <q-tooltip
+          >Abre el formulario para cambiar la información del caso, incluida la
+          prioridad.</q-tooltip
+        >
       </q-btn>
     </q-item-section>
   </q-item>
@@ -329,7 +356,7 @@ const esCasoDeOtroContador = computed(
     Boolean(props.caso.contadorNombre) &&
     props.contadorAutenticadoId !== null &&
     props.caso.counterId !== undefined &&
-    String(props.caso.counterId) !== String(props.contadorAutenticadoId)
+    String(props.caso.counterId) !== String(props.contadorAutenticadoId),
 )
 
 /*
@@ -346,7 +373,8 @@ const destinosPasar = computed(() =>
 )
 
 const ayudaDuenio = computed(() => {
-  if (props.soloLectura) return 'Caso de un auxiliar de este contador: el contador lo marcó como importante.'
+  if (props.soloLectura)
+    return 'Caso de un auxiliar de este contador: el contador lo marcó como importante.'
   return soloCambiaEstado.value
     ? 'Este caso es del contador al que apoyas: solo puedes cambiar su estado.'
     : 'Este caso es de tu auxiliar: puedes editarlo completo.'
@@ -368,7 +396,7 @@ const ayudaVence = computed(() => {
 const ayudaEstado = computed(() =>
   soloCambiaEstado.value
     ? 'Solo puedes cambiar el estado. Los demás datos los edita el contador dueño.'
-    : 'Pendiente: sin empezar. En proceso: en trabajo. Finalizado: terminado.'
+    : 'Pendiente: sin empezar. En proceso: en trabajo. Finalizado: terminado.',
 )
 
 /* El verde de Finalizado aplica al contador y a la vista de consulta del administrador. */
@@ -563,7 +591,6 @@ const opcionesPrioridad = PRIORITIES.map((p) => ({ label: PRIORITY_LABELS[p], va
   color: var(--dg-exito);
 }
 
-
 /* En celular, las acciones bajan a su propia línea, alineadas con los datos. */
 @media (max-width: 599px) {
   .caso-item__acciones {
@@ -587,5 +614,4 @@ const opcionesPrioridad = PRIORITIES.map((p) => ({ label: PRIORITY_LABELS[p], va
     width: auto;
   }
 }
-
 </style>

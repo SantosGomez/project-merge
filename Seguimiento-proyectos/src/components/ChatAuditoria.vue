@@ -28,13 +28,23 @@
       <q-separator />
 
       <q-scroll-area ref="areaMensajes" class="chat-auditoria__mensajes col">
-        <div class="chat-auditoria__lista" role="log" aria-live="polite" aria-label="Mensajes de la auditoría">
+        <div
+          class="chat-auditoria__lista"
+          role="log"
+          aria-live="polite"
+          aria-label="Mensajes de la auditoría"
+        >
           <ScreenLoader v-if="cargando" text="Cargando los mensajes…" />
 
           <ErrorState v-else-if="errorCarga" :detail="errorCarga" @retry="cargar" />
 
           <div v-else-if="mensajes.length === 0" class="chat-auditoria__vacio">
-            <q-icon name="chat_bubble_outline" size="32px" color="dg-texto-tenue" aria-hidden="true" />
+            <q-icon
+              name="chat_bubble_outline"
+              size="32px"
+              color="dg-texto-tenue"
+              aria-hidden="true"
+            />
             <p>Todavía no hay mensajes. Escribe el primero para el equipo de esta auditoría.</p>
           </div>
 
@@ -60,8 +70,8 @@
 
       <q-card-section v-if="soloLectura" class="chat-auditoria__redactar">
         <p class="text-body2 q-mb-none" role="status">
-          Solo puedes leer los mensajes: no puedes escribir en esta auditoría. Si necesitas hacerlo, pídele a un
-          administrador que cambie tus permisos.
+          Solo puedes leer los mensajes: no puedes escribir en esta auditoría. Si necesitas hacerlo,
+          pídele a un administrador que cambie tus permisos.
         </p>
       </q-card-section>
       <q-card-section v-else class="chat-auditoria__redactar">

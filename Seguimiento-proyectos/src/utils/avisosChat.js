@@ -18,7 +18,12 @@ const RECORTE = 120
  */
 export const avisoDeMensaje = (datos, { esContador, usuarioId, chatAbiertoId }) => {
   const autor = datos?.mensaje?.autor
-  if (!esContador || !autor || autor.id === Number(usuarioId) || chatAbiertoId === datos.auditoriaId) {
+  if (
+    !esContador ||
+    !autor ||
+    autor.id === Number(usuarioId) ||
+    chatAbiertoId === datos.auditoriaId
+  ) {
     return null
   }
   const texto = String(datos.mensaje.texto ?? '').replace(/\s+/g, ' ')

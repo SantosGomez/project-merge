@@ -53,7 +53,10 @@ describe('A: textos', () => {
 
   it('ayuda corta que no se imprime y avisos sin confusión', () => {
     assert.match(estilosDe(bitacora), /@media print[\s\S]*\.bitacora__ayuda/)
-    assert.match(ficha, /El evento se guardó, pero el semáforo y el próximo plazo no se actualizaron\./)
+    assert.match(
+      ficha,
+      /El evento se guardó, pero el semáforo y el próximo plazo no se actualizaron\./,
+    )
     assert.match(bitacora, /label: 'Borrar evento'/)
   })
 })
@@ -64,7 +67,10 @@ describe('B: comportamiento', () => {
     assert.match(script, /Se guardó, pero no se pudo actualizar la bitácora\./)
     assert.match(script, /const releerTrasCambio = async/)
     for (const funcion of ['guardar', 'registrarEntrega']) {
-      const cuerpo = script.slice(script.indexOf(`const ${funcion} = `), script.indexOf('\n}\n', script.indexOf(`const ${funcion} = `)))
+      const cuerpo = script.slice(
+        script.indexOf(`const ${funcion} = `),
+        script.indexOf('\n}\n', script.indexOf(`const ${funcion} = `)),
+      )
       const intento = cuerpo.slice(cuerpo.indexOf('try {'), cuerpo.indexOf('} catch'))
       assert.doesNotMatch(intento, /releer/, `${funcion}: releer va fuera del try del guardado`)
     }
@@ -114,7 +120,14 @@ describe('C: accesibilidad y paleta', () => {
   it('el formulario de eventos asocia cada etiqueta con su campo; asterisco oculto', () => {
     const plantilla = plantillaDe(bitacora)
     assert.doesNotMatch(plantilla, /<label class="form-label">/)
-    for (const id of ['ev-evento', 'ev-fase', 'ev-estado', 'ev-folio', 'ev-descripcion', 'ev-observaciones']) {
+    for (const id of [
+      'ev-evento',
+      'ev-fase',
+      'ev-estado',
+      'ev-folio',
+      'ev-descripcion',
+      'ev-observaciones',
+    ]) {
       assert.match(plantilla, new RegExp(`<label for="${id}"`))
       assert.match(plantilla, new RegExp(`<q-(input|select)\\s[^>]*for="${id}"`))
     }
@@ -130,7 +143,10 @@ describe('C: accesibilidad y paleta', () => {
   })
 
   it('en celular «Mensajes» no se repite y el botón flotante no tapa la bitácora', () => {
-    assert.match(plantillaDe(ficha), /label="Mensajes"[\s\S]*?class="control-touch gt-xs boton-presionable"/)
+    assert.match(
+      plantillaDe(ficha),
+      /label="Mensajes"[\s\S]*?class="control-touch gt-xs boton-presionable"/,
+    )
     assert.match(estilosDe(ficha), /@media \(max-width: 599px\)[\s\S]*padding-bottom:\s*88px/)
   })
 
@@ -140,8 +156,14 @@ describe('C: accesibilidad y paleta', () => {
 
   it('la tabla de escritorio tiene «Mensajes» y abre el chat sin abrir la ficha', () => {
     assert.match(tabla, /defineEmits\(\['ver-detalle', 'editar', 'abrir-chat'\]\)/)
-    assert.match(plantillaDe(tabla), /icon="forum"[\s\S]*?@click\.stop="emit\('abrir-chat', props\.row\)"/)
-    assert.match(plantillaDe(lista), /<AuditoriasTabla[\s\S]*?@abrir-chat="\(fila\) => \(chatAbierto = fila\)"/)
+    assert.match(
+      plantillaDe(tabla),
+      /icon="forum"[\s\S]*?@click\.stop="emit\('abrir-chat', props\.row\)"/,
+    )
+    assert.match(
+      plantillaDe(lista),
+      /<AuditoriasTabla[\s\S]*?@abrir-chat="\(fila\) => \(chatAbierto = fila\)"/,
+    )
   })
 })
 
@@ -156,7 +178,10 @@ describe('D: movimiento', () => {
     assert.match(plantillaDe(bitacora), /<transition name="bitacora-form">/)
     assert.match(estilosDe(bitacora), /\.bitacora-form-enter-active/)
     assert.match(plantillaDe(bitacora), /label="Agregar evento"[\s\S]*?boton-presionable/)
-    assert.match(plantillaDe(chat), /class="chat-auditoria__enviar control-touch boton-presionable"/)
+    assert.match(
+      plantillaDe(chat),
+      /class="chat-auditoria__enviar control-touch boton-presionable"/,
+    )
     assert.doesNotMatch(estilosDe(chat), /\.chat-auditoria__enviar:active/)
   })
 

@@ -51,7 +51,9 @@
           label="Ver mis auxiliares"
           :to="{ name: 'mi-perfil' }"
         >
-          <q-tooltip>Abre «Mi perfil», donde agregas o quitas a los auxiliares que te apoyan.</q-tooltip>
+          <q-tooltip
+            >Abre «Mi perfil», donde agregas o quitas a los auxiliares que te apoyan.</q-tooltip
+          >
         </q-btn>
         <q-btn
           v-else-if="pestana === 'auditorias'"
@@ -86,7 +88,13 @@
         <q-tab v-if="tieneEquipo" name="equipo" icon="groups" label="Mi equipo">
           <q-tooltip>Casos de tus auxiliares: cifras del equipo y detalle por auxiliar.</q-tooltip>
         </q-tab>
-        <q-tab v-if="session.esContador" name="auditorias" v-show="veAuditorias" icon="fact_check" label="Auditorías">
+        <q-tab
+          v-if="session.esContador"
+          name="auditorias"
+          v-show="veAuditorias"
+          icon="fact_check"
+          label="Auditorías"
+        >
           <q-tooltip>Indicadores y avance por fase de tus auditorías.</q-tooltip>
         </q-tab>
       </q-tabs>
@@ -115,7 +123,12 @@
           />
 
           <!-- Reserva el lugar de la agenda mientras carga: la página no salta al aparecer. -->
-          <q-skeleton v-if="cases.cargando" type="rect" height="180px" class="dashboard-page__esqueleto" />
+          <q-skeleton
+            v-if="cases.cargando"
+            type="rect"
+            height="180px"
+            class="dashboard-page__esqueleto"
+          />
           <AgendaCasos
             v-else-if="!cases.error"
             v-aparecer="{ orden: 3 }"
@@ -217,7 +230,8 @@ const pestanas = computed(() => [
 ])
 const pestana = computed({
   get: () =>
-    pestanas.value.includes(route.query.tab) && (route.query.tab !== 'auditorias' || veAuditorias.value)
+    pestanas.value.includes(route.query.tab) &&
+    (route.query.tab !== 'auditorias' || veAuditorias.value)
       ? route.query.tab
       : 'casos',
   set: (valor) => router.replace({ query: { ...route.query, tab: valor } }),
@@ -274,7 +288,8 @@ const casoCambiando = ref(null)
  */
 const guardarCambio = async (casoId, cambios) => {
   if (casoCambiando.value !== null) return
-  const cliente = cases.casos.find((caso) => String(caso.id) === String(casoId))?.cliente ?? 'este cliente'
+  const cliente =
+    cases.casos.find((caso) => String(caso.id) === String(casoId))?.cliente ?? 'este cliente'
   casoCambiando.value = casoId
   const resultado = await cases.actualizarCaso(casoId, cambios)
   casoCambiando.value = null
@@ -293,7 +308,14 @@ const guardarCambio = async (casoId, cambios) => {
       message: `No se guardó el cambio del caso de ${cliente}.`,
       caption: resultado.error?.mensaje ?? 'Revisa tu conexión y vuelve a intentarlo.',
       timeout: 8000,
-      actions: [{ label: 'Reintentar', color: 'dg-texto-claro', noCaps: true, handler: () => guardarCambio(casoId, cambios) }],
+      actions: [
+        {
+          label: 'Reintentar',
+          color: 'dg-texto-claro',
+          noCaps: true,
+          handler: () => guardarCambio(casoId, cambios),
+        },
+      ],
     })
   }
 }
@@ -306,7 +328,8 @@ const guardarCambio = async (casoId, cambios) => {
 const cambiarEstado = async (casoId, estado) => {
   // Un guardado a la vez: «Deshacer» no se cruza con otro cambio en curso.
   if (casoCambiando.value !== null) return
-  const cliente = cases.casos.find((caso) => String(caso.id) === String(casoId))?.cliente ?? 'este cliente'
+  const cliente =
+    cases.casos.find((caso) => String(caso.id) === String(casoId))?.cliente ?? 'este cliente'
   casoCambiando.value = casoId
   const resultado = await cases.actualizarCaso(casoId, { estado })
   casoCambiando.value = null
@@ -318,7 +341,14 @@ const cambiarEstado = async (casoId, estado) => {
       // Finalizar se hace con un clic: se puede deshacer (desde la agenda solo se finaliza lo que estaba En proceso).
       actions:
         estado === 'finalizado'
-          ? [{ label: 'Deshacer', color: 'dg-texto-claro', noCaps: true, handler: () => cambiarEstado(casoId, 'en_proceso') }]
+          ? [
+              {
+                label: 'Deshacer',
+                color: 'dg-texto-claro',
+                noCaps: true,
+                handler: () => cambiarEstado(casoId, 'en_proceso'),
+              },
+            ]
           : [],
     })
   } else if (!resultado.descartado) {
@@ -328,7 +358,12 @@ const cambiarEstado = async (casoId, estado) => {
       caption: resultado.error?.mensaje ?? 'Revisa tu conexión y vuelve a intentarlo.',
       timeout: 8000,
       actions: [
-        { label: 'Reintentar', color: 'dg-texto-claro', noCaps: true, handler: () => cambiarEstado(casoId, estado) },
+        {
+          label: 'Reintentar',
+          color: 'dg-texto-claro',
+          noCaps: true,
+          handler: () => cambiarEstado(casoId, estado),
+        },
       ],
     })
   }
@@ -410,7 +445,6 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', actualiza
 .dashboard-page__esqueleto {
   border-radius: 12px;
 }
-
 
 /* El botón de Quasar trae la clase `no-outline`; el foco se refuerza a propósito (RNF-07). */
 .dashboard-page__ir-btn:focus-visible {

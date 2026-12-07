@@ -278,7 +278,9 @@ $curva-salida: cubic-bezier(0.23, 1, 0.32, 1);
   border-radius: 10px !important;
   border-color: var(--dg-borde) !important;
   box-shadow: var(--dg-sombra-campo);
-  transition: box-shadow 160ms $curva-salida, border-color 160ms $curva-salida;
+  transition:
+    box-shadow 160ms $curva-salida,
+    border-color 160ms $curva-salida;
 }
 
 .input-moderno:hover .q-field__control,
@@ -416,7 +418,9 @@ $curva-salida: cubic-bezier(0.23, 1, 0.32, 1);
  * Uso: transition-show="dialogo-entra" transition-hide="dialogo-sale" :transition-duration="220".
  */
 .q-transition--dialogo-entra-enter-active {
-  transition: opacity 220ms $curva-salida, transform 220ms $curva-salida;
+  transition:
+    opacity 220ms $curva-salida,
+    transform 220ms $curva-salida;
 }
 
 .q-transition--dialogo-entra-enter-from {
@@ -425,7 +429,9 @@ $curva-salida: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .q-transition--dialogo-sale-leave-active {
-  transition: opacity 150ms $curva-salida, transform 150ms $curva-salida;
+  transition:
+    opacity 150ms $curva-salida,
+    transform 150ms $curva-salida;
 }
 
 .q-transition--dialogo-sale-leave-to {

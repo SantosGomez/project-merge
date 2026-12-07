@@ -56,7 +56,10 @@
               <template #prepend>
                 <q-icon name="person" aria-hidden="true" />
               </template>
-              <q-tooltip>Nombre que se verá en el menú y en el directorio; sin títulos como Lic. o Ing.</q-tooltip>
+              <q-tooltip
+                >Nombre que se verá en el menú y en el directorio; sin títulos como Lic. o
+                Ing.</q-tooltip
+              >
             </q-input>
             <p id="nuevo-nombre-ayuda" class="form-help">Máximo 150 caracteres.</p>
           </div>
@@ -84,9 +87,14 @@
               <template #prepend>
                 <q-icon name="mail" aria-hidden="true" />
               </template>
-              <q-tooltip>Correo con el que la persona iniciará sesión; no puede repetir uno existente.</q-tooltip>
+              <q-tooltip
+                >Correo con el que la persona iniciará sesión; no puede repetir uno
+                existente.</q-tooltip
+              >
             </q-input>
-            <p id="nuevo-correo-ayuda" class="form-help">Máximo 150 caracteres. No puede estar ya en uso.</p>
+            <p id="nuevo-correo-ayuda" class="form-help">
+              Máximo 150 caracteres. No puede estar ya en uso.
+            </p>
           </div>
 
           <div v-if="!esEdicion" class="form-group">
@@ -122,7 +130,9 @@
                   class="control-touch boton-presionable"
                   @click="verPassword = !verPassword"
                 >
-                  <q-tooltip>{{ verPassword ? 'Ocultar contraseña' : 'Mostrar contraseña' }}</q-tooltip>
+                  <q-tooltip>{{
+                    verPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
+                  }}</q-tooltip>
                 </q-btn>
                 <q-btn
                   v-if="verPassword && password"
@@ -139,7 +149,8 @@
               </template>
             </q-input>
             <p id="nuevo-password-ayuda" class="form-help">
-              Mínimo 12 caracteres. Es temporal: al iniciar sesión, la persona tendrá que cambiarla por la suya. Compártela por un medio seguro.
+              Mínimo 12 caracteres. Es temporal: al iniciar sesión, la persona tendrá que cambiarla
+              por la suya. Compártela por un medio seguro.
             </p>
             <FuerzaContrasena :password="password" />
           </div>
@@ -202,9 +213,10 @@
               Al guardar con otro rol, la persona tendrá que volver a iniciar sesión.
             </p>
             <p id="nuevo-rol-ayuda" class="form-help">
-              Administrador ve el dashboard; Contador registra sus casos; Auxiliar apoya a un contador
-              (tiene sus casos y cambia el estado de los de su contador); Usuario de sistema administra
-              las cuentas; Recepcionista consulta el directorio; Administrativo usa Mi Calendario y Honorarios.
+              Administrador ve el dashboard; Contador registra sus casos; Auxiliar apoya a un
+              contador (tiene sus casos y cambia el estado de los de su contador); Usuario de
+              sistema administra las cuentas; Recepcionista consulta el directorio; Administrativo
+              usa Mi Calendario y Honorarios.
             </p>
           </div>
 
@@ -234,14 +246,18 @@
               @popup-hide="selectorAbierto = false"
             >
               <template #prepend><q-icon name="groups" aria-hidden="true" /></template>
-              <q-tooltip v-if="!selectorAbierto">Elige a quién apoyará (solo un contador); también puedes hacerlo después desde el directorio.</q-tooltip>
+              <q-tooltip v-if="!selectorAbierto"
+                >Elige a quién apoyará (solo un contador); también puedes hacerlo después desde el
+                directorio.</q-tooltip
+              >
             </q-select>
             <p v-if="contadorSinCargar" class="form-help">
               No se pudo cargar el contador que apoya; al guardar no se cambiará. Puedes cambiarlo
               con «Contador que apoya» en el directorio.
             </p>
             <p id="nuevo-contadores-ayuda" class="form-help">
-              El auxiliar verá los casos de este contador y podrá cambiar su estado. Se le avisará al contador y al auxiliar.
+              El auxiliar verá los casos de este contador y podrá cambiar su estado. Se le avisará
+              al contador y al auxiliar.
             </p>
           </div>
 
@@ -329,7 +345,9 @@ const opcionesContador = computed(() =>
 )
 // Un auxiliar apoya a un solo contador; la API recibe la lista (vacía o con ese contador).
 const contadorElegido = ref(null)
-const contadoresElegidos = computed(() => (contadorElegido.value === null ? [] : [contadorElegido.value]))
+const contadoresElegidos = computed(() =>
+  contadorElegido.value === null ? [] : [contadorElegido.value],
+)
 
 const opcionesRol = Object.values(PROFILES).map((valor) => ({
   label: formatearRol(valor),
@@ -357,7 +375,8 @@ const hayDatosSinGuardar = computed(() =>
       correo.value.trim().toLowerCase() !== originales.value.correo.toLowerCase() ||
       rol.value !== originales.value.rol ||
       (rol.value === 'auxiliar' && contadorElegido.value !== originales.value.contador)
-    : [nombre.value, correo.value, password.value].some((v) => v.trim() !== '') || rol.value !== null,
+    : [nombre.value, correo.value, password.value].some((v) => v.trim() !== '') ||
+      rol.value !== null,
 )
 
 /** Lee el contador que apoya el auxiliar que se va a editar. */
@@ -380,7 +399,11 @@ const $q = useQuasar()
 const tarjeta = ref(null)
 const verPassword = ref(false)
 
-const DIALOGO = { transitionShow: 'dialogo-entra', transitionHide: 'dialogo-sale', transitionDuration: 220 }
+const DIALOGO = {
+  transitionShow: 'dialogo-entra',
+  transitionHide: 'dialogo-sale',
+  transitionDuration: 220,
+}
 
 // Esc, clic fuera o «Cancelar» con datos escritos: se pregunta antes de perderlos.
 const pedirDescartar = () => {
@@ -389,8 +412,19 @@ const pedirDescartar = () => {
     ...DIALOGO,
     title: '¿Descartar los cambios?',
     message: 'Lo que escribiste en este formulario se perderá.',
-    cancel: { label: 'Seguir editando', flat: true, noCaps: true, class: 'control-touch boton-presionable' },
-    ok: { label: 'Descartar', color: 'dg-error', noCaps: true, unelevated: true, class: 'control-touch boton-presionable' },
+    cancel: {
+      label: 'Seguir editando',
+      flat: true,
+      noCaps: true,
+      class: 'control-touch boton-presionable',
+    },
+    ok: {
+      label: 'Descartar',
+      color: 'dg-error',
+      noCaps: true,
+      unelevated: true,
+      class: 'control-touch boton-presionable',
+    },
     focus: 'cancel',
   }).onOk(() => {
     dialogoAbierto.value = false
@@ -419,7 +453,9 @@ const enfocarPrimerError = () =>
 const copiarPassword = () =>
   copyToClipboard(password.value)
     .then(() => $q.notify({ type: 'positive', message: 'Contraseña copiada.' }))
-    .catch(() => $q.notify({ type: 'negative', message: 'No se pudo copiar; selecciónala y cópiala a mano.' }))
+    .catch(() =>
+      $q.notify({ type: 'negative', message: 'No se pudo copiar; selecciónala y cópiala a mano.' }),
+    )
 
 // Cada apertura empieza sin errores de la vez anterior: vacía en el alta y con la cuenta en la edición.
 watch(dialogoAbierto, (abierto) => {
@@ -497,7 +533,8 @@ const guardarCambios = async () => {
       errores[campo] = mensaje.replace(` sobre ${campo}: `, '. ')
       enfocarPrimerError()
     } else {
-      errorGeneral.value = mensaje || 'No se pudieron guardar los cambios de la cuenta. Intenta de nuevo.'
+      errorGeneral.value =
+        mensaje || 'No se pudieron guardar los cambios de la cuenta. Intenta de nuevo.'
     }
   } finally {
     guardando.value = false
@@ -533,7 +570,8 @@ const darDeAlta = async () => {
   } catch (error) {
     // Solo el correo repetido va bajo «Correo»; cualquier otro error, al aviso general.
     if (error?.codigoHttp === 400 && /ya existe/i.test(error?.mensaje ?? '')) {
-      errores.correo = 'Ese correo ya tiene una cuenta. Usa otro o restablece la contraseña de esa cuenta.'
+      errores.correo =
+        'Ese correo ya tiene una cuenta. Usa otro o restablece la contraseña de esa cuenta.'
       enfocarPrimerError()
     } else {
       errorGeneral.value = error?.mensaje ?? 'No se pudo dar de alta la cuenta. Intenta de nuevo.'
@@ -574,5 +612,4 @@ const darDeAlta = async () => {
 }
 
 /* .form-group, .form-label, .required-mark, .form-help y .error-banner viven en app.scss. */
-
 </style>

@@ -182,10 +182,9 @@ test('decidirAcceso permite P-1 con sesión activa sin cerrarla (RF-10)', () => 
     })
   }
 
-  assert.deepEqual(
-    decidirAcceso({ ruta: RUTA_LOGIN, sesion: { autenticado: false, rol: null } }),
-    { accion: 'permitir' },
-  )
+  assert.deepEqual(decidirAcceso({ ruta: RUTA_LOGIN, sesion: { autenticado: false, rol: null } }), {
+    accion: 'permitir',
+  })
 })
 
 test('decidirAcceso deja entrar al perfil correcto en sus cuatro pantallas (RF-06)', () => {
@@ -247,7 +246,11 @@ test('la tabla de rutas principales tiene una entrada por perfil con pantalla', 
 
   for (const [rol, ruta] of Object.entries(RUTA_PRINCIPAL_POR_ROL)) {
     const nombre = ruta.split('/').filter(Boolean).join('-')
-    assert.equal(PANTALLA_PRINCIPAL_POR_ROL[rol], nombre, `el nombre de ${rol} no deriva de su ruta`)
+    assert.equal(
+      PANTALLA_PRINCIPAL_POR_ROL[rol],
+      nombre,
+      `el nombre de ${rol} no deriva de su ruta`,
+    )
   }
 })
 

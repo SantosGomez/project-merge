@@ -72,7 +72,9 @@
                   class="control-touch"
                   @click="verPassword = !verPassword"
                 >
-                  <q-tooltip>{{ verPassword ? 'Ocultar contraseña' : 'Mostrar contraseña' }}</q-tooltip>
+                  <q-tooltip>{{
+                    verPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
+                  }}</q-tooltip>
                 </q-btn>
                 <q-btn
                   v-if="verPassword && password"
@@ -89,7 +91,8 @@
               </template>
             </q-input>
             <p id="restablecer-password-ayuda" class="form-help">
-              Mínimo 12 caracteres. Es temporal: al iniciar sesión, la persona tendrá que cambiarla por la suya. Compártela por un medio seguro.
+              Mínimo 12 caracteres. Es temporal: al iniciar sesión, la persona tendrá que cambiarla
+              por la suya. Compártela por un medio seguro.
             </p>
             <FuerzaContrasena :password="password" />
           </div>
@@ -157,13 +160,19 @@ const errorGeneral = ref('')
 const guardando = ref(false)
 
 const hayDatosSinGuardar = computed(() => password.value.trim() !== '')
-const esCuentaPropia = computed(() => props.cuenta && String(props.cuenta.id) === String(session.id))
+const esCuentaPropia = computed(
+  () => props.cuenta && String(props.cuenta.id) === String(session.id),
+)
 
 const $q = useQuasar()
 const tarjeta = ref(null)
 const verPassword = ref(false)
 
-const DIALOGO = { transitionShow: 'dialogo-entra', transitionHide: 'dialogo-sale', transitionDuration: 220 }
+const DIALOGO = {
+  transitionShow: 'dialogo-entra',
+  transitionHide: 'dialogo-sale',
+  transitionDuration: 220,
+}
 
 // Esc, clic fuera o «Cancelar» con datos escritos: se pregunta antes de perderlos.
 const pedirDescartar = () => {
@@ -172,8 +181,19 @@ const pedirDescartar = () => {
     ...DIALOGO,
     title: '¿Descartar los cambios?',
     message: 'Lo que escribiste en este formulario se perderá.',
-    cancel: { label: 'Seguir editando', flat: true, noCaps: true, class: 'control-touch boton-presionable' },
-    ok: { label: 'Descartar', color: 'dg-error', noCaps: true, unelevated: true, class: 'control-touch boton-presionable' },
+    cancel: {
+      label: 'Seguir editando',
+      flat: true,
+      noCaps: true,
+      class: 'control-touch boton-presionable',
+    },
+    ok: {
+      label: 'Descartar',
+      color: 'dg-error',
+      noCaps: true,
+      unelevated: true,
+      class: 'control-touch boton-presionable',
+    },
     focus: 'cancel',
   }).onOk(() => {
     dialogoAbierto.value = false
@@ -202,7 +222,9 @@ const enfocarPrimerError = () =>
 const copiarPassword = () =>
   copyToClipboard(password.value)
     .then(() => $q.notify({ type: 'positive', message: 'Contraseña copiada.' }))
-    .catch(() => $q.notify({ type: 'negative', message: 'No se pudo copiar; selecciónala y cópiala a mano.' }))
+    .catch(() =>
+      $q.notify({ type: 'negative', message: 'No se pudo copiar; selecciónala y cópiala a mano.' }),
+    )
 
 // Cada apertura empieza sin contraseña ni errores de la vez anterior.
 watch(dialogoAbierto, (abierto) => {
@@ -253,7 +275,8 @@ const restablecer = async () => {
         'Esta cuenta ya no existe; puede que otra persona la haya borrado. Cierra este formulario; el directorio ya se actualizó.'
       emit('cuenta-inexistente')
     } else {
-      errorGeneral.value = error?.mensaje ?? 'No se pudo restablecer la contraseña. Intenta de nuevo.'
+      errorGeneral.value =
+        error?.mensaje ?? 'No se pudo restablecer la contraseña. Intenta de nuevo.'
     }
   } finally {
     guardando.value = false
@@ -331,5 +354,4 @@ const restablecer = async () => {
 }
 
 /* .form-group, .form-label, .required-mark, .form-help y .error-banner viven en app.scss. */
-
 </style>

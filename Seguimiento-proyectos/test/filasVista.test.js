@@ -62,13 +62,29 @@ test('casoAFila traduce los campos internos a los que espera CaseRow (RF-13)', (
 })
 
 test('casoAFila indica si en el caso solo se puede cambiar el estado (casos en equipo)', () => {
-  const delDuenio = casoAFila({ id: 1, cliente: 'A', estado: 'pendiente', prioridad: 'baja', solo_estado: true })
-  const delAuxiliar = casoAFila({ id: 2, cliente: 'B', estado: 'pendiente', prioridad: 'baja', solo_estado: false })
+  const delDuenio = casoAFila({
+    id: 1,
+    cliente: 'A',
+    estado: 'pendiente',
+    prioridad: 'baja',
+    solo_estado: true,
+  })
+  const delAuxiliar = casoAFila({
+    id: 2,
+    cliente: 'B',
+    estado: 'pendiente',
+    prioridad: 'baja',
+    solo_estado: false,
+  })
   const sinDato = casoAFila({ id: 3, cliente: 'C', estado: 'pendiente', prioridad: 'baja' })
 
   assert.equal(delDuenio.soloEstado, true, 'el auxiliar solo cambia el estado del caso del dueño')
   assert.equal(delAuxiliar.soloEstado, false, 'el dueño edita completo el caso de su auxiliar')
-  assert.equal(sinDato.soloEstado, false, 'sin el dato (admin, casos propios) la edición no se limita')
+  assert.equal(
+    sinDato.soloEstado,
+    false,
+    'sin el dato (admin, casos propios) la edición no se limita',
+  )
 })
 
 test('casoAFila muestra inicio y vencimiento en DD-MM-AAAA y la descripción', () => {
@@ -165,7 +181,13 @@ test('usuarioAFila arma la fila con nombre, correo, rol legible y último acceso
 })
 
 test('usuarioAFila muestra «Nunca» si la cuenta no ha iniciado sesión', () => {
-  const fila = usuarioAFila({ id: 8, nombre: 'Luis', correo: 'l@delgrow.mx', rol: 'contador', ultimo_acceso_en: null })
+  const fila = usuarioAFila({
+    id: 8,
+    nombre: 'Luis',
+    correo: 'l@delgrow.mx',
+    rol: 'contador',
+    ultimo_acceso_en: null,
+  })
 
   assert.equal(fila.ultimoAcceso, 'Nunca')
 })
@@ -176,13 +198,27 @@ test('usuarioAFila solo permite ver casos a los contadores', () => {
     ['administrador', false],
     ['usuarios_de_sistema', false],
   ]) {
-    assert.equal(usuarioAFila({ id: 1, nombre: 'x', correo: 'x@y.mx', rol, ultimo_acceso_en: null }).puedeVerCasos, esperado, rol)
+    assert.equal(
+      usuarioAFila({ id: 1, nombre: 'x', correo: 'x@y.mx', rol, ultimo_acceso_en: null })
+        .puedeVerCasos,
+      esperado,
+      rol,
+    )
   }
 })
 
 test('usuarioAFila conserva el nombre y el correo largos completos y no inventa datos', () => {
   const largo = 'María de los Ángeles Fernández-Ñandú (turno de noche) con un nombre larguísimo'
-  assert.equal(usuarioAFila({ id: 9, nombre: largo, correo: 'm@d.mx', rol: 'contador', ultimo_acceso_en: null }).nombre, largo)
+  assert.equal(
+    usuarioAFila({
+      id: 9,
+      nombre: largo,
+      correo: 'm@d.mx',
+      rol: 'contador',
+      ultimo_acceso_en: null,
+    }).nombre,
+    largo,
+  )
   assert.equal(usuarioAFila(null), null)
   assert.equal(usuarioAFila(undefined), null)
   assert.equal(usuarioAFila(42), null)
@@ -213,9 +249,19 @@ test('tarjetasResumen arma las 3 tarjetas KPI del dashboard con su número, desg
   assert.deepEqual(
     tarjetas.map(({ clave, titulo, valor, detalle }) => ({ clave, titulo, valor, detalle })),
     [
-      { clave: 'vencidos', titulo: 'Vencidos', valor: 1, detalle: 'Sin finalizar y con la fecha de vencimiento ya pasada' },
+      {
+        clave: 'vencidos',
+        titulo: 'Vencidos',
+        valor: 1,
+        detalle: 'Sin finalizar y con la fecha de vencimiento ya pasada',
+      },
       { clave: 'abiertos', titulo: 'Abiertos', valor: 5, detalle: 'Pendientes: 3 · En proceso: 2' },
-      { clave: 'alta_abiertos', titulo: 'Alta sin finalizar', valor: 4, detalle: 'Pendientes o en proceso' },
+      {
+        clave: 'alta_abiertos',
+        titulo: 'Alta sin finalizar',
+        valor: 4,
+        detalle: 'Pendientes o en proceso',
+      },
     ],
   )
   for (const tarjeta of tarjetas) {
@@ -228,11 +274,18 @@ test('tarjetasResumen habla del equipo por defecto y de «tus casos» con propio
 
   for (const ayuda of ayudas()) {
     assert.match(ayuda, /todo el equipo/)
-    assert.doesNotMatch(ayuda, /Haz clic/, 'sin seleccionable la tarjeta no hace nada al hacer clic')
+    assert.doesNotMatch(
+      ayuda,
+      /Haz clic/,
+      'sin seleccionable la tarjeta no hace nada al hacer clic',
+    )
   }
   for (const ayuda of ayudas({ seleccionable: true })) {
     assert.match(ayuda, /todo el equipo/)
-    assert.match(ayuda, /Haz clic en la tarjeta para ver solo a los contadores que tienen estos casos\.$/)
+    assert.match(
+      ayuda,
+      /Haz clic en la tarjeta para ver solo a los contadores que tienen estos casos\.$/,
+    )
   }
   for (const ayuda of ayudas({ propios: true, seleccionable: true })) {
     assert.match(ayuda, /^Tus casos/)
@@ -281,7 +334,10 @@ test('tarjetasResumen marca «Vencidos» como alerta solo cuando hay alguno', ()
 
 test('tarjetasResumen muestra 0 cuando falta un dato', () => {
   const tarjetas = tarjetasResumen({})
-  assert.deepEqual(tarjetas.map((t) => t.valor), [0, 0, 0])
+  assert.deepEqual(
+    tarjetas.map((t) => t.valor),
+    [0, 0, 0],
+  )
   assert.equal(tarjetas[1].detalle, 'Pendientes: 0 · En proceso: 0')
 })
 
@@ -290,7 +346,13 @@ test('segmentosDona reparte la dona por estado: arcos en porcentaje y desplazami
 
   assert.equal(dona.total, 8)
   assert.deepEqual(
-    dona.segmentos.map(({ clave, etiqueta, valor, arco, desplazamiento }) => ({ clave, etiqueta, valor, arco, desplazamiento })),
+    dona.segmentos.map(({ clave, etiqueta, valor, arco, desplazamiento }) => ({
+      clave,
+      etiqueta,
+      valor,
+      arco,
+      desplazamiento,
+    })),
     [
       { clave: 'pendiente', etiqueta: 'Pendiente', valor: 3, arco: 37.5, desplazamiento: 0 },
       { clave: 'en_proceso', etiqueta: 'En proceso', valor: 1, arco: 12.5, desplazamiento: 37.5 },
@@ -314,7 +376,14 @@ test('segmentosDona redondea los porcentajes de la leyenda para que sumen 100', 
 test('segmentosDona sin casos devuelve total 0 y arcos vacíos (la vista muestra «Sin casos registrados»)', () => {
   const dona = segmentosDona({})
   assert.equal(dona.total, 0)
-  assert.deepEqual(dona.segmentos.map((s) => [s.valor, s.arco, s.porcentaje]), [[0, 0, 0], [0, 0, 0], [0, 0, 0]])
+  assert.deepEqual(
+    dona.segmentos.map((s) => [s.valor, s.arco, s.porcentaje]),
+    [
+      [0, 0, 0],
+      [0, 0, 0],
+      [0, 0, 0],
+    ],
+  )
 })
 
 test('casoAFila marca el caso importante y muestra desde cuándo está en proceso (DD-MM-AAAA)', () => {

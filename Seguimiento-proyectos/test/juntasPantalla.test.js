@@ -96,7 +96,9 @@ describe('menú lateral: ítem «Mi Calendario»', () => {
   const seccion = (condicion) => {
     const inicio = layout.indexOf(`<template v-if="${condicion}">`)
     assert.ok(inicio >= 0, `falta la sección ${condicion}`)
-    return layout.slice(inicio, layout.indexOf('\n          </template>', inicio))
+    // La etiqueta de cierre tiene la misma sangría que la de apertura.
+    const sangria = layout.slice(layout.lastIndexOf('\n', inicio) + 1, inicio)
+    return layout.slice(inicio, layout.indexOf(`\n${sangria}</template>`, inicio))
   }
 
   for (const [nombre, condicion] of [

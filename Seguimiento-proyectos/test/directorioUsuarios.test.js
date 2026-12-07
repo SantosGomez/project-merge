@@ -7,11 +7,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'fs'
 import { fileURLToPath } from 'url'
 
-import {
-  MAX_NOMBRE_CORREO_LENGTH,
-  MENSAJES_VALIDACION,
-  PROFILES,
-} from '../src/utils/constants.js'
+import { MAX_NOMBRE_CORREO_LENGTH, MENSAJES_VALIDACION, PROFILES } from '../src/utils/constants.js'
 import { validarAltaUsuario, validarRestablecimiento } from '../src/utils/validators.js'
 
 const read = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8')
@@ -21,28 +17,60 @@ describe('Directorio de usuarios (rebanada 3: «Nuevo usuario» en diálogo)', (
   const pagina = read('../src/pages/CountersDirectoryPage.vue')
 
   it('el diálogo pide los campos de la tabla usuarios, en orden', () => {
-    const etiquetas = [...dialogo.matchAll(/class="form-label"\s*>([^<]+)</g)].map((m) => m[1].trim())
+    const etiquetas = [...dialogo.matchAll(/class="form-label"\s*>([^<]+)</g)].map((m) =>
+      m[1].trim(),
+    )
     // «Contadores que apoya» solo aparece con el rol auxiliar (tabla contador_auxiliar).
-    assert.deepEqual(etiquetas, ['Nombre', 'Correo', 'Contraseña', 'Rol', 'Contador que apoya (opcional)'])
-    assert.match(dialogo, /v-model="correo"[\s\S]*?type="email"/, 'el correo abre el teclado de correo')
+    assert.deepEqual(etiquetas, [
+      'Nombre',
+      'Correo',
+      'Contraseña',
+      'Rol',
+      'Contador que apoya (opcional)',
+    ])
+    assert.match(
+      dialogo,
+      /v-model="correo"[\s\S]*?type="email"/,
+      'el correo abre el teclado de correo',
+    )
   })
 
   it('valida antes de enviar y el correo repetido sale bajo Correo', () => {
-    const enviar = dialogo.slice(dialogo.indexOf('const darDeAlta = async'), dialogo.indexOf('</script>'))
-    assert.match(enviar, /validarAltaUsuario\(nombre\.value, correo\.value, password\.value, rol\.value\)/)
+    const enviar = dialogo.slice(
+      dialogo.indexOf('const darDeAlta = async'),
+      dialogo.indexOf('</script>'),
+    )
+    assert.match(
+      enviar,
+      /validarAltaUsuario\(nombre\.value, correo\.value, password\.value, rol\.value\)/,
+    )
     assert.ok(
       enviar.indexOf('if (!validacion.valido) {') < enviar.indexOf('crearUsuario('),
       'con errores no se envía',
     )
     // Revisión de UI, rebanada 8: solo el correo repetido va bajo Correo, con su texto en tú.
-    assert.match(enviar, /error\?\.codigoHttp === 400 && \/ya existe\/i[\s\S]*?errores\.correo = 'Ese correo ya tiene una cuenta/, 'el correo repetido va bajo Correo')
+    assert.match(
+      enviar,
+      /error\?\.codigoHttp === 400 && \/ya existe\/i[\s\S]*?errores\.correo =\s*'Ese correo ya tiene una cuenta/,
+      'el correo repetido va bajo Correo',
+    )
   })
 
   it('no se cierra mientras guarda; al crear se cierra y avisa a la pantalla', () => {
     // Revisión de UI, rebanada 8: también es persistente con datos escritos (pregunta antes de descartar).
-    assert.match(dialogo, /<q-dialog\s+v-model="dialogoAbierto"\s+:persistent="guardando \|\| hayDatosSinGuardar"/)
-    const enviar = dialogo.slice(dialogo.indexOf('const darDeAlta = async'), dialogo.indexOf('</script>'))
-    assert.match(enviar, /dialogoAbierto\.value = false\s*\n\s*emit\('creado', nombre\.value\.trim\(\)\)/, 'cierra y emite')
+    assert.match(
+      dialogo,
+      /<q-dialog\s+v-model="dialogoAbierto"\s+:persistent="guardando \|\| hayDatosSinGuardar"/,
+    )
+    const enviar = dialogo.slice(
+      dialogo.indexOf('const darDeAlta = async'),
+      dialogo.indexOf('</script>'),
+    )
+    assert.match(
+      enviar,
+      /dialogoAbierto\.value = false\s*\n\s*emit\('creado', nombre\.value\.trim\(\)\)/,
+      'cierra y emite',
+    )
   })
 
   it('el diálogo tiene nombre accesible y botón Cancelar', () => {
@@ -54,18 +82,27 @@ describe('Directorio de usuarios (rebanada 3: «Nuevo usuario» en diálogo)', (
   it('el directorio muestra «Nuevo usuario» solo al usuario de sistema', () => {
     const inicio = pagina.indexOf('label="Nuevo usuario"')
     assert.ok(inicio >= 0, 'falta el botón')
-    const boton = pagina.slice(pagina.lastIndexOf('<q-btn', inicio), pagina.indexOf('</q-btn>', inicio))
+    const boton = pagina.slice(
+      pagina.lastIndexOf('<q-btn', inicio),
+      pagina.indexOf('</q-btn>', inicio),
+    )
     assert.match(boton, /v-if="session\.esUsuarioSistema"/)
     assert.match(boton, /<q-tooltip>/)
     assert.match(boton, /@click="abrirNuevoUsuario"/)
     // Los avisos son notificaciones de Quasar que se van solas: ya no hay aviso fijo que ocultar.
     assert.doesNotMatch(pagina, /mensajeExito/, 'sin el aviso fijo anterior')
-    assert.match(pagina, /<NewUserDialog\s+v-if="session\.esUsuarioSistema"\s+v-model="dialogoNuevoAbierto"/)
+    assert.match(
+      pagina,
+      /<NewUserDialog\s+v-if="session\.esUsuarioSistema"\s+v-model="dialogoNuevoAbierto"/,
+    )
   })
 
   it('al crear la cuenta el directorio avisa y recarga la tabla', () => {
     assert.match(pagina, /@creado="alCrearUsuario"/)
-    const alCrear = pagina.slice(pagina.indexOf('const alCrearUsuario'), pagina.indexOf('\nconst ', pagina.indexOf('const alCrearUsuario') + 1))
+    const alCrear = pagina.slice(
+      pagina.indexOf('const alCrearUsuario'),
+      pagina.indexOf('\nconst ', pagina.indexOf('const alCrearUsuario') + 1),
+    )
     // Revisión de UI, rebanada 8: el aviso nombra la cuenta y la tabla se refresca sin cargador.
     assert.match(alCrear, /Cuenta de \$\{nombre\} creada/)
     assert.match(alCrear, /refrescar\(\{ avisarFallo: true \}\)/)
@@ -75,10 +112,15 @@ describe('Directorio de usuarios (rebanada 3: «Nuevo usuario» en diálogo)', (
 describe('Directorio de usuarios (rebanada 4: «Restablecer contraseña» por fila)', () => {
   const dialogo = read('../src/components/ResetPasswordDialog.vue')
   const pagina = read('../src/pages/CountersDirectoryPage.vue')
-  const enviar = dialogo.slice(dialogo.indexOf('const restablecer = async'), dialogo.indexOf('</script>'))
+  const enviar = dialogo.slice(
+    dialogo.indexOf('const restablecer = async'),
+    dialogo.indexOf('</script>'),
+  )
 
   it('muestra la cuenta de solo lectura y solo pide la contraseña nueva', () => {
-    const etiquetas = [...dialogo.matchAll(/class="form-label"\s*>([^<]+)</g)].map((m) => m[1].trim())
+    const etiquetas = [...dialogo.matchAll(/class="form-label"\s*>([^<]+)</g)].map((m) =>
+      m[1].trim(),
+    )
     assert.deepEqual(etiquetas, ['Contraseña nueva'])
     assert.match(dialogo, /\{\{ cuenta\?\.nombre \}\}/, 'nombre de la cuenta')
     assert.match(dialogo, /\{\{ cuenta\?\.correo \}\}/, 'correo de la cuenta')
@@ -88,7 +130,8 @@ describe('Directorio de usuarios (rebanada 4: «Restablecer contraseña» por fi
   it('valida solo la contraseña nueva antes de enviar; el correo guardado lo valida el backend', () => {
     assert.match(enviar, /validarRestablecimiento\(props\.cuenta\.correo, password\.value\)/)
     assert.ok(
-      enviar.indexOf('if (validacion.errores.password) return') < enviar.indexOf('restablecerContrasena('),
+      enviar.indexOf('if (validacion.errores.password) return') <
+        enviar.indexOf('restablecerContrasena('),
       'con la contraseña inválida no se envía',
     )
     // Un correo guardado que no pase la regla del formulario no debe bloquear la cuenta.
@@ -97,8 +140,14 @@ describe('Directorio de usuarios (rebanada 4: «Restablecer contraseña» por fi
   })
 
   it('no se cierra mientras guarda; al terminar se cierra y avisa a la pantalla', () => {
-    assert.match(dialogo, /<q-dialog\s+v-model="dialogoAbierto"\s+:persistent="guardando \|\| hayDatosSinGuardar"/)
-    assert.match(enviar, /dialogoAbierto\.value = false\s*\n\s*emit\('restablecida', props\.cuenta\.nombre\)/)
+    assert.match(
+      dialogo,
+      /<q-dialog\s+v-model="dialogoAbierto"\s+:persistent="guardando \|\| hayDatosSinGuardar"/,
+    )
+    assert.match(
+      enviar,
+      /dialogoAbierto\.value = false\s*\n\s*emit\('restablecida', props\.cuenta\.nombre\)/,
+    )
     assert.match(dialogo, /label="Cancelar"/)
     assert.match(dialogo, /aria-labelledby="restablecer-titulo"/)
   })
@@ -111,7 +160,9 @@ describe('Directorio de usuarios (rebanada 4: «Restablecer contraseña» por fi
   })
 
   it('el botón de cada fila y tarjeta solo lo ve el usuario de sistema', () => {
-    const botones = [...pagina.matchAll(/<q-btn\s[^>]*?label="Restablecer contraseña"[\s\S]*?<\/q-btn>/g)].map((m) => m[0])
+    const botones = [
+      ...pagina.matchAll(/<q-btn\s[^>]*?label="Restablecer contraseña"[\s\S]*?<\/q-btn>/g),
+    ].map((m) => m[0])
     assert.equal(botones.length, 2, 'tabla y tarjetas')
     for (const boton of botones) {
       assert.match(boton, /v-if="session\.esUsuarioSistema"/)
@@ -132,7 +183,11 @@ describe('Directorio de usuarios (rebanada 5: se retiran las pantallas viejas de
 
   it('las pantallas viejas ya no existen ni se importan', () => {
     assert.equal(existe('../src/pages/NewUserPage.vue'), false, 'se retiró la pantalla de alta')
-    assert.equal(existe('../src/pages/ResetPasswordPage.vue'), false, 'se retiró la pantalla de restablecer')
+    assert.equal(
+      existe('../src/pages/ResetPasswordPage.vue'),
+      false,
+      'se retiró la pantalla de restablecer',
+    )
     assert.doesNotMatch(rutas, /NewUserPage|ResetPasswordPage/)
   })
 
@@ -150,7 +205,7 @@ describe('Directorio de usuarios (rebanada 5: se retiran las pantallas viejas de
     assert.ok(inicioSistema >= 0, 'falta la sección del usuario de sistema')
     const seccionSistema = menu.slice(
       inicioSistema,
-      menu.indexOf('\n          </template>', inicioSistema),
+      menu.indexOf('\n              </template>', inicioSistema),
     )
     assert.doesNotMatch(seccionSistema, /admin-directorio/)
     const inicio = menu.indexOf('<template v-if="session.esRecepcionista">')
@@ -181,7 +236,9 @@ describe('Directorio de usuarios (revisión): diálogos accesibles y texto del m
 
   it('las dos opciones «Directorio» de la recepcionista (menú lateral y dock) se llaman igual', () => {
     assert.doesNotMatch(menu, /directorio de contadores|Elegir contador/)
-    const opciones = [...menu.matchAll(/aria-label="Ir al directorio de usuarios"|'Ir al directorio de usuarios'/g)]
+    const opciones = [
+      ...menu.matchAll(/aria-label="Ir al directorio de usuarios"|'Ir al directorio de usuarios'/g),
+    ]
     assert.equal(opciones.length, 2, 'menú lateral y dock, solo de la recepcionista')
   })
 })
@@ -191,27 +248,42 @@ describe('Directorio de usuarios: filtros de búsqueda y rol', () => {
   const plantilla = pagina.split('<script')[0]
 
   it('tiene buscador por nombre o correo con lupa, ✕ para borrar y tooltip', () => {
-    const buscador = plantilla.slice(plantilla.indexOf('v-model="filtros.texto"'), plantilla.indexOf('</q-input>'))
+    const buscador = plantilla.slice(
+      plantilla.indexOf('v-model="filtros.texto"'),
+      plantilla.indexOf('</q-input>'),
+    )
     assert.match(buscador, /label="Buscar por nombre o correo"/)
     assert.match(buscador, /\bclearable\b/)
     assert.match(buscador, /debounce="300"/)
     assert.match(buscador, /<q-icon name="search"/)
-    assert.match(buscador, /<q-tooltip>/)
+    assert.match(buscador, /<q-tooltip\s*>/)
   })
 
   it('tiene lista de rol con «Todos los roles» y los seis roles', () => {
     assert.match(plantilla, /<q-select[^>]*v-model="filtros\.rol"[^>]*:options="OPCIONES_ROL"/)
     // Revisión de UI, rebanada 8: los tres roles usan formatearRol, como el alta de usuario.
     assert.ok(pagina.includes("label: 'Todos los roles'"))
-    assert.match(pagina, /\[\s*PROFILES\.administrador,\s*PROFILES\.contador,\s*PROFILES\.auxiliar,\s*PROFILES\.sistema,\s*PROFILES\.recepcionista,\s*PROFILES\.administrativo,\s*\]\.map\(/)
+    assert.match(
+      pagina,
+      /\[\s*PROFILES\.administrador,\s*PROFILES\.contador,\s*PROFILES\.auxiliar,\s*PROFILES\.sistema,\s*PROFILES\.recepcionista,\s*PROFILES\.administrativo,\s*\]\.map\(/,
+    )
     assert.match(pagina, /label: formatearRol\(valor\)/)
   })
 
   it('la tabla muestra las filas filtradas y avisa cuando nada coincide', () => {
-    assert.match(pagina, /const filasFiltradas = computed\(\(\) =>\s*filtrarUsuarios\(filas\.value, \{/)
-    assert.match(pagina, /rol: filtros\.value\.rol === TODOS_LOS_ROLES \? null : filtros\.value\.rol/)
+    assert.match(
+      pagina,
+      /const filasFiltradas = computed\(\(\) =>\s*filtrarUsuarios\(filas\.value, \{/,
+    )
+    assert.match(
+      pagina,
+      /rol: filtros\.value\.rol === TODOS_LOS_ROLES \? null : filtros\.value\.rol/,
+    )
     assert.match(plantilla, /:rows="filasFiltradas"/)
-    assert.match(plantilla, /no-data-label="Ninguna cuenta coincide con la búsqueda o los filtros elegidos\./)
+    assert.match(
+      plantilla,
+      /no-data-label="Ninguna cuenta coincide con la búsqueda o los filtros elegidos\./,
+    )
   })
 
   it('la tabla también explica el resultado de la búsqueda, en tú', () => {
@@ -224,7 +296,10 @@ describe('Directorio de usuarios: filtros de búsqueda y rol', () => {
   })
 
   it('muestra cuántas cuentas se ven y «Limpiar filtros» solo con filtros activos', () => {
-    assert.match(plantilla, /Mostrando \{\{ filasFiltradas\.length \}\} de \{\{ filas\.length \}\}\s*\{\{ filas\.length === 1 \? 'cuenta' : 'cuentas' \}\}/)
+    assert.match(
+      plantilla,
+      /Mostrando \{\{ filasFiltradas\.length \}\} de \{\{ filas\.length \}\}\s*\{\{ filas\.length === 1 \? 'cuenta' : 'cuentas' \}\}/,
+    )
     assert.match(plantilla, /<q-btn[^>]*v-if="hayFiltros"[^>]*label="Limpiar filtros"/)
   })
 
@@ -236,7 +311,8 @@ describe('Directorio de usuarios: filtros de búsqueda y rol', () => {
 describe('Directorio de usuarios: mensajes de validación compartidos', () => {
   // Códigos que las validaciones pueden devolver, obtenidos llamándolas con datos inválidos.
   const codigos = new Set()
-  const agregar = (errores) => Object.values(errores).forEach((codigo) => codigo && codigos.add(codigo))
+  const agregar = (errores) =>
+    Object.values(errores).forEach((codigo) => codigo && codigos.add(codigo))
 
   agregar(validarAltaUsuario('', '', '', null).errores)
   agregar(

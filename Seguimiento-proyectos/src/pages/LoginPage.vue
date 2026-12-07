@@ -124,7 +124,8 @@
                   aria-label="Ayuda sobre el campo correo o usuario"
                 >
                   <q-tooltip>
-                    Escribe el correo de tu cuenta o el usuario con el que entrabas a Recepción de documentos. No importan las mayúsculas ni los espacios al inicio y al final.
+                    Escribe el correo de tu cuenta o el usuario con el que entrabas a Recepción de
+                    documentos. No importan las mayúsculas ni los espacios al inicio y al final.
                   </q-tooltip>
                 </q-icon>
               </template>
@@ -158,7 +159,9 @@
                   :aria-pressed="verContrasena"
                   @click="verContrasena = !verContrasena"
                 >
-                  <q-tooltip>{{ verContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña' }}</q-tooltip>
+                  <q-tooltip>{{
+                    verContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'
+                  }}</q-tooltip>
                 </q-btn>
                 <q-icon
                   name="info"
@@ -183,8 +186,8 @@
             :disable="enviando"
           >
             <q-tooltip>
-              La sesión sigue abierta aunque cierres la app, hasta 7 días sin usarla. No la marques en
-              un equipo compartido.
+              La sesión sigue abierta aunque cierres la app, hasta 7 días sin usarla. No la marques
+              en un equipo compartido.
             </q-tooltip>
           </q-checkbox>
 
@@ -289,7 +292,11 @@ const focusFirstProblem = async () => {
     usernameInput.value?.focus()
   } else if (missing.password) {
     passwordInput.value?.focus()
-  } else if (errorCredenciales.value !== '' || errorConexion.value !== null || errorBloqueo.value !== '') {
+  } else if (
+    errorCredenciales.value !== '' ||
+    errorConexion.value !== null ||
+    errorBloqueo.value !== ''
+  ) {
     usernameInput.value?.focus()
   }
 }
@@ -371,7 +378,11 @@ const submit = async () => {
 
   let resultado
   try {
-    resultado = await sesion.iniciarSesion(form.username.trim(), form.password.trim(), mantenerSesion.value)
+    resultado = await sesion.iniciarSesion(
+      form.username.trim(),
+      form.password.trim(),
+      mantenerSesion.value,
+    )
   } finally {
     enviando.value = false
   }
@@ -379,7 +390,8 @@ const submit = async () => {
   if (!resultado.ok) {
     if (resultado.error?.estado === ESTADOS_ERROR.CREDENCIALES_INVALIDAS) {
       // Mensaje genérico: no se indica cuál de los dos datos falló (RF-04).
-      errorCredenciales.value = 'El usuario o la contraseña no son correctos. Revísalos y vuelve a intentarlo.'
+      errorCredenciales.value =
+        'El usuario o la contraseña no son correctos. Revísalos y vuelve a intentarlo.'
     } else if (resultado.error?.estado === ESTADOS_ERROR.DEMASIADOS_INTENTOS) {
       // Mientras dura el bloqueo no se ofrece «Reintentar».
       errorBloqueo.value = MENSAJE_BLOQUEO_LOGIN

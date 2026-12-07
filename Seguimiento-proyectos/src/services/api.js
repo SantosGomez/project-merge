@@ -34,7 +34,10 @@ export const TIEMPO_LIMITE_MS = 15000
  * Cabecera personalizada que el backend exige a las escrituras autenticadas por cookie
  * (defensa CSRF): un formulario o una imagen de otro sitio no pueden añadirla.
  */
-export const CABECERA_CSRF = Object.freeze({ nombre: 'X-Requested-With', valor: 'SeguimientoProyectos' })
+export const CABECERA_CSRF = Object.freeze({
+  nombre: 'X-Requested-With',
+  valor: 'SeguimientoProyectos',
+})
 
 /**
  * Claves de la sesión en el almacén, con prefijo delgrow_ para no mezclarse.
@@ -198,7 +201,9 @@ const DATO_POR_RUTA = [
 
 const describirPeticion = (config) => {
   const ruta = typeof config?.url === 'string' ? config.url.split('?')[0] : ''
-  return DATO_POR_RUTA.find(([patron]) => patron.test(ruta))?.[1] ?? 'la información de esta pantalla'
+  return (
+    DATO_POR_RUTA.find(([patron]) => patron.test(ruta))?.[1] ?? 'la información de esta pantalla'
+  )
 }
 
 // Indica si la petición va a una ruta concreta (ignora la cadena de consulta).
@@ -253,9 +258,11 @@ const construirMensaje = (estado, contexto, tiempoAgotado) => {
   if (estado === ESTADOS_ERROR.RED) {
     return tiempoAgotado
       ? construirError('El servidor no respondió a tiempo', contexto, QUE_HACER.reintentar).mensaje
-      : construirError('No se pudo conectar con el servidor', contexto, QUE_HACER.revisarConexion).mensaje
+      : construirError('No se pudo conectar con el servidor', contexto, QUE_HACER.revisarConexion)
+          .mensaje
   }
-  return construirError('El servidor no pudo completar la operación', contexto, QUE_HACER.esperar).mensaje
+  return construirError('El servidor no pudo completar la operación', contexto, QUE_HACER.esperar)
+    .mensaje
 }
 
 /**

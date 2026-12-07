@@ -109,367 +109,366 @@
         </q-btn>
         <div class="drawer-marca__textos">
           <p class="drawer-marca__empresa">Grupo DelGrow S.C.</p>
-          <p class="drawer-marca__app">{{ enDocumentos ? 'Recepción de documentos' : 'Seguimiento de Proyectos' }}</p>
+          <p class="drawer-marca__app">
+            {{ enDocumentos ? 'Recepción de documentos' : 'Seguimiento de Proyectos' }}
+          </p>
         </div>
       </div>
 
       <q-scroll-area class="drawer-nav">
         <!-- El menú es la navegación principal: así lo anuncian los lectores de pantalla. -->
         <nav aria-label="Navegación principal">
-        <q-list padding>
-          <!-- Punto que se desliza hasta la opción activa (idea de PillNav); solo decorativo. -->
-          <span
-            class="indicador-activo"
-            :class="{ 'indicador-activo--visible': indicador.visible }"
-            :style="{ transform: `translateY(${indicador.y}px)` }"
-            aria-hidden="true"
-          />
-          <!-- Menú de Seguimiento de Proyectos (fuera del módulo de documentos). -->
-          <template v-if="!enDocumentos">
-          <template v-if="session.esAdministrador">
-            <q-item-label header>Administración</q-item-label>
+          <q-list padding>
+            <!-- Punto que se desliza hasta la opción activa (idea de PillNav); solo decorativo. -->
+            <span
+              class="indicador-activo"
+              :class="{ 'indicador-activo--visible': indicador.visible }"
+              :style="{ transform: `translateY(${indicador.y}px)` }"
+              aria-hidden="true"
+            />
+            <!-- Menú de Seguimiento de Proyectos (fuera del módulo de documentos). -->
+            <template v-if="!enDocumentos">
+              <template v-if="session.esAdministrador">
+                <q-item-label header>Administración</q-item-label>
 
-            <q-item
-              clickable
-              v-ripple
-              class="q-item--nav"
-              active-class="q-item--nav-activo"
-              :to="{ name: 'admin-dashboard' }"
-              v-if="veSeccion('resumen_equipo')"
-              :aria-current="paginaActual('admin-dashboard')"
-              aria-label="Ir al resumen del equipo"
-            >
-              <q-item-section avatar>
-                <q-icon name="dashboard" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>Resumen del equipo</q-item-label>
-                <q-item-label caption>Ver conteos y casos</q-item-label>
-              </q-item-section>
-            </q-item>
+                <q-item
+                  clickable
+                  v-ripple
+                  class="q-item--nav"
+                  active-class="q-item--nav-activo"
+                  :to="{ name: 'admin-dashboard' }"
+                  v-if="veSeccion('resumen_equipo')"
+                  :aria-current="paginaActual('admin-dashboard')"
+                  aria-label="Ir al resumen del equipo"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="dashboard" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>Resumen del equipo</q-item-label>
+                    <q-item-label caption>Ver conteos y casos</q-item-label>
+                  </q-item-section>
+                </q-item>
 
-            <q-item
-              clickable
-              v-ripple
-              class="q-item--nav"
-              active-class="q-item--nav-activo"
-              :to="{ name: 'auditorias' }"
-              v-if="veSeccion('auditorias')"
-              :active="enAuditorias"
-              :aria-current="enAuditorias ? 'page' : undefined"
-              aria-label="Ir a auditorías"
-            >
-              <q-item-section avatar>
-                <q-icon name="fact_check" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>Auditorías</q-item-label>
-                <q-item-label caption>Registrar y dar seguimiento</q-item-label>
-              </q-item-section>
-            </q-item>
+                <q-item
+                  clickable
+                  v-ripple
+                  class="q-item--nav"
+                  active-class="q-item--nav-activo"
+                  :to="{ name: 'auditorias' }"
+                  v-if="veSeccion('auditorias')"
+                  :active="enAuditorias"
+                  :aria-current="enAuditorias ? 'page' : undefined"
+                  aria-label="Ir a auditorías"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="fact_check" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>Auditorías</q-item-label>
+                    <q-item-label caption>Registrar y dar seguimiento</q-item-label>
+                  </q-item-section>
+                </q-item>
 
-            <q-item
-              clickable
-              v-ripple
-              class="q-item--nav"
-              active-class="q-item--nav-activo"
-              :to="{ name: 'juntas' }"
-              v-if="veSeccion('calendario')"
-              :aria-current="paginaActual('juntas')"
-              aria-label="Ir a Mi Calendario"
-            >
-              <q-item-section avatar>
-                <q-icon name="event" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>Mi Calendario</q-item-label>
-                <q-item-label caption>Juntas y vencimientos</q-item-label>
-              </q-item-section>
-            </q-item>
+                <q-item
+                  clickable
+                  v-ripple
+                  class="q-item--nav"
+                  active-class="q-item--nav-activo"
+                  :to="{ name: 'juntas' }"
+                  v-if="veSeccion('calendario')"
+                  :aria-current="paginaActual('juntas')"
+                  aria-label="Ir a Mi Calendario"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="event" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>Mi Calendario</q-item-label>
+                    <q-item-label caption>Juntas y vencimientos</q-item-label>
+                  </q-item-section>
+                </q-item>
 
-            <q-item
-              clickable
-              v-ripple
-              class="q-item--nav"
-              active-class="q-item--nav-activo"
-              :to="{ name: 'honorarios' }"
-              v-if="veSeccion('honorarios')"
-              :aria-current="paginaActual('honorarios')"
-              aria-label="Ir a Honorarios"
-            >
-              <q-item-section avatar>
-                <q-icon name="payments" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>Honorarios</q-item-label>
-                <q-item-label caption>Honorarios por mes y su reparto</q-item-label>
-              </q-item-section>
-            </q-item>
-          </template>
+                <q-item
+                  clickable
+                  v-ripple
+                  class="q-item--nav"
+                  active-class="q-item--nav-activo"
+                  :to="{ name: 'honorarios' }"
+                  v-if="veSeccion('honorarios')"
+                  :aria-current="paginaActual('honorarios')"
+                  aria-label="Ir a Honorarios"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="payments" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>Honorarios</q-item-label>
+                    <q-item-label caption>Honorarios por mes y su reparto</q-item-label>
+                  </q-item-section>
+                </q-item>
+              </template>
 
-          <template v-if="session.trabajaCasos">
+              <template v-if="session.trabajaCasos">
+                <q-item-label header>Mi trabajo</q-item-label>
 
-            <q-item-label header>Mi trabajo</q-item-label>
-            
-            <q-item
-              clickable
-              v-ripple
-              class="q-item--nav"
-              active-class="q-item--nav-activo"
-              :to="{ name: 'contador-dashboard' }"
-              v-if="veSeccion('mi_resumen')"
-              :aria-current="paginaActual('contador-dashboard')"
-              aria-label="Ir a mi resumen"
-            >
-              <q-item-section avatar>
-                <q-icon name="insights" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>Mi resumen</q-item-label>
-                <q-item-label caption>Gráficas de casos y auditorías</q-item-label>
-              </q-item-section>
-            </q-item>
+                <q-item
+                  clickable
+                  v-ripple
+                  class="q-item--nav"
+                  active-class="q-item--nav-activo"
+                  :to="{ name: 'contador-dashboard' }"
+                  v-if="veSeccion('mi_resumen')"
+                  :aria-current="paginaActual('contador-dashboard')"
+                  aria-label="Ir a mi resumen"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="insights" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>Mi resumen</q-item-label>
+                    <q-item-label caption>Gráficas de casos y auditorías</q-item-label>
+                  </q-item-section>
+                </q-item>
 
+                <q-item
+                  clickable
+                  v-ripple
+                  class="q-item--nav"
+                  active-class="q-item--nav-activo"
+                  :to="{ name: 'contador-casos' }"
+                  v-if="veSeccion('mi_trabajo')"
+                  :aria-current="paginaActual('contador-casos')"
+                  aria-label="Ir a mi trabajo"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="list_alt" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>Mi trabajo</q-item-label>
+                    <q-item-label caption>Registrar, revisar y editar</q-item-label>
+                  </q-item-section>
+                </q-item>
 
-            <q-item
-              clickable
-              v-ripple
-              class="q-item--nav"
-              active-class="q-item--nav-activo"
-              :to="{ name: 'contador-casos' }"
-              v-if="veSeccion('mi_trabajo')"
-              :aria-current="paginaActual('contador-casos')"
-              aria-label="Ir a mi trabajo"
-            >
-              <q-item-section avatar>
-                <q-icon name="list_alt" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>Mi trabajo</q-item-label>
-                <q-item-label caption>Registrar, revisar y editar</q-item-label>
-              </q-item-section>
-            </q-item>
+                <!-- Solo el contador entra a auditorías; el auxiliar, no (si la sección se le quita, se oculta). -->
+                <q-item
+                  v-if="session.esContador"
+                  v-show="veSeccion('auditorias')"
+                  clickable
+                  v-ripple
+                  class="q-item--nav"
+                  active-class="q-item--nav-activo"
+                  :to="{ name: 'auditorias' }"
+                  :active="enAuditorias"
+                  :aria-current="enAuditorias ? 'page' : undefined"
+                  aria-label="Ir a auditorías"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="fact_check" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>Auditorías</q-item-label>
+                    <q-item-label caption>Registrar y dar seguimiento</q-item-label>
+                  </q-item-section>
+                </q-item>
 
-            <!-- Solo el contador entra a auditorías; el auxiliar, no (si la sección se le quita, se oculta). -->
-            <q-item
-              v-if="session.esContador"
-              v-show="veSeccion('auditorias')"
-              clickable
-              v-ripple
-              class="q-item--nav"
-              active-class="q-item--nav-activo"
-              :to="{ name: 'auditorias' }"
-              :active="enAuditorias"
-              :aria-current="enAuditorias ? 'page' : undefined"
-              aria-label="Ir a auditorías"
-            >
-              <q-item-section avatar>
-                <q-icon name="fact_check" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>Auditorías</q-item-label>
-                <q-item-label caption>Registrar y dar seguimiento</q-item-label>
-              </q-item-section>
-            </q-item>
+                <q-item
+                  clickable
+                  v-ripple
+                  class="q-item--nav"
+                  active-class="q-item--nav-activo"
+                  :to="{ name: 'juntas' }"
+                  v-if="veSeccion('calendario')"
+                  :aria-current="paginaActual('juntas')"
+                  aria-label="Ir a Mi Calendario"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="event" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>Mi Calendario</q-item-label>
+                    <q-item-label caption>Juntas y vencimientos</q-item-label>
+                  </q-item-section>
+                </q-item>
 
-            <q-item
-              clickable
-              v-ripple
-              class="q-item--nav"
-              active-class="q-item--nav-activo"
-              :to="{ name: 'juntas' }"
-              v-if="veSeccion('calendario')"
-              :aria-current="paginaActual('juntas')"
-              aria-label="Ir a Mi Calendario"
-            >
-              <q-item-section avatar>
-                <q-icon name="event" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>Mi Calendario</q-item-label>
-                <q-item-label caption>Juntas y vencimientos</q-item-label>
-              </q-item-section>
-            </q-item>
+                <q-item
+                  clickable
+                  v-ripple
+                  class="q-item--nav"
+                  active-class="q-item--nav-activo"
+                  :to="{ name: 'honorarios' }"
+                  v-if="veSeccion('honorarios')"
+                  :aria-current="paginaActual('honorarios')"
+                  aria-label="Ir a Honorarios"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="payments" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>Honorarios</q-item-label>
+                    <q-item-label caption>Honorarios por mes y su reparto</q-item-label>
+                  </q-item-section>
+                </q-item>
+              </template>
 
-            <q-item
-              clickable
-              v-ripple
-              class="q-item--nav"
-              active-class="q-item--nav-activo"
-              :to="{ name: 'honorarios' }"
-              v-if="veSeccion('honorarios')"
-              :aria-current="paginaActual('honorarios')"
-              aria-label="Ir a Honorarios"
-            >
-              <q-item-section avatar>
-                <q-icon name="payments" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>Honorarios</q-item-label>
-                <q-item-label caption>Honorarios por mes y su reparto</q-item-label>
-              </q-item-section>
-            </q-item>
-          </template>
+              <template v-if="session.esRecepcionista">
+                <q-item-label header>Recepción</q-item-label>
 
-          <template v-if="session.esRecepcionista">
-            <q-item-label header>Recepción</q-item-label>
+                <q-item
+                  clickable
+                  v-ripple
+                  class="q-item--nav"
+                  active-class="q-item--nav-activo"
+                  :to="{ name: 'juntas' }"
+                  v-if="veSeccion('calendario')"
+                  :aria-current="paginaActual('juntas')"
+                  aria-label="Ir a Mi Calendario"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="event" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>Mi Calendario</q-item-label>
+                    <q-item-label caption>Juntas y vencimientos</q-item-label>
+                  </q-item-section>
+                </q-item>
 
-            <q-item
-              clickable
-              v-ripple
-              class="q-item--nav"
-              active-class="q-item--nav-activo"
-              :to="{ name: 'juntas' }"
-              v-if="veSeccion('calendario')"
-              :aria-current="paginaActual('juntas')"
-              aria-label="Ir a Mi Calendario"
-            >
-              <q-item-section avatar>
-                <q-icon name="event" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>Mi Calendario</q-item-label>
-                <q-item-label caption>Juntas y vencimientos</q-item-label>
-              </q-item-section>
-            </q-item>
+                <q-item
+                  clickable
+                  v-ripple
+                  class="q-item--nav"
+                  active-class="q-item--nav-activo"
+                  :to="{ name: 'admin-directorio' }"
+                  v-if="veSeccion('directorio')"
+                  :aria-current="paginaActual('admin-directorio')"
+                  aria-label="Ir al directorio de usuarios"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="group" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>Directorio</q-item-label>
+                    <q-item-label caption>Consultar cuentas del equipo</q-item-label>
+                  </q-item-section>
+                </q-item>
+              </template>
 
-            <q-item
-              clickable
-              v-ripple
-              class="q-item--nav"
-              active-class="q-item--nav-activo"
-              :to="{ name: 'admin-directorio' }"
-              v-if="veSeccion('directorio')"
-              :aria-current="paginaActual('admin-directorio')"
-              aria-label="Ir al directorio de usuarios"
-            >
-              <q-item-section avatar>
-                <q-icon name="group" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>Directorio</q-item-label>
-                <q-item-label caption>Consultar cuentas del equipo</q-item-label>
-              </q-item-section>
-            </q-item>
-          </template>
+              <template v-if="session.esAdministrativo">
+                <q-item-label header>Agenda</q-item-label>
 
-          <template v-if="session.esAdministrativo">
-            <q-item-label header>Agenda</q-item-label>
+                <q-item
+                  clickable
+                  v-ripple
+                  class="q-item--nav"
+                  active-class="q-item--nav-activo"
+                  :to="{ name: 'juntas' }"
+                  v-if="veSeccion('calendario')"
+                  :aria-current="paginaActual('juntas')"
+                  aria-label="Ir a Mi Calendario"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="event" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>Mi Calendario</q-item-label>
+                    <q-item-label caption>Juntas y vencimientos</q-item-label>
+                  </q-item-section>
+                </q-item>
 
-            <q-item
-              clickable
-              v-ripple
-              class="q-item--nav"
-              active-class="q-item--nav-activo"
-              :to="{ name: 'juntas' }"
-              v-if="veSeccion('calendario')"
-              :aria-current="paginaActual('juntas')"
-              aria-label="Ir a Mi Calendario"
-            >
-              <q-item-section avatar>
-                <q-icon name="event" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>Mi Calendario</q-item-label>
-                <q-item-label caption>Juntas y vencimientos</q-item-label>
-              </q-item-section>
-            </q-item>
+                <q-item
+                  clickable
+                  v-ripple
+                  class="q-item--nav"
+                  active-class="q-item--nav-activo"
+                  :to="{ name: 'honorarios' }"
+                  v-if="veSeccion('honorarios')"
+                  :aria-current="paginaActual('honorarios')"
+                  aria-label="Ir a Honorarios"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="payments" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>Honorarios</q-item-label>
+                    <q-item-label caption>Honorarios por mes y su reparto</q-item-label>
+                  </q-item-section>
+                </q-item>
+              </template>
 
-            <q-item
-              clickable
-              v-ripple
-              class="q-item--nav"
-              active-class="q-item--nav-activo"
-              :to="{ name: 'honorarios' }"
-              v-if="veSeccion('honorarios')"
-              :aria-current="paginaActual('honorarios')"
-              aria-label="Ir a Honorarios"
-            >
-              <q-item-section avatar>
-                <q-icon name="payments" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>Honorarios</q-item-label>
-                <q-item-label caption>Honorarios por mes y su reparto</q-item-label>
-              </q-item-section>
-            </q-item>
-          </template>
+              <template v-if="session.esUsuarioSistema">
+                <template v-if="veSeccion('calendario')">
+                  <q-item-label header>Sistema</q-item-label>
 
-          <template v-if="session.esUsuarioSistema">
-            <template v-if="veSeccion('calendario')">
-              <q-item-label header>Sistema</q-item-label>
+                  <q-item
+                    clickable
+                    v-ripple
+                    class="q-item--nav"
+                    active-class="q-item--nav-activo"
+                    :to="{ name: 'juntas' }"
+                    :aria-current="paginaActual('juntas')"
+                    aria-label="Ir a Mi Calendario"
+                  >
+                    <q-item-section avatar>
+                      <q-icon name="event" />
+                    </q-item-section>
+                    <q-item-section>
+                      <q-item-label>Mi Calendario</q-item-label>
+                      <q-item-label caption>Juntas y vencimientos</q-item-label>
+                    </q-item-section>
+                  </q-item>
+                </template>
+              </template>
+            </template>
 
+            <!-- Secciones que la cuenta recibió por una excepción de permisos y que su rol no trae (65d). -->
+            <template v-if="opcionesExtraSeguimiento.length > 0">
+              <q-item-label header>Otras secciones</q-item-label>
               <q-item
+                v-for="opcion in opcionesExtraSeguimiento"
+                :key="opcion.clave"
                 clickable
                 v-ripple
                 class="q-item--nav"
                 active-class="q-item--nav-activo"
-                :to="{ name: 'juntas' }"
-                :aria-current="paginaActual('juntas')"
-                aria-label="Ir a Mi Calendario"
+                :to="opcion.to"
+                :active="opcion.activa"
+                :aria-current="opcion.activa ? 'page' : undefined"
+                :aria-label="opcion.ariaLabel"
               >
                 <q-item-section avatar>
-                  <q-icon name="event" />
+                  <q-icon :name="opcion.icono" />
                 </q-item-section>
                 <q-item-section>
-                  <q-item-label>Mi Calendario</q-item-label>
-                  <q-item-label caption>Juntas y vencimientos</q-item-label>
+                  <q-item-label>{{ opcion.nombre }}</q-item-label>
+                  <q-item-label caption>{{ opcion.descripcion }}</q-item-label>
                 </q-item-section>
               </q-item>
             </template>
-          </template>
-          </template>
 
-          <!-- Secciones que la cuenta recibió por una excepción de permisos y que su rol no trae (65d). -->
-          <template v-if="opcionesExtraSeguimiento.length > 0">
-            <q-item-label header>Otras secciones</q-item-label>
-            <q-item
-              v-for="opcion in opcionesExtraSeguimiento"
-              :key="opcion.clave"
-              clickable
-              v-ripple
-              class="q-item--nav"
-              active-class="q-item--nav-activo"
-              :to="opcion.to"
-              :active="opcion.activa"
-              :aria-current="opcion.activa ? 'page' : undefined"
-              :aria-label="opcion.ariaLabel"
-            >
-              <q-item-section avatar>
-                <q-icon :name="opcion.icono" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>{{ opcion.nombre }}</q-item-label>
-                <q-item-label caption>{{ opcion.descripcion }}</q-item-label>
-              </q-item-section>
-            </q-item>
-          </template>
-
-          <!-- Unión con documentos: menú del módulo de documentos (según el rol dentro del módulo). -->
-          <template v-if="enDocumentos">
-            <q-item-label header>Recepción de documentos</q-item-label>
-            <q-item
-              v-for="opcion in opcionesDocumentos"
-              :key="opcion.clave"
-              clickable
-              v-ripple
-              class="q-item--nav"
-              active-class="q-item--nav-activo"
-              :to="opcion.to"
-              :aria-current="opcion.activa ? 'page' : undefined"
-              :aria-label="opcion.ariaLabel"
-            >
-              <q-item-section avatar>
-                <q-icon :name="opcion.icono" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>{{ opcion.nombre }}</q-item-label>
-                <q-item-label caption>{{ opcion.descripcion }}</q-item-label>
-              </q-item-section>
-            </q-item>
-          </template>
-
-        </q-list>
+            <!-- Unión con documentos: menú del módulo de documentos (según el rol dentro del módulo). -->
+            <template v-if="enDocumentos">
+              <q-item-label header>Recepción de documentos</q-item-label>
+              <q-item
+                v-for="opcion in opcionesDocumentos"
+                :key="opcion.clave"
+                clickable
+                v-ripple
+                class="q-item--nav"
+                active-class="q-item--nav-activo"
+                :to="opcion.to"
+                :aria-current="opcion.activa ? 'page' : undefined"
+                :aria-label="opcion.ariaLabel"
+              >
+                <q-item-section avatar>
+                  <q-icon :name="opcion.icono" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ opcion.nombre }}</q-item-label>
+                  <q-item-label caption>{{ opcion.descripcion }}</q-item-label>
+                </q-item-section>
+              </q-item>
+            </template>
+          </q-list>
         </nav>
       </q-scroll-area>
 
@@ -783,15 +782,12 @@ onBeforeUnmount(() => {
 })
 
 /** La ficha de una auditoría es una ruta hermana: «Auditorías» sigue marcado como activo. */
-const enAuditorias = computed(() =>
-  ['auditorias', 'auditoria-ficha'].includes(route.name),
-)
+const enAuditorias = computed(() => ['auditorias', 'auditoria-ficha'].includes(route.name))
 
 /** «Saltar al contenido»: lleva el foco al contenido de la página. */
 const saltarAlContenido = () => {
   document.getElementById('contenido-principal')?.focus()
 }
-
 
 const iniciales = computed(() => formatearIniciales(session.nombreVisible))
 const rolLegible = computed(() =>
@@ -836,11 +832,29 @@ const opcionesDocumentos = computed(() => {
     permitida: nivelEn(session, MODULOS.documentos, seccion) !== 'sin_acceso',
   })
   return [
-    opcion('doc-recepcion', 'Nueva recepción', 'Registrar documentos con firma', 'move_to_inbox', 'recepcion'),
-    opcion('doc-direccionamiento', 'Direccionamiento', 'Entregar al contador', 'forward_to_inbox', 'direccionamiento'),
+    opcion(
+      'doc-recepcion',
+      'Nueva recepción',
+      'Registrar documentos con firma',
+      'move_to_inbox',
+      'recepcion',
+    ),
+    opcion(
+      'doc-direccionamiento',
+      'Direccionamiento',
+      'Entregar al contador',
+      'forward_to_inbox',
+      'direccionamiento',
+    ),
     opcion('doc-dashboard', 'Documentos', 'Recibidos del periodo', 'dashboard', 'dashboard'),
     opcion('doc-clientes', 'Clientes', 'Semáforo por cliente', 'business', 'clientes'),
-    opcion('doc-seguimiento', 'Seguimiento', 'Buscar por folio o RFC', 'manage_search', 'seguimiento'),
+    opcion(
+      'doc-seguimiento',
+      'Seguimiento',
+      'Buscar por folio o RFC',
+      'manage_search',
+      'seguimiento',
+    ),
   ].filter((o) => o.permitida)
 })
 
@@ -864,7 +878,10 @@ const opcionDeSeccion = (opcion) => ({
 /** Secciones con acceso que el rol de la cuenta no trae: se subieron con una excepción. */
 const opcionesExtraSeguimiento = computed(() =>
   opcionesSeguimiento(session)
-    .filter((opcion) => nivelPorOmision(MODULOS.seguimiento, session.rol, opcion.seccion) === 'sin_acceso')
+    .filter(
+      (opcion) =>
+        nivelPorOmision(MODULOS.seguimiento, session.rol, opcion.seccion) === 'sin_acceso',
+    )
     .map(opcionDeSeccion),
 )
 
@@ -881,7 +898,14 @@ const opcionesDock = computed(() => {
     ariaLabel,
     activa: activa ?? route.name === ruta,
   })
-  const calendario = opcion('juntas', 'Mi Calendario', 'Juntas y vencimientos', 'event', 'juntas', 'Ir a Mi Calendario')
+  const calendario = opcion(
+    'juntas',
+    'Mi Calendario',
+    'Juntas y vencimientos',
+    'event',
+    'juntas',
+    'Ir a Mi Calendario',
+  )
   const honorarios = opcion(
     'honorarios',
     'Honorarios',
@@ -902,7 +926,14 @@ const opcionesDock = computed(() => {
   const lista = []
   if (session.esAdministrador) {
     lista.push(
-      opcion('admin-dashboard', 'Resumen del equipo', 'Ver conteos y casos', 'dashboard', 'admin-dashboard', 'Ir al resumen del equipo'),
+      opcion(
+        'admin-dashboard',
+        'Resumen del equipo',
+        'Ver conteos y casos',
+        'dashboard',
+        'admin-dashboard',
+        'Ir al resumen del equipo',
+      ),
       auditorias,
       calendario,
       honorarios,
@@ -910,8 +941,22 @@ const opcionesDock = computed(() => {
   }
   if (session.trabajaCasos) {
     lista.push(
-      opcion('contador-dashboard', 'Mi resumen', 'Gráficas de casos y auditorías', 'insights', 'contador-dashboard', 'Ir a mi resumen'),
-      opcion('contador-casos', 'Mi trabajo', 'Registrar, revisar y editar', 'list_alt', 'contador-casos', 'Ir a mi trabajo'),
+      opcion(
+        'contador-dashboard',
+        'Mi resumen',
+        'Gráficas de casos y auditorías',
+        'insights',
+        'contador-dashboard',
+        'Ir a mi resumen',
+      ),
+      opcion(
+        'contador-casos',
+        'Mi trabajo',
+        'Registrar, revisar y editar',
+        'list_alt',
+        'contador-casos',
+        'Ir a mi trabajo',
+      ),
     )
     if (session.esContador) lista.push(auditorias)
     lista.push(calendario, honorarios)
@@ -919,7 +964,14 @@ const opcionesDock = computed(() => {
   if (session.esRecepcionista) {
     lista.push(
       calendario,
-      opcion('admin-directorio', 'Directorio', 'Consultar cuentas del equipo', 'group', 'admin-directorio', 'Ir al directorio de usuarios'),
+      opcion(
+        'admin-directorio',
+        'Directorio',
+        'Consultar cuentas del equipo',
+        'group',
+        'admin-directorio',
+        'Ir al directorio de usuarios',
+      ),
     )
   }
   if (session.esAdministrativo) {
@@ -929,7 +981,10 @@ const opcionesDock = computed(() => {
     lista.push(calendario)
   }
   // Las secciones sin acceso se ocultan y las que se subieron con una excepción se agregan al final (65d).
-  return [...lista.filter((o) => veSeccion(seccionDeRuta(o.clave))), ...opcionesExtraSeguimiento.value]
+  return [
+    ...lista.filter((o) => veSeccion(seccionDeRuta(o.clave))),
+    ...opcionesExtraSeguimiento.value,
+  ]
 })
 
 const abrirDialogoCierre = () => {
@@ -991,7 +1046,11 @@ const alRecibirMensajeDelChat = (datos) => {
         color: 'dg-texto-claro',
         noCaps: true,
         handler: () =>
-          router.push({ name: 'auditoria-ficha', params: { id: aviso.auditoriaId }, query: { chat: '1' } }),
+          router.push({
+            name: 'auditoria-ficha',
+            params: { id: aviso.auditoriaId },
+            query: { chat: '1' },
+          }),
       },
     ],
   })
@@ -1177,7 +1236,6 @@ onBeforeUnmount(() => {
   font-weight: 600;
   line-height: 1.2;
 }
-
 
 .layout-bar__menu {
   min-width: 44px;

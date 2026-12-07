@@ -230,7 +230,8 @@ export const crearCountersStore = (dependencias = {}) => {
        */
       async refrescarEnSilencio(contadorId = null) {
         const versionActual = version
-        const ids = contadorId === null ? this.contadores.map((contador) => contador.id) : [contadorId]
+        const ids =
+          contadorId === null ? this.contadores.map((contador) => contador.id) : [contadorId]
         const seleccionado = this.contadorSeleccionadoId
         const conDetalle = seleccionado !== null && ids.includes(seleccionado)
 

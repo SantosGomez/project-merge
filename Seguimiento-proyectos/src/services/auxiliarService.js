@@ -60,7 +60,9 @@ export const crearAuxiliarService = (opciones = {}) => {
    * @returns {Promise<Array<{id: number, nombre: string}>>}
    */
   const listarContadoresQueMeTienenComoAuxiliar = async (auxiliarId) => {
-    const { data } = await api.get(`/contadores/${auxiliarId}/contadores-que-me-tienen-como-auxiliar`)
+    const { data } = await api.get(
+      `/contadores/${auxiliarId}/contadores-que-me-tienen-como-auxiliar`,
+    )
     return leerLista(data, 'contadores', 'los contadores que te tienen como auxiliar')
   }
 
@@ -117,7 +119,8 @@ const servicioPorDefecto = crearAuxiliarService()
 export const listarAuxiliares = servicioPorDefecto.listarAuxiliares
 export const asignarAuxiliar = servicioPorDefecto.asignarAuxiliar
 export const quitarAuxiliar = servicioPorDefecto.quitarAuxiliar
-export const listarContadoresQueMeTienenComoAuxiliar = servicioPorDefecto.listarContadoresQueMeTienenComoAuxiliar
+export const listarContadoresQueMeTienenComoAuxiliar =
+  servicioPorDefecto.listarContadoresQueMeTienenComoAuxiliar
 export const listarDisponibles = servicioPorDefecto.listarDisponibles
 export const crearCasoComoAuxiliar = servicioPorDefecto.crearCasoComoAuxiliar
 export const crearCasoParaMiAuxiliar = servicioPorDefecto.crearCasoParaMiAuxiliar

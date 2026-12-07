@@ -35,281 +35,287 @@
     </p>
 
     <transition name="bitacora-form">
-    <q-card v-if="formularioAbierto" ref="formulario" flat bordered class="bitacora__form-card">
-      <q-form novalidate @submit="guardar">
-        <q-card-section class="bitacora__form">
-          <h3 class="bitacora__form-titulo bitacora__ancho">
-            {{ eventoEnEdicion ? 'Editar evento' : 'Agregar evento' }}
-          </h3>
-          <div class="form-group bitacora__ancho">
-            <label for="ev-evento" class="form-label">Evento <span aria-hidden="true" class="required-mark">*</span></label>
-            <q-select
-              for="ev-evento"
-              :model-value="form.evento"
-              :options="opcionesEvento"
-              use-input
-              hide-selected
-              fill-input
-              input-debounce="0"
-              placeholder="Elige o escribe: orden de visita, requerimiento, acta parcial, multa…"
-              outlined
-              dense
-              options-dense
-              dropdown-icon="expand_more"
-              popup-content-class="menu-seleccion-custom"
-              transition-show="jump-down"
-              transition-hide="jump-up"
-              :transition-duration="180"
-              class="selector-moderno"
-              aria-required="true"
-              :error="!!errorDeCampo('evento')"
-              :error-message="errorDeCampo('evento')"
-              @filter="filtrarEventos"
-              @input-value="escribirEvento"
-              @update:model-value="elegirEvento"
-              @popup-show="selectorAbierto = true"
-              @popup-hide="selectorAbierto = false"
-            >
-              <template #prepend>
-                <q-icon name="event_note" />
-              </template>
-              <template #option="{ itemProps, opt, selected }">
-                <q-item
-                  v-bind="itemProps"
-                  :class="['item-opcion-custom', { 'opcion-seleccionada': selected }]"
-                >
-                  <q-item-section>
-                    <q-item-label>{{ opt }}</q-item-label>
-                  </q-item-section>
-                  <q-item-section v-if="selected" side>
-                    <q-icon name="check" size="18px" color="primary" />
-                  </q-item-section>
-                </q-item>
-              </template>
-              <q-tooltip v-if="!selectorAbierto"
-                >Al elegir un evento de la lista se propone su fase; puedes cambiarla.</q-tooltip
+      <q-card v-if="formularioAbierto" ref="formulario" flat bordered class="bitacora__form-card">
+        <q-form novalidate @submit="guardar">
+          <q-card-section class="bitacora__form">
+            <h3 class="bitacora__form-titulo bitacora__ancho">
+              {{ eventoEnEdicion ? 'Editar evento' : 'Agregar evento' }}
+            </h3>
+            <div class="form-group bitacora__ancho">
+              <label for="ev-evento" class="form-label"
+                >Evento <span aria-hidden="true" class="required-mark">*</span></label
               >
-            </q-select>
-          </div>
-          <div class="form-group">
-            <label for="ev-fase" class="form-label">Fase <span aria-hidden="true" class="required-mark">*</span></label>
-            <q-select
-              for="ev-fase"
-              v-model="form.faseId"
-              :options="opcionesFase"
-              emit-value
-              map-options
-              outlined
-              dense
-              options-dense
-              dropdown-icon="expand_more"
-              popup-content-class="menu-seleccion-custom"
-              transition-show="jump-down"
-              transition-hide="jump-up"
-              :transition-duration="180"
-              class="selector-moderno"
-              aria-required="true"
-            >
-              <template #prepend>
-                <q-icon name="flag" />
-              </template>
-              <template #option="{ itemProps, opt, selected }">
-                <q-item
-                  v-bind="itemProps"
-                  :class="['item-opcion-custom', { 'opcion-seleccionada': selected }]"
-                >
-                  <q-item-section>
-                    <q-item-label>{{ opt.label }}</q-item-label>
-                  </q-item-section>
-                  <q-item-section v-if="selected" side>
-                    <q-icon name="check" size="18px" color="primary" />
-                  </q-item-section>
-                </q-item>
-              </template>
-              <q-tooltip>Etapa del procedimiento a la que pertenece el evento.</q-tooltip>
-            </q-select>
-          </div>
-          <div class="form-group">
-            <label for="ev-estado" class="form-label">Estado <span aria-hidden="true" class="required-mark">*</span></label>
-            <q-select
-              for="ev-estado"
-              v-model="form.estado"
-              :options="ESTADOS_EVENTO"
-              :option-label="etiquetaEstadoEvento"
-              outlined
-              dense
-              options-dense
-              dropdown-icon="expand_more"
-              popup-content-class="menu-seleccion-custom"
-              transition-show="jump-down"
-              transition-hide="jump-up"
-              :transition-duration="180"
-              class="selector-moderno"
-              aria-required="true"
-            >
-              <template #prepend>
-                <q-icon name="tune" />
-              </template>
-              <template #option="{ itemProps, opt, selected }">
-                <q-item
-                  v-bind="itemProps"
-                  :class="['item-opcion-custom', { 'opcion-seleccionada': selected }]"
-                >
-                  <q-item-section>
-                    <q-item-label>{{ etiquetaEstadoEvento(opt) }}</q-item-label>
-                  </q-item-section>
-                  <q-item-section v-if="selected" side>
-                    <q-icon name="check" size="18px" color="primary" />
-                  </q-item-section>
-                </q-item>
-              </template>
-            </q-select>
-          </div>
-          <div v-for="campo in CAMPOS_FECHA" :key="campo.clave" class="form-group">
-            <label :for="`ev-${campo.clave}`" class="form-label">
-              {{ campo.etiqueta }}
-              <span v-if="campo.requerido" aria-hidden="true" class="required-mark">*</span>
-            </label>
-            <q-input
-              :for="`ev-${campo.clave}`"
-              v-model="form[campo.clave]"
-              placeholder="DD-MM-AAAA"
-              maxlength="10"
-              outlined
-              dense
-              class="input-moderno"
-              :aria-required="campo.requerido ? 'true' : 'false'"
-              :hint="campo.ayuda"
-              :error="!!errorDeCampo(campo.clave)"
-              :error-message="errorDeCampo(campo.clave)"
-              @update:model-value="clearError(campo.clave)"
-            >
-              <template #prepend>
-                <q-icon name="calendar_month" />
-              </template>
-              <template #append>
-                <q-icon
-                  name="event"
-                  class="bitacora__cal"
-                  tabindex="0"
-                  role="button"
-                  :aria-label="`Abrir calendario: ${campo.etiqueta}`"
-                >
-                  <q-popup-proxy
-                    :breakpoint="700"
-                    transition-show="jump-down"
-                    transition-hide="jump-up"
-                    :transition-duration="180"
+              <q-select
+                for="ev-evento"
+                :model-value="form.evento"
+                :options="opcionesEvento"
+                use-input
+                hide-selected
+                fill-input
+                input-debounce="0"
+                placeholder="Elige o escribe: orden de visita, requerimiento, acta parcial, multa…"
+                outlined
+                dense
+                options-dense
+                dropdown-icon="expand_more"
+                popup-content-class="menu-seleccion-custom"
+                transition-show="jump-down"
+                transition-hide="jump-up"
+                :transition-duration="180"
+                class="selector-moderno"
+                aria-required="true"
+                :error="!!errorDeCampo('evento')"
+                :error-message="errorDeCampo('evento')"
+                @filter="filtrarEventos"
+                @input-value="escribirEvento"
+                @update:model-value="elegirEvento"
+                @popup-show="selectorAbierto = true"
+                @popup-hide="selectorAbierto = false"
+              >
+                <template #prepend>
+                  <q-icon name="event_note" />
+                </template>
+                <template #option="{ itemProps, opt, selected }">
+                  <q-item
+                    v-bind="itemProps"
+                    :class="['item-opcion-custom', { 'opcion-seleccionada': selected }]"
                   >
-                    <q-date
-                      v-model="form[campo.clave]"
-                      mask="DD-MM-YYYY"
-                      today-btn
-                      :options="
-                        campo.desde ? (dia) => diaNoAnterior(dia, form[campo.desde]) : undefined
-                      "
-                      @update:model-value="clearError(campo.clave)"
+                    <q-item-section>
+                      <q-item-label>{{ opt }}</q-item-label>
+                    </q-item-section>
+                    <q-item-section v-if="selected" side>
+                      <q-icon name="check" size="18px" color="primary" />
+                    </q-item-section>
+                  </q-item>
+                </template>
+                <q-tooltip v-if="!selectorAbierto"
+                  >Al elegir un evento de la lista se propone su fase; puedes cambiarla.</q-tooltip
+                >
+              </q-select>
+            </div>
+            <div class="form-group">
+              <label for="ev-fase" class="form-label"
+                >Fase <span aria-hidden="true" class="required-mark">*</span></label
+              >
+              <q-select
+                for="ev-fase"
+                v-model="form.faseId"
+                :options="opcionesFase"
+                emit-value
+                map-options
+                outlined
+                dense
+                options-dense
+                dropdown-icon="expand_more"
+                popup-content-class="menu-seleccion-custom"
+                transition-show="jump-down"
+                transition-hide="jump-up"
+                :transition-duration="180"
+                class="selector-moderno"
+                aria-required="true"
+              >
+                <template #prepend>
+                  <q-icon name="flag" />
+                </template>
+                <template #option="{ itemProps, opt, selected }">
+                  <q-item
+                    v-bind="itemProps"
+                    :class="['item-opcion-custom', { 'opcion-seleccionada': selected }]"
+                  >
+                    <q-item-section>
+                      <q-item-label>{{ opt.label }}</q-item-label>
+                    </q-item-section>
+                    <q-item-section v-if="selected" side>
+                      <q-icon name="check" size="18px" color="primary" />
+                    </q-item-section>
+                  </q-item>
+                </template>
+                <q-tooltip>Etapa del procedimiento a la que pertenece el evento.</q-tooltip>
+              </q-select>
+            </div>
+            <div class="form-group">
+              <label for="ev-estado" class="form-label"
+                >Estado <span aria-hidden="true" class="required-mark">*</span></label
+              >
+              <q-select
+                for="ev-estado"
+                v-model="form.estado"
+                :options="ESTADOS_EVENTO"
+                :option-label="etiquetaEstadoEvento"
+                outlined
+                dense
+                options-dense
+                dropdown-icon="expand_more"
+                popup-content-class="menu-seleccion-custom"
+                transition-show="jump-down"
+                transition-hide="jump-up"
+                :transition-duration="180"
+                class="selector-moderno"
+                aria-required="true"
+              >
+                <template #prepend>
+                  <q-icon name="tune" />
+                </template>
+                <template #option="{ itemProps, opt, selected }">
+                  <q-item
+                    v-bind="itemProps"
+                    :class="['item-opcion-custom', { 'opcion-seleccionada': selected }]"
+                  >
+                    <q-item-section>
+                      <q-item-label>{{ etiquetaEstadoEvento(opt) }}</q-item-label>
+                    </q-item-section>
+                    <q-item-section v-if="selected" side>
+                      <q-icon name="check" size="18px" color="primary" />
+                    </q-item-section>
+                  </q-item>
+                </template>
+              </q-select>
+            </div>
+            <div v-for="campo in CAMPOS_FECHA" :key="campo.clave" class="form-group">
+              <label :for="`ev-${campo.clave}`" class="form-label">
+                {{ campo.etiqueta }}
+                <span v-if="campo.requerido" aria-hidden="true" class="required-mark">*</span>
+              </label>
+              <q-input
+                :for="`ev-${campo.clave}`"
+                v-model="form[campo.clave]"
+                placeholder="DD-MM-AAAA"
+                maxlength="10"
+                outlined
+                dense
+                class="input-moderno"
+                :aria-required="campo.requerido ? 'true' : 'false'"
+                :hint="campo.ayuda"
+                :error="!!errorDeCampo(campo.clave)"
+                :error-message="errorDeCampo(campo.clave)"
+                @update:model-value="clearError(campo.clave)"
+              >
+                <template #prepend>
+                  <q-icon name="calendar_month" />
+                </template>
+                <template #append>
+                  <q-icon
+                    name="event"
+                    class="bitacora__cal"
+                    tabindex="0"
+                    role="button"
+                    :aria-label="`Abrir calendario: ${campo.etiqueta}`"
+                  >
+                    <q-popup-proxy
+                      :breakpoint="700"
+                      transition-show="jump-down"
+                      transition-hide="jump-up"
+                      :transition-duration="180"
                     >
-                      <div class="row justify-end">
-                        <q-btn
-                          v-close-popup
-                          label="Listo"
-                          color="primary"
-                          flat
-                          no-caps
-                          class="control-touch boton-presionable"
-                        />
-                      </div>
-                    </q-date>
-                  </q-popup-proxy>
-                </q-icon>
-              </template>
-            </q-input>
-          </div>
-          <div class="form-group">
-            <label for="ev-folio" class="form-label">Folio</label>
-            <q-input
-              for="ev-folio"
-              v-model="form.folio"
-              placeholder="Folio del oficio o acta"
-              maxlength="200"
-              outlined
-              dense
-              class="input-moderno"
-            >
-              <template #prepend>
-                <q-icon name="tag" />
-              </template>
-            </q-input>
-          </div>
-          <div class="form-group bitacora__ancho">
-            <label for="ev-descripcion" class="form-label">Descripción</label>
-            <q-input
-              for="ev-descripcion"
-              v-model="form.descripcion"
-              type="textarea"
-              rows="2"
-              maxlength="2000"
-              outlined
-              dense
-              class="input-moderno"
-            >
-              <template #prepend>
-                <q-icon name="description" />
-              </template>
-            </q-input>
-          </div>
-          <div class="form-group bitacora__ancho">
-            <label for="ev-observaciones" class="form-label">Observaciones</label>
-            <q-input
-              for="ev-observaciones"
-              v-model="form.observaciones"
-              type="textarea"
-              rows="2"
-              maxlength="2000"
-              outlined
-              dense
-              class="input-moderno"
-            >
-              <template #prepend>
-                <q-icon name="sticky_note_2" />
-              </template>
-            </q-input>
-          </div>
-          <p v-if="errorGuardado" class="bitacora__error bitacora__ancho" role="alert">
-            {{ errorGuardado.mensaje ?? 'No se pudo guardar el evento. Intenta de nuevo.' }}
-          </p>
-          <div class="bitacora__form-acciones">
-            <q-btn
-              flat
-              no-caps
-              label="Cancelar"
-              class="control-touch boton-presionable"
-              :disable="guardando"
-              @click="cancelar"
-            />
-            <q-btn
-              type="submit"
-              color="primary"
-              no-caps
-              unelevated
-              :icon="eventoEnEdicion ? 'save' : 'add'"
-              :label="eventoEnEdicion ? 'Guardar cambios' : 'Agregar'"
-              class="control-touch boton-presionable"
-              :loading="guardando"
-            >
-              <q-tooltip>
-                {{
-                  eventoEnEdicion
-                    ? 'Guarda los cambios del evento.'
-                    : 'Agrega el evento a la bitácora.'
-                }}
-              </q-tooltip>
-            </q-btn>
-          </div>
-        </q-card-section>
-      </q-form>
-    </q-card>
+                      <q-date
+                        v-model="form[campo.clave]"
+                        mask="DD-MM-YYYY"
+                        today-btn
+                        :options="
+                          campo.desde ? (dia) => diaNoAnterior(dia, form[campo.desde]) : undefined
+                        "
+                        @update:model-value="clearError(campo.clave)"
+                      >
+                        <div class="row justify-end">
+                          <q-btn
+                            v-close-popup
+                            label="Listo"
+                            color="primary"
+                            flat
+                            no-caps
+                            class="control-touch boton-presionable"
+                          />
+                        </div>
+                      </q-date>
+                    </q-popup-proxy>
+                  </q-icon>
+                </template>
+              </q-input>
+            </div>
+            <div class="form-group">
+              <label for="ev-folio" class="form-label">Folio</label>
+              <q-input
+                for="ev-folio"
+                v-model="form.folio"
+                placeholder="Folio del oficio o acta"
+                maxlength="200"
+                outlined
+                dense
+                class="input-moderno"
+              >
+                <template #prepend>
+                  <q-icon name="tag" />
+                </template>
+              </q-input>
+            </div>
+            <div class="form-group bitacora__ancho">
+              <label for="ev-descripcion" class="form-label">Descripción</label>
+              <q-input
+                for="ev-descripcion"
+                v-model="form.descripcion"
+                type="textarea"
+                rows="2"
+                maxlength="2000"
+                outlined
+                dense
+                class="input-moderno"
+              >
+                <template #prepend>
+                  <q-icon name="description" />
+                </template>
+              </q-input>
+            </div>
+            <div class="form-group bitacora__ancho">
+              <label for="ev-observaciones" class="form-label">Observaciones</label>
+              <q-input
+                for="ev-observaciones"
+                v-model="form.observaciones"
+                type="textarea"
+                rows="2"
+                maxlength="2000"
+                outlined
+                dense
+                class="input-moderno"
+              >
+                <template #prepend>
+                  <q-icon name="sticky_note_2" />
+                </template>
+              </q-input>
+            </div>
+            <p v-if="errorGuardado" class="bitacora__error bitacora__ancho" role="alert">
+              {{ errorGuardado.mensaje ?? 'No se pudo guardar el evento. Intenta de nuevo.' }}
+            </p>
+            <div class="bitacora__form-acciones">
+              <q-btn
+                flat
+                no-caps
+                label="Cancelar"
+                class="control-touch boton-presionable"
+                :disable="guardando"
+                @click="cancelar"
+              />
+              <q-btn
+                type="submit"
+                color="primary"
+                no-caps
+                unelevated
+                :icon="eventoEnEdicion ? 'save' : 'add'"
+                :label="eventoEnEdicion ? 'Guardar cambios' : 'Agregar'"
+                class="control-touch boton-presionable"
+                :loading="guardando"
+              >
+                <q-tooltip>
+                  {{
+                    eventoEnEdicion
+                      ? 'Guarda los cambios del evento.'
+                      : 'Agrega el evento a la bitácora.'
+                  }}
+                </q-tooltip>
+              </q-btn>
+            </div>
+          </q-card-section>
+        </q-form>
+      </q-card>
     </transition>
 
     <p v-if="cargando" class="bitacora__vacio" role="status">Cargando la bitácora…</p>
@@ -698,7 +704,9 @@ const releerTrasCambio = async () => {
       type: 'negative',
       message: 'Se guardó, pero no se pudo actualizar la bitácora.',
       timeout: 8000,
-      actions: [{ label: 'Reintentar', color: 'dg-texto-claro', noCaps: true, handler: releerTrasCambio }],
+      actions: [
+        { label: 'Reintentar', color: 'dg-texto-claro', noCaps: true, handler: releerTrasCambio },
+      ],
     })
   }
 }
@@ -714,7 +722,11 @@ const refrescar = async () => {
 }
 defineExpose({ refrescar })
 
-const DIALOGO = { transitionShow: 'dialogo-entra', transitionHide: 'dialogo-sale', transitionDuration: 220 }
+const DIALOGO = {
+  transitionShow: 'dialogo-entra',
+  transitionHide: 'dialogo-sale',
+  transitionDuration: 220,
+}
 
 /** Si hay datos sin guardar, pregunta antes de seguir; si no, sigue directo. */
 const confirmarDescartar = (seguir) => {
@@ -723,8 +735,19 @@ const confirmarDescartar = (seguir) => {
     ...DIALOGO,
     title: '¿Descartar los cambios?',
     message: 'Lo que escribiste en este evento se perderá.',
-    cancel: { label: 'Seguir editando', flat: true, noCaps: true, class: 'control-touch boton-presionable' },
-    ok: { label: 'Descartar', color: 'dg-error', noCaps: true, unelevated: true, class: 'control-touch boton-presionable' },
+    cancel: {
+      label: 'Seguir editando',
+      flat: true,
+      noCaps: true,
+      class: 'control-touch boton-presionable',
+    },
+    ok: {
+      label: 'Descartar',
+      color: 'dg-error',
+      noCaps: true,
+      unelevated: true,
+      class: 'control-touch boton-presionable',
+    },
     focus: 'cancel',
   }).onOk(seguir)
 }
@@ -757,17 +780,20 @@ const cancelar = () => confirmarDescartar(cerrarFormulario)
 const editar = (ev) => confirmarDescartar(() => abrirEdicion(ev))
 
 const abrirEdicion = (ev) => {
-  abrirFormulario({
-    evento: ev.evento,
-    faseId: ev.fase.id,
-    estado: ev.estado,
-    fecha: ev.fecha,
-    fechaLimite: ev.fechaLimite,
-    fechaEntrega: ev.fechaEntrega,
-    folio: ev.folio,
-    descripcion: ev.descripcion,
-    observaciones: ev.observaciones,
-  }, ev)
+  abrirFormulario(
+    {
+      evento: ev.evento,
+      faseId: ev.fase.id,
+      estado: ev.estado,
+      fecha: ev.fecha,
+      fechaLimite: ev.fechaLimite,
+      fechaEntrega: ev.fechaEntrega,
+      folio: ev.folio,
+      descripcion: ev.descripcion,
+      observaciones: ev.observaciones,
+    },
+    ev,
+  )
 }
 
 /** Todos los errores a la vez, por campo ({} si todo está bien). */
@@ -844,8 +870,19 @@ const confirmarEntrega = (ev) => {
     ...DIALOGO,
     title: '¿Registrar la entrega?',
     message: `«${ev.evento}» quedará como Completado con fecha de entrega de hoy (${hoyDDMM()}).`,
-    cancel: { label: 'Cancelar', flat: true, noCaps: true, class: 'control-touch boton-presionable' },
-    ok: { label: 'Registrar entrega', color: 'dg-exito', noCaps: true, unelevated: true, class: 'control-touch boton-presionable' },
+    cancel: {
+      label: 'Cancelar',
+      flat: true,
+      noCaps: true,
+      class: 'control-touch boton-presionable',
+    },
+    ok: {
+      label: 'Registrar entrega',
+      color: 'dg-exito',
+      noCaps: true,
+      unelevated: true,
+      class: 'control-touch boton-presionable',
+    },
   }).onOk(() => registrarEntrega(ev))
 }
 
@@ -854,8 +891,19 @@ const confirmarBorrado = (ev) => {
     ...DIALOGO,
     title: 'Borrar evento',
     message: `¿Borrar «${ev.evento}» del ${ev.fecha}? Esta acción no se puede deshacer.`,
-    cancel: { label: 'Cancelar', flat: true, noCaps: true, class: 'control-touch boton-presionable' },
-    ok: { label: 'Borrar evento', color: 'dg-error', noCaps: true, unelevated: true, class: 'control-touch boton-presionable' },
+    cancel: {
+      label: 'Cancelar',
+      flat: true,
+      noCaps: true,
+      class: 'control-touch boton-presionable',
+    },
+    ok: {
+      label: 'Borrar evento',
+      color: 'dg-error',
+      noCaps: true,
+      unelevated: true,
+      class: 'control-touch boton-presionable',
+    },
     focus: 'cancel',
   }).onOk(async () => {
     guardando.value = true
@@ -1172,11 +1220,12 @@ const confirmarBorrado = (ev) => {
   gap: 8px;
 }
 
-
 /* El formulario de evento aparece y se va con un fundido corto, sin saltar. */
 .bitacora-form-enter-active,
 .bitacora-form-leave-active {
-  transition: opacity 180ms var(--dg-curva-salida), transform 180ms var(--dg-curva-salida);
+  transition:
+    opacity 180ms var(--dg-curva-salida),
+    transform 180ms var(--dg-curva-salida);
 }
 
 .bitacora-form-enter-from,

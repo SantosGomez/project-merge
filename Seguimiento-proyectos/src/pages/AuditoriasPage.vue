@@ -62,7 +62,13 @@
 
     <!-- Esqueleto con la forma de la lista; el texto se anuncia a los lectores de pantalla. -->
     <div v-if="cargando" class="auditorias-page__carga" role="status">
-      <q-skeleton v-for="n in 3" :key="n" type="rect" height="88px" class="auditorias-page__skeleton" />
+      <q-skeleton
+        v-for="n in 3"
+        :key="n"
+        type="rect"
+        height="88px"
+        class="auditorias-page__skeleton"
+      />
       <p class="auditorias-page__skeleton-texto">Cargando auditorías…</p>
     </div>
 
@@ -323,7 +329,11 @@ const opcionesEstado = [
   { valor: 'Pendiente', etiqueta: 'Pendiente', ayuda: 'Auditorías que aún no se empiezan.' },
   { valor: 'En Proceso', etiqueta: 'En proceso', ayuda: 'Auditorías en trabajo.' },
   { valor: 'Completado', etiqueta: 'Completado', ayuda: 'Auditorías terminadas.' },
-  { valor: 'Aplazado por acta', etiqueta: 'Aplazado por acta', ayuda: 'Auditorías aplazadas por acta.' },
+  {
+    valor: 'Aplazado por acta',
+    etiqueta: 'Aplazado por acta',
+    ayuda: 'Auditorías aplazadas por acta.',
+  },
 ]
 
 const filtroSemaforo = ref('todos')
@@ -415,7 +425,10 @@ const refrescarEnSilencio = async () => {
   const conError = Boolean(errorCarga.value)
   try {
     const conAsignables = conError && session.esAdministrador && puedeEditar.value
-    const [lista, asignables] = await Promise.all([listarAuditorias(), conAsignables && listCounters()])
+    const [lista, asignables] = await Promise.all([
+      listarAuditorias(),
+      conAsignables && listCounters(),
+    ])
     auditorias.value = lista
     if (asignables) contadores.value = asignables
     errorCarga.value = null // la carga inicial había fallado y la lista ya llegó
@@ -462,8 +475,19 @@ const alRegistrar = (auditoria) => {
   const oculta = !auditoriasFiltradas.value.some((a) => a.id === auditoria.id)
   $q.notify({
     type: 'positive',
-    message: oculta ? 'Auditoría registrada. No aparece porque hay filtros activos.' : 'Auditoría registrada.',
-    actions: oculta ? [{ label: 'Limpiar filtros', color: 'dg-texto-claro', noCaps: true, handler: limpiarFiltros }] : [],
+    message: oculta
+      ? 'Auditoría registrada. No aparece porque hay filtros activos.'
+      : 'Auditoría registrada.',
+    actions: oculta
+      ? [
+          {
+            label: 'Limpiar filtros',
+            color: 'dg-texto-claro',
+            noCaps: true,
+            handler: limpiarFiltros,
+          },
+        ]
+      : [],
   })
 }
 
@@ -685,7 +709,6 @@ const mensajeError = computed(() => errorCarga.value?.mensaje ?? 'las auditoría
   color: var(--dg-texto-secundario);
   font-size: 0.95rem;
 }
-
 
 /* Espacio al pie para que el botón flotante no tape la última tarjeta */
 @media (max-width: 599px) {

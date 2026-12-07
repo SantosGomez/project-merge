@@ -265,13 +265,47 @@ const routes = [
           return vista ? { name: vista } : { name: 'modulos' }
         },
       },
-      rutaDocumentos('recepcion', 'doc-recepcion', () => import('../modulos/documentos/pages/IndexPage.vue'), 'recepcion', 'Nueva recepción'),
-      rutaDocumentos('direccionamiento', 'doc-direccionamiento', () => import('../modulos/documentos/pages/DireccionamientoPage.vue'), 'direccionamiento', 'Direccionamiento'),
-      rutaDocumentos('dashboard', 'doc-dashboard', () => import('../modulos/documentos/pages/DashboardPage.vue'), 'dashboard', 'Documentos'),
-      rutaDocumentos('clientes', 'doc-clientes', () => import('../modulos/documentos/pages/ClientesPage.vue'), 'clientes', 'Clientes'),
-      rutaDocumentos('seguimiento', 'doc-seguimiento', () => import('../modulos/documentos/pages/SeguimientoPage.vue'), 'seguimiento', 'Seguimiento de documentos'),
+      rutaDocumentos(
+        'recepcion',
+        'doc-recepcion',
+        () => import('../modulos/documentos/pages/IndexPage.vue'),
+        'recepcion',
+        'Nueva recepción',
+      ),
+      rutaDocumentos(
+        'direccionamiento',
+        'doc-direccionamiento',
+        () => import('../modulos/documentos/pages/DireccionamientoPage.vue'),
+        'direccionamiento',
+        'Direccionamiento',
+      ),
+      rutaDocumentos(
+        'dashboard',
+        'doc-dashboard',
+        () => import('../modulos/documentos/pages/DashboardPage.vue'),
+        'dashboard',
+        'Documentos',
+      ),
+      rutaDocumentos(
+        'clientes',
+        'doc-clientes',
+        () => import('../modulos/documentos/pages/ClientesPage.vue'),
+        'clientes',
+        'Clientes',
+      ),
+      rutaDocumentos(
+        'seguimiento',
+        'doc-seguimiento',
+        () => import('../modulos/documentos/pages/SeguimientoPage.vue'),
+        'seguimiento',
+        'Seguimiento de documentos',
+      ),
       // El acceso a módulos ahora se da con «Permisos» en la pestaña «Usuarios» de Ajustes; el enlace viejo sigue funcionando.
-      { path: 'documentos/accesos', name: 'doc-accesos', redirect: { name: 'ajustes', query: { tab: 'usuarios' } } },
+      {
+        path: 'documentos/accesos',
+        name: 'doc-accesos',
+        redirect: { name: 'ajustes', query: { tab: 'usuarios' } },
+      },
       { path: 'usuarios/alta', redirect: { name: 'admin-directorio' } },
       { path: 'usuarios/restablecer-contrasena', redirect: { name: 'admin-directorio' } },
     ],
@@ -387,7 +421,11 @@ export default defineRouter((/* { store, ssrContext } */) => {
     sincronizarIdentidadMaqueta(sesion)
 
     // Con la contraseña asignada solo se puede crear la propia (o volver al login).
-    if (sesion.autenticado && sesion.debeCambiarContrasena && !['cambiar-contrasena', 'login'].includes(to.name)) {
+    if (
+      sesion.autenticado &&
+      sesion.debeCambiarContrasena &&
+      !['cambiar-contrasena', 'login'].includes(to.name)
+    ) {
       return { name: 'cambiar-contrasena', replace: true }
     }
     if (to.name === 'cambiar-contrasena' && !sesion.debeCambiarContrasena) {
@@ -443,9 +481,7 @@ export default defineRouter((/* { store, ssrContext } */) => {
 
   Router.afterEach((to) => {
     const titulo = to.meta?.titulo
-    document.title = titulo
-      ? `${titulo} | Delgrow Flow`
-      : 'Delgrow Flow'
+    document.title = titulo ? `${titulo} | Delgrow Flow` : 'Delgrow Flow'
   })
 
   return Router

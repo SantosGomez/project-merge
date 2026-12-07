@@ -6,7 +6,8 @@ import { describe, it, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { createPinia, setActivePinia } from 'pinia'
 
-const crearAuxiliarService = (await import('../src/services/auxiliarService.js')).crearAuxiliarService
+const crearAuxiliarService = (await import('../src/services/auxiliarService.js'))
+  .crearAuxiliarService
 const crearAuxiliaresStore = (await import('../src/stores/auxiliares.js')).crearAuxiliaresStore
 
 const montarStore = (servicio) => {

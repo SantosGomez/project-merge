@@ -9,19 +9,33 @@ const leer = (relativa) => readFileSync(fileURLToPath(new URL(relativa, import.m
 
 const pagina = leer('../src/pages/ContadorAuxiliaresPage.vue')
 const plantilla = pagina.split('<script')[0]
-const seccion = plantilla.slice(plantilla.indexOf('perfil-titulo-contador') - 40, plantilla.indexOf('perfil-titulo-cartera'))
+const seccion = plantilla.slice(
+  plantilla.indexOf('perfil-titulo-contador') - 40,
+  plantilla.indexOf('perfil-titulo-cartera'),
+)
 
 describe('vista «Mi perfil»: sección «Contador que apoyas»', () => {
   it('solo la ve el auxiliar y va antes de la cartera, dentro de la columna derecha', () => {
-    assert.match(plantilla, /<section[^>]*v-if="session\.esAuxiliar"[^>]*aria-labelledby="perfil-titulo-contador"/)
+    assert.match(
+      plantilla,
+      /<section[^>]*v-if="session\.esAuxiliar"[^>]*aria-labelledby="perfil-titulo-contador"/,
+    )
     assert.match(plantilla, /<h2[^>]*>\s*Contador que apoyas\s*<\/h2>/)
     assert.ok(plantilla.indexOf('perfil-page__derecha') < plantilla.indexOf('Contador que apoyas'))
-    assert.ok(plantilla.indexOf('Contador que apoyas') < plantilla.indexOf('Mi cartera de clientes'))
+    assert.ok(
+      plantilla.indexOf('Contador que apoyas') < plantilla.indexOf('Mi cartera de clientes'),
+    )
   })
 
   it('muestra avatar con iniciales, nombre y el texto de apoyo', () => {
-    assert.match(seccion, /<q-avatar[^>]*>\s*\{\{ inicialesDe\(contador\.nombre\) \}\}\s*<\/q-avatar\s*>/)
-    assert.match(seccion, /Apoyas a \{\{ contador\.nombre \}\} con sus casos: ves sus casos y puedes cambiar\s+su estado\./)
+    assert.match(
+      seccion,
+      /<q-avatar[^>]*>\s*\{\{ inicialesDe\(contador\.nombre\) \}\}\s*<\/q-avatar\s*>/,
+    )
+    assert.match(
+      seccion,
+      /Apoyas a \{\{ contador\.nombre \}\} con sus casos: ves sus casos y puedes cambiar\s+su estado\./,
+    )
   })
 
   it('cargando usa esqueleto y el error es ErrorState con reintento', () => {
@@ -31,7 +45,10 @@ describe('vista «Mi perfil»: sección «Contador que apoyas»', () => {
 
   it('sin contadores muestra el estado vacío y ningún botón', () => {
     assert.match(seccion, /title="Todavía no apoyas a ningún contador"/)
-    assert.match(seccion, /message="El despacho o un contador puede agregarte a su equipo; te llegará un aviso\."/)
+    assert.match(
+      seccion,
+      /message="El despacho o un contador puede agregarte a su equipo; te llegará un aviso\."/,
+    )
     assert.doesNotMatch(seccion, /<q-btn/)
   })
 

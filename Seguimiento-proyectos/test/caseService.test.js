@@ -130,10 +130,7 @@ test('crearCaso rechaza con tres partes y no llama al backend si la prioridad no
   const api = crearApiFalsa({ POST: async () => ({ data: {} }) })
   const servicio = crearCaseService({ api })
 
-  await assert.rejects(
-    servicio.crearCaso(14, 'Urgente'),
-    esErrorDeTresPartes('datos_invalidos'),
-  )
+  await assert.rejects(servicio.crearCaso(14, 'Urgente'), esErrorDeTresPartes('datos_invalidos'))
   assert.equal(api.llamadas.length, 0, 'no se envía una petición con datos inválidos')
 })
 
@@ -144,10 +141,7 @@ test('crearCaso rechaza con tres partes si la respuesta no trae un caso traducib
     }),
   })
 
-  await assert.rejects(
-    servicio.crearCaso(14, 'Alta'),
-    esErrorDeTresPartes('respuesta_inesperada'),
-  )
+  await assert.rejects(servicio.crearCaso(14, 'Alta'), esErrorDeTresPartes('respuesta_inesperada'))
 })
 
 test('crearCaso convierte la fecha del formulario (DD-MM-AAAA) a la forma de la API', async () => {
@@ -193,7 +187,13 @@ test('crearCaso envía descripción y observaciones cuando se indican', async ()
   })
   const servicio = crearCaseService({ api })
 
-  await servicio.crearCaso(14, 'Alta', '31-12-2026', 'Cliente distribuidora zona centro', 'Lunes 9 a 14.')
+  await servicio.crearCaso(
+    14,
+    'Alta',
+    '31-12-2026',
+    'Cliente distribuidora zona centro',
+    'Lunes 9 a 14.',
+  )
 
   assert.deepEqual(api.llamadas[0].cuerpo, {
     cliente_id: 14,
@@ -213,7 +213,11 @@ test('crearCaso no envía descripción ni observaciones cuando están vacías', 
   await servicio.crearCaso(14, 'Alta', '31-12-2026', undefined, undefined)
 
   assert.equal('descripcion' in api.llamadas[0].cuerpo, false, 'descripción vacía no se envía')
-  assert.equal('observaciones' in api.llamadas[0].cuerpo, false, 'observaciones vacías no se envían')
+  assert.equal(
+    'observaciones' in api.llamadas[0].cuerpo,
+    false,
+    'observaciones vacías no se envían',
+  )
 })
 
 // --- actualizarCaso (RF-22, RF-29, RF-30, RF-31) --------------------------
@@ -384,7 +388,9 @@ test('cambiarPrioridadComoAdmin hace PATCH /casos/:id/prioridad y devuelve el ca
 
   const caso = await servicio.cambiarPrioridadComoAdmin(9, 'alta')
 
-  assert.deepEqual(api.llamadas, [{ metodo: 'PATCH', url: '/casos/9/prioridad', cuerpo: { prioridad: 'Alta' } }])
+  assert.deepEqual(api.llamadas, [
+    { metodo: 'PATCH', url: '/casos/9/prioridad', cuerpo: { prioridad: 'Alta' } },
+  ])
   assert.equal(caso.prioridad, 'alta')
   assert.equal(caso.fecha_vencimiento, '2026-11-09 00:00:00')
 })
@@ -393,7 +399,10 @@ test('cambiarPrioridadComoAdmin rechaza con tres partes y no llama al backend si
   const api = crearApiFalsa()
   const servicio = crearCaseService({ api })
 
-  await assert.rejects(() => servicio.cambiarPrioridadComoAdmin(9, 'urgente'), esErrorDeTresPartes('datos_invalidos'))
+  await assert.rejects(
+    () => servicio.cambiarPrioridadComoAdmin(9, 'urgente'),
+    esErrorDeTresPartes('datos_invalidos'),
+  )
   assert.equal(api.llamadas.length, 0)
 })
 
@@ -442,7 +451,16 @@ test('asignarCaso envía POST /contadores/:id/casos con el mismo cuerpo que el r
   })
   const servicio = crearCaseService({ api })
 
-  const caso = await servicio.asignarCaso(7, 31, 'alta', '02-11-2026', 'Anual', undefined, true, '20-11-2026')
+  const caso = await servicio.asignarCaso(
+    7,
+    31,
+    'alta',
+    '02-11-2026',
+    'Anual',
+    undefined,
+    true,
+    '20-11-2026',
+  )
 
   assert.deepEqual(api.llamadas, [
     {

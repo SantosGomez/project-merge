@@ -26,14 +26,20 @@ const variables = leer('../src/css/quasar.variables.scss')
 describe('Grupo A: textos de «Mis casos»', () => {
   it('el tooltip de «Vence» dice quién pone la fecha (contador y administrador)', () => {
     assert.doesNotMatch(casoItem, /calculada en días hábiles/)
-    assert.ok(casoItem.includes('Fecha límite para terminar el caso. La pones tú y puedes cambiarla con «Editar».'))
+    assert.ok(
+      casoItem.includes(
+        'Fecha límite para terminar el caso. La pones tú y puedes cambiarla con «Editar».',
+      ),
+    )
     assert.ok(casoItem.includes('Fecha límite que puso el contador al registrar el caso.'))
   })
 
   it('la cabecera y el vacío hablan de casos registrados y asignados', () => {
     const plantilla = plantillaDe(pagina)
+    // El texto largo se parte en varias líneas en la plantilla: se compara con los espacios unificados.
+    const plantillaUnida = plantilla.replace(/\s+/g, ' ')
     assert.ok(
-      plantilla.includes(
+      plantillaUnida.includes(
         'Aquí están los casos que registraste, los que te asignó el administrador, los de tus auxiliares y los de los contadores a los que apoyas. Cambia el estado desde la lista; usa «Ver» para consultar la ficha completa sin cambiarla y «Editar» para modificarla.',
       ),
     )
@@ -53,8 +59,15 @@ describe('Grupo A: textos de «Mis casos»', () => {
 
   it('«sin resultados» distingue los filtros iniciales y ofrece «Limpiar filtros»', () => {
     const plantilla = plantillaDe(pagina)
-    assert.ok(plantilla.includes('No tienes casos abiertos. Los terminados están en el filtro «Finalizado».'))
-    const bloque = plantilla.slice(plantilla.indexOf('class="sin-resultados"'), plantilla.indexOf('<q-list'))
+    assert.ok(
+      plantilla.includes(
+        'No tienes casos abiertos. Los terminados están en el filtro «Finalizado».',
+      ),
+    )
+    const bloque = plantilla.slice(
+      plantilla.indexOf('class="sin-resultados"'),
+      plantilla.indexOf('<q-list'),
+    )
     assert.match(bloque, /<q-btn[\s\S]*?label="Limpiar filtros"[\s\S]*?@click="limpiarFiltros"/)
   })
 
@@ -67,15 +80,25 @@ describe('Grupo A: textos de «Mis casos»', () => {
 
   it('un error al guardar no dice que falló la carga de datos', () => {
     assert.match(casesStore, /No se pudo guardar en el servidor/)
-    for (const sobreQue of ['el registro del caso', 'la asignación del caso', 'el cambio del caso']) {
-      assert.match(casesStore, new RegExp(String.raw`normalizarErrorDeGuardado\(error, '${sobreQue}'\)`))
+    for (const sobreQue of [
+      'el registro del caso',
+      'la asignación del caso',
+      'el cambio del caso',
+    ]) {
+      assert.match(
+        casesStore,
+        new RegExp(String.raw`normalizarErrorDeGuardado\(error, '${sobreQue}'\)`),
+      )
     }
   })
 
   it('contadores de caracteres coherentes y ayudas que sí informan', () => {
     const plantilla = plantillaDe(formulario)
     // El cliente ya no se escribe: se elige del catálogo, así que no hay texto libre ni su límite de 80 caracteres.
-    const cliente = plantilla.slice(plantilla.indexOf('<SelectorCliente'), plantilla.indexOf('/>', plantilla.indexOf('<SelectorCliente')))
+    const cliente = plantilla.slice(
+      plantilla.indexOf('<SelectorCliente'),
+      plantilla.indexOf('/>', plantilla.indexOf('<SelectorCliente')),
+    )
     assert.match(cliente, /v-model="clienteId"/)
     assert.doesNotMatch(plantilla, /v-model="client"|maxlength="80"/)
     for (const campo of ['fechaInicio', 'fechaVencimiento']) {
@@ -83,7 +106,9 @@ describe('Grupo A: textos de «Mis casos»', () => {
       const bloque = plantilla.slice(inicio, plantilla.indexOf('<template #append>', inicio))
       assert.doesNotMatch(bloque, /\bcounter\b/, `${campo} sin contador «0/10»`)
     }
-    assert.ok(plantilla.includes('Indica qué tan urgente es el caso. No cambia la fecha de vencimiento.'))
+    assert.ok(
+      plantilla.includes('Indica qué tan urgente es el caso. No cambia la fecha de vencimiento.'),
+    )
     assert.ok(plantilla.includes('Todavía no has cambiado ningún dato.'))
   })
 
@@ -103,7 +128,10 @@ describe('Grupo B: comportamiento de «Mis casos»', () => {
   it('el aviso de fallo nombra al cliente y ofrece «Reintentar» con el mismo cambio', () => {
     const script = scriptDe(pagina)
     assert.ok(script.includes('No se guardó el cambio del caso de ${cliente}.'))
-    assert.match(script, /actions: \[[\s\S]*?label: 'Reintentar'[\s\S]*?handler: \(\) => guardarCambio\(caseId, cambios\)/)
+    assert.match(
+      script,
+      /actions: \[[\s\S]*?label: 'Reintentar'[\s\S]*?handler: \(\) => guardarCambio\(caseId, cambios\)/,
+    )
   })
 
   it('solo se deshabilita la fila que se está guardando', () => {
@@ -138,8 +166,16 @@ describe('Grupo B: comportamiento de «Mis casos»', () => {
 
 describe('Grupo C: paleta y accesibilidad de la lista', () => {
   it('sin hexadecimales sueltos en la página, la fila y los filtros', () => {
-    for (const [nombre, fuente] of [['MyCasesPage', pagina], ['CasoItem', casoItem], ['FiltrosCasos', filtros]]) {
-      assert.doesNotMatch(estilosDe(fuente), /#[0-9a-fA-F]{3,6}\b/, `${nombre}: colores de la paleta`)
+    for (const [nombre, fuente] of [
+      ['MyCasesPage', pagina],
+      ['CasoItem', casoItem],
+      ['FiltrosCasos', filtros],
+    ]) {
+      assert.doesNotMatch(
+        estilosDe(fuente),
+        /#[0-9a-fA-F]{3,6}\b/,
+        `${nombre}: colores de la paleta`,
+      )
     }
     assert.match(variables, /importante-fondo-suave: #fffaf0/)
   })
@@ -153,9 +189,15 @@ describe('Grupo C: paleta y accesibilidad de la lista', () => {
 
   it('«Importante» y «En proceso desde» ya no son paradas de Tab; «Vence» sí', () => {
     const plantilla = plantillaDe(casoItem)
-    const importante = plantilla.slice(plantilla.indexOf('class="caso-item__importante"') - 40, plantilla.indexOf('</span>', plantilla.indexOf('class="caso-item__importante"')))
+    const importante = plantilla.slice(
+      plantilla.indexOf('class="caso-item__importante"') - 40,
+      plantilla.indexOf('</span>', plantilla.indexOf('class="caso-item__importante"')),
+    )
     assert.doesNotMatch(importante, /tabindex/)
-    const enProceso = plantilla.slice(plantilla.indexOf('caso.inProgressSince && !soloLectura') - 20, plantilla.indexOf('</span>', plantilla.indexOf('caso.inProgressSince && !soloLectura')))
+    const enProceso = plantilla.slice(
+      plantilla.indexOf('caso.inProgressSince && !soloLectura') - 20,
+      plantilla.indexOf('</span>', plantilla.indexOf('caso.inProgressSince && !soloLectura')),
+    )
     assert.doesNotMatch(enProceso, /tabindex/)
     assert.match(plantilla, /class="caso-item__vence"[\s\S]{0,120}tabindex="0"/)
   })
@@ -181,9 +223,18 @@ describe('Grupo C: paleta y accesibilidad de la lista', () => {
 
   it('cada fila del contador avisa «Vencido» o «Vence pronto» con una etiqueta', () => {
     const plantilla = plantillaDe(casoItem)
-    assert.match(plantilla, /v-if="vencido"[^>]*class="caso-item__alerta caso-item__alerta--vencido"/)
-    assert.match(plantilla, /v-else-if="proximo"[^>]*class="caso-item__alerta caso-item__alerta--pronto"/)
-    assert.match(scriptDe(casoItem), /const proximo = computed\(\(\) => Boolean\(props\.caso\.proximo\) && !props\.soloLectura\)/)
+    assert.match(
+      plantilla,
+      /v-if="vencido"[^>]*class="caso-item__alerta caso-item__alerta--vencido"/,
+    )
+    assert.match(
+      plantilla,
+      /v-else-if="proximo"[^>]*class="caso-item__alerta caso-item__alerta--pronto"/,
+    )
+    assert.match(
+      scriptDe(casoItem),
+      /const proximo = computed\(\(\) => Boolean\(props\.caso\.proximo\) && !props\.soloLectura\)/,
+    )
     assert.match(scriptDe(pagina), /proximo: esCasoProximoAVencer\(caso, hoy\.value\)/)
   })
 })
@@ -196,40 +247,75 @@ describe('Grupo D: movimiento (rápido, con salida más corta que la entrada)', 
     assert.match(script, /const animarSalida = ref\(false\)/)
     assert.match(script, /if \(cambios\.estado === 'finalizado'\) animarSalida\.value = true/)
     const estilos = estilosDe(pagina)
-    assert.match(reglaDe(estilos, String.raw`\.caso-salida-leave-active`) ?? '', /transition:\s*opacity 150ms/)
-    assert.match(reglaDe(estilos, String.raw`\.caso-salida-leave-active`) ?? '', /position:\s*absolute/)
+    assert.match(
+      reglaDe(estilos, String.raw`\.caso-salida-leave-active`) ?? '',
+      /transition:\s*opacity 150ms/,
+    )
+    assert.match(
+      reglaDe(estilos, String.raw`\.caso-salida-leave-active`) ?? '',
+      /position:\s*absolute/,
+    )
     assert.match(estilos, /\.caso-salida-move\s*\{[^}]*transition:\s*transform 150ms/)
     assert.match(estilos, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.caso-salida-move/)
   })
 
   it('los botones responden al presionar con una escala sutil', () => {
     assert.match(appScss, /\.boton-presionable\s*\{[^}]*transition:\s*transform 120ms/)
-    assert.match(appScss, /\.boton-presionable:active:not\(\.disabled\)\s*\{[^}]*transform:\s*scale\(0\.97\)/)
-    assert.match(plantillaDe(pagina), /class="my-cases-page__register-btn control-touch boton-presionable"/)
-    assert.match(plantillaDe(casoItem), /label="Editar"[\s\S]*?class="control-touch boton-presionable"/)
-    assert.match(estilosDe(casoItem), /\.caso-item__estrella-boton:active:not\(\.disabled\)\s*\{[^}]*scale\(0\.9\)/)
+    assert.match(
+      appScss,
+      /\.boton-presionable:active:not\(\.disabled\)\s*\{[^}]*transform:\s*scale\(0\.97\)/,
+    )
+    assert.match(
+      plantillaDe(pagina),
+      /class="my-cases-page__register-btn control-touch boton-presionable"/,
+    )
+    assert.match(
+      plantillaDe(casoItem),
+      /label="Editar"[\s\S]*?class="control-touch boton-presionable"/,
+    )
+    assert.match(
+      estilosDe(casoItem),
+      /\.caso-item__estrella-boton:active:not\(\.disabled\)\s*\{[^}]*scale\(0\.9\)/,
+    )
     for (const etiqueta of ['Seguir editando', 'Descartar']) {
-      assert.match(plantillaDe(formulario), new RegExp(String.raw`label="${etiqueta}"[^>]*class="control-touch boton-presionable"`))
+      assert.match(
+        plantillaDe(formulario),
+        new RegExp(String.raw`label="${etiqueta}"[^>]*class="control-touch boton-presionable"`),
+      )
     }
   })
 
   it('los menús de los selectores duran 180 ms', () => {
-    for (const [nombre, fuente] of [['CasoItem', casoItem], ['MyCasesPage', pagina], ['CaseFormDialog', formulario]]) {
-      const selects = plantillaDe(fuente).split('<q-select').slice(1).map((s) => s.slice(0, s.indexOf('>')))
+    for (const [nombre, fuente] of [
+      ['CasoItem', casoItem],
+      ['MyCasesPage', pagina],
+      ['CaseFormDialog', formulario],
+    ]) {
+      const selects = plantillaDe(fuente)
+        .split('<q-select')
+        .slice(1)
+        .map((s) => s.slice(0, s.indexOf('>')))
       assert.ok(selects.length > 0, `${nombre} tiene selectores`)
-      for (const s of selects) assert.match(s, /:transition-duration="180"/, `${nombre}: menú en 180 ms`)
+      for (const s of selects)
+        assert.match(s, /:transition-duration="180"/, `${nombre}: menú en 180 ms`)
     }
   })
 
   it('el diálogo entra en 220 ms desde 0.95 y sale en 150 ms', () => {
-    assert.match(plantillaDe(formulario), /transition-show="dialogo-entra"\s+transition-hide="dialogo-sale"\s+:transition-duration="220"/)
+    assert.match(
+      plantillaDe(formulario),
+      /transition-show="dialogo-entra"\s+transition-hide="dialogo-sale"\s+:transition-duration="220"/,
+    )
     assert.match(appScss, /\.q-transition--dialogo-entra-enter-active\s*\{[^}]*220ms/)
     assert.match(appScss, /\.q-transition--dialogo-entra-enter-from\s*\{[^}]*scale\(0\.95\)/)
     assert.match(appScss, /\.q-transition--dialogo-sale-leave-active\s*\{[^}]*150ms/)
   })
 
   it('el calendario nace de su icono (jump-down en 180 ms), sin cubrir el campo', () => {
-    const proxies = plantillaDe(formulario).split('<q-popup-proxy').slice(1).map((s) => s.slice(0, s.indexOf('>')))
+    const proxies = plantillaDe(formulario)
+      .split('<q-popup-proxy')
+      .slice(1)
+      .map((s) => s.slice(0, s.indexOf('>')))
     assert.equal(proxies.length, 2)
     for (const p of proxies) {
       assert.doesNotMatch(p, /\bcover\b|"scale"/)
@@ -241,6 +327,9 @@ describe('Grupo D: movimiento (rápido, con salida más corta que la entrada)', 
   it('campos y opciones con curva de salida rápida; el hover de las opciones solo con ratón y desde la paleta', () => {
     assert.match(appScss, /\$curva-salida:\s*cubic-bezier\(0\.23, 1, 0\.32, 1\)/)
     assert.doesNotMatch(appScss, /0\.2s ease|0\.25s ease|0\.15s ease|#f1f5f9/)
-    assert.match(appScss, /@media \(hover: hover\) and \(pointer: fine\)\s*\{\s*\.item-opcion-custom:hover\s*\{\s*background:\s*var\(--dg-fondo-hover\)/)
+    assert.match(
+      appScss,
+      /@media \(hover: hover\) and \(pointer: fine\)\s*\{\s*\.item-opcion-custom:hover\s*\{\s*background:\s*var\(--dg-fondo-hover\)/,
+    )
   })
 })

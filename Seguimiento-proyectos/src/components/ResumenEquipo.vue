@@ -177,7 +177,9 @@ const tarjetas = computed(() =>
 
 .resumen-tarjeta--clicable {
   cursor: pointer;
-  transition: box-shadow 160ms var(--dg-curva-salida), transform 120ms var(--dg-curva-salida);
+  transition:
+    box-shadow 160ms var(--dg-curva-salida),
+    transform 120ms var(--dg-curva-salida);
 }
 
 /* Solo con ratón: en táctil el hover se queda pegado. */

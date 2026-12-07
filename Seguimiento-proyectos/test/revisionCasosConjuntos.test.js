@@ -8,8 +8,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'fs'
 import { fileURLToPath } from 'url'
 
-const leer = (relativa) =>
-  readFileSync(fileURLToPath(new URL(relativa, import.meta.url)), 'utf8')
+const leer = (relativa) => readFileSync(fileURLToPath(new URL(relativa, import.meta.url)), 'utf8')
 
 const filasVista = leer('../src/utils/filasVista.js')
 const myCases = leer('../src/pages/MyCasesPage.vue')
@@ -18,10 +17,7 @@ const casoItem = leer('../src/components/CasoItem.vue')
 describe('Grupo A: casoAFila incluye nombre del contador dueño', () => {
   it('casoAFila devuelve contadorNombre cuando el caso trae nombre_contador', () => {
     assert.match(filasVista, /contadorNombre/)
-    assert.match(
-      filasVista,
-      /contadorNombre: caso\.nombre_contador \?\? ''/
-    )
+    assert.match(filasVista, /contadorNombre: caso\.nombre_contador \?\? ''/)
   })
 })
 

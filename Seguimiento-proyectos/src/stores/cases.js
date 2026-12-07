@@ -45,7 +45,12 @@ const normalizarError = (error, sobreQue) =>
 const normalizarErrorDeGuardado = (error, sobreQue) =>
   error && typeof error.mensaje === 'string'
     ? error
-    : crearErrorFrontend(ESTADOS_ERROR.RED, 'No se pudo guardar en el servidor', sobreQue, QUE_HACER.reintentar)
+    : crearErrorFrontend(
+        ESTADOS_ERROR.RED,
+        'No se pudo guardar en el servidor',
+        sobreQue,
+        QUE_HACER.reintentar,
+      )
 
 /**
  * Crea la definición del store de casos con dependencias inyectables.
@@ -140,25 +145,41 @@ export const crearCasesStore = (dependencias = {}) => {
        * @returns {Promise<{ ok: boolean, caso?: Object, error?: Object }>}
        */
       /**
-   * Registra un caso propio y lo agrega a la lista local (RF-18 a RF-24).
-   * El error de registro se devuelve para que P-4 muestre el ErrorState; no
-   * se guarda como error de lectura de P-5.
-   * @param {string} cliente - cliente ya recortado por P-4.
-   * @param {string} prioridad - código interno (`alta`) o forma del backend.
-   * @param {string} [fechaInicio] - fecha de inicio en DD-MM-YYYY (opcional, hoy por defecto).
-   * @param {string} [descripcion] - descripción del caso (opcional, máx. 1000 chars).
-   * @param {string} [observaciones] - observaciones del caso (opcional, máx. 2000 chars).
-   * @param {boolean} [importante] - si el caso se marca como importante (opcional).
-   * @param {string} [fechaVencimiento] - vencimiento en DD-MM-AAAA que captura el contador.
-   * @returns {Promise<{ ok: boolean, caso?: Object, error?: Object }>}
-   */
-      async crearCaso(cliente, prioridad, fechaInicio, descripcion, observaciones, importante, fechaVencimiento) {
+       * Registra un caso propio y lo agrega a la lista local (RF-18 a RF-24).
+       * El error de registro se devuelve para que P-4 muestre el ErrorState; no
+       * se guarda como error de lectura de P-5.
+       * @param {string} cliente - cliente ya recortado por P-4.
+       * @param {string} prioridad - código interno (`alta`) o forma del backend.
+       * @param {string} [fechaInicio] - fecha de inicio en DD-MM-YYYY (opcional, hoy por defecto).
+       * @param {string} [descripcion] - descripción del caso (opcional, máx. 1000 chars).
+       * @param {string} [observaciones] - observaciones del caso (opcional, máx. 2000 chars).
+       * @param {boolean} [importante] - si el caso se marca como importante (opcional).
+       * @param {string} [fechaVencimiento] - vencimiento en DD-MM-AAAA que captura el contador.
+       * @returns {Promise<{ ok: boolean, caso?: Object, error?: Object }>}
+       */
+      async crearCaso(
+        cliente,
+        prioridad,
+        fechaInicio,
+        descripcion,
+        observaciones,
+        importante,
+        fechaVencimiento,
+      ) {
         const versionActual = ++version
 
         this.guardando = true
 
         try {
-          const caso = await servicio.crearCaso(cliente, prioridad, fechaInicio, descripcion, observaciones, importante, fechaVencimiento)
+          const caso = await servicio.crearCaso(
+            cliente,
+            prioridad,
+            fechaInicio,
+            descripcion,
+            observaciones,
+            importante,
+            fechaVencimiento,
+          )
 
           if (versionActual !== version) {
             return { ok: false, descartado: true }

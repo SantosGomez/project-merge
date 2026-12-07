@@ -12,4 +12,3 @@ export const accessDenied = ref(false)
  * (plan 4.3, RF-36): P-1 lo muestra con la opción de reintentar y no se borra el token.
  */
 export const arranqueFallido = ref(null)
-

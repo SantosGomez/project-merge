@@ -7,8 +7,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'fs'
 import { fileURLToPath } from 'url'
 
-const leer = (relativa) =>
-  readFileSync(fileURLToPath(new URL(relativa, import.meta.url)), 'utf8')
+const leer = (relativa) => readFileSync(fileURLToPath(new URL(relativa, import.meta.url)), 'utf8')
 const plantillaDe = (fuente) => fuente.split('<script')[0]
 const estilosDe = (fuente) => fuente.slice(fuente.indexOf('<style'))
 
@@ -21,11 +20,11 @@ describe('Grupo A: textos y semáforo', () => {
   it('el semáforo «Atención» se muestra como «En atención» en tabla e ítem (etiquetaSemaforo)', () => {
     assert.match(
       plantillaDe(tabla),
-      new RegExp(String.raw`{{ etiquetaSemaforo\(props\.row\.semaforo\) }}`)
+      new RegExp(String.raw`{{ etiquetaSemaforo\(props\.row\.semaforo\) }}`),
     )
     assert.match(
       plantillaDe(item),
-      new RegExp(String.raw`{{ etiquetaSemaforo\(auditoria\.semaforo\) }}`)
+      new RegExp(String.raw`{{ etiquetaSemaforo\(auditoria\.semaforo\) }}`),
     )
     // El valor de filtro sigue siendo 'Atención' (solo cambia la etiqueta visible).
     assert.match(pagina, /valor: 'Atención'/)
@@ -43,10 +42,10 @@ describe('Grupo B: comportamiento y estados de carga', () => {
   it('mientras carga muestra un esqueleto con la forma de la lista y se anuncia con role="status"', () => {
     const carga = pagina.slice(
       pagina.indexOf('v-if="cargando"'),
-      pagina.indexOf('v-else-if="errorCarga"')
+      pagina.indexOf('v-else-if="errorCarga"'),
     )
     assert.match(carga, /role="status"/)
-    assert.match(carga, /<q-skeleton v-for="n in 3"/)
+    assert.match(carga, /<q-skeleton\s+v-for="n in 3"/)
     assert.match(carga, /Cargando auditorías…/)
   })
 
@@ -59,10 +58,7 @@ describe('Grupo B: comportamiento y estados de carga', () => {
 
 describe('Grupo C: paleta y accesibilidad', () => {
   it('el chip de estado de la tabla lleva tooltip de ayuda', () => {
-    const estado = tabla.slice(
-      tabla.indexOf('#body-cell-estado'),
-      tabla.indexOf('#body-cell-fase')
-    )
+    const estado = tabla.slice(tabla.indexOf('#body-cell-estado'), tabla.indexOf('#body-cell-fase'))
     assert.match(estado, /q-tooltip/)
   })
 })
@@ -92,7 +88,8 @@ describe('Rebanada 6, A: textos', () => {
       'Escribe la fecha de inicio.',
       'Escribe la fecha de vencimiento.',
       'Elige al menos un contador.',
-    ]) assert.ok(dialogo.includes(mensaje), mensaje)
+    ])
+      assert.ok(dialogo.includes(mensaje), mensaje)
   })
 
   it('un error al guardar dice que los datos siguen en el formulario', () => {
@@ -183,7 +180,10 @@ describe('Rebanada 6, D: movimiento', () => {
   })
 
   it('los botones responden al presionar', () => {
-    assert.match(plantillaDe(pagina), /class="auditorias-page__register-btn control-touch gt-xs boton-presionable"/)
+    assert.match(
+      plantillaDe(pagina),
+      /class="auditorias-page__register-btn control-touch gt-xs boton-presionable"/,
+    )
     assert.match(plantillaDe(pagina), /class="resumen-semaforo boton-presionable"/)
     assert.match(plantillaDe(item), /boton-presionable/)
     assert.match(plantillaDe(dialogo), /label="Cancelar"[^>]*boton-presionable/)

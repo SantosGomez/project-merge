@@ -215,7 +215,8 @@ test('un 404 se normaliza como no_encontrado con el mensaje del backend', async 
 })
 
 test('un 429 se normaliza como demasiados_intentos con el mensaje del backend', async () => {
-  const mensaje = 'Demasiados intentos fallidos sobre inicio de sesión: Espere 15 minutos antes de volver a intentarlo'
+  const mensaje =
+    'Demasiados intentos fallidos sobre inicio de sesión: Espere 15 minutos antes de volver a intentarlo'
   const { api } = crearApi({
     almacen: crearAlmacenFalso(),
     adaptador: crearAdaptador((config) => falloHttp(config, 429, { mensaje })),
@@ -271,9 +272,15 @@ test('una respuesta de error sin mensaje del backend se convierte en error de tr
     assert.ok(error.mensaje.includes('Sobre:'), 'falta la parte de sobre qué (RNF-01)')
     assert.ok(error.mensaje.includes('Qué hacer:'), 'falta la parte de qué hacer (RNF-01)')
     // Revisión de UI, rebanada 2: el «sobre qué» nombra el dato, no la petición técnica.
-    assert.ok(error.mensaje.includes('Sobre: los contadores y sus casos.'), 'el mensaje nombra el dato que falló')
+    assert.ok(
+      error.mensaje.includes('Sobre: los contadores y sus casos.'),
+      'el mensaje nombra el dato que falló',
+    )
     assert.doesNotMatch(error.mensaje, /GET|\/contadores|petición/, 'sin la ruta técnica')
-    assert.ok(error.mensaje.includes('Vuelve a intentarlo en unos segundos'), 'el qué hacer va en tú')
+    assert.ok(
+      error.mensaje.includes('Vuelve a intentarlo en unos segundos'),
+      'el qué hacer va en tú',
+    )
     return true
   })
 })
@@ -301,7 +308,10 @@ test('el «sobre qué» de un error traduce cada ruta a lo que la persona entien
       adaptador: crearAdaptador((config) => falloHttp(config, 500, {})),
     })
     await assert.rejects(api.get(ruta), (error) => {
-      assert.ok(error.mensaje.includes(`Sobre: ${nombre}.`), `${ruta} → ${nombre}: ${error.mensaje}`)
+      assert.ok(
+        error.mensaje.includes(`Sobre: ${nombre}.`),
+        `${ruta} → ${nombre}: ${error.mensaje}`,
+      )
       return true
     })
   }
@@ -322,7 +332,9 @@ test('un error de red se normaliza como red con mensaje de tres partes', async (
     assert.ok(error.mensaje.includes('No se pudo conectar con el servidor'))
     assert.ok(error.mensaje.includes('Qué ocurrió:'))
     assert.ok(error.mensaje.includes('Sobre: tus casos.'))
-    assert.ok(error.mensaje.includes('Qué hacer: Revisa tu conexión a internet y vuelve a intentarlo.'))
+    assert.ok(
+      error.mensaje.includes('Qué hacer: Revisa tu conexión a internet y vuelve a intentarlo.'),
+    )
     return true
   })
 })

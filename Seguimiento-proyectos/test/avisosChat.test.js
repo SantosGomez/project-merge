@@ -19,21 +19,35 @@ const datos = (extra = {}) => ({
 
 describe('avisoDeMensaje', () => {
   it('arma el aviso para un contador que no tiene abierto ese chat', () => {
-    assert.deepEqual(avisoDeMensaje(datos(), { esContador: true, usuarioId: '9', chatAbiertoId: null }), {
-      auditoriaId: 7,
-      titulo: 'Brenda Chávez escribió en la auditoría de Cliente Ejemplo, S.A.',
-      texto: 'Ya subí los contratos.',
-    })
+    assert.deepEqual(
+      avisoDeMensaje(datos(), { esContador: true, usuarioId: '9', chatAbiertoId: null }),
+      {
+        auditoriaId: 7,
+        titulo: 'Brenda Chávez escribió en la auditoría de Cliente Ejemplo, S.A.',
+        texto: 'Ya subí los contratos.',
+      },
+    )
   })
 
   it('no avisa al administrador, por un mensaje propio ni con el chat de esa auditoría abierto', () => {
-    assert.equal(avisoDeMensaje(datos(), { esContador: false, usuarioId: '9', chatAbiertoId: null }), null)
-    assert.equal(avisoDeMensaje(datos(), { esContador: true, usuarioId: '3', chatAbiertoId: null }), null)
-    assert.equal(avisoDeMensaje(datos(), { esContador: true, usuarioId: '9', chatAbiertoId: 7 }), null)
+    assert.equal(
+      avisoDeMensaje(datos(), { esContador: false, usuarioId: '9', chatAbiertoId: null }),
+      null,
+    )
+    assert.equal(
+      avisoDeMensaje(datos(), { esContador: true, usuarioId: '3', chatAbiertoId: null }),
+      null,
+    )
+    assert.equal(
+      avisoDeMensaje(datos(), { esContador: true, usuarioId: '9', chatAbiertoId: 7 }),
+      null,
+    )
   })
 
   it('sí avisa si el chat abierto es de otra auditoría, y recorta los textos largos', () => {
-    const largo = datos({ mensaje: { id: 31, texto: 'x'.repeat(200), autor: { id: 3, nombre: 'Brenda' } } })
+    const largo = datos({
+      mensaje: { id: 31, texto: 'x'.repeat(200), autor: { id: 3, nombre: 'Brenda' } },
+    })
     const aviso = avisoDeMensaje(largo, { esContador: true, usuarioId: '9', chatAbiertoId: 4 })
     assert.ok(aviso)
     assert.ok(aviso.texto.length <= 121)
@@ -50,7 +64,10 @@ describe('Conexión del aviso con la app', () => {
     assert.match(layout, /eventos\.escuchar\('mensaje-auditoria', alRecibirMensajeDelChat\)/)
     assert.match(layout, /avisoDeMensaje\(datos, \{/)
     assert.match(layout, /label: 'Ver mensajes'/)
-    assert.match(layout, /name: 'auditoria-ficha', params: \{ id: aviso\.auditoriaId \}, query: \{ chat: '1' \}/)
+    assert.match(
+      layout,
+      /name: 'auditoria-ficha',\s*params: \{ id: aviso\.auditoriaId \},\s*query: \{ chat: '1' \},?/,
+    )
   })
 
   it('el panel del chat avisa qué auditoría tiene abierta', () => {

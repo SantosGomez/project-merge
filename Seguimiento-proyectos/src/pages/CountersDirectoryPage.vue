@@ -18,8 +18,9 @@
           </q-btn>
         </div>
         <p v-if="session.esAdministrador" class="directory-panel__help">
-          Todas las cuentas del equipo, con su rol y la fecha de su último acceso. Para ver los casos
-          importantes de un contador o de un auxiliar, pulsa «Ver casos importantes» en su fila.
+          Todas las cuentas del equipo, con su rol y la fecha de su último acceso. Para ver los
+          casos importantes de un contador o de un auxiliar, pulsa «Ver casos importantes» en su
+          fila.
         </p>
         <p v-else-if="session.esUsuarioSistema" class="directory-panel__help">
           Todas las cuentas del equipo, con su rol y la fecha de su último acceso. «Nuevo usuario»
@@ -53,7 +54,11 @@
         @creado="alCrearUsuario"
         @actualizado="alActualizarUsuario"
       />
-      <ContadoresDeAuxiliarDialog v-model="dialogoContadoresAbierto" :cuenta="cuentaAuxiliar" :contadores="contadores" />
+      <ContadoresDeAuxiliarDialog
+        v-model="dialogoContadoresAbierto"
+        :cuenta="cuentaAuxiliar"
+        :contadores="contadores"
+      />
       <CasosDeAuxiliarDialog
         v-if="session.esAdministrador"
         v-model="dialogoCasosAuxiliarAbierto"
@@ -84,7 +89,13 @@
       <div class="directory-panel__body">
         <!-- Esqueleto con la forma de la tabla; el texto se anuncia a los lectores de pantalla. -->
         <div v-if="screenStateName === SCREEN_STATES.loading" class="directory-carga" role="status">
-          <q-skeleton v-for="n in 4" :key="n" type="rect" height="48px" class="directory-carga__fila" />
+          <q-skeleton
+            v-for="n in 4"
+            :key="n"
+            type="rect"
+            height="48px"
+            class="directory-carga__fila"
+          />
           <p class="directory-carga__texto">Cargando el directorio de usuarios…</p>
         </div>
 
@@ -129,7 +140,10 @@
                 <template #prepend>
                   <q-icon name="search" aria-hidden="true" />
                 </template>
-                <q-tooltip>Escribe parte del nombre o del correo; no importan mayúsculas ni acentos.</q-tooltip>
+                <q-tooltip
+                  >Escribe parte del nombre o del correo; no importan mayúsculas ni
+                  acentos.</q-tooltip
+                >
               </q-input>
               <q-select
                 v-model="filtros.rol"
@@ -255,7 +269,9 @@
                 class="control-touch boton-presionable"
                 @click="selectCounter(props.row.id)"
               >
-                <q-tooltip>Abre en «Resumen del equipo» los casos importantes de este contador.</q-tooltip>
+                <q-tooltip
+                  >Abre en «Resumen del equipo» los casos importantes de este contador.</q-tooltip
+                >
               </q-btn>
               <q-btn
                 v-if="props.row.puedeVerCasosDeAuxiliar && session.esAdministrador"
@@ -269,7 +285,10 @@
                 class="control-touch boton-presionable"
                 @click="abrirCasosDeAuxiliar(props.row)"
               >
-                <q-tooltip>Abre los casos de este auxiliar que su contador marcó como importantes.</q-tooltip>
+                <q-tooltip
+                  >Abre los casos de este auxiliar que su contador marcó como
+                  importantes.</q-tooltip
+                >
               </q-btn>
               <q-btn
                 v-if="props.row.rolClave === 'auxiliar' && !session.esRecepcionista"
@@ -398,7 +417,10 @@
                     class="control-touch boton-presionable"
                     @click="selectCounter(props.row.id)"
                   >
-                    <q-tooltip>Abre en «Resumen del equipo» los casos importantes de este contador.</q-tooltip>
+                    <q-tooltip
+                      >Abre en «Resumen del equipo» los casos importantes de este
+                      contador.</q-tooltip
+                    >
                   </q-btn>
                   <q-btn
                     v-if="props.row.puedeVerCasosDeAuxiliar && session.esAdministrador"
@@ -412,11 +434,14 @@
                     class="control-touch boton-presionable"
                     @click="abrirCasosDeAuxiliar(props.row)"
                   >
-                    <q-tooltip>Abre los casos de este auxiliar que su contador marcó como importantes.</q-tooltip>
+                    <q-tooltip
+                      >Abre los casos de este auxiliar que su contador marcó como
+                      importantes.</q-tooltip
+                    >
                   </q-btn>
                   <q-btn
                     v-if="props.row.rolClave === 'auxiliar' && !session.esRecepcionista"
-                v-show="puedeGestionarPermisos"
+                    v-show="puedeGestionarPermisos"
                     flat
                     no-caps
                     color="primary"
@@ -459,7 +484,9 @@
                         </q-item>
                       </q-list>
                     </q-menu>
-                    <q-tooltip>Abre el formulario para agendar una junta con esta persona.</q-tooltip>
+                    <q-tooltip
+                      >Abre el formulario para agendar una junta con esta persona.</q-tooltip
+                    >
                   </q-btn>
                   <q-btn
                     v-if="puedeAbrirPermisos(props.row)"
@@ -474,8 +501,8 @@
                     @click="abrirPermisos(props.row)"
                   >
                     <q-tooltip
-                      >Elige a qué módulos y secciones entra esta persona y si solo consulta o también
-                      edita.</q-tooltip
+                      >Elige a qué módulos y secciones entra esta persona y si solo consulta o
+                      también edita.</q-tooltip
                     >
                   </q-btn>
                   <q-btn
@@ -554,16 +581,21 @@ const cargando = ref(true)
 const error = ref(null)
 
 // Solo administrador y sistemas ven módulos y permisos de cada cuenta y los cambian (el backend lo exige).
-const puedeGestionarPermisos = computed(
-  () => session.esAdministrador || session.esUsuarioSistema,
-)
+const puedeGestionarPermisos = computed(() => session.esAdministrador || session.esUsuarioSistema)
 
 /** Cuentas adaptadas a filas con rol legible y último acceso (RNF-08). */
 const filas = computed(() => usuarios.value.map(usuarioAFila).filter((fila) => fila !== null))
 
 // Columnas de la tabla; el texto largo se parte en varias líneas, nunca se recorta (RNF-9, RNF-10).
 const columnasBase = [
-  { name: 'nombre', label: 'Nombre', field: 'nombre', align: 'left', sortable: true, classes: 'directory-cell' },
+  {
+    name: 'nombre',
+    label: 'Nombre',
+    field: 'nombre',
+    align: 'left',
+    sortable: true,
+    classes: 'directory-cell',
+  },
   {
     name: 'correo',
     label: 'Correo',
@@ -785,12 +817,17 @@ const abrirRestablecer = (fila) => {
 }
 
 const alRestablecer = (nombre) => {
-  $q.notify({ type: 'positive', message: `Contraseña de ${nombre} restablecida; sus sesiones abiertas se cerraron.` })
+  $q.notify({
+    type: 'positive',
+    message: `Contraseña de ${nombre} restablecida; sus sesiones abiertas se cerraron.`,
+  })
 }
 
 // Contadores del directorio: opciones para vincular a un auxiliar (alta y «Contador que apoya»).
 const contadores = computed(() =>
-  usuarios.value.filter((u) => u.rol === PROFILES.contador).map((u) => ({ id: u.id, nombre: u.nombre })),
+  usuarios.value
+    .filter((u) => u.rol === PROFILES.contador)
+    .map((u) => ({ id: u.id, nombre: u.nombre })),
 )
 
 const dialogoContadoresAbierto = ref(false)
@@ -817,7 +854,8 @@ let botonAgendar = null
 
 const puedeAgendar = (fila) => puedeAgendarDesdeDirectorio(session.rol, fila, session.id)
 
-const opcionesDeAlta = (fila) => altaDesdeDirectorio(session.rol, fila, session.administradoresAtendidos)
+const opcionesDeAlta = (fila) =>
+  altaDesdeDirectorio(session.rol, fila, session.administradoresAtendidos)
 
 const agendarJunta = ({ organizador, invitadoInicial }) => {
   altaJunta.value = { organizador, invitadoInicial }
@@ -856,10 +894,10 @@ const alCerrarDialogoJunta = () => {
 const tieneAccionesTarjeta = (fila) =>
   (puedeGestionarPermisos.value || puedeAgendar(fila)) &&
   (puedeAbrirPermisos(fila) ||
-  puedeAgendar(fila) ||
-  (fila.puedeVerCasos && session.esAdministrador) ||
-  session.esUsuarioSistema ||
-  (fila.rolClave === 'auxiliar' && !session.esRecepcionista))
+    puedeAgendar(fila) ||
+    (fila.puedeVerCasos && session.esAdministrador) ||
+    session.esUsuarioSistema ||
+    (fila.rolClave === 'auxiliar' && !session.esRecepcionista))
 
 /*
  * Recarga sin cargador: la tabla no parpadea. Si falla tras crear una cuenta, se conserva la
@@ -944,7 +982,6 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', alVolver)
 .directory-panel__title-row .directory-panel__title {
   margin: 0;
 }
-
 
 .directory-panel__title {
   margin: 0 0 6px;

@@ -129,7 +129,8 @@ export const filtrarCasos = (casos, filtros, hoy) =>
     )
     .sort(
       (a, b) =>
-        diaDe(a.fecha_vencimiento).localeCompare(diaDe(b.fecha_vencimiento)) || Number(a.id) - Number(b.id),
+        diaDe(a.fecha_vencimiento).localeCompare(diaDe(b.fecha_vencimiento)) ||
+        Number(a.id) - Number(b.id),
     )
 
 // «AAAA-MM-DD» → Date local a medianoche (new Date('AAAA-MM-DD') se leería como UTC).
@@ -223,7 +224,11 @@ export const paginar = (lista, pagina, porPagina) => {
  * @returns {{ filtros: Object, pagina: number }|null} null si el caso no está en la lista.
  */
 export const ubicarCaso = (casos, casoId, filtros, hoy, porPagina) => {
-  if (casoId === null || casoId === undefined || !casos.some((caso) => String(caso.id) === String(casoId))) {
+  if (
+    casoId === null ||
+    casoId === undefined ||
+    !casos.some((caso) => String(caso.id) === String(casoId))
+  ) {
     return null
   }
 

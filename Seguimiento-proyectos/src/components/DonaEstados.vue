@@ -216,7 +216,9 @@ const descripcion = computed(
 
 /* Al llegar un cambio en tiempo real, los arcos se reacomodan en vez de saltar. */
 .dona-estados__grafica circle {
-  transition: stroke-dasharray 300ms var(--dg-curva-salida), stroke-dashoffset 300ms var(--dg-curva-salida);
+  transition:
+    stroke-dasharray 300ms var(--dg-curva-salida),
+    stroke-dashoffset 300ms var(--dg-curva-salida);
 }
 
 @media (prefers-reduced-motion: reduce) {

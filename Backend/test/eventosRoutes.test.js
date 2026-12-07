@@ -150,6 +150,25 @@ function testPaseVenceA60Segundos() {
   assert.strictEqual(registro.canjearPase(vencido), null, 'pasados 60 s ya no');
 }
 
+async function testPaseDeUnaSesionCerradaYaNoAbre() {
+  // Pedir el pase y cerrar sesión antes de usarlo (al salir o al cambiarle el rol)
+  const token = await iniciarSesion(servidor.puerto, contador.correo, contador.password);
+  const pase = await pedirPase(token);
+  const salida = await peticion(servidor.puerto, 'POST', '/auth/logout', null, token);
+  assert.strictEqual(salida.statusCode, 200);
+
+  const respuesta = await peticion(servidor.puerto, 'GET', `/eventos?pase=${pase}`);
+  assert.strictEqual(respuesta.statusCode, 401, 'el pase de una sesión cerrada no abre la conexión');
+  assert.match(respuesta.body.mensaje, /sesión/i);
+
+  // Lo mismo si la sesión se revocó por otro lado (restablecer contraseña, cambio de rol)
+  const otroToken = await iniciarSesion(servidor.puerto, contador.correo, contador.password);
+  const otroPase = await pedirPase(otroToken);
+  await query('UPDATE sesiones SET revocado = 1 WHERE jti = ?', [jwt.decode(otroToken).jti]);
+  const revocada = await peticion(servidor.puerto, 'GET', `/eventos?pase=${otroPase}`);
+  assert.strictEqual(revocada.statusCode, 401, 'ni el de una sesión revocada');
+}
+
 // ---------- La conexión ----------
 async function testConexionAbiertaConCabecerasSse() {
   const conexion = await abrirEventos(await pedirPase(tokenContador));
@@ -504,6 +523,7 @@ describe('tiempo real con Server-Sent Events', () => {
   test('el pase solo se entrega con sesión', testPaseSoloConSesion);
   test('sin pase, con uno inventado o ya usado responde 401', testPaseInvalidoOUsadoResponde401);
   test('el pase vence a los 60 segundos', testPaseVenceA60Segundos);
+  test('el pase de una sesión cerrada o revocada ya no abre la conexión', testPaseDeUnaSesionCerradaYaNoAbre);
   test('la conexión abre con cabeceras de SSE y avisa «conectado»', testConexionAbiertaConCabecerasSse);
   test('tener la conexión abierta no cuenta como actividad de la sesión', testConexionNoCuentaComoActividad);
   test('el administrador se entera al instante de casos nuevos y editados', testAdministradorSeEnteraDeCasosNuevosYEditados);

@@ -125,7 +125,7 @@ describe('Ajustes: menú de Seguimiento (dock y menú lateral)', () => {
     assert.equal(
       (
         layout.match(
-          /opcion\('admin-directorio', 'Directorio', 'Consultar cuentas del equipo', 'group', 'admin-directorio', 'Ir al directorio de usuarios'\)/g,
+          /opcion\(\s*'admin-directorio',\s*'Directorio',\s*'Consultar cuentas del equipo',\s*'group',\s*'admin-directorio',\s*'Ir al directorio de usuarios',?\s*\)/g,
         ) ?? []
       ).length,
       1,
@@ -141,7 +141,7 @@ describe('Ajustes: menú de Seguimiento (dock y menú lateral)', () => {
   it('sistemas tiene su sección en el menú de Seguimiento con Mi Calendario (73)', () => {
     const inicio = layout.indexOf('<template v-if="session.esUsuarioSistema">')
     assert.ok(inicio >= 0, 'falta la sección del usuario de sistema')
-    const seccion = layout.slice(inicio, layout.indexOf('\n          </template>', inicio))
+    const seccion = layout.slice(inicio, layout.indexOf('\n              </template>', inicio))
     assert.match(seccion, /name: 'juntas'/)
     assert.match(seccion, /Mi Calendario/)
     assert.doesNotMatch(seccion, /admin-directorio|Usuarios/)
@@ -216,7 +216,7 @@ describe('Ajustes: el acceso a módulos pasó a «Permisos» en Usuarios (65b)',
     assert.doesNotMatch(layout, /opcion\('doc-accesos'/)
     const inicio = router.indexOf("path: 'documentos/accesos'")
     assert.ok(inicio >= 0)
-    const bloque = router.slice(inicio, router.indexOf('\n', inicio))
+    const bloque = router.slice(inicio, router.indexOf('\n      },', inicio))
     assert.match(bloque, /redirect: \{ name: 'ajustes', query: \{ tab: 'usuarios' \} \}/)
     assert.doesNotMatch(router, /AccesoDocumentosPage/)
   })

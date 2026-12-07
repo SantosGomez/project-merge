@@ -47,8 +47,14 @@ describe('Drawer sidebar — verificación estática', () => {
   })
 
   it('drawer sin transition-show/transition-hide: QDrawer no los usa (el deslizamiento es de Quasar)', () => {
-    assert.ok(!src.includes('transition-show="slide-right"'), 'transition-show no es prop de QDrawer')
-    assert.ok(!src.includes('transition-hide="slide-left"'), 'transition-hide no es prop de QDrawer')
+    assert.ok(
+      !src.includes('transition-show="slide-right"'),
+      'transition-show no es prop de QDrawer',
+    )
+    assert.ok(
+      !src.includes('transition-hide="slide-left"'),
+      'transition-hide no es prop de QDrawer',
+    )
   })
 
   it('el menú ocupa toda la altura y la barra superior empieza a su derecha', () => {
@@ -61,7 +67,11 @@ describe('Drawer sidebar — verificación estática', () => {
     assert.ok(!header.includes('abrirDialogoCierre'), 'la barra ya no abre el diálogo de cierre')
     assert.ok(!src.includes('botonCerrarSesion'), 'no queda la ref botonCerrarSesion')
     assert.ok(!src.includes('.layout-bar__close'), 'no queda la clase layout-bar__close')
-    assert.equal((header.match(/<q-btn[^>]*icon="arrow_back"/g) ?? []).length, 1, '«Volver» solo en el perfil desde módulos')
+    assert.equal(
+      (header.match(/<q-btn[^>]*icon="arrow_back"/g) ?? []).length,
+      1,
+      '«Volver» solo en el perfil desde módulos',
+    )
     assert.ok(header.includes('icon="menu"'), 'la barra conserva el botón de menú')
     assert.ok(header.includes('layout-bar__title'), 'la barra conserva el título')
   })
@@ -107,7 +117,10 @@ describe('Drawer sidebar — verificación estática', () => {
     assert.match(bloqueAdmin, />Administración</, 'falta el título Administración')
     assert.ok(bloqueAdmin.includes("name: 'admin-dashboard'"), 'falta Resumen del equipo')
     assert.ok(!bloqueAdmin.includes("name: 'ajustes'"), 'Ajustes ya no está en el menú')
-    assert.ok(!bloqueAdmin.includes("name: 'admin-directorio'"), 'el directorio es solo de la recepcionista')
+    assert.ok(
+      !bloqueAdmin.includes("name: 'admin-directorio'"),
+      'el directorio es solo de la recepcionista',
+    )
     assert.ok(
       !bloqueAdmin.includes("name: 'contador-registro'"),
       'el administrador no ve Registro de caso',
@@ -120,7 +133,10 @@ describe('Drawer sidebar — verificación estática', () => {
     assert.ok(finContador > inicioContador, 'falta el cierre del bloque del contador')
 
     const bloqueContador = src.slice(inicioContador, finContador)
-    const sinBloques = src.replace(bloqueAdmin, '').replace(bloqueContador, '').replace(bloqueRecepcion, '')
+    const sinBloques = src
+      .replace(bloqueAdmin, '')
+      .replace(bloqueContador, '')
+      .replace(bloqueRecepcion, '')
     for (const ruta of ['admin-dashboard', 'ajustes', 'contador-registro', 'contador-casos']) {
       assert.ok(
         !sinBloques.includes(`name: '${ruta}'`),
@@ -135,7 +151,9 @@ describe('Drawer sidebar — verificación estática', () => {
     // Rol auxiliar (2026-11-10): dentro de «Mi trabajo» solo «Auditorías» es exclusiva del
     // contador; el resto lo ven contador y auxiliar («Mis auxiliares» pasó a «Mi perfil», rebanada 06).
     assert.deepEqual(
-      [...src.matchAll(/<q-item\s+v-if="session\.esContador"[\s\S]*?name: '([\w-]+)'/g)].map((m) => m[1]),
+      [...src.matchAll(/<q-item\s+v-if="session\.esContador"[\s\S]*?name: '([\w-]+)'/g)].map(
+        (m) => m[1],
+      ),
       ['auditorias'],
       'solo Auditorías lleva v-if del contador',
     )
@@ -167,7 +185,10 @@ describe('Drawer sidebar — verificación estática', () => {
     assert.ok(finAdmin > inicioAdmin, 'falta el cierre del bloque del administrador')
 
     const bloqueAdmin = src.slice(inicioAdmin, finAdmin)
-    const sinBloques = src.replace(bloqueContador, '').replace(bloqueAdmin, '').replace(bloqueRecepcion, '')
+    const sinBloques = src
+      .replace(bloqueContador, '')
+      .replace(bloqueAdmin, '')
+      .replace(bloqueRecepcion, '')
     for (const ruta of ['admin-dashboard', 'ajustes', 'admin-directorio', 'contador-casos']) {
       assert.ok(
         !sinBloques.includes(`name: '${ruta}'`),
@@ -178,7 +199,9 @@ describe('Drawer sidebar — verificación estática', () => {
     // Rol auxiliar (2026-11-10): dentro de «Mi trabajo» solo «Auditorías» es exclusiva del
     // contador; el resto lo ven contador y auxiliar («Mis auxiliares» pasó a «Mi perfil», rebanada 06).
     assert.deepEqual(
-      [...src.matchAll(/<q-item\s+v-if="session\.esContador"[\s\S]*?name: '([\w-]+)'/g)].map((m) => m[1]),
+      [...src.matchAll(/<q-item\s+v-if="session\.esContador"[\s\S]*?name: '([\w-]+)'/g)].map(
+        (m) => m[1],
+      ),
       ['auditorias'],
       'solo Auditorías lleva v-if del contador',
     )
@@ -230,7 +253,11 @@ describe('Drawer sidebar — verificación estática', () => {
       'falta el rol legible en el pie',
     )
     assert.match(pie, /aria-hidden="true"/, 'las iniciales son decorativas')
-    assert.match(src, /formatearIniciales\(session\.nombreVisible\)/, 'faltan las iniciales de la sesión')
+    assert.match(
+      src,
+      /formatearIniciales\(session\.nombreVisible\)/,
+      'faltan las iniciales de la sesión',
+    )
     assert.match(src, /formatearRol\(session\.rol\)/, 'falta el rol legible de la sesión')
 
     const pieTag = src.match(/<div class="drawer-usuario"[^>]*>/)?.[0] ?? ''
@@ -238,7 +265,10 @@ describe('Drawer sidebar — verificación estática', () => {
     assert.doesNotMatch(pieTag, /esAdministrador|esContador/, 'el pie no depende del rol')
 
     // Dos variantes: enlace a «Mi perfil» (trabaja casos) y bloque sin enlace (el resto).
-    const filaTag = src.match(/<div v-else-if="session\.nombreVisible" class="drawer-usuario__fila"[^>]*>/)?.[0] ?? ''
+    const filaTag =
+      src.match(
+        /<div v-else-if="session\.nombreVisible" class="drawer-usuario__fila"[^>]*>/,
+      )?.[0] ?? ''
     assert.ok(filaTag, 'la fila sin enlace se muestra con el nombre')
     assert.doesNotMatch(filaTag, /esAdministrador|esContador/, 'la fila no depende del rol')
 
@@ -291,7 +321,11 @@ describe('Drawer sidebar — verificación estática', () => {
     )
 
     // El blanco sale de la paleta (texto-claro), como todos los colores tras la migración a Quasar.
-    assert.match(cssRule('.drawer-usuario__nombre'), /color:\s*var\(--dg-texto-claro\)/, 'el nombre es blanco')
+    assert.match(
+      cssRule('.drawer-usuario__nombre'),
+      /color:\s*var\(--dg-texto-claro\)/,
+      'el nombre es blanco',
+    )
     const blanco = variables.match(/\n\s*texto-claro:\s*(#[0-9a-fA-F]{6})/)?.[1]
     assert.equal(blanco, '#ffffff', 'texto-claro es blanco')
     assert.ok(
@@ -371,7 +405,10 @@ describe('Drawer sidebar — verificación estática', () => {
       const inicio = src.indexOf(`<template v-if="${condicion}">`)
       return src.slice(inicio, src.indexOf('</template>', inicio))
     }
-    assert.ok(bloqueDe('session.trabajaCasos').includes("name: 'contador-dashboard'"), 'falta Mi resumen')
+    assert.ok(
+      bloqueDe('session.trabajaCasos').includes("name: 'contador-dashboard'"),
+      'falta Mi resumen',
+    )
     assert.ok(
       !bloqueDe('session.esAdministrador').includes("name: 'contador-dashboard'"),
       'el administrador no ve Mi resumen',
@@ -385,11 +422,7 @@ describe('Drawer sidebar — verificación estática', () => {
   })
 
   it('tiene los links internos con rutas aprobadas', () => {
-    const routes = [
-      'admin-dashboard',
-      'admin-directorio',
-      'contador-casos',
-    ]
+    const routes = ['admin-dashboard', 'admin-directorio', 'contador-casos']
     for (const r of routes) {
       assert.ok(src.includes(r), `falta ruta ${r}`)
       assert.ok(src.includes(`name: '${r}'`), `falta name '${r}'`)
@@ -461,7 +494,11 @@ describe('Drawer sidebar — verificación estática', () => {
     // «experimento» (idea de PillNav): el hover llena la píldora de celeste ($secondary) y los
     // textos pasan a azul marino ($primary); antes el hover lo aportaba Quasar.
     assert.match(src, /\.q-item--nav:hover::before\s*\{[^}]*transform:/, 'el hover sube el relleno')
-    assert.match(src, /\.q-item--nav:hover \.q-icon,[\s\S]*?color:\s*var\(--q-primary\)/, 'sobre el relleno los textos van en $primary')
+    assert.match(
+      src,
+      /\.q-item--nav:hover \.q-icon,[\s\S]*?color:\s*var\(--q-primary\)/,
+      'sobre el relleno los textos van en $primary',
+    )
     assert.ok(
       contraste(primary, secondary) >= MINIMO_WCAG,
       `contraste ${contraste(primary, secondary).toFixed(2)}:1 del texto sobre el relleno`,
@@ -519,7 +556,11 @@ describe('Drawer compacto — verificación estática', () => {
     // Revisión de UI, rebanada 2: el cursor despliega tras una breve espera (ver revisionEstructura).
     assert.ok(drawerTag.includes('@mouseenter="alEntrarCursor"'), 'el cursor despliega')
     assert.ok(drawerTag.includes('@mouseleave="alSalirCursor"'), 'salir el cursor no toca el foco')
-    assert.doesNotMatch(declaracion('alSalirCursor'), /focoEnMenu/, 'salir el cursor no toca el foco')
+    assert.doesNotMatch(
+      declaracion('alSalirCursor'),
+      /focoEnMenu/,
+      'salir el cursor no toca el foco',
+    )
     assert.ok(drawerTag.includes('@focusin="alEntrarFoco"'), 'el foco despliega')
     assert.ok(drawerTag.includes('@focusout="alSalirFoco"'), 'salir el foco no toca el cursor')
 
@@ -632,12 +673,20 @@ describe('Drawer compacto — verificación estática', () => {
     assert.doesNotMatch(apertura, /v-if=/, 'el botón no se crea ni se destruye por ancho')
     assert.equal((src.match(/class="drawer-marca__logo"/g) ?? []).length, 1, 'un solo logo')
 
-    assert.doesNotMatch(apertura, /aria-disabled|tabindex/, 'todas las cuentas tienen selector: siempre disponible')
+    assert.doesNotMatch(
+      apertura,
+      /aria-disabled|tabindex/,
+      'todas las cuentas tienen selector: siempre disponible',
+    )
     assert.match(boton, /<q-tooltip v-if="esEscritorio">/, 'en móvil no muestra tooltip')
 
     const inicio = src.indexOf('const alternarMenuFijado')
     const alternar = src.slice(inicio, src.indexOf('\nconst ', inicio + 1))
-    assert.match(alternar, /if \(!esEscritorio\.value\)[\s\S]*?name: 'modulos'/, 'en móvil lleva al selector')
+    assert.match(
+      alternar,
+      /if \(!esEscritorio\.value\)[\s\S]*?name: 'modulos'/,
+      'en móvil lleva al selector',
+    )
     assert.doesNotMatch(alternar, /variosModulos/)
   })
 })
@@ -665,10 +714,25 @@ describe('Sección «Usuarios» y aviso de acceso (historia 9a) — verificació
 
 describe('Pie del menú con el nombre de la cuenta (login por correo)', () => {
   it('muestra el nombre visible y sus iniciales, no el usuario', () => {
-    const pie = src.slice(src.indexOf('class="drawer-usuario"'), src.indexOf('<div class="drawer-usuario__salir"'))
-    assert.match(pie, /v-if="session\.nombreVisible && session\.tienePerfil"/, 'el enlace aparece con el nombre')
-    assert.match(pie, /v-else-if="session\.nombreVisible"/, 'la fila sin enlace aparece con el nombre')
-    assert.match(pie, /<p class="drawer-usuario__nombre">\{\{ session\.nombreVisible \}\}<\/p>/, 'nombre visible sin tooltip redundante')
+    const pie = src.slice(
+      src.indexOf('class="drawer-usuario"'),
+      src.indexOf('<div class="drawer-usuario__salir"'),
+    )
+    assert.match(
+      pie,
+      /v-if="session\.nombreVisible && session\.tienePerfil"/,
+      'el enlace aparece con el nombre',
+    )
+    assert.match(
+      pie,
+      /v-else-if="session\.nombreVisible"/,
+      'la fila sin enlace aparece con el nombre',
+    )
+    assert.match(
+      pie,
+      /<p class="drawer-usuario__nombre">\{\{ session\.nombreVisible \}\}<\/p>/,
+      'nombre visible sin tooltip redundante',
+    )
     assert.doesNotMatch(pie, /session\.usuario/, 'el pie ya no muestra el usuario')
     assert.match(src, /formatearIniciales\(session\.nombreVisible\)/, 'iniciales del nombre')
   })
@@ -683,8 +747,15 @@ describe('Directorio de usuarios (rebanada 2: el usuario de sistema entra) — v
     const ruta = rutas.slice(rutas.lastIndexOf('{', inicio), rutas.indexOf('\n      },', inicio))
 
     assert.match(ruta, /perfil: \[PROFILES\.recepcionista\]/, 'solo la recepcionista')
-    const ajustes = rutas.slice(rutas.indexOf("name: 'ajustes'"), rutas.indexOf("titulo: 'Ajustes'"))
-    assert.match(ajustes, /perfil: \[PROFILES\.administrador, PROFILES\.sistema, PROFILES\.recepcionista\]/, 'Ajustes: los tres perfiles')
+    const ajustes = rutas.slice(
+      rutas.indexOf("name: 'ajustes'"),
+      rutas.indexOf("titulo: 'Ajustes'"),
+    )
+    assert.match(
+      ajustes,
+      /perfil: \[PROFILES\.administrador, PROFILES\.sistema, PROFILES\.recepcionista\]/,
+      'Ajustes: los tres perfiles',
+    )
   })
 
   it('la sección «Recepción» del menú tiene la opción «Directorio»', () => {
@@ -693,7 +764,11 @@ describe('Directorio de usuarios (rebanada 2: el usuario de sistema entra) — v
 
     assert.match(seccion, /:to="\{ name: 'admin-directorio' \}"/, 'lleva al directorio')
     assert.match(seccion, /<q-item-label>Directorio<\/q-item-label>/, 'nombre de la opción')
-    assert.doesNotMatch(seccion, /<q-tooltip/, 'sin tooltip: la etiqueta y el subtítulo dan el contexto')
+    assert.doesNotMatch(
+      seccion,
+      /<q-tooltip/,
+      'sin tooltip: la etiqueta y el subtítulo dan el contexto',
+    )
     assert.match(seccion, /aria-label="Ir al directorio de usuarios"/, 'nombre accesible')
   })
 

@@ -32,7 +32,10 @@ test('resumenMisCasos cuenta por estado, abiertos, vencidos, Alta abiertos y pr�
 })
 
 test('resumenMisCasos cuenta los abiertos sin cambios desde hace 7 días o más', () => {
-  const conCambio = (estado, actualizado_en) => ({ ...caso(estado, 'media', '2026-12-01 00:00:00'), actualizado_en })
+  const conCambio = (estado, actualizado_en) => ({
+    ...caso(estado, 'media', '2026-12-01 00:00:00'),
+    actualizado_en,
+  })
   const casos = [
     conCambio('pendiente', '2026-10-26 09:00:00'), // hace 7 días
     conCambio('en_proceso', '2026-10-01 09:00:00'),

@@ -62,9 +62,7 @@ const claseBorde = computed(() =>
 )
 
 /** Ayuda contextual de la prioridad: qué significa cada una (RNF-03). */
-const tooltip = computed(
-  () => formatearPrioridad(prioridadABackend(props.priority))?.tooltip ?? '',
-)
+const tooltip = computed(() => formatearPrioridad(prioridadABackend(props.priority))?.tooltip ?? '')
 
 /** Nombre accesible: el texto visible y, cuando existe, la ayuda contextual. */
 const etiquetaAccesible = computed(() =>

@@ -7,8 +7,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'fs'
 import { fileURLToPath } from 'url'
 
-const leer = (relativa) =>
-  readFileSync(fileURLToPath(new URL(relativa, import.meta.url)), 'utf8')
+const leer = (relativa) => readFileSync(fileURLToPath(new URL(relativa, import.meta.url)), 'utf8')
 
 const pagina = leer('../src/pages/ContadorAuxiliaresPage.vue')
 const menu = leer('../src/layouts/MaquetaLayout.vue')

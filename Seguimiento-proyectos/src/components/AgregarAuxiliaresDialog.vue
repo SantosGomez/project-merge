@@ -21,12 +21,23 @@
 
       <q-card-section class="agregar-auxiliares__body">
         <!-- Cargando: reserva el lugar de la lista para que el diálogo no salte -->
-        <div v-if="auxiliares.cargandoDisponibles" class="agregar-auxiliares__cargando" aria-busy="true">
+        <div
+          v-if="auxiliares.cargandoDisponibles"
+          class="agregar-auxiliares__cargando"
+          aria-busy="true"
+        >
           <q-skeleton v-for="n in 3" :key="n" type="rect" height="44px" />
         </div>
 
-        <div v-else-if="auxiliares.errorDisponibles" class="error-banner agregar-auxiliares__error" role="alert">
-          <span>{{ auxiliares.errorDisponibles.mensaje ?? 'No se pudieron cargar los auxiliares disponibles.' }}</span>
+        <div
+          v-else-if="auxiliares.errorDisponibles"
+          class="error-banner agregar-auxiliares__error"
+          role="alert"
+        >
+          <span>{{
+            auxiliares.errorDisponibles.mensaje ??
+            'No se pudieron cargar los auxiliares disponibles.'
+          }}</span>
           <q-btn
             flat
             no-caps
@@ -41,8 +52,8 @@
 
         <p v-else-if="auxiliares.disponibles.length === 0" class="agregar-auxiliares__vacio">
           No hay auxiliares disponibles: cada auxiliar apoya a un solo contador y los que hay ya
-          tienen el suyo. Las cuentas con rol de auxiliar las da de alta el usuario de sistema en
-          el directorio; pídele que cree la de la persona que te apoyará o que la cambie de contador.
+          tienen el suyo. Las cuentas con rol de auxiliar las da de alta el usuario de sistema en el
+          directorio; pídele que cree la de la persona que te apoyará o que la cambie de contador.
         </p>
 
         <template v-else>
@@ -71,12 +82,16 @@
                 <q-checkbox v-model="seleccionados" :val="auxiliar.id" :disable="guardando" />
               </q-item-section>
               <q-item-section>
-                <q-item-label class="agregar-auxiliares__nombre">{{ auxiliar.nombre }}</q-item-label>
+                <q-item-label class="agregar-auxiliares__nombre">{{
+                  auxiliar.nombre
+                }}</q-item-label>
               </q-item-section>
             </q-item>
           </q-list>
 
-          <p v-else class="agregar-auxiliares__vacio">Ningún auxiliar coincide con «{{ filtro }}».</p>
+          <p v-else class="agregar-auxiliares__vacio">
+            Ningún auxiliar coincide con «{{ filtro }}».
+          </p>
         </template>
       </q-card-section>
 
@@ -135,7 +150,11 @@ const visibles = computed(() => filtrarContadores(auxiliares.disponibles, filtro
 const cargar = () => auxiliares.cargarDisponibles(Number(session.id))
 
 const $q = useQuasar()
-const DIALOGO = { transitionShow: 'dialogo-entra', transitionHide: 'dialogo-sale', transitionDuration: 220 }
+const DIALOGO = {
+  transitionShow: 'dialogo-entra',
+  transitionHide: 'dialogo-sale',
+  transitionDuration: 220,
+}
 
 // Con personas marcadas, Esc, clic fuera o «Cancelar» preguntan antes de perder la selección.
 const hayDatosSinGuardar = computed(() => seleccionados.value.length > 0)
@@ -146,8 +165,19 @@ const pedirDescartar = () => {
     ...DIALOGO,
     title: '¿Descartar los cambios?',
     message: 'Las personas que marcaste no se asignarán.',
-    cancel: { label: 'Seguir editando', flat: true, noCaps: true, class: 'control-touch boton-presionable' },
-    ok: { label: 'Descartar', color: 'dg-error', noCaps: true, unelevated: true, class: 'control-touch boton-presionable' },
+    cancel: {
+      label: 'Seguir editando',
+      flat: true,
+      noCaps: true,
+      class: 'control-touch boton-presionable',
+    },
+    ok: {
+      label: 'Descartar',
+      color: 'dg-error',
+      noCaps: true,
+      unelevated: true,
+      class: 'control-touch boton-presionable',
+    },
     focus: 'cancel',
   }).onOk(() => {
     dialogoAbierto.value = false

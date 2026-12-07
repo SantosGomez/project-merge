@@ -13,7 +13,13 @@
         no-spinner
       />
 
-      <q-icon name="travel_explore" size="40px" color="dg-acento" class="no-encontrada__icono" aria-hidden="true" />
+      <q-icon
+        name="travel_explore"
+        size="40px"
+        color="dg-acento"
+        class="no-encontrada__icono"
+        aria-hidden="true"
+      />
       <h1 class="no-encontrada__titulo">No encontramos esta página</h1>
       <p class="no-encontrada__texto">
         La dirección no existe o cambió. Revisa el enlace o vuelve a una pantalla conocida.

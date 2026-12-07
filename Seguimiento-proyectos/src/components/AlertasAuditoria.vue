@@ -38,7 +38,9 @@
         <q-item-section>
           <q-item-label class="alertas-auditoria__cliente">
             {{ alerta.cliente }}
-            <span class="alertas-auditoria__expediente">· Expediente {{ alerta.noExpediente }}</span>
+            <span class="alertas-auditoria__expediente"
+              >· Expediente {{ alerta.noExpediente }}</span
+            >
           </q-item-label>
           <q-item-label caption>
             <template v-if="alerta.queVence">{{ alerta.queVence }}: </template>

@@ -46,7 +46,12 @@ const normalizarError = (error, sobreQue) =>
 const normalizarErrorDeGuardado = (error, sobreQue) =>
   error && typeof error.mensaje === 'string'
     ? error
-    : crearErrorFrontend(ESTADOS_ERROR.RED, 'No se pudo guardar en el servidor', sobreQue, QUE_HACER.reintentar)
+    : crearErrorFrontend(
+        ESTADOS_ERROR.RED,
+        'No se pudo guardar en el servidor',
+        sobreQue,
+        QUE_HACER.reintentar,
+      )
 
 /**
  * Crea la definición del store de auxiliares con dependencias inyectables.
@@ -206,10 +211,7 @@ export const crearAuxiliaresStore = (dependencias = {}) => {
           }
 
           // Recarga las dos listas para que queden al día
-          await Promise.all([
-            this.cargarAuxiliares(contadorId),
-            this.cargarDisponibles(contadorId),
-          ])
+          await Promise.all([this.cargarAuxiliares(contadorId), this.cargarDisponibles(contadorId)])
 
           this.guardando = false
           return { ok: true }
@@ -218,7 +220,10 @@ export const crearAuxiliaresStore = (dependencias = {}) => {
             return { ok: false, descartado: true }
           }
 
-          return { ok: false, error: normalizarErrorDeGuardado(error, 'la asignación del auxiliar') }
+          return {
+            ok: false,
+            error: normalizarErrorDeGuardado(error, 'la asignación del auxiliar'),
+          }
         } finally {
           if (versionActual === version) {
             this.guardando = false
@@ -242,12 +247,19 @@ export const crearAuxiliaresStore = (dependencias = {}) => {
             try {
               await servicio.asignarAuxiliar(contadorId, auxiliarId)
             } catch (error) {
-              fallidos.push({ id: auxiliarId, error: normalizarErrorDeGuardado(error, 'la asignación del auxiliar') })
+              fallidos.push({
+                id: auxiliarId,
+                error: normalizarErrorDeGuardado(error, 'la asignación del auxiliar'),
+              })
             }
           }
 
           await Promise.all([this.cargarAuxiliares(contadorId), this.cargarDisponibles(contadorId)])
-          return { ok: fallidos.length === 0, asignados: auxiliaresIds.length - fallidos.length, fallidos }
+          return {
+            ok: fallidos.length === 0,
+            asignados: auxiliaresIds.length - fallidos.length,
+            fallidos,
+          }
         } finally {
           this.guardando = false
         }
@@ -272,10 +284,7 @@ export const crearAuxiliaresStore = (dependencias = {}) => {
           }
 
           // Recarga las dos listas para que queden al día
-          await Promise.all([
-            this.cargarAuxiliares(contadorId),
-            this.cargarDisponibles(contadorId),
-          ])
+          await Promise.all([this.cargarAuxiliares(contadorId), this.cargarDisponibles(contadorId)])
 
           this.guardando = false
           return { ok: true }
@@ -365,10 +374,7 @@ export const crearAuxiliaresStore = (dependencias = {}) => {
       /** Reintenta la carga de las listas del último contador consultado. */
       async reintentar() {
         const contadorId = this._ultimoContadorId ?? 0
-        return Promise.all([
-          this.cargarAuxiliares(contadorId),
-          this.cargarDisponibles(contadorId),
-        ])
+        return Promise.all([this.cargarAuxiliares(contadorId), this.cargarDisponibles(contadorId)])
       },
 
       /** Limpia todo al cerrar sesión: no quedan datos de otro perfil (RNF-05). */

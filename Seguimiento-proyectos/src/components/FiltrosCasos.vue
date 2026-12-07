@@ -1,6 +1,10 @@
 <template>
   <section class="filtros-casos" aria-label="Filtros de casos">
-    <div class="filtros-casos__grupo filtros-casos__grupo--estados" role="group" aria-labelledby="filtro-estado-titulo">
+    <div
+      class="filtros-casos__grupo filtros-casos__grupo--estados"
+      role="group"
+      aria-labelledby="filtro-estado-titulo"
+    >
       <span id="filtro-estado-titulo" class="filtros-casos__titulo">Estado</span>
       <q-chip
         v-for="opcion in opcionesVisibles"
@@ -37,7 +41,10 @@
         class="filtros-casos__toggle"
         @update:model-value="(valor) => cambiar({ soloVencidos: valor })"
       >
-        <q-tooltip>Muestra solo los casos cuya fecha de vencimiento ya pasó y que no están finalizados.</q-tooltip>
+        <q-tooltip
+          >Muestra solo los casos cuya fecha de vencimiento ya pasó y que no están
+          finalizados.</q-tooltip
+        >
       </q-toggle>
       <q-toggle
         :model-value="filtros.soloAlta"
@@ -55,7 +62,9 @@
         class="filtros-casos__toggle"
         @update:model-value="(valor) => cambiar({ soloProximos: valor })"
       >
-        <q-tooltip>Muestra solo los casos sin finalizar que vencen hoy o en los próximos 3 días.</q-tooltip>
+        <q-tooltip
+          >Muestra solo los casos sin finalizar que vencen hoy o en los próximos 3 días.</q-tooltip
+        >
       </q-toggle>
       <q-toggle
         :model-value="filtros.soloSinMovimiento"
@@ -121,7 +130,9 @@ const OPCIONES_ESTADO = [
 ]
 
 const opcionesVisibles = computed(() =>
-  props.estados.map((valor) => OPCIONES_ESTADO.find((opcion) => opcion.valor === valor)).filter(Boolean),
+  props.estados
+    .map((valor) => OPCIONES_ESTADO.find((opcion) => opcion.valor === valor))
+    .filter(Boolean),
 )
 
 const hayFiltrosExtra = computed(() =>
@@ -189,5 +200,4 @@ const cambiar = (cambio) => {
 .filtros-casos__limpiar {
   margin-left: auto;
 }
-
 </style>

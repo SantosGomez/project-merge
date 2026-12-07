@@ -134,7 +134,10 @@ const emit = defineEmits(['select', 'filtrar'])
 /* Al elegir un contador o un conteo, el color cambia con suavidad. */
 .counter-row,
 .counter-row__count {
-  transition: background-color 150ms var(--dg-curva-salida), border-color 150ms var(--dg-curva-salida), transform 120ms var(--dg-curva-salida);
+  transition:
+    background-color 150ms var(--dg-curva-salida),
+    border-color 150ms var(--dg-curva-salida),
+    transform 120ms var(--dg-curva-salida);
 }
 
 /* Sin el sombreado de q-btn al pasar el puntero o al enfocar: el estado se marca con borde y fondo. */
@@ -217,7 +220,6 @@ const emit = defineEmits(['select', 'filtrar'])
   font-weight: 400;
   line-height: inherit;
 }
-
 
 /* Conteo por el que se filtra el detalle: borde y fondo azules, además de aria-pressed. */
 .counter-row__count--activo,

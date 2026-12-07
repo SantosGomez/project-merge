@@ -243,7 +243,7 @@ describe('router y menú de la app unida', () => {
     ]) {
       assert.match(
         router,
-        new RegExp(`rutaDocumentos\\('[\\w-]+', '${nombre}', [^\\n]*'${seccion}'`),
+        new RegExp(`rutaDocumentos\\(\\s*'[\\w-]+',\\s*'${nombre}',\\s*[^\\n]*,\\s*'${seccion}'`),
         nombre,
       )
     }

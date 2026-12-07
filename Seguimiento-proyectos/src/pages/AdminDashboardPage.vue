@@ -86,7 +86,8 @@
             @click="dialogoAsignarAbierto = true"
           >
             <q-tooltip
-              >Abre el formulario para registrar un caso nuevo y asignárselo a un contador.</q-tooltip
+              >Abre el formulario para registrar un caso nuevo y asignárselo a un
+              contador.</q-tooltip
             >
           </q-btn>
           <q-btn
@@ -120,8 +121,8 @@
         class="dashboard-page__aviso"
         role="alert"
       >
-        No se pudo cargar: {{ nombresDeFallos }}. Se muestra lo demás. Pulsa «Reintentar» para volver
-        a pedirlo.
+        No se pudo cargar: {{ nombresDeFallos }}. Se muestra lo demás. Pulsa «Reintentar» para
+        volver a pedirlo.
         <template #action>
           <q-btn
             flat
@@ -252,9 +253,9 @@
                         Contadores del equipo
                       </h2>
                       <p class="dashboard-panel__help">
-                        Cada número es la cantidad de casos importantes del contador en ese estado. Haz
-                        clic en el nombre para ver todos sus casos o en un número para ver solo ese
-                        estado.
+                        Cada número es la cantidad de casos importantes del contador en ese estado.
+                        Haz clic en el nombre para ver todos sus casos o en un número para ver solo
+                        ese estado.
                       </p>
                     </div>
 
@@ -303,8 +304,8 @@
                           >. Revisa el nombre o borra la búsqueda.</template
                         >
                         <template v-else
-                          >Ningún contador tiene casos importantes «{{ ETIQUETAS_KPI[filtroKpi] }}». Quita
-                          el filtro para ver a todos.</template
+                          >Ningún contador tiene casos importantes «{{ ETIQUETAS_KPI[filtroKpi] }}».
+                          Quita el filtro para ver a todos.</template
                         >
                       </p>
 
@@ -315,7 +316,9 @@
                           :counter="contadorAFila(contador)"
                           :counts="contadoresStore.conteosDe(contador.id)"
                           :selected="contador.id === contadoresStore.contadorSeleccionadoId"
-                          :cifra="filtroKpi ? textoCifraKpi(filtroKpi, cifraKpi(contador.id)) : null"
+                          :cifra="
+                            filtroKpi ? textoCifraKpi(filtroKpi, cifraKpi(contador.id)) : null
+                          "
                           :estado-activo="
                             contador.id === contadoresStore.contadorSeleccionadoId
                               ? estadoConteoActivo
@@ -336,7 +339,9 @@
                   >
                     <div class="dashboard-panel__head">
                       <h2 id="counter-detail-title" class="dashboard-panel__title">
-                        Casos importantes<template v-if="contadorSeleccionado"> de {{ contadorSeleccionado.nombre }}</template>
+                        Casos importantes<template v-if="contadorSeleccionado">
+                          de {{ contadorSeleccionado.nombre }}</template
+                        >
                       </h2>
                     </div>
 
@@ -687,7 +692,9 @@ const elementosDeLaVista = computed(() => {
     const delDia = agruparDelDia(elementosVisibles.value, vista.value.dia)
     return [...delDia.casos, ...delDia.auditorias, ...delDia.entregas]
   }
-  return vista.value.rango ? elementosDeRango(elementosVisibles.value, vista.value.rango, hoy.value) : []
+  return vista.value.rango
+    ? elementosDeRango(elementosVisibles.value, vista.value.rango, hoy.value)
+    : []
 })
 const anuncioDeVista = computed(() => {
   if (!enModoDia.value) return ''
@@ -811,7 +818,8 @@ const filtrarPorConteo = (contadorId, estado) => {
 const reintentar = () => contadoresStore.reintentar()
 
 /** Reintenta solo el detalle del contador elegido; la lista no se toca. */
-const reintentarDetalle = () => contadoresStore.seleccionarContador(contadoresStore.contadorSeleccionadoId)
+const reintentarDetalle = () =>
+  contadoresStore.seleccionarContador(contadoresStore.contadorSeleccionadoId)
 
 /** Mientras se guarda un cambio de prioridad no se aceptan otros. */
 const guardandoPrioridad = ref(false)
@@ -831,8 +839,19 @@ const cambiarPrioridad = (caso, prioridad) => {
     message:
       `La prioridad de «${caso.client}» pasará de ${PRIORITY_LABELS[caso.priority]} a ` +
       `${PRIORITY_LABELS[prioridad]} y se avisará a ${nombreContador}. La fecha de vencimiento no cambia.`,
-    cancel: { label: 'Cancelar', flat: true, noCaps: true, class: 'control-touch boton-presionable' },
-    ok: { label: 'Cambiar prioridad', color: 'primary', unelevated: true, noCaps: true, class: 'control-touch boton-presionable' },
+    cancel: {
+      label: 'Cancelar',
+      flat: true,
+      noCaps: true,
+      class: 'control-touch boton-presionable',
+    },
+    ok: {
+      label: 'Cambiar prioridad',
+      color: 'primary',
+      unelevated: true,
+      noCaps: true,
+      class: 'control-touch boton-presionable',
+    },
     persistent: true,
     transitionShow: 'dialogo-entra',
     transitionHide: 'dialogo-sale',
@@ -858,7 +877,12 @@ const guardarPrioridad = async (caso, prioridad, nombreContador) => {
       message: fallo?.mensaje ?? 'No se pudo cambiar la prioridad. Inténtalo de nuevo.',
       timeout: 8000,
       actions: [
-        { label: 'Reintentar', color: 'dg-texto-claro', noCaps: true, handler: () => guardarPrioridad(caso, prioridad, nombreContador) },
+        {
+          label: 'Reintentar',
+          color: 'dg-texto-claro',
+          noCaps: true,
+          handler: () => guardarPrioridad(caso, prioridad, nombreContador),
+        },
       ],
     })
   } finally {
@@ -877,7 +901,9 @@ const alAsignar = (caso) => {
   const nombreContador =
     contadores.value.find((contador) => contador.id === caso.contador_id)?.nombre ?? 'el contador'
   // El dashboard solo muestra casos importantes: si no lo es, se dice por qué no aparece.
-  const nota = caso.importante ? '' : ' No aparece en el dashboard porque no está marcado como importante.'
+  const nota = caso.importante
+    ? ''
+    : ' No aparece en el dashboard porque no está marcado como importante.'
   $q.notify({ type: 'positive', message: `Caso asignado. Se avisó a ${nombreContador}.${nota}` })
   cargarResumen({ silencioso: true })
   cargarCalendario({ silencioso: true })
@@ -1032,7 +1058,6 @@ onMounted(async () => {
   font-size: 0.95rem;
   line-height: 1.5;
 }
-
 
 /* El botón de Quasar trae la clase `no-outline`; el foco se refuerza a propósito (RNF-07). */
 .dashboard-page__directory-btn:focus-visible,

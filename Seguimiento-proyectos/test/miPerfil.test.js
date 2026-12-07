@@ -22,9 +22,21 @@ const almacenFalso = () => ({ getItem: () => null, setItem: () => {}, removeItem
 
 describe('authService.obtenerPerfil', () => {
   it('pide GET /auth/perfil y devuelve los datos de la cuenta', async () => {
-    const perfil = { id: 4, nombre: 'Ana', correo: 'ana@delgrow.mx', rol: 'contador', creado_en: '2026-01-05 09:30:00', ultimo_acceso_en: null }
+    const perfil = {
+      id: 4,
+      nombre: 'Ana',
+      correo: 'ana@delgrow.mx',
+      rol: 'contador',
+      creado_en: '2026-01-05 09:30:00',
+      ultimo_acceso_en: null,
+    }
     const llamadas = []
-    const api = { get: async (url) => { llamadas.push(url); return { data: perfil } } }
+    const api = {
+      get: async (url) => {
+        llamadas.push(url)
+        return { data: perfil }
+      },
+    }
 
     const servicio = crearAuthService({ api, almacen: almacenFalso() })
 
@@ -34,7 +46,11 @@ describe('authService.obtenerPerfil', () => {
 
   it('propaga el error normalizado', async () => {
     const error = { estado: 'red', mensaje: 'No hay conexión', codigoHttp: 0 }
-    const api = { get: async () => { throw error } }
+    const api = {
+      get: async () => {
+        throw error
+      },
+    }
 
     const servicio = crearAuthService({ api, almacen: almacenFalso() })
 
@@ -121,7 +137,10 @@ describe('vista «Mi perfil»: menú y enlaces', () => {
   })
 
   it('el bloque del usuario es un enlace a «Mi perfil» para todos los roles', () => {
-    const bloque = menu.slice(menu.indexOf('class="drawer-usuario"'), menu.indexOf('drawer-usuario__salir'))
+    const bloque = menu.slice(
+      menu.indexOf('class="drawer-usuario"'),
+      menu.indexOf('drawer-usuario__salir'),
+    )
     assert.match(bloque, /:to="rutaPerfil"/)
     assert.match(bloque, /aria-label="Ir a mi perfil"/)
     assert.match(bloque, /:aria-current="paginaActual\('mi-perfil'\)"/)
@@ -132,7 +151,10 @@ describe('vista «Mi perfil»: menú y enlaces', () => {
   })
 
   it('para administrador y usuario de sistema el bloque sigue sin enlace', () => {
-    const bloque = menu.slice(menu.indexOf('class="drawer-usuario"'), menu.indexOf('drawer-usuario__salir'))
+    const bloque = menu.slice(
+      menu.indexOf('class="drawer-usuario"'),
+      menu.indexOf('drawer-usuario__salir'),
+    )
     assert.match(bloque, /<div v-else-if="session\.nombreVisible" class="drawer-usuario__fila"/)
   })
 

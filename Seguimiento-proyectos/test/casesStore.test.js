@@ -336,7 +336,14 @@ test('una respuesta tardï¿½a tras reiniciar no repuebla casos (guardia de versiï
       return { id: 99, cliente, prioridad, estado: 'pendiente', contador_id: 3 }
     },
     async actualizarCaso(id, cambios) {
-      return { id, ...cambios, estado: cambios.estado ?? 'pendiente', prioridad: cambios.prioridad ?? 'alta', contador_id: 3, cliente: 'X' }
+      return {
+        id,
+        ...cambios,
+        estado: cambios.estado ?? 'pendiente',
+        prioridad: cambios.prioridad ?? 'alta',
+        contador_id: 3,
+        cliente: 'X',
+      }
     },
   }
   const store = montarStore(servicio)
@@ -352,7 +359,9 @@ test('una respuesta tardï¿½a tras reiniciar no repuebla casos (guardia de versiï
   assert.equal(store.casos.length, 1)
   assert.equal(store.casos[0].cliente, 'nuevo')
 
-  resolverPrimera([{ id: 5, cliente: 'antiguo', estado: 'pendiente', prioridad: 'alta', contador_id: 3 }])
+  resolverPrimera([
+    { id: 5, cliente: 'antiguo', estado: 'pendiente', prioridad: 'alta', contador_id: 3 },
+  ])
   await promesaA.catch(() => {})
 
   assert.equal(store.casos.length, 1, 'la respuesta tardï¿½a no repuebla')
@@ -372,7 +381,14 @@ test('un error tardï¿½o tras reiniciar no deja error (guardia de versiï¿½n)', as
       return { id: 1, cliente: 'X', estado: 'pendiente', prioridad: 'alta', contador_id: 3 }
     },
     async actualizarCaso(id, cambios) {
-      return { id, ...cambios, estado: 'pendiente', prioridad: 'alta', contador_id: 3, cliente: 'X' }
+      return {
+        id,
+        ...cambios,
+        estado: 'pendiente',
+        prioridad: 'alta',
+        contador_id: 3,
+        cliente: 'X',
+      }
     },
   }
   const store = montarStore(servicio)
@@ -418,10 +434,16 @@ test('una escritura tardï¿½a tras reiniciar no modifica la lista (guardia de ver
   store.reiniciar()
 
   const promesaB = store.crearCaso('nuevo', 'media')
-  // promesaB resolves immediately? crearCaso returns promise from servicio which is immediate? 
+  // promesaB resolves immediately? crearCaso returns promise from servicio which is immediate?
   // servicio.crearCaso is not delayed now; but version incremented by reiniciar, so B's version is new.
   // Need make B immediate: override not possible; instead resolve A late and check not appended.
-  resolverPrimera({ id: 99, cliente: 'lento', estado: 'pendiente', prioridad: 'alta', contador_id: 3 })
+  resolverPrimera({
+    id: 99,
+    cliente: 'lento',
+    estado: 'pendiente',
+    prioridad: 'alta',
+    contador_id: 3,
+  })
   await promesaA.catch(() => {})
   await promesaB.catch(() => {})
 
@@ -500,11 +522,22 @@ test('asignarCaso llama al servicio con el contador y no toca la lista propia', 
   }
   const store = montarStore(servicio)
 
-  const resultado = await store.asignarCaso(7, 'Lala', 'alta', undefined, undefined, undefined, false, '20-11-2026')
+  const resultado = await store.asignarCaso(
+    7,
+    'Lala',
+    'alta',
+    undefined,
+    undefined,
+    undefined,
+    false,
+    '20-11-2026',
+  )
 
   assert.equal(resultado.ok, true)
   assert.equal(resultado.caso.id, 50)
-  assert.deepEqual(llamadas, [[7, 'Lala', 'alta', undefined, undefined, undefined, false, '20-11-2026']])
+  assert.deepEqual(llamadas, [
+    [7, 'Lala', 'alta', undefined, undefined, undefined, false, '20-11-2026'],
+  ])
   assert.equal(store.casos.length, 0, 'el caso no es del administrador')
   assert.equal(store.guardando, false)
 })

@@ -65,10 +65,26 @@ test('filtra por cada estado y «todos» incluye los finalizados', () => {
 })
 
 test('solo importantes y solo vencidos se combinan con el estado', () => {
-  assert.deepEqual(ids(filtrarCasos(CASOS, { estado: 'todos', soloImportantes: true, soloVencidos: false }, HOY)), [3, 2])
-  assert.deepEqual(ids(filtrarCasos(CASOS, { estado: 'todos', soloImportantes: false, soloVencidos: true }, HOY)), [2, 4])
-  assert.deepEqual(ids(filtrarCasos(CASOS, { estado: 'pendiente', soloImportantes: false, soloVencidos: true }, HOY)), [4])
-  assert.deepEqual(ids(filtrarCasos(CASOS, { estado: 'abiertos', soloImportantes: true, soloVencidos: true }, HOY)), [2])
+  assert.deepEqual(
+    ids(filtrarCasos(CASOS, { estado: 'todos', soloImportantes: true, soloVencidos: false }, HOY)),
+    [3, 2],
+  )
+  assert.deepEqual(
+    ids(filtrarCasos(CASOS, { estado: 'todos', soloImportantes: false, soloVencidos: true }, HOY)),
+    [2, 4],
+  )
+  assert.deepEqual(
+    ids(
+      filtrarCasos(CASOS, { estado: 'pendiente', soloImportantes: false, soloVencidos: true }, HOY),
+    ),
+    [4],
+  )
+  assert.deepEqual(
+    ids(
+      filtrarCasos(CASOS, { estado: 'abiertos', soloImportantes: true, soloVencidos: true }, HOY),
+    ),
+    [2],
+  )
 })
 
 test('solo prioridad Alta se combina con el estado y con vencidos', () => {
@@ -121,10 +137,22 @@ test('un caso abierto está sin movimiento si su último cambio fue hace 7 días
   assert.equal(sinMovimiento('en_proceso', '2026-09-30 08:00:00'), true, 'hace casi un mes')
   assert.equal(sinMovimiento('pendiente', '2026-10-20 23:59:59'), false, 'hace 6 días')
   assert.equal(sinMovimiento('pendiente', '2026-10-26 09:00:00'), false, 'hoy')
-  assert.equal(sinMovimiento('finalizado', '2026-09-01 08:00:00'), false, 'los finalizados no cuentan')
+  assert.equal(
+    sinMovimiento('finalizado', '2026-09-01 08:00:00'),
+    false,
+    'los finalizados no cuentan',
+  )
   assert.equal(sinMovimiento('pendiente', null), false, 'sin fecha de cambio')
-  assert.equal(sinMovimiento('pendiente', '2026-10-25 12:00:00', '2026-11-01'), true, 'cruza de mes')
-  assert.equal(sinMovimiento('pendiente', '2026-10-26 12:00:00', '2026-11-01'), false, 'cruza de mes, 6 días')
+  assert.equal(
+    sinMovimiento('pendiente', '2026-10-25 12:00:00', '2026-11-01'),
+    true,
+    'cruza de mes',
+  )
+  assert.equal(
+    sinMovimiento('pendiente', '2026-10-26 12:00:00', '2026-11-01'),
+    false,
+    'cruza de mes, 6 días',
+  )
 })
 
 test('solo sin movimiento se combina con el estado', () => {
@@ -145,7 +173,11 @@ test('diasParaVencerCaso cuenta los días de hoy al vencimiento, en hora local',
   assert.equal(diasParaVencerCaso(caso(1, 'pendiente', '2026-10-29'), HOY), 3)
   assert.equal(diasParaVencerCaso(caso(1, 'pendiente', '2026-10-20'), HOY), -6)
   assert.equal(diasParaVencerCaso(caso(1, 'pendiente', '2026-11-02'), HOY), 7, 'cruza de mes')
-  assert.equal(diasParaVencerCaso(caso(1, 'pendiente', '2026-11-02'), '2026-10-31'), 2, 'sin desfase por horario de verano')
+  assert.equal(
+    diasParaVencerCaso(caso(1, 'pendiente', '2026-11-02'), '2026-10-31'),
+    2,
+    'sin desfase por horario de verano',
+  )
   assert.equal(diasParaVencerCaso({ estado: 'pendiente', fecha_vencimiento: null }, HOY), null)
 })
 
@@ -160,7 +192,11 @@ test('agendaCasos: los abiertos que vencen antes, vencidos primero, hasta el lí
     caso(7, 'pendiente', '2026-11-01'),
   ]
 
-  assert.deepEqual(ids(agendaCasos(casos, HOY)), [4, 6, 3, 7, 1], 'cinco por defecto, sin finalizados')
+  assert.deepEqual(
+    ids(agendaCasos(casos, HOY)),
+    [4, 6, 3, 7, 1],
+    'cinco por defecto, sin finalizados',
+  )
   assert.deepEqual(ids(agendaCasos(casos, HOY, 2)), [4, 6])
   assert.deepEqual(agendaCasos([], HOY), [])
 })
@@ -197,7 +233,11 @@ test('filtrosDesdeConsulta sin filtro o con uno desconocido usa los filtros de s
   for (const filtro of [undefined, null, '', 'todos', 'otro', ['vencidos']]) {
     assert.deepEqual(filtrosDesdeConsulta(filtro), FILTROS_INICIALES)
   }
-  assert.notEqual(filtrosDesdeConsulta('x'), FILTROS_INICIALES, 'entrega una copia que la página puede cambiar')
+  assert.notEqual(
+    filtrosDesdeConsulta('x'),
+    FILTROS_INICIALES,
+    'entrega una copia que la página puede cambiar',
+  )
 })
 
 test('filtrarCasos no muta el arreglo que recibe', () => {
@@ -208,9 +248,21 @@ test('filtrarCasos no muta el arreglo que recibe', () => {
 
 test('vencido: vence antes de hoy y no está finalizado (hoy todavía no vence)', () => {
   assert.equal(esCasoVencido(caso(1, 'pendiente', '2026-10-25'), HOY), true)
-  assert.equal(esCasoVencido(caso(1, 'en_proceso', '2026-10-26'), HOY), false, 'vence hoy: aún no está vencido')
-  assert.equal(esCasoVencido(caso(1, 'finalizado', '2026-10-01'), HOY), false, 'un finalizado nunca está vencido')
-  assert.equal(esCasoVencido({ id: 1, estado: 'pendiente', fecha_vencimiento: null }, HOY), false, 'sin fecha no está vencido')
+  assert.equal(
+    esCasoVencido(caso(1, 'en_proceso', '2026-10-26'), HOY),
+    false,
+    'vence hoy: aún no está vencido',
+  )
+  assert.equal(
+    esCasoVencido(caso(1, 'finalizado', '2026-10-01'), HOY),
+    false,
+    'un finalizado nunca está vencido',
+  )
+  assert.equal(
+    esCasoVencido({ id: 1, estado: 'pendiente', fecha_vencimiento: null }, HOY),
+    false,
+    'sin fecha no está vencido',
+  )
 })
 
 test('paginar entrega la página pedida y el texto «Mostrando»', () => {
@@ -241,7 +293,11 @@ test('paginar sin casos no muestra páginas', () => {
 })
 
 test('hoyLocal da la fecha local AAAA-MM-DD, sin pasar por UTC', () => {
-  assert.equal(hoyLocal(new Date(2026, 9, 26, 23, 30)), '2026-10-26', 'de noche no salta al día siguiente')
+  assert.equal(
+    hoyLocal(new Date(2026, 9, 26, 23, 30)),
+    '2026-10-26',
+    'de noche no salta al día siguiente',
+  )
   assert.equal(hoyLocal(new Date(2027, 0, 5, 0, 5)), '2027-01-05')
 })
 
@@ -271,11 +327,17 @@ test('contadoresPorKpi deja solo a quien tiene casos de esa tarjeta, de más a m
     ['Beto', 'Ana', 'Zoe'],
     'Carla no está en el resumen y cuenta como 0',
   )
-  assert.deepEqual(contadoresPorKpi(contadores, porContador, 'pendiente').map((c) => c.nombre), ['Ana'])
+  assert.deepEqual(
+    contadoresPorKpi(contadores, porContador, 'pendiente').map((c) => c.nombre),
+    ['Ana'],
+  )
 })
 
 test('contadoresPorKpi sin filtro devuelve la misma lista sin tocarla', () => {
-  const contadores = [{ id: 2, nombre: 'Beto' }, { id: 1, nombre: 'Ana' }]
+  const contadores = [
+    { id: 2, nombre: 'Beto' },
+    { id: 1, nombre: 'Ana' },
+  ]
   assert.equal(contadoresPorKpi(contadores, {}, null), contadores)
   assert.deepEqual(contadoresPorKpi(contadores, undefined, 'vencidos'), [])
 })
@@ -294,7 +356,11 @@ test('filtrarContadores busca por nombre sin importar mayúsculas ni acentos', (
   assert.deepEqual(ids(filtrarContadores(CONTADORES, 'lopez')), [1])
   assert.deepEqual(ids(filtrarContadores(CONTADORES, 'SOFIA')), [3])
   assert.deepEqual(ids(filtrarContadores(CONTADORES, 'méndez')), [2])
-  assert.deepEqual(ids(filtrarContadores(CONTADORES, 'u')), [2, 3], 'busca en cualquier parte del nombre')
+  assert.deepEqual(
+    ids(filtrarContadores(CONTADORES, 'u')),
+    [2, 3],
+    'busca en cualquier parte del nombre',
+  )
 })
 
 test('filtrarContadores sin texto (o solo espacios) devuelve todos y no encuentra lo que no existe', () => {
@@ -316,8 +382,16 @@ const USUARIOS = [
 test('filtrarUsuarios busca en nombre y correo sin importar mayúsculas ni acentos', () => {
   assert.deepEqual(ids(filtrarUsuarios(USUARIOS, { texto: 'ramirez', rol: null })), [1])
   assert.deepEqual(ids(filtrarUsuarios(USUARIOS, { texto: 'MÉNDEZ', rol: null })), [2])
-  assert.deepEqual(ids(filtrarUsuarios(USUARIOS, { texto: 'soporte@', rol: null })), [4], 'busca en el correo')
-  assert.deepEqual(ids(filtrarUsuarios(USUARIOS, { texto: '  sofia  ', rol: null })), [3], 'ignora espacios extremos')
+  assert.deepEqual(
+    ids(filtrarUsuarios(USUARIOS, { texto: 'soporte@', rol: null })),
+    [4],
+    'busca en el correo',
+  )
+  assert.deepEqual(
+    ids(filtrarUsuarios(USUARIOS, { texto: '  sofia  ', rol: null })),
+    [3],
+    'ignora espacios extremos',
+  )
 })
 
 test('filtrarUsuarios filtra por rol y combina el rol con el texto', () => {

@@ -31,7 +31,10 @@ describe('El administrador asigna un caso a un contador', () => {
   it('el dashboard abre el diálogo con los contadores, avisa y refresca el resumen y el contador', () => {
     const plantilla = plantillaDe(dashboard)
     assert.match(dashboard, /import CaseFormDialog from '\.\.\/components\/CaseFormDialog\.vue'/)
-    assert.match(plantilla, /<CaseFormDialog[^>]*v-model="dialogoAsignarAbierto"[^>]*:contadores="contadores"[^>]*@registrado="alAsignar"/)
+    assert.match(
+      plantilla,
+      /<CaseFormDialog[^>]*v-model="dialogoAsignarAbierto"[^>]*:contadores="contadores"[^>]*@registrado="alAsignar"/,
+    )
     assert.match(plantilla, /label="Asignar caso"[\s\S]*?@click="dialogoAsignarAbierto = true"/)
     assert.doesNotMatch(dashboard, /casoEnEdicion|cases\.reintentar/)
     assert.match(dashboard, /type: 'positive'[\s\S]*?Caso asignado\. Se avisó a/)

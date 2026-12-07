@@ -104,7 +104,9 @@
           class="control-touch boton-presionable"
           @click.stop="emit('abrir-chat', props.row)"
         >
-          <q-tooltip>Abre el chat con el administrador y los contadores de esta auditoría.</q-tooltip>
+          <q-tooltip
+            >Abre el chat con el administrador y los contadores de esta auditoría.</q-tooltip
+          >
         </q-btn>
         <q-btn
           flat

@@ -22,7 +22,10 @@ test('los tipos sugeridos son los del boceto', () => {
 })
 
 test('filtrarSugerencias busca sin mayúsculas ni acentos y sin texto devuelve todo', () => {
-  assert.deepEqual(filtrarSugerencias(TIPOS_AUDITORIA, 'revision'), ['Revisión de Gabinete', 'Revisión Electrónica'])
+  assert.deepEqual(filtrarSugerencias(TIPOS_AUDITORIA, 'revision'), [
+    'Revisión de Gabinete',
+    'Revisión Electrónica',
+  ])
   assert.deepEqual(filtrarSugerencias(TIPOS_AUDITORIA, 'VISITA'), ['Visita Domiciliaria'])
   assert.equal(filtrarSugerencias(TIPOS_AUDITORIA, '').length, 4)
   assert.deepEqual(filtrarSugerencias(TIPOS_AUDITORIA, 'imss'), [])
@@ -35,7 +38,11 @@ test('faseSugerida propone la fase de un evento conocido y nada para texto libre
   assert.equal(faseSugerida('Autocorrección (pago de contribuciones omitidas)'), 4)
   assert.equal(faseSugerida('Oficio de conclusión de la revisión'), 5)
   assert.equal(faseSugerida('Recurso de revocación interpuesto'), 6)
-  assert.equal(faseSugerida('Notificación de multa formal'), null, 'la multa puede llegar en cualquier fase')
+  assert.equal(
+    faseSugerida('Notificación de multa formal'),
+    null,
+    'la multa puede llegar en cualquier fase',
+  )
   assert.equal(faseSugerida('Llamada con el auditor'), null)
 })
 
@@ -50,20 +57,44 @@ test('diaNoAnterior bloquea en el calendario los días antes de otra fecha del f
 
 test('campoConError reconoce el campo en los mensajes del servidor y del formulario', () => {
   assert.equal(campoConError('Falta un dato obligatorio sobre cliente: Ingrese cliente'), 'cliente')
-  assert.equal(campoConError('Texto demasiado largo sobre no. de expediente: Use máximo 100 caracteres'), 'noExpediente')
-  assert.equal(campoConError('Falta un dato obligatorio sobre tipo de auditoría: Ingrese tipo de auditoría'), 'tipoAud')
   assert.equal(
-    campoConError('Periodo no válido sobre fin del periodo: Debe ser igual o posterior al inicio del periodo'),
+    campoConError('Texto demasiado largo sobre no. de expediente: Use máximo 100 caracteres'),
+    'noExpediente',
+  )
+  assert.equal(
+    campoConError('Falta un dato obligatorio sobre tipo de auditoría: Ingrese tipo de auditoría'),
+    'tipoAud',
+  )
+  assert.equal(
+    campoConError(
+      'Periodo no válido sobre fin del periodo: Debe ser igual o posterior al inicio del periodo',
+    ),
     'periodoFinal',
   )
-  assert.equal(campoConError('Fecha no válida sobre inicio del periodo: Use una fecha real'), 'periodoInicio')
   assert.equal(
-    campoConError('Fecha no válida sobre fecha de vencimiento: Debe ser igual o posterior a la fecha de inicio'),
+    campoConError('Fecha no válida sobre inicio del periodo: Use una fecha real'),
+    'periodoInicio',
+  )
+  assert.equal(
+    campoConError(
+      'Fecha no válida sobre fecha de vencimiento: Debe ser igual o posterior a la fecha de inicio',
+    ),
     'fechaVencimiento',
   )
-  assert.equal(campoConError('Fecha no válida sobre fecha de inicio: Use una fecha real'), 'fechaInicio')
-  assert.equal(campoConError('Contador no válido sobre contadores: Seleccione solo cuentas con rol de contador'), 'contadores')
-  assert.equal(campoConError('Qué ocurrió: La fecha no es válida\nSobre: el fin del periodo\nQué hacer: …'), 'periodoFinal')
+  assert.equal(
+    campoConError('Fecha no válida sobre fecha de inicio: Use una fecha real'),
+    'fechaInicio',
+  )
+  assert.equal(
+    campoConError(
+      'Contador no válido sobre contadores: Seleccione solo cuentas con rol de contador',
+    ),
+    'contadores',
+  )
+  assert.equal(
+    campoConError('Qué ocurrió: La fecha no es válida\nSobre: el fin del periodo\nQué hacer: …'),
+    'periodoFinal',
+  )
   assert.equal(campoConError('No se pudo conectar con el servidor'), null)
   assert.equal(campoConError(undefined), null)
 })

@@ -282,7 +282,10 @@ export const crearAuditoriaService = (opciones = {}) => {
    * @returns {Promise<Object>} evento actualizado, ya traducido.
    */
   const actualizarEvento = async (auditoriaId, eventoId, cambios) => {
-    const { data } = await api.patch(`/auditorias/${auditoriaId}/eventos/${eventoId}`, cuerpoDeEvento(cambios))
+    const { data } = await api.patch(
+      `/auditorias/${auditoriaId}/eventos/${eventoId}`,
+      cuerpoDeEvento(cambios),
+    )
     return leerEvento(data, 'el evento actualizado')
   }
 

@@ -149,7 +149,14 @@ test('getCasosPorContador rechaza con tres partes si la respuesta no trae casos'
 test('getResumenEquipo hace GET /contadores/resumen y devuelve el total del equipo como números', async () => {
   const api = crearApiFalsa({
     datos: {
-      equipo: { pendiente: '3', en_proceso: 2, finalizado: 7, abiertos: 5, vencidos: 1, alta_abiertos: 2 },
+      equipo: {
+        pendiente: '3',
+        en_proceso: 2,
+        finalizado: 7,
+        abiertos: 5,
+        vencidos: 1,
+        alta_abiertos: 2,
+      },
       por_contador: [],
     },
   })
@@ -172,9 +179,24 @@ test('getResumenEquipo hace GET /contadores/resumen y devuelve el total del equi
 test('getResumenEquipo conserva las cifras de cada contador por su id, como números', async () => {
   const api = crearApiFalsa({
     datos: {
-      equipo: { pendiente: 1, en_proceso: 0, finalizado: 0, abiertos: 1, vencidos: 1, alta_abiertos: 0 },
+      equipo: {
+        pendiente: 1,
+        en_proceso: 0,
+        finalizado: 0,
+        abiertos: 1,
+        vencidos: 1,
+        alta_abiertos: 0,
+      },
       por_contador: [
-        { contador_id: 7, pendiente: '1', en_proceso: 0, finalizado: 0, abiertos: 1, vencidos: 1, alta_abiertos: 0 },
+        {
+          contador_id: 7,
+          pendiente: '1',
+          en_proceso: 0,
+          finalizado: 0,
+          abiertos: 1,
+          vencidos: 1,
+          alta_abiertos: 0,
+        },
         { contador_id: 9 },
       ],
     },
@@ -195,16 +217,21 @@ test('getResumenEquipo rechaza con tres partes si la respuesta no trae el total 
 // --- solo casos importantes (dashboard del administrador) ------------------
 
 test('getConteosPorEstado, getCasosPorContador y getResumenEquipo piden solo los importantes con soloImportantes', async () => {
-  const api = crearApiFalsa({ datos: { pendiente: 1, en_proceso: 0, finalizado: 0, casos: [], equipo: {} } })
+  const api = crearApiFalsa({
+    datos: { pendiente: 1, en_proceso: 0, finalizado: 0, casos: [], equipo: {} },
+  })
   const servicio = crearCounterService({ api })
 
   await servicio.getConteosPorEstado(7, { soloImportantes: true })
   await servicio.getCasosPorContador(7, { soloImportantes: true })
   await servicio.getResumenEquipo({ soloImportantes: true })
 
-  assert.deepEqual(api.llamadas.map((llamada) => llamada.url), [
-    '/contadores/7/conteos?importantes=true',
-    '/contadores/7/casos?importantes=true',
-    '/contadores/resumen?importantes=true',
-  ])
+  assert.deepEqual(
+    api.llamadas.map((llamada) => llamada.url),
+    [
+      '/contadores/7/conteos?importantes=true',
+      '/contadores/7/casos?importantes=true',
+      '/contadores/resumen?importantes=true',
+    ],
+  )
 })

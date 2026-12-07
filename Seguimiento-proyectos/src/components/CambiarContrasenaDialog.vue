@@ -17,7 +17,9 @@
         @submit="guardar"
       >
         <q-card-section>
-          <h2 id="cambiar-contrasena-titulo" class="cambiar-contrasena__title">Cambiar contraseña</h2>
+          <h2 id="cambiar-contrasena-titulo" class="cambiar-contrasena__title">
+            Cambiar contraseña
+          </h2>
           <p class="cambiar-contrasena__help">
             Escribe tu contraseña actual y elige una nueva. Tu sesión seguirá abierta.
           </p>
@@ -50,12 +52,16 @@
                   round
                   dense
                   :icon="ver.actual ? 'visibility_off' : 'visibility'"
-                  :aria-label="ver.actual ? 'Ocultar contraseña actual' : 'Mostrar contraseña actual'"
+                  :aria-label="
+                    ver.actual ? 'Ocultar contraseña actual' : 'Mostrar contraseña actual'
+                  "
                   :aria-pressed="ver.actual ? 'true' : 'false'"
                   class="control-touch"
                   @click="ver.actual = !ver.actual"
                 >
-                  <q-tooltip>{{ ver.actual ? 'Ocultar contraseña' : 'Mostrar contraseña' }}</q-tooltip>
+                  <q-tooltip>{{
+                    ver.actual ? 'Ocultar contraseña' : 'Mostrar contraseña'
+                  }}</q-tooltip>
                 </q-btn>
               </template>
             </q-input>
@@ -94,17 +100,22 @@
                   class="control-touch"
                   @click="ver.nueva = !ver.nueva"
                 >
-                  <q-tooltip>{{ ver.nueva ? 'Ocultar contraseña' : 'Mostrar contraseña' }}</q-tooltip>
+                  <q-tooltip>{{
+                    ver.nueva ? 'Ocultar contraseña' : 'Mostrar contraseña'
+                  }}</q-tooltip>
                 </q-btn>
               </template>
             </q-input>
-            <p id="cambiar-nueva-ayuda" class="form-help">Mínimo 12 caracteres y distinta a la actual.</p>
+            <p id="cambiar-nueva-ayuda" class="form-help">
+              Mínimo 12 caracteres y distinta a la actual.
+            </p>
             <FuerzaContrasena :password="form.nueva" />
           </div>
 
           <div class="form-group">
             <label for="cambiar-confirmacion" class="form-label"
-              >Confirma la contraseña nueva <span aria-hidden="true" class="required-mark">*</span></label
+              >Confirma la contraseña nueva
+              <span aria-hidden="true" class="required-mark">*</span></label
             >
             <q-input
               for="cambiar-confirmacion"
@@ -133,7 +144,9 @@
                   class="control-touch"
                   @click="ver.confirmacion = !ver.confirmacion"
                 >
-                  <q-tooltip>{{ ver.confirmacion ? 'Ocultar contraseña' : 'Mostrar contraseña' }}</q-tooltip>
+                  <q-tooltip>{{
+                    ver.confirmacion ? 'Ocultar contraseña' : 'Mostrar contraseña'
+                  }}</q-tooltip>
                 </q-btn>
               </template>
             </q-input>
@@ -201,9 +214,15 @@ const ver = reactive({ actual: false, nueva: false, confirmacion: false })
 const errorGeneral = ref('')
 const guardando = ref(false)
 
-const hayDatosSinGuardar = computed(() => form.actual !== '' || form.nueva !== '' || form.confirmacion !== '')
+const hayDatosSinGuardar = computed(
+  () => form.actual !== '' || form.nueva !== '' || form.confirmacion !== '',
+)
 
-const DIALOGO = { transitionShow: 'dialogo-entra', transitionHide: 'dialogo-sale', transitionDuration: 220 }
+const DIALOGO = {
+  transitionShow: 'dialogo-entra',
+  transitionHide: 'dialogo-sale',
+  transitionDuration: 220,
+}
 
 // Esc, clic fuera o «Cancelar» con datos escritos: se pregunta antes de perderlos.
 const pedirDescartar = () => {
@@ -212,8 +231,19 @@ const pedirDescartar = () => {
     ...DIALOGO,
     title: '¿Descartar los cambios?',
     message: 'Lo que escribiste en este formulario se perderá.',
-    cancel: { label: 'Seguir editando', flat: true, noCaps: true, class: 'control-touch boton-presionable' },
-    ok: { label: 'Descartar', color: 'dg-error', noCaps: true, unelevated: true, class: 'control-touch boton-presionable' },
+    cancel: {
+      label: 'Seguir editando',
+      flat: true,
+      noCaps: true,
+      class: 'control-touch boton-presionable',
+    },
+    ok: {
+      label: 'Descartar',
+      color: 'dg-error',
+      noCaps: true,
+      unelevated: true,
+      class: 'control-touch boton-presionable',
+    },
     focus: 'cancel',
   }).onOk(() => {
     dialogoAbierto.value = false

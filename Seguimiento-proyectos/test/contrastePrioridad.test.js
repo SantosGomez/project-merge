@@ -13,7 +13,8 @@ const MINIMO_BORDE = 3
 const variables = readFileSync(new URL('../src/css/quasar.variables.scss', import.meta.url), 'utf8')
 
 /** Color `#rrggbb` de un nombre de la paleta. */
-const colorDe = (nombre) => variables.match(new RegExp(`\\n\\s*${nombre}:\\s*(#[0-9a-fA-F]{6})`))?.[1]
+const colorDe = (nombre) =>
+  variables.match(new RegExp(`\\n\\s*${nombre}:\\s*(#[0-9a-fA-F]{6})`))?.[1]
 
 /** Luminancia relativa de un color `#rrggbb` según la WCAG 2. */
 const luminancia = (hex) => {

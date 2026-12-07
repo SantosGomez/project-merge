@@ -75,12 +75,19 @@ describe('CampanaAvisos y «Mis casos»: el enlace se usa', () => {
 
   it('el aviso con caso es clicable con teclado y cierra el menú al navegar', () => {
     assert.match(plantillaCampana, /:clickable="Boolean\(destinoDeAviso\(aviso, session\.rol\)\)"/)
-    assert.match(plantillaCampana, /v-close-popup="Boolean\(destinoDeAviso\(aviso, session\.rol\)\)"/)
+    assert.match(
+      plantillaCampana,
+      /v-close-popup="Boolean\(destinoDeAviso\(aviso, session\.rol\)\)"/,
+    )
   })
 
   it('la campana navega con destinoDeAviso y «Mis casos» lee casoId con ubicarCaso', () => {
     assert.match(campana, /destinoDeAviso\(aviso, session\.rol\)/)
-    assert.doesNotMatch(campana, /\.\.\.route\.query/, 'no arrastra la consulta de la pantalla actual')
+    assert.doesNotMatch(
+      campana,
+      /\.\.\.route\.query/,
+      'no arrastra la consulta de la pantalla actual',
+    )
     assert.match(misCasos, /route\.query\.casoId/)
     assert.match(misCasos, /ubicarCaso\(/)
   })

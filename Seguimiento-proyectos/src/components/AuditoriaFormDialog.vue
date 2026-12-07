@@ -10,7 +10,12 @@
     @shake="pedirDescartar"
   >
     <q-card ref="tarjeta" class="auditoria-form">
-      <q-form class="auditoria-form__form" novalidate :aria-label="textos.formulario" @submit="submit">
+      <q-form
+        class="auditoria-form__form"
+        novalidate
+        :aria-label="textos.formulario"
+        @submit="submit"
+      >
         <q-card-section class="auditoria-form__head">
           <h2 id="auditoria-titulo" class="auditoria-form__title">{{ textos.titulo }}</h2>
           <p class="auditoria-form__help">{{ textos.ayuda }}</p>
@@ -21,7 +26,9 @@
             <legend class="auditoria-form__seccion-titulo">Identificación</legend>
 
             <div class="form-group">
-              <label for="aud-cliente" class="form-label">Cliente <span aria-hidden="true" class="required-mark">*</span></label>
+              <label for="aud-cliente" class="form-label"
+                >Cliente <span aria-hidden="true" class="required-mark">*</span></label
+              >
               <SelectorCliente
                 ref="clienteInput"
                 v-model="clienteId"
@@ -37,7 +44,10 @@
             </div>
 
             <div class="form-group">
-              <label for="aud-expediente" class="form-label">No. de expediente / orden <span aria-hidden="true" class="required-mark">*</span></label>
+              <label for="aud-expediente" class="form-label"
+                >No. de expediente / orden
+                <span aria-hidden="true" class="required-mark">*</span></label
+              >
               <q-input
                 v-model="noExpediente"
                 for="aud-expediente"
@@ -60,7 +70,9 @@
             </div>
 
             <div class="form-group">
-              <label for="aud-dependencia" class="form-label">Dependencia <span aria-hidden="true" class="required-mark">*</span></label>
+              <label for="aud-dependencia" class="form-label"
+                >Dependencia <span aria-hidden="true" class="required-mark">*</span></label
+              >
               <q-input
                 v-model="dependencia"
                 for="aud-dependencia"
@@ -83,7 +95,9 @@
             </div>
 
             <div class="form-group">
-              <label for="aud-tipo" class="form-label">Tipo de auditoría <span aria-hidden="true" class="required-mark">*</span></label>
+              <label for="aud-tipo" class="form-label"
+                >Tipo de auditoría <span aria-hidden="true" class="required-mark">*</span></label
+              >
               <q-select
                 for="aud-tipo"
                 :model-value="tipoAud"
@@ -134,10 +148,17 @@
             </div>
 
             <div class="form-group auditoria-form__ancho-completo auditoria-form__toggle">
-              <q-toggle v-model="estatal" color="dg-acento" label="Auditoría estatal" aria-describedby="estatal-help">
+              <q-toggle
+                v-model="estatal"
+                color="dg-acento"
+                label="Auditoría estatal"
+                aria-describedby="estatal-help"
+              >
                 <q-tooltip>Marca si la audita una autoridad estatal (impuestos locales).</q-tooltip>
               </q-toggle>
-              <p id="estatal-help" class="form-help">Actívalo si la auditoría es de alcance estatal.</p>
+              <p id="estatal-help" class="form-help">
+                Actívalo si la auditoría es de alcance estatal.
+              </p>
             </div>
           </fieldset>
 
@@ -145,7 +166,9 @@
             <legend class="auditoria-form__seccion-titulo">Periodo y fechas</legend>
 
             <div v-for="campo in CAMPOS_FECHA" :key="campo.clave" class="form-group">
-              <label :for="`aud-${campo.clave}`" class="form-label">{{ campo.etiqueta }} <span aria-hidden="true" class="required-mark">*</span></label>
+              <label :for="`aud-${campo.clave}`" class="form-label"
+                >{{ campo.etiqueta }} <span aria-hidden="true" class="required-mark">*</span></label
+              >
               <q-input
                 :for="`aud-${campo.clave}`"
                 v-model="fechas[campo.clave]"
@@ -182,7 +205,9 @@
                         v-model="fechas[campo.clave]"
                         mask="DD-MM-YYYY"
                         today-btn
-                        :options="campo.desde ? (dia) => diaNoAnterior(dia, fechas[campo.desde]) : undefined"
+                        :options="
+                          campo.desde ? (dia) => diaNoAnterior(dia, fechas[campo.desde]) : undefined
+                        "
                         @update:model-value="clearError(campo.clave)"
                       >
                         <div class="row justify-end">
@@ -200,7 +225,10 @@
             <legend class="auditoria-form__seccion-titulo">Estado y asignación</legend>
 
             <div v-if="modoEdicion" class="form-group">
-              <label for="aud-estado" class="form-label">Estado de la auditoría <span aria-hidden="true" class="required-mark">*</span></label>
+              <label for="aud-estado" class="form-label"
+                >Estado de la auditoría
+                <span aria-hidden="true" class="required-mark">*</span></label
+              >
               <q-select
                 for="aud-estado"
                 v-model="estado"
@@ -243,7 +271,9 @@
             </div>
 
             <div v-if="esAdmin" class="form-group">
-              <label for="aud-contadores" class="form-label">Contadores asignados <span aria-hidden="true" class="required-mark">*</span></label>
+              <label for="aud-contadores" class="form-label"
+                >Contadores asignados <span aria-hidden="true" class="required-mark">*</span></label
+              >
               <q-select
                 for="aud-contadores"
                 v-model="contadoresSeleccionados"
@@ -355,7 +385,14 @@
         </q-card-section>
 
         <q-card-actions align="right" class="auditoria-form__actions">
-          <q-btn flat no-caps label="Cancelar" class="control-touch boton-presionable" :disable="guardando" @click="cerrar">
+          <q-btn
+            flat
+            no-caps
+            label="Cancelar"
+            class="control-touch boton-presionable"
+            :disable="guardando"
+            @click="cerrar"
+          >
             <q-tooltip>{{ textos.tooltipCancelar }}</q-tooltip>
           </q-btn>
           <q-btn
@@ -384,14 +421,32 @@
       >
         <q-card class="confirmar-descartar">
           <q-card-section>
-            <h2 id="descartar-auditoria-titulo" class="confirmar-descartar__titulo">¿Descartar los cambios?</h2>
-            <p class="confirmar-descartar__texto">Lo que escribiste en este formulario se perderá.</p>
+            <h2 id="descartar-auditoria-titulo" class="confirmar-descartar__titulo">
+              ¿Descartar los cambios?
+            </h2>
+            <p class="confirmar-descartar__texto">
+              Lo que escribiste en este formulario se perderá.
+            </p>
           </q-card-section>
           <q-card-actions align="right">
-            <q-btn v-close-popup autofocus flat no-caps label="Seguir editando" class="control-touch boton-presionable">
+            <q-btn
+              v-close-popup
+              autofocus
+              flat
+              no-caps
+              label="Seguir editando"
+              class="control-touch boton-presionable"
+            >
               <q-tooltip>Vuelve al formulario con todo lo que escribiste.</q-tooltip>
             </q-btn>
-            <q-btn color="dg-error" unelevated no-caps label="Descartar" class="control-touch boton-presionable" @click="descartar">
+            <q-btn
+              color="dg-error"
+              unelevated
+              no-caps
+              label="Descartar"
+              class="control-touch boton-presionable"
+              @click="descartar"
+            >
               <q-tooltip>Cierra el formulario y pierde lo que escribiste.</q-tooltip>
             </q-btn>
           </q-card-actions>
@@ -409,7 +464,12 @@ import SelectorCliente from './SelectorCliente.vue'
 import { actualizarAuditoria, registrarAuditoria } from '../services/auditoriaService.js'
 import { fechaADominioBackend } from '../utils/fechasCaso.js'
 import { etiquetaEstado } from '../utils/semaforoAuditoria.js'
-import { TIPOS_AUDITORIA, campoConError, diaNoAnterior, filtrarSugerencias } from '../utils/formularioAuditoria.js'
+import {
+  TIPOS_AUDITORIA,
+  campoConError,
+  diaNoAnterior,
+  filtrarSugerencias,
+} from '../utils/formularioAuditoria.js'
 
 const dialogoAbierto = defineModel({ type: Boolean, default: false })
 // Con la lista de tipos abierta no se muestra su tooltip: en celular quedaba pegado sobre las opciones.

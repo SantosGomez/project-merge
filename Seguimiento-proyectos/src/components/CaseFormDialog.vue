@@ -91,7 +91,9 @@
                 </div>
               </template>
             </q-select>
-            <p id="priority-help" class="form-help">Indica qué tan urgente es el caso. No cambia la fecha de vencimiento.</p>
+            <p id="priority-help" class="form-help">
+              Indica qué tan urgente es el caso. No cambia la fecha de vencimiento.
+            </p>
           </div>
 
           <div class="form-group">
@@ -200,7 +202,10 @@
                   role="img"
                   aria-label="Ayuda sobre la fecha de vencimiento"
                 >
-                  <q-tooltip>Día límite para terminar el caso. Lo decides tú y puedes cambiarlo después.</q-tooltip>
+                  <q-tooltip
+                    >Día límite para terminar el caso. Lo decides tú y puedes cambiarlo
+                    después.</q-tooltip
+                  >
                 </q-icon>
               </template>
             </q-input>
@@ -241,9 +246,13 @@
                   <div class="row items-center q-gutter-x-sm no-wrap">
                     <span
                       class="punto-estado-sm"
-                      :style="{ '--dot-color': `var(--dg-estado-${(scope.opt?.value ?? estado)?.replace(/_/g, '-')})` }"
+                      :style="{
+                        '--dot-color': `var(--dg-estado-${(scope.opt?.value ?? estado)?.replace(/_/g, '-')})`,
+                      }"
                     />
-                    <span class="text-weight-medium text-dg-texto">{{ scope.opt?.label ?? scope.opt }}</span>
+                    <span class="text-weight-medium text-dg-texto">{{
+                      scope.opt?.label ?? scope.opt
+                    }}</span>
                   </div>
                 </template>
                 <template #option="{ itemProps, opt, selected }">
@@ -254,7 +263,9 @@
                     <q-item-section avatar class="item-seccion-icono">
                       <span
                         class="punto-estado"
-                        :style="{ '--dot-color': `var(--dg-estado-${opt.value?.replace(/_/g, '-')})` }"
+                        :style="{
+                          '--dot-color': `var(--dg-estado-${opt.value?.replace(/_/g, '-')})`,
+                        }"
                       />
                     </q-item-section>
                     <q-item-section>
@@ -390,7 +401,10 @@
                   </q-item-section>
                 </q-item>
               </template>
-              <q-tooltip v-if="!selectorAbierto">El caso aparecerá en «Mis casos» de esta persona y se le enviará un aviso.</q-tooltip>
+              <q-tooltip v-if="!selectorAbierto"
+                >El caso aparecerá en «Mis casos» de esta persona y se le enviará un
+                aviso.</q-tooltip
+              >
             </q-select>
             <p id="contador-help" class="form-help">Contador que atenderá el caso.</p>
           </div>
@@ -452,14 +466,32 @@
       >
         <q-card class="confirmar-descartar">
           <q-card-section>
-            <h2 id="descartar-titulo" class="confirmar-descartar__titulo">¿Descartar los cambios?</h2>
-            <p class="confirmar-descartar__texto">Lo que escribiste en este formulario se perderá.</p>
+            <h2 id="descartar-titulo" class="confirmar-descartar__titulo">
+              ¿Descartar los cambios?
+            </h2>
+            <p class="confirmar-descartar__texto">
+              Lo que escribiste en este formulario se perderá.
+            </p>
           </q-card-section>
           <q-card-actions align="right">
-            <q-btn v-close-popup autofocus flat no-caps label="Seguir editando" class="control-touch boton-presionable">
+            <q-btn
+              v-close-popup
+              autofocus
+              flat
+              no-caps
+              label="Seguir editando"
+              class="control-touch boton-presionable"
+            >
               <q-tooltip>Vuelve al formulario con todo lo que escribiste.</q-tooltip>
             </q-btn>
-            <q-btn color="dg-error" unelevated no-caps label="Descartar" class="control-touch boton-presionable" @click="descartar">
+            <q-btn
+              color="dg-error"
+              unelevated
+              no-caps
+              label="Descartar"
+              class="control-touch boton-presionable"
+              @click="descartar"
+            >
               <q-tooltip>Cierra el formulario y pierde lo que escribiste.</q-tooltip>
             </q-btn>
           </q-card-actions>
@@ -476,8 +508,19 @@ import ErrorState from './ErrorState.vue'
 import PriorityTag from './PriorityTag.vue'
 import SelectorCliente from './SelectorCliente.vue'
 import { CASE_ERROR_CODES, cambiosDelCaso } from '../utils/caseRules.js'
-import { diaPermitidoParaVencimiento, fechaADominioBackend, fechaParaFormulario } from '../utils/fechasCaso.js'
-import { PRIORITIES, PRIORITY_LABELS, STATUS_LABELS, STATUSES, MAX_DESCRIPCION_LENGTH, MAX_OBSERVACIONES_LENGTH } from '../utils/constants.js'
+import {
+  diaPermitidoParaVencimiento,
+  fechaADominioBackend,
+  fechaParaFormulario,
+} from '../utils/fechasCaso.js'
+import {
+  PRIORITIES,
+  PRIORITY_LABELS,
+  STATUS_LABELS,
+  STATUSES,
+  MAX_DESCRIPCION_LENGTH,
+  MAX_OBSERVACIONES_LENGTH,
+} from '../utils/constants.js'
 import { prioridadABackend } from '../utils/traduccionBackend.js'
 import { hoyLocal } from '../utils/filtrosCasos.js'
 import {
@@ -559,9 +602,11 @@ const TEXTOS_ASIGNACION = {
   ...TEXTOS_REGISTRO,
   titulo: 'Asignar caso',
   formulario: 'Formulario de asignación de caso',
-  ayuda: 'Completa los campos obligatorios y elige al contador. El estado inicial siempre es Pendiente.',
+  ayuda:
+    'Completa los campos obligatorios y elige al contador. El estado inicial siempre es Pendiente.',
   boton: 'Asignar caso',
-  tooltipBoton: 'Guarda el caso a nombre del contador elegido con estado Pendiente y le envía un aviso.',
+  tooltipBoton:
+    'Guarda el caso a nombre del contador elegido con estado Pendiente y le envía un aviso.',
   tooltipCancelar: 'Cierra el formulario sin asignar el caso.',
   errorGuardado: 'No se pudo asignar el caso',
   errorDetalle: 'la asignación del caso.',
@@ -571,9 +616,11 @@ const TEXTOS_AUXILIAR = {
   ...TEXTOS_REGISTRO,
   titulo: 'Registrar caso para otro contador',
   formulario: 'Formulario de registro de caso para auxiliar',
-  ayuda: 'Completa los campos obligatorios. El caso se creará a nombre del contador seleccionado y él recibirá un aviso.',
+  ayuda:
+    'Completa los campos obligatorios. El caso se creará a nombre del contador seleccionado y él recibirá un aviso.',
   boton: 'Registrar caso para el contador',
-  tooltipBoton: 'Guarda el caso a nombre del contador seleccionado con estado Pendiente y le envía un aviso.',
+  tooltipBoton:
+    'Guarda el caso a nombre del contador seleccionado con estado Pendiente y le envía un aviso.',
   tooltipCancelar: 'Cierra el formulario sin registrar el caso.',
   errorGuardado: 'No se pudo registrar el caso',
   errorDetalle: 'el registro del caso.',
@@ -707,7 +754,8 @@ const clearFormError = (...codigos) => {
 }
 
 /** Mensaje que va bajo el campo (error-message) si alguno de sus códigos tiene error; si no, null. */
-const errorDeCampo = (...codigos) => codigos.map((codigo) => erroresCampo.value[codigo]).find(Boolean) ?? null
+const errorDeCampo = (...codigos) =>
+  codigos.map((codigo) => erroresCampo.value[codigo]).find(Boolean) ?? null
 
 /** Lleva la vista y el foco al primer campo con error (en celular puede estar fuera de la pantalla). */
 const enfocarPrimerError = () =>
@@ -787,7 +835,8 @@ const validarFormulario = (prioridadBackend, fechaLimpia) => {
   let inicioValido = true
   if (modoEdicion.value && fechaLimpia === '') {
     inicioValido = false
-    errores.fecha_inicio_invalido = 'La fecha de inicio es obligatoria al editar. Usa el formato DD-MM-AAAA.'
+    errores.fecha_inicio_invalido =
+      'La fecha de inicio es obligatoria al editar. Usa el formato DD-MM-AAAA.'
   } else {
     const validacionFecha = validarFechaInicio(fechaLimpia)
     if (!validacionFecha.valido) {
@@ -821,8 +870,11 @@ const validarFormulario = (prioridadBackend, fechaLimpia) => {
     errores.descripcion_demasiado_largo = 'La descripción no debe superar los 1000 caracteres.'
   }
 
-  if (!validarTextoOpcional(observaciones.value, 'observaciones', MAX_OBSERVACIONES_LENGTH).valido) {
-    errores.observaciones_demasiado_largo = 'Las observaciones no deben superar los 2000 caracteres.'
+  if (
+    !validarTextoOpcional(observaciones.value, 'observaciones', MAX_OBSERVACIONES_LENGTH).valido
+  ) {
+    errores.observaciones_demasiado_largo =
+      'Las observaciones no deben superar los 2000 caracteres.'
   }
 
   if (modoAsignacion.value && contadorId.value === null) {
@@ -875,25 +927,25 @@ const submitCase = async () => {
     : modoAuxiliar.value
       ? await auxiliares.crearCasoComoAuxiliar(props.contadorDuenioId, datosDelCaso)
       : modoAsignacion.value
-      ? await cases.asignarCaso(
-          contadorId.value,
-          datosDelCaso.cliente_id,
-          datosDelCaso.prioridad,
-          datosDelCaso.fecha_inicio,
-          datosDelCaso.descripcion,
-          datosDelCaso.observaciones,
-          datosDelCaso.importante,
-          datosDelCaso.fecha_vencimiento,
-        )
-      : await cases.crearCaso(
-          datosDelCaso.cliente_id,
-          datosDelCaso.prioridad,
-          datosDelCaso.fecha_inicio,
-          datosDelCaso.descripcion,
-          datosDelCaso.observaciones,
-          datosDelCaso.importante,
-          datosDelCaso.fecha_vencimiento,
-        )
+        ? await cases.asignarCaso(
+            contadorId.value,
+            datosDelCaso.cliente_id,
+            datosDelCaso.prioridad,
+            datosDelCaso.fecha_inicio,
+            datosDelCaso.descripcion,
+            datosDelCaso.observaciones,
+            datosDelCaso.importante,
+            datosDelCaso.fecha_vencimiento,
+          )
+        : await cases.crearCaso(
+            datosDelCaso.cliente_id,
+            datosDelCaso.prioridad,
+            datosDelCaso.fecha_inicio,
+            datosDelCaso.descripcion,
+            datosDelCaso.observaciones,
+            datosDelCaso.importante,
+            datosDelCaso.fecha_vencimiento,
+          )
 
   if (!resultado.ok) {
     errorGuardado.value = resultado.error ?? null
@@ -999,7 +1051,6 @@ const submitCase = async () => {
   font-size: 0.85rem;
 }
 
-
 .readonly-info {
   grid-column: 1 / -1;
   display: flex;
@@ -1053,7 +1104,6 @@ const submitCase = async () => {
 .priority-selected {
   display: inline-flex;
 }
-
 
 /* Confirmación de descartar: mismo aspecto que la de cerrar sesión. */
 .confirmar-descartar {

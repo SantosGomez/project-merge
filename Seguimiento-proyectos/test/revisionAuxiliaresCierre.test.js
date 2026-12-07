@@ -157,7 +157,10 @@ describe('Grupo C: página de gestión de auxiliares', () => {
   })
 
   it('el selector «Registrar caso para» de Mis casos también entrega el id', () => {
-    const bloque = misCasos.slice(misCasos.indexOf('Registrar caso para') - 900, misCasos.indexOf('Registrar caso para'))
+    const bloque = misCasos.slice(
+      misCasos.indexOf('Registrar caso para') - 900,
+      misCasos.indexOf('Registrar caso para'),
+    )
     assert.match(bloque, /emit-value/)
     assert.match(bloque, /map-options/)
   })
@@ -178,7 +181,10 @@ describe('Grupo D: contadores a los que apoya el auxiliar («Registrar caso para
     const resultado = await store.listarContadoresQueMeTienenComoAuxiliar(5)
 
     assert.strictEqual(idEnviado, 5)
-    assert.deepStrictEqual(resultado, { ok: true, contadores: [{ id: 7, nombre: 'Contadora Dueña' }] })
+    assert.deepStrictEqual(resultado, {
+      ok: true,
+      contadores: [{ id: 7, nombre: 'Contadora Dueña' }],
+    })
   })
 
   it('si falla, no lanza: devuelve un error de tres partes', async () => {
@@ -202,10 +208,17 @@ describe('Grupo D: contadores a los que apoya el auxiliar («Registrar caso para
 
 describe('Grupo E: tras registrar para otro contador, el caso se ve sin recargar', () => {
   it('alRegistrar refresca la lista cuando el caso fue para el contador al que apoyas', () => {
-    const cuerpo = misCasos.slice(misCasos.indexOf('const alRegistrar'), misCasos.indexOf('const retry'))
-    assert.match(cuerpo, /if \(contadorSeleccionadoParaRegistro\.value !== null\)[\s\S]*?cases\.refrescarEnSilencio\(\)/)
+    const cuerpo = misCasos.slice(
+      misCasos.indexOf('const alRegistrar'),
+      misCasos.indexOf('const retry'),
+    )
+    assert.match(
+      cuerpo,
+      /if \(contadorSeleccionadoParaRegistro\.value !== null\)[\s\S]*?cases\.refrescarEnSilencio\(\)/,
+    )
     assert.ok(
-      cuerpo.indexOf('refrescarEnSilencio') < cuerpo.indexOf('contadorSeleccionadoParaRegistro.value = null'),
+      cuerpo.indexOf('refrescarEnSilencio') <
+        cuerpo.indexOf('contadorSeleccionadoParaRegistro.value = null'),
       'refresca antes de limpiar el selector',
     )
   })
@@ -231,17 +244,26 @@ describe('Grupo G: asignar varios auxiliares desde el diálogo', () => {
       asignarAuxiliar: async (contadorId, auxiliarId) => asignados.push([contadorId, auxiliarId]),
       listarAuxiliares: async () => {
         recargas += 1
-        return [{ id: 7, nombre: 'Siete' }, { id: 8, nombre: 'Ocho' }]
+        return [
+          { id: 7, nombre: 'Siete' },
+          { id: 8, nombre: 'Ocho' },
+        ]
       },
       listarDisponibles: async () => [],
     })
 
     const resultado = await store.asignarVarios(3, [7, 8])
 
-    assert.deepStrictEqual(asignados, [[3, 7], [3, 8]])
+    assert.deepStrictEqual(asignados, [
+      [3, 7],
+      [3, 8],
+    ])
     assert.strictEqual(recargas, 1, 'una sola recarga al final')
     assert.deepStrictEqual(resultado, { ok: true, asignados: 2, fallidos: [] })
-    assert.deepStrictEqual(store.auxiliares.map((a) => a.id), [7, 8])
+    assert.deepStrictEqual(
+      store.auxiliares.map((a) => a.id),
+      [7, 8],
+    )
     assert.strictEqual(store.guardando, false)
   })
 
@@ -258,7 +280,10 @@ describe('Grupo G: asignar varios auxiliares desde el diálogo', () => {
 
     assert.strictEqual(resultado.ok, false)
     assert.strictEqual(resultado.asignados, 1)
-    assert.deepStrictEqual(resultado.fallidos.map((f) => f.id), [8])
+    assert.deepStrictEqual(
+      resultado.fallidos.map((f) => f.id),
+      [8],
+    )
     assert.match(resultado.fallidos[0].error.mensaje, /no es un auxiliar/)
     assert.strictEqual(store.guardando, false)
   })
@@ -271,7 +296,10 @@ describe('Grupo H: «Mis auxiliares» rediseñada', () => {
   it('la pantalla abre el diálogo con «Agregar auxiliar» y ya no tiene el buscador de dos pasos', () => {
     assert.match(plantilla, /label="Agregar auxiliar"[\s\S]*?@click="dialogoAgregarAbierto = true"/)
     assert.match(plantilla, /<AgregarAuxiliaresDialog[\s\S]*?v-model="dialogoAgregarAbierto"/)
-    assert.match(plantilla, /action-label="Agregar auxiliar"[\s\S]*?@action="dialogoAgregarAbierto = true"/)
+    assert.match(
+      plantilla,
+      /action-label="Agregar auxiliar"[\s\S]*?@action="dialogoAgregarAbierto = true"/,
+    )
     assert.doesNotMatch(plantilla, /Buscar un auxiliar para asignarlo/)
   })
 

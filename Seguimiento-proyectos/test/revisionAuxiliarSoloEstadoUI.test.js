@@ -17,11 +17,17 @@ const plantilla = casoItem.split('<script')[0]
 // cambia el estado de los casos del dueño; el dueño edita completos los de su auxiliar.
 describe('CasoItem: edición limitada para el auxiliar', () => {
   it('limita la edición según el dato soloEstado del backend, no por ser de otro contador', () => {
-    assert.match(casoItem, /const soloCambiaEstado = computed\(\(\) => props\.caso\.soloEstado === true\)/)
+    assert.match(
+      casoItem,
+      /const soloCambiaEstado = computed\(\(\) => props\.caso\.soloEstado === true\)/,
+    )
   })
 
   it('no muestra la estrella de Importante cuando solo se cambia el estado', () => {
-    assert.match(plantilla, /<q-item-section v-if="!soloLectura && !soloCambiaEstado && puedeMarcarImportante"/)
+    assert.match(
+      plantilla,
+      /<q-item-section\s+v-if="!soloLectura && !soloCambiaEstado && puedeMarcarImportante"/,
+    )
   })
 
   it('no muestra el botón Editar cuando solo se cambia el estado', () => {
@@ -30,7 +36,10 @@ describe('CasoItem: edición limitada para el auxiliar', () => {
 
   it('el tooltip de «de …» distingue el caso de tu auxiliar del caso del contador al que apoyas', () => {
     assert.match(casoItem, /Este caso es de tu auxiliar: puedes editarlo completo\./)
-    assert.match(casoItem, /Este caso es del contador al que apoyas: solo puedes cambiar su estado\./)
+    assert.match(
+      casoItem,
+      /Este caso es del contador al que apoyas: solo puedes cambiar su estado\./,
+    )
   })
 
   it('mantiene el selector de estado y explica el límite', () => {

@@ -13,7 +13,9 @@ const leer = (relativa) => readFileSync(fileURLToPath(new URL(relativa, import.m
 describe('servicio: contadores de un auxiliar', () => {
   it('el alta de un auxiliar envía los contadores elegidos; la de otro rol, no', async () => {
     const cuerpos = []
-    const servicio = crearUserService({ api: { post: async (_r, cuerpo) => (cuerpos.push(cuerpo), { data: { mensaje: 'ok' } }) } })
+    const servicio = crearUserService({
+      api: { post: async (_r, cuerpo) => (cuerpos.push(cuerpo), { data: { mensaje: 'ok' } }) },
+    })
     const base = { nombre: 'Ana', correo: 'ana@delgrow.mx', password: 'Segura1234' }
 
     await servicio.crearUsuario({ ...base, rol: 'auxiliar', contadores: [3, 7] })
@@ -27,8 +29,14 @@ describe('servicio: contadores de un auxiliar', () => {
     const llamadas = []
     const servicio = crearUserService({
       api: {
-        get: async (ruta) => (llamadas.push(['GET', ruta]), { data: { contadores: [{ id: 3, nombre: 'Tres' }] } }),
-        put: async (ruta, cuerpo) => (llamadas.push(['PUT', ruta, cuerpo]), { data: { contadores: [] } }),
+        get: async (ruta) => (
+          llamadas.push(['GET', ruta]),
+          { data: { contadores: [{ id: 3, nombre: 'Tres' }] } }
+        ),
+        put: async (ruta, cuerpo) => (
+          llamadas.push(['PUT', ruta, cuerpo]),
+          { data: { contadores: [] } }
+        ),
       },
     })
 
@@ -58,12 +66,19 @@ describe('pantallas: alta y directorio', () => {
 
   it('el alta muestra «Contadores que apoya» solo con el rol auxiliar', () => {
     assert.match(alta, /v-if="rol === 'auxiliar'"[\s\S]*?>Contador que apoya \(opcional\)<\/label>/)
-    assert.match(alta, /contadores: rol\.value === 'auxiliar' \? contadoresElegidos\.value : undefined/)
+    assert.match(
+      alta,
+      /contadores: rol\.value === 'auxiliar' \? contadoresElegidos\.value : undefined/,
+    )
   })
 
   it('el directorio ofrece «Contadores que apoya» en las filas de auxiliares y pasa los contadores', () => {
     assert.equal(
-      (directorio.match(/v-if="props\.row\.rolClave === 'auxiliar' && !session\.esRecepcionista"/g) ?? []).length,
+      (
+        directorio.match(
+          /v-if="props\.row\.rolClave === 'auxiliar' && !session\.esRecepcionista"/g,
+        ) ?? []
+      ).length,
       2,
       'tabla y tarjeta',
     )
@@ -92,11 +107,15 @@ describe('un auxiliar apoya a un solo contador', () => {
 
   it('el directorio elige un solo contador, sin selección múltiple', () => {
     const dialogoUno = plantilla('../src/components/ContadoresDeAuxiliarDialog.vue')
-    assert.match(dialogoUno, />Contador que apoya</)
+    assert.match(dialogoUno, />\s*Contador que apoya\s*</)
     assert.doesNotMatch(dialogoUno, /\bmultiple\b/, 'sin selección múltiple')
     assert.match(dialogoUno, /v-model="elegido"[\s\S]*?clearable/, 'se puede dejar sin contador')
-    assert.match(dialogoUno, /Un auxiliar solo puede apoyar a un contador\./)
-    assert.match(dialogoUno, /cargados\.length > 1[\s\S]*?Al guardar quedará solo con el que elijas/, 'avisa de vínculos viejos')
+    assert.match(dialogoUno, /Un\s+auxiliar\s+solo\s+puede\s+apoyar\s+a\s+un\s+contador\./)
+    assert.match(
+      dialogoUno,
+      /cargados\.length > 1[\s\S]*?Al guardar quedará solo con el que elijas/,
+      'avisa de vínculos viejos',
+    )
   })
 
   it('el alta elige un solo contador y lo envía como lista', () => {
@@ -108,7 +127,11 @@ describe('un auxiliar apoya a un solo contador', () => {
   it('cambiar de contador envía el nuevo en agregar y el anterior en quitar', async () => {
     const { calcularCambiosDeContadores } = await import('../src/services/userService.js')
     assert.deepEqual(calcularCambiosDeContadores([3], [7]), { agregar: [7], quitar: [3] })
-    assert.deepEqual(calcularCambiosDeContadores([3, 5], [3]), { agregar: [], quitar: [5] }, 'vínculos viejos: deja uno')
+    assert.deepEqual(
+      calcularCambiosDeContadores([3, 5], [3]),
+      { agregar: [], quitar: [5] },
+      'vínculos viejos: deja uno',
+    )
     assert.deepEqual(calcularCambiosDeContadores([3], []), { agregar: [], quitar: [3] })
   })
 

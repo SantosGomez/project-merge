@@ -123,7 +123,7 @@ describe('Ruta y guard de la contraseña propia', () => {
   it('con la marca solo deja ir a crear la contraseña o al login; sin ella, la ruta lleva a la pantalla del perfil', () => {
     assert.match(
       router,
-      /sesion\.debeCambiarContrasena && !\['cambiar-contrasena', 'login'\]\.includes\(to\.name\)/,
+      /sesion\.debeCambiarContrasena\s*&&\s*!\['cambiar-contrasena', 'login'\]\.includes\(to\.name\)/,
     )
     assert.match(router, /to\.name === 'cambiar-contrasena' && !sesion\.debeCambiarContrasena/)
   })
@@ -142,7 +142,7 @@ describe('Aviso al administrador en el alta y el restablecimiento', () => {
       assert.match(
         leer(`../src/components/${dialogo}`),
         // Revisión de UI, rebanada 8: una sola ayuda que dice que es temporal y que se cambia al entrar.
-        /Mínimo 12 caracteres\. Es temporal: al iniciar sesión, la persona tendrá que cambiarla por la suya\./,
+        /Mínimo 12 caracteres\. Es temporal: al iniciar sesión, la persona tendrá que cambiarla\s+por la suya\./,
       )
     })
   }

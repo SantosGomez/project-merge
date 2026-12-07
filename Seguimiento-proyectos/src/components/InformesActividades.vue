@@ -128,7 +128,9 @@
               @popup-show="selectorAbierto = true"
               @popup-hide="selectorAbierto = false"
             >
-              <q-tooltip v-if="!selectorAbierto">Muestra solo el tiempo de un cliente. Incluye los desactivados.</q-tooltip>
+              <q-tooltip v-if="!selectorAbierto"
+                >Muestra solo el tiempo de un cliente. Incluye los desactivados.</q-tooltip
+              >
             </q-select>
           </div>
 

@@ -441,7 +441,9 @@ test('reemplazarCasoDetalle pone el caso actualizado en el detalle sin recargarl
   await store.seleccionarContador(3)
   const llamadasAntes = servicio.llamadas.length
 
-  store.reemplazarCasoDetalle(caso({ id: 9, prioridad: 'alta', fecha_vencimiento: '2026-11-09 00:00:00' }))
+  store.reemplazarCasoDetalle(
+    caso({ id: 9, prioridad: 'alta', fecha_vencimiento: '2026-11-09 00:00:00' }),
+  )
 
   assert.equal(store.casosDetalle[0].prioridad, 'alta')
   assert.equal(store.casosDetalle[0].fecha_vencimiento, '2026-11-09 00:00:00')
@@ -457,7 +459,14 @@ test('reemplazarCasoDetalle pone el caso actualizado en el detalle sin recargarl
 test('refrescarEnSilencio actualiza conteos y detalle del contador sin pasar por «cargando»', async () => {
   const conteos = { 3: { pendiente: 1, en_proceso: 0, finalizado: 0 } }
   const casos = { 3: [caso({ id: 9 })] }
-  const servicio = crearServicioFalso({ contadores: [{ id: 3, nombre: 'Ana' }, { id: 4, nombre: 'Beto' }], conteos, casos })
+  const servicio = crearServicioFalso({
+    contadores: [
+      { id: 3, nombre: 'Ana' },
+      { id: 4, nombre: 'Beto' },
+    ],
+    conteos,
+    casos,
+  })
   const store = montarStore(servicio)
   await store.cargarContadores()
   await store.seleccionarContador(3)
@@ -475,7 +484,12 @@ test('refrescarEnSilencio actualiza conteos y detalle del contador sin pasar por
 })
 
 test('refrescarEnSilencio de otro contador solo toca sus conteos, y sin id refresca todos', async () => {
-  const servicio = crearServicioFalso({ contadores: [{ id: 3, nombre: 'Ana' }, { id: 4, nombre: 'Beto' }] })
+  const servicio = crearServicioFalso({
+    contadores: [
+      { id: 3, nombre: 'Ana' },
+      { id: 4, nombre: 'Beto' },
+    ],
+  })
   const store = montarStore(servicio)
   await store.cargarContadores()
   await store.seleccionarContador(3)
@@ -486,14 +500,18 @@ test('refrescarEnSilencio de otro contador solo toca sus conteos, y sin id refre
 
   servicio.llamadas.length = 0
   await store.refrescarEnSilencio()
-  assert.deepEqual(
-    servicio.llamadas.map((l) => `${l.accion}:${l.id}`).sort(),
-    ['casos:3', 'conteos:3', 'conteos:4'],
-  )
+  assert.deepEqual(servicio.llamadas.map((l) => `${l.accion}:${l.id}`).sort(), [
+    'casos:3',
+    'conteos:3',
+    'conteos:4',
+  ])
 })
 
 test('refrescarEnSilencio ignora un fallo: la pantalla sigue como estaba y sin error', async () => {
-  const servicio = crearServicioFalso({ contadores: [{ id: 3, nombre: 'Ana' }], casos: { 3: [caso()] } })
+  const servicio = crearServicioFalso({
+    contadores: [{ id: 3, nombre: 'Ana' }],
+    casos: { 3: [caso()] },
+  })
   const store = montarStore(servicio)
   await store.cargarContadores()
   await store.seleccionarContador(3)

@@ -398,23 +398,36 @@ test('cambiosDelCaso devuelve solo los campos cambiados, con el texto recortado'
 })
 
 test('cambiosDelCaso envía texto vacío para borrar una descripción que existía', () => {
-  assert.deepEqual(cambiosDelCaso(casoGuardado, { ...formularioSinCambios, descripcion: '   ' }), { descripcion: '' })
-})
-
-test('cambiosDelCaso incluye el estado cuando cambia', () => {
-  assert.deepEqual(cambiosDelCaso(casoGuardado, { ...formularioSinCambios, estado: 'finalizado' }), {
-    estado: 'finalizado',
+  assert.deepEqual(cambiosDelCaso(casoGuardado, { ...formularioSinCambios, descripcion: '   ' }), {
+    descripcion: '',
   })
 })
 
-test('cambiosDelCaso incluye importante cuando se marca o se desmarca', () => {
-  assert.deepEqual(cambiosDelCaso(casoGuardado, { ...formularioSinCambios, importante: true }), { importante: true })
+test('cambiosDelCaso incluye el estado cuando cambia', () => {
   assert.deepEqual(
-    cambiosDelCaso({ ...casoGuardado, importante: true }, { ...formularioSinCambios, importante: false }),
+    cambiosDelCaso(casoGuardado, { ...formularioSinCambios, estado: 'finalizado' }),
+    {
+      estado: 'finalizado',
+    },
+  )
+})
+
+test('cambiosDelCaso incluye importante cuando se marca o se desmarca', () => {
+  assert.deepEqual(cambiosDelCaso(casoGuardado, { ...formularioSinCambios, importante: true }), {
+    importante: true,
+  })
+  assert.deepEqual(
+    cambiosDelCaso(
+      { ...casoGuardado, importante: true },
+      { ...formularioSinCambios, importante: false },
+    ),
     { importante: false },
   )
   assert.deepEqual(
-    cambiosDelCaso({ ...casoGuardado, importante: true }, { ...formularioSinCambios, importante: true }),
+    cambiosDelCaso(
+      { ...casoGuardado, importante: true },
+      { ...formularioSinCambios, importante: true },
+    ),
     {},
     'sin cambio de importante no se envía',
   )
@@ -424,8 +437,15 @@ test('cambiosDelCaso incluye el vencimiento cuando el contador lo cambia', () =>
   const conVencimiento = { ...casoGuardado, fecha_vencimiento: '2027-01-15 00:00:00' }
   const formulario = { ...formularioSinCambios, fechaVencimiento: '15-01-2027' }
 
-  assert.deepEqual(cambiosDelCaso(conVencimiento, formulario), {}, 'el mismo día no cuenta como cambio')
-  assert.deepEqual(cambiosDelCaso(conVencimiento, { ...formulario, fechaVencimiento: ' 20-01-2027 ' }), {
-    fecha_vencimiento: '20-01-2027',
-  })
+  assert.deepEqual(
+    cambiosDelCaso(conVencimiento, formulario),
+    {},
+    'el mismo día no cuenta como cambio',
+  )
+  assert.deepEqual(
+    cambiosDelCaso(conVencimiento, { ...formulario, fechaVencimiento: ' 20-01-2027 ' }),
+    {
+      fecha_vencimiento: '20-01-2027',
+    },
+  )
 })

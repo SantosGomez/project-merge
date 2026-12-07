@@ -18,21 +18,38 @@ describe('El administrador cambia la prioridad desde el detalle del contador', (
   it('CasoItem muestra un selector de prioridad solo con puedeCambiarPrioridad', () => {
     const plantilla = plantillaDe(casoItem)
     assert.match(casoItem, /puedeCambiarPrioridad: \{\s*type: Boolean,\s*default: false/)
-    assert.match(plantilla, /<q-select[^>]*v-if="puedeCambiarPrioridad"[^>]*:model-value="caso\.priority"/)
+    assert.match(
+      plantilla,
+      /<q-select[^>]*v-if="puedeCambiarPrioridad"[^>]*:model-value="caso\.priority"/,
+    )
     assert.match(plantilla, /:aria-label="`Cambiar la prioridad del caso de \$\{caso\.client\}`"/)
-    assert.match(plantilla, /@update:model-value="\(prioridad\) => emit\('cambiar-prioridad', prioridad\)"/)
+    assert.match(
+      plantilla,
+      /@update:model-value="\(prioridad\) => emit\('cambiar-prioridad', prioridad\)"/,
+    )
     assert.match(casoItem, /defineEmits\(\[[^\]]*'cambiar-prioridad'/)
   })
 
   it('DetalleContador lo activa y pasa el aviso hacia la página', () => {
     assert.match(detalle, /<CasoItem[^>]*solo-lectura[^>]*puede-cambiar-prioridad/)
-    assert.match(detalle, /@cambiar-prioridad="\(prioridad\) => emit\('cambiar-prioridad', caso, prioridad\)"/)
-    assert.doesNotMatch(detalle, /no permite cambiar\s+el estado ni la prioridad/, 'el texto de ayuda ya no dice que es solo consulta')
+    assert.match(
+      detalle,
+      /@cambiar-prioridad="\(prioridad\) => emit\('cambiar-prioridad', caso, prioridad\)"/,
+    )
+    assert.doesNotMatch(
+      detalle,
+      /no permite cambiar\s+el estado ni la prioridad/,
+      'el texto de ayuda ya no dice que es solo consulta',
+    )
     assert.match(detalle, /Puedes cambiar la prioridad/)
   })
 
   it('el dashboard pide confirmación, guarda, avisa y actualiza el detalle y el resumen', () => {
-    assert.equal((plantillaDe(dashboard).match(/@cambiar-prioridad="cambiarPrioridad"/g) ?? []).length, 2, 'escritorio y celular')
+    assert.equal(
+      (plantillaDe(dashboard).match(/@cambiar-prioridad="cambiarPrioridad"/g) ?? []).length,
+      2,
+      'escritorio y celular',
+    )
     assert.match(dashboard, /\$q\s*\.dialog\(\{[\s\S]*?Cambiar prioridad[\s\S]*?\}\)\s*\.onOk\(/)
     assert.doesNotMatch(dashboard, /recalcula/, 'el vencimiento lo decide el contador')
     assert.match(dashboard, /cambiarPrioridadComoAdmin\(caso\.id, prioridad\)/)
@@ -53,7 +70,10 @@ describe('Campanita de avisos del contador', () => {
     assert.ok(campana, 'existe components/CampanaAvisos.vue')
     assert.match(plantilla, /icon="notifications"/)
     assert.match(plantilla, /<q-badge[^>]*v-if="noLeidas > 0"/)
-    assert.match(plantilla, /:aria-label="noLeidas > 0 \? `Avisos: \$\{noLeidas\} sin leer` : 'Avisos'"/)
+    assert.match(
+      plantilla,
+      /:aria-label="noLeidas > 0 \? `Avisos: \$\{noLeidas\} sin leer` : 'Avisos'"/,
+    )
   })
 
   it('la lista se abre en un q-menu y al abrirla se marcan como leídos', () => {
@@ -70,6 +90,9 @@ describe('Campanita de avisos del contador', () => {
 
   it('el layout la muestra a contador y auxiliar, en el encabezado del celular y en el de escritorio', () => {
     assert.match(layout, /import CampanaAvisos from '\.\.\/components\/CampanaAvisos\.vue'/)
-    assert.equal((plantillaDe(layout).match(/<CampanaAvisos v-if="session\.veCampana"/g) ?? []).length, 2)
+    assert.equal(
+      (plantillaDe(layout).match(/<CampanaAvisos v-if="session\.veCampana"/g) ?? []).length,
+      2,
+    )
   })
 })

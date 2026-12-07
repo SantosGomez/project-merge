@@ -91,7 +91,10 @@ test('separarMensajeError divide un mensaje de tres partes; si no tiene ese form
       queHacer: 'Revisa tu conexión a internet y vuelve a intentarlo',
     },
   )
-  assert.equal(separarMensajeError('Demasiados intentos fallidos sobre inicio de sesión: Espere'), null)
+  assert.equal(
+    separarMensajeError('Demasiados intentos fallidos sobre inicio de sesión: Espere'),
+    null,
+  )
   assert.equal(separarMensajeError(undefined), null)
 })
 

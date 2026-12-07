@@ -102,7 +102,8 @@ export const crearAuthService = (opciones = {}) => {
   const setId = (id) => escribir(CLAVES_SESION.id, id)
   const setCambioPendiente = (pendiente) =>
     escribir(CLAVES_SESION.cambioPendiente, pendiente ? '1' : null)
-  const setActividades = (habilitado) => escribir(CLAVES_SESION.actividades, habilitado ? '1' : null)
+  const setActividades = (habilitado) =>
+    escribir(CLAVES_SESION.actividades, habilitado ? '1' : null)
   const setHonorariosPropios = (propios) =>
     escribir(CLAVES_SESION.honorariosPropios, propios ? '1' : null)
   const setModulos = (modulos) => {
@@ -155,7 +156,9 @@ export const crearAuthService = (opciones = {}) => {
    *   administradoresAtendidos: Array<{ id: number, nombre: string }> }>}
    */
   const login = async (correo, password, mantenerSesion = false) => {
-    const cuerpo = mantenerSesion ? { correo, password, mantener_sesion: true } : { correo, password }
+    const cuerpo = mantenerSesion
+      ? { correo, password, mantener_sesion: true }
+      : { correo, password }
     const { data } = await api.post('/auth/login', cuerpo)
 
     if (!data || typeof data.rol !== 'string' || data.rol.trim() === '') {

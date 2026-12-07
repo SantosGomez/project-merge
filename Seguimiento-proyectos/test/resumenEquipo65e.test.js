@@ -137,13 +137,15 @@ describe('65e: filtro «Mis documentos» del Dashboard de Documentos', () => {
 describe('65e: textos de solo lectura', () => {
   it('«Mis casos» dice que solo puedes consultar; con edición conserva el texto de siempre', () => {
     const plantilla = plantillaDe(leer('../src/pages/MyCasesPage.vue'))
+    // El texto largo se parte en varias líneas en la plantilla: se compara con los espacios unificados.
+    const plantillaUnida = plantilla.replace(/\s+/g, ' ')
     assert.ok(
-      plantilla.includes(
+      plantillaUnida.includes(
         'Aquí están los casos que registraste, los que te asignó el administrador, los de tus auxiliares y los de los contadores a los que apoyas. Cambia el estado desde la lista; usa «Ver» para consultar la ficha completa sin cambiarla y «Editar» para modificarla.',
       ),
     )
     assert.match(plantilla, /<p v-if="soloConsulta" class="my-cases-page__lead">/)
-    assert.match(plantilla, /Solo puedes consultarlos: usa «Ver» para abrir la ficha completa/)
+    assert.match(plantilla, /Solo puedes consultarlos: usa «Ver»\s+para abrir la ficha completa/)
   })
 
   it('Auditorías dice que solo puedes consultar; con edición conserva el texto de siempre', () => {

@@ -5,7 +5,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { crearAuditoriaService, mensajeDeBackend as mensajeDeBackendApi } from '../src/services/auditoriaService.js'
+import {
+  crearAuditoriaService,
+  mensajeDeBackend as mensajeDeBackendApi,
+} from '../src/services/auditoriaService.js'
 
 // Api falsa con manejadores por método; registra todas las llamadas.
 const crearApiFalsa = (manejadores = {}) => {
@@ -106,7 +109,12 @@ test('listarAuditorias deja sin próximo vencimiento a la auditoría sin plazos 
     GET: async () => ({
       data: {
         auditorias: [
-          auditoriaDeBackend({ proximo_vencimiento: null, que_vence: null, dias_para_vencer: null, semaforo: 'En tiempo' }),
+          auditoriaDeBackend({
+            proximo_vencimiento: null,
+            que_vence: null,
+            dias_para_vencer: null,
+            semaforo: 'En tiempo',
+          }),
         ],
       },
     }),
@@ -123,7 +131,9 @@ test('listarAuditorias deja sin próximo vencimiento a la auditoría sin plazos 
 test('registrarAuditoria envía las fechas como AAAA-MM-DD y devuelve la auditoría traducida', async () => {
   const api = crearApiFalsa({ POST: async () => ({ data: { auditoria: auditoriaDeBackend() } }) })
 
-  const auditoria = await crearAuditoriaService({ api }).registrarAuditoria(formulario({ contadores: [3, 5] }))
+  const auditoria = await crearAuditoriaService({ api }).registrarAuditoria(
+    formulario({ contadores: [3, 5] }),
+  )
 
   assert.deepEqual(api.llamadas, [
     {
@@ -163,7 +173,11 @@ test('registrarAuditoria no llama a la API si una fecha no existe', async () => 
 
 test('actualizarAuditoria hace PATCH /auditorias/:id solo con los campos que cambian', async () => {
   const api = crearApiFalsa({
-    PATCH: async () => ({ data: { auditoria: auditoriaDeBackend({ estado: 'En Proceso', fecha_vencimiento: '2027-03-01' }) } }),
+    PATCH: async () => ({
+      data: {
+        auditoria: auditoriaDeBackend({ estado: 'En Proceso', fecha_vencimiento: '2027-03-01' }),
+      },
+    }),
   })
 
   const auditoria = await crearAuditoriaService({ api }).actualizarAuditoria(7, {
@@ -172,7 +186,11 @@ test('actualizarAuditoria hace PATCH /auditorias/:id solo con los campos que cam
   })
 
   assert.deepEqual(api.llamadas, [
-    { metodo: 'PATCH', url: '/auditorias/7', cuerpo: { estado: 'En Proceso', fecha_vencimiento: '2027-03-01' } },
+    {
+      metodo: 'PATCH',
+      url: '/auditorias/7',
+      cuerpo: { estado: 'En Proceso', fecha_vencimiento: '2027-03-01' },
+    },
   ])
   assert.equal(auditoria.estado, 'En Proceso')
   assert.equal(auditoria.fechaVencimiento, '01-03-2027')
@@ -200,12 +218,16 @@ const mensajeDeBackend = (extra = {}) => ({
 
 test('listarMensajes hace GET /auditorias/:id/mensajes y muestra la hora como DD-MM-AAAA HH:mm', async () => {
   const api = crearApiFalsa({
-    GET: async () => ({ data: { mensajes: [mensajeDeBackend(), mensajeDeBackend({ id: 16, texto: 'Gracias' })] } }),
+    GET: async () => ({
+      data: { mensajes: [mensajeDeBackend(), mensajeDeBackend({ id: 16, texto: 'Gracias' })] },
+    }),
   })
 
   const mensajes = await crearAuditoriaService({ api }).listarMensajes(7)
 
-  assert.deepEqual(api.llamadas, [{ metodo: 'GET', url: '/auditorias/7/mensajes', cuerpo: undefined }])
+  assert.deepEqual(api.llamadas, [
+    { metodo: 'GET', url: '/auditorias/7/mensajes', cuerpo: undefined },
+  ])
   assert.deepEqual(mensajes[0], {
     id: 15,
     texto: 'Ya subí los contratos al expediente.',
@@ -227,10 +249,17 @@ test('listarMensajes lanza el error de tres partes si la respuesta no trae la li
 test('enviarMensaje hace POST /auditorias/:id/mensajes con el texto y devuelve el mensaje traducido', async () => {
   const api = crearApiFalsa({ POST: async () => ({ data: { nuevo_mensaje: mensajeDeBackend() } }) })
 
-  const mensaje = await crearAuditoriaService({ api }).enviarMensaje(7, 'Ya subí los contratos al expediente.')
+  const mensaje = await crearAuditoriaService({ api }).enviarMensaje(
+    7,
+    'Ya subí los contratos al expediente.',
+  )
 
   assert.deepEqual(api.llamadas, [
-    { metodo: 'POST', url: '/auditorias/7/mensajes', cuerpo: { texto: 'Ya subí los contratos al expediente.' } },
+    {
+      metodo: 'POST',
+      url: '/auditorias/7/mensajes',
+      cuerpo: { texto: 'Ya subí los contratos al expediente.' },
+    },
   ])
   assert.equal(mensaje.id, 15)
   assert.equal(mensaje.fechaHora, '05-11-2026 09:07')

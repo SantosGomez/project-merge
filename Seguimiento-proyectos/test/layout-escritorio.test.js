@@ -56,7 +56,11 @@ describe('Layout de escritorio — verificación estática', () => {
 
   it('el contenedor de páginas reparte 100vh entre el encabezado y la página (sin scroll de sobra)', () => {
     const contenedorTag = src.match(/<q-page-container[^>]*>/)?.[0] ?? ''
-    assert.match(contenedorTag, /class="[^"]*contenedor-paginas[^"]*"/, 'falta la clase del contenedor')
+    assert.match(
+      contenedorTag,
+      /class="[^"]*contenedor-paginas[^"]*"/,
+      'falta la clase del contenedor',
+    )
 
     const regla = (selector) => {
       const escapado = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

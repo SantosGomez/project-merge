@@ -133,7 +133,7 @@ describe('rol administrativo: pantallas', () => {
   })
 
   it('el alta explica qué hace el rol administrativo', () => {
-    assert.match(leer('../src/components/NewUserDialog.vue'), /Administrativo usa Mi Calendario/)
+    assert.match(leer('../src/components/NewUserDialog.vue'), /Administrativo\s+usa Mi Calendario/)
   })
 
   it('el filtro «Rol» del directorio ofrece «Administrativo»', () => {

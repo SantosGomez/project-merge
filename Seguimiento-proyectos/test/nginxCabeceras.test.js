@@ -39,7 +39,12 @@ describe('nginx — cabeceras de seguridad', () => {
   })
 
   it('define el resto de cabeceras con always', () => {
-    for (const h of ['X-Frame-Options "DENY"', 'X-Content-Type-Options "nosniff"', 'Referrer-Policy', 'Permissions-Policy']) {
+    for (const h of [
+      'X-Frame-Options "DENY"',
+      'X-Content-Type-Options "nosniff"',
+      'Referrer-Policy',
+      'Permissions-Policy',
+    ]) {
       assert.ok(cabeceras.includes(`add_header ${h.split(' ')[0]} `), `falta ${h}`)
     }
     assert.match(cabeceras, /X-Frame-Options "DENY" always;/)
@@ -52,7 +57,13 @@ describe('nginx — cabeceras de seguridad', () => {
   })
 
   it('cada location estático repite las cabeceras (add_header anula las heredadas)', () => {
-    for (const l of ['location /assets/', 'location = /index.html', 'location = /sw.js', 'location = /manifest.json', 'location / {']) {
+    for (const l of [
+      'location /assets/',
+      'location = /index.html',
+      'location = /sw.js',
+      'location = /manifest.json',
+      'location / {',
+    ]) {
       assert.match(bloque(l), /include \/etc\/nginx\/cabeceras-seguridad\.conf;/, l)
     }
   })
@@ -63,7 +74,10 @@ describe('nginx — cabeceras de seguridad', () => {
   })
 
   it('el Dockerfile copia el include', () => {
-    assert.match(dockerfile, /COPY nginx\/cabeceras-seguridad\.conf \/etc\/nginx\/cabeceras-seguridad\.conf/)
+    assert.match(
+      dockerfile,
+      /COPY nginx\/cabeceras-seguridad\.conf \/etc\/nginx\/cabeceras-seguridad\.conf/,
+    )
   })
 })
 

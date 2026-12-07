@@ -38,8 +38,9 @@ Memoria entre sesiones (máx. ~50 líneas). Las reglas fijas están en `AGENTS.m
 - 65: preguntas abiertas 1-3 y que la API dé/quite Seguimiento.
 - 82: el correo «Documentación recibida» llevaba al contador a Direccionamiento (sin acceso); ahora a `/documentos/dashboard`. La vuelta al enlace tras el login ya existía (`?redirect=`).
 - 81 (commit `e726475`): pendientes pequeños de 51 y 56d (error de vincular dentro del diálogo, reentrada de «Quitar de mi cartera» con guarda también en `onOk` porque Quasar lo repite con doble clic, expediente sin fecha, «X» de 44 px, sin `grey-8`) y nota de «Modificar clientes» para administrador y sistemas. El usuario confirmó (2026-12-07) que hizo la prueba por rol en producción: todo bien.
-- Deuda: Prettier en 107 archivos del frontend (para después, decisión del usuario): excluir las copias `normalizar.js` y `estadosDocumento.js` (`.prettierignore`), y `lint:check` no revisa formato (le falta `--check`).
-- Documentos (en espera de definición): tabla real de «tipos de recepción» con plantilla por cliente (el autollenado es maqueta) y documentos requeridos por cliente. Requieren aprobación: índice único en `contador_auxiliar(auxiliar_id)` y campos del boceto de auditorías. Dudoso: `usuarios_de_sistema` puede crear/promover administradores; `GET /eventos` no revisa la sesión al canjear el pase.
+- Rebanada 83 (2026-12-07, sin publicar): `GET /eventos` revisa la sesión al canjear el pase (401 si se cerró o revocó). Prettier aplicado a 105 archivos del frontend con `--end-of-line auto`; `.prettierignore` excluye `normalizar.js` y `estadosDocumento.js`; 21 pruebas de texto toleran ahora saltos de línea. Tras formatear en masa, las pruebas que leen el fuente se rompen: tolerar `\s+` sin aflojar la aserción. `lint:check` sigue sin revisar formato.
+- Documentos (en espera de definición): tabla real de «tipos de recepción» con plantilla por cliente (el autollenado es maqueta) y documentos requeridos por cliente. Requieren aprobación: índice único en `contador_auxiliar(auxiliar_id)` y campos del boceto de auditorías.
+- **Decisión del usuario (2026-12-07):** `usuarios_de_sistema` puede crear, promover, editar y restablecer contraseña de administradores; se deja así (TI con control total de cuentas). No volver a plantearlo como duda.
 
 ## Producción
 

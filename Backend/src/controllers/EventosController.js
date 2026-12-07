@@ -4,6 +4,16 @@ const { buildError } = require('../utils/errorUtils');
 const { eventos, MAX_CONEXIONES_POR_USUARIO } = require('../utils/eventos');
 
 /**
+ * Indica si la sesión existe, no está revocada y no venció por inactividad.
+ * @param {string} jti - Identificador de la sesión.
+ * @returns {Promise<boolean>}
+ */
+async function sesionVigente(jti) {
+  const sesion = await SessionModel.obtenerSesion(jti);
+  return Boolean(sesion && !sesion.revocado && !sesionInactiva(sesion, new Date()));
+}
+
+/**
  * Entrega un pase de un solo uso (60 s) para abrir la conexión de tiempo real.
  * El navegador no puede mandar el token en la cabecera de EventSource; así el token
  * nunca viaja en la URL.
@@ -28,6 +38,13 @@ async function abrirEventos(req, res) {
   if (!datos) {
     return res.status(401).json(
       buildError('Pase no válido o vencido', 'pase de eventos', 'Recarga la página para volver a conectarte')
+    );
+  }
+
+  // El pase pudo pedirse justo antes de cerrar o revocar la sesión: se revisa antes de abrir
+  if (!(await sesionVigente(datos.jti))) {
+    return res.status(401).json(
+      buildError('Tu sesión ya no es válida', 'sesión', 'Vuelve a iniciar sesión para recibir los avisos en vivo')
     );
   }
 
@@ -58,13 +75,13 @@ async function abrirEventos(req, res) {
 
   const latido = setInterval(async () => {
     res.write(':latido\n\n');
-    let sesion;
+    let vigente;
     try {
-      sesion = await SessionModel.obtenerSesion(datos.jti);
+      vigente = await sesionVigente(datos.jti);
     } catch (err) {
       return; // Un fallo de la base no cierra la conexión; se revisa en el siguiente latido
     }
-    if (!sesion || sesion.revocado || sesionInactiva(sesion, new Date())) {
+    if (!vigente) {
       eventos.escribir(conexion, 'sesion-cerrada', {});
       res.end();
     }

@@ -84,8 +84,14 @@ describe('Rebanada 4: filas de contadores, tarjetas del resumen y dona', () => {
   it('cada fila de contador es un q-item de lista con q-btn para el nombre y para cada conteo', () => {
     const plantilla = leer('components/CounterCountsRow.vue').split('<script')[0]
     assert.match(plantilla, /<q-item[^>]*tag="li"/, 'conserva la semántica de lista')
-    assert.match(plantilla, /<q-btn[^>]*class="counter-row__select[\s\S]*?:aria-pressed="selected"[\s\S]*?@click="emit\('select'\)"/)
-    assert.match(plantilla, /<q-btn[\s\S]*?v-for="status in STATUSES"[\s\S]*?:aria-pressed=[\s\S]*?@click="emit\('filtrar', status\)"/)
+    assert.match(
+      plantilla,
+      /<q-btn[^>]*class="counter-row__select[\s\S]*?:aria-pressed="selected"[\s\S]*?@click="emit\('select'\)"/,
+    )
+    assert.match(
+      plantilla,
+      /<q-btn[\s\S]*?v-for="status in STATUSES"[\s\S]*?:aria-pressed=[\s\S]*?@click="emit\('filtrar', status\)"/,
+    )
     assert.match(plantilla, /<q-tooltip v-if="ayudaConteo\(status\)">/)
   })
 
@@ -105,7 +111,10 @@ describe('Rebanada 4: filas de contadores, tarjetas del resumen y dona', () => {
   it('la dona es un SVG dentro de un q-card (excepción acordada) y su leyenda es un q-list', () => {
     const plantilla = leer('components/DonaEstados.vue').split('<script')[0]
     assert.match(plantilla, /<q-card[^>]*tag="figure"[\s\S]*<svg/)
-    assert.match(plantilla, /<q-list[^>]*tag="ul"[^>]*class="dona-estados__leyenda"[\s\S]*?<q-item[^>]*tag="li"/)
+    assert.match(
+      plantilla,
+      /<q-list[^>]*tag="ul"[^>]*class="dona-estados__leyenda"[\s\S]*?<q-item[^>]*tag="li"/,
+    )
   })
 })
 
@@ -128,8 +137,14 @@ describe('Rebanada 5: formularios', () => {
   it('el login muestra la falta de correo y de contraseña con error-message de cada campo', () => {
     const plantilla = leer('pages/LoginPage.vue').split('<script')[0]
     assert.doesNotMatch(plantilla, /login-form__error/)
-    assert.match(plantilla, /:error="missing\.username"[\s\S]*?error-message="Falta el correo o usuario\. Escríbelo para iniciar sesión\."/)
-    assert.match(plantilla, /:error="missing\.password"[\s\S]*?error-message="Falta la contraseña\. Escríbela para iniciar sesión\."/)
+    assert.match(
+      plantilla,
+      /:error="missing\.username"[\s\S]*?error-message="Falta el correo o usuario\. Escríbelo para iniciar sesión\."/,
+    )
+    assert.match(
+      plantilla,
+      /:error="missing\.password"[\s\S]*?error-message="Falta la contraseña\. Escríbela para iniciar sesión\."/,
+    )
   })
 
   it('el formulario de caso muestra cada error bajo su campo con error-message, sin párrafos aparte', () => {
@@ -137,17 +152,29 @@ describe('Rebanada 5: formularios', () => {
     const plantilla = componente.split('<script')[0]
     assert.doesNotMatch(plantilla, /class="form-error"/)
     // El cliente lo pinta SelectorCliente: el formulario le pasa su error y el selector lo muestra bajo el campo.
-    assert.ok(plantilla.includes(`:error="errorDeCampo('client_required')"`), 'error del selector de cliente')
-    assert.match(leer('components/SelectorCliente.vue').split('<script')[0], /:error-message="error"/)
+    assert.ok(
+      plantilla.includes(`:error="errorDeCampo('client_required')"`),
+      'error del selector de cliente',
+    )
+    assert.match(
+      leer('components/SelectorCliente.vue').split('<script')[0],
+      /:error-message="error"/,
+    )
     for (const codigos of [
       "'priority_required'",
       "'fecha_inicio_invalido'",
       "'descripcion_demasiado_largo'",
       "'observaciones_demasiado_largo'",
     ]) {
-      assert.ok(plantilla.includes(`:error-message="errorDeCampo(${codigos})"`), `error-message de ${codigos}`)
+      assert.ok(
+        plantilla.includes(`:error-message="errorDeCampo(${codigos})"`),
+        `error-message de ${codigos}`,
+      )
     }
     // Revisión de UI, rebanada 3: varios errores a la vez, uno por campo.
-    assert.match(componente, /codigos\.map\(\(codigo\) => erroresCampo\.value\[codigo\]\)\.find\(Boolean\) \?\? null/)
+    assert.match(
+      componente,
+      /codigos\.map\(\(codigo\) => erroresCampo\.value\[codigo\]\)\.find\(Boolean\) \?\? null/,
+    )
   })
 })

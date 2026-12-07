@@ -4,7 +4,12 @@
 import { fechaADominioBackend } from './fechasCaso.js'
 
 // Tipos de procedimiento del boceto; el campo sigue aceptando texto libre (sin catálogo).
-export const TIPOS_AUDITORIA = ['Revisión de Gabinete', 'Revisión Electrónica', 'Visita Domiciliaria', 'Auditoría Estatal']
+export const TIPOS_AUDITORIA = [
+  'Revisión de Gabinete',
+  'Revisión Electrónica',
+  'Visita Domiciliaria',
+  'Auditoría Estatal',
+]
 
 // Eventos frecuentes de la bitácora con la fase en la que suelen ocurrir (null: cualquier fase).
 export const EVENTOS_SUGERIDOS = [
@@ -43,7 +48,9 @@ const normalizar = (texto) =>
  */
 export const filtrarSugerencias = (sugerencias, texto) => {
   const buscado = normalizar(texto)
-  return buscado === '' ? [...sugerencias] : sugerencias.filter((s) => normalizar(s).includes(buscado))
+  return buscado === ''
+    ? [...sugerencias]
+    : sugerencias.filter((s) => normalizar(s).includes(buscado))
 }
 
 /**

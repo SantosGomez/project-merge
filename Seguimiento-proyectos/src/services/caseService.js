@@ -111,7 +111,15 @@ export const crearCaseService = (opciones = {}) => {
    * Cuerpo de un caso nuevo para la API (registro del contador o asignación del administrador).
    * @returns {Object} cuerpo con la prioridad y las fechas en la forma del backend.
    */
-  const cuerpoDeCasoNuevo = (clienteId, prioridad, fechaInicio, descripcion, observaciones, importante, fechaVencimiento) => {
+  const cuerpoDeCasoNuevo = (
+    clienteId,
+    prioridad,
+    fechaInicio,
+    descripcion,
+    observaciones,
+    importante,
+    fechaVencimiento,
+  ) => {
     const prioridadBackend = prioridadParaEnviar(prioridad)
     if (prioridadBackend === null) {
       throw errorDePrioridadInvalida()
@@ -162,7 +170,10 @@ export const crearCaseService = (opciones = {}) => {
    * @returns {Promise<Object>} caso asignado, ya traducido.
    */
   const asignarCaso = async (contadorId, ...datosDelCaso) => {
-    const { data } = await api.post(`/contadores/${contadorId}/casos`, cuerpoDeCasoNuevo(...datosDelCaso))
+    const { data } = await api.post(
+      `/contadores/${contadorId}/casos`,
+      cuerpoDeCasoNuevo(...datosDelCaso),
+    )
     return leerCaso(data, 'el caso asignado')
   }
 

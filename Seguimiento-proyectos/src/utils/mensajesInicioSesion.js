@@ -47,6 +47,10 @@ export const errorDeConexionLogin = (error) => {
 
   return (
     error ??
-    construirError('No se pudo iniciar sesión', SOBRE_QUE, 'revisa tu conexión a internet y vuelve a intentarlo')
+    construirError(
+      'No se pudo iniciar sesión',
+      SOBRE_QUE,
+      'revisa tu conexión a internet y vuelve a intentarlo',
+    )
   )
 }

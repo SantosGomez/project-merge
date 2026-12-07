@@ -15,7 +15,9 @@ const plantilla = casoItem.split('<script')[0]
 const estilos = casoItem.slice(casoItem.indexOf('<style'))
 
 const bloqueDe = (selector) => {
-  const encontrado = estilos.match(new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`))
+  const encontrado = estilos.match(
+    new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`),
+  )
   return encontrado ? encontrado[1] : ''
 }
 
@@ -24,7 +26,7 @@ describe('Caso Finalizado en «Mis casos» y en el dashboard del administrador',
     assert.match(
       casoItem,
       /const esFinalizado = computed\(\(\) => props\.caso\.status === 'finalizado'\)/,
-      'la condición ya no excluye la vista de solo lectura'
+      'la condición ya no excluye la vista de solo lectura',
     )
     assert.match(plantilla, /'caso-item--finalizado': esFinalizado/)
   })
@@ -47,10 +49,14 @@ describe('Caso Finalizado en «Mis casos» y en el dashboard del administrador',
     assert.match(plantilla, /:color="esFinalizado \? 'dg-exito' : 'primary'"/)
     assert.match(
       bloqueDe('.caso-item--finalizado .caso-item__estado:not(.caso-item__prioridad)'),
-      /color:\s*var\(--dg-exito\)/
+      /color:\s*var\(--dg-exito\)/,
     )
     assert.match(plantilla, /label="Estado"/, 'el selector sigue etiquetado')
-    assert.match(plantilla, /option-label="label"/, 'el estado se muestra como texto, no solo color')
+    assert.match(
+      plantilla,
+      /option-label="label"/,
+      'el estado se muestra como texto, no solo color',
+    )
   })
 
   it('en la vista del administrador el texto del estado se pinta en verde', () => {

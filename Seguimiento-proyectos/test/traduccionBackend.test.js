@@ -47,12 +47,9 @@ const DESCONOCIDOS = [
 // Comprueba las dos garantías del contrato: no lanza y devuelve null.
 const comprobarDesconocido = (fn, valor, contexto) => {
   let resultado
-  assert.doesNotThrow(
-    () => {
-      resultado = fn(valor)
-    },
-    `${contexto}: un valor desconocido no debe lanzar excepciones`,
-  )
+  assert.doesNotThrow(() => {
+    resultado = fn(valor)
+  }, `${contexto}: un valor desconocido no debe lanzar excepciones`)
   assert.equal(resultado, null, `${contexto}: un valor desconocido se traduce a null`)
 }
 
@@ -144,11 +141,7 @@ test('prioridadDeBackend y prioridadABackend son consistentes en ida y vuelta', 
 
 test('prioridadDeBackend devuelve null para prioridades desconocidas sin lanzar', () => {
   for (const valor of [...DESCONOCIDOS, 'alta', 'media', 'baja']) {
-    comprobarDesconocido(
-      prioridadDeBackend,
-      valor,
-      `prioridadDeBackend(${JSON.stringify(valor)})`,
-    )
+    comprobarDesconocido(prioridadDeBackend, valor, `prioridadDeBackend(${JSON.stringify(valor)})`)
   }
 })
 

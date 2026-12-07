@@ -273,7 +273,7 @@ describe('menú lateral y dock', () => {
   it('el dock oculta lo que está en sin_acceso y agrega lo subido (mismas opciones que el menú lateral)', () => {
     assert.match(
       layout,
-      /lista\.filter\(\(o\) => veSeccion\(seccionDeRuta\(o\.clave\)\)\), \.\.\.opcionesExtraSeguimiento\.value/,
+      /lista\.filter\(\(o\) => veSeccion\(seccionDeRuta\(o\.clave\)\)\),\s*\.\.\.opcionesExtraSeguimiento\.value/,
     )
     assert.match(
       layout,
@@ -309,7 +309,7 @@ describe('acciones de escritura según el nivel', () => {
     assert.match(fuente, /soloConsulta: \{\s*type: Boolean/)
     assert.match(fuente, /<q-select\s+v-if="!soloConsulta"\s+dense/)
     assert.match(fuente, /<span v-else class="caso-item__estado-fijo">/)
-    assert.match(fuente, /avatar v-show="!soloConsulta" class="caso-item__estrella"/)
+    assert.match(fuente, /avatar\s+v-show="!soloConsulta"\s+class="caso-item__estrella"/)
     assert.match(fuente, /v-if="destinosPasar\.length > 0"\s*v-show="!soloConsulta"/)
     assert.match(fuente, /v-if="!soloCambiaEstado"\s*v-show="!soloConsulta"\s*outline/)
     assert.match(fuente, /label="Ver"/)

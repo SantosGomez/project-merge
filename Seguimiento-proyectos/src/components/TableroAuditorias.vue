@@ -149,7 +149,8 @@
                     <th class="text-right">Concluidas</th>
                     <th class="text-right">Total</th>
                     <th v-for="fase in fases" :key="fase.id" class="text-right">
-                      <span class="sr-only">Fase </span>{{ fase.id }}<span class="sr-only">: {{ fase.nombre }}</span>
+                      <span class="sr-only">Fase </span>{{ fase.id
+                      }}<span class="sr-only">: {{ fase.nombre }}</span>
                       <q-tooltip>{{ fase.nombre }}</q-tooltip>
                     </th>
                   </tr>
@@ -400,7 +401,9 @@ const SIMBOLO_MARCA = { cumplida: '✔', actual: '●', pendiente: '' }
 
 // Lo que el lector de pantalla dice en cada celda de fase (el símbolo solo se ve).
 const textoMarca = (marca, i) =>
-  marca === 'pendiente' ? '' : `${fases.value[i]?.nombre ?? `Fase ${i + 1}`}: ${marca === 'cumplida' ? 'cumplida' : 'fase actual'}`
+  marca === 'pendiente'
+    ? ''
+    : `${fases.value[i]?.nombre ?? `Fase ${i + 1}`}: ${marca === 'cumplida' ? 'cumplida' : 'fase actual'}`
 
 const auditorias = ref([])
 const fases = ref([])

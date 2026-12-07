@@ -28,7 +28,11 @@ describe('Panel de chat de la auditoría', () => {
     assert.match(plantilla, /:sent="esPropio\(mensaje\)"/)
     assert.match(plantilla, /:name="mensaje\.autor\.nombre"/)
     assert.match(plantilla, /:stamp="mensaje\.fechaHora"/)
-    assert.match(script, /mensaje\.autor\.id === Number\(session\.id\)/, 'el id de la sesión se guarda como texto')
+    assert.match(
+      script,
+      /mensaje\.autor\.id === Number\(session\.id\)/,
+      'el id de la sesión se guarda como texto',
+    )
   })
 
   it('las burbujas usan colores de la paleta', () => {
@@ -41,7 +45,10 @@ describe('Panel de chat de la auditoría', () => {
   it('el campo de texto limita a 1000 caracteres y el botón «Enviar» tiene tooltip', () => {
     assert.match(plantilla, /<q-input[\s\S]*?maxlength="1000"[\s\S]*?counter/)
     assert.match(plantilla, /label="Enviar"/)
-    assert.match(plantilla, /<q-tooltip>Envía el mensaje a todos los participantes de la auditoría\.<\/q-tooltip>/)
+    assert.match(
+      plantilla,
+      /<q-tooltip>Envía el mensaje a todos los participantes de la auditoría\.<\/q-tooltip>/,
+    )
     assert.match(plantilla, /:disable="!puedeEnviar"/)
   })
 
@@ -121,7 +128,10 @@ describe('Detalles de interacción del chat (revisión de diseño)', () => {
   })
 
   it('con movimiento reducido la entrada es solo un desvanecido', () => {
-    assert.match(estilos, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?chat-auditoria__mensaje--entrando/)
+    assert.match(
+      estilos,
+      /@media \(prefers-reduced-motion: reduce\)[\s\S]*?chat-auditoria__mensaje--entrando/,
+    )
   })
 
   it('el botón «Enviar» responde al presionarlo', () => {

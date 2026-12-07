@@ -352,7 +352,7 @@ describe('65b: pantallas', () => {
   it('/documentos/accesos redirige a Usuarios y la pantalla vieja ya no existe', () => {
     const inicio = router.indexOf("path: 'documentos/accesos'")
     assert.ok(inicio >= 0)
-    const bloque = router.slice(inicio, router.indexOf('\n', inicio))
+    const bloque = router.slice(inicio, router.indexOf('\n      },', inicio))
     assert.match(bloque, /redirect: \{ name: 'ajustes', query: \{ tab: 'usuarios' \} \}/)
     assert.equal(
       existsSync(ruta('../src/modulos/documentos/pages/AccesoDocumentosPage.vue')),

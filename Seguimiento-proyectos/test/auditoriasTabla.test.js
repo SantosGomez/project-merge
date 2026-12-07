@@ -14,10 +14,16 @@ describe('Auditorías: tabla en escritorio (≥ 1024 px)', () => {
   const pagina = read('../src/pages/AuditoriasPage.vue')
 
   it('la página usa la tabla en escritorio y las tarjetas en el resto', () => {
-    assert.ok(existsSync(ruta('../src/components/AuditoriasTabla.vue')), 'existe AuditoriasTabla.vue')
+    assert.ok(
+      existsSync(ruta('../src/components/AuditoriasTabla.vue')),
+      'existe AuditoriasTabla.vue',
+    )
     assert.match(pagina, /import AuditoriasTabla from '\.\.\/components\/AuditoriasTabla\.vue'/)
     assert.match(pagina, /const vistaTabla = computed\(\(\) => \$q\.screen\.width >= 1024\)/)
-    assert.match(pagina, /<AuditoriasTabla[\s\S]*?v-else-if="vistaTabla"[\s\S]*?:auditorias="auditoriasFiltradas"/)
+    assert.match(
+      pagina,
+      /<AuditoriasTabla[\s\S]*?v-else-if="vistaTabla"[\s\S]*?:auditorias="auditoriasFiltradas"/,
+    )
     assert.match(pagina, /<div v-else class="auditorias-page__lista">\s*<AuditoriaItem/)
   })
 
@@ -60,6 +66,9 @@ describe('Auditorías: botón flotante en móvil (< 600 px)', () => {
   it('en móvil el registro va en un FAB y se oculta el botón del encabezado', () => {
     assert.match(pagina, /class="auditorias-page__register-btn control-touch gt-xs[^"]*"/)
     assert.match(pagina, /<q-page-sticky[\s\S]*?class="lt-sm"[\s\S]*?position="bottom-right"/)
-    assert.match(pagina, /<q-btn[\s\S]*?fab[\s\S]*?icon="add"[\s\S]*?aria-label="Registrar auditoría"[\s\S]*?@click="abrirRegistro"/)
+    assert.match(
+      pagina,
+      /<q-btn[\s\S]*?fab[\s\S]*?icon="add"[\s\S]*?aria-label="Registrar auditoría"[\s\S]*?@click="abrirRegistro"/,
+    )
   })
 })

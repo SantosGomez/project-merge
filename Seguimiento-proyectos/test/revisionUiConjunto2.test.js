@@ -15,8 +15,14 @@ const appScss = leer('../src/css/app.scss')
 describe('Revisión de UI (2026-11-12): bugs', () => {
   it('«Contador asignado» muestra al dueño del caso al editar y no aparece al registrar para otro', () => {
     const formulario = componente('CaseFormDialog')
-    assert.match(formulario, /modoEdicion\.value && props\.caso\?\.nombre_contador\) return props\.caso\.nombre_contador/)
-    assert.match(formulario, /<dl v-else-if="!modoAuxiliar(?: && !modoParaMiAuxiliar)?" class="readonly-info">/)
+    assert.match(
+      formulario,
+      /modoEdicion\.value && props\.caso\?\.nombre_contador\) return props\.caso\.nombre_contador/,
+    )
+    assert.match(
+      formulario,
+      /<dl v-else-if="!modoAuxiliar(?: && !modoParaMiAuxiliar)?" class="readonly-info">/,
+    )
   })
 
   it('el diálogo «Contador que apoya» descarta la respuesta de una carga anterior', () => {
@@ -48,7 +54,10 @@ describe('Revisión de UI (2026-11-12): bugs', () => {
 
   it('el botón de la agenda no se cruza con otro guardado y su error ofrece «Reintentar»', () => {
     const resumen = pagina('ContadorDashboardPage')
-    assert.match(resumen, /const cambiarEstado = async \(casoId, estado\) => \{[\s\S]*?if \(casoCambiando\.value !== null\) return/)
+    assert.match(
+      resumen,
+      /const cambiarEstado = async \(casoId, estado\) => \{[\s\S]*?if \(casoCambiando\.value !== null\) return/,
+    )
     assert.match(resumen, /handler: \(\) => cambiarEstado\(casoId, estado\)/)
   })
 
@@ -69,16 +78,32 @@ describe('Revisión de UI (2026-11-12): bugs', () => {
 
 describe('Revisión de UI (2026-11-12): accesibilidad, textos y paleta', () => {
   it('las confirmaciones que descartan o borran enfocan primero el botón que no pierde nada', () => {
-    for (const nombre of ['ResetPasswordDialog', 'CambiarContrasenaDialog', 'NewUserDialog', 'BitacoraAuditoria']) {
-      assert.match(componente(nombre), /label: 'Descartar'[^\n]*\n\s*focus: 'cancel'/, nombre)
+    for (const nombre of [
+      'ResetPasswordDialog',
+      'CambiarContrasenaDialog',
+      'NewUserDialog',
+      'BitacoraAuditoria',
+    ]) {
+      assert.match(componente(nombre), /label: 'Descartar'[^}]*\},\s*focus: 'cancel'/, nombre)
     }
-    assert.match(componente('BitacoraAuditoria'), /label: 'Borrar evento'[^\n]*\n\s*focus: 'cancel'/)
+    assert.match(
+      componente('BitacoraAuditoria'),
+      /label: 'Borrar evento'[^}]*\},\s*focus: 'cancel'/,
+    )
     assert.match(pagina('ContadorAuxiliaresPage'), /label: 'Quitar'[\s\S]*?focus: 'cancel'/)
   })
 
   it('los iconos con nombre accesible del acceso no quedan ocultos al lector de pantalla', () => {
-    assert.match(pagina('LoginPage'), /aria-hidden="false"\s+aria-label="Ayuda sobre el campo correo o usuario"/)
-    assert.equal(pagina('CambiarContrasenaPage').match(/aria-hidden="false"\s+aria-label="Las contraseñas coinciden"/g)?.length, 2)
+    assert.match(
+      pagina('LoginPage'),
+      /aria-hidden="false"\s+aria-label="Ayuda sobre el campo correo o usuario"/,
+    )
+    assert.equal(
+      pagina('CambiarContrasenaPage').match(
+        /aria-hidden="false"\s+aria-label="Las contraseñas coinciden"/g,
+      )?.length,
+      2,
+    )
   })
 
   it('el formulario de auditoría dice «En proceso», como el resto de la app', () => {
@@ -89,17 +114,27 @@ describe('Revisión de UI (2026-11-12): accesibilidad, textos y paleta', () => {
 
   it('los textos nombran las pantallas como las ve el usuario', () => {
     assert.doesNotMatch(pagina('CountersDirectoryPage'), /en el dashboard/)
-    assert.match(pagina('ContadorDashboardPage'), /Abre «Mi perfil», donde agregas o quitas a los auxiliares que te apoyan\./)
+    assert.match(
+      pagina('ContadorDashboardPage'),
+      /Abre «Mi perfil», donde agregas o quitas a los auxiliares que te apoyan\./,
+    )
     assert.doesNotMatch(pagina('ContadorAuxiliaresPage'), /coincide con "\{\{/)
     assert.match(componente('NewUserDialog'), /Los campos con \* son obligatorios\./)
   })
 
   it('los encabezados no heredan el alto de línea ni el peso fino de Quasar', () => {
-    assert.match(appScss, /h1,\s*h2,\s*h3,\s*h4,\s*h5,\s*h6\s*\{\s*font-weight:\s*600;\s*line-height:\s*1\.3;\s*letter-spacing:\s*normal;/)
+    assert.match(
+      appScss,
+      /h1,\s*h2,\s*h3,\s*h4,\s*h5,\s*h6\s*\{\s*font-weight:\s*600;\s*line-height:\s*1\.3;\s*letter-spacing:\s*normal;/,
+    )
   })
 
   it('ninguna vista usa el `white` genérico ni `text-primary` para texto', () => {
-    for (const ruta of ['../src/pages/MyCasesPage.vue', '../src/components/ChatAuditoria.vue', '../src/layouts/MaquetaLayout.vue']) {
+    for (const ruta of [
+      '../src/pages/MyCasesPage.vue',
+      '../src/components/ChatAuditoria.vue',
+      '../src/layouts/MaquetaLayout.vue',
+    ]) {
       assert.doesNotMatch(leer(ruta), /color: 'white'/, ruta)
     }
     assert.doesNotMatch(componente('CaseFormDialog'), /text-primary/)
@@ -118,11 +153,20 @@ describe('Revisión de UI 2: pendientes (rebanada 41)', () => {
     const dashboard = pagina('AdminDashboardPage')
     assert.match(dashboard, /const cargarResumen = async \(\{ silencioso = false \} = \{\}\) => \{/)
     assert.match(dashboard, /if \(!silencioso\) \{\s*cargandoResumen\.value = true/)
-    assert.match(dashboard, /if \(!silencioso \|\| resumen\.value === null\) errorResumen\.value = fallo/)
+    assert.match(
+      dashboard,
+      /if \(!silencioso \|\| resumen\.value === null\) errorResumen\.value = fallo/,
+    )
     // Una respuesta vieja no pisa a la nueva ni apaga el loader de otra carga.
     assert.match(dashboard, /const actual = \+\+ultimaCargaResumen/)
-    assert.match(dashboard, /const datos = await getResumenEquipo\(\{ soloImportantes: true \}\)\s+if \(actual !== ultimaCargaResumen\) return/)
-    assert.match(dashboard, /finally \{\s*if \(actual === ultimaCargaResumen\) cargandoResumen\.value = false/)
+    assert.match(
+      dashboard,
+      /const datos = await getResumenEquipo\(\{ soloImportantes: true \}\)\s+if \(actual !== ultimaCargaResumen\) return/,
+    )
+    assert.match(
+      dashboard,
+      /finally \{\s*if \(actual === ultimaCargaResumen\) cargandoResumen\.value = false/,
+    )
     // Solo la carga inicial muestra el loader; eventos, volver y guardados recargan en silencio.
     assert.equal(dashboard.match(/cargarResumen\(\)/g)?.length, 1)
     assert.equal(dashboard.match(/cargarResumen\(\{ silencioso: true \}\)/g)?.length, 5)
@@ -145,7 +189,10 @@ describe('Revisión de UI 2: pendientes (rebanada 41)', () => {
   it('la campana dice que está cargando antes de la primera respuesta', () => {
     const campana = componente('CampanaAvisos')
     assert.match(campana, /const cargado = ref\(false\)/)
-    assert.match(campana, /<p v-if="!cargado" class="campana-avisos__vacio" role="status">[\s\S]*?q-spinner[\s\S]*?Cargando avisos…/)
+    assert.match(
+      campana,
+      /<p v-if="!cargado" class="campana-avisos__vacio" role="status">[\s\S]*?q-spinner[\s\S]*?Cargando avisos…/,
+    )
     assert.match(campana, /finally \{\s*cargado\.value = true/)
   })
 
@@ -169,7 +216,7 @@ describe('Revisión de UI 2: pendientes (rebanada 41)', () => {
       assert.match(dialogo, /:persistent="guardando \|\| hayDatosSinGuardar"/, nombre)
       assert.match(dialogo, /@shake="pedirDescartar"/, nombre)
       assert.match(dialogo, /const hayDatosSinGuardar = computed\(/, nombre)
-      assert.match(dialogo, /label: 'Descartar'[^\n]*\n\s*focus: 'cancel'/, nombre)
+      assert.match(dialogo, /label: 'Descartar'[^}]*\},\s*focus: 'cancel'/, nombre)
       assert.match(dialogo, /label="Cancelar"[\s\S]*?@click="cerrar"/, nombre)
     }
   })
@@ -182,7 +229,11 @@ describe('Revisión de UI 2: pendientes (rebanada 41)', () => {
       )
     assert.match(
       pagina('AuditoriaFichaPage'),
-      chipEnfocable('ficha__chip', '\\{\\{ etiquetaEstado\\(auditoria\\.estado\\) \\}\\}', 'Estado de la auditoría'),
+      chipEnfocable(
+        'ficha__chip',
+        '\\{\\{ etiquetaEstado\\(auditoria\\.estado\\) \\}\\}',
+        'Estado de la auditoría',
+      ),
     )
     assert.match(
       pagina('ContadorAuxiliaresPage'),

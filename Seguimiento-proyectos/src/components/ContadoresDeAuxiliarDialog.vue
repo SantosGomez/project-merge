@@ -11,11 +11,14 @@
   >
     <q-card class="contadores-auxiliar">
       <q-card-section>
-        <h2 id="contadores-auxiliar-titulo" class="contadores-auxiliar__title">Contador que apoya</h2>
+        <h2 id="contadores-auxiliar-titulo" class="contadores-auxiliar__title">
+          Contador que apoya
+        </h2>
         <p class="contadores-auxiliar__help">
-          {{ cuenta?.nombre }} verá los casos de este contador y podrá cambiar su estado. Un auxiliar solo puede apoyar a un contador.
-          Al guardar se avisa a {{ cuenta?.nombre }} y al contador que agregues o quites.
-          Cada contador también puede cambiar su equipo desde «Mi perfil».
+          {{ cuenta?.nombre }} verá los casos de este contador y podrá cambiar su estado. Un
+          auxiliar solo puede apoyar a un contador. Al guardar se avisa a {{ cuenta?.nombre }} y al
+          contador que agregues o quites. Cada contador también puede cambiar su equipo desde «Mi
+          perfil».
         </p>
       </q-card-section>
 
@@ -23,10 +26,22 @@
         <q-skeleton v-if="cargando" type="rect" height="40px" />
         <div v-else-if="error" class="error-banner contadores-auxiliar__error" role="alert">
           <span>{{ error }}</span>
-          <q-btn flat no-caps dense icon="refresh" label="Reintentar" color="primary" @click="cargar" />
+          <q-btn
+            flat
+            no-caps
+            dense
+            icon="refresh"
+            label="Reintentar"
+            color="primary"
+            @click="cargar"
+          />
         </div>
         <!-- Vínculos anteriores a la regla de un solo contador: se avisa antes de dejar solo uno. -->
-        <p v-if="!cargando && !error && cargados.length > 1" class="contadores-auxiliar__aviso" role="status">
+        <p
+          v-if="!cargando && !error && cargados.length > 1"
+          class="contadores-auxiliar__aviso"
+          role="status"
+        >
           Hoy apoya a {{ cargados.length }} contadores. Al guardar quedará solo con el que elijas.
         </p>
         <q-select
@@ -116,7 +131,11 @@ const cargando = ref(false)
 const guardando = ref(false)
 const error = ref('')
 
-const DIALOGO = { transitionShow: 'dialogo-entra', transitionHide: 'dialogo-sale', transitionDuration: 220 }
+const DIALOGO = {
+  transitionShow: 'dialogo-entra',
+  transitionHide: 'dialogo-sale',
+  transitionDuration: 220,
+}
 
 // Si se eligió otro contador, Esc, clic fuera o «Cancelar» preguntan antes de perder el cambio.
 const hayDatosSinGuardar = computed(() => {
@@ -131,8 +150,19 @@ const pedirDescartar = () => {
     ...DIALOGO,
     title: '¿Descartar los cambios?',
     message: 'El contador que elegiste no se guardará.',
-    cancel: { label: 'Seguir editando', flat: true, noCaps: true, class: 'control-touch boton-presionable' },
-    ok: { label: 'Descartar', color: 'dg-error', noCaps: true, unelevated: true, class: 'control-touch boton-presionable' },
+    cancel: {
+      label: 'Seguir editando',
+      flat: true,
+      noCaps: true,
+      class: 'control-touch boton-presionable',
+    },
+    ok: {
+      label: 'Descartar',
+      color: 'dg-error',
+      noCaps: true,
+      unelevated: true,
+      class: 'control-touch boton-presionable',
+    },
     focus: 'cancel',
   }).onOk(() => {
     dialogoAbierto.value = false
@@ -179,7 +209,12 @@ const guardar = async () => {
     dialogoAbierto.value = false
     $q.notify({ type: 'positive', message: `Contador de ${props.cuenta.nombre} actualizado.` })
   } catch (fallo) {
-    $q.notify({ type: 'negative', message: 'No se guardaron los cambios.', caption: fallo?.mensaje, timeout: 8000 })
+    $q.notify({
+      type: 'negative',
+      message: 'No se guardaron los cambios.',
+      caption: fallo?.mensaje,
+      timeout: 8000,
+    })
   } finally {
     guardando.value = false
   }

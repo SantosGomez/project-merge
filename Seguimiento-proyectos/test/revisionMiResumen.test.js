@@ -24,15 +24,25 @@ const filasVista = leer('../src/utils/filasVista.js')
 describe('Grupo A: textos', () => {
   it('la agenda se llama «Tus próximos vencimientos» y ofrece ver todos si hay más', () => {
     const plantilla = plantillaDe(agenda)
-    assert.match(plantilla, /<h2 id="agenda-casos-titulo" class="agenda-casos__titulo">Tus próximos vencimientos<\/h2>/)
-    assert.match(plantilla, /v-if="totalAbiertos > casos\.length"[\s\S]*?:label="`Ver los \$\{totalAbiertos\} casos abiertos`"/)
+    assert.match(
+      plantilla,
+      /<h2 id="agenda-casos-titulo" class="agenda-casos__titulo">Tus próximos vencimientos<\/h2>/,
+    )
+    assert.match(
+      plantilla,
+      /v-if="totalAbiertos > casos\.length"[\s\S]*?:label="`Ver los \$\{totalAbiertos\} casos abiertos`"/,
+    )
     assert.match(plantilla, /query: \{ filtro: 'abiertos' \}/)
-    assert.match(plantilla, /No tienes casos abiertos\. Los que registres en «Mis casos» aparecerán aquí/)
+    assert.match(
+      plantilla,
+      /No tienes casos abiertos\. Los que registres en «Mis casos» aparecerán aquí/,
+    )
     assert.match(plantillaDe(pagina), /:total-abiertos="resumen\.abiertos"/)
   })
 
   it('«Haz clic» en vez de «Toca», y la ayuda habla de la leyenda', () => {
-    for (const fuente of [pagina, agenda, dona, alertas, filasVista]) assert.doesNotMatch(fuente, /\bToca\b/)
+    for (const fuente of [pagina, agenda, dona, alertas, filasVista])
+      assert.doesNotMatch(fuente, /\bToca\b/)
     assert.match(pagina, /Haz clic en una tarjeta o en un estado de la leyenda/)
   })
 
@@ -51,7 +61,10 @@ describe('Grupo A: textos', () => {
   })
 
   it('la tarjeta de prioridad Alta se lee «Alta sin finalizar»', () => {
-    assert.equal(tarjetasResumen({}).find((t) => t.clave === 'alta_abiertos').titulo, 'Alta sin finalizar')
+    assert.equal(
+      tarjetasResumen({}).find((t) => t.clave === 'alta_abiertos').titulo,
+      'Alta sin finalizar',
+    )
   })
 })
 
@@ -71,11 +84,14 @@ describe('Grupo B: comportamiento', () => {
   })
 
   it('al volver a la pestaña Auditorías solo se refresca en silencio', () => {
-    assert.match(tablero, /onActivated\(\(\) => \(fases\.value\.length > 0 \? refrescarEnSilencio\(\) : cargar\(\)\)\)/)
+    assert.match(
+      tablero,
+      /onActivated\(\(\) => \(fases\.value\.length > 0 \? refrescarEnSilencio\(\) : cargar\(\)\)\)/,
+    )
   })
 
   it('mientras cargan los casos, la agenda reserva su lugar con un esqueleto', () => {
-    assert.match(plantillaDe(pagina), /<q-skeleton v-if="cases\.cargando"/)
+    assert.match(plantillaDe(pagina), /<q-skeleton\s+v-if="cases\.cargando"/)
   })
 })
 
@@ -92,22 +108,37 @@ describe('Grupo C: visual y accesibilidad', () => {
   })
 
   it('la leyenda de la dona mide 44 px cuando se puede pulsar', () => {
-    assert.match(estilosDe(dona), /\.dona-estados__item\.q-item--clickable\s*\{[^}]*min-height:\s*44px/)
+    assert.match(
+      estilosDe(dona),
+      /\.dona-estados__item\.q-item--clickable\s*\{[^}]*min-height:\s*44px/,
+    )
   })
 
   it('tarjetas: lista intacta, botón por dentro y «presionado» solo donde filtran (admin)', () => {
     const plantilla = plantillaDe(resumen)
     assert.match(plantilla, /<q-card[^>]*tag="li"/)
-    assert.match(plantilla, /<q-card-section[\s\S]*?:tabindex="seleccionable \? 0 : undefined"[\s\S]*?:role="seleccionable \? 'button' : undefined"/)
-    assert.match(plantilla, /:aria-pressed="seleccionable && !propios \? String\(activa === tarjeta\.clave\) : undefined"/)
+    assert.match(
+      plantilla,
+      /<q-card-section[\s\S]*?:tabindex="seleccionable \? 0 : undefined"[\s\S]*?:role="seleccionable \? 'button' : undefined"/,
+    )
+    assert.match(
+      plantilla,
+      /:aria-pressed="seleccionable && !propios \? String\(activa === tarjeta\.clave\) : undefined"/,
+    )
     assert.match(plantillaDe(dona), /:aria-pressed="seleccionable && !propios \?/)
   })
 
   it('tabla «Avance»: fases con nombre para el lector, filas con nombre y Espacio; Tipo y Dependencia ocultos en celular', () => {
     const plantilla = plantillaDe(tablero)
     assert.match(plantilla, /<span class="sr-only">\{\{ textoMarca\(marca, i\) \}\}<\/span>/)
-    assert.match(plantilla, /class="avance__fila"[\s\S]*?:aria-label="`Abrir la ficha de \$\{auditoria\.cliente\}`"[\s\S]*?@keydown\.space\.prevent="verFicha\(auditoria\.id\)"/)
-    assert.match(plantilla, /role="link"\s+:aria-label="`Abrir la ficha de \$\{auditoria\.cliente\}`"\s+class="kanban__tarjeta"/)
+    assert.match(
+      plantilla,
+      /class="avance__fila"[\s\S]*?:aria-label="`Abrir la ficha de \$\{auditoria\.cliente\}`"[\s\S]*?@keydown\.space\.prevent="verFicha\(auditoria\.id\)"/,
+    )
+    assert.match(
+      plantilla,
+      /role="link"\s+:aria-label="`Abrir la ficha de \$\{auditoria\.cliente\}`"\s+class="kanban__tarjeta"/,
+    )
     assert.match(plantilla, /<th class="text-left gt-xs">Tipo<\/th>/)
     assert.match(plantilla, /<th class="text-left gt-xs">Dependencia<\/th>/)
     assert.match(leer('../src/css/app.scss'), /\.sr-only\s*\{/)
@@ -126,19 +157,28 @@ describe('Grupo C: visual y accesibilidad', () => {
   it('la agenda sin tooltip doble en la fila y con el botón abajo en celular', () => {
     const plantilla = plantillaDe(agenda)
     assert.doesNotMatch(plantilla, /Abre el formulario para editar este caso/)
-    assert.match(estilosDe(agenda), /@media \(max-width: 599px\)[\s\S]*\.agenda-casos__accion-seccion/)
+    assert.match(
+      estilosDe(agenda),
+      /@media \(max-width: 599px\)[\s\S]*\.agenda-casos__accion-seccion/,
+    )
   })
 })
 
 describe('Grupo D: movimiento', () => {
   it('las pestañas cambian con un fundido de 150 ms', () => {
     for (const fuente of [pagina, tablero]) {
-      assert.match(plantillaDe(fuente), /<q-tab-panels[^>]*transition-prev="fade"[^>]*transition-next="fade"[^>]*:transition-duration="150"/)
+      assert.match(
+        plantillaDe(fuente),
+        /<q-tab-panels[^>]*transition-prev="fade"[^>]*transition-next="fade"[^>]*:transition-duration="150"/,
+      )
     }
   })
 
   it('Empezar/Finalizar, tarjetas y leyenda responden al presionar', () => {
-    assert.match(plantillaDe(agenda), /class="agenda-casos__accion control-touch boton-presionable"/)
+    assert.match(
+      plantillaDe(agenda),
+      /class="agenda-casos__accion control-touch boton-presionable"/,
+    )
     assert.match(resumen, /'boton-presionable': seleccionable/)
     assert.match(plantillaDe(dona), /:class="\{ 'boton-presionable': seleccionable \}"/)
   })
@@ -151,8 +191,14 @@ describe('Grupo D: movimiento', () => {
 
   it('la dona cambia con transición y el hover solo con ratón', () => {
     assert.match(estilosDe(dona), /transition:\s*stroke-dasharray 300ms/)
-    assert.match(estilosDe(resumen), /@media \(hover: hover\) and \(pointer: fine\)\s*\{\s*\.resumen-tarjeta--clicable:hover/)
-    assert.match(estilosDe(tablero), /@media \(hover: hover\) and \(pointer: fine\)\s*\{[^@]*\.kanban__tarjeta:hover[^@]*\.avance__fila:hover/)
+    assert.match(
+      estilosDe(resumen),
+      /@media \(hover: hover\) and \(pointer: fine\)\s*\{\s*\.resumen-tarjeta--clicable:hover/,
+    )
+    assert.match(
+      estilosDe(tablero),
+      /@media \(hover: hover\) and \(pointer: fine\)\s*\{[^@]*\.kanban__tarjeta:hover[^@]*\.avance__fila:hover/,
+    )
   })
 })
 

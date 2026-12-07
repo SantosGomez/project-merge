@@ -4,11 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import {
-  formatearIniciales,
-  formatearPrioridad,
-  formatearRol,
-} from '../src/utils/formateadores.js'
+import { formatearIniciales, formatearPrioridad, formatearRol } from '../src/utils/formateadores.js'
 
 // Comprobación común: toda etiqueta trae las tres claves con valores útiles.
 const comprobarEtiqueta = (etiqueta, contexto) => {

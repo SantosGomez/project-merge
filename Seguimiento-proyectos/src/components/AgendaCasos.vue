@@ -5,7 +5,9 @@
       <p class="agenda-casos__ayuda">
         Tus casos abiertos con el vencimiento más cercano, los vencidos primero.
         <template v-if="soloConsulta">Aquí solo puedes consultarlos.</template>
-        <template v-else>Haz clic en uno para editarlo o usa su botón para cambiarle el estado.</template>
+        <template v-else
+          >Haz clic en uno para editarlo o usa su botón para cambiarle el estado.</template
+        >
       </p>
     </q-card-section>
 
@@ -188,7 +190,9 @@ const urgencia = (caso) => {
 .agenda-salida-leave-active {
   position: absolute;
   width: 100%;
-  transition: opacity 150ms var(--dg-curva-salida), transform 150ms var(--dg-curva-salida);
+  transition:
+    opacity 150ms var(--dg-curva-salida),
+    transform 150ms var(--dg-curva-salida);
 }
 
 .agenda-salida-leave-to {

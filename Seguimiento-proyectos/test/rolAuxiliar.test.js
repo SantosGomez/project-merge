@@ -77,13 +77,13 @@ describe('rol auxiliar: pantallas', () => {
   })
 
   it('«Mi resumen» oculta la pestaña de auditorías al auxiliar', () => {
-    assert.match(resumen, /<q-tab v-if="session\.esContador" name="auditorias"/)
+    assert.match(resumen, /<q-tab\s+v-if="session\.esContador"\s+name="auditorias"/)
     assert.match(resumen, /\.\.\.\(session\.esContador \? \['auditorias'\] : \[\]\)/)
     assert.match(resumen, /<q-tab-panel v-if="session\.esContador" name="auditorias"/)
   })
 
   it('el alta explica el rol auxiliar y el directorio permite filtrarlo', () => {
-    assert.match(alta, /Auxiliar apoya a un contador/)
+    assert.match(alta, /Auxiliar apoya a\s+un\s+contador/)
     assert.match(directorio, /PROFILES\.auxiliar/)
   })
 })

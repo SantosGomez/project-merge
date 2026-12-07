@@ -69,7 +69,10 @@ test('restablecerContrasena envía correo y contraseña nueva a PATCH /usuarios/
   })
 
   // `cuentaPropia` indica que la sesión actual ya quedó revocada en el backend.
-  assert.deepEqual(resultado, { mensaje: 'Contraseña restablecida correctamente', cuentaPropia: true })
+  assert.deepEqual(resultado, {
+    mensaje: 'Contraseña restablecida correctamente',
+    cuentaPropia: true,
+  })
   assert.deepEqual(api.llamadas, [
     {
       metodo: 'patch',
@@ -83,7 +86,8 @@ test('restablecerContrasena envía correo y contraseña nueva a PATCH /usuarios/
 test('restablecerContrasena deja pasar el error del backend tal cual (p. ej. correo inexistente)', async () => {
   const errorBackend = {
     estado: 'no_encontrado',
-    mensaje: 'No se encontró una cuenta con ese correo sobre correo: Verifique que el correo esté bien escrito',
+    mensaje:
+      'No se encontró una cuenta con ese correo sobre correo: Verifique que el correo esté bien escrito',
     codigoHttp: 404,
     datos: null,
   }
@@ -104,7 +108,8 @@ test('restablecerContrasena deja pasar el error del backend tal cual (p. ej. cor
 test('crearUsuario deja pasar el error del backend tal cual (p. ej. correo repetido)', async () => {
   const errorBackend = {
     estado: 'datos_invalidos',
-    mensaje: 'El correo ya existe sobre correo: Use otro correo o restablezca la contraseña de esa cuenta',
+    mensaje:
+      'El correo ya existe sobre correo: Use otro correo o restablezca la contraseña de esa cuenta',
     codigoHttp: 400,
     datos: null,
   }
@@ -114,7 +119,12 @@ test('crearUsuario deja pasar el error del backend tal cual (p. ej. correo repet
   const servicio = crearUserService({ api })
 
   await assert.rejects(
-    servicio.crearUsuario({ nombre: 'Otra', correo: 'admin_seed@prueba.local', password: '12345678', rol: 'contador' }),
+    servicio.crearUsuario({
+      nombre: 'Otra',
+      correo: 'admin_seed@prueba.local',
+      password: '12345678',
+      rol: 'contador',
+    }),
     (error) => {
       assert.equal(error, errorBackend)
       return true
@@ -124,8 +134,20 @@ test('crearUsuario deja pasar el error del backend tal cual (p. ej. correo repet
 
 test('listarUsuarios hace GET /usuarios y devuelve la lista de cuentas (directorio, rebanada 1)', async () => {
   const usuarios = [
-    { id: 1, nombre: 'Ana Karen Ramírez', correo: 'kramirez@delgrow.mx', rol: 'contador', ultimo_acceso_en: null },
-    { id: 2, nombre: 'Admin', correo: 'admin@delgrow.mx', rol: 'administrador', ultimo_acceso_en: '2026-10-26 09:00:00' },
+    {
+      id: 1,
+      nombre: 'Ana Karen Ramírez',
+      correo: 'kramirez@delgrow.mx',
+      rol: 'contador',
+      ultimo_acceso_en: null,
+    },
+    {
+      id: 2,
+      nombre: 'Admin',
+      correo: 'admin@delgrow.mx',
+      rol: 'administrador',
+      ultimo_acceso_en: '2026-10-26 09:00:00',
+    },
   ]
   const api = crearApiFalsa(() => ({ status: 200, data: { usuarios } }))
   const servicio = crearUserService({ api })
@@ -135,7 +157,12 @@ test('listarUsuarios hace GET /usuarios y devuelve la lista de cuentas (director
 })
 
 test('listarUsuarios deja pasar el error del backend y rechaza con tres partes una respuesta sin lista', async () => {
-  const errorBackend = { estado: 'sin_permiso', mensaje: 'Rol insuficiente sobre usuario autenticado: …', codigoHttp: 403, datos: null }
+  const errorBackend = {
+    estado: 'sin_permiso',
+    mensaje: 'Rol insuficiente sobre usuario autenticado: …',
+    codigoHttp: 403,
+    datos: null,
+  }
   const conError = crearUserService({
     api: crearApiFalsa(() => {
       throw errorBackend

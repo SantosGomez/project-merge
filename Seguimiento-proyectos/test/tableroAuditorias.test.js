@@ -111,7 +111,10 @@ describe('Tablero de auditorías: sub-pestañas Resumen y Avance', () => {
 
   // Revisión de UI, rebanada 4: la primera vez con loader; al volver, refresco silencioso.
   it('carga las auditorías al mostrarse la pestaña', () => {
-    assert.match(tablero, /onActivated\(\(\) => \(fases\.value\.length > 0 \? refrescarEnSilencio\(\) : cargar\(\)\)\)/)
+    assert.match(
+      tablero,
+      /onActivated\(\(\) => \(fases\.value\.length > 0 \? refrescarEnSilencio\(\) : cargar\(\)\)\)/,
+    )
     assert.match(tablero, /listarAuditorias\(\)/)
   })
 

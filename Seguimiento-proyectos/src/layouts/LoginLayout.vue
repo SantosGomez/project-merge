@@ -15,7 +15,12 @@
 
 <style scoped>
 .login-layout {
-  background: linear-gradient(135deg, var(--dg-fondo-suave) 0%, var(--dg-fondo-panel) 45%, var(--dg-fondo-hover) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--dg-fondo-suave) 0%,
+    var(--dg-fondo-panel) 45%,
+    var(--dg-fondo-hover) 100%
+  );
 }
 
 .login-layout__page {
