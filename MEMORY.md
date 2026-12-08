@@ -4,6 +4,7 @@ Memoria entre sesiones (máx. ~50 líneas). Las reglas fijas están en `AGENTS.m
 
 ## Estado (2026-12-07)
 
+- **Producción actualizada (2026-12-08, 08:01)** con 92-95 (`main` `26f9556`, solo frontend) y la **carpeta compartida activa**: `COMPOSE_FILE` + `SMB_*` en el `.env` de la raíz (la contraseña va en `SMB_CONTRASENA`; el usuario la había puesto como `SMB_PASS`), backend con `CARPETA_ADJUNTOS=/app/compartida` (CIFS, uid 1000, ve las 151 carpetas, escribe y borra). El volumen `adjuntos` tenía 0 archivos: nada que copiar. Respaldo `respaldo-prod-antes-92-95-smb-20261208-0801.sql`, imágenes `:antes-92-95-smb-20261208-0801`, copia del `.env` previo en `env-antes-smb-20261208.bak` (respaldos). `docker compose cp` no lee el `/tmp` del backend (tmpfs): respaldar adjuntos por otra vía. Túnel sin cambio. Falta la prueba del usuario: recibir documentos y ver el archivo en la carpeta.
 - **Producción actualizada (2026-12-07, 17:48)** con 83-91 (`main` `33a6a9b`): Honorarios (84-91) y `GET /eventos` (83). Respaldo `respaldo-prod-antes-84-91-20261207-1747.sql` + `-adjuntos.tar.gz` (volumen vacío), imágenes `:antes-84-91-20261207-1747`. Contenedor con `TZ=America/Matamoros` (necesario para la 87). Túnel sin cambio. Falta la prueba del usuario en producción.
 
 - **Producción actualizada otra vez (2026-12-07, 12:38)** con 81 y 82: correo real desde `avisos@delgrow.mx` (Google Workspace, contraseña de aplicación en el `.env` de la raíz; `verify()` OK desde el contenedor) y `APP_URL` = URL del túnel (si el túnel cambia, actualizar `APP_URL` y `CORS_ORIGENES` y hacer `up -d backend`). Respaldo `respaldo-prod-antes-81-82-20261207-1238.sql`, imágenes `:antes-81-82-20261207-1238`. Sugerido al usuario: crear otra contraseña de aplicación, porque la actual se escribió en el chat. El usuario probó el correo de Seguimiento en producción y funcionó; **decidió no probar el de Recepción de documentos** (datos de clientes reales).
@@ -56,7 +57,7 @@ Memoria entre sesiones (máx. ~50 líneas). Las reglas fijas están en `AGENTS.m
 
 ## Decisiones y trampas
 
-- **Decisión del usuario (2026-12-07):** no se agrega `AvisoSesionCaducada` a `CambiarContrasenaPage` (solo se ve justo al cambiar la contraseña). **Pendiente (2026-12-07):** la carpeta compartida en producción espera la contraseña de la cuenta SMB (`SANTOSG` en `192.168.1.150`, guardada en Windows y que nadie tiene a mano) o una cuenta propia del sistema; la pide el usuario a quien administra ese servidor. Hasta entonces no se publica.
+- **Decisión del usuario (2026-12-07):** no se agrega `AvisoSesionCaducada` a `CambiarContrasenaPage` (solo se ve justo al cambiar la contraseña).
 - El estilo del botón «Ajustes» de `ModulosPage.vue` (transparente, texto `--dg-texto-oscuro`) es decisión del usuario: no cambiarlo sin preguntar. Editar y dar de alta clientes es exclusivo de Ajustes; solo administrador y sistemas renombran y desactivan.
 - `limpiarDatosDePrueba` solo borra lo registrado en su proceso: tras una corrida interrumpida, borrar con `registrarUsuarioCreado(correo)` + `limpiarDatosDePrueba`. Nunca correr pruebas nuevas contra un script sin sus guardas (una prueba desactivó los 156 clientes).
 - En MariaDB cambiar una FK pide dos ALTER; una FK repetible es `ADD CONSTRAINT n FOREIGN KEY IF NOT EXISTS (…)`. `clientes → usuarios` sigue en `CASCADE` (las pruebas dependen de ello).
