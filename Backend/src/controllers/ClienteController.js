@@ -116,6 +116,42 @@ async function listarElegibles(req, res) {
   return res.status(200).json({ clientes });
 }
 
+const LONGITUD_MAX_NOMBRE = 150;
+
+/**
+ * POST /clientes/provisional — Da de alta un cliente escrito a mano mientras el catálogo se completa.
+ * @param {Object} req - Petición Express con `{ nombre }`.
+ * @param {Object} res - Respuesta Express.
+ */
+async function crearProvisional(req, res) {
+  const crudo = (req.body || {}).nombre;
+  const nombre = typeof crudo === 'string' ? crudo.trim().replace(/\s+/g, ' ') : '';
+  if (nombre === '' || nombre.length > LONGITUD_MAX_NOMBRE) {
+    return res
+      .status(400)
+      .json(buildError('El nombre del cliente no es válido', 'nombre', `Escríbelo con 1 a ${LONGITUD_MAX_NOMBRE} caracteres`));
+  }
+
+  try {
+    const cliente = await ClienteModel.crearProvisional(nombre, req.user);
+    bitacora.registrar('cliente_provisional_creado', req, { clienteId: cliente.id });
+    return res.status(201).json({ cliente });
+  } catch (error) {
+    if (error.codigo === 'NOMBRE_REPETIDO' || error.codigo === 'CLAVE_REPETIDA') {
+      return res
+        .status(409)
+        .json(
+          buildError(
+            'Ya existe un cliente con ese nombre',
+            'nombre',
+            'Búscalo en la lista; si no te aparece, vincúlalo en Mi perfil o pídele a administración que lo asigne'
+          )
+        );
+    }
+    throw error;
+  }
+}
+
 /**
  * POST /clientes/vinculos — Vincula a la cuenta como contador de clientes activos del catálogo.
  * @param {Object} req - Petición Express.
@@ -155,6 +191,7 @@ module.exports = {
   miCartera,
   buscarCatalogo,
   listarElegibles,
+  crearProvisional,
   vincularClientes,
   desvincularCliente,
 };

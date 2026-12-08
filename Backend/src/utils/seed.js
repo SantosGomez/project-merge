@@ -706,7 +706,8 @@ async function migrarUnificacion() {
       MODIFY usuario_id INT NULL,
       ADD COLUMN IF NOT EXISTS clave CHAR(4) NULL AFTER id,
       ADD COLUMN IF NOT EXISTS email VARCHAR(150) NULL AFTER rfc,
-      ADD COLUMN IF NOT EXISTS telefono VARCHAR(20) NULL AFTER email
+      ADD COLUMN IF NOT EXISTS telefono VARCHAR(20) NULL AFTER email,
+      ADD COLUMN IF NOT EXISTS provisional TINYINT(1) NOT NULL DEFAULT 0
   `);
   await query('CREATE UNIQUE INDEX IF NOT EXISTS uq_clientes_clave ON clientes (clave)');
 

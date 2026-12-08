@@ -64,7 +64,7 @@ async function listarDeUsuario(usuarioId) {
  */
 async function listarTodos() {
   const filas = await query(
-    `SELECT c.id, c.clave, c.nombre, c.rfc, c.email, c.telefono, c.activo, ${SQL_PRINCIPAL_DE_C} AS contador_id, u.nombre AS contador_nombre
+    `SELECT c.id, c.clave, c.nombre, c.rfc, c.email, c.telefono, c.activo, c.provisional, ${SQL_PRINCIPAL_DE_C} AS contador_id, u.nombre AS contador_nombre
      FROM clientes c LEFT JOIN usuarios u ON u.id = ${SQL_PRINCIPAL_DE_C}
      ORDER BY c.activo DESC, c.nombre ASC, c.id ASC`
   );
@@ -85,6 +85,7 @@ async function listarTodos() {
     email: fila.email,
     telefono: fila.telefono,
     activo: Boolean(fila.activo),
+    provisional: Boolean(fila.provisional),
     contador_id: fila.contador_id,
     contador_nombre: fila.contador_nombre,
     contadores: contadoresPorCliente.get(fila.id) || [],
@@ -139,8 +140,8 @@ async function exigirNombreLibre(ejecutar, nombre, idPropio) {
  */
 async function buscarDelCatalogo(id, ejecutar = query) {
   const filas = await ejecutar(
-    `SELECT c.id, c.clave, c.nombre, c.rfc, c.email, c.telefono, c.activo, ${SQL_PRINCIPAL_DE_C} AS contador_id,
-            u.nombre AS contador_nombre
+    `SELECT c.id, c.clave, c.nombre, c.rfc, c.email, c.telefono, c.activo, c.provisional,
+            ${SQL_PRINCIPAL_DE_C} AS contador_id, u.nombre AS contador_nombre
      FROM clientes c LEFT JOIN usuarios u ON u.id = ${SQL_PRINCIPAL_DE_C}
      WHERE c.id = ?`,
     [id]
@@ -155,6 +156,7 @@ async function buscarDelCatalogo(id, ejecutar = query) {
     email: fila.email,
     telefono: fila.telefono,
     activo: Boolean(fila.activo),
+    provisional: Boolean(fila.provisional),
     contador_id: fila.contador_id,
     contador_nombre: fila.contador_nombre,
     contadores: await contadoresDe(id, ejecutar),
@@ -206,6 +208,8 @@ async function actualizarEnCatalogo(id, cambios) {
     campos.push('activo = ?');
     valores.push(cambios.activo ? 1 : 0);
   }
+  // Al ponerle clave, un cliente provisional ya está completo en el catálogo.
+  if (cambios.clave) campos.push('provisional = 0');
 
   try {
     if (campos.length > 0) {
@@ -218,6 +222,33 @@ async function actualizarEnCatalogo(id, cambios) {
     return traducirDuplicadoDelCatalogo(error);
   }
   return buscarDelCatalogo(id);
+}
+
+/**
+ * Da de alta un cliente provisional: activo, sin clave y marcado `provisional` hasta que administración lo
+ * complete. Si quien lo crea es contador o auxiliar, queda en su cartera para poder elegirlo de inmediato.
+ * @param {string} nombre - Nombre ya validado (sin espacios sobrantes, de 1 a 150 caracteres).
+ * @param {{ id: number|string, rol: string }} usuario - `req.user`.
+ * @returns {Promise<Object>} El cliente creado (forma de `buscarDelCatalogo`).
+ * @throws {Error} NOMBRE_REPETIDO.
+ */
+async function crearProvisional(nombre, usuario) {
+  try {
+    const id = await conTransaccion(async (ejecutar) => {
+      await exigirNombreLibre(ejecutar, nombre, 0);
+      const insertado = await ejecutar(
+        'INSERT INTO clientes (clave, usuario_id, nombre, activo, provisional, creado_en) VALUES (NULL, NULL, ?, 1, 1, ?)',
+        [nombre, formatLocalDate(nowLocal())]
+      );
+      if (usuario.rol === 'contador' || usuario.rol === 'auxiliar') {
+        await agregarContador(insertado.insertId, Number(usuario.id), ejecutar);
+      }
+      return insertado.insertId;
+    });
+    return await buscarDelCatalogo(id);
+  } catch (error) {
+    return traducirDuplicadoDelCatalogo(error);
+  }
 }
 
 /** Escapa los comodines de LIKE (barra invertida, % y _) para que el texto buscado se tome literal. */
@@ -469,6 +500,7 @@ async function agregarSugerencias(usuario, filas) {
 }
 
 module.exports = {
+  crearProvisional,
   validarClienteElegible,
   listarElegibles,
   agregarSugerencias,

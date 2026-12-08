@@ -8,6 +8,7 @@ const {
   miCartera,
   buscarCatalogo,
   listarElegibles,
+  crearProvisional,
   vincularClientes,
   desvincularCliente,
 } = require('../controllers/ClienteController');
@@ -33,6 +34,15 @@ router.get(
   authenticateToken,
   requierePermiso('seguimiento', ['mi_trabajo', 'auditorias', 'calendario'], 'edicion'),
   asyncHandler(listarElegibles)
+);
+
+// POST /clientes/provisional — Alta de un cliente escrito a mano (provisional) desde los formularios de casos,
+// auditorías, juntas y honorarios; basta con poder editar en alguna de esas secciones.
+router.post(
+  '/provisional',
+  authenticateToken,
+  requierePermiso('seguimiento', ['mi_trabajo', 'auditorias', 'calendario', 'honorarios'], 'edicion'),
+  asyncHandler(crearProvisional)
 );
 
 // POST /clientes/vinculos — Vincula clientes del catálogo a la cartera propia (todo o nada)

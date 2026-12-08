@@ -98,6 +98,10 @@
         <q-td :props="props" class="ajustes-clientes__celda-texto">
           <q-tooltip>{{ props.value }}</q-tooltip>
           {{ props.value }}
+          <q-chip v-if="props.row.provisional" dense square outline color="dg-acento">
+            Provisional
+            <q-tooltip>{{ TEXTO_PROVISIONAL }}</q-tooltip>
+          </q-chip>
         </q-td>
       </template>
 
@@ -255,6 +259,10 @@
                 :text-color="props.row.activo ? 'dg-exito' : 'dg-texto-secundario'"
                 :label="props.row.estado"
               />
+              <q-chip v-if="props.row.provisional" dense square outline color="dg-acento">
+                Provisional
+                <q-tooltip>{{ TEXTO_PROVISIONAL }}</q-tooltip>
+              </q-chip>
             </q-card-section>
             <q-card-actions v-if="puedeEditarDatos" class="ajustes-clientes__tarjeta-acciones">
               <q-btn
@@ -400,9 +408,13 @@ const aFila = (cliente) => {
             .join(', '),
     activo: Boolean(cliente.activo),
     estado: cliente.activo ? 'Activo' : 'Inactivo',
+    provisional: Boolean(cliente.provisional),
     cliente,
   }
 }
+
+const TEXTO_PROVISIONAL =
+  'Lo escribió alguien a mano mientras el catálogo se completa. Al editarlo y ponerle clave deja de ser provisional.'
 
 const filas = computed(() => clientes.value.map(aFila))
 

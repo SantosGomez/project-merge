@@ -33,7 +33,10 @@
     >
       <template #prepend>
         <q-icon name="business">
-          <q-tooltip>Escribe para buscar un cliente del catálogo y elígelo de la lista.</q-tooltip>
+          <q-tooltip
+            >Escribe para buscar un cliente y elígelo de la lista. Si no aparece, puedes agregarlo
+            con el nombre que escribiste.</q-tooltip
+          >
         </q-icon>
       </template>
 
@@ -52,7 +55,44 @@
         </q-item>
       </template>
 
+      <template #after-options>
+        <q-item
+          v-if="puedeAgregar"
+          clickable
+          :disable="creando"
+          class="item-opcion-custom selector-cliente__agregar"
+          @click="agregarManual"
+        >
+          <q-item-section avatar>
+            <q-icon name="add_business" color="primary" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>Agregar «{{ textoBuscado }}» como cliente nuevo</q-item-label>
+            <q-item-label caption>
+              Úsalo si no aparece en la lista; administración lo completará después.
+            </q-item-label>
+          </q-item-section>
+        </q-item>
+      </template>
+
       <template #no-option>
+        <q-item
+          v-if="puedeAgregar && !cargando"
+          clickable
+          :disable="creando"
+          class="item-opcion-custom selector-cliente__agregar"
+          @click="agregarManual"
+        >
+          <q-item-section avatar>
+            <q-icon name="add_business" color="primary" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>Agregar «{{ textoBuscado }}» como cliente nuevo</q-item-label>
+            <q-item-label caption>
+              Úsalo si no aparece en la lista; administración lo completará después.
+            </q-item-label>
+          </q-item-section>
+        </q-item>
         <q-item v-if="cargando">
           <q-item-section class="selector-cliente__aviso" role="status">
             Buscando clientes…
@@ -91,8 +131,12 @@
 
 <script setup>
 import { computed, ref } from 'vue'
+import { useQuasar } from 'quasar'
 
-import { buscarClientesElegibles } from '../services/clienteElegibleService.js'
+import {
+  buscarClientesElegibles,
+  crearClienteProvisional,
+} from '../services/clienteElegibleService.js'
 import { textoDeBusqueda } from '../utils/carteraClientes.js'
 import { useSessionStore } from '../stores/session.js'
 
@@ -165,7 +209,9 @@ const emit = defineEmits(['update:modelValue', 'elegido'])
 
 const session = useSessionStore()
 
+const $q = useQuasar()
 const selector = ref(null)
+const creando = ref(false)
 const encontrados = ref([])
 const textoBuscado = ref('')
 const cargando = ref(false)
@@ -223,6 +269,51 @@ const filtrar = (valor, update, abort) => {
     .finally(() => {
       if (turno === turnoDeBusqueda) cargando.value = false
     })
+}
+
+const normalizarNombre = (texto) =>
+  String(texto ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+
+// Se ofrece «Agregar» con el texto buscado cuando ningún resultado se llama igual (sin acentos ni mayúsculas).
+const puedeAgregar = computed(() => {
+  const texto = textoBuscado.value.trim()
+  if (texto === '' || errorCarga.value) return false
+  const clave = normalizarNombre(texto)
+  return !encontrados.value.some((cliente) => normalizarNombre(cliente.nombre) === clave)
+})
+
+/** Da de alta el texto buscado como cliente provisional y lo deja elegido. */
+const agregarManual = async () => {
+  if (creando.value) return
+  creando.value = true
+  try {
+    const crear = props.servicio?.crearClienteProvisional ?? crearClienteProvisional
+    const cliente = await crear(textoBuscado.value.trim())
+    encontrados.value = [cliente, ...encontrados.value]
+    elegidaAhora.value = cliente
+    emit('update:modelValue', cliente.id)
+    emit('elegido', cliente)
+    selector.value?.hidePopup()
+    $q.notify({
+      type: 'positive',
+      message: `Se agregó «${cliente.nombre}» como cliente nuevo.`,
+      caption: 'Administración lo completará en el catálogo.',
+    })
+  } catch (error) {
+    $q.notify({
+      type: 'negative',
+      message: 'No se pudo agregar el cliente.',
+      caption: error.mensaje ?? 'Revisa tu conexión e inténtalo de nuevo.',
+      timeout: 8000,
+    })
+  } finally {
+    creando.value = false
+  }
 }
 
 const alElegir = (id) => {

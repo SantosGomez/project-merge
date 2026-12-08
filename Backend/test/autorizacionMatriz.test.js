@@ -145,6 +145,8 @@ const MATRIZ = [
   ['DELETE', '/clientes/vinculos/:x', CONTADOR_O_AUXILIAR],
   // lista de clientes elegibles en los formularios de casos, auditorías y juntas (rebanada 63b-2)
   ['GET', '/clientes/elegibles', CALENDARIO],
+  // alta de un cliente provisional escrito a mano (mismas secciones que elegibles, más honorarios)
+  ['POST', '/clientes/provisional', CALENDARIO, {}],
   // módulo de documentos (unión, fase 3): entra quien tiene el módulo; aquí solo el administrador
   // lo tiene por su rol. Los permisos por rol dentro del módulo están en documentosModulo.test.js.
   ['GET', '/doc/catalogos', [ADMIN]],

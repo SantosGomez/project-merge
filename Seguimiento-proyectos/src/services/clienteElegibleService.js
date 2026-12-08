@@ -28,10 +28,22 @@ export const crearClienteElegibleService = (opciones = {}) => {
     return data.clientes
   }
 
-  return { buscarClientesElegibles }
+  /**
+   * POST /clientes/provisional: da de alta un cliente escrito a mano que aún no está en el catálogo.
+   * @param {string} nombre - Nombre del cliente.
+   * @returns {Promise<{ id: number, clave: string|null, nombre: string, provisional: boolean }>}
+   */
+  const crearClienteProvisional = async (nombre) => {
+    const { data } = await api.post('/clientes/provisional', { nombre })
+    if (!data?.cliente?.id) throw crearErrorInesperado('el cliente nuevo')
+    return data.cliente
+  }
+
+  return { buscarClientesElegibles, crearClienteProvisional }
 }
 
 // Servicio por defecto con la instancia de axios real.
 const servicioPorDefecto = crearClienteElegibleService()
 
 export const buscarClientesElegibles = servicioPorDefecto.buscarClientesElegibles
+export const crearClienteProvisional = servicioPorDefecto.crearClienteProvisional
