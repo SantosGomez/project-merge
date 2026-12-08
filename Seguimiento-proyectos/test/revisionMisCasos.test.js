@@ -267,11 +267,11 @@ describe('Grupo D: movimiento (rápido, con salida más corta que la entrada)', 
     )
     assert.match(
       plantillaDe(pagina),
-      /class="my-cases-page__register-btn control-touch boton-presionable"/,
+      /class="my-cases-page__register-btn control-touch boton-presionable boton-moderno"/,
     )
     assert.match(
       plantillaDe(casoItem),
-      /label="Editar"[\s\S]*?class="control-touch boton-presionable"/,
+      /label="Editar"[\s\S]*?class="[^"]*control-touch boton-presionable/,
     )
     assert.match(
       estilosDe(casoItem),
@@ -280,7 +280,9 @@ describe('Grupo D: movimiento (rápido, con salida más corta que la entrada)', 
     for (const etiqueta of ['Seguir editando', 'Descartar']) {
       assert.match(
         plantillaDe(formulario),
-        new RegExp(String.raw`label="${etiqueta}"[^>]*class="control-touch boton-presionable"`),
+        new RegExp(
+          String.raw`label="${etiqueta}"[^>]*class="[^"]*control-touch boton-presionable"`,
+        ),
       )
     }
   })

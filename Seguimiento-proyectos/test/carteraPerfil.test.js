@@ -269,12 +269,17 @@ describe('«Mi perfil»: sección «Mi cartera de clientes»', () => {
   })
 
   it('«Quitar» de cada fila va en rojo, igual que el botón de la confirmación', () => {
+    // Rebanada 92: el rojo lo pone la acción tonal de error, sin `color` en el botón.
     assert.doesNotMatch(
       plantilla,
       /color="dg-texto-secundario"\s+icon="(person_remove|domain_disabled)"/,
     )
     assert.equal(
-      (plantilla.match(/color="dg-error"\s+icon="(person_remove|domain_disabled)"/g) ?? []).length,
+      (
+        plantilla.match(
+          /icon="(person_remove|domain_disabled)"\s+label="Quitar"\s+class="accion-tonal accion-tonal--error/g,
+        ) ?? []
+      ).length,
       2,
     )
     assert.equal((fuente.match(/color: 'dg-error'/g) ?? []).length, 2)

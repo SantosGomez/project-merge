@@ -221,13 +221,12 @@
       <q-btn
         flat
         no-caps
-        color="dg-acento"
         icon="visibility"
         label="Ver"
         aria-haspopup="dialog"
         :aria-label="`Ver la ficha del caso de ${caso.client}`"
         :disable="deshabilitado"
-        class="control-touch boton-presionable"
+        class="accion-tonal accion-tonal--info control-touch boton-presionable"
         @click="emit('ver')"
       >
         <q-tooltip
@@ -239,13 +238,12 @@
         v-show="!soloConsulta"
         flat
         no-caps
-        color="dg-acento"
         icon="swap_horiz"
         label="Pasar a…"
         aria-haspopup="menu"
         :aria-label="`Pasar el caso de ${caso.client} a otra persona de tu equipo`"
         :disable="deshabilitado"
-        class="control-touch boton-presionable"
+        class="accion-tonal accion-tonal--info control-touch boton-presionable"
       >
         <q-tooltip>Pasa este caso a otra persona de tu equipo</q-tooltip>
         <q-menu transition-show="jump-down" transition-hide="jump-up" :transition-duration="180">
@@ -265,15 +263,14 @@
       <q-btn
         v-if="!soloCambiaEstado"
         v-show="!soloConsulta"
-        outline
+        flat
         no-caps
-        color="primary"
         icon="edit"
         label="Editar"
         aria-haspopup="dialog"
         :aria-label="`Editar el caso de ${caso.client}`"
         :disable="deshabilitado"
-        class="control-touch boton-presionable"
+        class="accion-tonal accion-tonal--info control-touch boton-presionable"
         @click="emit('editar')"
       >
         <q-tooltip

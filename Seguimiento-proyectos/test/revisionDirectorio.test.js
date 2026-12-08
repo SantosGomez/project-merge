@@ -133,7 +133,10 @@ describe('C: accesibilidad y paleta', () => {
       .split('<q-btn')
       .slice(1)
       .map((b) => b.slice(0, b.indexOf('>')))
-    for (const b of botones) assert.doesNotMatch(b, /\bdense\b/)
+    // El «×» de los filtros en píldora (92) es dense como en Honorarios y mide 44 px por control-touch.
+    for (const b of botones.filter((x) => !x.includes('filtro-pildora__quitar'))) {
+      assert.doesNotMatch(b, /\bdense\b/)
+    }
     assert.doesNotMatch(estilosDe(pagina), /#[0-9a-fA-F]{3,6}\b/)
     assert.match(scriptDe(pagina), /const paginacion = ref\(\{ rowsPerPage: 10 \}\)/)
     assert.match(scriptDe(pagina), /formatearRol\(/)
@@ -157,14 +160,14 @@ describe('D: movimiento', () => {
     it(`${nombre}: entra y sale como los demás diálogos y sus botones responden al presionar`, () => {
       const plantilla = plantillaDe(fuente)
       assert.match(plantilla, /transition-show="dialogo-entra"\s+transition-hide="dialogo-sale"/)
-      assert.match(plantilla, /type="submit"[\s\S]*?class="control-touch boton-presionable"/)
+      assert.match(plantilla, /type="submit"[\s\S]*?class="[^"]*control-touch boton-presionable/)
     })
   }
 
   it('«Nuevo usuario» responde al presionar', () => {
     assert.match(
       plantillaDe(pagina),
-      /label="Nuevo usuario"[\s\S]*?class="control-touch boton-presionable"/,
+      /label="Nuevo usuario"[\s\S]*?class="[^"]*control-touch boton-presionable/,
     )
   })
 })

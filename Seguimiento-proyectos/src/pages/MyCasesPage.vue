@@ -58,7 +58,7 @@
           </p>
           <q-btn
             v-if="!soloConsulta"
-            class="my-cases-page__register-btn control-touch boton-presionable"
+            class="my-cases-page__register-btn control-touch boton-presionable boton-moderno"
             color="primary"
             no-caps
             unelevated
@@ -152,7 +152,7 @@
               icon="link"
               label="Ligar con un cliente"
               aria-haspopup="dialog"
-              class="control-touch boton-presionable"
+              class="boton-tonal control-touch boton-presionable"
               @click="ligarAbierto = true"
             >
               <q-tooltip
@@ -194,10 +194,9 @@
                 <q-btn
                   flat
                   no-caps
-                  color="primary"
                   icon="filter_alt_off"
                   label="Limpiar filtros"
-                  class="sin-resultados__limpiar control-touch boton-presionable"
+                  class="sin-resultados__limpiar control-touch boton-presionable boton-tonal"
                   @click="limpiarFiltros"
                 >
                   <q-tooltip>Vuelve a mostrar los casos abiertos, sin otros filtros.</q-tooltip>

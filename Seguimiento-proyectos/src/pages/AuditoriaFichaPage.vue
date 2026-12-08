@@ -3,10 +3,9 @@
     <q-btn
       flat
       no-caps
-      color="dg-acento"
       icon="arrow_back"
       :label="volver.etiqueta"
-      class="ficha__volver control-touch"
+      class="ficha__volver control-touch boton-tonal"
       :to="volver.destino"
     >
       <q-tooltip>{{ volver.ayuda }}</q-tooltip>
@@ -50,12 +49,11 @@
             </q-chip>
             <q-btn
               v-if="puedeEditar"
-              outline
+              flat
               no-caps
-              color="primary"
               icon="edit"
               label="Editar"
-              class="ficha__editar control-touch boton-presionable"
+              class="ficha__editar control-touch boton-presionable accion-tonal accion-tonal--info"
               @click="dialogoEdicionAbierto = true"
             >
               <q-tooltip>Cambia los datos generales o el estado de la auditoría.</q-tooltip>
@@ -64,10 +62,9 @@
             <q-btn
               flat
               no-caps
-              color="dg-acento"
               icon="forum"
               label="Mensajes"
-              class="control-touch gt-xs boton-presionable"
+              class="control-touch gt-xs boton-presionable boton-tonal"
               @click="chatAbierto = true"
             >
               <q-tooltip
@@ -77,10 +74,9 @@
             <q-btn
               flat
               no-caps
-              color="dg-acento"
               icon="print"
               label="Imprimir ficha"
-              class="control-touch boton-presionable"
+              class="control-touch boton-presionable boton-tonal"
               @click="imprimir"
             >
               <q-tooltip

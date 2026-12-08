@@ -25,10 +25,9 @@
           flat
           no-caps
           dense
-          color="primary"
           :icon="accion.id ? 'event_note' : 'undo'"
           :label="accion.texto"
-          class="control-touch boton-presionable"
+          class="boton-tonal control-touch boton-presionable"
           @click="cambiarAgenda(accion.id)"
         >
           <q-tooltip max-width="320px">{{ accion.ayuda }}</q-tooltip>
@@ -38,10 +37,9 @@
           flat
           no-caps
           dense
-          color="primary"
           icon="undo"
           label="Volver a mi agenda"
-          class="control-touch boton-presionable"
+          class="boton-tonal control-touch boton-presionable"
           @click="cambiarAgenda(null)"
         >
           <q-tooltip max-width="320px">Vuelve a tu propia agenda.</q-tooltip>
@@ -66,10 +64,9 @@
           flat
           no-caps
           dense
-          color="primary"
           icon="undo"
           label="Volver a mi agenda"
-          class="control-touch boton-presionable"
+          class="boton-tonal control-touch boton-presionable"
           @click="cambiarAgenda(null)"
         >
           <q-tooltip max-width="320px">Vuelve a tu propia agenda.</q-tooltip>
@@ -95,7 +92,7 @@
       <template #acciones>
         <q-btn
           v-if="puedeEditar"
-          class="juntas-page__nueva control-touch boton-presionable"
+          class="boton-moderno juntas-page__nueva control-touch boton-presionable"
           color="primary"
           no-caps
           unelevated
@@ -108,21 +105,25 @@
 
       <template #opciones>
         <div class="juntas-page__opciones-grupo">
+          <label for="juntas-agenda" class="sr-only">Ver agenda de</label>
           <q-select
             :model-value="agendaId"
+            for="juntas-agenda"
             :options="opcionesDeAgenda"
             emit-value
             map-options
             outlined
             dense
             options-dense
-            label="Ver agenda de"
+            prefix="Ver agenda de:"
             dropdown-icon="expand_more"
+            :hide-dropdown-icon="Boolean(agendaId)"
             popup-content-class="menu-seleccion-custom"
             transition-show="jump-down"
             transition-hide="jump-up"
             :transition-duration="180"
-            class="selector-moderno juntas-page__selector"
+            class="filtro-pildora juntas-page__selector"
+            :class="{ 'filtro-pildora--activo': agendaId }"
             :loading="cargandoPersonas"
             @popup-show="selectorAbierto = true"
             @popup-hide="selectorAbierto = false"
@@ -134,13 +135,36 @@
             <template #selected-item="{ opt }">
               <span class="juntas-page__seleccionado">{{ opt.label }}</span>
             </template>
-            <template #option="{ itemProps, opt }">
-              <q-item v-bind="itemProps" class="item-opcion-custom">
+            <template #option="{ itemProps, opt, selected }">
+              <q-item
+                v-bind="itemProps"
+                class="item-opcion-custom"
+                :class="{ 'opcion-seleccionada': selected }"
+              >
                 <q-item-section>
                   <q-item-label>{{ opt.label }}</q-item-label>
                   <q-item-label v-if="opt.detalle" caption>{{ opt.detalle }}</q-item-label>
                 </q-item-section>
+                <q-item-section v-if="selected" side>
+                  <q-icon name="check" size="20px" aria-hidden="true" />
+                </q-item-section>
               </q-item>
+            </template>
+            <template #append>
+              <q-btn
+                v-if="agendaId"
+                flat
+                round
+                dense
+                icon="close"
+                aria-label="Quitar la agenda elegida y volver a la mía"
+                class="filtro-pildora__quitar control-touch boton-presionable"
+                @click.stop.prevent="cambiarAgenda(null)"
+                @mousedown.stop
+                @touchstart.stop
+              >
+                <q-tooltip :delay="500" max-width="320px">Vuelve a tu propia agenda.</q-tooltip>
+              </q-btn>
             </template>
             <q-tooltip v-if="!selectorAbierto" max-width="320px">
               Elige a otra persona para ver cuándo está ocupada y agendar una junta con ella.
@@ -199,9 +223,8 @@
           flat
           no-caps
           dense
-          color="primary"
           label="Reintentar"
-          class="control-touch boton-presionable"
+          class="boton-tonal control-touch boton-presionable"
           @click="cargarVencimientos()"
         >
           <q-tooltip max-width="320px"
@@ -226,10 +249,9 @@
             flat
             no-caps
             dense
-            color="primary"
             icon="refresh"
             label="Reintentar"
-            class="control-touch boton-presionable"
+            class="boton-tonal control-touch boton-presionable"
             @click="cargar()"
           >
             <q-tooltip max-width="320px">Vuelve a pedir las juntas de este periodo.</q-tooltip>
@@ -827,8 +849,9 @@ watch(
   flex-shrink: 0;
 }
 
+/* En píldora la etiqueta «Ver agenda de:» va dentro: la base deja lugar al nombre elegido. */
 .juntas-page__selector {
-  flex: 0 1 200px;
+  flex: 0 1 320px;
   min-width: 150px;
 }
 

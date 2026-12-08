@@ -53,8 +53,8 @@ describe('Clientes — rebanada 2: selector moderno, buscador y acciones legible
     )
     assert.match(
       bloque,
-      /icon="send"[\S\s]{0,160}color="primary"/,
-      'El botón de recordatorio debe usar color="primary"',
+      /Enviar recordatorio a[\S\s]{0,300}accion-tonal--info/,
+      'El botón de recordatorio es una acción tonal de información (rebanada 94), sin color suelto',
     )
   })
 

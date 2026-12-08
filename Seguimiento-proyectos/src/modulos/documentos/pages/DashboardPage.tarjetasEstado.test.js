@@ -15,7 +15,7 @@ describe('Dashboard — tarjetas por estado y selector «Estado» como un solo f
   })
 
   test('el selector vuelve a ser «Estado» con Todos y los seis estados, sin grupos', () => {
-    assert.match(FUENTE, /v-model="filtroEstado"[\S\s]{0,400}label="Estado"/)
+    assert.match(FUENTE, /:model-value="filtroEstado"[\S\s]{0,600}prefix="Estado:"/)
     assert.match(FUENTE, /aria-label="Filtrar documentos por estado"/)
     assert.doesNotMatch(FUENTE, /encabezado|q-item-label v-if=[^>]*header/)
     // 67b: con «Entregado al cliente» son seis (ver DashboardPage.entregadoCliente.test.js)

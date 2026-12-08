@@ -57,10 +57,9 @@
         </div>
         <q-btn
           v-show="puedeAbrirAjustes(session.rol)"
-          class="dashboard-page__directory-btn control-touch boton-presionable"
-          color="primary"
+          class="dashboard-page__directory-btn control-touch boton-presionable boton-tonal"
           no-caps
-          outline
+          flat
           icon="groups"
           label="Ver directorio"
           :to="{ name: 'ajustes', query: { tab: 'usuarios' } }"
@@ -75,7 +74,7 @@
           <q-btn
             v-if="pestana === 'casos'"
             v-show="puedeEditar"
-            class="dashboard-page__asignar-btn control-touch boton-presionable"
+            class="dashboard-page__asignar-btn control-touch boton-presionable boton-moderno"
             color="primary"
             no-caps
             unelevated
@@ -93,7 +92,7 @@
           <q-btn
             v-else-if="pestana === 'auditorias'"
             v-show="puedeAsignarAuditoria"
-            class="dashboard-page__asignar-btn control-touch boton-presionable"
+            class="dashboard-page__asignar-btn control-touch boton-presionable boton-moderno"
             color="primary"
             no-caps
             unelevated
@@ -129,8 +128,7 @@
             no-caps
             icon="refresh"
             label="Reintentar"
-            color="primary"
-            class="control-touch boton-presionable"
+            class="boton-tonal control-touch boton-presionable"
             @click="cargarCalendario()"
           />
         </template>

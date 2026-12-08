@@ -32,8 +32,7 @@
             dense
             icon="refresh"
             label="Reintentar"
-            color="primary"
-            class="control-touch boton-presionable"
+            class="boton-tonal control-touch boton-presionable"
             @click="cargar"
           />
         </div>
@@ -182,8 +181,7 @@
           no-caps
           icon="restart_alt"
           label="Restablecer según el rol"
-          color="primary"
-          class="control-touch boton-presionable permisos-dialogo__restablecer"
+          class="boton-tonal control-touch boton-presionable permisos-dialogo__restablecer"
           :disable="guardando || !form || !hayDiferenciasConElRol(form)"
           @click="restablecer"
         >
@@ -196,8 +194,7 @@
           flat
           no-caps
           label="Cancelar"
-          color="primary"
-          class="control-touch boton-presionable"
+          class="boton-tonal control-touch boton-presionable"
           :disable="guardando"
           @click="cerrar"
         />
@@ -206,7 +203,7 @@
           no-caps
           label="Guardar"
           color="primary"
-          class="control-touch boton-presionable"
+          class="boton-moderno control-touch boton-presionable"
           :disable="cargando || Boolean(error) || !form"
           :loading="guardando"
           @click="guardar"

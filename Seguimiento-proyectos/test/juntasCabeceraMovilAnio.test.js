@@ -233,7 +233,7 @@ describe('pantalla «Mi Calendario»', () => {
   })
 
   it('las opciones de «Ver agenda de» llevan el nombre y debajo el rol, y lo seleccionado solo el nombre', () => {
-    assert.match(plantilla, /#option="\{ itemProps, opt \}"/)
+    assert.match(plantilla, /#option="\{ itemProps, opt, selected \}"/)
     assert.match(plantilla, /#selected-item="\{ opt \}"/)
     assert.match(pagina, /Tú la administras/)
     assert.doesNotMatch(pagina, /\(lo administras\)/)

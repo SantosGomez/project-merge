@@ -134,17 +134,17 @@
         <q-btn
           flat
           label="Cancelar"
-          color="grey-8"
           v-close-popup
-          class="control-touch boton-presionable"
+          class="boton-tonal control-touch boton-presionable"
         />
         <q-btn
+          unelevated
           label="Aplicar"
           color="primary"
           icon-right="auto_awesome"
           :disable="!puedeAplicar"
           @click="confirmar"
-          class="control-touch boton-presionable"
+          class="boton-moderno control-touch boton-presionable"
         >
           <q-tooltip>Volcar la plantilla en el formulario</q-tooltip>
         </q-btn>

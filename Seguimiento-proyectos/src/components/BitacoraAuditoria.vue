@@ -21,7 +21,7 @@
           unelevated
           icon="add_circle"
           label="Agregar evento"
-          class="control-touch boton-presionable"
+          class="control-touch boton-presionable boton-moderno"
           @click="abrirNuevo"
         >
           <q-tooltip>Registra un oficio, requerimiento, acta, multa o entrega.</q-tooltip>
@@ -293,7 +293,7 @@
                 flat
                 no-caps
                 label="Cancelar"
-                class="control-touch boton-presionable"
+                class="control-touch boton-presionable boton-tonal"
                 :disable="guardando"
                 @click="cancelar"
               />
@@ -304,7 +304,7 @@
                 unelevated
                 :icon="eventoEnEdicion ? 'save' : 'add'"
                 :label="eventoEnEdicion ? 'Guardar cambios' : 'Agregar'"
-                class="control-touch boton-presionable"
+                class="control-touch boton-presionable boton-moderno"
                 :loading="guardando"
               >
                 <q-tooltip>
@@ -394,13 +394,12 @@
               <div v-if="!soloLectura" class="bitacora__acciones">
                 <q-btn
                   v-if="ev.plazo.pendiente"
-                  unelevated
+                  flat
                   dense
                   no-caps
-                  color="dg-exito"
                   icon="task_alt"
                   label="Registrar entrega"
-                  class="control-touch boton-presionable"
+                  class="control-touch boton-presionable accion-tonal accion-tonal--exito"
                   :disable="guardando"
                   @click="confirmarEntrega(ev)"
                 >
@@ -410,10 +409,9 @@
                   flat
                   dense
                   no-caps
-                  color="primary"
                   icon="edit"
                   label="Editar"
-                  class="control-touch boton-presionable"
+                  class="control-touch boton-presionable accion-tonal accion-tonal--info"
                   :disable="guardando"
                   @click="editar(ev)"
                 >
@@ -425,10 +423,9 @@
                   flat
                   dense
                   no-caps
-                  color="dg-error"
                   icon="delete_outline"
                   label="Borrar"
-                  class="control-touch boton-presionable"
+                  class="control-touch boton-presionable accion-tonal accion-tonal--error"
                   :disable="guardando"
                   @click="confirmarBorrado(ev)"
                 >

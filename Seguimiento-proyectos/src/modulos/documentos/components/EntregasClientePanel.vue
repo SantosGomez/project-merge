@@ -108,16 +108,15 @@
           <template #body-cell-acciones="props">
             <q-td :props="props" class="text-center">
               <q-btn
+                flat
                 v-if="puedeEntregar"
-                unelevated
                 dense
                 no-caps
-                color="primary"
                 icon="how_to_reg"
                 :round="$q.screen.xs"
                 :label="$q.screen.xs ? undefined : 'Entregar al cliente'"
                 :aria-label="`Entregar al cliente el trabajo ${props.row.folio}`"
-                class="control-touch boton-presionable"
+                class="accion-tonal accion-tonal--exito control-touch boton-presionable"
                 @click="abrirEntrega(props.row)"
               >
                 <q-tooltip>Registrar quién recoge el trabajo y las firmas de entrega</q-tooltip>
@@ -200,19 +199,19 @@
         <q-card-actions align="right" class="q-pr-md q-pb-md q-gutter-sm">
           <q-btn
             flat
-            color="primary"
             icon="download"
             label="Descargar acuse"
             :loading="descargando"
-            class="control-touch boton-presionable"
+            class="boton-tonal control-touch boton-presionable"
             @click="descargarAcuse"
           >
             <q-tooltip>Descargar el acuse de entrega en PDF</q-tooltip>
           </q-btn>
           <q-btn
+            unelevated
             label="Cerrar"
             color="primary"
-            class="control-touch boton-presionable"
+            class="boton-moderno control-touch boton-presionable"
             @click="mostrarAcuse = false"
           />
         </q-card-actions>

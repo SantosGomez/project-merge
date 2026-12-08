@@ -123,9 +123,8 @@
           v-close-popup
           flat
           no-caps
-          color="primary"
           label="Cerrar"
-          class="control-touch boton-presionable"
+          class="boton-tonal control-touch boton-presionable"
         >
           <q-tooltip>Cierra el expediente</q-tooltip>
         </q-btn>

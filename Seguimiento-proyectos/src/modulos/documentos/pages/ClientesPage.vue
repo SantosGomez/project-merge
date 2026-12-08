@@ -15,9 +15,9 @@
           <q-btn
             icon="download"
             flat
-            color="primary"
             label="Exportar Reporte"
             @click="exportarReporte"
+            class="boton-tonal boton-presionable"
           >
             <q-tooltip>Descargar reporte de semáforo fiscal en Excel/PDF</q-tooltip>
           </q-btn>
@@ -207,9 +207,9 @@
                   round
                   dense
                   icon="folder_open"
-                  color="primary"
                   :aria-label="`Ver expediente de ${props.row.razonSocial}`"
                   @click="verExpediente(props.row)"
+                  class="accion-tonal accion-tonal--info boton-presionable"
                 >
                   <q-tooltip>Ver expediente del cliente</q-tooltip>
                 </q-btn>
@@ -218,9 +218,9 @@
                   round
                   dense
                   icon="send"
-                  color="primary"
                   :aria-label="`Enviar recordatorio a ${props.row.razonSocial}`"
                   @click="recordatorio(props.row)"
+                  class="accion-tonal accion-tonal--info boton-presionable"
                 >
                   <q-tooltip>Enviar recordatorio de documentos</q-tooltip>
                 </q-btn>

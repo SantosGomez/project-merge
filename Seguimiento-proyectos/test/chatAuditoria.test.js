@@ -136,7 +136,10 @@ describe('Detalles de interacción del chat (revisión de diseño)', () => {
 
   it('el botón «Enviar» responde al presionarlo', () => {
     // Revisión de UI, rebanada 7: usa la clase común de app.scss en vez de su propia versión.
-    assert.match(plantilla, /class="chat-auditoria__enviar control-touch boton-presionable"/)
+    assert.match(
+      plantilla,
+      /class="chat-auditoria__enviar control-touch boton-presionable boton-moderno"/,
+    )
     assert.doesNotMatch(estilos, /\.chat-auditoria__enviar:active/)
   })
 })

@@ -16,7 +16,7 @@
       </p>
       <q-btn
         v-if="puedeEditar"
-        class="auditorias-page__register-btn control-touch gt-xs boton-presionable"
+        class="auditorias-page__register-btn control-touch gt-xs boton-presionable boton-moderno"
         color="primary"
         no-caps
         unelevated
@@ -49,7 +49,7 @@
           icon="link"
           label="Ligar con un cliente"
           aria-haspopup="dialog"
-          class="control-touch boton-presionable"
+          class="control-touch boton-presionable boton-tonal"
           @click="ligarAbierto = true"
         >
           <q-tooltip
@@ -183,10 +183,9 @@
             flat
             no-caps
             dense
-            color="primary"
             icon="filter_alt_off"
             label="Limpiar filtros"
-            class="auditorias-page__limpiar control-touch boton-presionable"
+            class="auditorias-page__limpiar control-touch boton-presionable boton-tonal"
             @click="limpiarFiltros"
           />
         </section>

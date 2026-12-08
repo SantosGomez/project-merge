@@ -270,7 +270,7 @@
           flat
           no-caps
           label="Cerrar"
-          class="control-touch boton-presionable"
+          class="boton-tonal control-touch boton-presionable"
           :disable="borrando"
           @click="cerrar"
         >
@@ -282,8 +282,7 @@
             no-caps
             icon="delete_outline"
             label="Borrar"
-            color="dg-error"
-            class="control-touch boton-presionable"
+            class="accion-tonal accion-tonal--error control-touch boton-presionable"
             :disable="borrando"
             aria-haspopup="dialog"
             @click="confirmacionAbierta = true"
@@ -296,7 +295,7 @@
             icon="edit"
             label="Editar"
             color="primary"
-            class="control-touch boton-presionable"
+            class="boton-moderno control-touch boton-presionable"
             :disable="borrando"
             aria-haspopup="dialog"
             @click="emit('editar', junta)"
@@ -326,7 +325,7 @@
               flat
               no-caps
               label="Cancelar"
-              class="control-touch boton-presionable"
+              class="boton-tonal control-touch boton-presionable"
               :disable="borrando"
             >
               <q-tooltip>No borra nada y vuelve a la ficha de la junta.</q-tooltip>
@@ -336,7 +335,7 @@
               unelevated
               no-caps
               label="Borrar"
-              class="control-touch boton-presionable"
+              class="boton-moderno control-touch boton-presionable"
               :loading="borrando"
               @click="borrarJunta"
             >

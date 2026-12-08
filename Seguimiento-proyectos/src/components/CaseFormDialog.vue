@@ -436,7 +436,7 @@
             flat
             no-caps
             label="Cancelar"
-            class="control-touch boton-presionable"
+            class="boton-tonal control-touch boton-presionable"
             :disable="cases.guardando"
             @click="cerrar"
           >
@@ -449,7 +449,7 @@
             :icon="modoEdicion ? 'save' : 'add_circle'"
             no-caps
             unelevated
-            class="control-touch boton-presionable"
+            class="boton-moderno control-touch boton-presionable"
             :loading="cases.guardando"
             :disable="cases.guardando || (modoEdicion && !hayCambios)"
           >
@@ -482,7 +482,7 @@
               flat
               no-caps
               label="Seguir editando"
-              class="control-touch boton-presionable"
+              class="boton-tonal control-touch boton-presionable"
             >
               <q-tooltip>Vuelve al formulario con todo lo que escribiste.</q-tooltip>
             </q-btn>
@@ -491,7 +491,7 @@
               unelevated
               no-caps
               label="Descartar"
-              class="control-touch boton-presionable"
+              class="boton-moderno control-touch boton-presionable"
               @click="descartar"
             >
               <q-tooltip>Cierra el formulario y pierde lo que escribiste.</q-tooltip>

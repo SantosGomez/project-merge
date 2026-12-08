@@ -122,7 +122,7 @@ describe('directorio: botón «Editar»', () => {
 
   it('cada cuenta tiene «Editar» (tabla y tarjeta) solo para el usuario de sistema', () => {
     const botones = directorio.match(
-      /<q-btn\s+v-if="session\.esUsuarioSistema"\s+flat\s+no-caps\s+color="primary"\s+icon="edit"\s+label="Editar"[\s\S]*?<\/q-btn>/g,
+      /<q-btn\s+v-if="session\.esUsuarioSistema"\s+flat\s+no-caps\s+icon="edit"\s+label="Editar"[\s\S]*?<\/q-btn>/g,
     )
     assert.equal(botones?.length, 2)
     for (const boton of botones) {

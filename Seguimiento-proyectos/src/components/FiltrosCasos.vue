@@ -84,10 +84,9 @@
         flat
         no-caps
         dense
-        color="primary"
         icon="filter_alt_off"
         label="Limpiar filtros"
-        class="filtros-casos__limpiar control-touch boton-presionable"
+        class="filtros-casos__limpiar control-touch boton-presionable boton-tonal"
         @click="filtros = { ...FILTROS_INICIALES }"
       >
         <q-tooltip>Vuelve a mostrar los casos abiertos, sin otros filtros.</q-tooltip>

@@ -71,11 +71,13 @@
                 </div>
                 <div class="col-auto">
                   <q-btn
+                    unelevated
                     color="primary"
                     label="Consultar"
                     :loading="cargando"
                     :disable="cargando"
                     @click="buscar"
+                    class="boton-moderno boton-presionable"
                   />
                 </div>
               </div>
@@ -205,10 +207,10 @@
                           round
                           dense
                           icon="download"
-                          color="primary"
                           :href="urlDescargaArchivo(exp.id, archivo.id)"
                           target="_blank"
                           aria-label="Descargar archivo"
+                          class="accion-tonal accion-tonal--info boton-presionable"
                         >
                           <q-tooltip>Descargar archivo</q-tooltip>
                         </q-btn>

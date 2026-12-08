@@ -714,19 +714,19 @@
                   <q-btn
                     label="Limpiar"
                     no-caps
-                    color="grey-8"
                     flat
                     @click="resetForm"
                     :disable="formularioBloqueado"
-                    class="control-touch boton-presionable"
+                    class="boton-tonal control-touch boton-presionable"
                   />
                   <q-btn
+                    unelevated
                     type="submit"
                     label="Registrar y generar acuse"
                     no-caps
                     color="primary"
                     icon-right="receipt_long"
-                    class="q-px-md control-touch boton-presionable"
+                    class="boton-moderno q-px-md control-touch boton-presionable"
                     :disable="formularioBloqueado || guardando"
                   >
                     <q-tooltip>Registrar la entrega y generar el acuse de recepción</q-tooltip>
@@ -999,9 +999,8 @@
                   flat
                   no-caps
                   label="Cerrar"
-                  color="dg-texto-tenue"
                   v-close-popup
-                  class="control-touch boton-presionable"
+                  class="boton-tonal control-touch boton-presionable"
                 />
                 <AcuseImprimir ref="acuseComp" :acuse-data="acuseData" />
               </q-card-actions>

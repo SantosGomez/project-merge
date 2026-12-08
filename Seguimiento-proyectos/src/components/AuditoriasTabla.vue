@@ -97,11 +97,10 @@
           flat
           round
           dense
-          color="dg-acento"
           icon="forum"
           :aria-label="`Mensajes de ${props.row.cliente}`"
           aria-haspopup="dialog"
-          class="control-touch boton-presionable"
+          class="control-touch boton-presionable accion-tonal accion-tonal--info"
           @click.stop="emit('abrir-chat', props.row)"
         >
           <q-tooltip
@@ -112,10 +111,9 @@
           flat
           round
           dense
-          color="dg-acento"
           icon="visibility"
           :aria-label="`Ver ficha de ${props.row.cliente}`"
-          class="control-touch boton-presionable"
+          class="control-touch boton-presionable accion-tonal accion-tonal--info"
           @click.stop="emit('ver-detalle', props.row.id)"
         >
           <q-tooltip>Abre la ficha con el avance por fase y la bitácora.</q-tooltip>
@@ -125,10 +123,9 @@
           flat
           round
           dense
-          color="primary"
           icon="edit"
           :aria-label="`Editar ${props.row.cliente}`"
-          class="control-touch boton-presionable"
+          class="control-touch boton-presionable accion-tonal accion-tonal--info"
           @click.stop="emit('editar', props.row.id)"
         >
           <q-tooltip>Abre el formulario para cambiar los datos de la auditoría.</q-tooltip>

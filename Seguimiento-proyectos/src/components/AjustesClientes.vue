@@ -13,7 +13,7 @@
         unelevated
         icon="add_business"
         label="Nuevo cliente"
-        class="control-touch boton-presionable"
+        class="boton-moderno control-touch boton-presionable"
         aria-haspopup="dialog"
         @click="abrirAlta"
       >
@@ -84,10 +84,9 @@
             v-if="texto"
             flat
             no-caps
-            color="primary"
             icon="filter_alt_off"
             label="Limpiar búsqueda"
-            class="control-touch boton-presionable"
+            class="boton-tonal control-touch boton-presionable"
             @click="texto = ''"
           >
             <q-tooltip>Quita el texto buscado para ver todos los clientes.</q-tooltip>
@@ -139,8 +138,7 @@
             flat
             round
             icon="more_vert"
-            color="primary"
-            class="control-touch boton-presionable"
+            class="accion-tonal accion-tonal--info control-touch boton-presionable"
             :aria-label="`Acciones de ${props.row.nombre}`"
             :disable="cambiandoId !== null"
           >
@@ -190,8 +188,7 @@
               flat
               round
               icon="edit"
-              color="primary"
-              class="control-touch boton-presionable"
+              class="accion-tonal accion-tonal--info control-touch boton-presionable"
               :aria-label="`Editar datos de ${props.row.nombre}`"
               :disable="cambiandoId !== null"
               @click="abrirEdicion(props.row)"
@@ -204,8 +201,7 @@
               flat
               round
               icon="groups"
-              color="primary"
-              class="control-touch boton-presionable"
+              class="accion-tonal accion-tonal--info control-touch boton-presionable"
               :aria-label="`Contadores de ${props.row.nombre}`"
               :disable="cambiandoId !== null"
               @click="abrirContadores(props.row)"
@@ -218,8 +214,8 @@
               flat
               round
               :icon="props.row.activo ? 'toggle_off' : 'toggle_on'"
-              color="primary"
-              class="control-touch boton-presionable"
+              class="accion-tonal control-touch boton-presionable"
+              :class="props.row.activo ? 'accion-tonal--error' : 'accion-tonal--exito'"
               :aria-label="`${props.row.activo ? 'Desactivar' : 'Activar'} a ${props.row.nombre}`"
               :loading="cambiandoId === props.row.id"
               :disable="cambiandoId !== null"
@@ -267,8 +263,7 @@
                 no-caps
                 icon="edit"
                 label="Editar datos"
-                color="primary"
-                class="control-touch boton-presionable"
+                class="accion-tonal accion-tonal--info control-touch boton-presionable"
                 :aria-label="`Editar datos de ${props.row.nombre}`"
                 :disable="cambiandoId !== null"
                 @click="abrirEdicion(props.row)"
@@ -280,8 +275,7 @@
                 no-caps
                 icon="groups"
                 label="Contadores"
-                color="primary"
-                class="control-touch boton-presionable"
+                class="accion-tonal accion-tonal--info control-touch boton-presionable"
                 :aria-label="`Contadores de ${props.row.nombre}`"
                 :disable="cambiandoId !== null"
                 @click="abrirContadores(props.row)"
@@ -293,8 +287,8 @@
                 no-caps
                 :icon="props.row.activo ? 'toggle_off' : 'toggle_on'"
                 :label="props.row.activo ? 'Desactivar' : 'Activar'"
-                color="primary"
-                class="control-touch boton-presionable"
+                class="accion-tonal control-touch boton-presionable"
+                :class="props.row.activo ? 'accion-tonal--error' : 'accion-tonal--exito'"
                 :aria-label="`${props.row.activo ? 'Desactivar' : 'Activar'} a ${props.row.nombre}`"
                 :loading="cambiandoId === props.row.id"
                 :disable="cambiandoId !== null"

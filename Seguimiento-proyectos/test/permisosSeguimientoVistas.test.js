@@ -311,7 +311,7 @@ describe('acciones de escritura según el nivel', () => {
     assert.match(fuente, /<span v-else class="caso-item__estado-fijo">/)
     assert.match(fuente, /avatar\s+v-show="!soloConsulta"\s+class="caso-item__estrella"/)
     assert.match(fuente, /v-if="destinosPasar\.length > 0"\s*v-show="!soloConsulta"/)
-    assert.match(fuente, /v-if="!soloCambiaEstado"\s*v-show="!soloConsulta"\s*outline/)
+    assert.match(fuente, /v-if="!soloCambiaEstado"\s*v-show="!soloConsulta"\s*flat/)
     assert.match(fuente, /label="Ver"/)
   })
 
@@ -356,13 +356,13 @@ describe('acciones de escritura según el nivel', () => {
     assert.match(lista, /auditoriasSinCliente\.length > 0 && puedeEditar/)
     assert.match(lista, /:solo-lectura="!puedeEditar"/)
     assert.match(lista, /session\.esAdministrador && puedeEditar\.value \? listCounters\(\)/)
-    assert.match(leer('../src/components/AuditoriaItem.vue'), /v-if="!soloConsulta"\s+outline/)
+    assert.match(leer('../src/components/AuditoriaItem.vue'), /v-if="!soloConsulta"\s+flat/)
     assert.match(leer('../src/components/AuditoriasTabla.vue'), /v-if="!soloConsulta"\s+flat/)
 
     const ficha = leer('../src/pages/AuditoriaFichaPage.vue')
     assert.match(ficha, NIVEL('auditorias'))
     assert.match(ficha, /<AvisoSoloLectura\s+v-if="!puedeEditar"/)
-    assert.match(ficha, /v-if="puedeEditar"\s+outline/)
+    assert.match(ficha, /v-if="puedeEditar"\s+flat/)
     assert.match(ficha, /:solo-lectura="!puedeEditar"/)
 
     const bitacora = leer('../src/components/BitacoraAuditoria.vue')
@@ -377,7 +377,7 @@ describe('acciones de escritura según el nivel', () => {
     const pagina = leer('../src/pages/JuntasPage.vue')
     assert.match(pagina, NIVEL('calendario'))
     assert.match(pagina, /<AvisoSoloLectura\s+v-if="!puedeEditar"/)
-    assert.match(pagina, /v-if="puedeEditar"\s+class="juntas-page__nueva/)
+    assert.match(pagina, /v-if="puedeEditar"\s+class="boton-moderno juntas-page__nueva/)
     assert.match(pagina, /<q-page-sticky[^>]*v-show="puedeEditar"/)
     assert.match(
       pagina,

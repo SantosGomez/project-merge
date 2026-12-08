@@ -145,7 +145,7 @@ describe('C: accesibilidad y paleta', () => {
   it('en celular «Mensajes» no se repite y el botón flotante no tapa la bitácora', () => {
     assert.match(
       plantillaDe(ficha),
-      /label="Mensajes"[\s\S]*?class="control-touch gt-xs boton-presionable"/,
+      /label="Mensajes"[\s\S]*?class="control-touch gt-xs boton-presionable boton-tonal"/,
     )
     assert.match(estilosDe(ficha), /@media \(max-width: 599px\)[\s\S]*padding-bottom:\s*88px/)
   })
@@ -180,7 +180,7 @@ describe('D: movimiento', () => {
     assert.match(plantillaDe(bitacora), /label="Agregar evento"[\s\S]*?boton-presionable/)
     assert.match(
       plantillaDe(chat),
-      /class="chat-auditoria__enviar control-touch boton-presionable"/,
+      /class="chat-auditoria__enviar control-touch boton-presionable boton-moderno"/,
     )
     assert.doesNotMatch(estilosDe(chat), /\.chat-auditoria__enviar:active/)
   })

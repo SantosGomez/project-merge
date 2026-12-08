@@ -176,7 +176,13 @@
       </q-card-section>
 
       <q-card-actions align="right" class="detalle-caso__actions">
-        <q-btn flat no-caps label="Cerrar" class="control-touch boton-presionable" @click="cerrar">
+        <q-btn
+          flat
+          no-caps
+          label="Cerrar"
+          class="boton-tonal control-touch boton-presionable"
+          @click="cerrar"
+        >
           <q-tooltip>Cierra la ficha sin guardar nada; es solo consulta.</q-tooltip>
         </q-btn>
       </q-card-actions>

@@ -182,7 +182,7 @@ describe('Rebanada 6, D: movimiento', () => {
   it('los botones responden al presionar', () => {
     assert.match(
       plantillaDe(pagina),
-      /class="auditorias-page__register-btn control-touch gt-xs boton-presionable"/,
+      /class="auditorias-page__register-btn control-touch gt-xs boton-presionable boton-moderno"/,
     )
     assert.match(plantillaDe(pagina), /class="resumen-semaforo boton-presionable"/)
     assert.match(plantillaDe(item), /boton-presionable/)

@@ -15,14 +15,14 @@
           <q-btn
             icon="refresh"
             flat
-            color="primary"
             label="Actualizar"
             @click="actualizarTabla"
-            class="control-touch boton-presionable"
+            class="boton-tonal control-touch boton-presionable"
           >
             <q-tooltip>Recargar la lista de documentos pendientes</q-tooltip>
           </q-btn>
           <q-btn
+            unelevated
             v-if="pestana === 'contador'"
             icon="print"
             color="primary"
@@ -30,7 +30,7 @@
             :loading="generando"
             :disable="generando"
             @click="imprimirRelacion"
-            class="control-touch boton-presionable"
+            class="boton-moderno control-touch boton-presionable"
           >
             <q-tooltip>Imprimir la relación de documentos por entregar</q-tooltip>
           </q-btn>
@@ -191,21 +191,28 @@
                   </template>
                   <q-tooltip>Mes en que se firmó la entrega al contador</q-tooltip>
                 </q-select>
+                <label for="documentos-filtro-cliente" class="sr-only">Cliente</label>
                 <q-select
-                  v-model="filtroCliente"
+                  :model-value="filtroCliente"
+                  for="documentos-filtro-cliente"
                   :options="opcionesClientes"
-                  label="Cliente"
-                  aria-label="Filtrar documentos por cliente"
-                  name="filtroCliente"
-                  outlined
                   dense
+                  outlined
                   options-dense
                   dropdown-icon="expand_more"
+                  :hide-dropdown-icon="filtroCliente !== null"
+                  prefix="Cliente:"
+                  aria-label="Filtrar documentos por cliente"
+                  name="filtroCliente"
+                  class="filtro-pildora filtro-cliente"
+                  :class="{ 'filtro-pildora--activo': filtroCliente !== null }"
                   popup-content-class="menu-seleccion-custom"
                   transition-show="jump-down"
                   transition-hide="jump-up"
-                  clearable
-                  class="filtro-cliente selector-moderno"
+                  :transition-duration="180"
+                  @update:model-value="(v) => (filtroCliente = v ?? null)"
+                  @popup-show="menuClienteAbierto = true"
+                  @popup-hide="menuClienteAbierto = false"
                 >
                   <template #prepend>
                     <q-icon name="storefront" size="18px" class="text-primary" />
@@ -237,22 +244,48 @@
                       </q-item-section>
                     </q-item>
                   </template>
+                  <template #append>
+                    <q-btn
+                      v-if="filtroCliente !== null"
+                      flat
+                      round
+                      dense
+                      icon="close"
+                      aria-label="Quitar el filtro de cliente"
+                      class="filtro-pildora__quitar control-touch boton-presionable"
+                      @click.stop.prevent="filtroCliente = null"
+                      @mousedown.stop
+                      @touchstart.stop
+                    >
+                      <q-tooltip :delay="500">Quita este filtro y muestra todos</q-tooltip>
+                    </q-btn>
+                  </template>
+                  <q-tooltip v-if="!menuClienteAbierto" :delay="500"
+                    >Muestra solo los documentos de un cliente.</q-tooltip
+                  >
                 </q-select>
+                <label for="documentos-filtro-contador" class="sr-only">Contador</label>
                 <q-select
-                  v-model="filtroContador"
+                  :model-value="filtroContador"
+                  for="documentos-filtro-contador"
                   :options="opcionesContadores"
-                  label="Contador"
-                  aria-label="Filtrar documentos por contador"
-                  name="filtroContador"
-                  outlined
                   dense
+                  outlined
                   options-dense
                   dropdown-icon="expand_more"
+                  :hide-dropdown-icon="filtroContador !== null"
+                  prefix="Contador:"
+                  aria-label="Filtrar documentos por contador"
+                  name="filtroContador"
+                  class="filtro-pildora filtro-contador"
+                  :class="{ 'filtro-pildora--activo': filtroContador !== null }"
                   popup-content-class="menu-seleccion-custom"
                   transition-show="jump-down"
                   transition-hide="jump-up"
-                  clearable
-                  class="filtro-contador selector-moderno"
+                  :transition-duration="180"
+                  @update:model-value="(v) => (filtroContador = v ?? null)"
+                  @popup-show="menuContadorAbierto = true"
+                  @popup-hide="menuContadorAbierto = false"
                 >
                   <template #prepend>
                     <q-icon name="person" size="18px" class="text-primary" />
@@ -284,6 +317,25 @@
                       </q-item-section>
                     </q-item>
                   </template>
+                  <template #append>
+                    <q-btn
+                      v-if="filtroContador !== null"
+                      flat
+                      round
+                      dense
+                      icon="close"
+                      aria-label="Quitar el filtro de contador"
+                      class="filtro-pildora__quitar control-touch boton-presionable"
+                      @click.stop.prevent="filtroContador = null"
+                      @mousedown.stop
+                      @touchstart.stop
+                    >
+                      <q-tooltip :delay="500">Quita este filtro y muestra todos</q-tooltip>
+                    </q-btn>
+                  </template>
+                  <q-tooltip v-if="!menuContadorAbierto" :delay="500"
+                    >Muestra solo los documentos asignados a un contador.</q-tooltip
+                  >
                 </q-select>
                 <q-input
                   v-model="busqueda"
@@ -401,10 +453,9 @@
                       round
                       dense
                       icon="draw"
-                      color="primary"
                       :aria-label="`Formalizar entrega del documento ${props.row.folio}`"
                       @click="abrirDialogoEntrega(props.row)"
-                      class="control-touch boton-presionable"
+                      class="accion-tonal accion-tonal--exito control-touch boton-presionable"
                     >
                       <q-tooltip>Formalizar entrega y recepción con firmas</q-tooltip>
                     </q-btn>
@@ -413,10 +464,9 @@
                       round
                       dense
                       icon="visibility"
-                      color="grey-8"
                       :aria-label="`Ver detalle del documento ${props.row.folio}`"
                       @click="verDetalle(props.row)"
-                      class="control-touch boton-presionable"
+                      class="accion-tonal accion-tonal--info control-touch boton-presionable"
                     >
                       <q-tooltip>Ver detalle del documento</q-tooltip>
                     </q-btn>
@@ -638,17 +688,17 @@
           <q-card-actions align="right" class="q-pr-md q-pb-md q-gutter-sm">
             <q-btn
               label="Cancelar"
-              color="grey-8"
               flat
               @click="cerrarDialogoEntrega"
-              class="control-touch boton-presionable"
+              class="boton-tonal control-touch boton-presionable"
             />
             <q-btn
+              unelevated
               label="Confirmar Entrega y Generar Constancia"
               color="primary"
               icon-right="task_alt"
               @click="confirmarEntrega"
-              class="control-touch boton-presionable"
+              class="boton-moderno control-touch boton-presionable"
             >
               <q-tooltip>Registrar ambas firmas y pasar el documento a En Proceso</q-tooltip>
             </q-btn>
@@ -679,16 +729,15 @@
             <q-btn
               flat
               label="Seguir firmando"
-              color="grey-8"
               v-close-popup
-              class="control-touch boton-presionable"
+              class="boton-tonal control-touch boton-presionable"
             />
             <q-btn
               label="Descartar firmas"
               color="negative"
               unelevated
               @click="confirmarDescarte"
-              class="control-touch boton-presionable"
+              class="boton-moderno control-touch boton-presionable"
             />
           </q-card-actions>
         </q-card>
@@ -939,9 +988,8 @@
             <q-btn
               flat
               label="Cerrar"
-              color="dg-texto-tenue"
               v-close-popup
-              class="control-touch boton-presionable"
+              class="boton-tonal control-touch boton-presionable"
             />
           </q-card-actions>
         </q-card>
@@ -1051,6 +1099,9 @@ const resumen = computed(() => resumirPendientes(rows.value, new Date()))
 const busqueda = ref('')
 const filtroCliente = ref(null)
 const filtroContador = ref(null)
+// Menús de los filtros abiertos: mientras uno está abierto no se muestra su tooltip.
+const menuClienteAbierto = ref(false)
+const menuContadorAbierto = ref(false)
 
 const filasConsultables = computed(() =>
   mostrarEntregados.value ? [...rows.value, ...entregados.value] : rows.value,

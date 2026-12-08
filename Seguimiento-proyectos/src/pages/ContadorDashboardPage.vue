@@ -29,7 +29,7 @@
         <!-- El botón lleva a la pantalla de trabajo de la pestaña abierta -->
         <q-btn
           v-if="pestana === 'casos' && veMiTrabajo"
-          class="dashboard-page__ir-btn control-touch boton-presionable"
+          class="dashboard-page__ir-btn control-touch boton-presionable boton-moderno"
           color="primary"
           no-caps
           unelevated
@@ -43,7 +43,7 @@
         </q-btn>
         <q-btn
           v-else-if="pestana === 'equipo'"
-          class="dashboard-page__ir-btn control-touch boton-presionable"
+          class="dashboard-page__ir-btn control-touch boton-presionable boton-moderno"
           color="primary"
           no-caps
           unelevated
@@ -57,7 +57,7 @@
         </q-btn>
         <q-btn
           v-else-if="pestana === 'auditorias'"
-          class="dashboard-page__ir-btn control-touch boton-presionable"
+          class="dashboard-page__ir-btn control-touch boton-presionable boton-moderno"
           color="primary"
           no-caps
           unelevated

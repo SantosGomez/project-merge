@@ -36,8 +36,8 @@ describe('Direccionamiento — rebanada 5: filtros modernos, encabezado y métri
 
   test('los filtros de cliente y contador usan el patrón moderno', () => {
     for (const campo of ['filtroCliente', 'filtroContador']) {
-      const bloque = entre(`v-model="${campo}"`, '</q-select>')
-      assert.match(bloque, /class="[^"]*selector-moderno/, `${campo} sin selector-moderno`)
+      const bloque = entre(`:model-value="${campo}"`, '</q-select>')
+      assert.match(bloque, /class="[^"]*filtro-pildora/, `${campo} sin filtro-pildora`)
       assert.match(bloque, /dropdown-icon="expand_more"/, `${campo} sin chevron`)
       assert.match(bloque, /popup-content-class="menu-seleccion-custom"/, `${campo} sin menú`)
       assert.match(bloque, /#selected-item="scope"/, `${campo} sin #selected-item`)

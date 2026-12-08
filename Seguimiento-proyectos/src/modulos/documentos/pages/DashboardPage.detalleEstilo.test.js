@@ -137,10 +137,11 @@ describe('rebanada 70 · detalle del documento en el Dashboard', () => {
   })
 
   test('botones conservados y sin colores fuera de la paleta', () => {
-    assert.match(PLANO, /label="Cerrar" color="dg-texto-tenue" v-close-popup/)
+    // Rebanada 94: «Cerrar» es boton-tonal (sin color) y «Cambiar estado» boton-moderno con color primary
+    assert.match(PLANO, /flat label="Cerrar" v-close-popup class="boton-tonal /)
     assert.match(
       PLANO,
-      /v-if="puedeCambiarDocumento\(docSeleccionado\)" label="Cambiar estado" color="primary" @click="cambiarEstado\(docSeleccionado\)"/,
+      /unelevated v-if="puedeCambiarDocumento\(docSeleccionado\)" label="Cambiar estado" color="primary" @click="cambiarEstado\(docSeleccionado\)"/,
     )
     const estilos = [
       '.dialogo-doc',

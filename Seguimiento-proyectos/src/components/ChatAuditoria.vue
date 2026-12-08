@@ -99,7 +99,7 @@
             label="Enviar"
             :loading="enviando"
             :disable="!puedeEnviar"
-            class="chat-auditoria__enviar control-touch boton-presionable"
+            class="chat-auditoria__enviar control-touch boton-presionable boton-moderno"
           >
             <q-tooltip>Envía el mensaje a todos los participantes de la auditoría.</q-tooltip>
           </q-btn>

@@ -100,8 +100,11 @@ describe('Direccionamiento: firmas como en Recepción', () => {
     for (const evento of ['@pointerdown', '@pointermove', '@pointerup']) {
       assert.ok(FUENTE.includes(evento), `falta ${evento} en el lienzo`)
     }
-    assert.ok(!FUENTE.includes('@mousedown'), 'sigue usando mousedown')
-    assert.ok(!FUENTE.includes('@touchstart'), 'sigue usando touchstart')
+    // La «×» de los filtros (filtro-pildora__quitar) usa @mousedown.stop y @touchstart.stop (rebanada 94):
+    // se quitan esos botones y en el resto del archivo no puede quedar ningún mousedown ni touchstart.
+    const sinQuitar = FUENTE.replace(/<q-btn[^>]*?filtro-pildora__quitar[\s\S]*?<\/q-btn>/g, '')
+    assert.ok(!sinQuitar.includes('@mousedown'), 'sigue usando mousedown')
+    assert.ok(!sinQuitar.includes('@touchstart'), 'sigue usando touchstart')
   })
 })
 

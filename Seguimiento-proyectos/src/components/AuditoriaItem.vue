@@ -102,10 +102,9 @@
         flat
         no-caps
         dense
-        color="dg-acento"
         icon="forum"
         label="Mensajes"
-        class="control-touch boton-presionable"
+        class="control-touch boton-presionable accion-tonal accion-tonal--info"
         :disable="deshabilitado"
         @click="emit('abrir-chat')"
       >
@@ -115,10 +114,9 @@
         flat
         no-caps
         dense
-        color="dg-acento"
         icon="visibility"
         label="Ver ficha"
-        class="control-touch boton-presionable"
+        class="control-touch boton-presionable accion-tonal accion-tonal--info"
         :disable="deshabilitado"
         @click="emit('ver-detalle')"
       >
@@ -126,13 +124,12 @@
       </q-btn>
       <q-btn
         v-if="!soloConsulta"
-        outline
+        flat
         no-caps
         dense
-        color="primary"
         icon="edit"
         label="Editar"
-        class="control-touch boton-presionable"
+        class="control-touch boton-presionable accion-tonal accion-tonal--info"
         :disable="deshabilitado"
         @click="emit('editar')"
       >

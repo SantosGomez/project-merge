@@ -82,10 +82,9 @@
               v-if="!soloConsulta"
               flat
               no-caps
-              color="primary"
               icon="add_circle"
               label="Registrar caso"
-              class="mi-equipo__registrar control-touch boton-presionable"
+              class="accion-tonal accion-tonal--info mi-equipo__registrar control-touch boton-presionable"
               aria-haspopup="dialog"
               :aria-label="`Registrar caso para ${fila.nombre}`"
               @click="abrirRegistro(fila)"

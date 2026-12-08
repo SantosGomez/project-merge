@@ -103,12 +103,12 @@ describe('Grupo C: paleta y accesibilidad', () => {
     assert.doesNotMatch(estilosDe(pagina), /#[0-9a-fA-F]{3,6}\b/)
   })
 
-  it('«Ver directorio» es secundario (outline)', () => {
+  it('«Ver directorio» es secundario (tonal, sin relleno de color)', () => {
     const boton = pagina.slice(
       pagina.indexOf('class="dashboard-page__directory-btn'),
       pagina.indexOf('label="Ver directorio"'),
     )
-    assert.match(boton, /\boutline\b/)
+    assert.match(boton, /\bboton-tonal\b/)
     assert.doesNotMatch(boton, /unelevated/)
   })
 
@@ -146,7 +146,7 @@ describe('Grupo D: movimiento', () => {
     for (const clase of ['dashboard-page__directory-btn', 'dashboard-page__asignar-btn']) {
       assert.match(
         plantillaDe(pagina),
-        new RegExp(`class="${clase} control-touch boton-presionable"`),
+        new RegExp(`class="${clase} control-touch boton-presionable boton-(tonal|moderno)"`),
       )
     }
   })

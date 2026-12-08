@@ -178,10 +178,9 @@
                         flat
                         no-caps
                         dense
-                        color="dg-error"
                         icon="person_remove"
                         label="Quitar"
-                        class="control-touch boton-presionable"
+                        class="accion-tonal accion-tonal--error control-touch boton-presionable"
                         :aria-label="`Quitar a ${auxiliar.nombre} como auxiliar`"
                         :disable="guardando"
                         @click="confirmarQuitar(auxiliar)"
@@ -330,7 +329,7 @@
                     no-caps
                     color="primary"
                     label="Vincular clientes"
-                    class="control-touch boton-presionable"
+                    class="boton-moderno control-touch boton-presionable"
                     @click="dialogoVincularAbierto = true"
                   >
                     <q-tooltip
@@ -438,10 +437,9 @@
                         flat
                         dense
                         no-caps
-                        color="dg-error"
                         icon="domain_disabled"
                         label="Quitar"
-                        class="control-touch boton-presionable cartera-item__quitar"
+                        class="accion-tonal accion-tonal--error control-touch boton-presionable cartera-item__quitar"
                         :aria-label="`Quitar a ${cliente.nombre} de tu cartera`"
                         :loading="quitandoClienteId === cliente.id"
                         :disable="quitandoClienteId !== null"

@@ -67,20 +67,20 @@
             icon="refresh"
             flat
             label="Actualizar"
-            color="primary"
             :loading="cargando"
             @click="cargarDocumentos"
-            class="control-touch boton-presionable"
+            class="boton-tonal control-touch boton-presionable"
           >
             <q-tooltip>Actualizar indicadores y lista de documentos</q-tooltip>
           </q-btn>
           <q-btn
+            unelevated
             v-if="puedeRecepcionar"
             icon="add"
             color="primary"
             label="Nueva Recepción"
             :to="{ name: 'doc-recepcion' }"
-            class="control-touch boton-presionable"
+            class="boton-moderno control-touch boton-presionable"
           >
             <q-tooltip>Ir al formulario de recepción de documentos</q-tooltip>
           </q-btn>
@@ -166,8 +166,10 @@
               </template>
             </q-input>
 
+            <label for="documentos-filtro-estado" class="sr-only">Estado</label>
             <q-select
-              v-model="filtroEstado"
+              :model-value="filtroEstado"
+              for="documentos-filtro-estado"
               :options="opcionesEstado"
               emit-value
               map-options
@@ -175,13 +177,19 @@
               outlined
               options-dense
               dropdown-icon="expand_more"
-              label="Estado"
+              :hide-dropdown-icon="filtroEstado !== 'Todos'"
+              prefix="Estado:"
               aria-label="Filtrar documentos por estado"
               name="estado"
-              class="selector-moderno selector-filtro-estado"
+              class="filtro-pildora selector-filtro-estado"
+              :class="{ 'filtro-pildora--activo': filtroEstado !== 'Todos' }"
               popup-content-class="menu-seleccion-custom"
               transition-show="jump-down"
               transition-hide="jump-up"
+              :transition-duration="180"
+              @update:model-value="(v) => (filtroEstado = v ?? 'Todos')"
+              @popup-show="menuEstadoAbierto = true"
+              @popup-hide="menuEstadoAbierto = false"
             >
               <template #prepend>
                 <q-icon name="tune" size="18px" class="text-grey-8" />
@@ -217,25 +225,51 @@
                   </q-item-section>
                 </q-item>
               </template>
+              <template #append>
+                <q-btn
+                  v-if="filtroEstado !== 'Todos'"
+                  flat
+                  round
+                  dense
+                  icon="close"
+                  aria-label="Quitar el filtro de estado"
+                  class="filtro-pildora__quitar control-touch boton-presionable"
+                  @click.stop.prevent="filtroEstado = 'Todos'"
+                  @mousedown.stop
+                  @touchstart.stop
+                >
+                  <q-tooltip :delay="500">Quita este filtro y muestra todos</q-tooltip>
+                </q-btn>
+              </template>
+              <q-tooltip v-if="!menuEstadoAbierto" :delay="500"
+                >Muestra solo los documentos que están en el estado elegido.</q-tooltip
+              >
             </q-select>
 
+            <label for="documentos-filtro-tipo" class="sr-only">Tipo de documento</label>
             <q-select
-              v-model="filtroTipo"
+              :model-value="filtroTipo"
+              for="documentos-filtro-tipo"
               :options="opcionesTipo"
               emit-value
               map-options
               dense
               outlined
               options-dense
-              clearable
               dropdown-icon="expand_more"
-              label="Tipo de documento"
+              :hide-dropdown-icon="filtroTipo !== null"
+              prefix="Tipo:"
               aria-label="Filtrar documentos por tipo de documento"
               name="tipo"
-              class="selector-moderno selector-filtro-tipo"
+              class="filtro-pildora selector-filtro-tipo"
+              :class="{ 'filtro-pildora--activo': filtroTipo !== null }"
               popup-content-class="menu-seleccion-custom"
               transition-show="jump-down"
               transition-hide="jump-up"
+              :transition-duration="180"
+              @update:model-value="(v) => (filtroTipo = v ?? null)"
+              @popup-show="menuTipoAbierto = true"
+              @popup-hide="menuTipoAbierto = false"
             >
               <template #prepend>
                 <q-icon name="description" size="18px" class="text-grey-8" />
@@ -265,6 +299,25 @@
                   </q-item-section>
                 </q-item>
               </template>
+              <template #append>
+                <q-btn
+                  v-if="filtroTipo !== null"
+                  flat
+                  round
+                  dense
+                  icon="close"
+                  aria-label="Quitar el filtro de tipo"
+                  class="filtro-pildora__quitar control-touch boton-presionable"
+                  @click.stop.prevent="filtroTipo = null"
+                  @mousedown.stop
+                  @touchstart.stop
+                >
+                  <q-tooltip :delay="500">Quita este filtro y muestra todos</q-tooltip>
+                </q-btn>
+              </template>
+              <q-tooltip v-if="!menuTipoAbierto" :delay="500"
+                >Muestra solo los documentos del tipo elegido.</q-tooltip
+              >
             </q-select>
           </div>
         </q-card-section>
@@ -324,10 +377,9 @@
                       round
                       dense
                       icon="visibility"
-                      color="primary"
                       :aria-label="`Ver detalle del documento ${props.row.folio}`"
                       @click="verDetalles(props.row)"
-                      class="control-touch boton-presionable"
+                      class="accion-tonal accion-tonal--info control-touch boton-presionable"
                     >
                       <q-tooltip>Ver detalle del documento</q-tooltip>
                     </q-btn>
@@ -337,10 +389,9 @@
                       round
                       dense
                       icon="edit"
-                      color="grey-8"
                       :aria-label="`Cambiar estado contable de ${props.row.folio}`"
                       @click="cambiarEstado(props.row)"
-                      class="control-touch boton-presionable"
+                      class="accion-tonal accion-tonal--info control-touch boton-presionable"
                     >
                       <q-tooltip>Cambiar estado contable</q-tooltip>
                     </q-btn>
@@ -426,10 +477,9 @@
                   round
                   dense
                   icon="visibility"
-                  color="primary"
                   :aria-label="`Ver detalle del documento ${props.row.folio}`"
                   @click="verDetalles(props.row)"
-                  class="control-touch boton-presionable"
+                  class="accion-tonal accion-tonal--info control-touch boton-presionable"
                 >
                   <q-tooltip>Ver detalle del documento</q-tooltip>
                 </q-btn>
@@ -439,10 +489,9 @@
                   round
                   dense
                   icon="edit"
-                  color="grey-8"
                   :aria-label="`Cambiar estado contable de ${props.row.folio}`"
                   @click="cambiarEstado(props.row)"
-                  class="control-touch boton-presionable"
+                  class="accion-tonal accion-tonal--info control-touch boton-presionable"
                 >
                   <q-tooltip>Cambiar estado contable</q-tooltip>
                 </q-btn>
@@ -645,16 +694,16 @@
             <q-btn
               flat
               label="Cerrar"
-              color="dg-texto-tenue"
               v-close-popup
-              class="control-touch boton-presionable"
+              class="boton-tonal control-touch boton-presionable"
             />
             <q-btn
+              unelevated
               v-if="puedeCambiarDocumento(docSeleccionado)"
               label="Cambiar estado"
               color="primary"
               @click="cambiarEstado(docSeleccionado)"
-              class="control-touch boton-presionable"
+              class="boton-moderno control-touch boton-presionable"
             />
           </q-card-actions>
         </q-card>
@@ -752,18 +801,18 @@
             <q-btn
               flat
               label="Cancelar"
-              color="grey-8"
               :disable="guardandoEstado"
               v-close-popup
-              class="control-touch boton-presionable"
+              class="boton-tonal control-touch boton-presionable"
             />
             <q-btn
+              unelevated
               label="Guardar estado"
               color="primary"
               :loading="guardandoEstado"
               :disable="!estadoNuevo"
               @click="guardarEstado"
-              class="control-touch boton-presionable"
+              class="boton-moderno control-touch boton-presionable"
             />
           </q-card-actions>
         </q-card>
@@ -820,6 +869,9 @@ const filter = ref('')
 // Un solo filtro de estado: lo comparten el selector «Estado» y las tarjetas.
 const filtroEstado = ref('Todos')
 const filtroTipo = ref(null)
+// Menús de los filtros abiertos: mientras uno está abierto no se muestra su tooltip.
+const menuEstadoAbierto = ref(false)
+const menuTipoAbierto = ref(false)
 const mostrarDetalle = ref(false)
 const docSeleccionado = ref(null)
 

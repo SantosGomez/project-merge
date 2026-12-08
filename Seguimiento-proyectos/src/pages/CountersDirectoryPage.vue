@@ -11,7 +11,7 @@
             label="Nuevo usuario"
             no-caps
             unelevated
-            class="control-touch boton-presionable"
+            class="boton-moderno control-touch boton-presionable"
             @click="abrirNuevoUsuario"
           >
             <q-tooltip>Abre el formulario para crear una cuenta nueva.</q-tooltip>
@@ -38,9 +38,8 @@
           <q-btn
             flat
             no-caps
-            color="primary"
             label="Reintentar"
-            class="control-touch boton-presionable"
+            class="boton-tonal control-touch boton-presionable"
             @click="cargarResumen"
           />
         </p>
@@ -145,15 +144,19 @@
                   acentos.</q-tooltip
                 >
               </q-input>
+              <label for="directorio-filtro-rol" class="sr-only">Rol</label>
               <q-select
                 v-model="filtros.rol"
-                class="directory-filtros__rol selector-moderno"
+                for="directorio-filtro-rol"
+                class="directory-filtros__rol filtro-pildora"
+                :class="{ 'filtro-pildora--activo': filtros.rol !== TODOS_LOS_ROLES }"
                 :options="OPCIONES_ROL"
-                label="Rol"
+                prefix="Rol:"
                 outlined
                 dense
                 options-dense
                 dropdown-icon="expand_more"
+                :hide-dropdown-icon="filtros.rol !== TODOS_LOS_ROLES"
                 popup-content-class="menu-seleccion-custom"
                 transition-show="jump-down"
                 transition-hide="jump-up"
@@ -179,20 +182,42 @@
                     </q-item-section>
                   </q-item>
                 </template>
+                <template #append>
+                  <q-btn
+                    v-if="filtros.rol !== TODOS_LOS_ROLES"
+                    flat
+                    round
+                    dense
+                    icon="close"
+                    aria-label="Quitar el filtro de rol"
+                    class="filtro-pildora__quitar control-touch boton-presionable"
+                    @click.stop.prevent="filtros.rol = TODOS_LOS_ROLES"
+                    @mousedown.stop
+                    @touchstart.stop
+                  >
+                    <q-tooltip :delay="500">Quita este filtro y muestra todos</q-tooltip>
+                  </q-btn>
+                </template>
                 <q-tooltip v-if="!selectorAbierto"
                   >Muestra solo las cuentas del rol elegido.</q-tooltip
                 >
               </q-select>
+              <label v-if="puedeGestionarPermisos" for="directorio-filtro-modulo" class="sr-only"
+                >Módulo</label
+              >
               <q-select
                 v-if="puedeGestionarPermisos"
                 v-model="filtros.modulo"
-                class="directory-filtros__rol selector-moderno"
+                for="directorio-filtro-modulo"
+                class="directory-filtros__rol filtro-pildora"
+                :class="{ 'filtro-pildora--activo': filtros.modulo !== TODOS_LOS_MODULOS }"
                 :options="OPCIONES_MODULO"
-                label="Módulo"
+                prefix="Módulo:"
                 outlined
                 dense
                 options-dense
                 dropdown-icon="expand_more"
+                :hide-dropdown-icon="filtros.modulo !== TODOS_LOS_MODULOS"
                 popup-content-class="menu-seleccion-custom"
                 transition-show="jump-down"
                 transition-hide="jump-up"
@@ -204,6 +229,22 @@
               >
                 <template #prepend>
                   <q-icon name="apps" aria-hidden="true" />
+                </template>
+                <template #append>
+                  <q-btn
+                    v-if="filtros.modulo !== TODOS_LOS_MODULOS"
+                    flat
+                    round
+                    dense
+                    icon="close"
+                    aria-label="Quitar el filtro de módulo"
+                    class="filtro-pildora__quitar control-touch boton-presionable"
+                    @click.stop.prevent="filtros.modulo = TODOS_LOS_MODULOS"
+                    @mousedown.stop
+                    @touchstart.stop
+                  >
+                    <q-tooltip :delay="500">Quita este filtro y muestra todos</q-tooltip>
+                  </q-btn>
                 </template>
                 <q-tooltip v-if="!selectorAbierto"
                   >Muestra solo las cuentas que entran al módulo elegido.</q-tooltip
@@ -218,10 +259,9 @@
                   v-if="hayFiltros"
                   flat
                   no-caps
-                  color="primary"
                   icon="filter_alt_off"
                   label="Limpiar filtros"
-                  class="control-touch boton-presionable"
+                  class="boton-tonal control-touch boton-presionable"
                   @click="limpiarFiltros"
                 >
                   <q-tooltip>Quita la búsqueda y los filtros elegidos.</q-tooltip>
@@ -262,11 +302,10 @@
                 v-if="props.row.puedeVerCasos && session.esAdministrador"
                 flat
                 no-caps
-                color="primary"
                 icon="folder_open"
                 label="Ver casos importantes"
                 :aria-label="`Ver casos importantes de ${props.row.nombre}`"
-                class="control-touch boton-presionable"
+                class="accion-tonal accion-tonal--info control-touch boton-presionable"
                 @click="selectCounter(props.row.id)"
               >
                 <q-tooltip
@@ -277,12 +316,11 @@
                 v-if="props.row.puedeVerCasosDeAuxiliar && session.esAdministrador"
                 flat
                 no-caps
-                color="primary"
                 icon="folder_open"
                 label="Ver casos importantes"
                 aria-haspopup="dialog"
                 :aria-label="`Ver casos importantes de ${props.row.nombre}`"
-                class="control-touch boton-presionable"
+                class="accion-tonal accion-tonal--info control-touch boton-presionable"
                 @click="abrirCasosDeAuxiliar(props.row)"
               >
                 <q-tooltip
@@ -295,11 +333,10 @@
                 v-show="puedeGestionarPermisos"
                 flat
                 no-caps
-                color="primary"
                 icon="groups"
                 label="Contador que apoya"
                 :aria-label="`Contador que apoya ${props.row.nombre}`"
-                class="control-touch boton-presionable"
+                class="accion-tonal accion-tonal--info control-touch boton-presionable"
                 @click="abrirContadores(props.row)"
               >
                 <q-tooltip>Elige a qué contador apoya este auxiliar (solo uno).</q-tooltip>
@@ -308,12 +345,11 @@
                 v-if="puedeAgendar(props.row)"
                 flat
                 no-caps
-                color="primary"
                 icon="event"
                 label="Agendar junta"
                 aria-haspopup="dialog"
                 :aria-label="`Agendar junta con ${props.row.nombre}`"
-                class="control-touch boton-presionable"
+                class="accion-tonal accion-tonal--info control-touch boton-presionable"
                 @click="alPulsarAgendar(props.row, $event)"
               >
                 <q-menu
@@ -341,12 +377,11 @@
                 v-if="puedeAbrirPermisos(props.row)"
                 flat
                 no-caps
-                color="primary"
                 icon="admin_panel_settings"
                 label="Permisos"
                 aria-haspopup="dialog"
                 :aria-label="`Permisos de ${props.row.nombre}`"
-                class="control-touch boton-presionable"
+                class="accion-tonal accion-tonal--info control-touch boton-presionable"
                 @click="abrirPermisos(props.row)"
               >
                 <q-tooltip
@@ -358,12 +393,11 @@
                 v-if="session.esUsuarioSistema"
                 flat
                 no-caps
-                color="primary"
                 icon="edit"
                 label="Editar"
                 aria-haspopup="dialog"
                 :aria-label="`Editar la cuenta de ${props.row.nombre}`"
-                class="control-touch boton-presionable"
+                class="accion-tonal accion-tonal--info control-touch boton-presionable"
                 @click="abrirEditar(props.row)"
               >
                 <q-tooltip>Cambia el nombre, el correo o el rol de esta cuenta.</q-tooltip>
@@ -372,11 +406,10 @@
                 v-if="session.esUsuarioSistema"
                 flat
                 no-caps
-                color="primary"
                 icon="lock_reset"
                 label="Restablecer contraseña"
                 :aria-label="`Restablecer contraseña de ${props.row.nombre}`"
-                class="control-touch boton-presionable"
+                class="accion-tonal accion-tonal--info control-touch boton-presionable"
                 @click="abrirRestablecer(props.row)"
               >
                 <q-tooltip>Asigna una contraseña nueva a esta cuenta.</q-tooltip>
@@ -410,11 +443,10 @@
                     v-if="props.row.puedeVerCasos && session.esAdministrador"
                     flat
                     no-caps
-                    color="primary"
                     icon="folder_open"
                     label="Ver casos importantes"
                     :aria-label="`Ver casos importantes de ${props.row.nombre}`"
-                    class="control-touch boton-presionable"
+                    class="accion-tonal accion-tonal--info control-touch boton-presionable"
                     @click="selectCounter(props.row.id)"
                   >
                     <q-tooltip
@@ -426,12 +458,11 @@
                     v-if="props.row.puedeVerCasosDeAuxiliar && session.esAdministrador"
                     flat
                     no-caps
-                    color="primary"
                     icon="folder_open"
                     label="Ver casos importantes"
                     aria-haspopup="dialog"
                     :aria-label="`Ver casos importantes de ${props.row.nombre}`"
-                    class="control-touch boton-presionable"
+                    class="accion-tonal accion-tonal--info control-touch boton-presionable"
                     @click="abrirCasosDeAuxiliar(props.row)"
                   >
                     <q-tooltip
@@ -444,11 +475,10 @@
                     v-show="puedeGestionarPermisos"
                     flat
                     no-caps
-                    color="primary"
                     icon="groups"
                     label="Contador que apoya"
                     :aria-label="`Contador que apoya ${props.row.nombre}`"
-                    class="control-touch boton-presionable"
+                    class="accion-tonal accion-tonal--info control-touch boton-presionable"
                     @click="abrirContadores(props.row)"
                   >
                     <q-tooltip>Elige a qué contador apoya este auxiliar (solo uno).</q-tooltip>
@@ -457,12 +487,11 @@
                     v-if="puedeAgendar(props.row)"
                     flat
                     no-caps
-                    color="primary"
                     icon="event"
                     label="Agendar junta"
                     aria-haspopup="dialog"
                     :aria-label="`Agendar junta con ${props.row.nombre}`"
-                    class="control-touch boton-presionable"
+                    class="accion-tonal accion-tonal--info control-touch boton-presionable"
                     @click="alPulsarAgendar(props.row, $event)"
                   >
                     <q-menu
@@ -492,12 +521,11 @@
                     v-if="puedeAbrirPermisos(props.row)"
                     flat
                     no-caps
-                    color="primary"
                     icon="admin_panel_settings"
                     label="Permisos"
                     aria-haspopup="dialog"
                     :aria-label="`Permisos de ${props.row.nombre}`"
-                    class="control-touch boton-presionable"
+                    class="accion-tonal accion-tonal--info control-touch boton-presionable"
                     @click="abrirPermisos(props.row)"
                   >
                     <q-tooltip
@@ -509,12 +537,11 @@
                     v-if="session.esUsuarioSistema"
                     flat
                     no-caps
-                    color="primary"
                     icon="edit"
                     label="Editar"
                     aria-haspopup="dialog"
                     :aria-label="`Editar la cuenta de ${props.row.nombre}`"
-                    class="control-touch boton-presionable"
+                    class="accion-tonal accion-tonal--info control-touch boton-presionable"
                     @click="abrirEditar(props.row)"
                   >
                     <q-tooltip>Cambia el nombre, el correo o el rol de esta cuenta.</q-tooltip>
@@ -523,11 +550,10 @@
                     v-if="session.esUsuarioSistema"
                     flat
                     no-caps
-                    color="primary"
                     icon="lock_reset"
                     label="Restablecer contraseña"
                     :aria-label="`Restablecer contraseña de ${props.row.nombre}`"
-                    class="control-touch boton-presionable"
+                    class="accion-tonal accion-tonal--info control-touch boton-presionable"
                     @click="abrirRestablecer(props.row)"
                   >
                     <q-tooltip>Asigna una contraseña nueva a esta cuenta.</q-tooltip>

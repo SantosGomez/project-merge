@@ -261,10 +261,9 @@
             <q-btn
               flat
               no-caps
-              color="dg-acento"
               icon="print"
               label="Imprimir reporte"
-              class="control-touch boton-presionable"
+              class="control-touch boton-presionable boton-tonal"
               @click="imprimirReporte"
             >
               <q-tooltip>Imprime el Kanban o guárdalo como PDF, en hoja horizontal.</q-tooltip>

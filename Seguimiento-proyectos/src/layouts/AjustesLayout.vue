@@ -12,7 +12,7 @@
           no-caps
           icon="arrow_back"
           label="Volver a módulos"
-          class="control-touch boton-presionable ajustes-layout__volver"
+          class="boton-tonal control-touch boton-presionable ajustes-layout__volver"
           :to="{ name: 'modulos' }"
         >
           <q-tooltip>Vuelve al selector para elegir un módulo.</q-tooltip>

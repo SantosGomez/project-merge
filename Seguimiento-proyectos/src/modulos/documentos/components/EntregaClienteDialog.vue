@@ -187,18 +187,18 @@
       <q-card-actions align="right" class="q-pr-md q-pb-md q-gutter-sm">
         <q-btn
           label="Cancelar"
-          color="grey-8"
           flat
           :disable="guardando"
-          class="control-touch boton-presionable"
+          class="boton-tonal control-touch boton-presionable"
           @click="cerrar"
         />
         <q-btn
+          unelevated
           label="Confirmar entrega"
           color="primary"
           icon-right="task_alt"
           :loading="guardando"
-          class="control-touch boton-presionable"
+          class="boton-moderno control-touch boton-presionable"
           @click="confirmarEntrega"
         >
           <q-tooltip>Registrar la entrega con las dos firmas y generar el acuse</q-tooltip>
@@ -229,15 +229,14 @@
           <q-btn
             flat
             label="Seguir capturando"
-            color="grey-8"
             v-close-popup
-            class="control-touch boton-presionable"
+            class="boton-tonal control-touch boton-presionable"
           />
           <q-btn
             label="Descartar"
             color="negative"
             unelevated
-            class="control-touch boton-presionable"
+            class="boton-moderno control-touch boton-presionable"
             @click="confirmarDescarte"
           />
         </q-card-actions>

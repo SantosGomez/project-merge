@@ -121,8 +121,7 @@
             flat
             no-caps
             label="Cancelar"
-            color="primary"
-            class="control-touch boton-presionable"
+            class="boton-tonal control-touch boton-presionable"
             :disable="guardando"
             @click="cerrar"
           >
@@ -135,7 +134,7 @@
             icon="save"
             no-caps
             unelevated
-            class="control-touch boton-presionable"
+            class="boton-moderno control-touch boton-presionable"
             :loading="guardando"
             :disable="guardando || cargandoDia"
           >

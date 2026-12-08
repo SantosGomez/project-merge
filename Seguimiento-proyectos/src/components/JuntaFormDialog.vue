@@ -185,7 +185,7 @@
               no-caps
               icon="backspace"
               label="Quitar el texto anterior"
-              class="junta-form__quitar-antes control-touch boton-presionable"
+              class="boton-tonal junta-form__quitar-antes control-touch boton-presionable"
               @click="textoAntiguoQuitado = true"
             >
               <q-tooltip>Deja la junta sin cliente: borra el texto que tenía escrito.</q-tooltip>
@@ -303,7 +303,7 @@
               no-caps
               icon="refresh"
               label="Reintentar la lista de personas"
-              class="control-touch boton-presionable junta-form__reintentar"
+              class="boton-tonal control-touch boton-presionable junta-form__reintentar"
               @click="cargarPersonas"
             >
               <q-tooltip>Vuelve a pedir la lista de personas que puedes invitar.</q-tooltip>
@@ -364,7 +364,7 @@
             flat
             no-caps
             label="Cancelar"
-            class="control-touch boton-presionable"
+            class="boton-tonal control-touch boton-presionable"
             :disable="guardando"
             @click="cerrar"
           >
@@ -377,7 +377,7 @@
             :icon="modoEdicion ? 'save' : 'add_circle'"
             no-caps
             unelevated
-            class="control-touch boton-presionable"
+            class="boton-moderno control-touch boton-presionable"
             :loading="guardando"
             :disable="guardando"
           >
@@ -410,7 +410,7 @@
               flat
               no-caps
               label="Seguir editando"
-              class="control-touch boton-presionable"
+              class="boton-tonal control-touch boton-presionable"
             >
               <q-tooltip>Vuelve al formulario con todo lo que escribiste.</q-tooltip>
             </q-btn>
@@ -419,7 +419,7 @@
               unelevated
               no-caps
               label="Descartar"
-              class="control-touch boton-presionable"
+              class="boton-moderno control-touch boton-presionable"
               @click="descartar"
             >
               <q-tooltip>Cierra el formulario y pierde lo que escribiste.</q-tooltip>
