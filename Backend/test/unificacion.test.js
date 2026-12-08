@@ -82,10 +82,10 @@ describe('unificación: esquema del seed', () => {
     await seedDatabase({ cuentasDemo: false });
     const [{ empresas }] = await query('SELECT COUNT(*) AS empresas FROM empresas');
     const [{ departamentos }] = await query('SELECT COUNT(*) AS departamentos FROM departamentos');
-    const [{ tipos }] = await query('SELECT COUNT(*) AS tipos FROM tipos_documento');
+    const [{ tipos }] = await query('SELECT COUNT(*) AS tipos FROM tipos_documento WHERE nombre = ?', ['Estado de cuenta bancario']);
     assert.strictEqual(Number(empresas), 2);
     assert.strictEqual(Number(departamentos), 4);
-    assert.strictEqual(Number(tipos), 5);
+    assert.strictEqual(Number(tipos), 1);
   });
 
   test('ninguna cuenta queda sin módulo: la que no tenía ninguno recibe seguimiento', async () => {

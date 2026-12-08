@@ -3,6 +3,7 @@ const { formatearFechaISO, calcularFechaVencimiento } = require('../utils/dateUt
 const { hashPassword } = require('../utils/passwordUtils');
 const UserModel = require('../models/UserModel');
 const { registrar } = require('./bitacoraSeguridad');
+const { TIPOS_DOCUMENTO, TIPOS_DOCUMENTO_ANTERIORES } = require('../config/tiposDocumento');
 
 // Cuentas demo del seed, solo para desarrollo y pruebas: se crean únicamente con SEED_CUENTAS_DEMO=true.
 // Sus contraseñas están en el código, así que nunca deben existir en un servidor real.
@@ -1024,17 +1025,28 @@ async function migrarTablasDocumentos() {
       'Legal', 'Trámites legales y corporativos',
     ]
   );
-  await sembrarSiVacia(
-    'tipos_documento',
-    'INSERT INTO tipos_documento (nombre, descripcion) VALUES (?, ?), (?, ?), (?, ?), (?, ?), (?, ?)',
-    [
-      'Constancia de Situación Fiscal', 'Constancia actualizada emitida por el SAT',
-      'Opinión de Cumplimiento', 'Opinión en sentido positivo del SAT',
-      'Declaración Mensual', 'Declaración de impuestos mensuales',
-      'Firma Electrónica (FIEL)', 'Archivos .cer y .key',
-      'Comprobante de Pago', 'Facturas, recibos de pago y vouchers',
-    ]
-  );
+  await sembrarTiposDocumento();
+}
+
+/**
+ * Rebanada 96: deja el catálogo de tipos de documento de los formatos reales. Repetible y sin borrar datos:
+ * agrega los que faltan y quita los de la maqueta solo si ningún documento ni requerido los usa.
+ */
+async function sembrarTiposDocumento() {
+  for (const { nombre, descripcion } of TIPOS_DOCUMENTO) {
+    const [existe] = await query('SELECT id FROM tipos_documento WHERE nombre = ? LIMIT 1', [nombre]);
+    if (!existe) {
+      await query('INSERT INTO tipos_documento (nombre, descripcion) VALUES (?, ?)', [nombre, descripcion]);
+    }
+  }
+  for (const nombre of TIPOS_DOCUMENTO_ANTERIORES) {
+    await query(
+      `DELETE FROM tipos_documento WHERE nombre = ?
+         AND NOT EXISTS (SELECT 1 FROM documentos d WHERE d.tipo_doc_id = tipos_documento.id)
+         AND NOT EXISTS (SELECT 1 FROM cliente_doc_requeridos r WHERE r.tipo_doc_id = tipos_documento.id)`,
+      [nombre]
+    );
+  }
 }
 
 async function sembrarSiVacia(tabla, sql, params) {

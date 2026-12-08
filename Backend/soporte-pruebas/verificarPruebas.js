@@ -119,6 +119,7 @@ const MINIMOS = {
   'suscripcionesPush.test.js': 16,
   'envioPush.test.js': 12,
   'tiposActividad.test.js': 13,
+  'tiposDocumento.test.js': 4,
   'tokenUtils.test.js': 9,
   'unificacion.test.js': 21,
   'userModel.test.js': 5,
