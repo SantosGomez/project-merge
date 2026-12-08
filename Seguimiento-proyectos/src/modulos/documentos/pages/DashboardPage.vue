@@ -142,15 +142,6 @@
 
           <!-- Búsqueda y Filtros -->
           <div class="barra-filtros q-mt-xs-sm q-mt-md-none">
-            <q-toggle
-              v-if="esContador"
-              v-model="soloMisDocumentos"
-              label="Mis documentos"
-              color="primary"
-              dense
-              class="text-weight-medium text-grey-8"
-            />
-
             <q-input
               v-model="filter"
               dense
@@ -858,7 +849,8 @@ const puedeCambiarEstado = computed(
 )
 // El filtro «Mis documentos» es de quien tiene rol Contador en Documentos, sin depender de sus permisos (65e).
 const esContador = computed(() => sesionApp.rolDocumentos === 'Contador')
-const soloMisDocumentos = ref(false)
+// Quien tiene rol Contador ve solo sus documentos, sin interruptor para ver los de todos.
+const soloMisDocumentos = computed(() => esContador.value)
 
 // Además del rol, el documento: solo lo cambia su contador asignado o un
 // administrador, y solo por los caminos permitidos (la regla es la del servidor).

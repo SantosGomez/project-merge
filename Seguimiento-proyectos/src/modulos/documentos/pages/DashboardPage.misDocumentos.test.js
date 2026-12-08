@@ -19,16 +19,16 @@ describe('Dashboard — rebanada D.3: filtro «Mis documentos» para rol Contado
     )
   })
 
-  test('DashboardPage.vue: toggle de «Mis documentos» condicionado a rol Contador', () => {
-    assert.match(
+  test('DashboardPage.vue: el contador ve solo lo suyo, sin interruptor', () => {
+    assert.doesNotMatch(
       FUENTE_DASHBOARD,
-      /<q-toggle\b[^>]*v-model="soloMisDocumentos"[^>]*>/,
-      'Debe existir un q-toggle vinculado a soloMisDocumentos',
+      /<q-toggle\b[^>]*soloMisDocumentos/,
+      'No debe haber interruptor para ver los documentos de todos',
     )
     assert.match(
       FUENTE_DASHBOARD,
-      /v-if="esContador"/,
-      'El toggle debe estar condicionado a esContador',
+      /soloMisDocumentos\s*=\s*computed\(\(\)\s*=>\s*esContador\.value\)/,
+      'soloMisDocumentos debe ser siempre verdadero para el contador',
     )
     assert.match(
       FUENTE_DASHBOARD,
