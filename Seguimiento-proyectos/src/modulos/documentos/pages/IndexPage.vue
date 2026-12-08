@@ -279,54 +279,49 @@
                 <div class="row q-col-gutter-md">
                   <!-- Selector de Tipo con ellipsis y tooltip -->
                   <div class="col-12 col-sm">
-                    <q-select
-                      v-model="form.tipoDocumento"
-                      :options="opcionesTiposDocumento"
+                    <!-- El tipo se elige en un modal con búsqueda y tarjetas, igual que el cliente. -->
+                    <q-input
+                      :model-value="form.tipoDocumento"
                       label="Tipo de documento *"
                       name="tipoDocumento"
-                      autocomplete="off"
+                      placeholder="Haz clic para buscar y elegir"
                       outlined
                       dense
-                      options-dense
-                      dropdown-icon="expand_more"
-                      popup-content-class="menu-seleccion-custom"
-                      transition-show="jump-down"
-                      transition-hide="jump-up"
-                      class="selector-moderno"
+                      readonly
+                      ref="campoTipo"
+                      class="campo-cliente selector-moderno"
+                      lazy-rules="ondemand"
                       :disable="formularioBloqueado"
                       :rules="[(val) => !!val || 'Elige el tipo de documento']"
+                      @click="abrirSelectorTipo"
+                      @keydown.enter.prevent="abrirSelectorTipo"
+                      @keydown.space.prevent="abrirSelectorTipo"
                     >
                       <template #prepend>
                         <q-icon name="article" color="primary" />
                       </template>
-                      <template #selected-item="scope">
-                        <span class="text-weight-medium text-primary ellipsis">
-                          {{ scope.opt?.label ?? scope.opt }}
-                        </span>
-                      </template>
-                      <template #option="{ itemProps, opt, selected }">
-                        <q-item
-                          v-bind="itemProps"
-                          :class="['item-opcion-custom', { 'opcion-seleccionada': selected }]"
+                      <template #append>
+                        <q-btn
+                          icon="search"
+                          flat
+                          round
+                          dense
+                          color="primary"
+                          aria-label="Buscar y elegir tipo de documento"
+                          :disable="formularioBloqueado"
+                          @click.stop="abrirSelectorTipo"
+                          class="control-touch boton-presionable"
                         >
-                          <q-item-section avatar class="item-seccion-icono">
-                            <q-icon
-                              name="description"
-                              size="18px"
-                              :class="selected ? 'text-primary' : 'text-grey-8'"
-                            />
-                          </q-item-section>
-                          <q-item-section>
-                            <q-item-label class="text-weight-medium">
-                              {{ opt?.label ?? opt }}
-                            </q-item-label>
-                          </q-item-section>
-                          <q-item-section v-if="selected" side>
-                            <q-icon name="check" size="16px" color="primary" />
-                          </q-item-section>
-                        </q-item>
+                          <q-tooltip>Buscar y elegir tipo de documento</q-tooltip>
+                        </q-btn>
                       </template>
-                    </q-select>
+                    </q-input>
+                    <SelectorTipoDocumentoDialogo
+                      v-model="mostrarSelectorTipo"
+                      :tipos="catalogos.tiposDocumento"
+                      :seleccionado="form.tipoDocumento"
+                      @elegir="elegirTipo"
+                    />
                   </div>
 
                   <div class="col-12 col-sm-6">
@@ -1044,6 +1039,7 @@ import { esErrorHTTP, detallesDeError } from '@/modulos/documentos/servicios/cli
 import { estiloDePrioridadDocumento } from '@/modulos/documentos/composables/prioridadVista.js'
 import AcuseImprimir from '@/modulos/documentos/components/AcuseImprimir.vue'
 import SelectorClienteDialogo from '@/modulos/documentos/components/SelectorClienteDialogo.vue'
+import SelectorTipoDocumentoDialogo from '@/modulos/documentos/components/SelectorTipoDocumentoDialogo.vue'
 import AutollenadoDialogo from '@/modulos/documentos/components/AutollenadoDialogo.vue'
 
 const $q = useQuasar()
@@ -1104,7 +1100,18 @@ const elegirCliente = async (id) => {
   await nextTick()
   campoCliente.value?.validate()
 }
-const opcionesTiposDocumento = computed(() => catalogos.tiposDocumento.map((t) => t.nombre))
+// Tipo de documento: se elige en el modal `SelectorTipoDocumentoDialogo`; el formulario guarda el nombre.
+const mostrarSelectorTipo = ref(false)
+const campoTipo = ref(null)
+const abrirSelectorTipo = () => {
+  if (!formularioBloqueado.value) mostrarSelectorTipo.value = true
+}
+// Igual que el cliente: el campo valida solo al enviar y aquí se revalida para quitar un error anterior.
+const elegirTipo = async (nombre) => {
+  form.tipoDocumento = nombre
+  await nextTick()
+  campoTipo.value?.validate()
+}
 const opcionesDepartamentos = computed(() => catalogos.departamentos.map((d) => d.nombre))
 const opcionesContadores = computed(() =>
   catalogos.contadores.map((c) => ({ value: c.id, label: c.nombre })),

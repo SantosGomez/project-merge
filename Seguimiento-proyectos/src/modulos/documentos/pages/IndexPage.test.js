@@ -490,16 +490,27 @@ describe('Campos sin tooltip redundante', () => {
     )
   })
 
-  test('el selector de tipo muestra la opción elegida sin repetirla en un tooltip', () => {
-    const inicio = PLANTILLA.indexOf('v-model="form.tipoDocumento"')
-    const fin = PLANTILLA.indexOf('</q-select>', inicio)
-    const selector = PLANTILLA.slice(inicio, fin)
+  test('el campo de tipo abre el modal como Cliente y no repite el tipo en un tooltip', () => {
+    const marca = PLANTILLA.indexOf('name="tipoDocumento"')
+    assert.notEqual(marca, -1, 'existe el campo de tipo de documento')
+    const inicio = PLANTILLA.lastIndexOf('<q-input', marca)
+    const fin = PLANTILLA.indexOf('</q-input>', marca)
+    const campo = PLANTILLA.slice(inicio, fin)
 
     assert.match(
-      selector,
-      /\{\{\s*scope\.opt\?\.label \?\? scope\.opt\s*\}\}/,
-      'el selector muestra el tipo elegido',
+      campo,
+      /class="campo-cliente selector-moderno"/,
+      'usa el estilo del campo de cliente',
     )
-    assert.doesNotMatch(selector, /q-tooltip/, 'no repite el tipo en un tooltip')
+    assert.match(campo, /:model-value="form\.tipoDocumento"/, 'el campo muestra el tipo elegido')
+    assert.match(campo, /readonly/)
+    assert.match(campo, /@click="abrirSelectorTipo"/)
+    assert.doesNotMatch(
+      campo,
+      /<q-tooltip[^>]*>\{\{\s*form\.tipoDocumento\s*\}\}<\/q-tooltip>/,
+      'no repite el tipo en un tooltip',
+    )
+    assert.match(PLANTILLA, /<SelectorTipoDocumentoDialogo[\s\S]*?@elegir="elegirTipo"/)
+    assert.doesNotMatch(PLANTILLA, /v-model="form\.tipoDocumento"/, 'ya no es un q-select')
   })
 })

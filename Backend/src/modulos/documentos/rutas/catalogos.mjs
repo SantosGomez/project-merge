@@ -31,7 +31,7 @@ export async function rutaCatalogos(pool, clientesPropiosDe = null) {
 
     // 2. Tipos de documento (obligatorio: si vacío → [])
     const [tiposDocumento] = await pool.query(
-      `SELECT id, nombre FROM tipos_documento ORDER BY nombre`
+      `SELECT id, nombre, descripcion FROM tipos_documento ORDER BY nombre`
     );
 
     // 3. Departamentos (obligatorio: si vacío → [])

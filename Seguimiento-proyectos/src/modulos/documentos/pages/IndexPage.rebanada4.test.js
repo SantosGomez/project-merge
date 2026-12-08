@@ -16,9 +16,9 @@ const entre = (fuente, inicio, cierre) => {
 }
 
 describe('Recepción — rebanada 4: selectores modernos y formulario responsivo', () => {
-  test('los seis selectores del formulario usan el patrón moderno completo', () => {
+  test('los cinco selectores del formulario usan el patrón moderno completo', () => {
     const bloques = bloquesSelect()
-    assert.ok(bloques.length >= 6, `Se esperaban al menos 6 q-select, hay ${bloques.length}`)
+    assert.ok(bloques.length >= 5, `Se esperaban al menos 5 q-select, hay ${bloques.length}`)
     bloques.forEach((bloque, i) => {
       const campo = bloque.match(/v-model="(form\.[a-zA-Z]+)"/)?.[1] || `#${i}`
       assert.match(bloque, /class="[^"]*selector-moderno/, `${campo} sin selector-moderno`)
@@ -42,6 +42,11 @@ describe('Recepción — rebanada 4: selectores modernos y formulario responsivo
     assert.match(bloque, /getPrioridadFondo/)
     assert.match(bloque, /opt\?\.label \?\? opt|opt\?\.value \?\? opt/)
     assert.match(bloque, /punto-estado-sm/)
+  })
+
+  test('el campo de tipo de documento usa el estilo moderno, como el de cliente', () => {
+    const bloque = entre(PAGINA, 'ref="campoTipo"', '</q-input>')
+    assert.match(bloque, /class="[^"]*selector-moderno/)
   })
 
   test('el campo de cliente usa el estilo moderno de selectores', () => {

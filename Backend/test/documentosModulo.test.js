@@ -169,6 +169,7 @@ describe('módulo de documentos: acceso', () => {
     for (const llave of ['empresas', 'tiposDocumento', 'departamentos', 'contadores', 'clientes']) {
       assert.ok(Array.isArray(r.body[llave]), llave);
     }
+    assert.ok(r.body.tiposDocumento.every((x) => 'descripcion' in x), 'cada tipo trae su descripción para el selector');
     const ids = r.body.contadores.map((c) => c.id);
     assert.ok(ids.includes(cuentas.contador.id), 'los contadores salen de usuario_modulos');
     assert.ok(!ids.includes(cuentas.sinModulo.id));
