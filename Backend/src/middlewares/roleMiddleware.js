@@ -152,8 +152,9 @@ async function requireConsultaDirectorio(req, res, next) {
 }
 
 /**
- * Middleware del alta de clientes del catálogo (Ajustes): permite a administrador, usuarios_de_sistema
- * y recepcionista. Editar clientes y cambiar sus contadores sigue con requireAdminOrSistema.
+ * Middleware del alta de clientes del catálogo (Ajustes): permite a administrador, usuarios_de_sistema,
+ * recepcionista y a quien tiene «edicion» en «Modificar clientes (Ajustes)». Cambiar sus contadores sigue
+ * con requireAdminOrSistema.
  * @param {Object} req - Objeto de petición (debe contener req.user con rol).
  * @param {Object} res - Objeto de respuesta.
  * @param {Function} next - Función siguiente del middleware.
@@ -166,14 +167,14 @@ async function requireAltaClientes(req, res, next) {
     return;
   }
 
-  if (!['administrador', 'usuarios_de_sistema', 'recepcionista'].includes(req.user.rol)) {
-    res.status(403).json(
-      buildError('Rol insuficiente', 'usuario autenticado', 'Se requiere rol de administrador, usuario de sistema o recepcionista para dar de alta clientes')
-    );
+  if (['administrador', 'usuarios_de_sistema', 'recepcionista'].includes(req.user.rol)) {
+    next();
     return;
   }
 
-  next();
+  // Quien tiene «edicion» en «Modificar clientes (Ajustes)» también da de alta; sin ella, 403 del permiso.
+  const { requierePermiso } = require('./permisos');
+  await requierePermiso('seguimiento', 'clientes_ajustes', 'edicion')(req, res, next);
 }
 
 /**

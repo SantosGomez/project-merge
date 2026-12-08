@@ -339,7 +339,7 @@ import { SCREEN_STATES, screenState } from '../utils/screenState.js'
 const $q = useQuasar()
 const session = useSessionStore()
 
-const puedeAgregar = computed(() => puedeAgregarClientes(session.rol))
+const puedeAgregar = computed(() => puedeAgregarClientes(session.rol, session))
 // Activar o desactivar y asignar contadores: solo administrador y sistemas.
 const puedeEditar = computed(() => puedeEditarClientes(session.rol))
 // Editar los datos del cliente: también quien tiene «Modificar clientes (Ajustes)» (75).
@@ -350,7 +350,7 @@ const textoAyuda = computed(() => {
     return 'Consulta los clientes con su clave, razón social, RFC, contadores y estado. Aquí puedes dar de alta clientes, editar sus datos, asignarles contadores y desactivarlos o activarlos.'
   }
   if (puedeEditarDatos.value) {
-    return 'Consulta los clientes con su clave, razón social, RFC, contadores y estado. Puedes editar los datos de cualquier cliente; para dar de alta, activar, desactivar o cambiar los contadores de uno, pídelo a un administrador.'
+    return 'Consulta los clientes con su clave, razón social, RFC, contadores y estado. Puedes dar de alta clientes y editar los datos de cualquiera; para activar, desactivar o cambiar los contadores de uno, pídelo a un administrador.'
   }
   return 'Consulta los clientes con su clave, razón social, RFC, contadores y estado. Puedes dar de alta un cliente nuevo; para cambiar uno ya registrado, pídelo a un administrador.'
 })

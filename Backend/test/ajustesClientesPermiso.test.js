@@ -126,12 +126,22 @@ for (const quien of ['contador', 'administrativo']) {
       assert.strictEqual(despues.telefono, antes.telefono);
     });
 
-    test('recibe 403 al cambiar contadores o dar de alta', async () => {
+    test('recibe 403 al cambiar contadores', async () => {
       await fijar(quien, 'edicion');
       const contadores = await pedir(quien, 'PUT', `/ajustes/clientes/${clienteAjeno.id}/contadores`, { contadores: [] });
       assert.strictEqual(contadores.statusCode, 403);
-      const alta = await pedir(quien, 'POST', '/ajustes/clientes', { clave: clave(), nombre: 'zz_test_ alta' });
-      assert.strictEqual(alta.statusCode, 403);
+    });
+
+    test('da de alta un cliente con «edicion» y recibe 403 sin ella', async () => {
+      await fijar(quien, 'edicion');
+      const alta = await pedir(quien, 'POST', '/ajustes/clientes', { clave: clave(), nombre: 'zz_test_ alta permiso' });
+      assert.strictEqual(alta.statusCode, 201, JSON.stringify(alta.body));
+      await query('DELETE FROM cliente_contador WHERE cliente_id = ?', [alta.body.cliente.id]);
+      await query('DELETE FROM clientes WHERE id = ?', [alta.body.cliente.id]);
+
+      await fijar(quien, 'lectura');
+      const sin = await pedir(quien, 'POST', '/ajustes/clientes', { clave: clave(), nombre: 'zz_test_ alta sin' });
+      assert.strictEqual(sin.statusCode, 403);
     });
 
     test('su perfil trae la sección en edición (la usa el frontend)', async () => {

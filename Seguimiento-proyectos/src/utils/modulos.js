@@ -242,11 +242,14 @@ export const pestanasDeAjustes = (sesion) => {
 }
 
 /**
- * Quién da de alta clientes en Ajustes: administrador, sistemas y recepcionista (igual que el backend).
+ * Quién da de alta clientes en Ajustes: administrador, sistemas, recepcionista y quien tiene
+ * «Modificar clientes (Ajustes)» (igual que el backend).
  * @param {string|null|undefined} rol - rol general de la cuenta.
+ * @param {{ permisos?: Object }|null} [sesion] - store de sesión.
  */
-export const puedeAgregarClientes = (rol) =>
-  [PROFILES.administrador, PROFILES.sistema, PROFILES.recepcionista].includes(rol)
+export const puedeAgregarClientes = (rol, sesion) =>
+  [PROFILES.administrador, PROFILES.sistema, PROFILES.recepcionista].includes(rol) ||
+  tienePermisoDeClientes(sesion)
 
 /**
  * Quién edita clientes, los activa o desactiva y les asigna contadores: administrador y sistemas.

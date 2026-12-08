@@ -291,7 +291,10 @@ describe('Ajustes clientes: tabla con acciones por rol', () => {
     assert.match(bloque, /aria-haspopup="dialog"/)
     assert.match(bloque, /boton-presionable/)
     assert.match(bloque, /<q-tooltip>[^<]+<\/q-tooltip>/)
-    assert.match(lista, /puedeAgregar = computed\(\(\) => puedeAgregarClientes\(session\.rol\)\)/)
+    assert.match(
+      lista,
+      /puedeAgregar = computed\(\(\) => puedeAgregarClientes\(session\.rol, session\)\)/,
+    )
     assert.match(lista, /puedeEditar = computed\(\(\) => puedeEditarClientes\(session\.rol\)\)/)
   })
 

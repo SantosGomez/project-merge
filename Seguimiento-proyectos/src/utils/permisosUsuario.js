@@ -39,7 +39,7 @@ const SECCIONES = Object.freeze({
     clientes_ajustes: {
       nombre: 'Modificar clientes (Ajustes)',
       ayuda:
-        'Editar la razón social, clave, RFC, correo y teléfono de cualquier cliente en Ajustes. No da de alta, activa ni cambia contadores.',
+        'Dar de alta clientes y editar la razón social, clave, RFC, correo y teléfono de cualquiera en Ajustes. No activa, desactiva ni cambia contadores.',
     },
   },
   documentos: {
