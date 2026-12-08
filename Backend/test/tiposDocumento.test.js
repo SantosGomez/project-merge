@@ -55,7 +55,7 @@ describe("catálogo de tipos de documento", () => {
 
   test("un tipo de la maqueta que nadie usa se quita", async () => {
     const nombre = "Firma Electrónica (FIEL)";
-    assert.ok(TIPOS_DOCUMENTO_ANTERIORES.includes(nombre));
+    assert.ok(nombre in TIPOS_DOCUMENTO_ANTERIORES);
     await query(
       "INSERT INTO tipos_documento (nombre, descripcion) VALUES (?, ?)",
       [nombre, "Archivos .cer y .key"],
@@ -68,35 +68,59 @@ describe("catálogo de tipos de documento", () => {
     assert.strictEqual(filas.length, 0);
   });
 
-  test("un tipo de la maqueta con documentos ligados se conserva", async () => {
-    const nombre = "Declaración Mensual";
-    const [existente] = await query(
-      "SELECT id FROM tipos_documento WHERE nombre = ? LIMIT 1",
-      [nombre],
-    );
-    const tipoId = existente
-      ? existente.id
-      : (
-          await query(
-            "INSERT INTO tipos_documento (nombre, descripcion) VALUES (?, ?)",
-            [nombre, "prueba"],
-          )
-        ).insertId;
+  test("un tipo de la maqueta con documentos o requeridos pasa al tipo equivalente y se quita", async () => {
+    const asegurarTipo = async (nombre) => {
+      const [existente] = await query(
+        "SELECT id FROM tipos_documento WHERE nombre = ? LIMIT 1",
+        [nombre],
+      );
+      return existente
+        ? existente.id
+        : (
+            await query(
+              "INSERT INTO tipos_documento (nombre, descripcion) VALUES (?, ?)",
+              [nombre, "prueba"],
+            )
+          ).insertId;
+    };
+    const tipoDocumentoViejo = await asegurarTipo("Declaración Mensual");
+    const tipoRequeridoViejo = await asegurarTipo("Comprobante de Pago");
     const contador = await crearUsuarioDePrueba("contador");
     const { id: clienteId } = await crearClienteDePrueba(contador.id);
-    await query(
+    const { insertId: documentoId } = await query(
       `INSERT INTO documentos (folio, cliente_id, empresa_id, tipo_doc_id, departamento_id, usuario_recep_id, via_entrega, periodo, asunto)
        VALUES (?, ?, (SELECT id FROM empresas LIMIT 1), ?, (SELECT id FROM departamentos LIMIT 1), ?, 'CORREO', '2026-11', 'Prueba 96')`,
-      [FOLIO, clienteId, tipoId, contador.id],
+      [FOLIO, clienteId, tipoDocumentoViejo, contador.id],
     );
+    const { insertId: requeridoId } = await query(
+      "INSERT INTO cliente_doc_requeridos (cliente_id, tipo_doc_id, periodo) VALUES (?, ?, '2026-11')",
+      [clienteId, tipoRequeridoViejo],
+    );
+
     await seedDatabase({ cuentasDemo: false });
-    const filas = await query("SELECT id FROM tipos_documento WHERE id = ?", [
-      tipoId,
-    ]);
-    assert.strictEqual(
-      filas.length,
-      1,
-      "sigue existiendo porque tiene un documento",
+
+    const idDe = async (nombre) =>
+      (
+        await query("SELECT id FROM tipos_documento WHERE nombre = ?", [nombre])
+      )[0]?.id;
+    const [documento] = await query(
+      "SELECT tipo_doc_id FROM documentos WHERE id = ?",
+      [documentoId],
     );
+    const [requerido] = await query(
+      "SELECT tipo_doc_id FROM cliente_doc_requeridos WHERE id = ?",
+      [requeridoId],
+    );
+    assert.strictEqual(
+      documento.tipo_doc_id,
+      await idDe(TIPOS_DOCUMENTO_ANTERIORES["Declaración Mensual"]),
+    );
+    assert.strictEqual(
+      requerido.tipo_doc_id,
+      await idDe(TIPOS_DOCUMENTO_ANTERIORES["Comprobante de Pago"]),
+    );
+    for (const viejo of Object.keys(TIPOS_DOCUMENTO_ANTERIORES)) {
+      assert.strictEqual(await idDe(viejo), undefined, `${viejo} ya no existe`);
+    }
   });
 });

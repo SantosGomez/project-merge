@@ -79,13 +79,17 @@ const TIPOS_DOCUMENTO = Object.freeze([
   },
 ]);
 
-/** Tipos de la maqueta original: se quitan del catálogo solo si ningún documento ni requerido los usa. */
-const TIPOS_DOCUMENTO_ANTERIORES = Object.freeze([
-  "Constancia de Situación Fiscal",
-  "Opinión de Cumplimiento",
-  "Declaración Mensual",
-  "Firma Electrónica (FIEL)",
-  "Comprobante de Pago",
-]);
+/**
+ * Tipos de la maqueta original y el tipo del catálogo al que pasan sus documentos y requeridos
+ * antes de quitarlos. «Opinión de Cumplimiento» y «Firma Electrónica» no tienen equivalente
+ * claro: van a «Otro».
+ */
+const TIPOS_DOCUMENTO_ANTERIORES = Object.freeze({
+  "Constancia de Situación Fiscal": "Acta, poder y documentos legales",
+  "Opinión de Cumplimiento": "Otro",
+  "Declaración Mensual": "Declaraciones y acuses",
+  "Firma Electrónica (FIEL)": "Otro",
+  "Comprobante de Pago": "Comprobante de pago o depósito",
+});
 
 module.exports = { TIPOS_DOCUMENTO, TIPOS_DOCUMENTO_ANTERIORES };

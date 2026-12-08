@@ -1031,7 +1031,8 @@ async function migrarTablasDocumentos() {
 
 /**
  * Rebanada 96: deja el catálogo de tipos de documento de los formatos reales. Repetible y sin borrar datos:
- * agrega los que faltan y quita los de la maqueta solo si ningún documento ni requerido los usa.
+ * agrega los que faltan y quita los de la maqueta, pasando antes sus documentos y requeridos al tipo
+ * equivalente del catálogo nuevo (rebanada 98).
  */
 async function sembrarTiposDocumento() {
   for (const { nombre, descripcion } of TIPOS_DOCUMENTO) {
@@ -1040,13 +1041,13 @@ async function sembrarTiposDocumento() {
       await query('INSERT INTO tipos_documento (nombre, descripcion) VALUES (?, ?)', [nombre, descripcion]);
     }
   }
-  for (const nombre of TIPOS_DOCUMENTO_ANTERIORES) {
-    await query(
-      `DELETE FROM tipos_documento WHERE nombre = ?
-         AND NOT EXISTS (SELECT 1 FROM documentos d WHERE d.tipo_doc_id = tipos_documento.id)
-         AND NOT EXISTS (SELECT 1 FROM cliente_doc_requeridos r WHERE r.tipo_doc_id = tipos_documento.id)`,
-      [nombre]
-    );
+  for (const [viejo, nuevo] of Object.entries(TIPOS_DOCUMENTO_ANTERIORES)) {
+    const [tipoViejo] = await query('SELECT id FROM tipos_documento WHERE nombre = ? LIMIT 1', [viejo]);
+    const [tipoNuevo] = await query('SELECT id FROM tipos_documento WHERE nombre = ? LIMIT 1', [nuevo]);
+    if (!tipoViejo || !tipoNuevo) continue;
+    await query('UPDATE documentos SET tipo_doc_id = ? WHERE tipo_doc_id = ?', [tipoNuevo.id, tipoViejo.id]);
+    await query('UPDATE cliente_doc_requeridos SET tipo_doc_id = ? WHERE tipo_doc_id = ?', [tipoNuevo.id, tipoViejo.id]);
+    await query('DELETE FROM tipos_documento WHERE id = ?', [tipoViejo.id]);
   }
 }
 
