@@ -18,8 +18,9 @@ const entre = (inicio, cierre) => {
 describe('Direccionamiento — rebanada 5: filtros modernos, encabezado y métricas responsivas', () => {
   test('el encabezado envuelve en móvil en vez de encogerse', () => {
     const bloque = entre('<!-- Encabezado -->', '<!-- Tarjetas:')
-    assert.match(bloque, /class="col-12 col-sm"/)
-    assert.match(bloque, /class="col-12 col-sm-auto/)
+    // Bajo 1024 px el título y los botones se apilan: a 800 px el título quedaba apretado.
+    assert.match(bloque, /class="col-12 col-md"/)
+    assert.match(bloque, /class="col-12 col-md-auto/)
   })
 
   test('las métricas pasan a 2 por fila en tablet y 3 en escritorio', () => {

@@ -3,7 +3,7 @@
     <SeccionAnimada>
       <!-- Encabezado -->
       <div class="row items-center justify-between q-mb-md">
-        <div class="col-12 col-sm">
+        <div class="col-12 col-md">
           <div class="text-h5 text-weight-bold text-primary">
             Direccionamiento y Recepción Contable
           </div>
@@ -11,7 +11,7 @@
             Entrega formal de documentación del área de recepción al contador asignado
           </div>
         </div>
-        <div class="col-12 col-sm-auto row q-gutter-sm">
+        <div class="col-12 col-md-auto row q-gutter-sm">
           <q-btn
             icon="refresh"
             flat
@@ -123,10 +123,10 @@
           <!-- Filtros y Tabla -->
           <q-card class="shadow-2 rounded-borders bg-white">
             <q-card-section class="row items-center justify-between q-pb-none q-col-gutter-md">
-              <div class="col-12 col-sm text-h6 text-weight-bold text-grey-8">
+              <div class="col-12 col-md text-h6 text-weight-bold text-grey-8">
                 Documentos por Entregar
               </div>
-              <div class="col-12 col-sm-auto row q-col-gutter-sm items-center">
+              <div class="col-12 col-md-auto row q-col-gutter-sm items-center">
                 <q-toggle
                   v-model="mostrarEntregados"
                   label="Mostrar entregados"

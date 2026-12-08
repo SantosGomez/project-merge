@@ -10,13 +10,11 @@
     <div class="zona-impresion" aria-hidden="true">
       <div ref="paginaAcuse" class="pagina-acuse">
         <header class="encabezado-acuse">
-          <div class="sello-encabezado" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
-              <path
-                d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"
-              />
-            </svg>
-          </div>
+          <img
+            src="logos/PNG/DELGROW_LOGO-OF.png"
+            alt="DelGrow Business Solutions"
+            class="logo-acuse"
+          />
           <div>
             <h1 class="titulo-acuse">Acuse de entrega al cliente</h1>
             <p class="subtitulo">Grupo DCA — Entrega de trabajo terminado</p>
@@ -214,15 +212,12 @@ defineExpose({ generarPdf })
   margin-bottom: 5mm;
 }
 
-.sello-encabezado {
-  width: 10mm;
-  height: 10mm;
-  border-radius: 50%;
-  background-color: var(--dg-fondo-seleccion);
-  color: var(--dg-acento);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+/* El PNG trae margen blanco alrededor: se recorta con `cover` y se alinea a la izquierda. */
+.logo-acuse {
+  width: 40mm;
+  height: 12mm;
+  margin-left: -5mm;
+  object-fit: cover;
   flex-shrink: 0;
 }
 
