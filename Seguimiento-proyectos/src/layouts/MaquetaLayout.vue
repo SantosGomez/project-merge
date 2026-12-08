@@ -855,6 +855,7 @@ const opcionesDocumentos = computed(() => {
       'manage_search',
       'seguimiento',
     ),
+    opcion('doc-resumen', 'Resumen', 'Carga por contador y pendientes', 'analytics', 'resumen'),
   ].filter((o) => o.permitida)
 })
 

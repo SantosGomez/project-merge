@@ -13,6 +13,7 @@ const { rutaClientes, rutaConsultarCliente } = require('../modulos/documentos/ru
 const { rutaClientesFrecuentes } = require('../modulos/documentos/rutas/clientesFrecuentes.mjs');
 const { rutaConsultarRequeridos, rutaCrearRequerido } = require('../modulos/documentos/rutas/requeridos.mjs');
 const { rutaSeguimiento } = require('../modulos/documentos/rutas/seguimiento.mjs');
+const { rutaResumen } = require('../modulos/documentos/rutas/resumen.mjs');
 const {
   rutaDocumentos,
   rutaListaDocumentos,
@@ -246,6 +247,12 @@ router.get(
   '/seguimiento',
   permiso('seguimiento', 'lectura', 'Tu cuenta no tiene permisos para ver el seguimiento.'),
   manejar((req) => rutaSeguimiento(pool, req.query, null, req.documentos.rol, propiosDe(req)))
+);
+
+router.get(
+  '/resumen',
+  permiso('resumen', 'lectura', 'Tu cuenta no tiene permisos para ver el resumen de documentos.'),
+  manejar((req) => rutaResumen(pool, req.query))
 );
 
 // El acceso y el rol de cada cuenta en el módulo se administran en /ajustes/usuarios/:id/permisos (65b).

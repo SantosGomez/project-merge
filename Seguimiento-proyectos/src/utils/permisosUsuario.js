@@ -51,6 +51,10 @@ const SECCIONES = Object.freeze({
     dashboard: { nombre: 'Documentos', ayuda: 'Estado de los documentos de cada cliente.' },
     clientes: { nombre: 'Clientes', ayuda: 'Consulta del catálogo de clientes.' },
     seguimiento: { nombre: 'Seguimiento por folio o RFC', ayuda: 'Búsqueda de un documento.' },
+    resumen: {
+      nombre: 'Resumen de documentos',
+      ayuda: 'Cifras, carga por contador y documentos que requieren atención.',
+    },
   },
 })
 

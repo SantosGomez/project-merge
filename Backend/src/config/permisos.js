@@ -45,6 +45,8 @@ const CATALOGO = {
       dashboard: { administrador: 'edicion', contador: 'edicion', practicante: 'lectura' },
       clientes: { administrador: 'lectura', contador: 'lectura', practicante: 'lectura' },
       seguimiento: { administrador: 'lectura', contador: 'lectura', practicante: 'lectura' },
+      // Rebanada 97: resumen de supervisión del administrador (solo consulta).
+      resumen: { administrador: 'lectura' },
     },
   },
 };
@@ -62,6 +64,10 @@ const ROLES_QUE_PUEDEN_RECIBIR = {
     honorarios: ['administrador', 'administrativo', 'contador'],
     clientes_ajustes: ['contador', 'administrativo'],
   },
+  documentos: {
+    // Decisión del usuario (2026-12-08): el resumen de Documentos es solo del administrador.
+    resumen: ['administrador'],
+  },
 };
 
 // Nombre visible de las secciones con restricción y de los roles, para los mensajes de error.
@@ -70,6 +76,7 @@ const NOMBRE_SECCION_RESTRINGIDA = {
   auditorias: 'Auditorías',
   honorarios: 'Honorarios',
   clientes_ajustes: 'Modificar clientes (Ajustes)',
+  resumen: 'Resumen (Documentos)',
 };
 const ROL_EN_PLURAL = {
   administrador: 'administradores',

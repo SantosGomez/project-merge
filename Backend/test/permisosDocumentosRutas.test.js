@@ -186,6 +186,8 @@ const RUTAS = [
   ['GET', '/doc/clientes/999999999/requeridos', null, ['ver_directorio', 'ver_seguimiento']],
   ['POST', '/doc/clientes/999999999/requeridos', {}, ['registrar_recepcion', 'administrar_usuarios']],
   ['GET', '/doc/seguimiento', null, ['ver_seguimiento']],
+  // Rebanada 97: solo el administrador (la tabla vieja no la tenía; equivale a ver_usuarios)
+  ['GET', '/doc/resumen', null, ['ver_usuarios']],
 ];
 
 const ACCIONES_DE_LA_TABLA = [
@@ -259,6 +261,10 @@ const SECCIONES = {
       ['GET', '/doc/seguimiento'],
       ['GET', '/doc/documentos/999999999/archivos/1'],
     ],
+    edicion: [],
+  },
+  resumen: {
+    lectura: [['GET', '/doc/resumen']],
     edicion: [],
   },
 };

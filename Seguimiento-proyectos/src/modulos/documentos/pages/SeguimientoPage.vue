@@ -262,6 +262,7 @@
 import SeccionAnimada from '@/modulos/documentos/components/SeccionAnimada.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
+import { useRoute } from 'vue-router'
 import { useSesion } from '@/modulos/documentos/composables/sesion.js'
 import { formatearPeriodo } from '@/modulos/documentos/composables/fechas'
 import { estiloDeEstadoDocumento } from '@/modulos/documentos/composables/estadoDocumentoVista.js'
@@ -275,6 +276,7 @@ import { mensajeParaUsuario } from '@/modulos/documentos/servicios/cliente.js'
 
 const $q = useQuasar()
 const sesion = useSesion()
+const route = useRoute()
 
 const queryBusqueda = ref('')
 const terminoConsultado = ref('')
@@ -376,6 +378,15 @@ const buscar = () => {
 
 onMounted(() => {
   if (esCliente.value) consultar('')
+})
+
+// Desde «Resumen» se llega con el folio en la dirección (`?folio=`): el personal lo ve buscado.
+onMounted(() => {
+  const folio = typeof route.query.folio === 'string' ? route.query.folio.trim() : ''
+  if (folio && !esCliente.value) {
+    queryBusqueda.value = folio
+    consultar(folio)
+  }
 })
 </script>
 

@@ -69,6 +69,13 @@ describe('catálogo de permisos por sección', () => {
     );
   });
 
+  test('«Resumen» de Documentos solo lo puede recibir el administrador (97)', () => {
+    assert.strictEqual(puedeRecibirSeccion('documentos', 'administrador', 'resumen'), true);
+    for (const rol of ['contador', 'recepcionista', 'practicante', 'sistemas']) {
+      assert.strictEqual(puedeRecibirSeccion('documentos', rol, 'resumen'), false, rol);
+    }
+  });
+
   test('Documentos: el nivel por omisión de cada rol reproduce hayAcceso', () => {
     assert.deepStrictEqual(seccionesDe('documentos'), [
       'recepcion',
@@ -76,6 +83,7 @@ describe('catálogo de permisos por sección', () => {
       'dashboard',
       'clientes',
       'seguimiento',
+      'resumen',
     ]);
     const roles = CATALOGO.documentos.roles;
     assert.deepStrictEqual(roles, ['administrador', 'contador', 'recepcionista', 'practicante', 'sistemas']);

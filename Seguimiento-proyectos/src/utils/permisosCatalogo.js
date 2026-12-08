@@ -45,6 +45,8 @@ export const CATALOGO = {
       dashboard: { administrador: 'edicion', contador: 'edicion', practicante: 'lectura' },
       clientes: { administrador: 'lectura', contador: 'lectura', practicante: 'lectura' },
       seguimiento: { administrador: 'lectura', contador: 'lectura', practicante: 'lectura' },
+      // Rebanada 97: resumen de supervisión del administrador (solo consulta).
+      resumen: { administrador: 'lectura' },
     },
   },
 }
@@ -72,6 +74,9 @@ export const ROLES_QUE_PUEDEN_RECIBIR = {
     auditorias: ['administrador', 'contador'],
     honorarios: ['administrador', 'administrativo', 'contador'],
     clientes_ajustes: ['contador', 'administrativo'],
+  },
+  documentos: {
+    resumen: ['administrador'],
   },
 }
 

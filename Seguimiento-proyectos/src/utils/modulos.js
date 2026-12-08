@@ -57,6 +57,7 @@ const VISTAS_DOCUMENTOS = Object.freeze([
   ['doc-dashboard', 'dashboard'],
   ['doc-clientes', 'clientes'],
   ['doc-seguimiento', 'seguimiento'],
+  ['doc-resumen', 'resumen'],
 ])
 
 /**

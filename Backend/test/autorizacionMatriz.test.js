@@ -166,6 +166,7 @@ const MATRIZ = [
   ['GET', '/doc/clientes/:x/requeridos', [ADMIN]],
   ['POST', '/doc/clientes/:x/requeridos', [ADMIN], {}],
   ['GET', '/doc/seguimiento', [ADMIN]],
+  ['GET', '/doc/resumen', [ADMIN]],
   // honorarios por mes (rebanada 66b): el contador solo entra si es encargado de alguna fila y solo cambia
   // minutos en las suyas (lo prueba honorarios.test.js); aquí, sin filas, su GET da 403 y su PATCH vacío da 400
   ['GET', '/honorarios', [ADMIN, ADMINISTRATIVO]],

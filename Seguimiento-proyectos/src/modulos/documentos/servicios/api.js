@@ -135,6 +135,15 @@ export async function cambiarEstadoDocumento(id, datos) {
 }
 
 /**
+ * Obtiene el resumen del administrador: cifras, carga por contador y documentos que requieren atención.
+ * @param {string} periodo - 'YYYY-MM'
+ * @returns {Promise<Object>} Respuesta del endpoint `/resumen`: { periodo, cifras, cargaPorContador, requierenAtencion }
+ */
+export async function obtenerResumen(periodo) {
+  return get(`${BASE_DOC}/resumen?periodo=${encodeURIComponent(periodo)}`)
+}
+
+/**
  * Obtiene los expedientes para el portal de seguimiento.
  * @param {string} [q] - Término de búsqueda (folio o RFC)
  * @returns {Promise<Object>} Respuesta del endpoint: { expedientes: [...], aviso?: string }

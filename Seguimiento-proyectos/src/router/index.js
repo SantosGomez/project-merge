@@ -300,6 +300,13 @@ const routes = [
         'seguimiento',
         'Seguimiento de documentos',
       ),
+      rutaDocumentos(
+        'resumen',
+        'doc-resumen',
+        () => import('../modulos/documentos/pages/ResumenPage.vue'),
+        'resumen',
+        'Resumen de documentos',
+      ),
       // El acceso a módulos ahora se da con «Permisos» en la pestaña «Usuarios» de Ajustes; el enlace viejo sigue funcionando.
       {
         path: 'documentos/accesos',
