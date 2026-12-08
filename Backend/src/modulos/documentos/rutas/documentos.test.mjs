@@ -240,7 +240,30 @@ describe("rutaListaDocumentos (Dashboard con documentos reales)", () => {
     );
   });
 
-  test("sin misDocumentos o con rol Administrador, no filtra por contador", async () => {
+  test("el Contador siempre filtra por lo suyo, aunque no mande misDocumentos", async () => {
+    let sqlEjecutada = "";
+    let paramsEjecutados = [];
+    const poolEspia = {
+      query: async (sql, params) => {
+        sqlEjecutada = sql;
+        paramsEjecutados = params;
+        return [[]];
+      },
+    };
+
+    await rutaListaDocumentos(
+      poolEspia,
+      { periodo: "2026-10" },
+      { id: 5, rol: "Contador" },
+    );
+    assert.ok(
+      sqlEjecutada.includes("d.contador_id = ? OR EXISTS"),
+      "sin misDocumentos el Contador también filtra",
+    );
+    assert.deepStrictEqual(paramsEjecutados.slice(-2), [5, 5]);
+  });
+
+  test("con rol Administrador, no filtra por contador", async () => {
     let sqlEjecutada = "";
     let paramsEjecutados = [];
     const poolEspia = {
@@ -260,21 +283,6 @@ describe("rutaListaDocumentos (Dashboard con documentos reales)", () => {
     assert.ok(
       !sqlEjecutada.includes("d.contador_id = ? OR EXISTS"),
       "Administrador no filtra por contador",
-    );
-    assert.deepStrictEqual(paramsEjecutados, [
-      "2026-10-01 00:00:00",
-      "2026-11-01 00:00:00",
-      "2026-10-01 00:00:00",
-    ]);
-
-    await rutaListaDocumentos(
-      poolEspia,
-      { periodo: "2026-10" },
-      { id: 5, rol: "Contador" },
-    );
-    assert.ok(
-      !sqlEjecutada.includes("d.contador_id = ? OR EXISTS"),
-      "sin misDocumentos=1 Contador no filtra",
     );
     assert.deepStrictEqual(paramsEjecutados, [
       "2026-10-01 00:00:00",

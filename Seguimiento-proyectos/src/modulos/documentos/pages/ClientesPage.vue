@@ -151,15 +151,8 @@
               </q-td>
             </template>
 
-            <!-- Despacho y Contador: se recortan para que el semáforo y las
+            <!-- Contador: se recorta para que el semáforo y las
                acciones no se salgan de la pantalla -->
-            <template #body-cell-empresaDca="props">
-              <q-td :props="props" class="celda-texto celda-despacho">
-                <q-tooltip>{{ props.value }}</q-tooltip>
-                {{ props.value }}
-              </q-td>
-            </template>
-
             <template #body-cell-contador="props">
               <q-td :props="props" class="celda-texto celda-contador">
                 <q-tooltip>{{ props.value }}</q-tooltip>
@@ -297,14 +290,6 @@ const columns = [
     classes: 'celda-cliente',
   },
   // En móvil se ocultan para que el semáforo y las acciones queden a la vista
-  {
-    name: 'empresaDca',
-    label: 'Despacho DCA Asignado',
-    field: 'empresaDca',
-    align: 'left',
-    classes: 'ocultar-en-xs',
-    headerClasses: 'ocultar-en-xs',
-  },
   {
     name: 'contador',
     label: 'Contador Asignado',
@@ -452,15 +437,11 @@ const recordatorio = (cliente) => {
   max-width: 240px;
 }
 
-.celda-despacho {
-  max-width: 170px;
-}
-
 .celda-contador {
   max-width: 155px;
 }
 
-/* En móvil se ocultan Despacho, Contador y Pendientes, y se recorta el nombre
+/* En móvil se ocultan Contador y Pendientes, y se recorta el nombre
    del cliente para que semáforo y acciones quepan sin desplazar la tabla.
    `:deep` es necesario porque las celdas las renderiza QTable, fuera del
    ámbito del template del componente. */

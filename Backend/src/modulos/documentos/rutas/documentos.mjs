@@ -420,10 +420,8 @@ export async function rutaListaDocumentos(pool, query = {}, usuario = null, solo
     periodo = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;
   }
 
-  const filtrarMisDocumentos =
-    (query.misDocumentos === "1" || query.misDocumentos === "true") &&
-    usuario?.rol === "Contador" &&
-    Boolean(usuario?.id);
+  // El contador solo ve lo suyo, lo pida o no (`misDocumentos` ya no se necesita).
+  const filtrarMisDocumentos = usuario?.rol === "Contador" && Boolean(usuario?.id);
 
   try {
     // Lo recibido en el mes elegido (por fecha de recepción, no por periodo
