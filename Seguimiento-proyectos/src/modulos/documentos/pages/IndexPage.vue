@@ -532,25 +532,37 @@
                       </template>
                     </q-select>
                   </div>
-                  <div v-if="form.viaEntrega === 'Físico'" class="col-12 col-sm-6">
+                  <div class="col-12 col-sm-6">
                     <q-input
                       v-model.number="form.numCarpetas"
                       type="number"
                       min="1"
                       max="999"
-                      label="Carpetas que se dejan *"
+                      :label="
+                        form.viaEntrega === 'Físico'
+                          ? 'Carpetas que se dejan *'
+                          : 'Carpetas que se dejan'
+                      "
                       name="numCarpetas"
                       autocomplete="off"
                       outlined
                       dense
-                      hint="Cuántas carpetas físicas deja el cliente"
                       :disable="formularioBloqueado"
                       :rules="[
-                        (val) =>
-                          (Number.isInteger(Number(val)) &&
-                            Number(val) >= 1 &&
-                            Number(val) <= 999) ||
-                          'Escribe cuántas carpetas se dejan, de 1 a 999',
+                        (val) => {
+                          const vacio = val === null || val === undefined || val === ''
+                          if (vacio) {
+                            return (
+                              form.viaEntrega !== 'Físico' || 'Escribe cuántas carpetas se dejan'
+                            )
+                          }
+                          return (
+                            (Number.isInteger(Number(val)) &&
+                              Number(val) >= 1 &&
+                              Number(val) <= 999) ||
+                            'Las carpetas van como número entero, de 1 a 999'
+                          )
+                        },
                       ]"
                     >
                       <template #prepend>
@@ -1543,7 +1555,6 @@ const onSubmit = async () => {
   const tiposSel = form.tiposDocumento
     .map((nombre) => catalogos.tiposDocumento.find((t) => t.nombre === nombre))
     .filter(Boolean)
-  const esFisico = form.viaEntrega === 'Físico'
   const deptoSel = catalogos.departamentos.find((d) => d.nombre === form.departamento)
 
   const datos = {
@@ -1551,7 +1562,7 @@ const onSubmit = async () => {
     empresaId: empresaSel?.id,
     tipoDocId: tiposSel[0]?.id,
     tiposDocIds: tiposSel.length ? tiposSel.map((t) => t.id) : undefined,
-    numCarpetas: esFisico && form.numCarpetas ? Number(form.numCarpetas) : undefined,
+    numCarpetas: form.numCarpetas ? Number(form.numCarpetas) : undefined,
     departamentoId: deptoSel?.id,
     contadorId: form.contadorAsignado,
     asunto: form.asunto,
