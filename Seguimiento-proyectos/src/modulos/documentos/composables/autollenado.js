@@ -19,7 +19,7 @@ export const CAMPOS_AUTOLLENADO = Object.freeze([
   'empresaDca',
   'asunto',
   'departamento',
-  'tipoDocumento',
+  'tiposDocumento',
   'prioridad',
   'contadorAsignado',
   'viaEntrega',
@@ -36,7 +36,7 @@ export const PLANTILLAS = Object.freeze({
     empresaDca: 'DCA Contadores S.C.',
     asunto: 'Documentación mensual recurrente',
     departamento: 'Contabilidad',
-    tipoDocumento: 'Declaraciones y acuses',
+    tiposDocumento: ['Declaraciones y acuses'],
     prioridad: 'MEDIA',
     contadorAsignado: null,
     viaEntrega: 'Digital',
@@ -47,7 +47,7 @@ export const PLANTILLAS = Object.freeze({
     empresaDca: 'DCA Contadores S.C.',
     asunto: 'Documentación trimestral recurrente',
     departamento: 'Fiscal',
-    tipoDocumento: 'Declaraciones y acuses',
+    tiposDocumento: ['Declaraciones y acuses'],
     prioridad: 'MEDIA',
     contadorAsignado: null,
     viaEntrega: 'Digital',
@@ -58,7 +58,7 @@ export const PLANTILLAS = Object.freeze({
     empresaDca: 'DCA Asesores y Consultores',
     asunto: 'Documentación anual recurrente',
     departamento: 'Fiscal',
-    tipoDocumento: 'Acta, poder y documentos legales',
+    tiposDocumento: ['Acta, poder y documentos legales'],
     prioridad: 'ALTA',
     contadorAsignado: null,
     viaEntrega: 'Digital',
@@ -69,7 +69,7 @@ export const PLANTILLAS = Object.freeze({
     empresaDca: 'DCA Contadores S.C.',
     asunto: 'Documentación eventual',
     departamento: 'Contabilidad',
-    tipoDocumento: 'Comprobante de pago o depósito',
+    tiposDocumento: ['Comprobante de pago o depósito'],
     prioridad: 'BAJA',
     contadorAsignado: null,
     viaEntrega: 'Físico',
@@ -80,7 +80,7 @@ export const PLANTILLAS = Object.freeze({
     empresaDca: 'DCA Contadores S.C.',
     asunto: 'Recepción de documentos',
     departamento: 'Contabilidad',
-    tipoDocumento: 'Comprobante de pago o depósito',
+    tiposDocumento: ['Comprobante de pago o depósito'],
     prioridad: 'MEDIA',
     contadorAsignado: null,
     viaEntrega: 'Digital',
@@ -101,7 +101,8 @@ export const aplicarPlantilla = (tipo, form) => {
   if (!plantilla || !form) return false
 
   for (const campo of CAMPOS_AUTOLLENADO) {
-    form[campo] = plantilla[campo]
+    // Las listas se copian: si no, elegir otro tipo en el formulario cambiaría la plantilla.
+    form[campo] = Array.isArray(plantilla[campo]) ? [...plantilla[campo]] : plantilla[campo]
   }
   return true
 }

@@ -24,7 +24,7 @@ describe('SelectorTipoDocumentoDialogo (como el selector de cliente)', () => {
     assert.match(PLANTILLA, /v-for="tipo in filtrados"/)
     assert.match(PLANTILLA, /\{\{ tipo\.nombre \}\}/)
     assert.match(PLANTILLA, /\{\{ tipo\.descripcion \}\}/)
-    assert.match(PLANTILLA, /:aria-pressed="tipo\.nombre === seleccionado"/)
+    assert.match(PLANTILLA, /:aria-pressed="estaElegido\(tipo\.nombre\)"/)
   })
 
   test('cerrar lleva aria-label y tooltip, y hay aviso cuando nada coincide', () => {
@@ -33,9 +33,11 @@ describe('SelectorTipoDocumentoDialogo (como el selector de cliente)', () => {
     assert.match(PLANTILLA, /Ningún tipo de documento coincide/)
   })
 
-  test('emite elegir con el nombre del tipo y cierra', () => {
-    assert.match(FUENTE, /emit\('elegir', nombre\)/)
-    assert.match(FUENTE, /emit\('update:modelValue', false\)/)
+  test('permite elegir varios: emite alternar con el nombre y se cierra con «Listo»', () => {
+    assert.match(PLANTILLA, /emit\('alternar', tipo\.nombre\)/)
+    assert.match(PLANTILLA, /label="Listo"/)
+    assert.match(PLANTILLA, /v-close-popup/)
+    assert.doesNotMatch(FUENTE, /emit\('elegir'/)
   })
 
   test('los colores salen de la paleta, sin hexadecimales sueltos', () => {

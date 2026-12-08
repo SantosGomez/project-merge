@@ -199,6 +199,12 @@ export async function rutaDocumentos(
         };
       }
 
+      // Tipos de documento de la recepción: el principal (`tipoDocId`) y los demás, sin repetir.
+      const tiposIds = [
+        ...new Set([datos.tipoDocId, ...(datos.tiposDocIds ?? [])].map(Number)),
+      ];
+      // (Que existan lo garantiza la llave foránea de `documento_tipos`.)
+
       // Obtener y incrementar el consecutivo de forma ATÓMICA
       // INSERT ... ON DUPLICATE KEY UPDATE adquiere bloqueo exclusivo en la fila.
       // Insertamos con 1 para que el primer folio sea 0001; en duplicado se incrementa.
@@ -238,8 +244,8 @@ export async function rutaDocumentos(
            folio, cliente_id, empresa_id, tipo_doc_id, departamento_id,
            usuario_recep_id, contador_id, via_entrega, periodo, observaciones, asunto,
            prioridad, fecha_limite_sla, notificar_correo,
-           firma_cliente_ruta, firma_recep_ruta, estado
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'RECEPCIONADO')`,
+           firma_cliente_ruta, firma_recep_ruta, num_carpetas, estado
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'RECEPCIONADO')`,
         [
           folio,
           datos.clienteId,
@@ -257,10 +263,18 @@ export async function rutaDocumentos(
           datos.notificarCorreo ? 1 : 0,
           firmasEscritas.rutas["firma-cliente.png"],
           firmasEscritas.rutas["firma-recepcion.png"],
+          datos.numCarpetas ? Number(datos.numCarpetas) : null,
         ],
       );
 
       const documentoId = resultado.insertId;
+
+      for (const tipoId of tiposIds) {
+        await conexion.query(
+          "INSERT INTO documento_tipos (documento_id, tipo_doc_id) VALUES (?, ?)",
+          [documentoId, tipoId],
+        );
+      }
 
       // Primera entrada del historial (sin estado anterior)
       await conexion.query(
@@ -284,13 +298,15 @@ export async function rutaDocumentos(
       }
 
       // 8. Vincular automáticamente con requisito pendiente en cliente_doc_requeridos si existe
-      await conexion.query(
-        `UPDATE cliente_doc_requeridos
-         SET documento_id = ?, entregado = 1, fecha_entrega = NOW()
-         WHERE cliente_id = ? AND tipo_doc_id = ? AND periodo = ? AND documento_id IS NULL
-         LIMIT 1`,
-        [documentoId, datos.clienteId, datos.tipoDocId, datos.periodo],
-      );
+      for (const tipoId of tiposIds) {
+        await conexion.query(
+          `UPDATE cliente_doc_requeridos
+           SET documento_id = ?, entregado = 1, fecha_entrega = NOW()
+           WHERE cliente_id = ? AND tipo_doc_id = ? AND periodo = ? AND documento_id IS NULL
+           LIMIT 1`,
+          [documentoId, datos.clienteId, tipoId, datos.periodo],
+        );
+      }
 
       // Confirmar transacción
       await conexion.commit();

@@ -281,10 +281,10 @@
                   <div class="col-12 col-sm">
                     <!-- El tipo se elige en un modal con búsqueda y tarjetas, igual que el cliente. -->
                     <q-input
-                      :model-value="form.tipoDocumento"
-                      label="Tipo de documento *"
+                      :model-value="textoTiposElegidos"
+                      label="Tipos de documento *"
                       name="tipoDocumento"
-                      placeholder="Haz clic para buscar y elegir"
+                      placeholder="Haz clic para buscar y elegir uno o más"
                       outlined
                       dense
                       readonly
@@ -292,7 +292,7 @@
                       class="campo-cliente selector-moderno"
                       lazy-rules="ondemand"
                       :disable="formularioBloqueado"
-                      :rules="[(val) => !!val || 'Elige el tipo de documento']"
+                      :rules="[(val) => !!val || 'Elige al menos un tipo de documento']"
                       @click="abrirSelectorTipo"
                       @keydown.enter.prevent="abrirSelectorTipo"
                       @keydown.space.prevent="abrirSelectorTipo"
@@ -307,20 +307,20 @@
                           round
                           dense
                           color="primary"
-                          aria-label="Buscar y elegir tipo de documento"
+                          aria-label="Buscar y elegir tipos de documento"
                           :disable="formularioBloqueado"
                           @click.stop="abrirSelectorTipo"
                           class="control-touch boton-presionable"
                         >
-                          <q-tooltip>Buscar y elegir tipo de documento</q-tooltip>
+                          <q-tooltip>Buscar y elegir tipos de documento</q-tooltip>
                         </q-btn>
                       </template>
                     </q-input>
                     <SelectorTipoDocumentoDialogo
                       v-model="mostrarSelectorTipo"
                       :tipos="catalogos.tiposDocumento"
-                      :seleccionado="form.tipoDocumento"
-                      @elegir="elegirTipo"
+                      :seleccionados="form.tiposDocumento"
+                      @alternar="alternarTipo"
                     />
                   </div>
 
@@ -531,6 +531,32 @@
                         </q-item>
                       </template>
                     </q-select>
+                  </div>
+                  <div v-if="form.viaEntrega === 'Físico'" class="col-12 col-sm-6">
+                    <q-input
+                      v-model.number="form.numCarpetas"
+                      type="number"
+                      min="1"
+                      max="999"
+                      label="Carpetas que se dejan *"
+                      name="numCarpetas"
+                      autocomplete="off"
+                      outlined
+                      dense
+                      hint="Cuántas carpetas físicas deja el cliente"
+                      :disable="formularioBloqueado"
+                      :rules="[
+                        (val) =>
+                          (Number.isInteger(Number(val)) &&
+                            Number(val) >= 1 &&
+                            Number(val) <= 999) ||
+                          'Escribe cuántas carpetas se dejan, de 1 a 999',
+                      ]"
+                    >
+                      <template #prepend>
+                        <q-icon name="folder_copy" color="primary" size="18px" />
+                      </template>
+                    </q-input>
                   </div>
                   <div class="col-12 col-sm-6">
                     <q-toggle
@@ -748,7 +774,7 @@
                 <div class="col">
                   <div class="text-h6 text-weight-bold text-dg-texto">Acuse de recepción</div>
                   <div class="text-caption text-dg-texto-tenue">
-                    Grupo DCA — Recepción de Documentación
+                    Grupo Delgrow — Recepción de Documentación
                   </div>
                   <div aria-live="polite" class="q-mt-xs">
                     <q-chip
@@ -849,6 +875,15 @@
                     </div>
                   </div>
                   <div class="campo-acuse">
+                    <q-icon name="article" size="20px" class="text-dg-acento" aria-hidden="true" />
+                    <div class="col">
+                      <div class="etiqueta-acuse text-dg-texto-tenue">Tipos de documento</div>
+                      <div class="valor-acuse text-dg-texto">
+                        {{ (acuseData.tiposDocumento || []).join(', ') }}
+                      </div>
+                    </div>
+                  </div>
+                  <div class="campo-acuse">
                     <q-icon name="event" size="20px" class="text-dg-acento" aria-hidden="true" />
                     <div class="col">
                       <div class="etiqueta-acuse text-dg-texto-tenue">Periodo</div>
@@ -936,6 +971,18 @@
                       <div class="valor-acuse text-dg-texto">{{ acuseData.viaEntrega }}</div>
                     </div>
                   </div>
+                  <div v-if="acuseData.numCarpetas" class="campo-acuse">
+                    <q-icon
+                      name="folder_copy"
+                      size="20px"
+                      class="text-dg-acento"
+                      aria-hidden="true"
+                    />
+                    <div class="col">
+                      <div class="etiqueta-acuse text-dg-texto-tenue">Carpetas que se dejan</div>
+                      <div class="valor-acuse text-dg-texto">{{ acuseData.numCarpetas }}</div>
+                    </div>
+                  </div>
                 </div>
 
                 <q-separator color="dg-borde" class="q-my-md" />
@@ -975,7 +1022,7 @@
                     </div>
                     <div class="text-caption text-weight-bold q-mt-xs text-dg-texto">Recibió</div>
                     <div class="pie-firma text-dg-texto-tenue">
-                      {{ acuseData.empresa || 'Recepción DCA' }}
+                      {{ acuseData.empresa || 'Recepción Delgrow' }}
                     </div>
                   </div>
                 </div>
@@ -983,8 +1030,8 @@
                 <div class="q-mt-md nota-acuse row no-wrap items-start text-dg-texto-tenue">
                   <q-icon name="info" size="18px" class="q-mr-xs" aria-hidden="true" />
                   <span
-                    >Este acuse confirma que el Grupo DCA recibió la documentación para su revisión
-                    contable.</span
+                    >Este acuse confirma que el Grupo Delgrow recibió la documentación para su
+                    revisión contable.</span
                   >
                 </div>
               </q-card-section>
@@ -1100,15 +1147,18 @@ const elegirCliente = async (id) => {
   await nextTick()
   campoCliente.value?.validate()
 }
-// Tipo de documento: se elige en el modal `SelectorTipoDocumentoDialogo`; el formulario guarda el nombre.
+// Tipos de documento: se eligen (uno o varios) en el modal `SelectorTipoDocumentoDialogo`; el formulario guarda los nombres.
 const mostrarSelectorTipo = ref(false)
 const campoTipo = ref(null)
 const abrirSelectorTipo = () => {
   if (!formularioBloqueado.value) mostrarSelectorTipo.value = true
 }
 // Igual que el cliente: el campo valida solo al enviar y aquí se revalida para quitar un error anterior.
-const elegirTipo = async (nombre) => {
-  form.tipoDocumento = nombre
+const textoTiposElegidos = computed(() => form.tiposDocumento.join(', '))
+const alternarTipo = async (nombre) => {
+  const i = form.tiposDocumento.indexOf(nombre)
+  if (i === -1) form.tiposDocumento.push(nombre)
+  else form.tiposDocumento.splice(i, 1)
   await nextTick()
   campoTipo.value?.validate()
 }
@@ -1156,14 +1206,15 @@ const form = reactive({
   cliente: null,
   asunto: '',
   departamento: null,
-  tipoDocumento: null,
+  tiposDocumento: [],
   periodo: periodoDe(new Date()) || '',
   prioridad: 'MEDIA',
   fechaLimiteSla: '',
   contadorAsignado: null,
   viaEntrega: 'Digital',
+  numCarpetas: null,
   notificarCorreo: false,
-  recibidoPor: 'Recepción DCA',
+  recibidoPor: 'Recepción Delgrow',
   archivos: null,
   observaciones: '',
 })
@@ -1389,6 +1440,8 @@ const acuseData = reactive({
   departamento: '',
   prioridad: '',
   viaEntrega: '',
+  tiposDocumento: [],
+  numCarpetas: null,
   notificarCorreo: false,
   observaciones: '',
 })
@@ -1487,13 +1540,18 @@ const onSubmit = async () => {
   // 3. Preparar datos para la API (usar IDs de catálogos, no nombres)
   const empresaSel = catalogos.empresas.find((e) => e.nombre === form.empresaDca)
   const clienteSel = catalogos.clientes.find((c) => c.id === form.cliente)
-  const tipoSel = catalogos.tiposDocumento.find((t) => t.nombre === form.tipoDocumento)
+  const tiposSel = form.tiposDocumento
+    .map((nombre) => catalogos.tiposDocumento.find((t) => t.nombre === nombre))
+    .filter(Boolean)
+  const esFisico = form.viaEntrega === 'Físico'
   const deptoSel = catalogos.departamentos.find((d) => d.nombre === form.departamento)
 
   const datos = {
     clienteId: clienteSel?.id,
     empresaId: empresaSel?.id,
-    tipoDocId: tipoSel?.id,
+    tipoDocId: tiposSel[0]?.id,
+    tiposDocIds: tiposSel.length ? tiposSel.map((t) => t.id) : undefined,
+    numCarpetas: esFisico && form.numCarpetas ? Number(form.numCarpetas) : undefined,
     departamentoId: deptoSel?.id,
     contadorId: form.contadorAsignado,
     asunto: form.asunto,
@@ -1546,6 +1604,8 @@ const onSubmit = async () => {
     acuseData.departamento = form.departamento
     acuseData.prioridad = form.prioridad
     acuseData.viaEntrega = form.viaEntrega
+    acuseData.tiposDocumento = tiposSel.map((t) => t.nombre)
+    acuseData.numCarpetas = datos.numCarpetas ?? null
     acuseData.notificarCorreo = form.notificarCorreo
     acuseData.observaciones = form.observaciones
 

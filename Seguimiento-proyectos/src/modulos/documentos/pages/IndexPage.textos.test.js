@@ -46,7 +46,7 @@ describe('rebanada 50 · etiquetas y validaciones', () => {
   test('etiquetas de los campos', () => {
     contiene('label="Empresa del grupo que recibe *"')
     contiene('label="Asunto del documento *"')
-    contiene('label="Tipo de documento *"')
+    contiene('label="Tipos de documento *"')
     contiene('label="Vía de entrega *"')
     contiene('label="Fecha límite de atención"')
     contiene('hint="Se calcula con la prioridad"')
@@ -59,7 +59,7 @@ describe('rebanada 50 · etiquetas y validaciones', () => {
       'Elige la empresa que recibe',
       'Escribe el asunto',
       'Elige el departamento',
-      'Elige el tipo de documento',
+      'Elige al menos un tipo de documento',
       'Escribe el periodo',
       'El periodo va como AAAA-MM, por ejemplo 2026-11',
     ]) {
@@ -134,7 +134,7 @@ describe('rebanada 50 · prioridades y acuse', () => {
       'Firmas de conformidad',
       '>Entregó<',
       '>Recibió<',
-      'Este acuse confirma que el Grupo DCA recibió la documentación para su revisión contable.',
+      'Este acuse confirma que el Grupo Delgrow recibió la documentación para su revisión contable.',
     ]) {
       contiene(t)
     }

@@ -18,7 +18,8 @@
         <div class="col">
           <div class="text-h6 text-weight-bold text-primary">Elegir tipo de documento</div>
           <div class="text-caption text-grey-8">
-            Busca por nombre o descripción y haz clic en la tarjeta del tipo.
+            Busca por nombre o descripción y haz clic en las tarjetas de los tipos que recibes.
+            Puedes elegir más de uno.
           </div>
         </div>
         <q-btn
@@ -64,14 +65,14 @@
             <button
               type="button"
               class="tarjeta-tipo full-width full-height"
-              :class="{ 'tarjeta-elegida': tipo.nombre === seleccionado }"
-              :aria-pressed="tipo.nombre === seleccionado"
-              @click="elegir(tipo.nombre)"
+              :class="{ 'tarjeta-elegida': estaElegido(tipo.nombre) }"
+              :aria-pressed="estaElegido(tipo.nombre)"
+              @click="emit('alternar', tipo.nombre)"
             >
               <div class="row items-center no-wrap">
                 <span class="nombre-tipo">{{ tipo.nombre }}</span>
                 <q-space />
-                <span v-if="tipo.nombre === seleccionado" class="text-caption text-primary">
+                <span v-if="estaElegido(tipo.nombre)" class="text-caption text-primary">
                   <q-icon name="check_circle" size="16px" /> Elegido
                 </span>
               </div>
@@ -82,6 +83,19 @@
           </div>
         </div>
       </q-card-section>
+
+      <q-card-actions align="right" class="q-px-md q-py-sm">
+        <q-btn
+          unelevated
+          no-caps
+          color="primary"
+          label="Listo"
+          v-close-popup
+          class="control-touch boton-presionable"
+        >
+          <q-tooltip>Cerrar y conservar los tipos elegidos</q-tooltip>
+        </q-btn>
+      </q-card-actions>
     </q-card>
   </q-dialog>
 </template>
@@ -96,11 +110,13 @@ const props = defineProps({
   modelValue: { type: Boolean, default: false },
   // Catálogo de tipos: { id, nombre, descripcion }.
   tipos: { type: Array, default: () => [] },
-  // Nombre del tipo ya elegido, para marcar su tarjeta.
-  seleccionado: { type: String, default: null },
+  // Nombres de los tipos ya elegidos, para marcar sus tarjetas.
+  seleccionados: { type: Array, default: () => [] },
 })
 
-const emit = defineEmits(['update:modelValue', 'elegir'])
+const emit = defineEmits(['update:modelValue', 'alternar'])
+
+const estaElegido = (nombre) => props.seleccionados.includes(nombre)
 
 const $q = useQuasar()
 
@@ -122,14 +138,9 @@ watch(
   },
 )
 
-const elegir = (nombre) => {
-  emit('elegir', nombre)
-  emit('update:modelValue', false)
-}
-
-// Enter en la búsqueda elige el tipo si solo queda uno.
+// Enter en la búsqueda marca o desmarca el tipo si solo queda uno.
 const elegirUnico = () => {
-  if (filtrados.value.length === 1) elegir(filtrados.value[0].nombre)
+  if (filtrados.value.length === 1) emit('alternar', filtrados.value[0].nombre)
 }
 </script>
 

@@ -963,6 +963,18 @@ async function migrarTablasDocumentos() {
       ADD CONSTRAINT fk_documentos_entrega_cliente_usuario
       FOREIGN KEY IF NOT EXISTS (entrega_cliente_usuario_id) REFERENCES usuarios(id)
   `);
+  // Recepción con varios tipos de documento y número de carpetas (entrega física). Repetible y
+  // sin borrar datos. `documentos.tipo_doc_id` sigue siendo el tipo principal (el primero).
+  await query('ALTER TABLE documentos ADD COLUMN IF NOT EXISTS num_carpetas SMALLINT NULL');
+  await query(`
+    CREATE TABLE IF NOT EXISTS documento_tipos (
+      documento_id INT NOT NULL,
+      tipo_doc_id INT NOT NULL,
+      PRIMARY KEY (documento_id, tipo_doc_id),
+      CONSTRAINT fk_documento_tipos_documento FOREIGN KEY (documento_id) REFERENCES documentos(id) ON DELETE CASCADE,
+      CONSTRAINT fk_documento_tipos_tipo FOREIGN KEY (tipo_doc_id) REFERENCES tipos_documento(id)
+    ) ${opciones}
+  `);
   await query(`
     CREATE TABLE IF NOT EXISTS documento_archivos (
       id INT AUTO_INCREMENT PRIMARY KEY,

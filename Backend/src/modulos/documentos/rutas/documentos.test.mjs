@@ -1835,3 +1835,61 @@ describe("correo al cliente al marcar COMPLETADO (rebanada 72)", () => {
     }
   });
 });
+
+describe("rutaDocumentos (varios tipos de documento y carpetas)", () => {
+  const poolDeRegistro = () => {
+    const consultas = [];
+    return {
+      consultas,
+      pool: {
+        getConnection: async () => ({
+          beginTransaction: async () => {},
+          commit: async () => {},
+          rollback: async () => {},
+          release: () => {},
+          query: async (sql, params) => {
+            consultas.push({ sql, params });
+            if (sql.includes("AS estado FROM clientes")) return [[{ estado: "ACTIVO" }]];
+            if (sql.includes("SELECT u.id FROM usuarios")) return [[{ id: params[0] }]];
+            if (sql.includes("SELECT consecutivo FROM contador_folio")) return [[{ consecutivo: 10 }]];
+            if (sql.includes("INSERT INTO documentos")) return [{ insertId: 77 }];
+            return [[]];
+          },
+        }),
+      },
+    };
+  };
+  const datos = {
+    clienteId: 5, empresaId: 1, tipoDocId: 2, departamentoId: 1, contadorId: 13,
+    asunto: "Entrega", prioridad: "MEDIA", periodo: "2026-10", viaEntrega: "PRESENCIAL",
+    observaciones: null, fechaLimiteSla: null,
+    firmaCliente: firmaPng("cliente"), firmaRecep: firmaPng("recepcion"), adjuntos: [],
+  };
+
+  test("guarda cada tipo en documento_tipos (sin repetir, con el principal primero) y las carpetas", async () => {
+    const { pool, consultas } = poolDeRegistro();
+    const res = await rutaDocumentos(pool, { ...datos, tiposDocIds: [2, 4, 4, 6], numCarpetas: 3 }, 1);
+    assert.strictEqual(res.status, 200);
+
+    const tipos = consultas
+      .filter((c) => c.sql.includes("INSERT INTO documento_tipos"))
+      .map((c) => c.params);
+    assert.deepStrictEqual(tipos, [[77, 2], [77, 4], [77, 6]]);
+
+    const insercion = consultas.find((c) => c.sql.includes("INSERT INTO documentos"));
+    assert.strictEqual(insercion.params.at(-1), 3, "num_carpetas es el último parámetro");
+
+    const requeridos = consultas.filter((c) => c.sql.includes("UPDATE cliente_doc_requeridos"));
+    assert.deepStrictEqual(requeridos.map((c) => c.params[2]), [2, 4, 6]);
+  });
+
+  test("sin lista de tipos ni carpetas sigue funcionando con el tipo principal", async () => {
+    const { pool, consultas } = poolDeRegistro();
+    const res = await rutaDocumentos(pool, datos, 1);
+    assert.strictEqual(res.status, 200);
+    const tipos = consultas.filter((c) => c.sql.includes("INSERT INTO documento_tipos"));
+    assert.deepStrictEqual(tipos.map((c) => c.params), [[77, 2]]);
+    const insercion = consultas.find((c) => c.sql.includes("INSERT INTO documentos"));
+    assert.strictEqual(insercion.params.at(-1), null);
+  });
+});

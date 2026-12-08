@@ -32,7 +32,7 @@
           />
           <div>
             <h1 class="titulo-acuse">Acuse de recepción</h1>
-            <p class="subtitulo">Grupo DCA — Recepción de Documentación</p>
+            <p class="subtitulo">Grupo Delgrow — Recepción de Documentación</p>
           </div>
         </header>
 
@@ -57,6 +57,12 @@
             <div class="campo-acuse">
               <span class="label-dato">Asunto</span>
               <span class="valor-dato">{{ acuseData.asunto || '—' }}</span>
+            </div>
+            <div class="campo-acuse">
+              <span class="label-dato">Tipos de documento</span>
+              <span class="valor-dato">{{
+                (acuseData.tiposDocumento || []).join(', ') || '—'
+              }}</span>
             </div>
             <div class="campo-acuse">
               <span class="label-dato">Periodo</span>
@@ -110,6 +116,10 @@
               <span class="label-dato">Vía de entrega</span>
               <span class="valor-dato">{{ acuseData.viaEntrega || '—' }}</span>
             </div>
+            <div v-if="acuseData.numCarpetas" class="campo-acuse">
+              <span class="label-dato">Carpetas que se dejan</span>
+              <span class="valor-dato">{{ acuseData.numCarpetas }}</span>
+            </div>
           </div>
         </section>
 
@@ -146,7 +156,7 @@
               </div>
               <div class="pie-firma">
                 <strong class="rol-firma">Recibió</strong><br />
-                <span>{{ acuseData.empresa || 'Recepción DCA' }}</span>
+                <span>{{ acuseData.empresa || 'Recepción Delgrow' }}</span>
               </div>
             </div>
           </div>
@@ -154,7 +164,8 @@
 
         <!-- Nota al pie -->
         <aside class="nota-acuse">
-          Este acuse confirma que el Grupo DCA recibió la documentación para su revisión contable.
+          Este acuse confirma que el Grupo Delgrow recibió la documentación para su revisión
+          contable.
         </aside>
       </div>
     </div>

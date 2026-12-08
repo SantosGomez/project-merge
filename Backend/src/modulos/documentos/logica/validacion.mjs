@@ -125,6 +125,37 @@ export const validarDocumento = (datos) => {
     })
   }
 
+  // Carpetas que se dejan (entrega física): opcional, pero si viene debe ser un entero de 1 a 999.
+  if (estaPuesto(documento.numCarpetas)) {
+    const n = Number(documento.numCarpetas)
+    if (!Number.isInteger(n) || n < 1 || n > 999) {
+      problemas.push({
+        campo: 'numCarpetas',
+        etiqueta: 'carpetas que se dejan',
+        problema: 'FORMATO',
+        detalle: 'Las carpetas que se dejan van como número entero, de 1 a 999.'
+      })
+    }
+  }
+
+  // Tipos de documento: lista opcional de ids distintos; el principal (`tipoDocId`) es el primero.
+  if (documento.tiposDocIds !== undefined && documento.tiposDocIds !== null) {
+    const lista = documento.tiposDocIds
+    const validos =
+      Array.isArray(lista) &&
+      lista.length > 0 &&
+      lista.length <= 50 &&
+      lista.every((id) => Number.isInteger(Number(id)) && Number(id) > 0)
+    if (!validos) {
+      problemas.push({
+        campo: 'tiposDocIds',
+        etiqueta: 'tipos de documento',
+        problema: 'FORMATO',
+        detalle: 'Los tipos de documento van como una lista de números de tipo.'
+      })
+    }
+  }
+
   return problemas
 }
 

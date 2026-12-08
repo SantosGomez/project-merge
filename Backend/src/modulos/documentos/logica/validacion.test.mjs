@@ -310,3 +310,23 @@ describe('validar un documento que además trae adjuntos', () => {
     assert.equal(validarAdjuntos(datos.adjuntos).length, 1)
   })
 })
+
+describe('varios tipos de documento y carpetas que se dejan', () => {
+  test('una lista de tipos y un número de carpetas válidos no dan problemas', () => {
+    const datos = { ...COMPLETO, tiposDocIds: [3, 5, 8], numCarpetas: 4 }
+    assert.deepEqual(validarDocumento(datos), [])
+  })
+
+  test('una lista de tipos vacía o con ids que no son números se rechaza', () => {
+    for (const mala of [[], ['abc'], [0], 'no-es-lista', [3, -1]]) {
+      assert.deepEqual(camposDe(validarDocumento(conCampo('tiposDocIds', mala))), ['tiposDocIds'])
+    }
+  })
+
+  test('las carpetas deben ser un entero de 1 a 999', () => {
+    for (const mala of [0, -2, 1.5, 1000, 'muchas']) {
+      const problema = problemaDe(validarDocumento(conCampo('numCarpetas', mala)), 'numCarpetas')
+      assert.equal(problema?.problema, 'FORMATO', `debió rechazar ${mala}`)
+    }
+  })
+})

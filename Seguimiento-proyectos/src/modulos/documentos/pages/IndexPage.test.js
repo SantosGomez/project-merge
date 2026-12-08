@@ -502,15 +502,15 @@ describe('Campos sin tooltip redundante', () => {
       /class="campo-cliente selector-moderno"/,
       'usa el estilo del campo de cliente',
     )
-    assert.match(campo, /:model-value="form\.tipoDocumento"/, 'el campo muestra el tipo elegido')
+    assert.match(campo, /:model-value="textoTiposElegidos"/, 'el campo muestra los tipos elegidos')
     assert.match(campo, /readonly/)
     assert.match(campo, /@click="abrirSelectorTipo"/)
     assert.doesNotMatch(
       campo,
-      /<q-tooltip[^>]*>\{\{\s*form\.tipoDocumento\s*\}\}<\/q-tooltip>/,
-      'no repite el tipo en un tooltip',
+      /<q-tooltip[^>]*>\{\{\s*textoTiposElegidos\s*\}\}<\/q-tooltip>/,
+      'no repite los tipos en un tooltip',
     )
-    assert.match(PLANTILLA, /<SelectorTipoDocumentoDialogo[\s\S]*?@elegir="elegirTipo"/)
-    assert.doesNotMatch(PLANTILLA, /v-model="form\.tipoDocumento"/, 'ya no es un q-select')
+    assert.match(PLANTILLA, /<SelectorTipoDocumentoDialogo[\s\S]*?@alternar="alternarTipo"/)
+    assert.doesNotMatch(PLANTILLA, /v-model="form\.tiposDocumento"/, 'ya no es un q-select')
   })
 })

@@ -14,7 +14,7 @@ const formVacio = () => ({
   cliente: null,
   asunto: '',
   departamento: null,
-  tipoDocumento: null,
+  tiposDocumento: [],
   periodo: '2026-11',
   prioridad: 'MEDIA',
   fechaLimiteSla: '2026-11-20',
@@ -53,7 +53,7 @@ describe('autollenado — campos que se llenan', () => {
       'empresaDca',
       'asunto',
       'departamento',
-      'tipoDocumento',
+      'tiposDocumento',
       'prioridad',
       'contadorAsignado',
       'viaEntrega',
@@ -77,7 +77,12 @@ describe('aplicarPlantilla', () => {
     assert.equal(form.empresaDca, PLANTILLAS.Mensual.empresaDca)
     assert.equal(form.asunto, PLANTILLAS.Mensual.asunto)
     assert.equal(form.departamento, PLANTILLAS.Mensual.departamento)
-    assert.equal(form.tipoDocumento, PLANTILLAS.Mensual.tipoDocumento)
+    assert.deepEqual(form.tiposDocumento, PLANTILLAS.Mensual.tiposDocumento)
+    assert.notEqual(
+      form.tiposDocumento,
+      PLANTILLAS.Mensual.tiposDocumento,
+      'la lista del formulario es una copia, no la de la plantilla',
+    )
     assert.equal(form.prioridad, PLANTILLAS.Mensual.prioridad)
     assert.equal(form.viaEntrega, PLANTILLAS.Mensual.viaEntrega)
     assert.equal(form.notificarCorreo, PLANTILLAS.Mensual.notificarCorreo)
