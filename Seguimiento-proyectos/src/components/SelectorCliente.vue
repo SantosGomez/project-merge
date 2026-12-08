@@ -114,10 +114,14 @@
               <router-link :to="{ name: 'mi-perfil' }" class="selector-cliente__enlace"
                 >Mi perfil</router-link
               >
-              con «Vincular clientes». Si no existe, pídele a administración que lo dé de alta en
-              Ajustes.
+              con «Vincular clientes».
+              <template v-if="!puedeAgregar">
+                Si no existe, pídele a administración que lo dé de alta en Ajustes.
+              </template>
             </span>
-            <span v-else>Pídele a administración que lo dé de alta en Ajustes.</span>
+            <span v-else-if="!puedeAgregar">
+              Pídele a administración que lo dé de alta en Ajustes.
+            </span>
           </q-item-section>
         </q-item>
       </template>
