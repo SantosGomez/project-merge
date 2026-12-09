@@ -133,6 +133,11 @@ const MATRIZ = [
   ['POST', '/ajustes/clientes', [ADMIN, SISTEMA, RECEPCIONISTA], {}],
   ['PATCH', '/ajustes/clientes/:x', [ADMIN, SISTEMA], {}],
   ['PUT', '/ajustes/clientes/:x/contadores', [ADMIN, SISTEMA], {}],
+  // grupos de clientes: se consultan como el catálogo y se editan con «Modificar clientes (Ajustes)»
+  ['GET', '/ajustes/grupos', [ADMIN, SISTEMA, RECEPCIONISTA]],
+  ['POST', '/ajustes/grupos', [ADMIN, SISTEMA], {}],
+  ['PATCH', '/ajustes/grupos/:x', [ADMIN, SISTEMA], {}],
+  ['PUT', '/ajustes/grupos/:x/clientes', [ADMIN, SISTEMA], { clientes: [] }],
   // permisos por sección (rebanada 65a)
   ['GET', '/ajustes/usuarios/permisos', [ADMIN, SISTEMA]],
   ['GET', '/ajustes/usuarios/:x/permisos', [ADMIN, SISTEMA]],

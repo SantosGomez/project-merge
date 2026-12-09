@@ -49,8 +49,9 @@ async function testSeedCreaLaTablaDeFormaIdempotente() {
   const columnas = await query('SHOW COLUMNS FROM clientes');
   assert.deepStrictEqual(
     columnas.map((c) => c.Field),
-    // clave, email y telefono: unión con el módulo de documentos (fase 1); provisional: cliente escrito a mano
-    ['id', 'clave', 'usuario_id', 'nombre', 'rfc', 'email', 'telefono', 'activo', 'creado_en', 'provisional']
+    // clave, email y telefono: unión con el módulo de documentos (fase 1); provisional: cliente escrito a mano;
+    // grupo_id: grupo de clientes (empresas con el mismo dueño o patrón)
+    ['id', 'clave', 'usuario_id', 'nombre', 'rfc', 'email', 'telefono', 'activo', 'creado_en', 'provisional', 'grupo_id']
   );
 }
 

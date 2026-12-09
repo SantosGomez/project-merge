@@ -5,8 +5,9 @@
       <p class="ajustes-clientes__ayuda">{{ textoAyuda }}</p>
     </div>
 
-    <div v-if="puedeAgregar" class="ajustes-clientes__barra">
+    <div v-if="puedeAgregar || puedeEditarDatos" class="ajustes-clientes__barra">
       <q-btn
+        v-if="puedeAgregar"
         id="cliente-nuevo"
         color="primary"
         no-caps
@@ -18,6 +19,19 @@
         @click="abrirAlta"
       >
         <q-tooltip>Abre el formulario para dar de alta un cliente del despacho.</q-tooltip>
+      </q-btn>
+      <q-btn
+        v-if="puedeEditarDatos"
+        id="clientes-grupos"
+        flat
+        no-caps
+        icon="workspaces"
+        label="Grupos"
+        class="boton-tonal control-touch boton-presionable"
+        aria-haspopup="dialog"
+        @click="dialogoGruposAbierto = true"
+      >
+        <q-tooltip>Junta en un grupo a las empresas que tienen el mismo dueño o patrón.</q-tooltip>
       </q-btn>
     </div>
 
@@ -118,6 +132,13 @@
               class="ajustes-clientes__mas"
             />
           </div>
+        </q-td>
+      </template>
+
+      <template #body-cell-grupo="props">
+        <q-td :props="props" class="ajustes-clientes__celda-texto">
+          <q-tooltip>{{ props.value }}</q-tooltip>
+          {{ props.value }}
         </q-td>
       </template>
 
@@ -252,6 +273,10 @@
                 <span class="ajustes-clientes__tarjeta-etiqueta">Contadores:</span>
                 {{ props.row.contadoresTexto }}
               </p>
+              <p class="ajustes-clientes__tarjeta-linea">
+                <span class="ajustes-clientes__tarjeta-etiqueta">Grupo:</span>
+                {{ props.row.grupoTexto }}
+              </p>
               <q-chip
                 dense
                 square
@@ -318,6 +343,12 @@
       :cliente="clienteEnDialogo"
       @guardado="alGuardarContadores"
     />
+    <GruposClientesDialog
+      v-model="dialogoGruposAbierto"
+      :clientes="clientes"
+      :puede-cambiar-estado="puedeEditar"
+      @cambio="cargar({ silencioso: true })"
+    />
   </section>
 </template>
 
@@ -329,6 +360,7 @@ import ClienteCatalogoDialog from './ClienteCatalogoDialog.vue'
 import ContadoresClienteDialog from './ContadoresClienteDialog.vue'
 import EmptyState from './EmptyState.vue'
 import ErrorState from './ErrorState.vue'
+import GruposClientesDialog from './GruposClientesDialog.vue'
 import { editarCliente, listarClientes } from '../services/ajustesService.js'
 import { useSessionStore } from '../stores/session.js'
 import {
@@ -373,6 +405,7 @@ const cambiandoId = ref(null)
 
 const dialogoClienteAbierto = ref(false)
 const dialogoContadoresAbierto = ref(false)
+const dialogoGruposAbierto = ref(false)
 // Cliente que se edita en el diálogo abierto (null en el alta).
 const clienteEnDialogo = ref(null)
 // Id del botón que abrió el diálogo, para devolverle el foco al cerrarlo.
@@ -406,6 +439,7 @@ const aFila = (cliente) => {
                 : cuenta.nombre,
             )
             .join(', '),
+    grupoTexto: cliente.grupo_nombre || 'Sin grupo',
     activo: Boolean(cliente.activo),
     estado: cliente.activo ? 'Activo' : 'Inactivo',
     provisional: Boolean(cliente.provisional),
@@ -422,8 +456,8 @@ const filasFiltradas = computed(() => {
   const buscado = normalizar(texto.value)
   if (buscado === '') return filas.value
   return filas.value.filter((fila) =>
-    [fila.claveTexto, fila.nombre, fila.rfcTexto, fila.contadoresTexto].some((campo) =>
-      normalizar(campo).includes(buscado),
+    [fila.claveTexto, fila.nombre, fila.rfcTexto, fila.contadoresTexto, fila.grupoTexto].some(
+      (campo) => normalizar(campo).includes(buscado),
     ),
   )
 })
@@ -444,6 +478,16 @@ const columnas = computed(() => [
     headerClasses: 'gt-sm',
   },
   { name: 'contador', label: 'Contador', field: 'contador', align: 'left', sortable: true },
+  {
+    name: 'grupo',
+    label: 'Grupo',
+    field: 'grupoTexto',
+    align: 'left',
+    sortable: true,
+    // Como el RFC, se oculta en pantallas medianas y chicas para que la tabla no desborde.
+    classes: 'gt-sm',
+    headerClasses: 'gt-sm',
+  },
   { name: 'estado', label: 'Estado', field: 'estado', align: 'left', sortable: true },
   ...(puedeEditarDatos.value
     ? [{ name: 'acciones', label: 'Acciones', field: 'id', align: 'center' }]
@@ -632,6 +676,8 @@ onMounted(cargar)
 
 .ajustes-clientes__barra {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   justify-content: flex-start;
   margin-bottom: 12px;
 }

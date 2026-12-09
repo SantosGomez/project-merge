@@ -64,8 +64,9 @@ async function listarDeUsuario(usuarioId) {
  */
 async function listarTodos() {
   const filas = await query(
-    `SELECT c.id, c.clave, c.nombre, c.rfc, c.email, c.telefono, c.activo, c.provisional, ${SQL_PRINCIPAL_DE_C} AS contador_id, u.nombre AS contador_nombre
+    `SELECT c.id, c.clave, c.nombre, c.rfc, c.email, c.telefono, c.activo, c.provisional, c.grupo_id, g.nombre AS grupo_nombre, ${SQL_PRINCIPAL_DE_C} AS contador_id, u.nombre AS contador_nombre
      FROM clientes c LEFT JOIN usuarios u ON u.id = ${SQL_PRINCIPAL_DE_C}
+     LEFT JOIN grupos_clientes g ON g.id = c.grupo_id
      ORDER BY c.activo DESC, c.nombre ASC, c.id ASC`
   );
   const asignaciones = await query(
@@ -86,6 +87,8 @@ async function listarTodos() {
     telefono: fila.telefono,
     activo: Boolean(fila.activo),
     provisional: Boolean(fila.provisional),
+    grupo_id: fila.grupo_id,
+    grupo_nombre: fila.grupo_nombre,
     contador_id: fila.contador_id,
     contador_nombre: fila.contador_nombre,
     contadores: contadoresPorCliente.get(fila.id) || [],

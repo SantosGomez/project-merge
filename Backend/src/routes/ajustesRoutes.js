@@ -14,6 +14,12 @@ const {
   actualizarCliente,
   reemplazarContadoresDelCliente,
 } = require('../controllers/AjustesController');
+const {
+  listarGrupos,
+  crearGrupo,
+  actualizarGrupo,
+  reemplazarClientesDelGrupo,
+} = require('../controllers/GruposClientesController');
 const { resumenPermisos, obtenerPermisos, guardarPermisos } = require('../controllers/PermisosController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
@@ -42,6 +48,28 @@ router.put(
   authenticateToken,
   requireAdminOrSistema,
   asyncHandler(reemplazarContadoresDelCliente)
+);
+
+// Grupos de clientes (empresas con el mismo dueño o patrón). Consulta como el catálogo; crear, renombrar y
+// asignar clientes con «Modificar clientes (Ajustes)» (el estado, solo administrador y usuarios_de_sistema).
+router.get('/grupos', authenticateToken, requireConsultaClientesAjustes, asyncHandler(listarGrupos));
+router.post(
+  '/grupos',
+  authenticateToken,
+  requierePermiso('seguimiento', 'clientes_ajustes', 'edicion'),
+  asyncHandler(crearGrupo)
+);
+router.patch(
+  '/grupos/:id',
+  authenticateToken,
+  requierePermiso('seguimiento', 'clientes_ajustes', 'edicion'),
+  asyncHandler(actualizarGrupo)
+);
+router.put(
+  '/grupos/:id/clientes',
+  authenticateToken,
+  requierePermiso('seguimiento', 'clientes_ajustes', 'edicion'),
+  asyncHandler(reemplazarClientesDelGrupo)
 );
 
 // GET /ajustes/usuarios/permisos — Resumen de módulos y excepciones de todas las cuentas (directorio de Usuarios)

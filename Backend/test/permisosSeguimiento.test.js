@@ -92,6 +92,7 @@ describe('inventario: toda ruta de una sección pasa por requierePermiso', () =>
     // lecturas del catálogo la combinan con el rol (requireConsultaClientesAjustes) y el resto sigue con el rol.
     'ajustesRoutes:get:/clientes',
     'ajustesRoutes:get:/contadores',
+    'ajustesRoutes:get:/grupos',
     'ajustesRoutes:post:/clientes',
     'ajustesRoutes:put:/clientes/:id/contadores',
     'ajustesRoutes:get:/usuarios/permisos',

@@ -711,6 +711,24 @@ async function migrarUnificacion() {
   `);
   await query('CREATE UNIQUE INDEX IF NOT EXISTS uq_clientes_clave ON clientes (clave)');
 
+  // Grupos de clientes (empresas con el mismo dueño o patrón): un cliente está en un solo grupo y
+  // sigue existiendo por separado. Repetible y sin borrar datos.
+  await query(`
+    CREATE TABLE IF NOT EXISTS grupos_clientes (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      nombre VARCHAR(150) NOT NULL,
+      activo TINYINT(1) NOT NULL DEFAULT 1,
+      creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_grupos_clientes_nombre (nombre)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
+  await query('ALTER TABLE clientes ADD COLUMN IF NOT EXISTS grupo_id INT NULL');
+  await query(`
+    ALTER TABLE clientes
+      ADD CONSTRAINT fk_clientes_grupo
+      FOREIGN KEY IF NOT EXISTS (grupo_id) REFERENCES grupos_clientes(id) ON DELETE SET NULL
+  `);
+
   await query(`
     CREATE TABLE IF NOT EXISTS unificacion_mapa (
       tabla VARCHAR(30) NOT NULL,

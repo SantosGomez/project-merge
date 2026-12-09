@@ -260,8 +260,60 @@ export const crearAjustesService = (opciones = {}) => {
     return data
   }
 
+  const leerGrupo = (data) => {
+    if (!data?.grupo) throw crearErrorInesperado('el grupo guardado')
+    return data.grupo
+  }
+
+  /**
+   * GET /ajustes/grupos: grupos de clientes con sus empresas, activos primero.
+   * @returns {Promise<Array<{ id: number, nombre: string, activo: boolean,
+   * clientes: Array<{ id: number, nombre: string, clave: string|null }> }>>}
+   */
+  const listarGrupos = async () => {
+    const { data } = await api.get('/ajustes/grupos')
+    if (!Array.isArray(data?.grupos)) throw crearErrorInesperado('la lista de grupos')
+    return data.grupos
+  }
+
+  /**
+   * POST /ajustes/grupos: crea un grupo vacío.
+   * @param {string} nombre - Nombre del grupo.
+   * @returns {Promise<Object>} el grupo creado.
+   */
+  const crearGrupo = async (nombre) => {
+    const { data } = await api.post('/ajustes/grupos', { nombre: recortar(nombre) })
+    return leerGrupo(data)
+  }
+
+  /**
+   * PATCH /ajustes/grupos/:id: cambia solo lo recibido (nombre o activo).
+   * @param {number} id - Id del grupo.
+   * @param {{ nombre?: string, activo?: boolean }} cambios
+   * @returns {Promise<Object>} el grupo actualizado.
+   */
+  const editarGrupo = async (id, cambios) => {
+    const { data } = await api.patch(`/ajustes/grupos/${id}`, cambios)
+    return leerGrupo(data)
+  }
+
+  /**
+   * PUT /ajustes/grupos/:id/clientes: reemplaza la lista completa de empresas del grupo (puede ir vacía).
+   * @param {number} id - Id del grupo.
+   * @param {number[]} clientes - Ids de los clientes.
+   * @returns {Promise<Object>} el grupo con su nueva lista.
+   */
+  const reemplazarClientesDeGrupo = async (id, clientes) => {
+    const { data } = await api.put(`/ajustes/grupos/${id}/clientes`, { clientes })
+    return leerGrupo(data)
+  }
+
   return {
     listarClientes,
+    listarGrupos,
+    crearGrupo,
+    editarGrupo,
+    reemplazarClientesDeGrupo,
     listarContadoresElegibles,
     listarResumenPermisos,
     obtenerPermisosDeCuenta,
@@ -277,6 +329,10 @@ const servicioPorDefecto = crearAjustesService()
 
 export const listarClientes = servicioPorDefecto.listarClientes
 export const listarContadoresElegibles = servicioPorDefecto.listarContadoresElegibles
+export const listarGrupos = servicioPorDefecto.listarGrupos
+export const crearGrupo = servicioPorDefecto.crearGrupo
+export const editarGrupo = servicioPorDefecto.editarGrupo
+export const reemplazarClientesDeGrupo = servicioPorDefecto.reemplazarClientesDeGrupo
 export const crearCliente = servicioPorDefecto.crearCliente
 export const editarCliente = servicioPorDefecto.editarCliente
 export const reemplazarContadores = servicioPorDefecto.reemplazarContadores

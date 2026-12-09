@@ -35,6 +35,7 @@ const MINIMOS = {
   'clienteContadorPrincipal.test.js': 7,
   'indiceNombreClientes.test.js': 4,
   'ajustesClientesEscritura.test.js': 26,
+  'ajustesGrupos.test.js': 7,
   'ajustesClientesLecturas.test.js': 11,
   'ajustesClientesPermiso.test.js': 16,
   'clientesCartera.test.js': 32,
