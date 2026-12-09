@@ -3,8 +3,8 @@
     <!-- Encabezado: título y mes -->
     <div class="row items-center justify-between q-mb-md q-col-gutter-sm">
       <div class="col-12 col-sm">
-        <h1 class="text-h5 text-weight-bold text-dg-acento q-my-none">Resumen de documentos</h1>
-        <div class="text-subtitle2 text-dg-texto-secundario">
+        <h1 class="text-h5 text-weight-bold text-primary q-my-none">Resumen de documentos</h1>
+        <div class="text-subtitle2 text-grey-8">
           Cuánto entra, quién lo lleva y qué está atorado. Incluye lo recibido en el mes elegido y
           lo que sigue pendiente de meses anteriores.
         </div>
@@ -99,23 +99,22 @@
       <!-- Cifras clave -->
       <div class="row q-col-gutter-md q-mb-md" data-prueba="resumen-cifras">
         <div v-for="tarjeta in tarjetas" :key="tarjeta.clave" class="col-6 col-sm-4 col-md-2">
-          <q-card flat bordered class="bg-dg-superficie full-height">
-            <q-card-section class="q-pa-sm q-pa-md-md">
-              <div class="row items-center no-wrap q-mb-xs">
-                <q-icon
-                  :name="tarjeta.icono"
-                  size="18px"
-                  :color="tarjeta.color"
-                  aria-hidden="true"
-                />
-                <span class="text-caption text-weight-bold text-dg-texto-secundario q-ml-xs">
-                  {{ tarjeta.titulo }}
-                </span>
+          <q-card class="shadow-1 rounded-borders bg-white full-height" :class="tarjeta.borde">
+            <q-card-section class="row items-center justify-between no-wrap">
+              <div>
+                <div class="text-caption text-weight-bold text-grey-8">{{ tarjeta.titulo }}</div>
+                <div class="cifra text-h4 text-weight-bolder text-primary">
+                  {{ tarjeta.valor }}
+                </div>
+                <div class="text-caption text-grey-8">{{ tarjeta.pie }}</div>
               </div>
-              <div :class="['cifra text-h4 text-weight-bolder', tarjeta.claseCifra]">
-                {{ tarjeta.valor }}
-              </div>
-              <div class="text-caption text-dg-texto-tenue">{{ tarjeta.pie }}</div>
+              <q-avatar
+                :icon="tarjeta.icono"
+                :color="tarjeta.colorIcono"
+                :text-color="tarjeta.textoIcono"
+                size="40px"
+                aria-hidden="true"
+              />
             </q-card-section>
             <q-tooltip>{{ tarjeta.ayuda }}</q-tooltip>
           </q-card>
@@ -125,9 +124,9 @@
       <div class="row q-col-gutter-md">
         <!-- Carga por contador -->
         <div class="col-12 col-md-5">
-          <q-card flat bordered class="bg-dg-superficie full-height">
+          <q-card class="shadow-1 rounded-borders bg-white full-height">
             <q-card-section>
-              <h2 class="text-h6 text-weight-bold text-dg-texto q-my-none">Carga por contador</h2>
+              <h2 class="text-h6 text-weight-bold text-grey-8 q-my-none">Carga por contador</h2>
               <div class="text-caption text-dg-texto-tenue">
                 Documentos en trámite y vencidos que lleva cada contador.
               </div>
@@ -180,9 +179,9 @@
 
         <!-- Requieren atención -->
         <div class="col-12 col-md-7">
-          <q-card flat bordered class="bg-dg-superficie full-height">
+          <q-card class="shadow-1 rounded-borders bg-white full-height">
             <q-card-section>
-              <h2 class="text-h6 text-weight-bold text-dg-texto q-my-none">Requieren atención</h2>
+              <h2 class="text-h6 text-weight-bold text-grey-8 q-my-none">Requieren atención</h2>
               <div class="text-caption text-dg-texto-tenue">
                 Vencidos, atorados en Recepcionado más de 3 días hábiles y completados sin entregar
                 al cliente.
@@ -309,7 +308,8 @@ const tarjetas = computed(() => {
       valor: c.recibidos,
       pie: `en ${nombreMes.value}`,
       icono: 'move_to_inbox',
-      color: 'dg-acento',
+      borde: 'border-left-info',
+      colorIcono: 'info',
       ayuda: 'Documentos que se recibieron en el mes elegido',
     },
     {
@@ -318,7 +318,8 @@ const tarjetas = computed(() => {
       valor: c.enTramite,
       pie: 'recibidos, en proceso o pendientes del cliente',
       icono: 'pending_actions',
-      color: 'dg-acento',
+      borde: 'border-left-info',
+      colorIcono: 'info',
       ayuda: 'Documentos que siguen vivos: recepcionados, en proceso o pendientes del cliente',
     },
     {
@@ -327,7 +328,9 @@ const tarjetas = computed(() => {
       valor: c.completados,
       pie: 'sin entregar al cliente',
       icono: 'task_alt',
-      color: 'dg-exito',
+      borde: 'border-left-positive',
+      colorIcono: 'positive',
+      textoIcono: 'white',
       ayuda: 'Trabajos terminados que aún no se entregan al cliente',
     },
     {
@@ -336,7 +339,9 @@ const tarjetas = computed(() => {
       valor: c.entregados,
       pie: 'al cliente',
       icono: 'outbox',
-      color: 'dg-exito',
+      borde: 'border-left-positive',
+      colorIcono: 'positive',
+      textoIcono: 'white',
       ayuda: 'Trabajos que ya se entregaron al cliente',
     },
     {
@@ -345,8 +350,9 @@ const tarjetas = computed(() => {
       valor: c.vencidos,
       pie: 'con la fecha límite pasada',
       icono: 'schedule',
-      color: 'dg-error',
-      claseCifra: c.vencidos > 0 ? 'text-dg-error' : 'text-dg-acento',
+      borde: 'border-left-negative',
+      colorIcono: 'negative',
+      textoIcono: 'white',
       ayuda: 'En trámite o completados sin entregar, con la fecha límite ya pasada',
     },
     {
@@ -355,10 +361,12 @@ const tarjetas = computed(() => {
       valor: c.porVencer,
       pie: 'hoy o en 2 días',
       icono: 'alarm',
-      color: 'dg-importante',
+      borde: 'border-left-warning',
+      colorIcono: 'warning',
+      textoIcono: 'primary',
       ayuda: 'En trámite y con la fecha límite hoy o en los próximos 2 días',
     },
-  ].map((t) => ({ claseCifra: 'text-dg-acento', ...t }))
+  ]
 })
 
 // Una carga en silencio (al volver a la pestaña) no muestra el spinner ni borra lo que ya se ve si falla.
@@ -402,6 +410,20 @@ watch(periodo, () => cargar())
 
 .cifra {
   font-variant-numeric: tabular-nums;
+}
+
+/* Franja de color de cada cifra, igual que en el dashboard de control */
+.border-left-warning {
+  border-left: 5px solid $warning;
+}
+.border-left-negative {
+  border-left: 5px solid $negative;
+}
+.border-left-info {
+  border-left: 5px solid $info;
+}
+.border-left-positive {
+  border-left: 5px solid $positive;
 }
 
 /* Cada barra: etiqueta fija, barra que se estira y cifra a la derecha (el color nunca es el único dato) */
