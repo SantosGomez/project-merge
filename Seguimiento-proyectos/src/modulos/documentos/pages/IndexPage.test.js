@@ -78,6 +78,7 @@ const CATALOGOS_DEL_SERVIDOR = {
   ],
   contadores: [],
   clientes: [{ id: 1, razonSocial: 'Constructora del Norte', rfc: 'CND010101ABC' }],
+  grupos: [],
 }
 
 describe('D1 · los catálogos se descartaban y el formulario quedaba muerto', () => {
@@ -138,6 +139,7 @@ describe('D1 · los catálogos se descartaban y el formulario quedaba muerto', (
       'contadores',
       'departamentos',
       'empresas',
+      'grupos',
       'tiposDocumento',
     ])
   })
@@ -401,7 +403,8 @@ describe('D8 · el cliente se elige en un modal con búsqueda y cuadrícula', ()
   test('el modal recibe las opciones y el cliente elegido, y avisa al elegir', () => {
     const etiqueta = etiquetaSelector()
     assert.match(etiqueta, /v-model="mostrarSelectorCliente"/)
-    assert.match(etiqueta, /:clientes="opcionesClientes"/)
+    // Con un grupo elegido solo ofrece las empresas del grupo (`opcionesClientesElegibles`).
+    assert.match(etiqueta, /:clientes="opcionesClientesElegibles"/)
     assert.match(etiqueta, /:seleccionado="form\.cliente"/)
     assert.match(etiqueta, /@elegir="elegirCliente"/)
   })
@@ -423,7 +426,10 @@ describe('D8 · el cliente se elige en un modal con búsqueda y cuadrícula', ()
   })
 
   test('el acuse muestra la razón social, no el id', () => {
-    assert.match(CODIGO, /acuseData\.cliente = clienteSel\?\.razonSocial/)
+    assert.match(
+      CODIGO,
+      /acuseData\.cliente = creados\.map\(\(c\) => c\.razonSocial\)\.join\(', '\)/,
+    )
   })
 
   test('la cuadrícula se adapta: 1, 2, 3 y 4 columnas según el ancho', () => {

@@ -1877,7 +1877,7 @@ describe("rutaDocumentos (varios tipos de documento y carpetas)", () => {
     assert.deepStrictEqual(tipos, [[77, 2], [77, 4], [77, 6]]);
 
     const insercion = consultas.find((c) => c.sql.includes("INSERT INTO documentos"));
-    assert.strictEqual(insercion.params.at(-1), 3, "num_carpetas es el último parámetro");
+    assert.strictEqual(insercion.params.at(-2), 3, "num_carpetas va antes de grupo_id");
 
     const requeridos = consultas.filter((c) => c.sql.includes("UPDATE cliente_doc_requeridos"));
     assert.deepStrictEqual(requeridos.map((c) => c.params[2]), [2, 4, 6]);
@@ -1890,6 +1890,42 @@ describe("rutaDocumentos (varios tipos de documento y carpetas)", () => {
     const tipos = consultas.filter((c) => c.sql.includes("INSERT INTO documento_tipos"));
     assert.deepStrictEqual(tipos.map((c) => c.params), [[77, 2]]);
     const insercion = consultas.find((c) => c.sql.includes("INSERT INTO documentos"));
-    assert.strictEqual(insercion.params.at(-1), null);
+    assert.strictEqual(insercion.params.at(-2), null);
+    assert.strictEqual(insercion.params.at(-1), null, "sin grupo, grupo_id va nulo");
+  });
+
+  test("con grupo: valida que la empresa principal sea del grupo y guarda grupo_id", async () => {
+    const consultas = [];
+    const pool = {
+      getConnection: async () => ({
+        beginTransaction: async () => {},
+        commit: async () => {},
+        rollback: async () => {},
+        release: () => {},
+        query: async (sql, params) => {
+          consultas.push({ sql, params });
+          if (sql.includes("AS estado FROM clientes")) return [[{ estado: "ACTIVO" }]];
+          if (sql.includes("FROM grupos_clientes")) return [[{ id: 9 }]];
+          if (sql.includes("SELECT u.id FROM usuarios")) return [[{ id: params[0] }]];
+          if (sql.includes("SELECT consecutivo FROM contador_folio")) return [[{ consecutivo: 10 }]];
+          if (sql.includes("INSERT INTO documentos")) return [{ insertId: 77 }];
+          return [[]];
+        },
+      }),
+    };
+    const res = await rutaDocumentos(pool, { ...datos, grupoId: 9 }, 1);
+    assert.strictEqual(res.status, 200);
+    const grupo = consultas.find((c) => c.sql.includes("FROM grupos_clientes"));
+    assert.deepStrictEqual(grupo.params, [9, 5]);
+    const insercion = consultas.find((c) => c.sql.includes("INSERT INTO documentos"));
+    assert.strictEqual(insercion.params.at(-1), 9);
+  });
+
+  test("con grupo ajeno o desactivado responde 400 y no inserta el documento", async () => {
+    const { pool, consultas } = poolDeRegistro(); // el grupo no sale en la consulta: [[]]
+    const res = await rutaDocumentos(pool, { ...datos, grupoId: 9 }, 1);
+    assert.strictEqual(res.status, 400);
+    assert.strictEqual(res.body.error, "VALIDACION");
+    assert.ok(!consultas.some((c) => c.sql.includes("INSERT INTO documentos")));
   });
 });

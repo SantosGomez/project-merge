@@ -329,4 +329,12 @@ describe('varios tipos de documento y carpetas que se dejan', () => {
       assert.equal(problema?.problema, 'FORMATO', `debió rechazar ${mala}`)
     }
   })
+
+  test('el grupo de clientes es opcional y, si viene, un id positivo', () => {
+    assert.deepEqual(validarDocumento({ ...COMPLETO, grupoId: 4 }), [])
+    for (const mala of [0, -1, 1.5, 'abc']) {
+      const problema = problemaDe(validarDocumento(conCampo('grupoId', mala)), 'grupoId')
+      assert.equal(problema?.problema, 'FORMATO', `debió rechazar ${mala}`)
+    }
+  })
 })

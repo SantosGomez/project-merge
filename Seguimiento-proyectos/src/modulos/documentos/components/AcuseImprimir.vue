@@ -40,7 +40,11 @@
         <section class="banda-folio">
           <div class="bloque-folio">
             <span class="etiqueta">Folio</span>
-            <strong class="valor-folio cifras-acuse">{{ acuseData.folio || '—' }}</strong>
+            <strong class="valor-folio cifras-acuse">{{
+              acuseData.folios?.length > 1
+                ? `${acuseData.folios.length} folios`
+                : acuseData.folio || '—'
+            }}</strong>
           </div>
           <div class="bloque-fecha">
             <span class="etiqueta">Fecha y hora</span>
@@ -105,8 +109,18 @@
           <h2 class="titulo-seccion">Entrega</h2>
           <div class="rejilla-acuse">
             <div class="campo-acuse">
-              <span class="label-dato">Cliente</span>
+              <span class="label-dato">{{ acuseData.grupo ? 'Grupo' : 'Cliente' }}</span>
+              <span class="valor-dato">{{ acuseData.grupo || acuseData.cliente || '—' }}</span>
+            </div>
+            <div v-if="acuseData.grupo && !(acuseData.folios?.length > 1)" class="campo-acuse">
+              <span class="label-dato">Empresa principal</span>
               <span class="valor-dato">{{ acuseData.cliente || '—' }}</span>
+            </div>
+            <div v-if="acuseData.folios?.length > 1" class="campo-acuse campo-acuse--ancho">
+              <span class="label-dato">Folio de cada empresa</span>
+              <span class="valor-dato valor-dato--lineas">{{
+                acuseData.folios.map((f) => `${f.folio} — ${f.cliente}`).join('\n')
+              }}</span>
             </div>
             <div class="campo-acuse">
               <span class="label-dato">Empresa</span>
@@ -141,7 +155,7 @@
               </div>
               <div class="pie-firma">
                 <strong class="rol-firma">Entregó</strong><br />
-                <span>{{ acuseData.cliente || 'Cliente' }}</span>
+                <span>{{ acuseData.grupo || acuseData.cliente || 'Cliente' }}</span>
               </div>
             </div>
             <div class="bloque-firma">
@@ -418,6 +432,15 @@ defineExpose({ generarPdf })
   font-weight: 600;
   color: var(--dg-texto);
   overflow-wrap: anywhere;
+}
+
+/* Lista de folios por empresa: una por renglón y a todo el ancho de la rejilla */
+.campo-acuse--ancho {
+  grid-column: 1 / -1;
+}
+
+.valor-dato--lineas {
+  white-space: pre-line;
 }
 
 .chip-prioridad {

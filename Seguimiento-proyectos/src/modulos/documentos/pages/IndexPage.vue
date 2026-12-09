@@ -148,7 +148,106 @@
                     </q-select>
                   </div>
 
-                  <div class="col-12 col-sm-6">
+                  <div v-if="opcionesGrupos.length" class="col-12">
+                    <q-select
+                      v-model="form.grupoId"
+                      :options="opcionesGrupos"
+                      emit-value
+                      map-options
+                      clearable
+                      label="Grupo de clientes (opcional)"
+                      name="grupo"
+                      outlined
+                      dense
+                      options-dense
+                      dropdown-icon="expand_more"
+                      popup-content-class="menu-seleccion-custom"
+                      transition-show="jump-down"
+                      transition-hide="jump-up"
+                      class="selector-moderno"
+                      :disable="formularioBloqueado"
+                      hint="Elige un grupo cuando el patrón entrega los documentos de varias empresas juntas"
+                    >
+                      <template #prepend>
+                        <q-icon name="groups" color="primary" />
+                      </template>
+                      <template #selected-item="scope">
+                        <span class="text-weight-medium text-primary ellipsis">
+                          {{ scope.opt?.label ?? scope.opt }}
+                        </span>
+                      </template>
+                      <template #option="{ itemProps, opt, selected }">
+                        <q-item
+                          v-bind="itemProps"
+                          :class="['item-opcion-custom', { 'opcion-seleccionada': selected }]"
+                        >
+                          <q-item-section avatar class="item-seccion-icono">
+                            <q-icon
+                              name="groups"
+                              size="18px"
+                              :class="selected ? 'text-primary' : 'text-grey-8'"
+                            />
+                          </q-item-section>
+                          <q-item-section>
+                            <q-item-label class="text-weight-medium">
+                              {{ opt?.label ?? opt }}
+                            </q-item-label>
+                          </q-item-section>
+                          <q-item-section v-if="selected" side>
+                            <q-icon name="check" size="16px" color="primary" />
+                          </q-item-section>
+                        </q-item>
+                      </template>
+                    </q-select>
+                    <q-tooltip anchor="top middle" self="bottom middle">
+                      Los grupos se arman en Ajustes → Clientes → Grupos
+                    </q-tooltip>
+                  </div>
+
+                  <div v-if="form.grupoId" class="col-12">
+                    <div class="text-caption text-dg-texto-tenue q-mb-xs">¿Cómo se registra?</div>
+                    <q-option-group
+                      v-model="form.modoGrupo"
+                      type="radio"
+                      color="primary"
+                      :disable="formularioBloqueado"
+                      :options="[
+                        { value: 'EMPRESAS', label: 'Un folio por empresa del grupo' },
+                        { value: 'GRUPO', label: 'Un solo folio para todo el grupo' },
+                      ]"
+                    />
+                    <div class="text-caption text-dg-texto-tenue q-mt-xs">
+                      {{
+                        form.modoGrupo === 'EMPRESAS'
+                          ? 'Se crea un documento y un folio por cada empresa marcada, con los mismos datos, firmas y archivos. Cada empresa lo ve en su contador y en su carpeta.'
+                          : 'Se crea un solo documento a nombre de la empresa principal que elijas; el acuse dice el nombre del grupo.'
+                      }}
+                    </div>
+                  </div>
+
+                  <div v-if="usaVariasEmpresas" class="col-12">
+                    <div class="text-caption text-dg-texto-tenue q-mb-xs">
+                      Empresas que reciben folio *
+                    </div>
+                    <q-option-group
+                      v-model="form.clientesGrupo"
+                      type="checkbox"
+                      color="primary"
+                      :disable="formularioBloqueado"
+                      :options="
+                        opcionesEmpresasDelGrupo.map((o) => ({ value: o.value, label: o.label }))
+                      "
+                    />
+                    <div
+                      v-if="submitted && !form.clientesGrupo.length"
+                      class="text-negative text-caption q-mt-xs"
+                      role="alert"
+                    >
+                      Marca al menos una empresa del grupo
+                    </div>
+                  </div>
+
+                  <div v-if="!usaVariasEmpresas" class="col-12 col-sm-6">
                     <!--
                     El cliente se elige en un modal con búsqueda y cuadrícula
                     (`SelectorClienteDialogo`). El campo es de solo lectura:
@@ -156,7 +255,7 @@
                   -->
                     <q-input
                       :model-value="etiquetaCliente"
-                      label="Cliente *"
+                      :label="form.grupoId ? 'Empresa principal del grupo *' : 'Cliente *'"
                       name="cliente"
                       placeholder="Haz clic para buscar y elegir"
                       outlined
@@ -192,7 +291,7 @@
                     </q-input>
                     <SelectorClienteDialogo
                       v-model="mostrarSelectorCliente"
-                      :clientes="opcionesClientes"
+                      :clientes="opcionesClientesElegibles"
                       :seleccionado="form.cliente"
                       @elegir="elegirCliente"
                     />
@@ -433,7 +532,12 @@
                       :options="opcionesContadores"
                       emit-value
                       map-options
-                      label="Contador asignado *"
+                      :label="contadorObligatorio ? 'Contador asignado *' : 'Contador asignado'"
+                      :hint="
+                        usaVariasEmpresas
+                          ? 'Cada empresa usa su contador habitual; este solo cubre a las que no tienen'
+                          : undefined
+                      "
                       name="contadorAsignado"
                       autocomplete="off"
                       outlined
@@ -446,7 +550,9 @@
                       transition-hide="jump-up"
                       class="selector-moderno"
                       :disable="formularioBloqueado || opcionesContadores.length === 0"
-                      :rules="[(val) => !!val || 'Elige el contador asignado']"
+                      :rules="[
+                        (val) => !contadorObligatorio || !!val || 'Elige el contador asignado',
+                      ]"
                     >
                       <template #prepend>
                         <q-icon name="person_search" color="primary" size="18px" />
@@ -866,7 +972,9 @@
                   <div>
                     <span class="text-caption text-dg-texto-tenue">Folio</span><br />
                     <strong class="text-h6 text-dg-acento cifras-acuse">{{
-                      acuseData.folio
+                      acuseData.folios.length > 1
+                        ? `${acuseData.folios.length} folios`
+                        : acuseData.folio
                     }}</strong>
                   </div>
                   <div class="text-right">
@@ -960,8 +1068,32 @@
                   <div class="campo-acuse">
                     <q-icon name="person" size="20px" class="text-dg-acento" aria-hidden="true" />
                     <div class="col">
-                      <div class="etiqueta-acuse text-dg-texto-tenue">Cliente</div>
+                      <div class="etiqueta-acuse text-dg-texto-tenue">
+                        {{ acuseData.grupo ? 'Grupo' : 'Cliente' }}
+                      </div>
+                      <div class="valor-acuse text-dg-texto">
+                        {{ acuseData.grupo || acuseData.cliente }}
+                      </div>
+                    </div>
+                  </div>
+                  <div v-if="acuseData.grupo && acuseData.folios.length <= 1" class="campo-acuse">
+                    <q-icon name="star" size="20px" class="text-dg-acento" aria-hidden="true" />
+                    <div class="col">
+                      <div class="etiqueta-acuse text-dg-texto-tenue">Empresa principal</div>
                       <div class="valor-acuse text-dg-texto">{{ acuseData.cliente }}</div>
+                    </div>
+                  </div>
+                  <div v-if="acuseData.folios.length > 1" class="campo-acuse">
+                    <q-icon name="tag" size="20px" class="text-dg-acento" aria-hidden="true" />
+                    <div class="col">
+                      <div class="etiqueta-acuse text-dg-texto-tenue">Folio de cada empresa</div>
+                      <div
+                        v-for="f in acuseData.folios"
+                        :key="f.folio"
+                        class="valor-acuse text-dg-texto"
+                      >
+                        {{ f.folio }} — {{ f.cliente }}
+                      </div>
                     </div>
                   </div>
                   <div class="campo-acuse">
@@ -1016,7 +1148,7 @@
                     </div>
                     <div class="text-caption text-weight-bold q-mt-xs text-dg-texto">Entregó</div>
                     <div class="pie-firma text-dg-texto-tenue">
-                      {{ acuseData.cliente || 'Cliente' }}
+                      {{ acuseData.grupo || acuseData.cliente || 'Cliente' }}
                     </div>
                   </div>
 
@@ -1111,6 +1243,7 @@ const catalogos = reactive({
   departamentos: [],
   contadores: [],
   clientes: [],
+  grupos: [],
 })
 
 // Estado de bloqueo del formulario: falta un catálogo obligatorio o la persona solo tiene lectura (65c)
@@ -1225,11 +1358,48 @@ const form = reactive({
   contadorAsignado: null,
   viaEntrega: 'Digital',
   numCarpetas: null,
+  // Grupo de clientes (opcional): «EMPRESAS» = un folio por empresa marcada; «GRUPO» = un solo
+  // folio del grupo, a nombre de la empresa principal (`cliente`).
+  grupoId: null,
+  modoGrupo: 'EMPRESAS',
+  clientesGrupo: [],
   notificarCorreo: false,
   recibidoPor: 'Recepción Delgrow',
   archivos: null,
   observaciones: '',
 })
+
+// Grupos de clientes: al elegir uno se marcan todas sus empresas; al quitarlo vuelve el cliente suelto.
+const opcionesGrupos = computed(() =>
+  catalogos.grupos.map((g) => ({ value: g.id, label: g.nombre })),
+)
+const empresasDelGrupo = computed(() =>
+  form.grupoId ? catalogos.clientes.filter((c) => c.grupoId === form.grupoId) : [],
+)
+const usaVariasEmpresas = computed(() => !!form.grupoId && form.modoGrupo === 'EMPRESAS')
+const opcionesEmpresasDelGrupo = computed(() => opcionesDeClientes(empresasDelGrupo.value))
+// Con un grupo y un solo folio, la empresa principal solo se elige entre las del grupo.
+const opcionesClientesElegibles = computed(() =>
+  form.grupoId ? opcionesEmpresasDelGrupo.value : opcionesClientes.value,
+)
+watch(
+  () => form.grupoId,
+  () => {
+    form.cliente = null
+    form.contadorAsignado = null
+    form.modoGrupo = 'EMPRESAS'
+    form.clientesGrupo = empresasDelGrupo.value.map((c) => c.id)
+  },
+)
+// El contador del formulario solo es obligatorio si alguna empresa a registrar no tiene uno habitual.
+const contadorObligatorio = computed(
+  () =>
+    !usaVariasEmpresas.value ||
+    form.clientesGrupo.some((id) => {
+      const empresa = catalogos.clientes.find((c) => c.id === id)
+      return contadorPropuesto(empresa, catalogos.contadores) == null
+    }),
+)
 
 // Recalcular fecha límite cuando cambia la prioridad
 watch(
@@ -1305,6 +1475,7 @@ onMounted(async () => {
     catalogos.departamentos = respuesta?.departamentos ?? []
     catalogos.contadores = respuesta?.contadores ?? []
     catalogos.clientes = respuesta?.clientes ?? []
+    catalogos.grupos = respuesta?.grupos ?? []
 
     // Verificar catálogos obligatorios
     const obligatorios = [
@@ -1387,15 +1558,22 @@ const guardarAcuseEnCarpeta = async () => {
   if (!pendiente) return
   porGuardar = null
 
-  const { documentoId, folio } = pendiente
-  const acuse = { nombre: `acuse-${folio}.pdf`, tipo: 'acuse', documentoId, folio, archivo: null }
+  // El acuse se genera una sola vez y se guarda en la carpeta de cada documento, junto con
+  // los adjuntos de la recepción.
+  let pdfAcuse = null
   try {
-    acuse.archivo = await generarAcuse()
+    pdfAcuse = await generarAcuse()
   } catch {
     // Queda sin PDF: `subirElemento` lo vuelve a generar y, si falla, va a pendientes.
   }
-  const elementos = [
-    acuse,
+  const elementos = pendiente.documentos.flatMap(({ documentoId, folio }) => [
+    {
+      nombre: `acuse-${folio}.pdf`,
+      tipo: 'acuse',
+      documentoId,
+      folio,
+      archivo: pdfAcuse,
+    },
     ...pendiente.adjuntos.map((archivo) => ({
       nombre: archivo.name,
       tipo: 'adjunto',
@@ -1403,7 +1581,7 @@ const guardarAcuseEnCarpeta = async () => {
       folio,
       archivo,
     })),
-  ]
+  ])
 
   subiendoArchivos.value = true
   archivosGuardados.value = false
@@ -1436,6 +1614,9 @@ const reintentarPendientes = async () => {
 }
 const acuseData = reactive({
   folio: '',
+  // Un renglón por documento registrado (varios con «un folio por empresa» de un grupo).
+  folios: [],
+  grupo: '',
   periodo: '',
   fechaRecepcion: '',
   fechaLimite: '',
@@ -1588,18 +1769,50 @@ const onSubmit = async () => {
     })),
   }
 
-  guardando.value = true
-  try {
-    // 4. Llamada a la API. Igual que los catálogos, `cliente.js` devuelve el cuerpo
-    // pelado: el folio y los datos del acuse vienen en la raíz de la respuesta.
-    const cuerpo = await crearDocumento(datos)
+  // Empresas que reciben folio: la elegida o, en un grupo con «un folio por empresa», las marcadas.
+  const empresasDestino = usaVariasEmpresas.value
+    ? form.clientesGrupo.map((id) => catalogos.clientes.find((c) => c.id === id)).filter(Boolean)
+    : [clienteSel]
+  if (usaVariasEmpresas.value && empresasDestino.length === 0) {
+    $q.notify({ type: 'warning', message: 'Marca al menos una empresa del grupo.' })
+    return
+  }
+  const grupoSel = catalogos.grupos.find((g) => g.id === form.grupoId)
+  if (form.grupoId && form.modoGrupo === 'GRUPO') datos.grupoId = form.grupoId
 
-    if (!cuerpo || !cuerpo.folio) {
-      throw new Error('Respuesta inesperada del servidor')
+  guardando.value = true
+  const creados = []
+  let falloAlGuardar = null
+  try {
+    // 4. Llamada a la API, una vez por empresa (una sola si no hay grupo o es un folio del grupo).
+    // Igual que los catálogos, `cliente.js` devuelve el cuerpo pelado: el folio y los
+    // datos del acuse vienen en la raíz de la respuesta.
+    for (const empresa of empresasDestino) {
+      try {
+        const cuerpo = await crearDocumento({
+          ...datos,
+          clienteId: empresa.id,
+          // Con varias empresas, cada una usa su contador habitual; si no lo tiene, el elegido.
+          contadorId: usaVariasEmpresas.value
+            ? (contadorPropuesto(empresa, catalogos.contadores) ?? form.contadorAsignado)
+            : form.contadorAsignado,
+        })
+        if (!cuerpo || !cuerpo.folio) {
+          throw new Error('Respuesta inesperada del servidor')
+        }
+        creados.push({ ...cuerpo, razonSocial: empresa.razonSocial, empresaId: empresa.id })
+      } catch (error) {
+        if (creados.length === 0) throw error
+        falloAlGuardar = { empresa, error }
+        break
+      }
     }
+    const cuerpo = creados[0]
 
     // 5. En éxito: guardar respuesta del servidor en acuseData
     acuseData.folio = cuerpo.folio
+    acuseData.folios = creados.map((c) => ({ folio: c.folio, cliente: c.razonSocial }))
+    acuseData.grupo = grupoSel?.nombre ?? ''
     acuseData.periodo = cuerpo.periodo
     acuseData.fechaRecepcion = cuerpo.fechaRecepcion
     acuseData.fechaLimite = cuerpo.fechaLimite
@@ -1610,7 +1823,7 @@ const onSubmit = async () => {
     acuseData.firmaRecepcionUrl = firmaRecepcionCapturada
     acuseData.archivos = archivosValidos.length
     acuseData.empresa = form.empresaDca
-    acuseData.cliente = clienteSel?.razonSocial
+    acuseData.cliente = creados.map((c) => c.razonSocial).join(', ')
     acuseData.asunto = form.asunto
     acuseData.departamento = form.departamento
     acuseData.prioridad = form.prioridad
@@ -1622,16 +1835,43 @@ const onSubmit = async () => {
 
     // Los archivos se guardan en la carpeta del cliente cuando el acuse ya se
     // mostró (`@show` del diálogo), porque el PDF se genera desde su hoja.
-    porGuardar = { documentoId: cuerpo.id, folio: cuerpo.folio, adjuntos: archivosValidos }
+    // Los mismos archivos se copian a la carpeta de cada empresa que recibió folio.
+    porGuardar = {
+      documentos: creados.map((c) => ({ documentoId: c.id, folio: c.folio })),
+      adjuntos: archivosValidos,
+    }
 
     // Mostrar modal de acuse
     mostrarAcuse.value = true
 
-    // 6. Limpiar formulario siempre tras el registro: los adjuntos descartados ya se
-    // avisaron arriba, y dejar el formulario lleno permitía registrar un duplicado.
-    resetForm()
-
-    $q.notify({ type: 'positive', message: 'Documento registrado con folio ' + cuerpo.folio })
+    if (falloAlGuardar) {
+      // Quedaron empresas sin registrar: se conserva el formulario con solo esas marcadas
+      // para poder reintentar sin duplicar las que ya tienen folio.
+      const yaRegistradas = new Set(creados.map((c) => c.empresaId))
+      form.clientesGrupo = form.clientesGrupo.filter((id) => !yaRegistradas.has(id))
+      $q.notify({
+        type: 'negative',
+        timeout: 10000,
+        message:
+          `Se registraron ${creados.length} de ${empresasDestino.length} folios. ` +
+          `Falló «${falloAlGuardar.empresa.razonSocial}»: ${
+            falloAlGuardar.error instanceof Error
+              ? falloAlGuardar.error.message
+              : 'error desconocido'
+          }. Las empresas que faltan siguen marcadas para volver a intentar.`,
+      })
+    } else {
+      // 6. Limpiar formulario siempre tras el registro: los adjuntos descartados ya se
+      // avisaron arriba, y dejar el formulario lleno permitía registrar un duplicado.
+      resetForm()
+      $q.notify({
+        type: 'positive',
+        message:
+          creados.length > 1
+            ? `${creados.length} documentos registrados, uno por empresa`
+            : 'Documento registrado con folio ' + cuerpo.folio,
+      })
+    }
   } catch (error) {
     // 7. En error: mensaje traducido del cliente.js, formulario NO se limpia
     let mensaje = 'Error al registrar el documento'

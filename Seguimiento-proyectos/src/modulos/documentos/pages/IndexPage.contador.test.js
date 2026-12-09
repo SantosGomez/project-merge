@@ -21,8 +21,12 @@ describe('Recepción — contador asignado obligatorio (rebanada 44)', () => {
     const campo = campoContador()
     assert.doesNotMatch(campo, /\(opcional\)/i)
     // La etiqueta va en la propiedad `label` (como «Prioridad *»): el slot #label no se pintaba
-    assert.match(campo, /\slabel="Contador asignado \*"/)
-    assert.match(campo, /:rules="\[\(val\) => !!val \|\| '[^']+'\]"/)
+    // Solo deja de ser obligatorio cuando cada empresa de un grupo trae su contador habitual.
+    assert.match(
+      campo,
+      /:label="contadorObligatorio \? 'Contador asignado \*' : 'Contador asignado'"/,
+    )
+    assert.match(campo, /!contadorObligatorio \|\| !!val \|\| '[^']+'/)
   })
 
   test('las opciones son { value: id, label: nombre } con emit-value y map-options', () => {

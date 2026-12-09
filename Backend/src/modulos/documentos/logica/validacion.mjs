@@ -138,6 +138,19 @@ export const validarDocumento = (datos) => {
     }
   }
 
+  // Grupo de clientes (recepción con un solo folio para el grupo): opcional, id positivo.
+  if (estaPuesto(documento.grupoId)) {
+    const g = Number(documento.grupoId)
+    if (!Number.isInteger(g) || g < 1) {
+      problemas.push({
+        campo: 'grupoId',
+        etiqueta: 'grupo de clientes',
+        problema: 'FORMATO',
+        detalle: 'El grupo de clientes va como un número de grupo.'
+      })
+    }
+  }
+
   // Tipos de documento: lista opcional de ids distintos; el principal (`tipoDocId`) es el primero.
   if (documento.tiposDocIds !== undefined && documento.tiposDocIds !== null) {
     const lista = documento.tiposDocIds

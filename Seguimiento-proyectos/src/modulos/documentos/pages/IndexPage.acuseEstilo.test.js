@@ -41,12 +41,13 @@ describe('rebanada 68 · estilo del acuse en pantalla', () => {
       'Prioridad',
       'Archivos',
       'Fecha límite de atención',
-      'Cliente',
       'Empresa',
       'Vía de entrega',
     ]) {
       assert.match(PLANO, new RegExp(`>\\s*${etiqueta}\\s*<`), `falta la etiqueta ${etiqueta}`)
     }
+    // «Cliente» pasa a «Grupo» cuando la recepción es de un grupo de clientes.
+    assert.match(PLANO, /acuseData\.grupo \? 'Grupo' : 'Cliente'/)
     assert.ok(PLANO.indexOf('>Documento<') < PLANO.indexOf('>Entrega<'))
     assert.match(DIALOGO, /<q-icon[^>]*aria-hidden="true"/)
   })

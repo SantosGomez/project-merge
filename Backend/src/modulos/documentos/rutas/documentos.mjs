@@ -179,6 +179,30 @@ export async function rutaDocumentos(
         };
       }
 
+      // Si se recibe a nombre de un grupo, el grupo debe estar activo y el cliente
+      // (la empresa principal) debe pertenecer a él.
+      let grupoId = null;
+      if (datos.grupoId) {
+        const [grupo] = await conexion.query(
+          `SELECT g.id FROM grupos_clientes g
+           JOIN clientes c ON c.grupo_id = g.id
+           WHERE g.id = ? AND g.activo = 1 AND c.id = ?`,
+          [datos.grupoId, datos.clienteId],
+        );
+        if (!grupo.length) {
+          await conexion.rollback();
+          return {
+            status: 400,
+            body: {
+              error: "VALIDACION",
+              mensaje:
+                "El grupo no existe, está desactivado o la empresa principal no pertenece a él. Elige el grupo otra vez y vuelve a guardar.",
+            },
+          };
+        }
+        grupoId = grupo[0].id;
+      }
+
       // El contador asignado se comprueba en el servidor: debe ser una cuenta con
       // el módulo de documentos y rol Contador.
       const [contadores] = await conexion.query(
@@ -244,8 +268,8 @@ export async function rutaDocumentos(
            folio, cliente_id, empresa_id, tipo_doc_id, departamento_id,
            usuario_recep_id, contador_id, via_entrega, periodo, observaciones, asunto,
            prioridad, fecha_limite_sla, notificar_correo,
-           firma_cliente_ruta, firma_recep_ruta, num_carpetas, estado
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'RECEPCIONADO')`,
+           firma_cliente_ruta, firma_recep_ruta, num_carpetas, grupo_id, estado
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'RECEPCIONADO')`,
         [
           folio,
           datos.clienteId,
@@ -264,6 +288,7 @@ export async function rutaDocumentos(
           firmasEscritas.rutas["firma-cliente.png"],
           firmasEscritas.rutas["firma-recepcion.png"],
           datos.numCarpetas ? Number(datos.numCarpetas) : null,
+          grupoId,
         ],
       );
 

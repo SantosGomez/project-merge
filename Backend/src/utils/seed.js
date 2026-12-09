@@ -984,6 +984,14 @@ async function migrarTablasDocumentos() {
   // Recepción con varios tipos de documento y número de carpetas (entrega física). Repetible y
   // sin borrar datos. `documentos.tipo_doc_id` sigue siendo el tipo principal (el primero).
   await query('ALTER TABLE documentos ADD COLUMN IF NOT EXISTS num_carpetas SMALLINT NULL');
+  // Recepción de un grupo de clientes con un solo folio: el documento queda a nombre de la
+  // empresa principal (`cliente_id`) y `grupo_id` dice a qué grupo se recibió.
+  await query('ALTER TABLE documentos ADD COLUMN IF NOT EXISTS grupo_id INT NULL');
+  await query(`
+    ALTER TABLE documentos
+      ADD CONSTRAINT fk_documentos_grupo
+      FOREIGN KEY IF NOT EXISTS (grupo_id) REFERENCES grupos_clientes(id) ON DELETE SET NULL
+  `);
   await query(`
     CREATE TABLE IF NOT EXISTS documento_tipos (
       documento_id INT NOT NULL,

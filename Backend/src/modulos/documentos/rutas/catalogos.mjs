@@ -56,6 +56,7 @@ export async function rutaCatalogos(pool, clientesPropiosDe = null) {
     const [clientes] = await pool.query(
       `SELECT c.id, c.clave, c.nombre AS razonSocial, c.rfc,
               (c.email IS NOT NULL AND TRIM(c.email) <> '') AS tieneCorreo,
+              c.grupo_id AS grupoId,
               (SELECT p.usuario_id FROM usuario_modulos p
                WHERE p.usuario_id = ${SQL_PRINCIPAL_DE_C} AND p.modulo = 'documentos' AND p.rol = 'contador') AS contadorId
        FROM clientes c${propio ? `
@@ -64,10 +65,16 @@ export async function rutaCatalogos(pool, clientesPropiosDe = null) {
       propio ? propio.params : []
     );
 
+    // 6. Grupos de clientes activos (Recepción puede registrar por empresa o con un folio del grupo).
+    const [grupos] = await pool.query(
+      `SELECT id, nombre FROM grupos_clientes WHERE activo = 1 ORDER BY nombre`
+    );
+
     return {
       status: 200,
       body: {
         empresas,
+        grupos,
         tiposDocumento,
         departamentos,
         contadores,
