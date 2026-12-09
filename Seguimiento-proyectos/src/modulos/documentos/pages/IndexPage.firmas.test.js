@@ -75,16 +75,40 @@ describe('rebanada 49 · limpieza tras registrar', () => {
     assert.match(cuerpo, /archivosRechazados\.length > 0/, 'el aviso de descartados se conserva')
   })
 
-  test('resetForm limpia observaciones y conserva empresa, cliente, tipo, periodo, prioridad y vía', () => {
-    const reset = cuerpoDe('const resetForm', '</script>')
-    assert.match(reset, /form\.observaciones = ''/)
-    for (const campo of ['empresa', 'cliente', 'tipo', 'periodo', 'prioridad', 'via']) {
+  test('resetForm deja listo el siguiente cliente: solo conserva la empresa que recibe y el periodo', () => {
+    const reset = cuerpoDe('const resetForm', 'const limpiarFormulario')
+    // Antes se quedaban el cliente, el grupo y los tipos, y era fácil registrar al cliente anterior.
+    for (const campo of [
+      'grupoId',
+      'cliente',
+      'clientesGrupo',
+      'asunto',
+      'departamento',
+      'tiposDocumento',
+      'prioridad',
+      'contadorAsignado',
+      'viaEntrega',
+      'numCarpetas',
+      'notificarCorreo',
+      'observaciones',
+      'archivos',
+    ]) {
+      assert.match(reset, new RegExp(String.raw`form\.${campo} =`), `debe limpiar ${campo}`)
+    }
+    for (const campo of ['empresaDca', 'periodo']) {
       assert.doesNotMatch(
         reset,
-        new RegExp(String.raw`form\.${campo}\w* =`),
+        new RegExp(String.raw`form\.${campo} =`),
         `no debe limpiar ${campo}`,
       )
     }
+  })
+
+  test('«Limpiar» pide confirmación si ya hay firmas o archivos', () => {
+    assert.match(PLANTILLA, /@click="limpiarFormulario"/)
+    const limpiar = cuerpoDe('const limpiarFormulario', '</script>')
+    assert.match(limpiar, /¿Descartar los cambios\?/)
+    assert.match(limpiar, /firmaClienteVacia|firmaRecepcionVacia/)
   })
 
   test('las firmas van al final: archivos, observaciones, firmas y luego los botones', () => {

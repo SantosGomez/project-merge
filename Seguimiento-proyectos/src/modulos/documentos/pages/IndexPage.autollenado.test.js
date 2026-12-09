@@ -33,8 +33,12 @@ describe('Recepción — autollenado con cliente frecuente', () => {
       /import AutollenadoDialogo from '@\/modulos\/documentos\/components\/AutollenadoDialogo\.vue'/,
     )
     assert.match(CODIGO, /from '@\/modulos\/documentos\/composables\/autollenado\.js'/)
-    assert.match(CODIGO, /aplicarPlantilla/)
-    assert.match(CODIGO, /TIPOS_RECEPCION/)
+    assert.match(CODIGO, /aplicarUltimaRecepcion/)
+    assert.doesNotMatch(
+      CODIGO,
+      /aplicarPlantilla|TIPOS_RECEPCION/,
+      'ya no hay plantillas ficticias',
+    )
     assert.match(CODIGO, /obtenerClientesFrecuentes/)
   })
 
@@ -64,19 +68,19 @@ describe('Recepción — autollenado con cliente frecuente', () => {
     assert.ok(boton < registrar)
   })
 
-  test('el modal recibe los clientes frecuentes y los tipos, y avisa al confirmar', () => {
+  test('el modal recibe los clientes frecuentes y sus últimas recepciones, y avisa al confirmar', () => {
     const inicio = PLANTILLA.indexOf('<AutollenadoDialogo')
     assert.notEqual(inicio, -1, 'IndexPage no usa AutollenadoDialogo')
     const etiqueta = PLANTILLA.slice(inicio, PLANTILLA.indexOf('/>', inicio))
     assert.match(etiqueta, /v-model="mostrarAutollenado"/)
     assert.match(etiqueta, /:clientes="opcionesClientesFrecuentes"/)
-    assert.match(etiqueta, /:tipos="tiposRecepcion"/)
+    assert.match(etiqueta, /:ultimas="ultimasRecepciones"/)
     assert.match(etiqueta, /@confirmar="onAutollenadoConfirmar"/)
   })
 
-  test('confirmar aplica la plantilla, fija el cliente y revalida el campo', () => {
+  test('confirmar repite la última recepción, fija el cliente y revalida el campo', () => {
     const cuerpo = cuerpoDelManejador()
-    assert.match(cuerpo, /aplicarPlantilla\(tipoRecepcion, form\)/)
+    assert.match(cuerpo, /aplicarUltimaRecepcion\(ultima, form, catalogos\)/)
     assert.match(cuerpo, /form\.cliente = clienteId/)
     assert.match(cuerpo, /campoCliente\.value\?\.validate\(\)/)
     assert.match(cuerpo, /mostrarAutollenado\.value = false/)

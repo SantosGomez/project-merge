@@ -1,9 +1,12 @@
 <template>
   <q-btn
-    icon="print"
-    label="Imprimir Acuse"
+    icon="download"
+    label="Descargar PDF"
     color="primary"
-    aria-label="Imprimir acuse digital de recepción"
+    no-caps
+    unelevated
+    class="control-touch boton-presionable"
+    aria-label="Descargar el acuse de recepción en PDF"
     :loading="generando"
     :disable="generando"
     @click="imprimirPdf"
@@ -134,6 +137,10 @@
               <span class="label-dato">Carpetas que se dejan</span>
               <span class="valor-dato">{{ acuseData.numCarpetas }}</span>
             </div>
+            <div v-if="acuseData.observaciones" class="campo-acuse campo-acuse--ancho">
+              <span class="label-dato">Observaciones</span>
+              <span class="valor-dato valor-dato--lineas">{{ acuseData.observaciones }}</span>
+            </div>
           </div>
         </section>
 
@@ -188,6 +195,7 @@
 
 <script setup>
 import { ref } from 'vue'
+import { useQuasar } from 'quasar'
 import { formatearFecha } from '@/modulos/documentos/composables/fechas.js'
 import { etiquetaDePrioridad } from '@/modulos/documentos/composables/etiquetaPrioridad.js'
 import html2pdf from 'html2pdf.js'
@@ -265,18 +273,28 @@ const esperarFuentes = async () => {
  */
 const generando = ref(false)
 
+const $q = useQuasar()
+// Antes un fallo al generar el PDF solo quedaba en la consola y el botón no hacía nada.
+const avisarFallo = () =>
+  $q.notify({
+    type: 'negative',
+    message: 'No se pudo generar el PDF del acuse. Vuelve a intentarlo en unos segundos.',
+  })
+
 const imprimirPdf = async () => {
   if (generando.value) return
   generando.value = true
   try {
     if (!paginaAcuse.value) {
       console.error('No se encontró la hoja del acuse')
+      avisarFallo()
       return
     }
     await esperarFuentes()
     await html2pdf().from(paginaAcuse.value).set(opcionesPdf()).save()
   } catch (e) {
     console.error('Error al generar el PDF del acuse:', e)
+    avisarFallo()
   } finally {
     generando.value = false
   }

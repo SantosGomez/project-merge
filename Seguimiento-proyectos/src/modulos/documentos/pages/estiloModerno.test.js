@@ -161,7 +161,7 @@ describe('Documentos — botones modernos', () => {
 
   test('Autollenado y expediente', () => {
     assert.match(boton(AUTOLLENADO, 'label="Cancelar"'), /boton-tonal/)
-    assert.match(boton(AUTOLLENADO, 'label="Aplicar"'), /boton-moderno/)
+    assert.match(boton(AUTOLLENADO, 'label="Repetir en el formulario"'), /boton-moderno/)
     assert.match(boton(EXPEDIENTE, 'label="Cerrar"'), /boton-tonal/)
   })
 

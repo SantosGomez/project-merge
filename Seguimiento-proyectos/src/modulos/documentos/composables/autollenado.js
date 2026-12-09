@@ -1,19 +1,12 @@
-// Autollenado del formulario de recepción a partir de un cliente frecuente.
+// Autollenado del formulario de recepción: repite la última recepción real del
+// cliente (la manda `GET /doc/clientes/frecuentes` en `ultima`).
 //
-// Los valores por tipo de recepción son datos ficticios de arranque: el Backend
-// todavía no tiene la tabla de «tipos de recepción» ni la matriz de plantillas
-// por cliente. Cuando exista, esta plantilla se sustituirá por la respuesta del
-// servidor sin cambiar la vista.
-//
-// ⚠️ El autollenado NUNCA toca `periodo`, `archivos` ni las firmas: esos los
-// decide la persona en cada entrega.
-
-/** Tipos de recepción acordados para el MVP. */
-export const TIPOS_RECEPCION = Object.freeze(['Mensual', 'Trimestral', 'Anual', 'Eventual', 'Otro'])
+// ⚠️ El autollenado NUNCA toca `periodo`, `archivos`, `observaciones` ni las
+// firmas: esos son de cada entrega.
 
 /**
  * Los campos del formulario que sí se autollenan. Es la lista de la que tira
- * `aplicarPlantilla`; todo lo que no esté aquí se respeta.
+ * `aplicarUltimaRecepcion`; todo lo que no esté aquí se respeta.
  */
 export const CAMPOS_AUTOLLENADO = Object.freeze([
   'empresaDca',
@@ -23,87 +16,44 @@ export const CAMPOS_AUTOLLENADO = Object.freeze([
   'prioridad',
   'contadorAsignado',
   'viaEntrega',
+  'numCarpetas',
   'notificarCorreo',
-  'observaciones',
 ])
 
-/**
- * Valores por defecto por tipo de recepción. Son ficticios: se usan hasta que
- * exista la matriz real por cliente.
- */
-export const PLANTILLAS = Object.freeze({
-  Mensual: Object.freeze({
-    empresaDca: 'DCA Contadores S.C.',
-    asunto: 'Documentación mensual recurrente',
-    departamento: 'Contabilidad',
-    tiposDocumento: ['Declaraciones y acuses'],
-    prioridad: 'MEDIA',
-    contadorAsignado: null,
-    viaEntrega: 'Digital',
-    notificarCorreo: true,
-    observaciones: 'Recepción mensual programada',
-  }),
-  Trimestral: Object.freeze({
-    empresaDca: 'DCA Contadores S.C.',
-    asunto: 'Documentación trimestral recurrente',
-    departamento: 'Fiscal',
-    tiposDocumento: ['Declaraciones y acuses'],
-    prioridad: 'MEDIA',
-    contadorAsignado: null,
-    viaEntrega: 'Digital',
-    notificarCorreo: true,
-    observaciones: 'Recepción trimestral programada',
-  }),
-  Anual: Object.freeze({
-    empresaDca: 'DCA Asesores y Consultores',
-    asunto: 'Documentación anual recurrente',
-    departamento: 'Fiscal',
-    tiposDocumento: ['Acta, poder y documentos legales'],
-    prioridad: 'ALTA',
-    contadorAsignado: null,
-    viaEntrega: 'Digital',
-    notificarCorreo: true,
-    observaciones: 'Recepción anual programada',
-  }),
-  Eventual: Object.freeze({
-    empresaDca: 'DCA Contadores S.C.',
-    asunto: 'Documentación eventual',
-    departamento: 'Contabilidad',
-    tiposDocumento: ['Comprobante de pago o depósito'],
-    prioridad: 'BAJA',
-    contadorAsignado: null,
-    viaEntrega: 'Físico',
-    notificarCorreo: false,
-    observaciones: 'Entrega eventual',
-  }),
-  Otro: Object.freeze({
-    empresaDca: 'DCA Contadores S.C.',
-    asunto: 'Recepción de documentos',
-    departamento: 'Contabilidad',
-    tiposDocumento: ['Comprobante de pago o depósito'],
-    prioridad: 'MEDIA',
-    contadorAsignado: null,
-    viaEntrega: 'Digital',
-    notificarCorreo: false,
-    observaciones: '',
-  }),
+// Vía de entrega guardada (ENUM del servidor) → opción del formulario.
+const VIA_DEL_FORMULARIO = Object.freeze({
+  DIGITAL: 'Digital',
+  PRESENCIAL: 'Físico',
+  CORREO: 'Correo Electrónico',
 })
 
 /**
- * Vuelca la plantilla del tipo indicado sobre el formulario reactivo.
+ * Vuelca la última recepción del cliente sobre el formulario. Solo usa los valores
+ * que siguen en los catálogos actuales: una empresa, departamento, tipo o contador
+ * que ya no existe se deja como estaba para que la persona lo elija.
  *
- * @param {string} tipo - Uno de `TIPOS_RECEPCION`.
+ * @param {object | null | undefined} ultima - `ultima` del cliente frecuente.
  * @param {Record<string, unknown>} form - Formulario reactivo de la recepción.
- * @returns {boolean} `true` si el tipo existe y se aplicó; `false` si no.
+ * @param {{ empresas?: Array<{nombre: string}>, departamentos?: Array<{nombre: string}>,
+ *   tiposDocumento?: Array<{nombre: string}>, contadores?: Array<{id: number}> }} catalogos
+ * @returns {boolean} `true` si había una recepción que repetir; `false` si no.
  */
-export const aplicarPlantilla = (tipo, form) => {
-  const plantilla = PLANTILLAS[tipo]
-  if (!plantilla || !form) return false
+export const aplicarUltimaRecepcion = (ultima, form, catalogos = {}) => {
+  if (!ultima || !form) return false
+  const existe = (lista, nombre) => (lista ?? []).some((x) => x.nombre === nombre)
 
-  for (const campo of CAMPOS_AUTOLLENADO) {
-    // Las listas se copian: si no, elegir otro tipo en el formulario cambiaría la plantilla.
-    form[campo] = Array.isArray(plantilla[campo]) ? [...plantilla[campo]] : plantilla[campo]
+  if (existe(catalogos.empresas, ultima.empresa)) form.empresaDca = ultima.empresa
+  if (ultima.asunto) form.asunto = ultima.asunto
+  if (existe(catalogos.departamentos, ultima.departamento)) form.departamento = ultima.departamento
+  const tipos = (ultima.tiposDocumento ?? []).filter((n) => existe(catalogos.tiposDocumento, n))
+  if (tipos.length) form.tiposDocumento = [...tipos]
+  if (ultima.prioridad) form.prioridad = ultima.prioridad
+  if ((catalogos.contadores ?? []).some((c) => c.id === ultima.contadorId)) {
+    form.contadorAsignado = ultima.contadorId
   }
+  if (VIA_DEL_FORMULARIO[ultima.viaEntrega]) form.viaEntrega = VIA_DEL_FORMULARIO[ultima.viaEntrega]
+  form.numCarpetas = ultima.numCarpetas ?? null
+  form.notificarCorreo = Boolean(ultima.notificarCorreo)
   return true
 }
 

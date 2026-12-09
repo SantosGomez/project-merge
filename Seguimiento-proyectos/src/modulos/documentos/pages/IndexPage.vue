@@ -18,6 +18,20 @@
                    sortea, para que el `git grep` de ese nombre siga dando vacío. -->
                 <div class="text-caption text-grey-8">El folio se asigna al registrar.</div>
               </div>
+              <!-- El acuse ya no se pierde al cerrarlo: se puede volver a abrir hasta el siguiente registro -->
+              <div v-if="acuseData.folio" class="col-12 col-sm-auto">
+                <q-btn
+                  flat
+                  no-caps
+                  icon="receipt_long"
+                  color="primary"
+                  :label="`Ver último acuse (${acuseData.folio})`"
+                  class="control-touch boton-presionable full-width"
+                  @click="mostrarAcuse = true"
+                >
+                  <q-tooltip>Volver a abrir el acuse de la última recepción registrada</q-tooltip>
+                </q-btn>
+              </div>
             </q-card-section>
             <q-separator class="q-mt-md" />
           </q-card>
@@ -71,7 +85,7 @@
           <!-- Formulario Principal -->
           <q-card class="shadow-2 bg-white rounded-borders">
             <q-card-section>
-              <q-form @submit="onSubmit" class="q-gutter-y-md">
+              <q-form ref="formulario" @submit="onSubmit" class="q-gutter-y-md">
                 <!-- Sección 1: Datos de la Entidad -->
                 <!-- Autollenar va junto al título de la sección 1: es lo primero que
                    se decide (cliente frecuente) y al pie del formulario no se veía. -->
@@ -86,12 +100,16 @@
                       color="primary"
                       outline
                       no-caps
-                      icon="auto_awesome"
+                      icon="replay"
                       class="control-touch full-width boton-presionable"
                       :disable="!clientesFrecuentes.length || formularioBloqueado"
                       @click="mostrarAutollenado = true"
                     >
-                      <q-tooltip>Autollenar con los datos de un cliente frecuente</q-tooltip>
+                      <q-tooltip>{{
+                        clientesFrecuentes.length
+                          ? 'Repetir la última recepción de un cliente'
+                          : 'Se activa cuando haya clientes con recepciones registradas'
+                      }}</q-tooltip>
                     </q-btn>
                   </div>
                 </div>
@@ -295,14 +313,15 @@
                       :seleccionado="form.cliente"
                       @elegir="elegirCliente"
                     />
-                    <AutollenadoDialogo
-                      v-model="mostrarAutollenado"
-                      :clientes="opcionesClientesFrecuentes"
-                      :tipos="tiposRecepcion"
-                      @confirmar="onAutollenadoConfirmar"
-                    />
                   </div>
                 </div>
+                <!-- Fuera del bloque del cliente: con «un folio por empresa» ese bloque se oculta. -->
+                <AutollenadoDialogo
+                  v-model="mostrarAutollenado"
+                  :clientes="opcionesClientesFrecuentes"
+                  :ultimas="ultimasRecepciones"
+                  @confirmar="onAutollenadoConfirmar"
+                />
 
                 <!-- Sección 2: Clasificación Contable -->
                 <div class="text-h6 text-weight-bold text-grey-8 row items-center q-pt-sm">
@@ -716,14 +735,15 @@
                     multiple
                     use-chips
                     append
-                    accept=".pdf, .xml, .zip, .jpg"
+                    bottom-slots
+                    accept=".pdf, .xml, .zip, .jpg, .jpeg, .png"
                     @update:model-value="validarTamañoArchivos"
                     :disable="formularioBloqueado"
                   >
                     <template #prepend>
                       <q-icon name="attach_file" color="primary" />
                     </template>
-                    <template #hint> PDF, XML, ZIP o JPG. Máximo 25 MB por archivo. </template>
+                    <template #hint> PDF, XML, ZIP, JPG o PNG. Máximo 25 MB por archivo. </template>
                   </q-file>
                 </div>
 
@@ -745,6 +765,7 @@
                 <div class="row q-col-gutter-md">
                   <div class="col-12 col-sm-6">
                     <q-card
+                      ref="tarjetaFirmaCliente"
                       flat
                       bordered
                       :class="[
@@ -764,10 +785,9 @@
                         <q-btn
                           flat
                           dense
-                          size="sm"
-                          class="control-touch boton-presionable"
-                          color="negative"
-                          icon="clear"
+                          class="control-touch boton-presionable boton-borrar-firma"
+                          color="dg-texto-tenue"
+                          icon="restart_alt"
                           label="Borrar firma"
                           no-caps
                           @click="limpiarFirmaCliente"
@@ -797,6 +817,7 @@
                   </div>
                   <div class="col-12 col-sm-6">
                     <q-card
+                      ref="tarjetaFirmaRecepcion"
                       flat
                       bordered
                       :class="[
@@ -811,15 +832,14 @@
                             firmaRecepcionVacia && submitted ? 'text-negative' : 'text-grey-8',
                           ]"
                         >
-                          Firma de quien recibe (DCA) *
+                          Firma de quien recibe (Delgrow) *
                         </div>
                         <q-btn
                           flat
                           dense
-                          size="sm"
-                          class="control-touch boton-presionable"
-                          color="negative"
-                          icon="clear"
+                          class="control-touch boton-presionable boton-borrar-firma"
+                          color="dg-texto-tenue"
+                          icon="restart_alt"
                           label="Borrar firma"
                           no-caps
                           @click="limpiarFirmaRecepcion"
@@ -854,10 +874,12 @@
                     label="Limpiar"
                     no-caps
                     flat
-                    @click="resetForm"
-                    :disable="formularioBloqueado"
+                    @click="limpiarFormulario"
+                    :disable="formularioBloqueado || guardando"
                     class="boton-tonal control-touch boton-presionable"
-                  />
+                  >
+                    <q-tooltip>Vaciar el formulario para empezar otra recepción</q-tooltip>
+                  </q-btn>
                   <q-btn
                     unelevated
                     type="submit"
@@ -866,11 +888,17 @@
                     color="primary"
                     icon-right="receipt_long"
                     class="boton-moderno q-px-md control-touch boton-presionable"
-                    :disable="formularioBloqueado || guardando"
+                    :disable="formularioBloqueado"
+                    :loading="guardando"
                   >
+                    <template #loading>
+                      <q-spinner size="18px" class="q-mr-sm" />
+                      {{ textoProgreso }}
+                    </template>
                     <q-tooltip>Registrar la entrega y generar el acuse de recepción</q-tooltip>
                   </q-btn>
                 </div>
+                <div v-if="guardando" class="sr-only" aria-live="polite">{{ textoProgreso }}</div>
               </q-form>
             </q-card-section>
           </q-card>
@@ -882,7 +910,9 @@
             transition-hide="dialogo-sale"
             :transition-duration="220"
             aria-label="Acuse digital de recepción"
+            persistent
             @show="guardarAcuseEnCarpeta"
+            @hide="alCerrarAcuse"
           >
             <q-card class="dialogo-acuse">
               <q-card-section class="encabezado-acuse row items-center no-wrap">
@@ -1127,6 +1157,15 @@
                       <div class="valor-acuse text-dg-texto">{{ acuseData.numCarpetas }}</div>
                     </div>
                   </div>
+                  <div v-if="acuseData.observaciones" class="campo-acuse campo-acuse--ancho">
+                    <q-icon name="notes" size="20px" class="text-dg-acento" aria-hidden="true" />
+                    <div class="col">
+                      <div class="etiqueta-acuse text-dg-texto-tenue">Observaciones</div>
+                      <div class="valor-acuse valor-acuse--lineas text-dg-texto">
+                        {{ acuseData.observaciones }}
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
                 <q-separator color="dg-borde" class="q-my-md" />
@@ -1222,9 +1261,8 @@ import {
   textoArchivosPendientes,
 } from '@/modulos/documentos/composables/subidaArchivos.js'
 import {
-  aplicarPlantilla,
+  aplicarUltimaRecepcion,
   contadorPropuesto,
-  TIPOS_RECEPCION,
 } from '@/modulos/documentos/composables/autollenado.js'
 import { esErrorHTTP, detallesDeError } from '@/modulos/documentos/servicios/cliente.js'
 import { estiloDePrioridadDocumento } from '@/modulos/documentos/composables/prioridadVista.js'
@@ -1256,6 +1294,17 @@ const formularioBloqueado = computed(() => catalogoFaltante.value || soloLectura
 // Envío en curso. Sin esta bandera el botón se apagaba pero no la función: dos
 // clics seguidos llegaban al servidor y quedaban dos documentos con folios distintos.
 const guardando = ref(false)
+// Avance del registro: con un grupo y «un folio por empresa» se crean varios documentos seguidos.
+const progresoRegistro = reactive({ actual: 0, total: 0 })
+const textoProgreso = computed(() =>
+  progresoRegistro.total > 1
+    ? `Registrando ${progresoRegistro.actual} de ${progresoRegistro.total}…`
+    : 'Registrando…',
+)
+// Tarjetas de firma: si falta una al registrar, la vista se desplaza hasta ella.
+const formulario = ref(null)
+const tarjetaFirmaCliente = ref(null)
+const tarjetaFirmaRecepcion = ref(null)
 
 // Opciones para q-select (mapeadas desde catalogos)
 const opcionesEmpresasDca = computed(() => catalogos.empresas.map((e) => e.nombre))
@@ -1269,7 +1318,10 @@ const mostrarSelectorCliente = ref(false)
 // apagado y el formulario sigue funcionando.
 const mostrarAutollenado = ref(false)
 const clientesFrecuentes = ref([])
-const tiposRecepcion = [...TIPOS_RECEPCION]
+// Última recepción de cada cliente frecuente, por id, para el resumen del autollenado.
+const ultimasRecepciones = computed(() =>
+  Object.fromEntries(clientesFrecuentes.value.map((c) => [c.id, c.ultima ?? null])),
+)
 const opcionesClientesFrecuentes = computed(() => opcionesDeClientes(clientesFrecuentes.value))
 const etiquetaCliente = computed(
   () => opcionesClientes.value.find((o) => o.value === form.cliente)?.label ?? '',
@@ -1437,14 +1489,22 @@ const onClienteChange = (clienteId) => {
   form.contadorAsignado = contadorPropuesto(cliente, catalogos.contadores)
 }
 
-// Confirmación del modal de autollenado: vuelca la plantilla del tipo elegido y
-// fija el cliente. No toca periodo, archivos ni firmas (los decide la persona en
-// cada entrega) y revalida el campo de cliente como al elegirlo a mano.
-const onAutollenadoConfirmar = async ({ clienteId, tipoRecepcion }) => {
-  aplicarPlantilla(tipoRecepcion, form)
+// Confirmación del modal de autollenado: repite la última recepción del cliente y lo
+// fija. No toca periodo, archivos, observaciones ni firmas (son de cada entrega) y
+// revalida el campo de cliente como al elegirlo a mano. El autollenado es de un solo
+// cliente: si había un grupo elegido, se quita primero.
+const onAutollenadoConfirmar = async ({ clienteId, ultima }) => {
+  mostrarAutollenado.value = false
+  if (form.grupoId) {
+    form.grupoId = null
+    await nextTick() // deja correr el watch del grupo, que vacía el cliente
+  }
   form.cliente = clienteId
   onClienteChange(clienteId)
-  mostrarAutollenado.value = false
+  // Gana el contador habitual del cliente; si no tiene, el de su última recepción.
+  const habitual = form.contadorAsignado
+  aplicarUltimaRecepcion(ultima, form, catalogos)
+  if (habitual != null) form.contadorAsignado = habitual
   await nextTick()
   campoCliente.value?.validate()
 }
@@ -1526,6 +1586,11 @@ onMounted(async () => {
 })
 
 const mostrarAcuse = ref(false)
+// Al cerrar el acuse, el foco va al cliente: es lo primero de la siguiente recepción.
+const alCerrarAcuse = async () => {
+  await nextTick()
+  campoCliente.value?.focus()
+}
 const acuseComp = ref(null)
 
 // Archivos de la recepción (adjuntos y acuse) que se guardan en la carpeta del
@@ -1686,10 +1751,16 @@ const onSubmit = async () => {
 
   submitted.value = true
   if (firmaClienteVacia.value || firmaRecepcionVacia.value) {
+    const faltaCliente = firmaClienteVacia.value
     $q.notify({
       type: 'warning',
-      message: 'Faltan firmas: el cliente y quien recibe deben firmar antes de registrar.',
+      message: faltaCliente
+        ? 'Falta la firma del cliente: pídele que firme antes de registrar.'
+        : 'Falta la firma de quien recibe: firma antes de registrar.',
     })
+    // Lleva la vista a la firma que falta, para no tener que buscarla.
+    const tarjeta = (faltaCliente ? tarjetaFirmaCliente : tarjetaFirmaRecepcion).value?.$el
+    tarjeta?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     return
   }
 
@@ -1781,6 +1852,8 @@ const onSubmit = async () => {
   if (form.grupoId && form.modoGrupo === 'GRUPO') datos.grupoId = form.grupoId
 
   guardando.value = true
+  progresoRegistro.total = empresasDestino.length
+  progresoRegistro.actual = 0
   const creados = []
   let falloAlGuardar = null
   try {
@@ -1788,6 +1861,7 @@ const onSubmit = async () => {
     // Igual que los catálogos, `cliente.js` devuelve el cuerpo pelado: el folio y los
     // datos del acuse vienen en la raíz de la respuesta.
     for (const empresa of empresasDestino) {
+      progresoRegistro.actual += 1
       try {
         const cuerpo = await crearDocumento({
           ...datos,
@@ -1895,17 +1969,53 @@ const onSubmit = async () => {
   }
 }
 
-const resetForm = () => {
+// Deja el formulario listo para el siguiente cliente: solo se conservan la empresa que
+// recibe y el periodo, que casi nunca cambian entre una entrega y otra. Antes se
+// quedaban el cliente, el grupo y los tipos, y era fácil registrar al cliente anterior.
+const resetForm = async () => {
   submitted.value = false
+  form.grupoId = null
+  await nextTick() // el watch del grupo corre antes de vaciar lo demás
+  form.cliente = null
+  form.clientesGrupo = []
+  form.modoGrupo = 'EMPRESAS'
   form.asunto = ''
   form.departamento = null
+  form.tiposDocumento = []
+  form.prioridad = 'MEDIA'
   form.contadorAsignado = null
+  form.viaEntrega = 'Digital'
+  form.numCarpetas = null
+  form.notificarCorreo = false
   form.observaciones = ''
   form.archivos = null
   limpiarFirmaCliente()
   limpiarFirmaRecepcion()
   firmaClienteUrl.value = ''
   firmaRecepcionUrl.value = ''
+  // Vaciar los campos dispara su validación: sin esto quedaban en rojo antes de capturar nada.
+  // Se espera un ciclo más: Quasar valida el cambio de cada campo después del primer `nextTick`.
+  await nextTick()
+  await new Promise((listo) => setTimeout(listo, 0))
+  formulario.value?.resetValidation()
+}
+
+// «Limpiar» pide confirmación si ya hay firmas o archivos: se pierden y el cliente
+// tendría que volver a firmar.
+const limpiarFormulario = () => {
+  const hayTrabajo =
+    !firmaClienteVacia.value || !firmaRecepcionVacia.value || (form.archivos?.length ?? 0) > 0
+  if (!hayTrabajo) {
+    resetForm()
+    return
+  }
+  $q.dialog({
+    title: '¿Descartar los cambios?',
+    message: 'Se borran las firmas, los archivos y los datos capturados.',
+    cancel: { label: 'Seguir capturando', flat: true, noCaps: true },
+    ok: { label: 'Descartar', color: 'negative', unelevated: true, noCaps: true },
+    persistent: true,
+  }).onOk(resetForm)
 }
 </script>
 
@@ -1989,6 +2099,15 @@ const resetForm = () => {
   overflow-wrap: anywhere;
 }
 
+/* Observaciones: a todo el ancho y respetando los saltos de línea que escribió la persona */
+.campo-acuse--ancho {
+  grid-column: 1 / -1;
+}
+
+.valor-acuse--lineas {
+  white-space: pre-line;
+}
+
 @media (max-width: 599px) {
   .rejilla-acuse {
     grid-template-columns: 1fr;
@@ -2042,7 +2161,12 @@ const resetForm = () => {
   touch-action: none;
   cursor: crosshair;
   width: 100%;
-  height: 120px;
+  /* Alto suficiente para firmar con el ratón o el dedo sin salirse */
+  height: 180px;
+}
+/* «Borrar firma» es una acción menor: texto legible y neutro, no rojo de alarma */
+.boton-borrar-firma {
+  font-size: 13px;
 }
 .border-negative {
   border: 2px solid $negative;

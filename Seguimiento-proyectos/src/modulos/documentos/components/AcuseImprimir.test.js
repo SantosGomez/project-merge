@@ -115,11 +115,11 @@ describe('El PDF no sale en blanco', () => {
 // el aria-label y el label visible; la acción ya la comunican los dos.
 describe('Botón de imprimir sin tooltip redundante', () => {
   test('el botón conserva su etiqueta visible', () => {
-    assert.match(CODIGO, /label="Imprimir Acuse"/)
+    assert.match(CODIGO, /label="Descargar PDF"/)
   })
 
   test('el botón conserva su aria-label en español', () => {
-    assert.match(CODIGO, /aria-label="Imprimir acuse digital de recepción"/)
+    assert.match(CODIGO, /aria-label="Descargar el acuse de recepción en PDF"/)
   })
 
   test('no queda ningún q-tooltip en el componente', () => {

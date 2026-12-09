@@ -58,9 +58,10 @@ describe('Recepción — contador asignado obligatorio (rebanada 44)', () => {
     )
   })
 
-  test('el autollenado también propone el contador porque llama a onClienteChange tras la plantilla', () => {
+  test('el autollenado propone el contador habitual y, si no hay, el de la última recepción', () => {
     const inicio = CODIGO.indexOf('const onAutollenadoConfirmar')
-    const bloque = CODIGO.slice(inicio, CODIGO.indexOf('mostrarAutollenado.value = false', inicio))
-    assert.ok(bloque.indexOf('aplicarPlantilla') < bloque.indexOf('onClienteChange'))
+    const bloque = CODIGO.slice(inicio, CODIGO.indexOf('campoCliente.value?.validate()', inicio))
+    assert.ok(bloque.indexOf('onClienteChange') < bloque.indexOf('aplicarUltimaRecepcion'))
+    assert.match(bloque, /if \(habitual != null\) form\.contadorAsignado = habitual/)
   })
 })

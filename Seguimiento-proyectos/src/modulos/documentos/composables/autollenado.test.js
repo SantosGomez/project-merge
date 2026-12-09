@@ -1,13 +1,7 @@
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 
-import {
-  TIPOS_RECEPCION,
-  CAMPOS_AUTOLLENADO,
-  PLANTILLAS,
-  aplicarPlantilla,
-  contadorPropuesto,
-} from './autollenado.js'
+import { CAMPOS_AUTOLLENADO, aplicarUltimaRecepcion, contadorPropuesto } from './autollenado.js'
 
 const formVacio = () => ({
   empresaDca: null,
@@ -25,21 +19,33 @@ const formVacio = () => ({
   observaciones: '',
 })
 
-describe('autollenado — tipos de recepción', () => {
-  test('son los cinco acordados para el MVP', () => {
-    assert.deepEqual(TIPOS_RECEPCION, ['Mensual', 'Trimestral', 'Anual', 'Eventual', 'Otro'])
-  })
-
-  test('cada tipo tiene una plantilla', () => {
-    for (const tipo of TIPOS_RECEPCION) {
-      assert.ok(PLANTILLAS[tipo], `falta la plantilla de ${tipo}`)
-    }
-  })
-})
+const CATALOGOS = {
+  empresas: [{ nombre: 'Grupo Delgrow' }],
+  departamentos: [{ nombre: 'Contabilidad' }],
+  tiposDocumento: [{ nombre: 'Facturas' }, { nombre: 'Estados de cuenta' }],
+  contadores: [{ id: 13 }],
+}
+const ULTIMA = {
+  asunto: 'Entrega mensual',
+  empresa: 'Grupo Delgrow',
+  departamento: 'Contabilidad',
+  tiposDocumento: ['Estados de cuenta', 'Facturas'],
+  prioridad: 'ALTA',
+  contadorId: 13,
+  viaEntrega: 'PRESENCIAL',
+  notificarCorreo: true,
+  numCarpetas: 2,
+}
 
 describe('autollenado — campos que se llenan', () => {
-  test('nunca incluye periodo, firmas ni archivos', () => {
-    for (const excluido of ['periodo', 'archivos', 'firmaCliente', 'firmaRecepcion']) {
+  test('nunca incluye periodo, firmas, archivos ni observaciones', () => {
+    for (const excluido of [
+      'periodo',
+      'archivos',
+      'firmaCliente',
+      'firmaRecepcion',
+      'observaciones',
+    ]) {
       assert.equal(
         CAMPOS_AUTOLLENADO.includes(excluido),
         false,
@@ -47,60 +53,53 @@ describe('autollenado — campos que se llenan', () => {
       )
     }
   })
-
-  test('incluye la empresa, el asunto y los demás datos de clasificación', () => {
-    for (const campo of [
-      'empresaDca',
-      'asunto',
-      'departamento',
-      'tiposDocumento',
-      'prioridad',
-      'contadorAsignado',
-      'viaEntrega',
-      'notificarCorreo',
-      'observaciones',
-    ]) {
-      assert.equal(CAMPOS_AUTOLLENADO.includes(campo), true, `falta ${campo}`)
-    }
-  })
 })
 
-describe('aplicarPlantilla', () => {
-  test('llena el formulario sin tocar periodo, archivos ni firmas', () => {
-    const form = formVacio()
-    const periodoAntes = form.periodo
-    const archivosAntes = form.archivos
-
-    const aplicado = aplicarPlantilla('Mensual', form)
+describe('aplicarUltimaRecepcion', () => {
+  test('repite la última recepción sin tocar periodo, archivos, observaciones ni firmas', () => {
+    const form = { ...formVacio(), observaciones: 'nota de hoy', numCarpetas: null }
+    const aplicado = aplicarUltimaRecepcion(ULTIMA, form, CATALOGOS)
 
     assert.equal(aplicado, true)
-    assert.equal(form.empresaDca, PLANTILLAS.Mensual.empresaDca)
-    assert.equal(form.asunto, PLANTILLAS.Mensual.asunto)
-    assert.equal(form.departamento, PLANTILLAS.Mensual.departamento)
-    assert.deepEqual(form.tiposDocumento, PLANTILLAS.Mensual.tiposDocumento)
-    assert.notEqual(
-      form.tiposDocumento,
-      PLANTILLAS.Mensual.tiposDocumento,
-      'la lista del formulario es una copia, no la de la plantilla',
-    )
-    assert.equal(form.prioridad, PLANTILLAS.Mensual.prioridad)
-    assert.equal(form.viaEntrega, PLANTILLAS.Mensual.viaEntrega)
-    assert.equal(form.notificarCorreo, PLANTILLAS.Mensual.notificarCorreo)
-    assert.equal(form.observaciones, PLANTILLAS.Mensual.observaciones)
+    assert.equal(form.empresaDca, 'Grupo Delgrow')
+    assert.equal(form.asunto, 'Entrega mensual')
+    assert.equal(form.departamento, 'Contabilidad')
+    assert.deepEqual(form.tiposDocumento, ['Estados de cuenta', 'Facturas'])
+    assert.notEqual(form.tiposDocumento, ULTIMA.tiposDocumento, 'la lista es una copia')
+    assert.equal(form.prioridad, 'ALTA')
+    assert.equal(form.contadorAsignado, 13)
+    assert.equal(form.viaEntrega, 'Físico', 'la vía guardada se traduce a la opción del formulario')
+    assert.equal(form.numCarpetas, 2)
+    assert.equal(form.notificarCorreo, true)
 
-    assert.equal(form.periodo, periodoAntes, 'el periodo no se autollena')
-    assert.equal(form.archivos, archivosAntes, 'los archivos no se autollenan')
-    assert.equal('firmaCliente' in form, false)
-    assert.equal('firmaRecepcion' in form, false)
+    assert.equal(form.periodo, '2026-11')
+    assert.deepEqual(form.archivos, ['doc.pdf'])
+    assert.equal(form.observaciones, 'nota de hoy')
   })
 
-  test('un tipo desconocido no toca el formulario y devuelve false', () => {
+  test('lo que ya no está en los catálogos se deja como estaba', () => {
+    const form = formVacio()
+    aplicarUltimaRecepcion(
+      {
+        ...ULTIMA,
+        empresa: 'DCA Viejo',
+        departamento: 'Legal',
+        tiposDocumento: ['Otro'],
+        contadorId: 99,
+      },
+      form,
+      CATALOGOS,
+    )
+    assert.equal(form.empresaDca, null)
+    assert.equal(form.departamento, null)
+    assert.deepEqual(form.tiposDocumento, [])
+    assert.equal(form.contadorAsignado, null)
+  })
+
+  test('sin última recepción no toca el formulario y devuelve false', () => {
     const form = formVacio()
     const copia = JSON.parse(JSON.stringify(form))
-
-    const aplicado = aplicarPlantilla('Inexistente', form)
-
-    assert.equal(aplicado, false)
+    assert.equal(aplicarUltimaRecepcion(null, form, CATALOGOS), false)
     assert.deepEqual(form, copia)
   })
 })

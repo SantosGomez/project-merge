@@ -51,7 +51,8 @@ describe('rebanada 50 · etiquetas y validaciones', () => {
     contiene('label="Fecha límite de atención"')
     contiene('hint="Se calcula con la prioridad"')
     contiene('label="Elige o arrastra los archivos"')
-    contiene('PDF, XML, ZIP o JPG. Máximo 25 MB por archivo.')
+    contiene('PDF, XML, ZIP, JPG o PNG. Máximo 25 MB por archivo.')
+    contiene('bottom-slots') // sin esta propiedad el slot #hint no se pinta
   })
 
   test('validaciones en tú', () => {
@@ -77,7 +78,7 @@ describe('rebanada 50 · etiquetas y validaciones', () => {
 describe('rebanada 50 · firmas, botones y avisos', () => {
   test('firmas', () => {
     contiene('Firma de quien entrega (cliente) *')
-    contiene('Firma de quien recibe (DCA) *')
+    contiene('Firma de quien recibe (Delgrow) *')
     contiene('Dibuja la firma con el dedo o el ratón')
     contiene('Borrar la firma del cliente')
     contiene('Borrar la firma de quien recibe')
@@ -98,7 +99,8 @@ describe('rebanada 50 · firmas, botones y avisos', () => {
   })
 
   test('avisos', () => {
-    contiene('Faltan firmas: el cliente y quien recibe deben firmar antes de registrar.')
+    contiene('Falta la firma del cliente: pídele que firme antes de registrar.')
+    contiene('Falta la firma de quien recibe: firma antes de registrar.')
     assert.match(CODIGO, /El archivo \S+ pasa de 25 MB y no se adjuntó\./)
   })
 })

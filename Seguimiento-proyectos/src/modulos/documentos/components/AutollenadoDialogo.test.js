@@ -18,7 +18,7 @@ const bloqueSelect = (marca) => {
   return PLANTILLA.slice(inicio, fin)
 }
 
-describe('AutollenadoDialogo — modal de cliente frecuente y tipo de recepción', () => {
+describe('AutollenadoDialogo — repetir la última recepción de un cliente frecuente', () => {
   test('es un modal controlado por v-model', () => {
     assert.match(PLANTILLA, /<q-dialog/)
     assert.match(PLANTILLA, /:model-value="modelValue"/)
@@ -27,11 +27,11 @@ describe('AutollenadoDialogo — modal de cliente frecuente y tipo de recepción
 
   test('declara las props y los eventos que usa IndexPage', () => {
     assert.match(CODIGO, /clientes: \{ type: Array, default: \(\) => \[\] \}/)
-    assert.match(CODIGO, /tipos: \{ type: Array, default: \(\) => \[\] \}/)
+    assert.match(CODIGO, /ultimas: \{ type: Object, default: \(\) => \(\{\}\) \}/)
     assert.match(CODIGO, /'confirmar'/)
   })
 
-  test('el selector de cliente sigue el patrón moderno completo', () => {
+  test('el selector de cliente sigue el patrón moderno y se puede buscar', () => {
     const bloque = bloqueSelect('v-model="clienteElegido"')
     assert.match(bloque, /class="[^"]*selector-moderno/)
     assert.match(bloque, /options-dense/)
@@ -44,30 +44,30 @@ describe('AutollenadoDialogo — modal de cliente frecuente y tipo de recepción
     assert.match(bloque, /opcion-seleccionada/)
     assert.match(bloque, /emit-value/)
     assert.match(bloque, /map-options/)
+    assert.match(bloque, /use-input/)
+    assert.match(bloque, /@filter="filtrar"/, 'con use-input debe filtrar de verdad')
   })
 
-  test('el selector de tipo de recepción sigue el mismo patrón', () => {
-    const bloque = bloqueSelect('v-model="tipoElegido"')
-    assert.match(bloque, /class="[^"]*selector-moderno/)
-    assert.match(bloque, /options-dense/)
-    assert.match(bloque, /popup-content-class="menu-seleccion-custom"/)
-    assert.match(bloque, /#selected-item="scope"/)
-    assert.match(bloque, /#option="\{ itemProps, opt, selected \}"/)
+  test('ya no usa plantillas ni tipos de recepción', () => {
+    assert.doesNotMatch(CODIGO, /tipoElegido|tipoRecepcion|tipos:/)
   })
 
-  test('los dos selectores tienen tooltip de ayuda', () => {
-    const tooltips = PLANTILLA.match(/<q-tooltip[\s>]/g) || []
-    assert.ok(tooltips.length >= 2, 'faltan los tooltips de los dos selectores')
+  test('muestra el resumen de la última recepción antes de repetirla', () => {
+    assert.match(PLANTILLA, /Su última recepción/)
+    assert.match(PLANTILLA, /v-for="fila in filasResumen"/)
   })
 
-  test('Aplicar se deshabilita hasta elegir cliente y tipo', () => {
-    assert.match(CODIGO, /const puedeAplicar = computed/)
-    assert.match(PLANTILLA, /label="Aplicar"/)
+  test('Repetir se deshabilita hasta elegir un cliente con recepción previa', () => {
+    assert.match(CODIGO, /const puedeAplicar = computed\(\(\) => ultima\.value != null\)/)
+    assert.match(PLANTILLA, /label="Repetir en el formulario"/)
     assert.match(PLANTILLA, /:disable="!puedeAplicar"/)
   })
 
-  test('confirmar emite el cliente y el tipo elegidos, y cierra el modal', () => {
-    assert.match(CODIGO, /emit\('confirmar', \{[\s\S]*?clienteId[\s\S]*?tipoRecepcion[\s\S]*?\}\)/)
+  test('confirmar emite el cliente y su última recepción, y cierra el modal', () => {
+    assert.match(
+      CODIGO,
+      /emit\('confirmar', \{ clienteId: clienteElegido\.value, ultima: ultima\.value \}\)/,
+    )
     assert.match(CODIGO, /emit\('update:modelValue', false\)/)
   })
 
