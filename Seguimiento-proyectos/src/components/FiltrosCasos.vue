@@ -89,7 +89,6 @@
         class="filtros-casos__limpiar control-touch boton-presionable boton-tonal"
         @click="filtros = { ...FILTROS_INICIALES }"
       >
-        <q-tooltip>Vuelve a mostrar los casos abiertos, sin otros filtros.</q-tooltip>
       </q-btn>
     </div>
   </section>

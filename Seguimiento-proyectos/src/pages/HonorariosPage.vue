@@ -20,7 +20,6 @@
           class="control-touch boton-presionable"
           @click="irAAnio(anio - 1)"
         >
-          <q-tooltip :delay="500">Muestra los honorarios del año anterior.</q-tooltip>
         </q-btn>
 
         <span class="honorarios-page__anio-texto" aria-live="polite">{{ anio }}</span>
@@ -36,7 +35,6 @@
           class="control-touch boton-presionable"
           @click="irAAnio(anio + 1)"
         >
-          <q-tooltip :delay="500">Muestra los honorarios del año siguiente.</q-tooltip>
         </q-btn>
       </div>
 
@@ -48,7 +46,6 @@
         class="boton-tonal control-touch boton-presionable"
         @click="irAAnio(anioEnCurso())"
       >
-        <q-tooltip :delay="500">Vuelve al año en curso.</q-tooltip>
       </q-btn>
 
       <q-btn
@@ -61,9 +58,6 @@
         class="honorarios-page__agregar boton-moderno control-touch boton-presionable"
         @click="abrirAlta"
       >
-        <q-tooltip :delay="500"
-          >Agrega una fila de honorarios al último mes que abriste, o al mes en curso.</q-tooltip
-        >
       </q-btn>
     </div>
 
@@ -137,7 +131,6 @@
               @mousedown.stop
               @touchstart.stop
             >
-              <q-tooltip :delay="500">Quita este filtro y muestra todos</q-tooltip>
             </q-btn>
           </template>
           <q-tooltip v-if="!menuEncargadoAbierto" :delay="500"
@@ -202,7 +195,6 @@
               @mousedown.stop
               @touchstart.stop
             >
-              <q-tooltip :delay="500">Quita este filtro y muestra todos</q-tooltip>
             </q-btn>
           </template>
           <q-tooltip v-if="!menuCobroAbierto" :delay="500"
@@ -245,7 +237,6 @@
             class="boton-moderno control-touch boton-presionable"
             @click="abrirAlta"
           >
-            <q-tooltip :delay="500">Agrega la primera fila de honorarios de este año.</q-tooltip>
           </q-btn>
         </q-card-actions>
       </q-card>
@@ -298,7 +289,6 @@
               class="boton-tonal control-touch boton-presionable"
               @click="quitarFiltros"
             >
-              <q-tooltip :delay="500">Vuelve a mostrar todos los honorarios del año.</q-tooltip>
             </q-btn>
           </q-card-actions>
         </q-card>
@@ -395,7 +385,6 @@
             class="boton-tonal control-touch boton-presionable"
             :disable="borrando"
           >
-            <q-tooltip>Cierra esta ventana sin borrar la fila.</q-tooltip>
           </q-btn>
           <q-btn
             color="dg-error"

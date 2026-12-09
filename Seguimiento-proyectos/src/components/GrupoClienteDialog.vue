@@ -131,7 +131,6 @@
             :disable="guardando"
             @click="cerrar"
           >
-            <q-tooltip>Cierra sin guardar.</q-tooltip>
           </q-btn>
           <q-btn
             type="submit"
@@ -144,7 +143,6 @@
             :loading="guardando"
             :disable="guardando"
           >
-            <q-tooltip>Guarda el nombre y las empresas de este grupo.</q-tooltip>
           </q-btn>
         </q-card-actions>
       </q-form>

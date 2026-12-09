@@ -37,9 +37,6 @@
           label="Ver mis casos"
           :to="{ name: 'contador-casos' }"
         >
-          <q-tooltip
-            >Abre la lista de tus casos para registrarlos, revisarlos y editarlos.</q-tooltip
-          >
         </q-btn>
         <q-btn
           v-else-if="pestana === 'equipo'"
@@ -51,9 +48,6 @@
           label="Ver mis auxiliares"
           :to="{ name: 'mi-perfil' }"
         >
-          <q-tooltip
-            >Abre «Mi perfil», donde agregas o quitas a los auxiliares que te apoyan.</q-tooltip
-          >
         </q-btn>
         <q-btn
           v-else-if="pestana === 'auditorias'"
@@ -65,9 +59,6 @@
           label="Ver mis auditorías"
           :to="{ name: 'auditorias' }"
         >
-          <q-tooltip
-            >Abre la lista de tus auditorías para registrarlas y darles seguimiento.</q-tooltip
-          >
         </q-btn>
       </div>
 
@@ -82,12 +73,8 @@
         indicator-color="primary"
         class="dashboard-page__tabs pestanas-deslizantes"
       >
-        <q-tab name="casos" icon="assignment" label="Casos">
-          <q-tooltip>Resumen de tus casos por estado.</q-tooltip>
-        </q-tab>
-        <q-tab v-if="tieneEquipo" name="equipo" icon="groups" label="Mi equipo">
-          <q-tooltip>Casos de tus auxiliares: cifras del equipo y detalle por auxiliar.</q-tooltip>
-        </q-tab>
+        <q-tab name="casos" icon="assignment" label="Casos"> </q-tab>
+        <q-tab v-if="tieneEquipo" name="equipo" icon="groups" label="Mi equipo"> </q-tab>
         <q-tab
           v-if="session.esContador"
           name="auditorias"
@@ -95,7 +82,6 @@
           icon="fact_check"
           label="Auditorías"
         >
-          <q-tooltip>Indicadores y avance por fase de tus auditorías.</q-tooltip>
         </q-tab>
       </q-tabs>
 

@@ -32,7 +32,6 @@
           class="control-touch"
           aria-label="Cerrar expediente"
         >
-          <q-tooltip>Cerrar expediente</q-tooltip>
         </q-btn>
       </q-card-section>
 
@@ -117,7 +116,6 @@
           to="/ajustes?tab=clientes"
           class="control-touch boton-presionable"
         >
-          <q-tooltip>Abre Ajustes para editar los datos o contadores de este cliente</q-tooltip>
         </q-btn>
         <q-btn
           v-close-popup
@@ -126,7 +124,6 @@
           label="Cerrar"
           class="boton-tonal control-touch boton-presionable"
         >
-          <q-tooltip>Cierra el expediente</q-tooltip>
         </q-btn>
       </q-card-actions>
     </q-card>

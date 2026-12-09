@@ -229,9 +229,6 @@
         class="accion-tonal accion-tonal--info control-touch boton-presionable"
         @click="emit('ver')"
       >
-        <q-tooltip
-          >Abre la ficha del caso en modo consulta. Desde ahí no puedes modificar nada.</q-tooltip
-        >
       </q-btn>
       <q-btn
         v-if="destinosPasar.length > 0"
@@ -245,7 +242,6 @@
         :disable="deshabilitado"
         class="accion-tonal accion-tonal--info control-touch boton-presionable"
       >
-        <q-tooltip>Pasa este caso a otra persona de tu equipo</q-tooltip>
         <q-menu transition-show="jump-down" transition-hide="jump-up" :transition-duration="180">
           <q-list dense style="min-width: 200px">
             <q-item
@@ -273,10 +269,6 @@
         class="accion-tonal accion-tonal--info control-touch boton-presionable"
         @click="emit('editar')"
       >
-        <q-tooltip
-          >Abre el formulario para cambiar la información del caso, incluida la
-          prioridad.</q-tooltip
-        >
       </q-btn>
     </q-item-section>
   </q-item>

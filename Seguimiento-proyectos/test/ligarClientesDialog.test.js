@@ -52,11 +52,10 @@ describe('LigarClientesDialog: un diálogo para casos y auditorías', () => {
     assert.match(plantilla, /session\.trabajaCasos/)
   })
 
-  it('«Ligar» lleva tooltip, clases táctiles y pide confirmación antes de guardar', () => {
+  it('«Ligar» lleva clases táctiles y pide confirmación antes de guardar', () => {
     assert.match(plantilla, /label="Ligar"/)
     assert.match(plantilla, /boton-presionable/)
     assert.match(plantilla, /control-touch/)
-    assert.match(plantilla, /<q-tooltip\s*>\s*Liga este registro[^<]*<\/q-tooltip\s*>/)
     assert.match(dialogo, /\$q\s*\.dialog\(/)
     assert.match(dialogo, /persistent: true/)
   })
@@ -103,7 +102,7 @@ describe('Avisos en «Mis casos» y en Auditorías', () => {
     }
   })
 
-  it('el aviso es un aviso con role=status y usa tooltip en el botón', () => {
+  it('el aviso es un aviso con role=status', () => {
     for (const fuente of [misCasos, auditorias]) {
       assert.match(fuente, /role="status"[^>]*>[\s\S]{0,400}sin cliente del catálogo/)
     }

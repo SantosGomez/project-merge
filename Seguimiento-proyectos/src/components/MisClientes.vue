@@ -17,7 +17,6 @@
         to="/perfil"
         class="control-touch boton-presionable"
       >
-        <q-tooltip>Abre Mi perfil para vincular o quitar clientes de tu cartera.</q-tooltip>
       </q-btn>
     </q-card-section>
 

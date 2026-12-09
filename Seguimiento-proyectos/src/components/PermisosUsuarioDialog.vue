@@ -185,9 +185,6 @@
           :disable="guardando || !form || !hayDiferenciasConElRol(form)"
           @click="restablecer"
         >
-          <q-tooltip>
-            Pone cada sección en el nivel que da su rol. Se aplica al pulsar «Guardar».
-          </q-tooltip>
         </q-btn>
         <q-space />
         <q-btn

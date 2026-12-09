@@ -21,7 +21,6 @@
           class="control-touch"
           @click="emit('update:modelValue', false)"
         >
-          <q-tooltip>Cierra el panel de mensajes.</q-tooltip>
         </q-btn>
       </q-card-section>
 
@@ -101,7 +100,6 @@
             :disable="!puedeEnviar"
             class="chat-auditoria__enviar control-touch boton-presionable boton-moderno"
           >
-            <q-tooltip>Envía el mensaje a todos los participantes de la auditoría.</q-tooltip>
           </q-btn>
         </q-form>
       </q-card-section>

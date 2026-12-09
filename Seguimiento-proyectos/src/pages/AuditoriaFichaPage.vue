@@ -8,7 +8,6 @@
       class="ficha__volver control-touch boton-tonal"
       :to="volver.destino"
     >
-      <q-tooltip>{{ volver.ayuda }}</q-tooltip>
     </q-btn>
 
     <AvisoSoloLectura
@@ -56,7 +55,6 @@
               class="ficha__editar control-touch boton-presionable accion-tonal accion-tonal--info"
               @click="dialogoEdicionAbierto = true"
             >
-              <q-tooltip>Cambia los datos generales o el estado de la auditoría.</q-tooltip>
             </q-btn>
             <!-- En celular el chat se abre con el botón flotante: aquí no se repite. -->
             <q-btn
@@ -67,9 +65,6 @@
               class="control-touch gt-xs boton-presionable boton-tonal"
               @click="chatAbierto = true"
             >
-              <q-tooltip
-                >Abre el chat con el administrador y los contadores de esta auditoría.</q-tooltip
-              >
             </q-btn>
             <q-btn
               flat
@@ -79,9 +74,6 @@
               class="control-touch boton-presionable boton-tonal"
               @click="imprimir"
             >
-              <q-tooltip
-                >Imprime la ficha o guárdala como PDF, con la historia completa en tabla.</q-tooltip
-              >
             </q-btn>
           </div>
           <p class="ficha__expediente">

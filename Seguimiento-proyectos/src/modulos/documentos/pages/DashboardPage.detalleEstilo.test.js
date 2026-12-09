@@ -41,7 +41,6 @@ describe('rebanada 70 · detalle del documento en el Dashboard', () => {
     assert.match(DIALOGO, /text-dg-acento/)
     assert.match(PLANO, />\s*Detalle del documento\s*</)
     assert.match(DIALOGO, /aria-label="Cerrar detalle del documento"/)
-    assert.match(DIALOGO, /<q-tooltip>Cerrar detalle del documento<\/q-tooltip>/)
   })
 
   test('la tarjeta es columna con scroll solo en el cuerpo', () => {

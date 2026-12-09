@@ -66,7 +66,6 @@
               class="control-touch"
               aria-describedby="tipo-cobrable-ayuda"
             >
-              <q-tooltip>Actívalo si el tiempo de esta actividad se le cobra al cliente.</q-tooltip>
             </q-toggle>
             <p id="tipo-cobrable-ayuda" class="form-help">
               Indica si el tiempo de esta actividad se cobra al cliente. Por defecto no.
@@ -153,7 +152,6 @@
             :disable="guardando"
             @click="cerrar"
           >
-            <q-tooltip>Cierra sin guardar.</q-tooltip>
           </q-btn>
           <q-btn
             type="submit"
@@ -166,9 +164,6 @@
             :loading="guardando"
             :disable="guardando"
           >
-            <q-tooltip>{{
-              esEdicion ? 'Guarda los cambios de este tipo.' : 'Agrega el tipo a tu lista.'
-            }}</q-tooltip>
           </q-btn>
         </q-card-actions>
       </q-form>

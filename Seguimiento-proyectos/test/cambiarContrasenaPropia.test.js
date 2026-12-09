@@ -114,13 +114,9 @@ describe('validarCambioContrasenaPropia', () => {
 })
 
 describe('«Mi cuenta»: botón «Cambiar contraseña»', () => {
-  it('está en la sección «Mi cuenta», con tooltip, y abre el diálogo', () => {
+  it('está en la sección «Mi cuenta» y abre el diálogo', () => {
     const cuenta = plantillaPagina.slice(0, plantillaPagina.indexOf('Mis auxiliares'))
     assert.match(cuenta, /label="Cambiar contraseña"/)
-    assert.match(
-      cuenta,
-      /<q-btn[^>]*label="Cambiar contraseña"[\s\S]*?<q-tooltip>[^<]+<\/q-tooltip>/,
-    )
     assert.match(plantillaPagina, /<CambiarContrasenaDialog[^>]*v-model="dialogoContrasenaAbierto"/)
     assert.match(
       pagina,
@@ -156,7 +152,10 @@ describe('CambiarContrasenaDialog', () => {
     assert.equal((plantilla.match(/class="input-moderno"/g) ?? []).length, 3)
     assert.equal((plantilla.match(/autocomplete="current-password"/g) ?? []).length, 1)
     assert.equal((plantilla.match(/autocomplete="new-password"/g) ?? []).length, 2)
-    assert.equal((plantilla.match(/'Mostrar contraseña'/g) ?? []).length >= 3, true)
+    for (const tecla of ['actual', 'nueva', 'confirmacion']) {
+      assert.ok(plantilla.includes(`ver.${tecla} ?`), `falta el botón de «${tecla}»`)
+    }
+    assert.equal((plantilla.match(/:aria-label="[^"]*'Mostrar /g) ?? []).length, 3)
   })
 
   it('sigue el patrón de formularios en diálogo', () => {

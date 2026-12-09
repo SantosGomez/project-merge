@@ -49,9 +49,6 @@
             >
               <template #append>
                 <q-btn flat round dense icon="event" aria-label="Abrir calendario del día">
-                  <q-tooltip
-                    >Elegir el día en el calendario. No se puede elegir un día futuro.</q-tooltip
-                  >
                   <q-popup-proxy
                     :breakpoint="700"
                     transition-show="jump-down"
@@ -125,7 +122,6 @@
             :disable="guardando"
             @click="cerrar"
           >
-            <q-tooltip>Cierra sin guardar.</q-tooltip>
           </q-btn>
           <q-btn
             type="submit"
@@ -138,7 +134,6 @@
             :loading="guardando"
             :disable="guardando || cargandoDia"
           >
-            <q-tooltip>Guarda estas horas en la jornada del día elegido.</q-tooltip>
           </q-btn>
         </q-card-actions>
       </q-form>

@@ -71,7 +71,6 @@
             @click="cargarDocumentos"
             class="boton-tonal control-touch boton-presionable"
           >
-            <q-tooltip>Actualizar indicadores y lista de documentos</q-tooltip>
           </q-btn>
           <q-btn
             unelevated
@@ -82,7 +81,6 @@
             :to="{ name: 'doc-recepcion' }"
             class="boton-moderno control-touch boton-presionable"
           >
-            <q-tooltip>Ir al formulario de recepción de documentos</q-tooltip>
           </q-btn>
         </div>
       </div>
@@ -128,7 +126,6 @@
                 size="48px"
               />
             </q-card-section>
-            <q-tooltip>{{ tarjeta.ayuda }}</q-tooltip>
           </q-card>
         </div>
       </div>
@@ -229,7 +226,6 @@
                   @mousedown.stop
                   @touchstart.stop
                 >
-                  <q-tooltip :delay="500">Quita este filtro y muestra todos</q-tooltip>
                 </q-btn>
               </template>
               <q-tooltip v-if="!menuEstadoAbierto" :delay="500"
@@ -303,7 +299,6 @@
                   @mousedown.stop
                   @touchstart.stop
                 >
-                  <q-tooltip :delay="500">Quita este filtro y muestra todos</q-tooltip>
                 </q-btn>
               </template>
               <q-tooltip v-if="!menuTipoAbierto" :delay="500"
@@ -518,7 +513,6 @@
               v-close-popup
               class="control-touch boton-presionable boton-cerrar-doc"
             >
-              <q-tooltip>Cerrar detalle del documento</q-tooltip>
             </q-btn>
           </q-card-section>
           <q-card-section v-if="docSeleccionado" class="cuerpo-doc q-pt-md">
@@ -722,7 +716,6 @@
               v-close-popup
               class="control-touch boton-presionable"
             >
-              <q-tooltip>Cerrar sin cambiar el estado</q-tooltip>
             </q-btn>
           </q-card-section>
           <q-card-section v-if="docCambio" class="q-gutter-y-md">

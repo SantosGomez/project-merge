@@ -147,7 +147,6 @@
               class="control-touch boton-presionable junta-detalle__boton-respuesta"
               @click="responderInvitacion('aceptada')"
             >
-              <q-tooltip>Confirma que asistirás a la junta. Puedes cambiarlo después.</q-tooltip>
             </q-btn>
             <q-btn
               no-caps
@@ -162,7 +161,6 @@
               class="control-touch boton-presionable junta-detalle__boton-respuesta"
               @click="responderInvitacion('rechazada')"
             >
-              <q-tooltip>Avisa que no podrás asistir. Puedes cambiarlo después.</q-tooltip>
             </q-btn>
           </div>
           <p v-if="errorRespuesta" class="error-banner" role="alert">{{ errorRespuesta }}</p>
@@ -199,10 +197,6 @@
                 class="control-touch boton-presionable junta-detalle__boton-respuesta"
                 @click="responderPorAdministrador(administrador, 'aceptada')"
               >
-                <q-tooltip>
-                  Confirma que {{ administrador.nombre }} asistirá a la junta. Puedes cambiarlo
-                  después.
-                </q-tooltip>
               </q-btn>
               <q-btn
                 no-caps
@@ -217,9 +211,6 @@
                 class="control-touch boton-presionable junta-detalle__boton-respuesta"
                 @click="responderPorAdministrador(administrador, 'rechazada')"
               >
-                <q-tooltip>
-                  Avisa que {{ administrador.nombre }} no podrá asistir. Puedes cambiarlo después.
-                </q-tooltip>
               </q-btn>
             </div>
           </section>
@@ -274,7 +265,6 @@
           :disable="borrando"
           @click="cerrar"
         >
-          <q-tooltip>Cierra esta ficha sin cambiar nada.</q-tooltip>
         </q-btn>
         <template v-if="puedeEditar">
           <q-btn
@@ -300,7 +290,6 @@
             aria-haspopup="dialog"
             @click="emit('editar', junta)"
           >
-            <q-tooltip>Cambia el título, el horario, la descripción o los invitados.</q-tooltip>
           </q-btn>
         </template>
       </q-card-actions>
@@ -328,7 +317,6 @@
               class="boton-tonal control-touch boton-presionable"
               :disable="borrando"
             >
-              <q-tooltip>No borra nada y vuelve a la ficha de la junta.</q-tooltip>
             </q-btn>
             <q-btn
               color="dg-error"
@@ -339,7 +327,6 @@
               :loading="borrando"
               @click="borrarJunta"
             >
-              <q-tooltip>Borra la junta de forma definitiva.</q-tooltip>
             </q-btn>
           </q-card-actions>
         </q-card>

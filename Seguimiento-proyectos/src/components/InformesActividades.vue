@@ -32,7 +32,6 @@
                   icon="event"
                   aria-label="Abrir calendario de la fecha Desde"
                 >
-                  <q-tooltip>Elegir la fecha de inicio del periodo en el calendario.</q-tooltip>
                   <q-popup-proxy
                     :breakpoint="700"
                     transition-show="jump-down"
@@ -73,7 +72,6 @@
                   icon="event"
                   aria-label="Abrir calendario de la fecha Hasta"
                 >
-                  <q-tooltip>Elegir la fecha final del periodo en el calendario.</q-tooltip>
                   <q-popup-proxy
                     :breakpoint="700"
                     transition-show="jump-down"
@@ -104,7 +102,6 @@
               class="control-touch boton-presionable"
               @click="irAEsteMes"
             >
-              <q-tooltip>Pone el periodo del día 1 al último día del mes actual.</q-tooltip>
             </q-btn>
           </div>
 

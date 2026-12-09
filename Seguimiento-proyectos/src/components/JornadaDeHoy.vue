@@ -76,7 +76,6 @@
               :disable="marcando"
               @click="marcar('salida')"
             >
-              <q-tooltip>Termina tu jornada sin tomar descanso.</q-tooltip>
             </q-btn>
             <p v-if="!siguiente" class="jornada__cerrada">
               Ya registraste tu salida de hoy. Si alguna hora está mal, usa «Corregir horas».
@@ -87,10 +86,6 @@
             <p class="jornada__trabajadas" :class="{ 'jornada__trabajadas--extra': horas.extra }">
               <q-icon name="hourglass_top" size="20px" aria-hidden="true" />
               {{ horas.texto }}
-              <q-tooltip>
-                Tiempo trabajado hoy, de tu entrada a tu salida sin contar el descanso. Si tu
-                jornada sigue abierta, cuenta hasta ahora.
-              </q-tooltip>
             </p>
             <q-linear-progress
               :value="avance"
@@ -103,11 +98,6 @@
             />
             <p class="jornada__asignado">
               {{ textoAsignado }}
-              <q-tooltip>
-                «Asignado» es el tiempo de hoy que ya está en bloques de tiempo de tus actividades.
-                «Sin asignar» es lo que trabajaste y todavía no está en ninguna. Un cronómetro en
-                marcha cuenta cuando lo detienes.
-              </q-tooltip>
             </p>
           </div>
 
@@ -121,10 +111,6 @@
               class="control-touch boton-presionable"
               @click="dialogoCorregir = true"
             >
-              <q-tooltip>
-                Cambia las horas de hoy o de un día anterior si olvidaste registrarlas o se
-                registraron mal.
-              </q-tooltip>
             </q-btn>
 
             <div class="jornada__base">

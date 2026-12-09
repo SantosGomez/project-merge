@@ -51,7 +51,6 @@
                 color="dg-acento"
                 aria-label="Abrir calendario de la fecha de cobro"
               >
-                <q-tooltip>Elegir la fecha de cobro en el calendario.</q-tooltip>
                 <q-popup-proxy
                   :breakpoint="700"
                   transition-show="jump-down"
@@ -95,7 +94,6 @@
             :disable="guardando"
             @click="cerrar"
           >
-            <q-tooltip>Cierra esta ventana sin marcar la fila como cobrada.</q-tooltip>
           </q-btn>
           <q-btn
             type="submit"
@@ -108,7 +106,6 @@
             :loading="guardando"
             :disable="guardando"
           >
-            <q-tooltip>Guarda la fecha de cobro de esta fila.</q-tooltip>
           </q-btn>
         </q-card-actions>
       </q-form>
@@ -139,7 +136,6 @@
               label="Seguir editando"
               class="boton-tonal control-touch boton-presionable"
             >
-              <q-tooltip>Vuelve al formulario con la fecha que escribiste.</q-tooltip>
             </q-btn>
             <q-btn
               color="dg-error"
@@ -149,7 +145,6 @@
               class="boton-moderno control-touch boton-presionable"
               @click="descartar"
             >
-              <q-tooltip>Cierra el formulario y pierde la fecha que escribiste.</q-tooltip>
             </q-btn>
           </q-card-actions>
         </q-card>

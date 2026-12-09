@@ -41,7 +41,6 @@
             class="layout-bar__menu control-touch boton-presionable"
             @click="volverAModulos"
           >
-            <q-tooltip>Volver a la lista de módulos</q-tooltip>
           </q-btn>
 
           <h1 class="layout-bar__title">{{ pageTitle }}</h1>
@@ -538,7 +537,6 @@
           class="control-touch boton-presionable"
           @click="volverAModulos"
         >
-          <q-tooltip>Volver a la lista de módulos</q-tooltip>
         </q-btn>
         <h1 class="page-header__title">{{ pageTitle }}</h1>
         <CampanaAvisos v-if="session.veCampana" class="page-header__campana" />
@@ -584,7 +582,6 @@
             :disable="cerrandoSesion"
             @click="cancelarCierre"
           >
-            <q-tooltip>Conserva la sesión actual y vuelve a la pantalla.</q-tooltip>
           </q-btn>
           <q-btn
             color="primary"
@@ -595,7 +592,6 @@
             :disable="cerrandoSesion"
             @click="confirmarCierre"
           >
-            <q-tooltip>Confirma el cierre de sesión y vuelve a la pantalla de inicio.</q-tooltip>
           </q-btn>
         </q-card-actions>
       </q-card>

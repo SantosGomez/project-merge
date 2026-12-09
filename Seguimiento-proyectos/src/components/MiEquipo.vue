@@ -89,9 +89,6 @@
               :aria-label="`Registrar caso para ${fila.nombre}`"
               @click="abrirRegistro(fila)"
             >
-              <q-tooltip
-                >Registra un caso nuevo a nombre de {{ fila.nombre }} y le avisa.</q-tooltip
-              >
             </q-btn>
           </q-item>
         </q-list>

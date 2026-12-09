@@ -9,12 +9,8 @@
       indicator-color="primary"
       class="ajustes-page__pestanas"
     >
-      <q-tab v-if="veClientes" name="clientes" icon="business" label="Clientes">
-        <q-tooltip>Consulta, da de alta y administra los clientes del despacho.</q-tooltip>
-      </q-tab>
-      <q-tab v-if="veUsuarios" name="usuarios" icon="group" label="Usuarios">
-        <q-tooltip>Consulta las cuentas del equipo.</q-tooltip>
-      </q-tab>
+      <q-tab v-if="veClientes" name="clientes" icon="business" label="Clientes"> </q-tab>
+      <q-tab v-if="veUsuarios" name="usuarios" icon="group" label="Usuarios"> </q-tab>
     </q-tabs>
 
     <!-- Sin animación: las pestañas se usan a menudo y el cambio debe ser inmediato. -->

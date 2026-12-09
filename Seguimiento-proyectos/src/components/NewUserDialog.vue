@@ -56,10 +56,6 @@
               <template #prepend>
                 <q-icon name="person" aria-hidden="true" />
               </template>
-              <q-tooltip
-                >Nombre que se verá en el menú y en el directorio; sin títulos como Lic. o
-                Ing.</q-tooltip
-              >
             </q-input>
             <p id="nuevo-nombre-ayuda" class="form-help">Máximo 150 caracteres.</p>
           </div>
@@ -130,9 +126,6 @@
                   class="control-touch boton-presionable"
                   @click="verPassword = !verPassword"
                 >
-                  <q-tooltip>{{
-                    verPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
-                  }}</q-tooltip>
                 </q-btn>
                 <q-btn
                   v-if="verPassword && password"
@@ -144,7 +137,6 @@
                   class="control-touch boton-presionable"
                   @click="copiarPassword"
                 >
-                  <q-tooltip>Copia la contraseña para compartirla.</q-tooltip>
                 </q-btn>
               </template>
             </q-input>
@@ -273,9 +265,6 @@
             :disable="guardando"
             @click="cerrar"
           >
-            <q-tooltip>{{
-              esEdicion ? 'Cierra sin guardar los cambios.' : 'Cierra sin crear la cuenta.'
-            }}</q-tooltip>
           </q-btn>
           <q-btn
             type="submit"
@@ -288,11 +277,6 @@
             :loading="guardando"
             :disable="guardando"
           >
-            <q-tooltip>{{
-              esEdicion
-                ? 'Guarda los cambios de esta cuenta.'
-                : 'Crea la cuenta con los datos del formulario.'
-            }}</q-tooltip>
           </q-btn>
         </q-card-actions>
       </q-form>

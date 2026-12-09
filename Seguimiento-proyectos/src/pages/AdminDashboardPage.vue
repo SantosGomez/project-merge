@@ -64,10 +64,6 @@
           label="Ver directorio"
           :to="{ name: 'ajustes', query: { tab: 'usuarios' } }"
         >
-          <q-tooltip
-            >Abre Ajustes en la pestaña «Usuarios» para buscar a una persona por su
-            nombre.</q-tooltip
-          >
         </q-btn>
         <!-- El botón de asignar cambia con la pestaña: caso en «Casos», auditoría en «Auditorías» -->
         <template v-if="!enModoDia">
@@ -84,10 +80,6 @@
             :disable="contadores.length === 0"
             @click="dialogoAsignarAbierto = true"
           >
-            <q-tooltip
-              >Abre el formulario para registrar un caso nuevo y asignárselo a un
-              contador.</q-tooltip
-            >
           </q-btn>
           <q-btn
             v-else-if="pestana === 'auditorias'"
@@ -102,10 +94,6 @@
             :disable="contadores.length === 0"
             @click="dialogoAuditoriaAbierto = true"
           >
-            <q-tooltip
-              >Abre el formulario para registrar una auditoría y asignarla a uno o más
-              contadores.</q-tooltip
-            >
           </q-btn>
         </template>
       </div>
@@ -196,11 +184,8 @@
               indicator-color="primary"
               class="dashboard-page__tabs pestanas-deslizantes"
             >
-              <q-tab name="casos" icon="assignment" label="Casos">
-                <q-tooltip>Casos de cada contador por estado.</q-tooltip>
-              </q-tab>
+              <q-tab name="casos" icon="assignment" label="Casos"> </q-tab>
               <q-tab v-show="veAuditorias" name="auditorias" icon="fact_check" label="Auditorías">
-                <q-tooltip>Indicadores y avance por fase de todas las auditorías.</q-tooltip>
               </q-tab>
             </q-tabs>
 
@@ -395,7 +380,6 @@
               aria-label="Cerrar el detalle de casos"
               class="control-touch boton-presionable"
             >
-              <q-tooltip>Cierra el detalle y vuelve a la lista de contadores.</q-tooltip>
             </q-btn>
           </q-card-section>
 

@@ -166,11 +166,10 @@ describe('store pasarCaso', () => {
 })
 
 describe('interfaz de «Pasar a…»', () => {
-  it('CasoItem ofrece el botón con menú, tooltip y animación de 180 ms, solo con destinos', () => {
+  it('CasoItem ofrece el botón con menú y animación de 180 ms, solo con destinos', () => {
     const plantilla = plantillaDe(casoItem)
     assert.match(plantilla, /icon="swap_horiz"/)
     assert.match(plantilla, /label="Pasar a…"/)
-    assert.match(plantilla, /Pasa este caso a otra persona de tu equipo/)
     assert.match(
       plantilla,
       /<q-menu[^>]*transition-show="jump-down"[^>]*:transition-duration="180"/s,

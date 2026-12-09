@@ -114,9 +114,6 @@
               @update:model-value="erroresCampo.nombre = null"
             >
               <template #prepend><q-icon name="business" aria-hidden="true" /></template>
-              <q-tooltip v-if="!erroresCampo.nombre" anchor="top middle" self="bottom middle">
-                Nombre o razón social completo del cliente.
-              </q-tooltip>
             </q-input>
             <p id="catalogo-cliente-nombre-ayuda" class="form-help">
               Máximo 150 caracteres. No puede repetir el nombre de otro cliente del despacho.
@@ -141,9 +138,6 @@
                 @update:model-value="erroresCampo.email = null"
               >
                 <template #prepend><q-icon name="mail" aria-hidden="true" /></template>
-                <q-tooltip v-if="!erroresCampo.email" anchor="top middle" self="bottom middle">
-                  Correo de contacto del cliente para avisos y recordatorios.
-                </q-tooltip>
               </q-input>
             </div>
 
@@ -164,9 +158,6 @@
                 @update:model-value="erroresCampo.telefono = null"
               >
                 <template #prepend><q-icon name="phone" aria-hidden="true" /></template>
-                <q-tooltip v-if="!erroresCampo.telefono" anchor="top middle" self="bottom middle">
-                  Número de contacto del cliente (hasta 20 caracteres).
-                </q-tooltip>
               </q-input>
             </div>
           </div>
@@ -265,7 +256,6 @@
             :disable="guardando"
             @click="cerrar"
           >
-            <q-tooltip>Cierra sin guardar.</q-tooltip>
           </q-btn>
           <q-btn
             type="submit"
@@ -278,11 +268,6 @@
             :loading="guardando"
             :disable="guardando"
           >
-            <q-tooltip>{{
-              esEdicion
-                ? 'Guarda los cambios de este cliente.'
-                : 'Agrega el cliente al catálogo del despacho.'
-            }}</q-tooltip>
           </q-btn>
         </q-card-actions>
       </q-form>

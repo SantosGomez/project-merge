@@ -19,7 +19,6 @@
             @click="exportarReporte"
             class="boton-tonal boton-presionable"
           >
-            <q-tooltip>Descargar reporte de semáforo fiscal en Excel/PDF</q-tooltip>
           </q-btn>
         </div>
       </div>

@@ -175,7 +175,6 @@ describe('diálogo «Vincular clientes»', () => {
     assert.match(fuente, /dialogo-entra/)
     assert.match(fuente, /dialogo-sale/)
     assert.match(fuente, /guardando\.value = true/)
-    assert.match(fuente, /<q-tooltip>/)
   })
 
   it('usa componentes de Quasar y la paleta, sin hexadecimales ni transition: all', () => {
@@ -213,7 +212,7 @@ describe('«Mi perfil»: sección «Mi cartera de clientes»', () => {
     assert.doesNotMatch(plantilla, /rebanada\s+57/)
   })
 
-  it('ofrece «Vincular clientes» y «Quitar» con tooltip y control táctil', () => {
+  it('ofrece «Vincular clientes» y «Quitar» con control táctil', () => {
     assert.match(plantilla, /label="Vincular clientes"/)
     assert.match(plantilla, /label="Quitar"/)
     assert.match(plantilla, /class="control-touch boton-presionable cartera__vincular"/)

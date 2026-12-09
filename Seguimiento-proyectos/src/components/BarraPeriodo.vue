@@ -18,7 +18,6 @@
             class="control-touch boton-presionable"
             @click="emit('anterior')"
           >
-            <q-tooltip :delay="500" max-width="320px">Va al periodo anterior.</q-tooltip>
           </q-btn>
           <q-btn
             outline
@@ -40,7 +39,6 @@
             class="control-touch boton-presionable"
             @click="emit('siguiente')"
           >
-            <q-tooltip :delay="500" max-width="320px">Va al periodo siguiente.</q-tooltip>
           </q-btn>
         </div>
 

@@ -465,11 +465,10 @@ describe('D9 · los archivos que no se guardan se avisan y se pueden reintentar'
     assert.doesNotMatch(CODIGO, /console\.warn\('No se pudo subir/)
   })
 
-  test('hay aviso con el texto de lo pendiente y botón Reintentar con tooltip', () => {
+  test('hay aviso con el texto de lo pendiente y botón Reintentar', () => {
     assert.match(PLANTILLA, /textoArchivosPendientes\(archivosPendientes\)/)
     const inicio = PLANTILLA.indexOf('label="Reintentar"')
     assert.notEqual(inicio, -1, 'falta el botón Reintentar')
-    assert.match(PLANTILLA.slice(inicio, PLANTILLA.indexOf('</q-btn>', inicio)), /<q-tooltip[\s>]/)
   })
 
   test('reintentar no se dispara dos veces (bandera de reentrada)', () => {

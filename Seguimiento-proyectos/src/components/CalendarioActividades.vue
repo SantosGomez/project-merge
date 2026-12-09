@@ -75,15 +75,10 @@
               <li v-for="item in LEYENDA" :key="item.texto" class="calendario__leyenda-item">
                 <q-badge rounded :color="item.color" class="calendario__punto" aria-hidden="true" />
                 {{ item.texto }}
-                <q-tooltip>{{ item.ayuda }}</q-tooltip>
               </li>
               <li class="calendario__leyenda-item">
                 <span class="calendario__muestra-inhabil" aria-hidden="true" />
                 Sábados, domingos y festivos
-                <q-tooltip
-                  >Días inhábiles: las actividades con vencimiento de día hábil no vencen en
-                  ellos.</q-tooltip
-                >
               </li>
             </ul>
           </div>

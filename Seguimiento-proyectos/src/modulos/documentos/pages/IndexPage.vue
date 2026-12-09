@@ -29,7 +29,6 @@
                   class="control-touch boton-presionable full-width"
                   @click="mostrarAcuse = true"
                 >
-                  <q-tooltip>Volver a abrir el acuse de la última recepción registrada</q-tooltip>
                 </q-btn>
               </div>
             </q-card-section>
@@ -75,9 +74,6 @@
                 @click="reintentarPendientes"
                 class="control-touch boton-presionable"
               >
-                <q-tooltip
-                  >Volver a intentar guardar estos archivos en la carpeta del cliente</q-tooltip
-                >
               </q-btn>
             </template>
           </q-banner>
@@ -134,7 +130,6 @@
                           @click.stop="abrirSelectorCliente"
                           class="control-touch boton-presionable"
                         >
-                          <q-tooltip>Elegir otro cliente o grupo</q-tooltip>
                         </q-btn>
                         <q-btn
                           v-else
@@ -240,7 +235,6 @@
                           class="control-touch boton-presionable"
                           @click="repetirUltima"
                         >
-                          <q-tooltip>Llenar el formulario con los datos de esa recepción</q-tooltip>
                         </q-btn>
                       </template>
                     </q-banner>
@@ -695,7 +689,6 @@
                           @click="limpiarFirmaCliente"
                           :disable="formularioBloqueado"
                         >
-                          <q-tooltip>Borrar la firma del cliente</q-tooltip>
                         </q-btn>
                       </div>
                       <canvas
@@ -747,7 +740,6 @@
                           @click="limpiarFirmaRecepcion"
                           :disable="formularioBloqueado"
                         >
-                          <q-tooltip>Borrar la firma de quien recibe</q-tooltip>
                         </q-btn>
                       </div>
                       <canvas
@@ -805,7 +797,6 @@
                         :disable="formularioBloqueado || guardando"
                         class="boton-tonal control-touch boton-presionable"
                       >
-                        <q-tooltip>Vaciar el formulario para empezar otra recepción</q-tooltip>
                       </q-btn>
                       <q-btn
                         unelevated
@@ -822,7 +813,6 @@
                           <q-spinner size="18px" class="q-mr-sm" />
                           {{ textoProgreso }}
                         </template>
-                        <q-tooltip>Registrar la entrega y generar el acuse de recepción</q-tooltip>
                       </q-btn>
                     </div>
                   </div>
@@ -891,7 +881,6 @@
                   v-close-popup
                   class="control-touch boton-presionable"
                 >
-                  <q-tooltip>Cerrar acuse de recepción</q-tooltip>
                 </q-btn>
               </q-card-section>
 
@@ -917,10 +906,6 @@
                       @click="reintentarPendientes"
                       class="control-touch boton-presionable"
                     >
-                      <q-tooltip
-                        >Volver a intentar guardar estos archivos en la carpeta del
-                        cliente</q-tooltip
-                      >
                     </q-btn>
                   </template>
                 </q-banner>

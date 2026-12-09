@@ -15,7 +15,6 @@
           class="boton-tonal control-touch boton-presionable ajustes-layout__volver"
           :to="{ name: 'modulos' }"
         >
-          <q-tooltip>Vuelve al selector para elegir un módulo.</q-tooltip>
         </q-btn>
         <h1 class="ajustes-layout__titulo">Ajustes</h1>
       </q-toolbar>

@@ -59,9 +59,6 @@
                   class="control-touch"
                   @click="ver.actual = !ver.actual"
                 >
-                  <q-tooltip>{{
-                    ver.actual ? 'Ocultar contraseña' : 'Mostrar contraseña'
-                  }}</q-tooltip>
                 </q-btn>
               </template>
             </q-input>
@@ -100,9 +97,6 @@
                   class="control-touch"
                   @click="ver.nueva = !ver.nueva"
                 >
-                  <q-tooltip>{{
-                    ver.nueva ? 'Ocultar contraseña' : 'Mostrar contraseña'
-                  }}</q-tooltip>
                 </q-btn>
               </template>
             </q-input>
@@ -144,9 +138,6 @@
                   class="control-touch"
                   @click="ver.confirmacion = !ver.confirmacion"
                 >
-                  <q-tooltip>{{
-                    ver.confirmacion ? 'Ocultar contraseña' : 'Mostrar contraseña'
-                  }}</q-tooltip>
                 </q-btn>
               </template>
             </q-input>
@@ -165,7 +156,6 @@
             :disable="guardando"
             @click="cerrar"
           >
-            <q-tooltip>Cierra sin cambiar la contraseña.</q-tooltip>
           </q-btn>
           <q-btn
             type="submit"
@@ -178,7 +168,6 @@
             :loading="guardando"
             :disable="guardando"
           >
-            <q-tooltip>Guarda tu contraseña nueva.</q-tooltip>
           </q-btn>
         </q-card-actions>
       </q-form>

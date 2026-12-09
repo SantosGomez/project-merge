@@ -87,7 +87,6 @@ describe('Directorio de usuarios (rebanada 3: «Nuevo usuario» en diálogo)', (
       pagina.indexOf('</q-btn>', inicio),
     )
     assert.match(boton, /v-if="session\.esUsuarioSistema"/)
-    assert.match(boton, /<q-tooltip>/)
     assert.match(boton, /@click="abrirNuevoUsuario"/)
     // Los avisos son notificaciones de Quasar que se van solas: ya no hay aviso fijo que ocultar.
     assert.doesNotMatch(pagina, /mensajeExito/, 'sin el aviso fijo anterior')
@@ -167,7 +166,6 @@ describe('Directorio de usuarios (rebanada 4: «Restablecer contraseña» por fi
     for (const boton of botones) {
       assert.match(boton, /v-if="session\.esUsuarioSistema"/)
       assert.match(boton, /@click="abrirRestablecer\(props\.row\)"/)
-      assert.match(boton, /<q-tooltip>/)
     }
     assert.match(
       pagina,

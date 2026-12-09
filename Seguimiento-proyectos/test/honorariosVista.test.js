@@ -325,10 +325,9 @@ describe('página «Honorarios»', () => {
     }
   })
 
-  it('el selector de año (66f, en lugar del de mes) tiene flechas con tooltip y aria-label', () => {
+  it('el selector de año (66f, en lugar del de mes) tiene flechas con aria-label', () => {
     assert.match(pagina, /aria-label="Año anterior"/)
     assert.match(pagina, /aria-label="Año siguiente"/)
-    assert.match(pagina, /<q-tooltip :delay="500">Muestra los honorarios del año anterior\./)
     assert.match(pagina, /transition-show="jump-down"/)
     assert.match(pagina, /:transition-duration="180"/)
   })

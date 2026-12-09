@@ -10,9 +10,7 @@
       indicator-color="primary"
       class="my-cases-page__tabs pestanas-deslizantes"
     >
-      <q-tab name="casos" icon="list_alt" label="Mis casos">
-        <q-tooltip>Los casos que registraste o te asignaron.</q-tooltip>
-      </q-tab>
+      <q-tab name="casos" icon="list_alt" label="Mis casos"> </q-tab>
       <q-tab
         v-if="session.actividadesHabilitadas"
         name="actividades"
@@ -20,10 +18,6 @@
         label="Mis actividades"
         v-show="session.trabajaCasos"
       >
-        <q-tooltip>
-          Tu jornada de hoy, lo que te toca hacer en el mes, tu calendario de vencimientos y tus
-          informes de horas.
-        </q-tooltip>
       </q-tab>
     </q-tabs>
 
@@ -68,7 +62,6 @@
             :disable="cases.guardando"
             @click="abrirRegistro"
           >
-            <q-tooltip>Abre el formulario para registrar un caso nuevo.</q-tooltip>
           </q-btn>
           <q-select
             :transition-duration="180"
@@ -155,10 +148,6 @@
               class="boton-tonal control-touch boton-presionable"
               @click="ligarAbierto = true"
             >
-              <q-tooltip
-                >Elige el cliente del catálogo de cada caso sin cliente; el texto no
-                cambia.</q-tooltip
-              >
             </q-btn>
           </template>
         </q-banner>
@@ -199,7 +188,6 @@
                   class="sin-resultados__limpiar control-touch boton-presionable boton-tonal"
                   @click="limpiarFiltros"
                 >
-                  <q-tooltip>Vuelve a mostrar los casos abiertos, sin otros filtros.</q-tooltip>
                 </q-btn>
               </template>
             </div>

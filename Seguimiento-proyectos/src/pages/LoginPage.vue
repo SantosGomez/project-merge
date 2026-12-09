@@ -159,22 +159,7 @@
                   :aria-pressed="verContrasena"
                   @click="verContrasena = !verContrasena"
                 >
-                  <q-tooltip>{{
-                    verContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'
-                  }}</q-tooltip>
                 </q-btn>
-                <q-icon
-                  name="info"
-                  class="login-form__help-icon"
-                  tabindex="0"
-                  role="img"
-                  aria-label="Ayuda sobre el campo contraseña"
-                >
-                  <q-tooltip>
-                    Escribe la contraseña de tu cuenta. Se ignoran los espacios al inicio y al
-                    final.
-                  </q-tooltip>
-                </q-icon>
               </template>
             </q-input>
           </div>

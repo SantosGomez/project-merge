@@ -72,9 +72,6 @@
                   class="control-touch"
                   @click="verPassword = !verPassword"
                 >
-                  <q-tooltip>{{
-                    verPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
-                  }}</q-tooltip>
                 </q-btn>
                 <q-btn
                   v-if="verPassword && password"
@@ -86,7 +83,6 @@
                   class="control-touch"
                   @click="copiarPassword"
                 >
-                  <q-tooltip>Copia la contraseña para compartirla.</q-tooltip>
                 </q-btn>
               </template>
             </q-input>
@@ -110,7 +106,6 @@
             :disable="guardando"
             @click="cerrar"
           >
-            <q-tooltip>Cierra sin cambiar la contraseña.</q-tooltip>
           </q-btn>
           <q-btn
             type="submit"
@@ -123,7 +118,6 @@
             :loading="guardando"
             :disable="guardando"
           >
-            <q-tooltip>Guarda la contraseña nueva de esta cuenta.</q-tooltip>
           </q-btn>
         </q-card-actions>
       </q-form>

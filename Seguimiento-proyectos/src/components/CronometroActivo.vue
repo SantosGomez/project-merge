@@ -43,7 +43,6 @@
         :aria-label="`Detener el cronómetro: ${cronometro.activo.cliente}, ${cronometro.activo.tipo}`"
         @click="detener"
       >
-        <q-tooltip>Detiene el cronómetro y guarda el tiempo en su renglón.</q-tooltip>
       </q-btn>
     </q-card-section>
   </q-card>
@@ -78,9 +77,6 @@
           :aria-label="`Detener el cronómetro: ${cronometro.activo.cliente}, ${cronometro.activo.tipo}`"
           @click="detener"
         >
-          <q-tooltip anchor="top middle" self="bottom middle">
-            Detiene el cronómetro y guarda el tiempo en su renglón.
-          </q-tooltip>
         </q-btn>
       </div>
     </transition>

@@ -183,7 +183,6 @@
           class="boton-tonal control-touch boton-presionable"
           @click="cerrar"
         >
-          <q-tooltip>Cierra la ficha sin guardar nada; es solo consulta.</q-tooltip>
         </q-btn>
       </q-card-actions>
     </q-card>

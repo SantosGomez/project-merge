@@ -445,7 +445,6 @@
                   color="dg-acento"
                   aria-label="Abrir calendario de la fecha de cobro"
                 >
-                  <q-tooltip>Elegir la fecha de cobro en el calendario.</q-tooltip>
                   <q-popup-proxy
                     :breakpoint="700"
                     transition-show="jump-down"
@@ -493,7 +492,6 @@
             :disable="guardando"
             @click="cerrar"
           >
-            <q-tooltip>{{ textos.tooltipCancelar }}</q-tooltip>
           </q-btn>
           <q-btn
             type="submit"
@@ -506,7 +504,6 @@
             :loading="guardando"
             :disable="guardando || (honorario !== null && !hayCambios)"
           >
-            <q-tooltip>{{ textos.tooltipBoton }}</q-tooltip>
           </q-btn>
         </q-card-actions>
       </q-form>
@@ -537,7 +534,6 @@
               label="Seguir editando"
               class="boton-tonal control-touch boton-presionable"
             >
-              <q-tooltip>Vuelve al formulario con todo lo que escribiste.</q-tooltip>
             </q-btn>
             <q-btn
               color="dg-error"
@@ -547,7 +543,6 @@
               class="boton-moderno control-touch boton-presionable"
               @click="descartar"
             >
-              <q-tooltip>Cierra el formulario y pierde lo que escribiste.</q-tooltip>
             </q-btn>
           </q-card-actions>
         </q-card>
@@ -611,8 +606,6 @@ const TEXTOS_ALTA = {
   formulario: 'Formulario para agregar un honorario',
   ayuda: 'Completa los campos obligatorios. Las participaciones no pueden sumar más que el total.',
   boton: 'Agregar honorario',
-  tooltipBoton: 'Guarda la fila de honorarios en el mes elegido.',
-  tooltipCancelar: 'Cierra el formulario sin guardar la fila.',
   errorGuardado: 'No se pudo agregar el honorario',
   errorDetalle: 'el alta del honorario.',
 }
@@ -621,8 +614,6 @@ const TEXTOS_EDICION = {
   formulario: 'Formulario para editar un honorario',
   ayuda: 'Cambia los datos que necesites. Las participaciones no pueden sumar más que el total.',
   boton: 'Guardar cambios',
-  tooltipBoton: 'Guarda los cambios de la fila.',
-  tooltipCancelar: 'Cierra el formulario sin guardar los cambios.',
   errorGuardado: 'No se pudieron guardar los cambios',
   errorDetalle: 'los cambios del honorario.',
 }
@@ -632,8 +623,6 @@ const TEXTOS_TIEMPO = {
   formulario: 'Formulario para capturar el tiempo de trabajo',
   ayuda: 'Escribe cuánto tiempo te llevó este trabajo. Los demás datos solo se consultan.',
   boton: 'Guardar tiempo',
-  tooltipBoton: 'Guarda el tiempo de trabajo de esta fila.',
-  tooltipCancelar: 'Cierra el formulario sin guardar el tiempo.',
   errorGuardado: 'No se pudo guardar el tiempo',
   errorDetalle: 'el tiempo de trabajo.',
 }

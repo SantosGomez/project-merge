@@ -116,7 +116,6 @@
           :loading="guardando"
           @click="asignar"
         >
-          <q-tooltip>Asigna como tus auxiliares a las personas marcadas.</q-tooltip>
         </q-btn>
       </q-card-actions>
     </q-card>

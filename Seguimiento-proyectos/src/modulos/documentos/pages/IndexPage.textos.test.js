@@ -80,14 +80,11 @@ describe('rebanada 50 · firmas, botones y avisos', () => {
     contiene('Firma de quien entrega (cliente) *')
     contiene('Firma de quien recibe (Delgrow) *')
     contiene('Dibuja la firma con el dedo o el ratón')
-    contiene('Borrar la firma del cliente')
-    contiene('Borrar la firma de quien recibe')
     assert.equal(PLANTILLA.match(/label="Borrar firma"/g)?.length, 2)
   })
 
   test('botones con no-caps', () => {
     contiene('label="Registrar y generar acuse"')
-    contiene('Registrar la entrega y generar el acuse de recepción')
     for (const etiqueta of ['Limpiar', 'Registrar y generar acuse', 'Borrar firma', 'Cerrar']) {
       const botones = PLANTILLA.match(new RegExp(`<q-btn[^>]*label="${etiqueta}"[^>]*>`, 'g')) ?? []
       assert.ok(botones.length > 0, `falta el botón ${etiqueta}`)

@@ -14,7 +14,6 @@
             class="boton-moderno control-touch boton-presionable"
             @click="abrirNuevoUsuario"
           >
-            <q-tooltip>Abre el formulario para crear una cuenta nueva.</q-tooltip>
           </q-btn>
         </div>
         <p v-if="session.esAdministrador" class="directory-panel__help">
@@ -195,7 +194,6 @@
                     @mousedown.stop
                     @touchstart.stop
                   >
-                    <q-tooltip :delay="500">Quita este filtro y muestra todos</q-tooltip>
                   </q-btn>
                 </template>
                 <q-tooltip v-if="!selectorAbierto"
@@ -243,7 +241,6 @@
                     @mousedown.stop
                     @touchstart.stop
                   >
-                    <q-tooltip :delay="500">Quita este filtro y muestra todos</q-tooltip>
                   </q-btn>
                 </template>
                 <q-tooltip v-if="!selectorAbierto"
@@ -264,7 +261,6 @@
                   class="boton-tonal control-touch boton-presionable"
                   @click="limpiarFiltros"
                 >
-                  <q-tooltip>Quita la búsqueda y los filtros elegidos.</q-tooltip>
                 </q-btn>
               </div>
             </div>
@@ -308,9 +304,6 @@
                 class="accion-tonal accion-tonal--info control-touch boton-presionable"
                 @click="selectCounter(props.row.id)"
               >
-                <q-tooltip
-                  >Abre en «Resumen del equipo» los casos importantes de este contador.</q-tooltip
-                >
               </q-btn>
               <q-btn
                 v-if="props.row.puedeVerCasosDeAuxiliar && session.esAdministrador"
@@ -323,10 +316,6 @@
                 class="accion-tonal accion-tonal--info control-touch boton-presionable"
                 @click="abrirCasosDeAuxiliar(props.row)"
               >
-                <q-tooltip
-                  >Abre los casos de este auxiliar que su contador marcó como
-                  importantes.</q-tooltip
-                >
               </q-btn>
               <q-btn
                 v-if="props.row.rolClave === 'auxiliar' && !session.esRecepcionista"
@@ -339,7 +328,6 @@
                 class="accion-tonal accion-tonal--info control-touch boton-presionable"
                 @click="abrirContadores(props.row)"
               >
-                <q-tooltip>Elige a qué contador apoya este auxiliar (solo uno).</q-tooltip>
               </q-btn>
               <q-btn
                 v-if="puedeAgendar(props.row)"
@@ -371,7 +359,6 @@
                     </q-item>
                   </q-list>
                 </q-menu>
-                <q-tooltip>Abre el formulario para agendar una junta con esta persona.</q-tooltip>
               </q-btn>
               <q-btn
                 v-if="puedeAbrirPermisos(props.row)"
@@ -384,10 +371,6 @@
                 class="accion-tonal accion-tonal--info control-touch boton-presionable"
                 @click="abrirPermisos(props.row)"
               >
-                <q-tooltip
-                  >Elige a qué módulos y secciones entra esta persona y si solo consulta o también
-                  edita.</q-tooltip
-                >
               </q-btn>
               <q-btn
                 v-if="session.esUsuarioSistema"
@@ -400,7 +383,6 @@
                 class="accion-tonal accion-tonal--info control-touch boton-presionable"
                 @click="abrirEditar(props.row)"
               >
-                <q-tooltip>Cambia el nombre, el correo o el rol de esta cuenta.</q-tooltip>
               </q-btn>
               <q-btn
                 v-if="session.esUsuarioSistema"
@@ -412,7 +394,6 @@
                 class="accion-tonal accion-tonal--info control-touch boton-presionable"
                 @click="abrirRestablecer(props.row)"
               >
-                <q-tooltip>Asigna una contraseña nueva a esta cuenta.</q-tooltip>
               </q-btn>
             </q-td>
           </template>
@@ -449,10 +430,6 @@
                     class="accion-tonal accion-tonal--info control-touch boton-presionable"
                     @click="selectCounter(props.row.id)"
                   >
-                    <q-tooltip
-                      >Abre en «Resumen del equipo» los casos importantes de este
-                      contador.</q-tooltip
-                    >
                   </q-btn>
                   <q-btn
                     v-if="props.row.puedeVerCasosDeAuxiliar && session.esAdministrador"
@@ -465,10 +442,6 @@
                     class="accion-tonal accion-tonal--info control-touch boton-presionable"
                     @click="abrirCasosDeAuxiliar(props.row)"
                   >
-                    <q-tooltip
-                      >Abre los casos de este auxiliar que su contador marcó como
-                      importantes.</q-tooltip
-                    >
                   </q-btn>
                   <q-btn
                     v-if="props.row.rolClave === 'auxiliar' && !session.esRecepcionista"
@@ -481,7 +454,6 @@
                     class="accion-tonal accion-tonal--info control-touch boton-presionable"
                     @click="abrirContadores(props.row)"
                   >
-                    <q-tooltip>Elige a qué contador apoya este auxiliar (solo uno).</q-tooltip>
                   </q-btn>
                   <q-btn
                     v-if="puedeAgendar(props.row)"
@@ -513,9 +485,6 @@
                         </q-item>
                       </q-list>
                     </q-menu>
-                    <q-tooltip
-                      >Abre el formulario para agendar una junta con esta persona.</q-tooltip
-                    >
                   </q-btn>
                   <q-btn
                     v-if="puedeAbrirPermisos(props.row)"
@@ -528,10 +497,6 @@
                     class="accion-tonal accion-tonal--info control-touch boton-presionable"
                     @click="abrirPermisos(props.row)"
                   >
-                    <q-tooltip
-                      >Elige a qué módulos y secciones entra esta persona y si solo consulta o
-                      también edita.</q-tooltip
-                    >
                   </q-btn>
                   <q-btn
                     v-if="session.esUsuarioSistema"
@@ -544,7 +509,6 @@
                     class="accion-tonal accion-tonal--info control-touch boton-presionable"
                     @click="abrirEditar(props.row)"
                   >
-                    <q-tooltip>Cambia el nombre, el correo o el rol de esta cuenta.</q-tooltip>
                   </q-btn>
                   <q-btn
                     v-if="session.esUsuarioSistema"
@@ -556,7 +520,6 @@
                     class="accion-tonal accion-tonal--info control-touch boton-presionable"
                     @click="abrirRestablecer(props.row)"
                   >
-                    <q-tooltip>Asigna una contraseña nueva a esta cuenta.</q-tooltip>
                   </q-btn>
                 </q-card-actions>
               </q-card>

@@ -37,7 +37,6 @@ describe('Página 404', () => {
       plantilla404,
       /<q-btn[\s\S]*?:label="destino\.etiqueta"[\s\S]*?:to="destino\.ruta"/,
     )
-    assert.match(plantilla404, /<q-tooltip>\{\{ destino\.ayuda \}\}<\/q-tooltip>/)
   })
 
   it('con sesión lleva a la pantalla principal; sin sesión, al inicio de sesión', () => {

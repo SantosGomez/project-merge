@@ -26,7 +26,6 @@
           aria-label="Cerrar los casos del auxiliar"
           class="control-touch boton-presionable"
         >
-          <q-tooltip>Cierra los casos y vuelve al directorio.</q-tooltip>
         </q-btn>
       </q-card-section>
 

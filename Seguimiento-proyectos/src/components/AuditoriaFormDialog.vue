@@ -196,7 +196,6 @@
                     color="dg-acento"
                     :aria-label="`Abrir calendario: ${campo.etiqueta}`"
                   >
-                    <q-tooltip>Elegir la fecha «{{ campo.etiqueta }}» en el calendario.</q-tooltip>
                     <q-popup-proxy
                       :breakpoint="700"
                       transition-show="jump-down"
@@ -395,7 +394,6 @@
             :disable="guardando"
             @click="cerrar"
           >
-            <q-tooltip>{{ textos.tooltipCancelar }}</q-tooltip>
           </q-btn>
           <q-btn
             type="submit"
@@ -408,7 +406,6 @@
             :loading="guardando"
             :disable="guardando"
           >
-            <q-tooltip>{{ textos.tooltipBoton }}</q-tooltip>
           </q-btn>
         </q-card-actions>
       </q-form>
@@ -439,7 +436,6 @@
               label="Seguir editando"
               class="control-touch boton-presionable boton-tonal"
             >
-              <q-tooltip>Vuelve al formulario con todo lo que escribiste.</q-tooltip>
             </q-btn>
             <q-btn
               color="dg-error"
@@ -449,7 +445,6 @@
               class="control-touch boton-presionable boton-moderno"
               @click="descartar"
             >
-              <q-tooltip>Cierra el formulario y pierde lo que escribiste.</q-tooltip>
             </q-btn>
           </q-card-actions>
         </q-card>
@@ -503,8 +498,6 @@ const TEXTOS_REGISTRO = {
   formulario: 'Formulario de registro de auditoría',
   ayuda: 'Completa los campos marcados con *. El estado inicial siempre es Pendiente.',
   boton: 'Registrar auditoría',
-  tooltipBoton: 'Guarda la auditoría.',
-  tooltipCancelar: 'Cierra el formulario sin registrar la auditoría.',
   errorGuardado: 'No se pudo registrar la auditoría',
 }
 
@@ -513,8 +506,6 @@ const TEXTOS_EDICION = {
   formulario: 'Formulario de edición de auditoría',
   ayuda: 'Cambia los datos que necesites de la auditoría.',
   boton: 'Guardar cambios',
-  tooltipBoton: 'Guarda los cambios de la auditoría.',
-  tooltipCancelar: 'Cierra el formulario sin guardar los cambios.',
   errorGuardado: 'No se pudieron guardar los cambios',
 }
 

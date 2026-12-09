@@ -32,7 +32,6 @@
         label="Ir al inicio de sesión"
         :to="{ name: 'login' }"
       >
-        <q-tooltip>Abre la pantalla para volver a iniciar sesión.</q-tooltip>
       </q-btn>
     </q-card-section>
   </q-card>

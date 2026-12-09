@@ -13,11 +13,6 @@
         :aria-expanded="String(mesVisible)"
         @click="emit('alternar-mes')"
       >
-        <q-tooltip>{{
-          mesVisible
-            ? 'Vuelve a mostrar solo la tira de la semana.'
-            : 'Despliega el calendario completo del mes.'
-        }}</q-tooltip>
       </q-btn>
     </div>
 

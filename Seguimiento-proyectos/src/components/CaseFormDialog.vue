@@ -125,7 +125,6 @@
                   color="dg-acento"
                   aria-label="Abrir calendario de la fecha de inicio"
                 >
-                  <q-tooltip>Elegir la fecha de inicio en el calendario.</q-tooltip>
                   <q-popup-proxy
                     :breakpoint="700"
                     transition-show="jump-down"
@@ -177,7 +176,6 @@
                   color="dg-acento"
                   aria-label="Abrir calendario de la fecha de vencimiento"
                 >
-                  <q-tooltip>Elegir la fecha de vencimiento en el calendario.</q-tooltip>
                   <q-popup-proxy
                     :breakpoint="700"
                     transition-show="jump-down"
@@ -440,7 +438,6 @@
             :disable="cases.guardando"
             @click="cerrar"
           >
-            <q-tooltip>{{ textos.tooltipCancelar }}</q-tooltip>
           </q-btn>
           <q-btn
             type="submit"
@@ -453,7 +450,6 @@
             :loading="cases.guardando"
             :disable="cases.guardando || (modoEdicion && !hayCambios)"
           >
-            <q-tooltip>{{ textos.tooltipBoton }}</q-tooltip>
           </q-btn>
         </q-card-actions>
       </q-form>
@@ -484,7 +480,6 @@
               label="Seguir editando"
               class="boton-tonal control-touch boton-presionable"
             >
-              <q-tooltip>Vuelve al formulario con todo lo que escribiste.</q-tooltip>
             </q-btn>
             <q-btn
               color="dg-error"
@@ -494,7 +489,6 @@
               class="boton-moderno control-touch boton-presionable"
               @click="descartar"
             >
-              <q-tooltip>Cierra el formulario y pierde lo que escribiste.</q-tooltip>
             </q-btn>
           </q-card-actions>
         </q-card>
@@ -582,8 +576,6 @@ const TEXTOS_REGISTRO = {
   ayuda: 'Completa los campos obligatorios. El estado inicial siempre es Pendiente.',
   ayudaFecha: 'Formato DD-MM-AAAA. Deja vacío para usar hoy.',
   boton: 'Registrar caso',
-  tooltipBoton: 'Guarda el caso en tu lista con estado Pendiente.',
-  tooltipCancelar: 'Cierra el formulario sin registrar el caso.',
   errorGuardado: 'No se pudo registrar el caso',
   errorDetalle: 'el registro del caso.',
 }
@@ -594,8 +586,6 @@ const TEXTOS_EDICION = {
   ayuda: 'Cambia los datos que necesites, incluida la fecha de vencimiento si el caso lo requiere.',
   ayudaFecha: 'Formato DD-MM-AAAA.',
   boton: 'Guardar cambios',
-  tooltipBoton: 'Guarda los cambios del caso.',
-  tooltipCancelar: 'Cierra el formulario sin guardar los cambios.',
   errorGuardado: 'No se pudieron guardar los cambios',
   errorDetalle: 'los cambios del caso.',
 }
@@ -607,9 +597,6 @@ const TEXTOS_ASIGNACION = {
   ayuda:
     'Completa los campos obligatorios y elige al contador. El estado inicial siempre es Pendiente.',
   boton: 'Asignar caso',
-  tooltipBoton:
-    'Guarda el caso a nombre del contador elegido con estado Pendiente y le envía un aviso.',
-  tooltipCancelar: 'Cierra el formulario sin asignar el caso.',
   errorGuardado: 'No se pudo asignar el caso',
   errorDetalle: 'la asignación del caso.',
 }
@@ -621,9 +608,6 @@ const TEXTOS_AUXILIAR = {
   ayuda:
     'Completa los campos obligatorios. El caso se creará a nombre del contador seleccionado y él recibirá un aviso.',
   boton: 'Registrar caso para el contador',
-  tooltipBoton:
-    'Guarda el caso a nombre del contador seleccionado con estado Pendiente y le envía un aviso.',
-  tooltipCancelar: 'Cierra el formulario sin registrar el caso.',
   errorGuardado: 'No se pudo registrar el caso',
   errorDetalle: 'el registro del caso.',
 }
@@ -635,8 +619,6 @@ const textosParaMiAuxiliar = (nombre) => ({
   ayuda:
     'Completa los campos obligatorios. El caso queda a su nombre y él recibe un aviso. El estado inicial siempre es Pendiente.',
   boton: 'Asignar caso al auxiliar',
-  tooltipBoton: 'Guarda el caso a nombre de tu auxiliar con estado Pendiente y le envía un aviso.',
-  tooltipCancelar: 'Cierra el formulario sin asignar el caso.',
   errorGuardado: 'No se pudo asignar el caso',
   errorDetalle: 'la asignación del caso.',
 })

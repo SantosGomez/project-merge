@@ -27,9 +27,8 @@ describe('SelectorTipoDocumentoDialogo (como el selector de cliente)', () => {
     assert.match(PLANTILLA, /:aria-pressed="estaElegido\(tipo\.nombre\)"/)
   })
 
-  test('cerrar lleva aria-label y tooltip, y hay aviso cuando nada coincide', () => {
+  test('cerrar lleva aria-label (sin tooltip, es una X universal), y hay aviso cuando nada coincide', () => {
     assert.match(PLANTILLA, /aria-label="Cerrar sin elegir tipo de documento"/)
-    assert.match(PLANTILLA, /<q-tooltip>Cerrar sin elegir tipo de documento<\/q-tooltip>/)
     assert.match(PLANTILLA, /Ningún tipo de documento coincide/)
   })
 

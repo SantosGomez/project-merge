@@ -30,7 +30,6 @@
           class="boton-tonal control-touch boton-presionable"
           @click="cambiarAgenda(accion.id)"
         >
-          <q-tooltip max-width="320px">{{ accion.ayuda }}</q-tooltip>
         </q-btn>
         <q-btn
           v-if="agendaId && !accionesDeRecepcion.some((accion) => accion.id === null)"
@@ -42,7 +41,6 @@
           class="boton-tonal control-touch boton-presionable"
           @click="cambiarAgenda(null)"
         >
-          <q-tooltip max-width="320px">Vuelve a tu propia agenda.</q-tooltip>
         </q-btn>
       </template>
     </q-banner>
@@ -69,7 +67,6 @@
           class="boton-tonal control-touch boton-presionable"
           @click="cambiarAgenda(null)"
         >
-          <q-tooltip max-width="320px">Vuelve a tu propia agenda.</q-tooltip>
         </q-btn>
       </template>
     </q-banner>
@@ -163,7 +160,6 @@
                 @mousedown.stop
                 @touchstart.stop
               >
-                <q-tooltip :delay="500" max-width="320px">Vuelve a tu propia agenda.</q-tooltip>
               </q-btn>
             </template>
             <q-tooltip v-if="!selectorAbierto" max-width="320px">
@@ -227,9 +223,6 @@
           class="boton-tonal control-touch boton-presionable"
           @click="cargarVencimientos()"
         >
-          <q-tooltip max-width="320px"
-            >Vuelve a pedir los vencimientos de los casos y las auditorías.</q-tooltip
-          >
         </q-btn>
       </template>
     </q-banner>
@@ -254,7 +247,6 @@
             class="boton-tonal control-touch boton-presionable"
             @click="cargar()"
           >
-            <q-tooltip max-width="320px">Vuelve a pedir las juntas de este periodo.</q-tooltip>
           </q-btn>
         </template>
       </q-banner>

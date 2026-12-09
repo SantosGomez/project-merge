@@ -127,7 +127,6 @@
                 :loading="guardando"
                 :disable="guardando"
               >
-                <q-tooltip>Suma estos minutos como un bloque nuevo de este renglón.</q-tooltip>
               </q-btn>
             </div>
             <p id="tiempo-minutos-ayuda" class="form-help">
@@ -148,7 +147,6 @@
             :disable="guardando"
             @click="cerrar"
           >
-            <q-tooltip>Cierra esta ventana.</q-tooltip>
           </q-btn>
         </q-card-actions>
       </q-form>

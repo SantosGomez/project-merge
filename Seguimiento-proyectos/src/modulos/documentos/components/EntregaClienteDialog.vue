@@ -30,7 +30,6 @@
           class="control-touch boton-presionable"
           @click="cerrar"
         >
-          <q-tooltip>Cerrar sin registrar la entrega</q-tooltip>
         </q-btn>
       </q-card-section>
 
@@ -98,7 +97,6 @@
                   class="control-touch boton-presionable"
                   @click="lienzoCliente.limpiar()"
                 >
-                  <q-tooltip>Borrar la firma de quien recoge para dibujarla de nuevo</q-tooltip>
                 </q-btn>
               </div>
               <canvas
@@ -150,7 +148,6 @@
                   class="control-touch boton-presionable"
                   @click="lienzoRecepcion.limpiar()"
                 >
-                  <q-tooltip>Borrar la firma de recepción para dibujarla de nuevo</q-tooltip>
                 </q-btn>
               </div>
               <canvas
@@ -201,7 +198,6 @@
           class="boton-moderno control-touch boton-presionable"
           @click="confirmarEntrega"
         >
-          <q-tooltip>Registrar la entrega con las dos firmas y generar el acuse</q-tooltip>
         </q-btn>
       </q-card-actions>
     </q-card>

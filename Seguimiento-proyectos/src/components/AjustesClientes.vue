@@ -18,7 +18,6 @@
         aria-haspopup="dialog"
         @click="abrirAlta"
       >
-        <q-tooltip>Abre el formulario para dar de alta un cliente del despacho.</q-tooltip>
       </q-btn>
       <q-btn
         v-if="puedeEditarDatos"
@@ -31,7 +30,6 @@
         aria-haspopup="dialog"
         @click="dialogoGruposAbierto = true"
       >
-        <q-tooltip>Junta en un grupo a las empresas que tienen el mismo dueño o patrón.</q-tooltip>
       </q-btn>
     </div>
 
@@ -103,7 +101,6 @@
             class="boton-tonal control-touch boton-presionable"
             @click="texto = ''"
           >
-            <q-tooltip>Quita el texto buscado para ver todos los clientes.</q-tooltip>
           </q-btn>
         </div>
       </template>

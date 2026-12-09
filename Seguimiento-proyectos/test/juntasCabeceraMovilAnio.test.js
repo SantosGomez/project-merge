@@ -180,19 +180,14 @@ describe('BarraPeriodo.vue', () => {
     assert.match(estilos, /font-weight:\s*700/)
   })
 
-  it('la navegación es ‹ Hoy › con botones de 44 px y tooltips con retraso de 500 ms en las flechas', () => {
+  it('la navegación es ‹ Hoy › con botones de 44 px y flechas con aria-label', () => {
     assert.match(plantilla, /icon="chevron_left"/)
     assert.match(plantilla, /label="Hoy"/)
     assert.match(plantilla, /icon="chevron_right"/)
     assert.ok((plantilla.match(/class="[^"]*control-touch/g) ?? []).length >= 3)
-    // «Hoy» lleva su texto visible, así que no necesita tooltip.
-    for (const texto of ['Va al periodo anterior.', 'Va al periodo siguiente.']) {
-      const posicion = plantilla.indexOf(texto)
-      assert.ok(posicion >= 0, texto)
-      const apertura = plantilla.lastIndexOf('<q-tooltip', posicion)
-      assert.match(plantilla.slice(apertura, posicion), /:delay="500"/, texto)
-      assert.match(plantilla.slice(apertura, posicion), /max-width="320px"/, texto)
-    }
+    // «Hoy» lleva su texto visible y las flechas su aria-label: ninguno lleva tooltip.
+    assert.match(plantilla, /aria-label="Periodo anterior"/)
+    assert.match(plantilla, /aria-label="Periodo siguiente"/)
   })
 
   it('tiene el selector de vista y los espacios para las acciones y las opciones', () => {

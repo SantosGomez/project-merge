@@ -25,7 +25,6 @@
           class="control-touch boton-presionable"
           @click="dialogoAbierto = false"
         >
-          <q-tooltip>Cerrar los grupos de clientes</q-tooltip>
         </q-btn>
       </q-card-section>
 
@@ -40,7 +39,6 @@
           aria-haspopup="dialog"
           @click="abrirNuevo"
         >
-          <q-tooltip>Crea un grupo y elige las empresas que lo forman.</q-tooltip>
         </q-btn>
       </q-card-section>
 

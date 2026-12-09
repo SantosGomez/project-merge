@@ -53,9 +53,8 @@ describe('Dashboard — tarjetas por estado y selector «Estado» como un solo f
     assert.match(FUENTE, /:aria-pressed="filtroEstado === tarjeta\.estado"/)
   })
 
-  test('la tarjeta lleva tooltip y aria-label que dicen qué filtra', () => {
+  test('la tarjeta lleva aria-label que dice qué filtra', () => {
     assert.match(TARJETAS, /ayuda: `Mostrar solo los documentos en estado «\$\{titulo\}»`/)
-    assert.match(FUENTE, /<q-tooltip>\{\{ tarjeta\.ayuda \}\}<\/q-tooltip>/)
     assert.match(
       FUENTE,
       /:aria-label="`\$\{tarjeta\.titulo\}: \$\{resumen\[tarjeta\.estado\]\}\. \$\{tarjeta\.ayuda\}`"/,

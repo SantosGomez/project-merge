@@ -135,7 +135,6 @@
             :disable="guardando"
             @click="cerrar"
           >
-            <q-tooltip>Cierra sin guardar.</q-tooltip>
           </q-btn>
           <q-btn
             type="submit"
@@ -148,7 +147,6 @@
             :loading="guardando"
             :disable="cargando || !!errorCarga || guardando"
           >
-            <q-tooltip>Guarda la lista de contadores de este cliente.</q-tooltip>
           </q-btn>
         </q-card-actions>
       </q-form>

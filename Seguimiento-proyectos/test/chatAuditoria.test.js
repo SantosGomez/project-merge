@@ -42,13 +42,9 @@ describe('Panel de chat de la auditoría', () => {
     assert.doesNotMatch(estilos, /#[0-9a-fA-F]{3,8}\b/, 'sin hexadecimales en el componente')
   })
 
-  it('el campo de texto limita a 1000 caracteres y el botón «Enviar» tiene tooltip', () => {
+  it('el campo de texto limita a 1000 caracteres y el botón «Enviar» tiene etiqueta visible', () => {
     assert.match(plantilla, /<q-input[\s\S]*?maxlength="1000"[\s\S]*?counter/)
     assert.match(plantilla, /label="Enviar"/)
-    assert.match(
-      plantilla,
-      /<q-tooltip>Envía el mensaje a todos los participantes de la auditoría\.<\/q-tooltip>/,
-    )
     assert.match(plantilla, /:disable="!puedeEnviar"/)
   })
 

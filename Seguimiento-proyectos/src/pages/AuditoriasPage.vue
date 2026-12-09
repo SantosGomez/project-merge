@@ -25,7 +25,6 @@
         aria-haspopup="dialog"
         @click="abrirRegistro"
       >
-        <q-tooltip>Abre el formulario para registrar una auditoría nueva.</q-tooltip>
       </q-btn>
     </div>
 
@@ -52,10 +51,6 @@
           class="control-touch boton-presionable boton-tonal"
           @click="ligarAbierto = true"
         >
-          <q-tooltip
-            >Elige el cliente del catálogo de cada auditoría sin cliente; el texto no
-            cambia.</q-tooltip
-          >
         </q-btn>
       </template>
     </q-banner>

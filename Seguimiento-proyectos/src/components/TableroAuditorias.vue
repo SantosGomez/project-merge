@@ -42,17 +42,9 @@
         indicator-color="primary"
         class="tablero__tabs pestanas-deslizantes"
       >
-        <q-tab name="resumen" icon="insights" label="Resumen">
-          <q-tooltip>{{
-            propias ? 'Indicadores de tus auditorías.' : 'Indicadores de todas las auditorías.'
-          }}</q-tooltip>
-        </q-tab>
-        <q-tab name="avance" icon="view_timeline" label="Avance">
-          <q-tooltip>En qué fase va cada auditoría y qué vence después.</q-tooltip>
-        </q-tab>
-        <q-tab name="kanban" icon="view_kanban" label="Kanban">
-          <q-tooltip>Una columna por fase con la tarjeta de cada auditoría.</q-tooltip>
-        </q-tab>
+        <q-tab name="resumen" icon="insights" label="Resumen"> </q-tab>
+        <q-tab name="avance" icon="view_timeline" label="Avance"> </q-tab>
+        <q-tab name="kanban" icon="view_kanban" label="Kanban"> </q-tab>
       </q-tabs>
 
       <q-tab-panels
@@ -77,7 +69,6 @@
             >
               <span class="indicador__valor">{{ indicadores[indicador.clave] }}</span>
               <span class="indicador__etiqueta">{{ indicador.etiqueta }}</span>
-              <q-tooltip max-width="260px">{{ indicador.ayuda }}</q-tooltip>
             </q-card>
           </div>
 
@@ -266,7 +257,6 @@
               class="control-touch boton-presionable boton-tonal"
               @click="imprimirReporte"
             >
-              <q-tooltip>Imprime el Kanban o guárdalo como PDF, en hoja horizontal.</q-tooltip>
             </q-btn>
           </div>
 

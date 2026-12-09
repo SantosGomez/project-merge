@@ -85,9 +85,6 @@
                 :aria-label="`Ligar «${fila.cliente}» con el cliente elegido`"
                 @click="pedirLigar(fila)"
               >
-                <q-tooltip
-                  >Liga este registro con el cliente elegido, sin cambiar su texto.</q-tooltip
-                >
               </q-btn>
             </q-item-section>
           </q-item>
@@ -96,7 +93,6 @@
 
       <q-card-actions align="right" class="ligar-clientes__pie">
         <q-btn v-close-popup flat no-caps label="Cerrar" class="control-touch boton-presionable">
-          <q-tooltip>Cierra esta ventana. Lo que no ligues se queda pendiente.</q-tooltip>
         </q-btn>
       </q-card-actions>
     </q-card>

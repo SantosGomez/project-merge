@@ -61,7 +61,6 @@
               :aria-pressed="verNueva"
               @click="verNueva = !verNueva"
             >
-              <q-tooltip>{{ verNueva ? 'Ocultar contraseña' : 'Mostrar contraseña' }}</q-tooltip>
             </q-btn>
           </template>
         </q-input>
@@ -103,9 +102,6 @@
               :aria-pressed="verConfirmacion"
               @click="verConfirmacion = !verConfirmacion"
             >
-              <q-tooltip>{{
-                verConfirmacion ? 'Ocultar contraseña' : 'Mostrar contraseña'
-              }}</q-tooltip>
             </q-btn>
           </template>
         </q-input>
@@ -133,10 +129,6 @@
           :disable="guardando || cerrando"
           @click="salir"
         >
-          <q-tooltip
-            >Sal sin crear la contraseña; la próxima vez que entres se te pedirá de
-            nuevo.</q-tooltip
-          >
         </q-btn>
       </q-form>
     </div>

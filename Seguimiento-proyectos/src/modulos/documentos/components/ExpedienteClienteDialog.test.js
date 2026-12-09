@@ -65,9 +65,8 @@ describe('ExpedienteClienteDialog — ficha de solo lectura del cliente', () => 
     assert.match(PLANTILLA, /to="\/ajustes\?tab=clientes"/)
   })
 
-  test('los botones son táctiles, llevan tooltip y las fechas no se leen con new Date', () => {
+  test('los botones son táctiles y las fechas no se leen con new Date', () => {
     assert.match(PLANTILLA, /control-touch/)
-    assert.match(PLANTILLA, /<q-tooltip>/)
     assert.ok(!/new Date\(/.test(COMPONENTE.replace(/<!--[\s\S]*?-->/g, '')))
   })
 

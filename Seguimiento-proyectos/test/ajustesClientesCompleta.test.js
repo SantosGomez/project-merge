@@ -266,11 +266,11 @@ describe('Ajustes clientes: AjustesPage muestra «Clientes» a la recepcionista'
     )
   })
 
-  it('el tooltip de la pestaña ya no dice que es solo consulta', () => {
+  it('la pestaña ya no dice que es solo consulta', () => {
     assert.doesNotMatch(pagina, /Consulta el catálogo de clientes/)
     assert.match(
       pagina,
-      /<q-tab v-if="veClientes" name="clientes"[\s\S]*?<q-tooltip>[^<]+<\/q-tooltip>/,
+      /<q-tab v-if="veClientes" name="clientes" icon="business" label="Clientes">/,
     )
   })
 })
@@ -290,7 +290,6 @@ describe('Ajustes clientes: tabla con acciones por rol', () => {
     assert.match(bloque, /label="Nuevo cliente"/)
     assert.match(bloque, /aria-haspopup="dialog"/)
     assert.match(bloque, /boton-presionable/)
-    assert.match(bloque, /<q-tooltip>[^<]+<\/q-tooltip>/)
     assert.match(
       lista,
       /puedeAgregar = computed\(\(\) => puedeAgregarClientes\(session\.rol, session\)\)/,
@@ -403,10 +402,10 @@ describe('Ajustes clientes: diálogo de alta y edición', () => {
     assert.doesNotMatch(dialogo, /v-model="form\.(activo|direccion|contacto|notas)"/)
   })
 
-  it('la clave se escribe en mayúsculas y los campos tienen tooltip', () => {
+  it('la clave se escribe en mayúsculas y clave, RFC y contadores conservan su tooltip', () => {
     const dialogo = leer('../src/components/ClienteCatalogoDialog.vue')
     assert.match(dialogo, /uppercase/)
-    assert.ok((dialogo.match(/<q-tooltip/g) ?? []).length >= 7)
+    assert.equal((dialogo.match(/<q-tooltip/g) ?? []).length, 3)
   })
 
   it('en el alta ofrece contadores (opcional) con selección múltiple, chips y «Principal»', () => {

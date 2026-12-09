@@ -59,7 +59,6 @@
             <p class="resumen-tarjeta__valor"><ContadorRodante :valor="tarjeta.valor" /></p>
             <p class="resumen-tarjeta__detalle">{{ tarjeta.detalle }}</p>
           </q-card-section>
-          <q-tooltip max-width="280px">{{ tarjeta.ayuda }}</q-tooltip>
         </q-card>
       </q-list>
 

@@ -195,7 +195,6 @@ describe('Mis casos — registro en diálogo (P-5)', () => {
     const inicio = myCasesSource.indexOf('class="my-cases-page__register-btn')
     const boton = myCasesSource.slice(inicio, myCasesSource.indexOf('</q-btn>', inicio))
     assert.match(boton, /:disable="cases\.guardando"/)
-    assert.match(boton, /<q-tooltip>/)
   })
 })
 
@@ -333,10 +332,10 @@ describe('Login por correo o usuario — verificación estática de P-1 (unión 
       'sin cuadro de ayuda (decisión del usuario)',
     )
     assert.doesNotMatch(plantilla, /\bhint=/, 'sin texto de ayuda bajo los campos')
-    assert.match(
+    assert.doesNotMatch(
       plantilla,
       /aria-label="Ayuda sobre el campo contraseña"/,
-      'el tooltip de cada campo se conserva',
+      'sin icono de ayuda junto a la contraseña',
     )
   })
 
@@ -501,7 +500,7 @@ describe('Editar caso — fila con fechas y botón «Editar»', () => {
   })
 
   // Desde el rediseño con QList, el botón vive en CasoItem.vue y la página atiende su evento.
-  it('cada fila de «Mis casos» tiene un botón «Editar» con ayuda que abre el diálogo', () => {
+  it('cada fila de «Mis casos» tiene un botón «Editar» que abre el diálogo', () => {
     const inicio = casoItemSource.indexOf('label="Editar"')
     assert.ok(inicio > 0, 'existe el botón de editar')
     const boton = casoItemSource.slice(
@@ -512,7 +511,6 @@ describe('Editar caso — fila con fechas y botón «Editar»', () => {
     assert.match(boton, /aria-haspopup="dialog"/)
     assert.match(boton, /:disable="deshabilitado"/)
     assert.match(boton, /@click="emit\('editar'\)"/)
-    assert.match(boton, /<q-tooltip\s*>Abre el formulario para cambiar la información del caso/)
     assert.match(myCasesSource, /:deshabilitado="guardandoId === item\.id"/)
     assert.match(myCasesSource, /@editar="abrirEdicion\(item\.id\)"/)
   })
@@ -564,7 +562,7 @@ describe('Editar caso — CaseFormDialog en modo edición', () => {
     )
   })
 
-  it('la fecha de vencimiento la captura el contador: obligatoria, con tooltip y validada', () => {
+  it('la fecha de vencimiento la captura el contador: obligatoria y validada', () => {
     const inicio = caseFormSource.indexOf('for="fecha-vencimiento-field"')
     assert.ok(inicio > 0, 'existe el campo de vencimiento')
     const campo = caseFormSource.slice(
@@ -577,7 +575,6 @@ describe('Editar caso — CaseFormDialog en modo edición', () => {
     )
     assert.match(campo, /v-model="fechaVencimiento"/)
     assert.match(campo, /placeholder="DD-MM-AAAA"/)
-    assert.match(campo, /<q-tooltip>/)
     assert.match(
       caseFormSource,
       /validarFechaVencimiento\(\s*fechaVencimiento\.value,\s*inicioValido \? fechaLimpia : '',\s*hoyLocal\(\),?\s*\)/,
@@ -611,7 +608,6 @@ describe('Editar caso — CaseFormDialog en modo edición', () => {
         `${campo}: mismo formato del campo`,
       )
       assert.match(grupo, /aria-label="Abrir calendario/, `${campo}: nombre accesible`)
-      assert.match(grupo, /<q-tooltip>/, `${campo}: tooltip del botón`)
       assert.match(grupo, /v-close-popup/, `${campo}: botón para cerrar el calendario`)
     }
     assert.match(
@@ -733,14 +729,13 @@ describe('Dashboard: tarjetas KPI del equipo (rediseño, rebanada 1)', () => {
     )
   })
 
-  it('ResumenEquipo pinta una tarjeta por cada elemento de tarjetasResumen, con tooltip y estados de carga y error', () => {
+  it('ResumenEquipo pinta una tarjeta por cada elemento de tarjetasResumen, con estados de carga y error', () => {
     assert.ok(existeComponente, 'existe components/ResumenEquipo.vue')
     assert.match(
       componente,
       /tarjetasResumen\(props\.resumen, \{\s*propios: props\.propios,\s*seleccionable: props\.seleccionable,?\s*\}\)/,
     )
     assert.match(componente, /v-for="tarjeta in tarjetas"/)
-    assert.match(componente, /<q-tooltip[^>]*>\{\{ tarjeta\.ayuda \}\}<\/q-tooltip>/)
     assert.match(componente, /<ScreenLoader/)
     assert.match(componente, /<ErrorState[\s\S]*?@retry="emit\('reintentar'\)"/)
     assert.match(componente, /aria-labelledby="resumen-equipo-titulo"/)

@@ -230,20 +230,18 @@ describe('componentes nuevos MarcaJunta y BloqueJunta', () => {
     assert.doesNotMatch(plantillaDe(marca), /q-tooltip/)
   })
 
-  it('los tooltips de la cabecera tienen max-width de 320px y los de Anterior y Siguiente un retraso de 500 ms', () => {
+  it('los tooltips de la cabecera tienen max-width de 320px y las flechas de Anterior y Siguiente usan aria-label', () => {
     // Desde la rebanada 33 la navegación vive en BarraPeriodo; la pantalla conserva el resto de la cabecera.
-    // «Hoy» lleva su texto visible, así que no necesita tooltip.
+    // «Hoy» lleva su texto visible y las flechas su aria-label: la barra ya no lleva tooltips.
     const barra = leer('../src/components/BarraPeriodo.vue')
     // Cuenta tooltips en cada plantilla por separado: concatenar y partir por <script solo da la primera.
     const tooltipsPagina = [...plantillaDe(pagina).matchAll(/<q-tooltip[^>]*>/g)].map(([t]) => t)
     const tooltipsBarra = [...plantillaDe(barra).matchAll(/<q-tooltip[^>]*>/g)].map(([t]) => t)
     const tooltips = [...tooltipsPagina, ...tooltipsBarra]
-    assert.ok(tooltips.length >= 7)
+    assert.equal(tooltipsBarra.length, 0)
+    assert.ok(tooltips.length >= 2)
     for (const tooltip of tooltips) assert.match(tooltip, /max-width="320px"/, tooltip)
-    for (const texto of ['Va al periodo anterior.', 'Va al periodo siguiente.']) {
-      const posicion = barra.indexOf(texto)
-      const apertura = barra.lastIndexOf('<q-tooltip', posicion)
-      assert.match(barra.slice(apertura, posicion), /:delay="500"/, texto)
-    }
+    assert.match(barra, /aria-label="Periodo anterior"/)
+    assert.match(barra, /aria-label="Periodo siguiente"/)
   })
 })

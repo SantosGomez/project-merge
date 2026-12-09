@@ -125,7 +125,6 @@ describe('Ficha: «Volver» recuerda de dónde se llegó', () => {
 
   it('el botón usa destinoVolverFicha con la página anterior del historial', () => {
     assert.match(ficha, /:label="volver\.etiqueta"[\s\S]*?:to="volver\.destino"/)
-    assert.match(ficha, /<q-tooltip>\{\{ volver\.ayuda \}\}<\/q-tooltip>/)
     assert.match(ficha, /window\.history\.state\?\.back/)
     assert.match(ficha, /destinoVolverFicha\(/)
   })

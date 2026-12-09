@@ -84,7 +84,6 @@
                   color="dg-acento"
                   aria-label="Abrir el calendario para elegir la fecha"
                 >
-                  <q-tooltip>Elegir la fecha en el calendario.</q-tooltip>
                   <q-popup-proxy
                     :breakpoint="700"
                     transition-show="jump-down"
@@ -137,7 +136,6 @@
                     color="dg-acento"
                     :aria-label="`Abrir el reloj para elegir la ${campo.etiqueta.toLowerCase()}`"
                   >
-                    <q-tooltip>Elegir la {{ campo.etiqueta.toLowerCase() }} en el reloj.</q-tooltip>
                     <q-popup-proxy
                       :breakpoint="700"
                       transition-show="jump-down"
@@ -188,7 +186,6 @@
               class="boton-tonal junta-form__quitar-antes control-touch boton-presionable"
               @click="textoAntiguoQuitado = true"
             >
-              <q-tooltip>Deja la junta sin cliente: borra el texto que tenía escrito.</q-tooltip>
             </q-btn>
           </div>
 
@@ -306,7 +303,6 @@
               class="boton-tonal control-touch boton-presionable junta-form__reintentar"
               @click="cargarPersonas"
             >
-              <q-tooltip>Vuelve a pedir la lista de personas que puedes invitar.</q-tooltip>
             </q-btn>
           </div>
 
@@ -341,9 +337,6 @@
               class="control-touch"
               aria-describedby="junta-privada-ayuda"
             >
-              <q-tooltip>
-                Si la activas, quien no esté invitado solo verá «Ocupado» en las agendas.
-              </q-tooltip>
             </q-toggle>
             <p id="junta-privada-ayuda" class="form-help">
               Quien no esté invitado solo verá «Ocupado» en las agendas.
@@ -368,7 +361,6 @@
             :disable="guardando"
             @click="cerrar"
           >
-            <q-tooltip>{{ textos.tooltipCancelar }}</q-tooltip>
           </q-btn>
           <q-btn
             type="submit"
@@ -381,7 +373,6 @@
             :loading="guardando"
             :disable="guardando"
           >
-            <q-tooltip>{{ textos.tooltipBoton }}</q-tooltip>
           </q-btn>
         </q-card-actions>
       </q-form>
@@ -412,7 +403,6 @@
               label="Seguir editando"
               class="boton-tonal control-touch boton-presionable"
             >
-              <q-tooltip>Vuelve al formulario con todo lo que escribiste.</q-tooltip>
             </q-btn>
             <q-btn
               color="dg-error"
@@ -422,7 +412,6 @@
               class="boton-moderno control-touch boton-presionable"
               @click="descartar"
             >
-              <q-tooltip>Cierra el formulario y pierde lo que escribiste.</q-tooltip>
             </q-btn>
           </q-card-actions>
         </q-card>
@@ -499,8 +488,6 @@ const TEXTOS_ALTA = {
   formulario: 'Formulario para crear una junta',
   ayuda: 'Completa los campos marcados con *. Los invitados la verán en su calendario.',
   boton: 'Crear junta',
-  tooltipBoton: 'Guarda la junta y la agrega al calendario de los invitados.',
-  tooltipCancelar: 'Cierra el formulario sin crear la junta.',
   errorGuardado: 'No se pudo guardar la junta',
 }
 
@@ -509,8 +496,6 @@ const TEXTOS_EDICION = {
   formulario: 'Formulario para editar una junta',
   ayuda: 'Cambia lo que necesites. Quien ya respondió conserva su respuesta.',
   boton: 'Guardar cambios',
-  tooltipBoton: 'Guarda los cambios de la junta.',
-  tooltipCancelar: 'Cierra el formulario sin guardar los cambios.',
   errorGuardado: 'No se pudieron guardar los cambios',
 }
 

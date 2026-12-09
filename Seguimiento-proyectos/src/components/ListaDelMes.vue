@@ -11,7 +11,6 @@
           aria-label="Mes anterior"
           @click="irAlMes(mesAnterior(mes))"
         >
-          <q-tooltip>Mes anterior</q-tooltip>
         </q-btn>
         <h2 id="lista-mes-titulo" class="lista-mes__titulo" aria-live="polite">
           {{ etiquetaDeMes(mes) }}
@@ -25,7 +24,6 @@
           aria-label="Mes siguiente"
           @click="irAlMes(mesSiguiente(mes))"
         >
-          <q-tooltip>Mes siguiente</q-tooltip>
         </q-btn>
         <q-btn
           outline

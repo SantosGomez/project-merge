@@ -18,7 +18,6 @@
         aria-haspopup="dialog"
         @click="abrirAlta"
       >
-        <q-tooltip>Abre el formulario para agregar un tipo de actividad nuevo.</q-tooltip>
       </q-btn>
     </q-card-section>
 
@@ -96,7 +95,6 @@
                 :disable="cambiandoId === tipo.id"
                 @click="abrirClientes(tipo)"
               >
-                <q-tooltip>Elige a qué clientes les haces este tipo de actividad.</q-tooltip>
               </q-btn>
               <q-btn
                 flat
@@ -109,7 +107,6 @@
                 :disable="cambiandoId === tipo.id"
                 @click="abrirEdicion(tipo)"
               >
-                <q-tooltip>Cambia el nombre de este tipo, si es cobrable o cuándo vence.</q-tooltip>
               </q-btn>
               <q-btn
                 flat
@@ -123,11 +120,6 @@
                 :disable="cambiandoId !== null"
                 @click="alternarActivo(tipo)"
               >
-                <q-tooltip>{{
-                  tipo.activo
-                    ? 'Deja de ofrecer este tipo. No se borra: puedes reactivarlo.'
-                    : 'Vuelve a ofrecer este tipo.'
-                }}</q-tooltip>
               </q-btn>
             </div>
           </q-item-section>

@@ -255,12 +255,11 @@ describe('«Mis actividades»', () => {
       assert.match(fuente, /dialogo-sale/, archivo)
       assert.match(fuente, /<label for="[\w-]+"/, archivo)
       assert.match(fuente, /<span aria-hidden="true" class="required-mark">/, archivo)
-      assert.match(fuente, /<q-tooltip>/, archivo)
       assert.match(fuente, /ya existe/i, `${archivo}: el nombre repetido se muestra junto al campo`)
     }
   })
 
-  it('el interruptor «Cobrable» del tipo explica su efecto con tooltip', () => {
+  it('el interruptor «Cobrable» del tipo se muestra con su etiqueta', () => {
     const fuente = plantillaDe(leer('../src/components/TipoActividadFormDialog.vue'))
     assert.match(fuente, /<q-toggle/)
     assert.match(fuente, /Cobrable/)

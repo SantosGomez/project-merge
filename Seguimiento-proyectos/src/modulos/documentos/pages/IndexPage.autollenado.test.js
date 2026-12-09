@@ -42,7 +42,6 @@ describe('Recepción — se propone repetir la última recepción de quien entre
     const bloque = PLANTILLA.slice(propuesta, PLANTILLA.indexOf('</q-banner>', propuesta))
     assert.match(bloque, /\{\{ propuestaUltima\.texto \}\}/)
     assert.match(bloque, /label="Repetir"[\s\S]*?@click="repetirUltima"/)
-    assert.match(bloque, /<q-tooltip>/)
   })
 
   test('el resumen sale de la última recepción real y desaparece al repetirla', () => {

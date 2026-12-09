@@ -42,13 +42,12 @@ describe('textos con concordancia', () => {
     assert.doesNotMatch(plantilla, /Solo tú los ves/)
   })
 
-  it('la pestaña «Mis actividades» describe lo que hoy contiene', () => {
+  it('la pestaña «Mis actividades» tiene etiqueta visible y ya no lleva tooltip', () => {
     const plantilla = plantillaDe(leer('../src/pages/MyCasesPage.vue'))
     const pestana = plantilla.slice(plantilla.indexOf('name="actividades"'))
-    const ayuda = pestana.slice(0, pestana.indexOf('</q-tab>'))
-    assert.match(ayuda, /jornada/)
-    assert.match(ayuda, /mes/)
-    assert.match(ayuda, /informes/)
+    const tab = pestana.slice(0, pestana.indexOf('</q-tab>') + 8)
+    assert.match(tab, /label="Mis actividades"/)
+    assert.doesNotMatch(tab, /q-tooltip/)
   })
 })
 

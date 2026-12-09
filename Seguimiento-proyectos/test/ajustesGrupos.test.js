@@ -68,9 +68,8 @@ describe('Grupos de clientes: pantalla', () => {
   const lista = leer('../src/components/GruposClientesDialog.vue')
   const formulario = leer('../src/components/GrupoClienteDialog.vue')
 
-  it('la tabla tiene el botón «Grupos» con tooltip, la columna «Grupo» y el diálogo', () => {
+  it('la tabla tiene el botón «Grupos», la columna «Grupo» y el diálogo', () => {
     assert.match(tabla, /label="Grupos"/)
-    assert.match(tabla, /Junta en un grupo a las empresas que tienen el mismo dueño o patrón/)
     assert.match(tabla, /name: 'grupo'/)
     assert.match(tabla, /<GruposClientesDialog/)
     assert.match(tabla, /grupoTexto: cliente\.grupo_nombre \|\| 'Sin grupo'/)

@@ -19,7 +19,6 @@
       class="access-denied__action control-touch boton-presionable"
       :to="homeRoute"
     >
-      <q-tooltip>Vuelve a la pantalla principal de tu perfil.</q-tooltip>
     </q-btn>
 
     <!-- Ayuda siempre visible: se lee con puntero, con teclado y con toque (RNF-3). -->

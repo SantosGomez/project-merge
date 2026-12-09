@@ -31,7 +31,6 @@
           v-close-popup
           class="control-touch boton-presionable"
         >
-          <q-tooltip>Cerrar sin elegir tipo de documento</q-tooltip>
         </q-btn>
       </q-card-section>
 
@@ -93,7 +92,6 @@
           v-close-popup
           class="control-touch boton-presionable"
         >
-          <q-tooltip>Cerrar y conservar los tipos elegidos</q-tooltip>
         </q-btn>
       </q-card-actions>
     </q-card>

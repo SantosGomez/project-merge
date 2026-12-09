@@ -114,10 +114,7 @@ describe('Revisión de UI (2026-11-12): accesibilidad, textos y paleta', () => {
 
   it('los textos nombran las pantallas como las ve el usuario', () => {
     assert.doesNotMatch(pagina('CountersDirectoryPage'), /en el dashboard/)
-    assert.match(
-      pagina('ContadorDashboardPage'),
-      /Abre «Mi perfil», donde agregas o quitas a los auxiliares que te apoyan\./,
-    )
+    assert.match(pagina('ContadorDashboardPage'), /label="Ver mis auxiliares"/)
     assert.doesNotMatch(pagina('ContadorAuxiliaresPage'), /coincide con "\{\{/)
     assert.match(componente('NewUserDialog'), /Los campos con \* son obligatorios\./)
   })

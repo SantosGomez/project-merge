@@ -30,7 +30,6 @@
           v-close-popup
           class="control-touch boton-presionable"
         >
-          <q-tooltip>Cerrar sin elegir</q-tooltip>
         </q-btn>
       </q-card-section>
 

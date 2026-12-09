@@ -112,7 +112,7 @@ describe('los filtros de Honorarios son píldoras (91)', () => {
         )
       })
 
-      it('la «×» es un q-btn con tooltip que no abre el menú, sin role manual', () => {
+      it('la «×» es un q-btn con aria-label que no abre el menú, sin role manual', () => {
         const boton = select.match(/<q-btn[\s\S]*?<\/q-btn>/)?.[0] ?? ''
         assert.ok(boton, 'q-btn de la ×')
         assert.match(boton, /flat\s+round\s+dense/)
@@ -121,7 +121,7 @@ describe('los filtros de Honorarios son píldoras (91)', () => {
         assert.match(boton, /@click\.stop\.prevent/)
         assert.match(boton, /@mousedown\.stop/)
         assert.match(boton, /@touchstart\.stop/)
-        assert.match(boton, /<q-tooltip[^>]*>Quita este filtro y muestra todos<\/q-tooltip>/)
+        assert.match(boton, /aria-label="Quitar el filtro de [^"]+"/)
         assert.doesNotMatch(select, /<q-icon[^>]*role="button"/)
         assert.doesNotMatch(boton, /@keyup|tabindex|role=/)
       })

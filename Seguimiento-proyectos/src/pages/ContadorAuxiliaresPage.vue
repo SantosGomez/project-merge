@@ -120,7 +120,6 @@
                   class="control-touch boton-presionable"
                   @click="dialogoAgregarAbierto = true"
                 >
-                  <q-tooltip>Elige de la lista a quienes te ayudarán con tus casos.</q-tooltip>
                 </q-btn>
                 <p class="auxiliares-page__lead">
                   Aquí están los auxiliares que te apoyan con tus casos. Pueden cambiar el estado de
@@ -185,7 +184,6 @@
                         :disable="guardando"
                         @click="confirmarQuitar(auxiliar)"
                       >
-                        <q-tooltip>Deja de contar con esta persona como tu auxiliar.</q-tooltip>
                       </q-btn>
                     </q-item-section>
                   </q-item>
@@ -294,9 +292,6 @@
                   @click="dialogoVincularAbierto = true"
                   aria-label="Vincular clientes del catálogo a tu cartera"
                 >
-                  <q-tooltip
-                    >Busca clientes activos del catálogo y agrégalos a tu cartera.</q-tooltip
-                  >
                 </q-btn>
                 <p class="auxiliares-page__lead cartera__ayuda">
                   Cada caso ligado a un cliente del catálogo cuenta para ese cliente. Los casos sin
@@ -332,9 +327,6 @@
                     class="boton-moderno control-touch boton-presionable"
                     @click="dialogoVincularAbierto = true"
                   >
-                    <q-tooltip
-                      >Busca clientes activos del catálogo y agrégalos a tu cartera.</q-tooltip
-                    >
                   </q-btn>
                 </template>
               </EmptyState>

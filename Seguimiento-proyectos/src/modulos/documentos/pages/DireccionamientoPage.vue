@@ -19,7 +19,6 @@
             @click="actualizarTabla"
             class="boton-tonal control-touch boton-presionable"
           >
-            <q-tooltip>Recargar la lista de documentos pendientes</q-tooltip>
           </q-btn>
           <q-btn
             unelevated
@@ -32,7 +31,6 @@
             @click="imprimirRelacion"
             class="boton-moderno control-touch boton-presionable"
           >
-            <q-tooltip>Imprimir la relación de documentos por entregar</q-tooltip>
           </q-btn>
         </div>
       </div>
@@ -46,12 +44,8 @@
         indicator-color="primary"
         class="q-mb-md"
       >
-        <q-tab name="contador" icon="inventory_2" label="Por entregar al contador">
-          <q-tooltip>Documentos recibidos que faltan por entregar al contador</q-tooltip>
-        </q-tab>
-        <q-tab name="cliente" icon="how_to_reg" label="Por entregar al cliente">
-          <q-tooltip>Trabajos que el contador terminó y el cliente aún no recoge</q-tooltip>
-        </q-tab>
+        <q-tab name="contador" icon="inventory_2" label="Por entregar al contador"> </q-tab>
+        <q-tab name="cliente" icon="how_to_reg" label="Por entregar al cliente"> </q-tab>
       </q-tabs>
 
       <q-tab-panels v-model="pestana" class="bg-transparent">
@@ -245,7 +239,6 @@
                       @mousedown.stop
                       @touchstart.stop
                     >
-                      <q-tooltip :delay="500">Quita este filtro y muestra todos</q-tooltip>
                     </q-btn>
                   </template>
                   <q-tooltip v-if="!menuClienteAbierto" :delay="500"
@@ -318,7 +311,6 @@
                       @mousedown.stop
                       @touchstart.stop
                     >
-                      <q-tooltip :delay="500">Quita este filtro y muestra todos</q-tooltip>
                     </q-btn>
                   </template>
                   <q-tooltip v-if="!menuContadorAbierto" :delay="500"
@@ -499,7 +491,6 @@
               @click="cerrarDialogoEntrega"
               class="control-touch boton-presionable"
             >
-              <q-tooltip>Cerrar sin guardar</q-tooltip>
             </q-btn>
           </q-card-section>
 
@@ -688,7 +679,6 @@
               @click="confirmarEntrega"
               class="boton-moderno control-touch boton-presionable"
             >
-              <q-tooltip>Registrar ambas firmas y pasar el documento a En Proceso</q-tooltip>
             </q-btn>
           </q-card-actions>
         </q-card>
@@ -757,7 +747,6 @@
               v-close-popup
               class="control-touch boton-presionable boton-cerrar-detalle"
             >
-              <q-tooltip>Cerrar detalle del documento</q-tooltip>
             </q-btn>
           </q-card-section>
 

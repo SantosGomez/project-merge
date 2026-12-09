@@ -60,7 +60,6 @@
           @click="cargar()"
           class="boton-tonal control-touch boton-presionable"
         >
-          <q-tooltip>Volver a calcular el resumen</q-tooltip>
         </q-btn>
       </div>
     </div>
@@ -85,7 +84,6 @@
           @click="cargar()"
           aria-label="Reintentar cargar el resumen"
         >
-          <q-tooltip>Volver a pedir el resumen al servidor</q-tooltip>
         </q-btn>
       </template>
     </q-banner>
@@ -116,7 +114,6 @@
                 aria-hidden="true"
               />
             </q-card-section>
-            <q-tooltip>{{ tarjeta.ayuda }}</q-tooltip>
           </q-card>
         </div>
       </div>
@@ -227,7 +224,6 @@
                     :to="{ name: 'doc-seguimiento', query: { folio: doc.folio } }"
                     :aria-label="`Ver el seguimiento del folio ${doc.folio}`"
                   >
-                    <q-tooltip>Abrir el seguimiento de este folio</q-tooltip>
                   </q-btn>
                 </q-item-section>
               </q-item>

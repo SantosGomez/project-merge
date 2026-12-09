@@ -72,7 +72,6 @@
             class="accion-tonal accion-tonal--info control-touch boton-presionable"
             @click="emit('editar', fila)"
           >
-            <q-tooltip :delay="500">{{ tooltipAccion(fila) }}</q-tooltip>
           </q-btn>
           <q-btn
             v-if="admiteMarcarCobrado(session, fila)"
@@ -84,7 +83,6 @@
             class="accion-tonal accion-tonal--exito control-touch boton-presionable"
             @click="emit('cobrar', fila)"
           >
-            <q-tooltip :delay="500">Guarda la fecha en que se cobró esta fila.</q-tooltip>
           </q-btn>
           <q-btn
             v-if="veTodo"

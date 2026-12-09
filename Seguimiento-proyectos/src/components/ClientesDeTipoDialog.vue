@@ -101,7 +101,6 @@
           :disable="guardando"
           @click="cerrar"
         >
-          <q-tooltip>Cierra sin guardar.</q-tooltip>
         </q-btn>
         <q-btn
           unelevated
@@ -114,7 +113,6 @@
           :loading="guardando"
           @click="guardar"
         >
-          <q-tooltip>Guarda los clientes marcados para este tipo de actividad.</q-tooltip>
         </q-btn>
       </q-card-actions>
     </q-card>

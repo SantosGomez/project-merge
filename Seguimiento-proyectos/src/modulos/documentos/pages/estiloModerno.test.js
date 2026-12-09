@@ -70,7 +70,6 @@ describe('Documentos — filtros en píldora', () => {
       assert.match(s, /@click\.stop\.prevent=/)
       assert.match(s, /@mousedown\.stop/)
       assert.match(s, /@touchstart\.stop/)
-      assert.match(s, /Quita este filtro y muestra todos/)
     })
   }
 

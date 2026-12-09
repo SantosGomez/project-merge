@@ -12,7 +12,6 @@
           class="control-touch boton-presionable"
           @click="emit('elegir-dia', hoy)"
         >
-          <q-tooltip>Vuelve al mes actual y muestra lo que vence hoy.</q-tooltip>
         </q-btn>
       </div>
 

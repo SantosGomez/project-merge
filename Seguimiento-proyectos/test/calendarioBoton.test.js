@@ -52,7 +52,7 @@ describe('botón de calendario accesible', () => {
   })
 
   for (const [nombre, cantidad] of CON_CALENDARIO) {
-    it(`${nombre}: ${cantidad} q-btn con aria-label, tooltip y popup`, () => {
+    it(`${nombre}: ${cantidad} q-btn con aria-label y popup`, () => {
       const fuente = archivos.find((a) => a.nombre === nombre).fuente
       const botones = [
         ...fuente.matchAll(
@@ -61,7 +61,6 @@ describe('botón de calendario accesible', () => {
       ].map((m) => m[0])
       assert.equal(botones.length, cantidad)
       for (const boton of botones) {
-        assert.match(boton, /<q-tooltip/)
         assert.match(boton, /:transition-duration="180"/)
         assert.match(boton, /<q-(date|time)\b/)
       }

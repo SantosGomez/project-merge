@@ -38,7 +38,6 @@
           class="q-ml-sm"
           :label="grupos.casos.length"
         />
-        <q-tooltip>Casos importantes de esta lista.</q-tooltip>
       </q-tab>
       <q-tab
         name="auditorias"
@@ -52,7 +51,6 @@
           class="q-ml-sm"
           :label="grupos.auditorias.length"
         />
-        <q-tooltip>Vencimientos de auditoría y entregas de esta lista.</q-tooltip>
       </q-tab>
     </q-tabs>
 
@@ -120,7 +118,6 @@
                   v-bind="enlaceDeVer(elemento)"
                   @click="alVer(elemento)"
                 >
-                  <q-tooltip>{{ ayudaDeVer(elemento) }}</q-tooltip>
                 </q-btn>
               </q-item-section>
             </q-item>
@@ -220,11 +217,6 @@ const etiquetaDeVer = (elemento) =>
   ({ caso: 'el caso', auditoria: 'la auditoría', entrega: 'la auditoría de la entrega' })[
     elemento.tipo
   ]
-const ayudaDeVer = (elemento) =>
-  elemento.tipo === 'caso'
-    ? 'Abre la ficha del caso, solo para consultar.'
-    : 'Abre la ficha de la auditoría.'
-
 // Casos: abren la ficha en un diálogo; auditorías y entregas llevan a la ficha de la auditoría.
 const enlaceDeVer = (elemento) =>
   elemento.tipo === 'caso'

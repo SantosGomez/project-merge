@@ -24,7 +24,6 @@
           class="control-touch boton-presionable boton-moderno"
           @click="abrirNuevo"
         >
-          <q-tooltip>Registra un oficio, requerimiento, acta, multa o entrega.</q-tooltip>
         </q-btn>
       </div>
     </div>
@@ -203,7 +202,6 @@
                     class="control-touch boton-presionable"
                     :aria-label="`Abrir calendario: ${campo.etiqueta}`"
                   >
-                    <q-tooltip>Elegir la fecha «{{ campo.etiqueta }}» en el calendario.</q-tooltip>
                     <q-popup-proxy
                       :breakpoint="700"
                       transition-show="jump-down"
@@ -307,13 +305,6 @@
                 class="control-touch boton-presionable boton-moderno"
                 :loading="guardando"
               >
-                <q-tooltip>
-                  {{
-                    eventoEnEdicion
-                      ? 'Guarda los cambios del evento.'
-                      : 'Agrega el evento a la bitácora.'
-                  }}
-                </q-tooltip>
               </q-btn>
             </div>
           </q-card-section>
@@ -403,7 +394,6 @@
                   :disable="guardando"
                   @click="confirmarEntrega(ev)"
                 >
-                  <q-tooltip>Marca el evento como Completado y entregado hoy.</q-tooltip>
                 </q-btn>
                 <q-btn
                   flat
@@ -415,9 +405,6 @@
                   :disable="guardando"
                   @click="editar(ev)"
                 >
-                  <q-tooltip
-                    >Cambia los datos del evento, por ejemplo otra fecha de entrega.</q-tooltip
-                  >
                 </q-btn>
                 <q-btn
                   flat

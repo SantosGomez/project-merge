@@ -42,11 +42,6 @@ describe('Grupo A: botón «Ver» en CasoItem', () => {
     assert.match(plantilla, /flat/, 'botón plano (secundario)')
     assert.match(plantilla, /control-touch/, 'área táctil 44 px')
     assert.match(plantilla, /boton-presionable/, 'feedback al presionar')
-    assert.match(
-      plantilla,
-      /Abre la ficha del caso en modo consulta\./,
-      'tooltip aclara que es solo consulta',
-    )
     // No debe estar en la rama soloLectura (admin)
     const bloqueSoloLectura = plantilla.slice(
       plantilla.indexOf('<q-item-section v-if="soloLectura" side class="caso-item__acciones">'),

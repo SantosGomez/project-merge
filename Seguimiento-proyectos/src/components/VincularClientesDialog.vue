@@ -122,7 +122,6 @@
           :disable="guardando"
           @click="cerrar"
         >
-          <q-tooltip>Descarta la selección y cierra el diálogo.</q-tooltip>
         </q-btn>
         <q-btn
           unelevated
@@ -135,7 +134,6 @@
           :disable="guardando || seleccionados.length === 0"
           @click="vincular"
         >
-          <q-tooltip>Agrega los clientes marcados a tu cartera.</q-tooltip>
         </q-btn>
       </q-card-actions>
     </q-card>

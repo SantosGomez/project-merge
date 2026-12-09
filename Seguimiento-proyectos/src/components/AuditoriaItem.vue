@@ -108,7 +108,6 @@
         :disable="deshabilitado"
         @click="emit('abrir-chat')"
       >
-        <q-tooltip>Abre el chat con el administrador y los contadores de esta auditoría.</q-tooltip>
       </q-btn>
       <q-btn
         flat
@@ -120,7 +119,6 @@
         :disable="deshabilitado"
         @click="emit('ver-detalle')"
       >
-        <q-tooltip>Abre la ficha con el avance por fase y la bitácora.</q-tooltip>
       </q-btn>
       <q-btn
         v-if="!soloConsulta"
@@ -133,7 +131,6 @@
         :disable="deshabilitado"
         @click="emit('editar')"
       >
-        <q-tooltip>Abre el formulario para cambiar los datos de la auditoría.</q-tooltip>
       </q-btn>
     </q-card-actions>
   </q-card>

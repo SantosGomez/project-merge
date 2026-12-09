@@ -96,12 +96,11 @@ describe('Ajustes: ruta y acceso', () => {
 })
 
 describe('Ajustes: layout propio', () => {
-  it('trae el título, «Volver a módulos» con tooltip y muestra el bloqueo de ruta', () => {
+  it('trae el título, «Volver a módulos» y muestra el bloqueo de ruta', () => {
     const layout = leer('../src/layouts/AjustesLayout.vue')
     assert.match(layout, /<h1[^>]*>Ajustes<\/h1>/)
     assert.match(layout, /label="Volver a módulos"/)
     assert.match(layout, /:to="\{ name: 'modulos' \}"/)
-    assert.match(layout, /<q-tooltip>[^<]*<\/q-tooltip>/)
     assert.match(layout, /boton-presionable/)
     assert.match(layout, /<AccessDenied/)
     assert.doesNotMatch(layout, /transition:\s*all/)

@@ -129,7 +129,6 @@ describe('directorio: botón «Editar»', () => {
       assert.match(boton, /:aria-label="`Editar la cuenta de \$\{props\.row\.nombre\}`"/)
       assert.match(boton, /aria-haspopup="dialog"/)
       assert.match(boton, /@click="abrirEditar\(props\.row\)"/)
-      assert.match(boton, /<q-tooltip>/)
     }
   })
 
