@@ -408,8 +408,8 @@ const cerrarSesion = async () => {
 }
 
 .modulos-page__logo {
-  width: 216px;
-  height: 72px;
+  width: 316px;
+  height: 106px;
   margin: 0 auto 16px;
 }
 
