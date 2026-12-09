@@ -86,36 +86,84 @@
           <q-card class="shadow-2 bg-white rounded-borders">
             <q-card-section>
               <q-form ref="formulario" @submit="onSubmit" class="q-gutter-y-md">
-                <!-- Sección 1: Datos de la Entidad -->
-                <!-- Autollenar va junto al título de la sección 1: es lo primero que
-                   se decide (cliente frecuente) y al pie del formulario no se veía. -->
-                <div class="row items-center q-col-gutter-sm q-mb-md">
-                  <div class="col-12 col-sm text-h6 text-weight-bold text-grey-8 row items-center">
-                    <q-icon name="business" class="q-mr-xs text-primary" size="20px" />
-                    1. Cliente y empresa que recibe
-                  </div>
-                  <div class="col-12 col-sm-auto">
-                    <q-btn
-                      label="Autollenar"
-                      color="primary"
-                      outline
-                      no-caps
-                      icon="replay"
-                      class="control-touch full-width boton-presionable"
-                      :disable="!clientesFrecuentes.length || formularioBloqueado"
-                      @click="mostrarAutollenado = true"
-                    >
-                      <q-tooltip>{{
-                        clientesFrecuentes.length
-                          ? 'Repetir la última recepción de un cliente'
-                          : 'Se activa cuando haya clientes con recepciones registradas'
-                      }}</q-tooltip>
-                    </q-btn>
-                  </div>
+                <!-- Sección 1: empieza por quién entrega (cliente o grupo, ambos en el mismo
+                   modal) y, al elegirlo, se propone repetir su última recepción. -->
+                <div class="text-h6 text-weight-bold text-grey-8 row items-center">
+                  <q-icon name="business" class="q-mr-xs text-primary" size="20px" />
+                  1. ¿Quién entrega?
                 </div>
 
                 <div class="row q-col-gutter-md">
-                  <div class="col-12 col-sm-6">
+                  <div class="col-12 col-sm-7">
+                    <!--
+                    El cliente o el grupo se eligen en un modal con búsqueda
+                    (`SelectorClienteDialogo`). El campo es de solo lectura:
+                    clic, Enter o Espacio lo abren.
+                  -->
+                    <q-input
+                      :model-value="etiquetaQuienEntrega"
+                      :label="opcionesGruposSelector.length ? 'Cliente o grupo *' : 'Cliente *'"
+                      :hint="textoModoGrupo"
+                      name="cliente"
+                      placeholder="Haz clic para buscar y elegir"
+                      outlined
+                      dense
+                      readonly
+                      ref="campoCliente"
+                      class="campo-cliente selector-moderno"
+                      lazy-rules="ondemand"
+                      :disable="formularioBloqueado"
+                      :rules="[(val) => !!val || 'Elige quién entrega']"
+                      @click="abrirSelectorCliente"
+                      @keydown.enter.prevent="abrirSelectorCliente"
+                      @keydown.space.prevent="abrirSelectorCliente"
+                    >
+                      <template #prepend>
+                        <q-icon :name="form.grupoId ? 'groups' : 'person'" color="primary" />
+                      </template>
+                      <template #append>
+                        <q-btn
+                          v-if="etiquetaQuienEntrega"
+                          flat
+                          dense
+                          no-caps
+                          label="Cambiar"
+                          color="primary"
+                          aria-label="Cambiar quién entrega"
+                          :disable="formularioBloqueado"
+                          @click.stop="abrirSelectorCliente"
+                          class="control-touch boton-presionable"
+                        >
+                          <q-tooltip>Elegir otro cliente o grupo</q-tooltip>
+                        </q-btn>
+                        <q-btn
+                          v-else
+                          icon="search"
+                          flat
+                          round
+                          dense
+                          color="primary"
+                          aria-label="Buscar y elegir quién entrega"
+                          :disable="formularioBloqueado"
+                          @click.stop="abrirSelectorCliente"
+                          class="control-touch boton-presionable"
+                        >
+                          <q-tooltip>Buscar y elegir quién entrega</q-tooltip>
+                        </q-btn>
+                      </template>
+                    </q-input>
+                    <SelectorClienteDialogo
+                      v-model="mostrarSelectorCliente"
+                      :clientes="opcionesClientes"
+                      :seleccionado="form.cliente"
+                      :grupos="opcionesGruposSelector"
+                      :grupo-actual="grupoActual"
+                      @elegir="elegirCliente"
+                      @elegir-grupo="elegirGrupo"
+                    />
+                  </div>
+
+                  <div class="col-12 col-sm-5">
                     <q-select
                       v-model="form.empresaDca"
                       :options="opcionesEmpresasDca"
@@ -166,162 +214,38 @@
                     </q-select>
                   </div>
 
-                  <div v-if="opcionesGrupos.length" class="col-12">
-                    <q-select
-                      v-model="form.grupoId"
-                      :options="opcionesGrupos"
-                      emit-value
-                      map-options
-                      clearable
-                      label="Grupo de clientes (opcional)"
-                      name="grupo"
-                      outlined
+                  <!-- Propuesta de repetir la última recepción de quien entrega -->
+                  <div v-if="propuestaUltima" class="col-12">
+                    <q-banner
                       dense
-                      options-dense
-                      dropdown-icon="expand_more"
-                      popup-content-class="menu-seleccion-custom"
-                      transition-show="jump-down"
-                      transition-hide="jump-up"
-                      class="selector-moderno"
-                      :disable="formularioBloqueado"
-                      hint="Elige un grupo cuando el patrón entrega los documentos de varias empresas juntas"
+                      rounded
+                      :inline-actions="$q.screen.gt.xs"
+                      class="propuesta-ultima"
                     >
-                      <template #prepend>
-                        <q-icon name="groups" color="primary" />
+                      <template #avatar>
+                        <q-icon name="history" color="primary" />
                       </template>
-                      <template #selected-item="scope">
-                        <span class="text-weight-medium text-primary ellipsis">
-                          {{ scope.opt?.label ?? scope.opt }}
-                        </span>
-                      </template>
-                      <template #option="{ itemProps, opt, selected }">
-                        <q-item
-                          v-bind="itemProps"
-                          :class="['item-opcion-custom', { 'opcion-seleccionada': selected }]"
-                        >
-                          <q-item-section avatar class="item-seccion-icono">
-                            <q-icon
-                              name="groups"
-                              size="18px"
-                              :class="selected ? 'text-primary' : 'text-grey-8'"
-                            />
-                          </q-item-section>
-                          <q-item-section>
-                            <q-item-label class="text-weight-medium">
-                              {{ opt?.label ?? opt }}
-                            </q-item-label>
-                          </q-item-section>
-                          <q-item-section v-if="selected" side>
-                            <q-icon name="check" size="16px" color="primary" />
-                          </q-item-section>
-                        </q-item>
-                      </template>
-                    </q-select>
-                    <q-tooltip anchor="top middle" self="bottom middle">
-                      Los grupos se arman en Ajustes → Clientes → Grupos
-                    </q-tooltip>
-                  </div>
-
-                  <div v-if="form.grupoId" class="col-12">
-                    <div class="text-caption text-dg-texto-tenue q-mb-xs">¿Cómo se registra?</div>
-                    <q-option-group
-                      v-model="form.modoGrupo"
-                      type="radio"
-                      color="primary"
-                      :disable="formularioBloqueado"
-                      :options="[
-                        { value: 'EMPRESAS', label: 'Un folio por empresa del grupo' },
-                        { value: 'GRUPO', label: 'Un solo folio para todo el grupo' },
-                      ]"
-                    />
-                    <div class="text-caption text-dg-texto-tenue q-mt-xs">
-                      {{
-                        form.modoGrupo === 'EMPRESAS'
-                          ? 'Se crea un documento y un folio por cada empresa marcada, con los mismos datos, firmas y archivos. Cada empresa lo ve en su contador y en su carpeta.'
-                          : 'Se crea un solo documento a nombre de la empresa principal que elijas; el acuse dice el nombre del grupo.'
-                      }}
-                    </div>
-                  </div>
-
-                  <div v-if="usaVariasEmpresas" class="col-12">
-                    <div class="text-caption text-dg-texto-tenue q-mb-xs">
-                      Empresas que reciben folio *
-                    </div>
-                    <q-option-group
-                      v-model="form.clientesGrupo"
-                      type="checkbox"
-                      color="primary"
-                      :disable="formularioBloqueado"
-                      :options="
-                        opcionesEmpresasDelGrupo.map((o) => ({ value: o.value, label: o.label }))
-                      "
-                    />
-                    <div
-                      v-if="submitted && !form.clientesGrupo.length"
-                      class="text-negative text-caption q-mt-xs"
-                      role="alert"
-                    >
-                      Marca al menos una empresa del grupo
-                    </div>
-                  </div>
-
-                  <div v-if="!usaVariasEmpresas" class="col-12 col-sm-6">
-                    <!--
-                    El cliente se elige en un modal con búsqueda y cuadrícula
-                    (`SelectorClienteDialogo`). El campo es de solo lectura:
-                    clic, Enter o Espacio lo abren.
-                  -->
-                    <q-input
-                      :model-value="etiquetaCliente"
-                      :label="form.grupoId ? 'Empresa principal del grupo *' : 'Cliente *'"
-                      name="cliente"
-                      placeholder="Haz clic para buscar y elegir"
-                      outlined
-                      dense
-                      readonly
-                      ref="campoCliente"
-                      class="campo-cliente selector-moderno"
-                      lazy-rules="ondemand"
-                      :disable="formularioBloqueado"
-                      :rules="[(val) => !!val || 'Elige un cliente']"
-                      @click="abrirSelectorCliente"
-                      @keydown.enter.prevent="abrirSelectorCliente"
-                      @keydown.space.prevent="abrirSelectorCliente"
-                    >
-                      <template #prepend>
-                        <q-icon name="person" color="primary" />
-                      </template>
-                      <template #append>
+                      <div class="text-caption text-dg-texto-tenue">
+                        {{ propuestaUltima.titulo }}
+                      </div>
+                      <div class="text-body2 text-weight-medium">{{ propuestaUltima.texto }}</div>
+                      <template #action>
                         <q-btn
-                          icon="search"
                           flat
-                          round
-                          dense
+                          no-caps
+                          icon="replay"
+                          label="Repetir"
                           color="primary"
-                          aria-label="Buscar y elegir cliente"
                           :disable="formularioBloqueado"
-                          @click.stop="abrirSelectorCliente"
                           class="control-touch boton-presionable"
+                          @click="repetirUltima"
                         >
-                          <q-tooltip>Buscar y elegir cliente</q-tooltip>
+                          <q-tooltip>Llenar el formulario con los datos de esa recepción</q-tooltip>
                         </q-btn>
                       </template>
-                    </q-input>
-                    <SelectorClienteDialogo
-                      v-model="mostrarSelectorCliente"
-                      :clientes="opcionesClientesElegibles"
-                      :seleccionado="form.cliente"
-                      @elegir="elegirCliente"
-                    />
+                    </q-banner>
                   </div>
                 </div>
-                <!-- Fuera del bloque del cliente: con «un folio por empresa» ese bloque se oculta. -->
-                <AutollenadoDialogo
-                  v-model="mostrarAutollenado"
-                  :clientes="opcionesClientesFrecuentes"
-                  :ultimas="ultimasRecepciones"
-                  @confirmar="onAutollenadoConfirmar"
-                />
 
                 <!-- Sección 2: Clasificación Contable -->
                 <div class="text-h6 text-weight-bold text-grey-8 row items-center q-pt-sm">
@@ -1263,13 +1187,13 @@ import {
 import {
   aplicarUltimaRecepcion,
   contadorPropuesto,
+  resumenUltimaRecepcion,
 } from '@/modulos/documentos/composables/autollenado.js'
 import { esErrorHTTP, detallesDeError } from '@/modulos/documentos/servicios/cliente.js'
 import { estiloDePrioridadDocumento } from '@/modulos/documentos/composables/prioridadVista.js'
 import AcuseImprimir from '@/modulos/documentos/components/AcuseImprimir.vue'
 import SelectorClienteDialogo from '@/modulos/documentos/components/SelectorClienteDialogo.vue'
 import SelectorTipoDocumentoDialogo from '@/modulos/documentos/components/SelectorTipoDocumentoDialogo.vue'
-import AutollenadoDialogo from '@/modulos/documentos/components/AutollenadoDialogo.vue'
 
 const $q = useQuasar()
 const submitted = ref(false)
@@ -1313,16 +1237,12 @@ const opcionesEmpresasDca = computed(() => catalogos.empresas.map((e) => e.nombr
 const opcionesClientes = computed(() => opcionesDeClientes(catalogos.clientes))
 const mostrarSelectorCliente = ref(false)
 
-// Autollenado: clientes que ya tienen recepciones previas y los tipos de
-// recepción del MVP. La lista se carga al montar; si falla, el botón queda
-// apagado y el formulario sigue funcionando.
-const mostrarAutollenado = ref(false)
+// Clientes con recepciones previas y su última recepción. Se cargan al montar; si
+// fallan, no se propone nada y el formulario sigue funcionando.
 const clientesFrecuentes = ref([])
-// Última recepción de cada cliente frecuente, por id, para el resumen del autollenado.
 const ultimasRecepciones = computed(() =>
   Object.fromEntries(clientesFrecuentes.value.map((c) => [c.id, c.ultima ?? null])),
 )
-const opcionesClientesFrecuentes = computed(() => opcionesDeClientes(clientesFrecuentes.value))
 const etiquetaCliente = computed(
   () => opcionesClientes.value.find((o) => o.value === form.cliente)?.label ?? '',
 )
@@ -1339,8 +1259,12 @@ const abrirSelectorCliente = () => {
 // (`lazy-rules="ondemand"`) y aquí se revalida para quitar un error anterior.
 const campoCliente = ref(null)
 const elegirCliente = async (id) => {
+  form.grupoId = null
+  form.modoGrupo = 'EMPRESAS'
+  form.clientesGrupo = []
   form.cliente = id
   onClienteChange(id)
+  ultimaRepetida.value = null
   await nextTick()
   campoCliente.value?.validate()
 }
@@ -1421,28 +1345,84 @@ const form = reactive({
   observaciones: '',
 })
 
-// Grupos de clientes: al elegir uno se marcan todas sus empresas; al quitarlo vuelve el cliente suelto.
-const opcionesGrupos = computed(() =>
-  catalogos.grupos.map((g) => ({ value: g.id, label: g.nombre })),
+// Grupos de clientes: se eligen en el mismo modal que el cliente, con su modo y sus empresas.
+const opcionesGruposSelector = computed(() =>
+  catalogos.grupos
+    .map((g) => ({
+      value: g.id,
+      label: g.nombre,
+      empresas: opcionesDeClientes(catalogos.clientes.filter((c) => c.grupoId === g.id)),
+    }))
+    .filter((g) => g.empresas.length),
 )
-const empresasDelGrupo = computed(() =>
-  form.grupoId ? catalogos.clientes.filter((c) => c.grupoId === form.grupoId) : [],
-)
+const grupoElegido = computed(() => catalogos.grupos.find((g) => g.id === form.grupoId) ?? null)
 const usaVariasEmpresas = computed(() => !!form.grupoId && form.modoGrupo === 'EMPRESAS')
-const opcionesEmpresasDelGrupo = computed(() => opcionesDeClientes(empresasDelGrupo.value))
-// Con un grupo y un solo folio, la empresa principal solo se elige entre las del grupo.
-const opcionesClientesElegibles = computed(() =>
-  form.grupoId ? opcionesEmpresasDelGrupo.value : opcionesClientes.value,
+const grupoActual = computed(() =>
+  form.grupoId
+    ? {
+        grupoId: form.grupoId,
+        modoGrupo: form.modoGrupo,
+        clientesGrupo: [...form.clientesGrupo],
+        cliente: form.cliente,
+      }
+    : null,
 )
-watch(
-  () => form.grupoId,
-  () => {
-    form.cliente = null
-    form.contadorAsignado = null
-    form.modoGrupo = 'EMPRESAS'
-    form.clientesGrupo = empresasDelGrupo.value.map((c) => c.id)
-  },
+// El campo resume la elección: el cliente, o el grupo con cuántas empresas reciben folio.
+const etiquetaQuienEntrega = computed(() =>
+  grupoElegido.value ? grupoElegido.value.nombre : etiquetaCliente.value,
 )
+// Debajo del campo: cuántas empresas reciben folio, o a nombre de quién va el único folio.
+const textoModoGrupo = computed(() => {
+  if (!grupoElegido.value) return undefined
+  if (!usaVariasEmpresas.value) return `Un solo folio a nombre de ${etiquetaCliente.value}`
+  const total = catalogos.clientes.filter((c) => c.grupoId === form.grupoId).length
+  return `Un folio por empresa · ${form.clientesGrupo.length} de ${total} empresas`
+})
+const elegirGrupo = async ({ grupoId, modoGrupo, clientesGrupo, cliente }) => {
+  form.grupoId = grupoId
+  form.modoGrupo = modoGrupo
+  form.clientesGrupo = clientesGrupo
+  form.cliente = cliente
+  form.contadorAsignado = null
+  if (cliente != null) onClienteChange(cliente)
+  ultimaRepetida.value = null
+  await nextTick()
+  campoCliente.value?.validate()
+}
+
+// Propuesta de repetir la última recepción: la del cliente, la de la empresa principal
+// o, con un folio por empresa, la primera empresa marcada que tenga una.
+const ultimaRepetida = ref(null)
+const propuestaUltima = computed(() => {
+  const id = usaVariasEmpresas.value
+    ? form.clientesGrupo.find((c) => ultimasRecepciones.value[c])
+    : form.cliente
+  const ultima = id != null ? ultimasRecepciones.value[id] : null
+  if (!ultima || ultimaRepetida.value === id) return null
+  const empresa = catalogos.clientes.find((c) => c.id === id)
+  return {
+    id,
+    ultima,
+    titulo: form.grupoId
+      ? `Última recepción de ${empresa?.razonSocial ?? 'una empresa del grupo'}`
+      : 'Su última recepción',
+    texto: resumenUltimaRecepcion(ultima),
+  }
+})
+// Repite la última recepción. No toca periodo, archivos, observaciones ni firmas
+// (son de cada entrega) y gana el contador habitual del cliente.
+const repetirUltima = () => {
+  const propuesta = propuestaUltima.value
+  if (!propuesta) return
+  const habitual = form.contadorAsignado
+  aplicarUltimaRecepcion(propuesta.ultima, form, catalogos)
+  if (habitual != null) form.contadorAsignado = habitual
+  ultimaRepetida.value = propuesta.id
+  $q.notify({
+    type: 'positive',
+    message: 'Se llenó con su última recepción. Revisa lo que cambie esta vez.',
+  })
+}
 // El contador del formulario solo es obligatorio si alguna empresa a registrar no tiene uno habitual.
 const contadorObligatorio = computed(
   () =>
@@ -1489,25 +1469,6 @@ const onClienteChange = (clienteId) => {
   form.contadorAsignado = contadorPropuesto(cliente, catalogos.contadores)
 }
 
-// Confirmación del modal de autollenado: repite la última recepción del cliente y lo
-// fija. No toca periodo, archivos, observaciones ni firmas (son de cada entrega) y
-// revalida el campo de cliente como al elegirlo a mano. El autollenado es de un solo
-// cliente: si había un grupo elegido, se quita primero.
-const onAutollenadoConfirmar = async ({ clienteId, ultima }) => {
-  mostrarAutollenado.value = false
-  if (form.grupoId) {
-    form.grupoId = null
-    await nextTick() // deja correr el watch del grupo, que vacía el cliente
-  }
-  form.cliente = clienteId
-  onClienteChange(clienteId)
-  // Gana el contador habitual del cliente; si no tiene, el de su última recepción.
-  const habitual = form.contadorAsignado
-  aplicarUltimaRecepcion(ultima, form, catalogos)
-  if (habitual != null) form.contadorAsignado = habitual
-  await nextTick()
-  campoCliente.value?.validate()
-}
 const validarTamañoArchivos = (files) => {
   if (!files) return
   for (const file of files) {
@@ -1975,8 +1936,8 @@ const onSubmit = async () => {
 const resetForm = async () => {
   submitted.value = false
   form.grupoId = null
-  await nextTick() // el watch del grupo corre antes de vaciar lo demás
   form.cliente = null
+  ultimaRepetida.value = null
   form.clientesGrupo = []
   form.modoGrupo = 'EMPRESAS'
   form.asunto = ''
@@ -2025,6 +1986,12 @@ const limpiarFormulario = () => {
 .aviso-pendientes {
   background-color: $warning;
   color: $primary;
+}
+
+/* Propuesta de repetir la última recepción, debajo de quién entrega */
+.propuesta-ultima {
+  background-color: var(--dg-fondo-seleccion);
+  color: var(--dg-texto);
 }
 
 /* El campo de cliente abre el modal: que el cursor lo diga */

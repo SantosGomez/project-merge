@@ -35,7 +35,7 @@ describe('rebanada 50 · encabezado y secciones', () => {
   })
 
   test('secciones sin mayúsculas tipo inglés', () => {
-    contiene('1. Cliente y empresa que recibe')
+    contiene('1. ¿Quién entrega?')
     contiene('2. Clasificación y periodo')
     contiene('3. Prioridad y entrega')
     contiene('4. Archivos, observaciones y firmas')

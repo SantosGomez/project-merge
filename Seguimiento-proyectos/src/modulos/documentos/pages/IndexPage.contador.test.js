@@ -58,10 +58,11 @@ describe('Recepción — contador asignado obligatorio (rebanada 44)', () => {
     )
   })
 
-  test('el autollenado propone el contador habitual y, si no hay, el de la última recepción', () => {
-    const inicio = CODIGO.indexOf('const onAutollenadoConfirmar')
-    const bloque = CODIGO.slice(inicio, CODIGO.indexOf('campoCliente.value?.validate()', inicio))
-    assert.ok(bloque.indexOf('onClienteChange') < bloque.indexOf('aplicarUltimaRecepcion'))
+  test('repetir la última recepción respeta el contador habitual y, si no hay, usa el de esa recepción', () => {
+    const inicio = CODIGO.indexOf('const repetirUltima')
+    assert.notEqual(inicio, -1, 'falta repetirUltima')
+    const bloque = CODIGO.slice(inicio, CODIGO.indexOf('$q.notify', inicio))
+    assert.ok(bloque.indexOf('const habitual') < bloque.indexOf('aplicarUltimaRecepcion'))
     assert.match(bloque, /if \(habitual != null\) form\.contadorAsignado = habitual/)
   })
 })

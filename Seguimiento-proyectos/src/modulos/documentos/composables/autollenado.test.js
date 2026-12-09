@@ -1,7 +1,12 @@
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { CAMPOS_AUTOLLENADO, aplicarUltimaRecepcion, contadorPropuesto } from './autollenado.js'
+import {
+  CAMPOS_AUTOLLENADO,
+  aplicarUltimaRecepcion,
+  contadorPropuesto,
+  resumenUltimaRecepcion,
+} from './autollenado.js'
 
 const formVacio = () => ({
   empresaDca: null,
@@ -122,5 +127,24 @@ describe('contadorPropuesto: el contador habitual del cliente', () => {
 
   test('sin cliente elegido queda vacío', () => {
     assert.equal(contadorPropuesto(undefined, contadores), null)
+  })
+})
+
+describe('resumenUltimaRecepcion', () => {
+  test('arma una línea con asunto, tipos, prioridad y vía de entrega', () => {
+    assert.equal(
+      resumenUltimaRecepcion({
+        asunto: 'Entrega mensual',
+        tiposDocumento: ['Facturas', 'Estados de cuenta'],
+        prioridad: 'BAJA',
+        viaEntrega: 'PRESENCIAL',
+      }),
+      'Entrega mensual · Facturas, Estados de cuenta · Baja · Físico',
+    )
+  })
+
+  test('omite lo que falta y sin recepción devuelve texto vacío', () => {
+    assert.equal(resumenUltimaRecepcion({ asunto: 'Solo asunto' }), 'Solo asunto')
+    assert.equal(resumenUltimaRecepcion(null), '')
   })
 })

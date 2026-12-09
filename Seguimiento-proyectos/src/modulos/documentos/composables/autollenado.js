@@ -57,6 +57,34 @@ export const aplicarUltimaRecepcion = (ultima, form, catalogos = {}) => {
   return true
 }
 
+const PRIORIDAD_VISIBLE = Object.freeze({
+  BAJA: 'Baja',
+  MEDIA: 'Media',
+  ALTA: 'Alta',
+  URGENTE: 'Urgente',
+})
+
+/**
+ * Una línea con lo esencial de la última recepción, para proponerla debajo del
+ * campo del cliente: «Asunto · Tipos · Prioridad · Vía». Omite lo que falte.
+ *
+ * @param {object | null | undefined} ultima - `ultima` del cliente frecuente.
+ * @returns {string}
+ */
+export const resumenUltimaRecepcion = (ultima) => {
+  if (!ultima) return ''
+  return [
+    ultima.asunto,
+    (ultima.tiposDocumento ?? []).join(', '),
+    PRIORIDAD_VISIBLE[ultima.prioridad],
+    VIA_DEL_FORMULARIO[ultima.viaEntrega] === 'Correo Electrónico'
+      ? 'Correo electrónico'
+      : VIA_DEL_FORMULARIO[ultima.viaEntrega],
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 /**
  * Contador que se propone al elegir un cliente: su contador habitual, siempre
  * que siga en el catálogo de contadores de documentos. Si no, `null` y la

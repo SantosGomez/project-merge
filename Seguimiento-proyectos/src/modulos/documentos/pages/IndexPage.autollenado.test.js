@@ -8,89 +8,68 @@ const PAGINA = fs.readFileSync(`${RAIZ}IndexPage.vue`, 'utf8')
 const API = fs.readFileSync(`${RAIZ}../servicios/api.js`, 'utf8')
 
 const PLANTILLA = PAGINA.replace(/<!--[\s\S]*?-->/g, '')
-const CODIGO = PAGINA.replace(/<!--[\s\S]*?-->/g, '')
-  .replace(/\/\*[\s\S]*?\*\//g, '')
-  .replace(/(^|[^:])\/\/.*$/gm, '$1')
+const CODIGO = PLANTILLA.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
 
-/** Cuerpo del manejador de confirmación del autollenado. */
-function cuerpoDelManejador() {
-  const inicio = CODIGO.indexOf('const onAutollenadoConfirmar')
-  assert.notEqual(inicio, -1, 'no se encontró `const onAutollenadoConfirmar`')
-  const resto = CODIGO.slice(inicio + 5)
-  const fin = resto.search(/\nconst [a-zA-Z_$]/)
-  return fin === -1 ? CODIGO.slice(inicio) : CODIGO.slice(inicio, inicio + 5 + fin)
+/** Cuerpo de una función flecha de primer nivel, hasta su `}` de cierre. */
+const cuerpo = (nombre) => {
+  const inicio = CODIGO.indexOf(nombre)
+  assert.notEqual(inicio, -1, `falta ${nombre}`)
+  return CODIGO.slice(inicio, CODIGO.indexOf('\n}', inicio))
 }
 
-describe('Recepción — autollenado con cliente frecuente', () => {
+describe('Recepción — se propone repetir la última recepción de quien entrega', () => {
   test('la API expone obtenerClientesFrecuentes', () => {
     assert.match(API, /export async function obtenerClientesFrecuentes\(/)
     assert.match(API, /get\(`\$\{BASE_DOC\}\/clientes\/frecuentes`\)/)
   })
 
-  test('la vista importa el modal y la lógica del autollenado', () => {
-    assert.match(
-      CODIGO,
-      /import AutollenadoDialogo from '@\/modulos\/documentos\/components\/AutollenadoDialogo\.vue'/,
-    )
-    assert.match(CODIGO, /from '@\/modulos\/documentos\/composables\/autollenado\.js'/)
-    assert.match(CODIGO, /aplicarUltimaRecepcion/)
+  test('ya no hay botón ni modal de Autollenar', () => {
+    assert.doesNotMatch(PLANTILLA, /label="Autollenar"/)
+    assert.doesNotMatch(CODIGO, /AutollenadoDialogo|mostrarAutollenado|onAutollenadoConfirmar/)
     assert.doesNotMatch(
       CODIGO,
       /aplicarPlantilla|TIPOS_RECEPCION/,
       'ya no hay plantillas ficticias',
     )
-    assert.match(CODIGO, /obtenerClientesFrecuentes/)
   })
 
-  test('el botón de autollenar tiene tooltip y se apaga sin clientes frecuentes', () => {
-    const inicio = PLANTILLA.indexOf('label="Autollenar"')
-    assert.notEqual(inicio, -1, 'falta el botón Autollenar')
-    const bloque = PLANTILLA.slice(inicio, PLANTILLA.indexOf('</q-btn>', inicio))
-    assert.match(bloque, /<q-tooltip[\s>]/)
-    assert.match(bloque, /:disable="!clientesFrecuentes\.length( \|\| formularioBloqueado)?"/)
+  test('la propuesta va debajo de quién entrega y antes de la sección 2', () => {
+    const campo = PLANTILLA.indexOf('name="cliente"')
+    const propuesta = PLANTILLA.indexOf('v-if="propuestaUltima"')
+    const seccion2 = PLANTILLA.indexOf('2. Clasificación y periodo')
+    assert.notEqual(propuesta, -1, 'falta la propuesta')
+    assert.ok(campo < propuesta && propuesta < seccion2)
+    const bloque = PLANTILLA.slice(propuesta, PLANTILLA.indexOf('</q-banner>', propuesta))
+    assert.match(bloque, /\{\{ propuestaUltima\.texto \}\}/)
+    assert.match(bloque, /label="Repetir"[\s\S]*?@click="repetirUltima"/)
+    assert.match(bloque, /<q-tooltip>/)
   })
 
-  test('el botón de autollenar va arriba, en la sección 1, y no al pie del formulario', () => {
-    const seccion1 = PLANTILLA.indexOf('1. Cliente y empresa que recibe')
-    const boton = PLANTILLA.indexOf('label="Autollenar"')
-    const cliente = PLANTILLA.indexOf('name="cliente"')
-    const registrar = PLANTILLA.indexOf('label="Registrar y generar acuse"')
-    assert.notEqual(seccion1, -1, 'falta el título de la sección 1')
-    assert.ok(
-      boton > seccion1 && boton < cliente,
-      'Autollenar debe ir entre el título y el campo Cliente',
+  test('el resumen sale de la última recepción real y desaparece al repetirla', () => {
+    assert.match(CODIGO, /texto: resumenUltimaRecepcion\(ultima\)/)
+    assert.match(CODIGO, /if \(!ultima \|\| ultimaRepetida\.value === id\) return null/)
+    assert.match(cuerpo('const repetirUltima'), /ultimaRepetida\.value = propuesta\.id/)
+  })
+
+  test('con un grupo se propone la de la empresa principal o la primera empresa marcada', () => {
+    assert.match(
+      CODIGO,
+      /usaVariasEmpresas\.value\s*\? form\.clientesGrupo\.find\(\(c\) => ultimasRecepciones\.value\[c\]\)\s*: form\.cliente/,
     )
-    assert.equal(
-      PLANTILLA.indexOf('label="Autollenar"', boton + 1),
-      -1,
-      'solo debe haber un botón Autollenar',
-    )
-    assert.ok(boton < registrar)
   })
 
-  test('el modal recibe los clientes frecuentes y sus últimas recepciones, y avisa al confirmar', () => {
-    const inicio = PLANTILLA.indexOf('<AutollenadoDialogo')
-    assert.notEqual(inicio, -1, 'IndexPage no usa AutollenadoDialogo')
-    const etiqueta = PLANTILLA.slice(inicio, PLANTILLA.indexOf('/>', inicio))
-    assert.match(etiqueta, /v-model="mostrarAutollenado"/)
-    assert.match(etiqueta, /:clientes="opcionesClientesFrecuentes"/)
-    assert.match(etiqueta, /:ultimas="ultimasRecepciones"/)
-    assert.match(etiqueta, /@confirmar="onAutollenadoConfirmar"/)
+  test('repetir no toca el periodo, los archivos ni las firmas', () => {
+    const c = cuerpo('const repetirUltima')
+    assert.match(c, /aplicarUltimaRecepcion\(propuesta\.ultima, form, catalogos\)/)
+    assert.doesNotMatch(c, /form\.periodo\s*=/)
+    assert.doesNotMatch(c, /form\.archivos\s*=/)
+    assert.doesNotMatch(c, /firma/i)
   })
 
-  test('confirmar repite la última recepción, fija el cliente y revalida el campo', () => {
-    const cuerpo = cuerpoDelManejador()
-    assert.match(cuerpo, /aplicarUltimaRecepcion\(ultima, form, catalogos\)/)
-    assert.match(cuerpo, /form\.cliente = clienteId/)
-    assert.match(cuerpo, /campoCliente\.value\?\.validate\(\)/)
-    assert.match(cuerpo, /mostrarAutollenado\.value = false/)
-  })
-
-  test('el autollenado no toca el periodo ni los archivos', () => {
-    const cuerpo = cuerpoDelManejador()
-    assert.doesNotMatch(cuerpo, /form\.periodo\s*=/)
-    assert.doesNotMatch(cuerpo, /form\.archivos\s*=/)
-    assert.doesNotMatch(cuerpo, /form\.firma(Cliente|Recepcion)/)
+  test('elegir otro cliente o grupo, o limpiar, vuelve a proponer', () => {
+    for (const funcion of ['const elegirCliente', 'const elegirGrupo', 'const resetForm']) {
+      assert.match(cuerpo(funcion), /ultimaRepetida\.value = null/, funcion)
+    }
   })
 
   test('los clientes frecuentes se cargan al montar, sin bloquear el formulario si fallan', () => {

@@ -11,7 +11,7 @@ const INDEX = leer('./IndexPage.vue')
 const CLIENTES = leer('./ClientesPage.vue')
 const SEGUIMIENTO = leer('./SeguimientoPage.vue')
 const ENTREGA_CLIENTE = leer('../components/EntregaClienteDialog.vue')
-const AUTOLLENADO = leer('../components/AutollenadoDialogo.vue')
+const SELECTOR_CLIENTE = leer('../components/SelectorClienteDialogo.vue')
 const PANEL_CLIENTE = leer('../components/EntregasClientePanel.vue')
 const EXPEDIENTE = leer('../components/ExpedienteClienteDialog.vue')
 
@@ -159,9 +159,8 @@ describe('Documentos — botones modernos', () => {
     assert.match(boton(PANEL_CLIENTE, 'label="Cerrar"'), /boton-moderno/)
   })
 
-  test('Autollenado y expediente', () => {
-    assert.match(boton(AUTOLLENADO, 'label="Cancelar"'), /boton-tonal/)
-    assert.match(boton(AUTOLLENADO, 'label="Repetir en el formulario"'), /boton-moderno/)
+  test('Selector de cliente o grupo y expediente', () => {
+    assert.match(boton(SELECTOR_CLIENTE, 'label="Usar este grupo"'), /boton-moderno/)
     assert.match(boton(EXPEDIENTE, 'label="Cerrar"'), /boton-tonal/)
   })
 

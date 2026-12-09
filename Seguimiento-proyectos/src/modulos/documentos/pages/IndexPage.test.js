@@ -403,8 +403,9 @@ describe('D8 · el cliente se elige en un modal con búsqueda y cuadrícula', ()
   test('el modal recibe las opciones y el cliente elegido, y avisa al elegir', () => {
     const etiqueta = etiquetaSelector()
     assert.match(etiqueta, /v-model="mostrarSelectorCliente"/)
-    // Con un grupo elegido solo ofrece las empresas del grupo (`opcionesClientesElegibles`).
-    assert.match(etiqueta, /:clientes="opcionesClientesElegibles"/)
+    // El mismo modal ofrece los clientes y los grupos.
+    assert.match(etiqueta, /:clientes="opcionesClientes"/)
+    assert.match(etiqueta, /:grupos="opcionesGruposSelector"/)
     assert.match(etiqueta, /:seleccionado="form\.cliente"/)
     assert.match(etiqueta, /@elegir="elegirCliente"/)
   })
@@ -414,7 +415,7 @@ describe('D8 · el cliente se elige en un modal con búsqueda y cuadrícula', ()
   })
 
   test('el botón que abre el modal tiene aria-label y tooltip', () => {
-    const inicio = PLANTILLA.indexOf('aria-label="Buscar y elegir cliente"')
+    const inicio = PLANTILLA.indexOf('aria-label="Buscar y elegir quién entrega"')
     assert.notEqual(inicio, -1, 'falta el aria-label del botón de elegir cliente')
     const fin = PLANTILLA.indexOf('</q-btn>', inicio)
     assert.match(PLANTILLA.slice(inicio, fin), /<q-tooltip>/)
@@ -488,10 +489,14 @@ describe('Campos sin tooltip redundante', () => {
     const fin = PLANTILLA.indexOf('</q-input>', marca)
     const campo = PLANTILLA.slice(inicio, fin)
 
-    assert.match(campo, /:model-value="etiquetaCliente"/, 'el campo muestra el cliente elegido')
+    assert.match(
+      campo,
+      /:model-value="etiquetaQuienEntrega"/,
+      'el campo muestra el cliente o grupo elegido',
+    )
     assert.doesNotMatch(
       campo,
-      /<q-tooltip[^>]*>\{\{\s*etiquetaCliente\s*\}\}<\/q-tooltip>/,
+      /<q-tooltip[^>]*>\{\{\s*etiqueta(Cliente|QuienEntrega)\s*\}\}<\/q-tooltip>/,
       'no repite el nombre en un tooltip',
     )
   })
