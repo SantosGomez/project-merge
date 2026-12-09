@@ -1,7 +1,7 @@
 {
-  "name": "Seguimiento de Contadores",
-  "short_name": "Seguimiento",
-  "description": "Seguimiento de los casos de los contadores de Grupo DelGrow S.C.",
+  "name": "Delgrow Flow",
+  "short_name": "Delgrow Flow",
+  "description": "Aplicación con módulos para los contadores de Grupo DelGrow S.C.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",

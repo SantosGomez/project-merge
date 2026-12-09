@@ -27,8 +27,8 @@ describe('PWA: manifest', () => {
   })
 
   it('lleva el nombre, idioma y colores de la app', () => {
-    assert.equal(manifest.name, 'Seguimiento de Contadores')
-    assert.equal(manifest.short_name, 'Seguimiento')
+    assert.equal(manifest.name, 'Delgrow Flow')
+    assert.equal(manifest.short_name, 'Delgrow Flow')
     assert.equal(manifest.lang, 'es')
     assert.equal(manifest.theme_color, '#111e30', 'el azul del menú ($primary)')
     assert.equal(manifest.background_color, '#111e30')
