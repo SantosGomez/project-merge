@@ -173,6 +173,16 @@ export const cambiarAccesoDocumentos = (form, tieneAcceso) => {
   aplicarRol(m)
 }
 
+/**
+ * Da o quita el acceso a Seguimiento (101). Apagar deja todas sus secciones en «Sin acceso» (se guardan como
+ * excepción; el rol general no cambia); encender quita las excepciones y cada sección vuelve al nivel del rol.
+ */
+export const cambiarAccesoSeguimiento = (form, tieneAcceso) => {
+  const m = moduloDe(form, 'seguimiento')
+  m.tieneAcceso = tieneAcceso
+  for (const s of m.secciones) s.nivel = tieneAcceso ? s.nivelDelRol : 'sin_acceso'
+}
+
 /** Pone cada sección de los módulos con acceso en el nivel que da el rol. Se guarda con «Guardar». */
 export const restablecerSegunRol = (form) => {
   for (const m of form.modulos) {
@@ -199,7 +209,7 @@ export const hayCambiosDePermisos = (original, form) =>
 /**
  * Cuerpo del PUT con solo lo que cambió. Si cambia el rol en Documentos se mandan todas las
  * secciones del módulo, para que el servidor borre las excepciones que ya coinciden con el rol nuevo.
- * Seguimiento nunca manda rol: lo da el rol general de la cuenta.
+ * Seguimiento nunca manda rol (lo da el rol general de la cuenta) y, apagado, manda sus secciones en «Sin acceso».
  * @returns {{ modulos: Array }}
  */
 export const cuerpoParaGuardar = (original, form) => {
@@ -210,7 +220,7 @@ export const cuerpoParaGuardar = (original, form) => {
       if (antes.tieneAcceso) modulos.push({ modulo: m.modulo, rol: null })
       continue
     }
-    if (!m.tieneAcceso) continue
+    if (!m.tieneAcceso && m.modulo !== 'seguimiento') continue
     const rolCambio = m.modulo === 'documentos' && (m.rol !== antes.rol || !antes.tieneAcceso)
     const secciones = m.secciones
       .filter((s, i) => rolCambio || s.nivel !== antes.secciones[i].nivel)

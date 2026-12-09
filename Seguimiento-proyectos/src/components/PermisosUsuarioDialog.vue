@@ -47,7 +47,25 @@
           >
             <div class="permisos-modulo__cabecera">
               <h3 class="permisos-modulo__titulo">{{ NOMBRES_MODULO[modulo.modulo] }}</h3>
-              <div v-if="modulo.modulo === 'documentos'" class="permisos-modulo__controles">
+              <div v-if="modulo.modulo === 'seguimiento'" class="permisos-modulo__controles">
+                <q-toggle
+                  :model-value="modulo.tieneAcceso"
+                  label="Tiene acceso"
+                  :disable="guardando || esAdministrador || esSistemas"
+                  @update:model-value="(valor) => cambiarAccesoSeguimiento(form, valor)"
+                >
+                  <q-tooltip>
+                    {{
+                      esAdministrador
+                        ? 'Una cuenta administradora siempre tiene acceso a Seguimiento.'
+                        : esSistemas
+                          ? 'Sistemas entra a Seguimiento por sus secciones; cámbialas abajo.'
+                          : 'Quita o devuelve el acceso de esta persona a Seguimiento. No cambia su rol general.'
+                    }}
+                  </q-tooltip>
+                </q-toggle>
+              </div>
+              <div v-else-if="modulo.modulo === 'documentos'" class="permisos-modulo__controles">
                 <q-toggle
                   :model-value="modulo.tieneAcceso"
                   label="Tiene acceso"
@@ -91,13 +109,22 @@
             </div>
 
             <p v-if="modulo.modulo === 'seguimiento'" class="permisos-modulo__nota">
-              <template v-if="modulo.tieneAcceso">
-                El acceso a Seguimiento lo da su rol general ({{ formatearRol(modulo.rol) }}); aquí
-                solo ajustas cada sección.
+              <template v-if="esAdministrador">
+                Es una cuenta administradora: siempre tiene acceso a Seguimiento. Aquí solo ajustas
+                cada sección.
+              </template>
+              <template v-else-if="esSistemas">
+                Sistemas entra a Seguimiento solo por las secciones de abajo (por su rol, Mi
+                Calendario). Para quitárselo, cambia esas secciones; su rol general no cambia.
+              </template>
+              <template v-else-if="modulo.tieneAcceso">
+                Su rol general es {{ formatearRol(modulo.rol) }} y no cambia. Si quitas el acceso,
+                todas las secciones quedan en «Sin acceso»; al volver a darlo, cada una regresa al
+                nivel de su rol.
               </template>
               <template v-else>
-                Esta cuenta no tiene Seguimiento: el acceso a ese módulo lo da su rol general, por
-                eso sus secciones están deshabilitadas.
+                Sin acceso a Seguimiento. Activa «Tiene acceso» para que cada sección vuelva al
+                nivel de su rol ({{ formatearRol(modulo.rol) }}).
               </template>
             </p>
             <p v-else-if="esAdministrador" class="permisos-modulo__nota">
@@ -221,6 +248,7 @@ import {
   OPCIONES_ROL_DOCUMENTOS,
   ayudaDeSeccion,
   cambiarAccesoDocumentos,
+  cambiarAccesoSeguimiento,
   cambiarRolDocumentos,
   cuerpoParaGuardar,
   etiquetaNivel,
@@ -236,7 +264,8 @@ import {
 /*
  * Directorio de Usuarios: módulos y secciones a los que entra una cuenta, con su nivel (sin acceso,
  * solo lectura o puede editar). El rol da el nivel de partida; por persona se guardan solo las
- * excepciones. Seguimiento no tiene interruptor: su acceso lo da el rol general de la cuenta.
+ * excepciones. Cada módulo tiene su interruptor «Tiene acceso»; el de Seguimiento no cambia el rol general:
+ * apagarlo deja todas sus secciones en «Sin acceso» y encenderlo las devuelve al nivel del rol.
  */
 const dialogoAbierto = defineModel({ type: Boolean, default: false })
 const props = defineProps({
@@ -263,10 +292,13 @@ const cargando = ref(false)
 const guardando = ref(false)
 const error = ref('')
 
-/** Una cuenta administradora siempre tiene Documentos: no se le quita el acceso. */
-const esAdministrador = computed(
-  () => form.value?.modulos.find((m) => m.modulo === 'seguimiento')?.rol === 'administrador',
-)
+const rolGeneral = computed(() => form.value?.modulos.find((m) => m.modulo === 'seguimiento')?.rol)
+
+/** Una cuenta administradora siempre tiene Seguimiento y Documentos: no se le quita el acceso. */
+const esAdministrador = computed(() => rolGeneral.value === 'administrador')
+
+/** Sistemas entra a Seguimiento solo por sus secciones (Mi Calendario): su interruptor va bloqueado. */
+const esSistemas = computed(() => rolGeneral.value === 'usuarios_de_sistema')
 
 const hayDatosSinGuardar = computed(
   () =>

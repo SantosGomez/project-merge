@@ -323,7 +323,7 @@ describe('65b: pantallas', () => {
     assert.match(dialogo, /Restablecer según el rol/)
     assert.match(dialogo, /Tiene acceso/)
     assert.match(dialogo, /Según su rol:/)
-    assert.match(dialogo, /lo da su rol general/)
+    assert.match(dialogo, /Su rol general es/)
   })
 
   it('el diálogo limpia su estado al cerrar y carga antes de mostrarse, con Guardar apagado mientras carga', () => {

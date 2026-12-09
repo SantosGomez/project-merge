@@ -22,6 +22,7 @@ const MINIMOS = {
   'honorarios.test.js': 44,
   'permisosCatalogo.test.js': 8,
   'permisosPorSeccion.test.js': 25,
+  'interruptorSeguimiento.test.js': 15,
   'permisosDocumentosRutas.test.js': 40,
   'documentosResumen.test.js': 5,
   'permisosSeguimiento.test.js': 30,

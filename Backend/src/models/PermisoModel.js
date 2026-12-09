@@ -1,11 +1,12 @@
 const { query, conTransaccion } = require('../config/db');
 const { modulosDeUsuario, fijarRolDeModulo, MODULOS_POR_ROL } = require('./UsuarioModuloModel');
-const { modulosDelCatalogo, seccionesDe, nivelPorOmision, puedeRecibirSeccion } = require('../config/permisos');
+const { CATALOGO, modulosDelCatalogo, seccionesDe, nivelPorOmision, puedeRecibirSeccion } = require('../config/permisos');
 
 /**
  * Permisos por sección (rebanada 65a).
  * Nivel efectivo = excepción guardada en `usuario_permisos` ?? nivel por omisión del rol.
  * Una cuenta sin un módulo tiene todas sus secciones en `sin_acceso`, sin importar las excepciones.
+ * Seguimiento no se quita de `usuario_modulos`: su `tieneAcceso` es falso cuando todas sus secciones están en `sin_acceso`.
  */
 
 /** Error de validación que se detecta dentro de la transacción (el controlador lo responde con su estado). */
@@ -47,18 +48,23 @@ function construirDetalle(cuenta, modulosCuenta, excepciones) {
     const fila = modulosCuenta.find((m) => m.modulo === modulo);
     const rol = rolEnModulo(cuenta, modulo, fila);
     const secciones = seccionesDe(modulo).map((seccion) => {
-      const nivelDelRol = fila ? nivelPorOmision(modulo, rol, seccion) : 'sin_acceso';
+      // Seguimiento sin fila (cuenta que solo tiene Documentos): se muestra apagado pero con el nivel del rol general,
+      // para que encenderlo (101) cree la fila y deje cada sección en ese nivel.
+      const nivelDelRol = fila || modulo === 'seguimiento' ? nivelPorOmision(modulo, rol, seccion) : 'sin_acceso';
       // Una excepción guardada en una sección que el rol no puede recibir (65e) no cuenta.
       const recibe = puedeRecibirSeccion(modulo, rol, seccion);
       const excepcion = fila && recibe ? excepciones.get(`${modulo}|${seccion}`) : undefined;
       return {
         seccion,
-        nivel: excepcion ?? nivelDelRol,
+        nivel: fila ? (excepcion ?? nivelDelRol) : 'sin_acceso',
         nivelDelRol,
         personalizado: excepcion !== undefined && excepcion !== nivelDelRol,
       };
     });
-    return { modulo, rol, tieneAcceso: Boolean(fila), secciones };
+    // Rebanada 101: Seguimiento se apaga dejando todas sus secciones en sin_acceso (el rol general no cambia).
+    const conSeccionAbierta = secciones.some((s) => s.nivel !== 'sin_acceso');
+    const tieneAcceso = Boolean(fila) && (modulo !== 'seguimiento' || conSeccionAbierta);
+    return { modulo, rol, tieneAcceso, secciones };
   });
 }
 
@@ -157,10 +163,30 @@ async function guardarPermisos(cuenta, modulos, actualizadoPor) {
       cambios.push({ tipo: 'rol', modulo: m.modulo, rol: m.rol });
     }
 
+    // 101: encender Seguimiento en una cuenta sin fila la crea con su rol general (el de la base, nunca el del cliente).
+    for (const m of modulos) {
+      const enciende = m.modulo === 'seguimiento' && m.secciones.some((s) => s.nivel !== 'sin_acceso');
+      if (!enciende) continue;
+      const tieneFila = (await modulosDeUsuario(cuenta, ejecutar)).some((x) => x.modulo === 'seguimiento');
+      if (tieneFila) continue;
+      if (!CATALOGO.seguimiento.roles.includes(cuenta.rol)) {
+        throw new ErrorDePermisos(
+          400,
+          'No se puede dar acceso a Seguimiento',
+          'una cuenta sin rol general válido',
+          'Asigna a la cuenta un rol general en Usuarios y vuelve a guardar',
+        );
+      }
+      await fijarRolDeModulo(cuenta.id, 'seguimiento', cuenta.rol, ejecutar);
+      cambios.push({ tipo: 'rol', modulo: 'seguimiento', rol: cuenta.rol });
+    }
+
     const modulosCuenta = await modulosDeUsuario(cuenta, ejecutar);
     for (const m of modulos) {
       const fila = modulosCuenta.find((x) => x.modulo === m.modulo);
       for (const { seccion, nivel } of m.secciones) {
+        // Una cuenta sin Seguimiento ya está en sin_acceso: apagarlo de nuevo no hay nada que guardar.
+        if (!fila && m.modulo === 'seguimiento' && nivel === 'sin_acceso') continue;
         if (!fila) {
           throw new ErrorDePermisos(
             400,
