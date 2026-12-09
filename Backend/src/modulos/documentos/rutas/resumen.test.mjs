@@ -44,6 +44,20 @@ describe('rutaResumen', () => {
     assert.match(sql, /cliente_contador/);
   });
 
+  test('la consulta trae tipo, vía y las primeras veces del historial, y la respuesta suma tiempos, top y volumen', async () => {
+    const pool = baseCon([
+      fila({ id: 1, tipo: 'Factura', via: 'CORREO', fechaRecepcionHora: '2026-12-02 09:00:00', enProceso: '2026-12-03 09:00:00' }),
+    ]);
+    const { body } = await rutaResumen(pool, { periodo: '2026-12' }, HOY);
+    const { sql } = pool.consultas[0];
+    assert.match(sql, /documento_historial/);
+    assert.match(sql, /MIN\(h\.created_at\)/);
+    assert.match(sql, /tipos_documento/);
+    assert.equal(body.tiempos[0].promedioDias, 1);
+    assert.equal(body.topClientes.masDocumentos[0].cliente, 'Cliente Uno');
+    assert.equal(body.volumen.porTipo[0].tipo, 'Factura');
+  });
+
   test('sin periodo usa el mes en curso', async () => {
     const { body } = await rutaResumen(baseCon([]), {}, HOY);
     assert.equal(body.periodo, '2026-12');

@@ -6,7 +6,8 @@ const dos = (n) => String(n).padStart(2, '0');
 /**
  * GET /resumen?periodo=AAAA-MM
  *
- * Resumen del administrador: cifras clave, carga por contador y documentos que requieren atención.
+ * Resumen del administrador: cifras clave, carga por contador, documentos que requieren atención, tiempos
+ * por etapa, clientes con más movimiento y volumen por tipo y vía (estos tres, solo de lo recibido en el mes).
  * Mismo criterio de periodo que GET /documentos (lo recibido en el mes por fecha de recepción, más lo que
  * sigue vivo de meses anteriores); aquí «vivo» incluye los completados que aún no se entregan al cliente.
  * El contador de un documento es `contador_id` y, si no lo tiene, el primero de `cliente_contador`.
@@ -38,9 +39,18 @@ export async function rutaResumen(pool, query = {}, hoy = new Date()) {
       `SELECT d.id, d.folio, c.nombre AS cliente, d.estado,
               DATE_FORMAT(d.fecha_recepcion, '%Y-%m-%d') AS fechaRecepcion,
               DATE_FORMAT(d.fecha_limite_sla, '%Y-%m-%d') AS fechaLimite,
-              u.id AS contadorId, u.nombre AS contador
+              u.id AS contadorId, u.nombre AS contador, d.cliente_id AS clienteId,
+              t.nombre AS tipo, d.via_entrega AS via,
+              DATE_FORMAT(d.fecha_recepcion, '%Y-%m-%d %H:%i:%s') AS fechaRecepcionHora,
+              (SELECT DATE_FORMAT(MIN(h.created_at), '%Y-%m-%d %H:%i:%s') FROM documento_historial h
+                WHERE h.documento_id = d.id AND h.estado_nuevo = 'EN_PROCESO') AS enProceso,
+              (SELECT DATE_FORMAT(MIN(h.created_at), '%Y-%m-%d %H:%i:%s') FROM documento_historial h
+                WHERE h.documento_id = d.id AND h.estado_nuevo = 'COMPLETADO') AS completado,
+              (SELECT DATE_FORMAT(MIN(h.created_at), '%Y-%m-%d %H:%i:%s') FROM documento_historial h
+                WHERE h.documento_id = d.id AND h.estado_nuevo = 'ENTREGADO_CLIENTE') AS entregado
        FROM documentos d
        JOIN clientes c ON c.id = d.cliente_id
+       JOIN tipos_documento t ON t.id = d.tipo_doc_id
        LEFT JOIN usuarios u ON u.id = COALESCE(
          d.contador_id,
          (SELECT MIN(cc.usuario_id) FROM cliente_contador cc WHERE cc.cliente_id = d.cliente_id))

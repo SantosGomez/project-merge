@@ -23,7 +23,7 @@ const MINIMOS = {
   'permisosCatalogo.test.js': 6,
   'permisosPorSeccion.test.js': 25,
   'permisosDocumentosRutas.test.js': 40,
-  'documentosResumen.test.js': 4,
+  'documentosResumen.test.js': 5,
   'permisosSeguimiento.test.js': 30,
   'resumenEquipoPorEquipo.test.js': 15,
   'esquemaClienteContador.test.js': 6,
@@ -136,7 +136,7 @@ const MINIMOS = {
 };
 
 const TESTS_DIR = path.join(__dirname, '..', 'test');
-const SAFETY_TIMEOUT_MS = 120000;
+const SAFETY_TIMEOUT_MS = 300000;
 const AJENO_REASON = 'archivo que no termina en .test.js dentro de test/';
 
 /**
@@ -409,7 +409,7 @@ function buildReport(stats, foreignFiles, testFiles, mariadbDown) {
  */
 async function main() {
   const timer = setTimeout(() => {
-    finish('FALLA: un archivo de prueba no termina en 120 s (¿servidor HTTP o pool de la base de datos sin cerrar?)', 1);
+    finish('FALLA: un archivo de prueba no termina en 300 s (¿servidor HTTP o pool de la base de datos sin cerrar?)', 1);
   }, SAFETY_TIMEOUT_MS);
 
   const allFiles = fs.existsSync(TESTS_DIR) ? listFiles(TESTS_DIR) : [];

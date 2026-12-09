@@ -243,6 +243,193 @@
           </q-card>
         </div>
       </div>
+
+      <div class="row q-col-gutter-md q-mt-none">
+        <!-- Tiempos de atención -->
+        <div class="col-12 col-md-6">
+          <q-card
+            class="shadow-1 rounded-borders bg-white full-height"
+            data-prueba="resumen-tiempos"
+          >
+            <q-card-section>
+              <h2 class="text-h6 text-weight-bold text-grey-8 q-my-none">Tiempos de atención</h2>
+              <div class="text-caption text-dg-texto-tenue">
+                Días promedio que tarda cada etapa, de los documentos recibidos en {{ nombreMes }}.
+                Solo cuentan los que ya la completaron.
+              </div>
+            </q-card-section>
+            <q-list separator>
+              <q-expansion-item
+                v-for="etapa in resumen.tiempos"
+                :key="etapa.clave"
+                :disable="!etapa.porContador.length"
+                expand-icon="expand_more"
+                :data-prueba="`tiempo-${etapa.clave}`"
+              >
+                <template #header>
+                  <q-item-section>
+                    <q-item-label class="text-weight-medium text-dg-texto">
+                      {{ etapaDeTiempo(etapa.clave).titulo }}
+                    </q-item-label>
+                    <q-item-label caption class="text-dg-texto-secundario">
+                      {{ etapa.documentos }}
+                      {{ etapa.documentos === 1 ? 'documento' : 'documentos' }}
+                      <template v-if="etapa.porContador.length">
+                        · toca para ver por contador</template
+                      >
+                    </q-item-label>
+                  </q-item-section>
+                  <q-item-section side>
+                    <span
+                      :class="[
+                        'text-weight-bold',
+                        etapa.promedioDias === null ? 'text-dg-texto-secundario' : 'text-primary',
+                      ]"
+                    >
+                      {{ textoDePromedio(etapa.promedioDias) }}
+                    </span>
+                  </q-item-section>
+                  <q-tooltip>{{ etapaDeTiempo(etapa.clave).ayuda }}</q-tooltip>
+                </template>
+                <q-list dense class="bg-grey-1">
+                  <q-item v-for="fila in etapa.porContador" :key="fila.contadorId ?? 'sin'">
+                    <q-item-section>
+                      <q-item-label class="text-dg-texto" style="overflow-wrap: anywhere">
+                        {{ fila.contador }}
+                      </q-item-label>
+                    </q-item-section>
+                    <q-item-section side class="text-dg-texto">
+                      <span>
+                        {{ textoDePromedio(fila.promedioDias) }} · {{ fila.documentos }}
+                        {{ fila.documentos === 1 ? 'doc.' : 'docs.' }}
+                      </span>
+                    </q-item-section>
+                  </q-item>
+                </q-list>
+              </q-expansion-item>
+            </q-list>
+            <q-card-section
+              v-if="resumen.tiempos.every((e) => e.promedioDias === null)"
+              class="text-dg-texto-secundario"
+              data-prueba="resumen-tiempos-vacio"
+            >
+              Aún no hay etapas completadas para medir en {{ nombreMes }}. Aparecerán cuando se
+              entreguen documentos al contador.
+            </q-card-section>
+          </q-card>
+        </div>
+
+        <!-- Clientes con más movimiento -->
+        <div class="col-12 col-md-6">
+          <q-card
+            class="shadow-1 rounded-borders bg-white full-height"
+            data-prueba="resumen-clientes"
+          >
+            <q-card-section>
+              <h2 class="text-h6 text-weight-bold text-grey-8 q-my-none">
+                Clientes con más movimiento
+              </h2>
+              <div class="text-caption text-dg-texto-tenue">
+                Hasta 5 clientes con más documentos recibidos en {{ nombreMes }} y hasta 5 con más
+                vencidos.
+              </div>
+            </q-card-section>
+            <q-card-section class="q-pt-none">
+              <div
+                v-for="lista in listasClientes"
+                :key="lista.clave"
+                class="q-mb-md"
+                :data-prueba="`clientes-${lista.clave}`"
+              >
+                <div class="text-subtitle2 text-weight-bold text-dg-texto">{{ lista.titulo }}</div>
+                <template v-if="lista.filas.length">
+                  <div v-for="fila in lista.filas" :key="fila.cliente" class="fila-barra">
+                    <span class="etiqueta-barra-ancha text-dg-texto">
+                      {{ fila.cliente }}
+                      <q-tooltip>{{ fila.cliente }}</q-tooltip>
+                    </span>
+                    <q-linear-progress
+                      rounded
+                      size="12px"
+                      :color="lista.color"
+                      :track-color="lista.fondo"
+                      :value="porcentajeDeBarra(fila[lista.campo], lista.maximo) / 100"
+                      class="barra-resumen"
+                      :aria-label="`${fila.cliente}: ${fila[lista.campo]} ${lista.unidad}`"
+                    />
+                    <span class="cifra-barra text-dg-texto">{{ fila[lista.campo] }}</span>
+                  </div>
+                </template>
+                <div
+                  v-else
+                  class="text-dg-texto-secundario"
+                  :data-prueba="`clientes-${lista.clave}-vacio`"
+                >
+                  {{ lista.vacio }}
+                </div>
+              </div>
+            </q-card-section>
+          </q-card>
+        </div>
+
+        <!-- Volumen por tipo y vía -->
+        <div class="col-12">
+          <q-card class="shadow-1 rounded-borders bg-white" data-prueba="resumen-volumen">
+            <q-card-section>
+              <h2 class="text-h6 text-weight-bold text-grey-8 q-my-none">Volumen por tipo y vía</h2>
+              <div class="text-caption text-dg-texto-tenue">
+                Documentos recibidos en {{ nombreMes }}, por tipo de documento y por vía de entrega.
+              </div>
+            </q-card-section>
+            <q-card-section class="q-pt-none row q-col-gutter-md">
+              <div class="col-12 col-md-6" data-prueba="volumen-tipo">
+                <div class="text-subtitle2 text-weight-bold text-dg-texto">
+                  Por tipo de documento
+                </div>
+                <template v-if="resumen.volumen.porTipo.length">
+                  <div v-for="fila in resumen.volumen.porTipo" :key="fila.tipo" class="fila-barra">
+                    <span class="etiqueta-barra-ancha text-dg-texto">
+                      {{ fila.tipo }}
+                      <q-tooltip>{{ fila.tipo }}</q-tooltip>
+                    </span>
+                    <q-linear-progress
+                      rounded
+                      size="12px"
+                      color="dg-acento"
+                      track-color="dg-fondo-seleccion"
+                      :value="porcentajeDeBarra(fila.documentos, maximoTipo) / 100"
+                      class="barra-resumen"
+                      :aria-label="`${fila.tipo}: ${fila.documentos} documentos`"
+                    />
+                    <span class="cifra-barra text-dg-texto">{{ fila.documentos }}</span>
+                  </div>
+                </template>
+                <div v-else class="text-dg-texto-secundario" data-prueba="volumen-tipo-vacio">
+                  No se recibió ningún documento en {{ nombreMes }}.
+                </div>
+              </div>
+              <div class="col-12 col-md-6" data-prueba="volumen-via">
+                <div class="text-subtitle2 text-weight-bold text-dg-texto">Por vía de entrega</div>
+                <div v-for="fila in resumen.volumen.porVia" :key="fila.via" class="fila-barra">
+                  <span class="etiqueta-barra-ancha text-dg-texto">
+                    {{ nombreDeVia(fila.via) }}
+                  </span>
+                  <q-linear-progress
+                    rounded
+                    size="12px"
+                    color="dg-acento"
+                    track-color="dg-fondo-seleccion"
+                    :value="porcentajeDeBarra(fila.documentos, maximoVia) / 100"
+                    class="barra-resumen"
+                    :aria-label="`${nombreDeVia(fila.via)}: ${fila.documentos} documentos`"
+                  />
+                  <span class="cifra-barra text-dg-texto">{{ fila.documentos }}</span>
+                </div>
+              </div>
+            </q-card-section>
+          </q-card>
+        </div>
+      </div>
     </template>
   </q-page>
 </template>
@@ -259,6 +446,9 @@ import { mensajeParaUsuario } from '@/modulos/documentos/servicios/cliente.js'
 import {
   textoDelMotivo,
   porcentajeDeBarra,
+  textoDePromedio,
+  etapaDeTiempo,
+  nombreDeVia,
 } from '@/modulos/documentos/composables/resumenAdministrador.js'
 
 const periodo = ref(periodoDe(new Date()))
@@ -276,6 +466,43 @@ const maximo = computed(() =>
     ...(resumen.value?.cargaPorContador ?? []).map((f) => Math.max(f.enTramite, f.vencidos)),
   ),
 )
+
+const maximoTipo = computed(() =>
+  Math.max(0, ...(resumen.value?.volumen.porTipo ?? []).map((f) => f.documentos)),
+)
+const maximoVia = computed(() =>
+  Math.max(0, ...(resumen.value?.volumen.porVia ?? []).map((f) => f.documentos)),
+)
+
+const listasClientes = computed(() => {
+  const top = resumen.value?.topClientes
+  if (!top) return []
+  const maximo = (filas, campo) => Math.max(0, ...filas.map((f) => f[campo]))
+  return [
+    {
+      clave: 'documentos',
+      titulo: 'Más documentos del mes',
+      filas: top.masDocumentos,
+      campo: 'documentos',
+      unidad: 'documentos',
+      maximo: maximo(top.masDocumentos, 'documentos'),
+      color: 'dg-acento',
+      fondo: 'dg-fondo-seleccion',
+      vacio: `No se recibió ningún documento en ${nombreMes.value}.`,
+    },
+    {
+      clave: 'vencidos',
+      titulo: 'Más documentos vencidos',
+      filas: top.masVencidos,
+      campo: 'vencidos',
+      unidad: 'vencidos',
+      maximo: maximo(top.masVencidos, 'vencidos'),
+      color: 'dg-error',
+      fondo: 'dg-error-fondo',
+      vacio: 'Ningún cliente tiene documentos vencidos.',
+    },
+  ]
+})
 
 const estiloMotivo = {
   VENCIDO: {
@@ -435,6 +662,14 @@ watch(periodo, () => cargar())
 }
 .etiqueta-barra {
   flex: 0 0 76px;
+  font-size: 0.8125rem;
+}
+.etiqueta-barra-ancha {
+  flex: 0 1 180px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 0.8125rem;
 }
 .barra-resumen {

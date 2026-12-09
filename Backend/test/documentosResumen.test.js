@@ -29,6 +29,8 @@ let contador;
 let tokenAdministrador;
 let tokenContador;
 let clienteId;
+let clienteDosContadoresId;
+let segundoContador;
 let catalogos;
 const documentosCreados = [];
 
@@ -80,6 +82,13 @@ before(async () => {
   );
   clienteId = r.insertId;
   await ClienteContadorModel.reemplazarContadores(clienteId, [contador.id]);
+  segundoContador = await crearUsuarioDePrueba('contador');
+  const r2 = await query(
+    'INSERT INTO clientes (usuario_id, clave, nombre, rfc, activo, creado_en) VALUES (NULL, NULL, ?, NULL, 1, NOW())',
+    [`zz_test_cliente_dos_contadores_${Date.now()}`],
+  );
+  clienteDosContadoresId = r2.insertId;
+  await ClienteContadorModel.reemplazarContadores(clienteDosContadoresId, [segundoContador.id, contador.id]);
   const [empresa] = await query('SELECT id FROM empresas ORDER BY id LIMIT 1');
   const [tipo] = await query('SELECT id FROM tipos_documento ORDER BY id LIMIT 1');
   const [departamento] = await query('SELECT id FROM departamentos ORDER BY id LIMIT 1');
@@ -92,10 +101,11 @@ after(async () => {
     await query(`DELETE FROM cliente_doc_requeridos WHERE documento_id IN (${marcas})`, documentosCreados);
     await query(`DELETE FROM documentos WHERE id IN (${marcas})`, documentosCreados);
   }
-  if (clienteId) {
-    await query('DELETE FROM cliente_doc_requeridos WHERE cliente_id = ?', [clienteId]);
-    await query('DELETE FROM cliente_contador WHERE cliente_id = ?', [clienteId]);
-    await query('DELETE FROM clientes WHERE id = ?', [clienteId]);
+  for (const id of [clienteId, clienteDosContadoresId].filter(Boolean)) {
+    await query('DELETE FROM documentos WHERE cliente_id = ?', [id]);
+    await query('DELETE FROM cliente_doc_requeridos WHERE cliente_id = ?', [id]);
+    await query('DELETE FROM cliente_contador WHERE cliente_id = ?', [id]);
+    await query('DELETE FROM clientes WHERE id = ?', [id]);
   }
   await servidor.cerrar();
   await limpiarDatosDePrueba();
@@ -115,6 +125,32 @@ describe('GET /doc/resumen', () => {
     assert.ok(r.body.cifras.recibidos >= 2 && r.body.cifras.vencidos >= 1);
     const vencido = r.body.requierenAtencion.find((d) => d.motivo === 'VENCIDO' && d.contador === fila.contador);
     assert.ok(vencido && vencido.folio && vencido.cliente);
+  });
+
+  test('sin contador_id usa el primero de cliente_contador y no duplica el documento (cliente con dos contadores)', async () => {
+    const ins = await query(
+      `INSERT INTO documentos (folio, cliente_id, empresa_id, tipo_doc_id, departamento_id, usuario_recep_id,
+                               contador_id, via_entrega, periodo, asunto, estado, fecha_recepcion)
+       VALUES (?, ?, ?, ?, ?, ?, NULL, 'CORREO', ?, 'zz_test_ sin contador', 'EN_PROCESO', NOW())`,
+      [`zz_test_resumen_${Date.now()}`, clienteDosContadoresId, catalogos.empresaId, catalogos.tipoDocId, catalogos.departamentoId, administrador.id, PERIODO],
+    );
+    await query(
+      "INSERT INTO documento_historial (documento_id, usuario_id, estado_anterior, estado_nuevo, created_at) VALUES (?, ?, 'RECEPCIONADO', 'EN_PROCESO', DATE_ADD(NOW(), INTERVAL 1 DAY))",
+      [ins.insertId, administrador.id],
+    );
+    const r = await pedir(tokenAdministrador, `/doc/resumen?periodo=${PERIODO}`);
+    assert.strictEqual(r.statusCode, 200);
+    const propios = r.body.cargaPorContador.filter((c) => [contador.id, segundoContador.id].includes(c.contadorId));
+    const delSegundo = propios.find((c) => c.contadorId === segundoContador.id);
+    assert.strictEqual(delSegundo, undefined, 'el segundo contador no debe recibir el documento');
+    const delPrimero = propios.find((c) => c.contadorId === contador.id);
+    assert.ok(delPrimero.enTramite >= 1);
+    const cliente = r.body.topClientes.masDocumentos.find((c) => c.cliente.startsWith('zz_test_cliente_dos_contadores_'));
+    assert.strictEqual(cliente.documentos, 1, 'una sola vez aunque el cliente tenga dos contadores');
+    const etapa = r.body.tiempos[0].porContador.find((c) => c.contadorId === contador.id);
+    assert.ok(etapa && etapa.promedioDias > 0);
+    assert.ok(r.body.volumen.porVia.find((v) => v.via === 'CORREO').documentos >= 1);
+    assert.deepStrictEqual(r.body.volumen.porVia.map((v) => v.via).slice(0, 3), ['PRESENCIAL', 'CORREO', 'DIGITAL']);
   });
 
   test('un periodo mal escrito da 400 { error, mensaje }', async () => {

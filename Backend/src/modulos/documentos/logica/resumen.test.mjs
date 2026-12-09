@@ -112,3 +112,117 @@ describe('armarResumen: requieren atención', () => {
     assert.deepEqual(vacio.requierenAtencion, []);
   });
 });
+
+describe('armarResumen: tiempos de atención', () => {
+  const con = (id, extra) =>
+    doc({ id, fechaRecepcionHora: '2026-12-01 09:00:00', tipo: 'Factura', via: 'PRESENCIAL', ...extra });
+
+  test('promedia los días de cada etapa con un decimal, solo con los documentos que la completaron', () => {
+    const docs = [
+      con(1, { enProceso: '2026-12-03 09:00:00', completado: '2026-12-05 09:00:00', entregado: '2026-12-06 21:00:00' }),
+      con(2, { enProceso: '2026-12-02 09:00:00', completado: null, entregado: null, contadorId: 8, contador: 'Beto' }),
+    ];
+    const { tiempos } = armarResumen(docs, { hoy: HOY, periodo: '2026-12' });
+    const [recepcion, trabajo, entrega] = tiempos;
+    assert.equal(recepcion.clave, 'RECEPCION_A_CONTADOR');
+    assert.deepEqual([recepcion.promedioDias, recepcion.documentos], [1.5, 2]);
+    assert.deepEqual([trabajo.promedioDias, trabajo.documentos], [2, 1]);
+    assert.deepEqual([entrega.promedioDias, entrega.documentos], [1.5, 1]);
+  });
+
+  test('una etapa sin datos queda en null (nunca 0 ni NaN) y sin desglose', () => {
+    const { tiempos } = armarResumen([con(1, {})], { hoy: HOY, periodo: '2026-12' });
+    for (const etapa of tiempos) {
+      assert.equal(etapa.promedioDias, null);
+      assert.equal(etapa.documentos, 0);
+      assert.deepEqual(etapa.porContador, []);
+    }
+  });
+
+  test('desglosa por contador y no cuenta lo recibido en otros meses', () => {
+    const docs = [
+      con(1, { enProceso: '2026-12-02 09:00:00' }),
+      con(2, { enProceso: '2026-12-04 09:00:00', contadorId: 8, contador: 'Beto' }),
+      con(3, { enProceso: '2026-12-04 09:00:00', contadorId: 8, contador: 'Beto' }),
+      con(4, { enProceso: '2026-12-09 09:00:00', fechaRecepcion: '2026-11-01', fechaRecepcionHora: '2026-11-01 09:00:00' }),
+    ];
+    const [recepcion] = armarResumen(docs, { hoy: HOY, periodo: '2026-12' }).tiempos;
+    assert.deepEqual(recepcion.porContador, [
+      { contadorId: 7, contador: 'Ana', promedioDias: 1, documentos: 1 },
+      { contadorId: 8, contador: 'Beto', promedioDias: 3, documentos: 2 },
+    ]);
+    assert.equal(recepcion.promedioDias, 2.3);
+  });
+
+  test('un historial anterior a la recepción cuenta 0 días, no negativo', () => {
+    const [r] = armarResumen([con(1, { enProceso: '2026-11-30 09:00:00' })], { hoy: HOY, periodo: '2026-12' }).tiempos;
+    assert.equal(r.promedioDias, 0);
+  });
+});
+
+describe('armarResumen: clientes con más movimiento', () => {
+  const de = (id, cliente, extra) => doc({ id, cliente, clienteId: cliente.length * 100 + id, ...extra });
+  const docs = [
+    doc({ id: 1, cliente: 'Zeta', clienteId: 1 }),
+    doc({ id: 2, cliente: 'Zeta', clienteId: 1, fechaLimite: '2026-12-01' }), // vencido
+    doc({ id: 3, cliente: 'Alfa', clienteId: 2 }),
+    doc({ id: 4, cliente: 'Alfa', clienteId: 2, fechaLimite: '2026-12-01' }), // vencido
+    doc({ id: 5, cliente: 'Beta', clienteId: 3 }),
+    doc({ id: 6, cliente: 'Viejo', clienteId: 4, fechaRecepcion: '2026-11-01', fechaLimite: '2026-12-01' }), // de otro mes
+  ];
+  const { topClientes } = armarResumen(docs, { hoy: HOY, periodo: '2026-12' });
+
+  test('ordena por documentos del mes y, con empate, por nombre', () => {
+    assert.deepEqual(
+      topClientes.masDocumentos.map((c) => [c.cliente, c.documentos]),
+      [['Alfa', 2], ['Zeta', 2], ['Beta', 1]],
+    );
+  });
+  test('los vencidos incluyen a quien tiene al menos uno, también de meses anteriores, igual que la cifra «Vencidos»', () => {
+    const { cifras } = armarResumen(docs, { hoy: HOY, periodo: '2026-12' });
+    assert.deepEqual(
+      topClientes.masVencidos.map((c) => [c.cliente, c.vencidos]),
+      [['Alfa', 1], ['Viejo', 1], ['Zeta', 1]],
+    );
+    assert.equal(
+      topClientes.masVencidos.reduce((suma, c) => suma + c.vencidos, 0),
+      cifras.vencidos,
+    );
+  });
+  test('un cliente con vencidos de otro mes no suma documentos del mes', () => {
+    assert.ok(!topClientes.masDocumentos.some((c) => c.cliente === 'Viejo'));
+  });
+  test('corta en 5', () => {
+    const muchos = Array.from({ length: 8 }, (_, i) => de(i + 1, `C${i}`, {}));
+    assert.equal(armarResumen(muchos, { hoy: HOY, periodo: '2026-12' }).topClientes.masDocumentos.length, 5);
+  });
+  test('sin documentos, listas vacías', () => {
+    const v = armarResumen([], { hoy: HOY, periodo: '2026-12' });
+    assert.deepEqual(v.topClientes, { masDocumentos: [], masVencidos: [] });
+  });
+});
+
+describe('armarResumen: volumen', () => {
+  test('por tipo descendente y por vía con PRESENCIAL, CORREO y DIGITAL siempre presentes', () => {
+    const docs = [
+      doc({ id: 1, tipo: 'Nómina', via: 'CORREO' }),
+      doc({ id: 2, tipo: 'Factura', via: 'CORREO' }),
+      doc({ id: 3, tipo: 'Factura', via: 'CORREO' }),
+      doc({ id: 4, tipo: 'Factura', via: 'PRESENCIAL', fechaRecepcion: '2026-11-01' }), // otro mes
+    ];
+    const { volumen } = armarResumen(docs, { hoy: HOY, periodo: '2026-12' });
+    assert.deepEqual(volumen.porTipo, [
+      { tipo: 'Factura', documentos: 2 },
+      { tipo: 'Nómina', documentos: 1 },
+    ]);
+    assert.deepEqual(volumen.porVia, [
+      { via: 'PRESENCIAL', documentos: 0 },
+      { via: 'CORREO', documentos: 3 },
+      { via: 'DIGITAL', documentos: 0 },
+    ]);
+  });
+  test('una vía distinta (OTRO) se agrega solo si tiene documentos', () => {
+    const { volumen } = armarResumen([doc({ id: 1, tipo: 'X', via: 'OTRO' })], { hoy: HOY, periodo: '2026-12' });
+    assert.deepEqual(volumen.porVia.map((v) => v.via), ['PRESENCIAL', 'CORREO', 'DIGITAL', 'OTRO']);
+  });
+});
