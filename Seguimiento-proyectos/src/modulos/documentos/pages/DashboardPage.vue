@@ -124,7 +124,7 @@
               <q-avatar
                 :icon="tarjeta.icono"
                 :color="tarjeta.colorIcono"
-                :text-color="tarjeta.textoIcono"
+                text-color="white"
                 size="48px"
               />
             </q-card-section>
@@ -1007,8 +1007,6 @@ const tarjetas = computed(() => {
       borde: 'border-left-warning',
       icono: 'schedule',
       colorIcono: 'warning',
-      // El amarillo es claro: el icono va en azul marino para que contraste
-      textoIcono: 'primary',
     },
     {
       estado: 'COMPLETADO',
@@ -1021,7 +1019,6 @@ const tarjetas = computed(() => {
     .map((t) => {
       const titulo = estiloDeEstadoDocumento(t.estado).etiqueta
       return {
-        textoIcono: 'white',
         ...t,
         titulo,
         ayuda: `Mostrar solo los documentos en estado «${titulo}»`,

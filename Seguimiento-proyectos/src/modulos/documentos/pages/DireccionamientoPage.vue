@@ -66,55 +66,43 @@
           <!-- Tarjetas: se calculan con los mismos pendientes de la tabla -->
           <div class="row q-col-gutter-md q-mb-lg">
             <div class="col-12 col-sm-6 col-md-4">
-              <q-card class="shadow-1 rounded-borders bg-white">
-                <q-card-section class="row items-center">
-                  <q-avatar
-                    icon="inventory_2"
-                    color="secondary"
-                    text-color="primary"
-                    size="44px"
-                    class="q-mr-md"
-                  />
+              <q-card class="shadow-1 rounded-borders bg-white border-left-info">
+                <q-card-section class="row items-center justify-between no-wrap">
                   <div>
-                    <div class="text-subtitle2 text-grey-8">Pendientes de entrega</div>
-                    <div class="text-h6 text-weight-bold text-primary">
+                    <div class="text-caption text-weight-bold text-grey-8">
+                      Pendientes de entrega
+                    </div>
+                    <div class="text-h4 text-weight-bolder text-primary">
                       {{ resumen.porEntregar }}
                     </div>
                   </div>
+                  <q-avatar icon="inventory_2" color="info" text-color="white" size="48px" />
                 </q-card-section>
               </q-card>
             </div>
             <div class="col-12 col-sm-6 col-md-4">
-              <q-card class="shadow-1 rounded-borders bg-white">
-                <q-card-section class="row items-center">
-                  <q-avatar
-                    icon="priority_high"
-                    color="warning"
-                    text-color="primary"
-                    size="44px"
-                    class="q-mr-md"
-                  />
+              <q-card class="shadow-1 rounded-borders bg-white border-left-warning">
+                <q-card-section class="row items-center justify-between no-wrap">
                   <div>
-                    <div class="text-subtitle2 text-grey-8">Prioridad urgente</div>
-                    <div class="text-h6 text-weight-bold text-primary">{{ resumen.urgentes }}</div>
+                    <div class="text-caption text-weight-bold text-grey-8">Prioridad urgente</div>
+                    <div class="text-h4 text-weight-bolder text-primary">
+                      {{ resumen.urgentes }}
+                    </div>
                   </div>
+                  <q-avatar icon="priority_high" color="warning" text-color="white" size="48px" />
                 </q-card-section>
               </q-card>
             </div>
             <div class="col-12 col-sm-6 col-md-4">
-              <q-card class="shadow-1 rounded-borders bg-white">
-                <q-card-section class="row items-center">
-                  <q-avatar
-                    icon="warning"
-                    color="negative"
-                    text-color="white"
-                    size="44px"
-                    class="q-mr-md"
-                  />
+              <q-card class="shadow-1 rounded-borders bg-white border-left-negative">
+                <q-card-section class="row items-center justify-between no-wrap">
                   <div>
-                    <div class="text-subtitle2 text-grey-8">Fuera de plazo</div>
-                    <div class="text-h6 text-weight-bold text-negative">{{ resumen.vencidos }}</div>
+                    <div class="text-caption text-weight-bold text-grey-8">Fuera de plazo</div>
+                    <div class="text-h4 text-weight-bolder text-primary">
+                      {{ resumen.vencidos }}
+                    </div>
                   </div>
+                  <q-avatar icon="warning" color="negative" text-color="white" size="48px" />
                 </q-card-section>
               </q-card>
             </div>
@@ -1549,6 +1537,17 @@ onMounted(() => {
 
 <style scoped lang="scss">
 /* Fondo de la página con un neutro de la paleta institucional (en lugar de `bg-grey-2`) */
+/* Franja de color de cada tarjeta de cifras, igual que en el dashboard de control */
+.border-left-warning {
+  border-left: 5px solid $warning;
+}
+.border-left-negative {
+  border-left: 5px solid $negative;
+}
+.border-left-info {
+  border-left: 5px solid $info;
+}
+
 /* Diálogos: las medidas van en clase, no en estilo en línea */
 .dialogo-entrega {
   width: 700px;

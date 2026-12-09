@@ -111,7 +111,7 @@
               <q-avatar
                 :icon="tarjeta.icono"
                 :color="tarjeta.colorIcono"
-                :text-color="tarjeta.textoIcono"
+                text-color="white"
                 size="40px"
                 aria-hidden="true"
               />
@@ -561,7 +561,6 @@ const tarjetas = computed(() => {
       icono: 'task_alt',
       borde: 'border-left-positive',
       colorIcono: 'positive',
-      textoIcono: 'white',
       ayuda: 'Trabajos terminados que aún no se entregan al cliente',
     },
     {
@@ -572,7 +571,6 @@ const tarjetas = computed(() => {
       icono: 'outbox',
       borde: 'border-left-positive',
       colorIcono: 'positive',
-      textoIcono: 'white',
       ayuda: 'Trabajos que ya se entregaron al cliente',
     },
     {
@@ -583,7 +581,6 @@ const tarjetas = computed(() => {
       icono: 'schedule',
       borde: 'border-left-negative',
       colorIcono: 'negative',
-      textoIcono: 'white',
       ayuda: 'En trámite o completados sin entregar, con la fecha límite ya pasada',
     },
     {
@@ -594,7 +591,6 @@ const tarjetas = computed(() => {
       icono: 'alarm',
       borde: 'border-left-warning',
       colorIcono: 'warning',
-      textoIcono: 'primary',
       ayuda: 'En trámite y con la fecha límite hoy o en los próximos 2 días',
     },
   ]
