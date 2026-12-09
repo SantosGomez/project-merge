@@ -2,7 +2,11 @@
 
 Memoria entre sesiones (máx. ~50 líneas). Las reglas fijas están en `AGENTS.md`; el plan de la unión, en `PLAN.md`; el detalle de cada cambio, en los commits y en `docs/rebanadas/`.
 
-## Estado (2026-12-07)
+## Estado (2026-12-09)
+
+- **Rebanada 100: alta y edición de clientes desde «Mi perfil» (2026-12-09, SIN commit, aprobada por el usuario, revisada por `reviewer`):** sección `cartera_clientes` («Modificar mi cartera de clientes»; ningún rol la tiene por omisión, solo contador y auxiliar por excepción `edicion`). `POST /clientes/propio` (solo contador; clave obligatoria y única, RFC repetido → 400 «ya existe» validado en código sin índice único; nace completo y en su cartera) y `PATCH /clientes/propio/:id` (solo nombre, RFC, correo y teléfono; `clave`/`activo`/`contadores` → 400; fuera de su alcance → 404). El auxiliar solo edita, y ve en su cartera los clientes de su contador (`mi-cartera?detalle=1`, campo `es_de_mi_contador`, sin «Quitar»). La UI vive en `ContadorAuxiliaresPage.vue` («Mi cartera de clientes»), no en `MisClientes.vue` (esa es de «Mis actividades»); diálogo `ClienteCarteraDialog.vue`. Revierte en parte la decisión de la 56b/56d (el contador solo vinculaba). Pruebas: backend `verificarPruebas` 1422/0, frontend 3034/3035. Detalle en `docs/rebanadas/100-*.md`. Ojo: renombrar la razón social cambia la carpeta de adjuntos de recepciones futuras. `src-pwa/manifest.json` y `package-lock.json` del frontend están modificados sin ser de esta rebanada y rompen `test/pwa.test.js`: no incluirlos en su commit.
+
+## Estado anterior (2026-12-07)
 
 - **Producción actualizada (2026-12-09, 11:2x)** con `9a1582d` (backend y frontend; incluye todo lo hecho desde el despliegue del 12-08 17:16: grupos de clientes, mejoras de Recepción, Resumen del administrador (99), limpieza de tooltips y logo de módulos 316×106). Respaldo `respaldo-prod-antes-despliegue-20261209-1119.sql` (en `~/respaldos-seguimiento-proyectos`, sin cifrar; el volumen `adjuntos` estaba vacío), imágenes `:antes-despliegue-20261209-1119`. Túnel sin cambio (misma URL, responde 200); `grupos_clientes` y `documento_tipos` existen. Falta la prueba del usuario.
 - **Logo del selector de módulos más grande (2026-12-09, sin commit):** `.modulos-page__logo` pasó de 168×56 a 216×72 px en `ModulosPage.vue`; revisado en escritorio y celular. El desborde de `/modulos` en celular con nombres largos sin espacios (saludo sin partir) se dejó así por decisión del usuario.

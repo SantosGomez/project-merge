@@ -19,6 +19,7 @@ const ETIQUETAS_SEGUIMIENTO = {
   directorio: 'Directorio',
   honorarios: 'Honorarios',
   clientes_ajustes: 'Modificar clientes (Ajustes)',
+  cartera_clientes: 'Modificar mi cartera de clientes',
 };
 
 /**

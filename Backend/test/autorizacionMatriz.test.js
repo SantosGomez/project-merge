@@ -152,6 +152,10 @@ const MATRIZ = [
   ['GET', '/clientes/elegibles', CALENDARIO],
   // alta de un cliente provisional escrito a mano (mismas secciones que elegibles, más honorarios)
   ['POST', '/clientes/provisional', CALENDARIO, {}],
+  // alta y edición de clientes de la cartera propia (rebanada 100): la sección «cartera_clientes» no la da ningún
+  // rol por omisión; contador y auxiliar la reciben por excepción (lo prueba carteraPropiaClientes.test.js)
+  ['POST', '/clientes/propio', [], {}],
+  ['PATCH', '/clientes/propio/:x', [], {}],
   // módulo de documentos (unión, fase 3): entra quien tiene el módulo; aquí solo el administrador
   // lo tiene por su rol. Los permisos por rol dentro del módulo están en documentosModulo.test.js.
   ['GET', '/doc/catalogos', [ADMIN]],

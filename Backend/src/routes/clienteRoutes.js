@@ -9,6 +9,8 @@ const {
   buscarCatalogo,
   listarElegibles,
   crearProvisional,
+  crearClientePropio,
+  actualizarClientePropio,
   vincularClientes,
   desvincularCliente,
 } = require('../controllers/ClienteController');
@@ -43,6 +45,22 @@ router.post(
   authenticateToken,
   requierePermiso('seguimiento', ['mi_trabajo', 'auditorias', 'calendario', 'honorarios'], 'edicion'),
   asyncHandler(crearProvisional)
+);
+
+// POST /clientes/propio — Alta de un cliente completo en la cartera propia (solo contador con el permiso, rebanada 100)
+router.post(
+  '/propio',
+  authenticateToken,
+  requierePermiso('seguimiento', 'cartera_clientes', 'edicion'),
+  asyncHandler(crearClientePropio)
+);
+
+// PATCH /clientes/propio/:id — Edita nombre, RFC, correo y teléfono de un cliente de la cartera alcanzable
+router.patch(
+  '/propio/:id',
+  authenticateToken,
+  requierePermiso('seguimiento', 'cartera_clientes', 'edicion'),
+  asyncHandler(actualizarClientePropio)
 );
 
 // POST /clientes/vinculos — Vincula clientes del catálogo a la cartera propia (todo o nada)

@@ -3,6 +3,19 @@
 
 import { api as apiPorDefecto, crearErrorInesperado } from './api.js'
 
+const recortar = (valor) => String(valor ?? '').trim()
+/** Un dato opcional vacío viaja como null. */
+const opcional = (valor) => recortar(valor) || null
+
+/** Datos del formulario ya limpios, como los guarda el backend (clave y RFC en mayúsculas). */
+const limpiarDatosDeCliente = (datos) => ({
+  clave: recortar(datos.clave).toUpperCase(),
+  nombre: recortar(datos.nombre),
+  rfc: opcional(datos.rfc)?.toUpperCase() ?? null,
+  email: opcional(datos.email),
+  telefono: opcional(datos.telefono),
+})
+
 /**
  * Crea el servicio de cartera propia con api inyectable.
  * @param {Object} [opciones] - inyección para pruebas.
@@ -13,11 +26,15 @@ export const crearCarteraService = (opciones = {}) => {
   const api = opciones.api ?? apiPorDefecto
 
   /**
-   * GET /clientes/mi-cartera: clientes vinculados a la cuenta actual.
+   * GET /clientes/mi-cartera: clientes vinculados a la cuenta actual. Con `detalle` trae también RFC, correo,
+   * teléfono, `provisional` y `otros_contadores` (lo que edita el diálogo de la cartera, rebanada 100).
+   * @param {{ detalle?: boolean }} [opciones]
    * @returns {Promise<Array<{ id: number, clave: string|null, nombre: string, activo: boolean }>>}
    */
-  const listarMiCartera = async () => {
-    const { data } = await api.get('/clientes/mi-cartera')
+  const listarMiCartera = async ({ detalle = false } = {}) => {
+    const { data } = await (detalle
+      ? api.get('/clientes/mi-cartera', { params: { detalle: 1 } })
+      : api.get('/clientes/mi-cartera'))
     if (!Array.isArray(data?.clientes)) throw crearErrorInesperado('tu cartera de clientes')
     return data.clientes
   }
@@ -63,7 +80,37 @@ export const crearCarteraService = (opciones = {}) => {
     }
   }
 
-  return { listarMiCartera, buscarEnCatalogo, vincularClientes, quitarVinculo }
+  /**
+   * POST /clientes/propio: da de alta un cliente completo en la cartera propia (solo contador con el permiso).
+   * @param {{ clave: string, nombre: string, rfc?: string, email?: string, telefono?: string }} datos
+   * @returns {Promise<Object>} el cliente creado.
+   */
+  const crearClientePropio = async (datos) => {
+    const { data } = await api.post('/clientes/propio', limpiarDatosDeCliente(datos))
+    if (!data?.cliente) throw crearErrorInesperado('el cliente creado')
+    return data.cliente
+  }
+
+  /**
+   * PATCH /clientes/propio/:id: cambia solo los campos recibidos (nombre, rfc, email, telefono).
+   * @param {number} id - Id del cliente de la cartera.
+   * @param {Object} cambios - Ya normalizados (un opcional vacío viaja como null).
+   * @returns {Promise<Object>} el cliente actualizado.
+   */
+  const editarClientePropio = async (id, cambios) => {
+    const { data } = await api.patch(`/clientes/propio/${id}`, cambios)
+    if (!data?.cliente) throw crearErrorInesperado('el cliente actualizado')
+    return data.cliente
+  }
+
+  return {
+    listarMiCartera,
+    buscarEnCatalogo,
+    vincularClientes,
+    quitarVinculo,
+    crearClientePropio,
+    editarClientePropio,
+  }
 }
 
 const servicioPorDefecto = crearCarteraService()
@@ -72,3 +119,5 @@ export const listarMiCartera = servicioPorDefecto.listarMiCartera
 export const buscarEnCatalogo = servicioPorDefecto.buscarEnCatalogo
 export const vincularClientes = servicioPorDefecto.vincularClientes
 export const quitarVinculo = servicioPorDefecto.quitarVinculo
+export const crearClientePropio = servicioPorDefecto.crearClientePropio
+export const editarClientePropio = servicioPorDefecto.editarClientePropio

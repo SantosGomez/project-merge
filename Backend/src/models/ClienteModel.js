@@ -260,16 +260,88 @@ function escaparComodines(texto) {
 }
 
 /**
- * Cartera propia: todos los clientes donde la cuenta es contador (activos e inactivos), por nombre.
- * @param {number} usuarioId - Cuenta que consulta.
- * @returns {Promise<Array<{ id: number, clave: string|null, nombre: string, activo: boolean }>>}
+ * Comprueba que ningún OTRO cliente tenga ese RFC (rebanada 100). Se valida en código y no con un índice único
+ * porque el catálogo aún tiene RFC repetidos por consolidar. Un RFC vacío no se compara.
+ * @param {string|null} rfc - RFC ya normalizado.
+ * @param {number} idPropio - Cliente que se edita (0 si es un alta).
+ * @throws {Error} RFC_REPETIDO.
  */
-async function listarCartera(usuarioId) {
+async function exigirRfcLibre(rfc, idPropio) {
+  if (!rfc) return;
+  const filas = await query('SELECT id FROM clientes WHERE rfc = ? AND id <> ? LIMIT 1', [rfc, idPropio]);
+  if (filas.length > 0) {
+    const repetido = new Error('ya existe un cliente con ese RFC');
+    repetido.codigo = 'RFC_REPETIDO';
+    throw repetido;
+  }
+}
+
+/**
+ * Alta de un cliente desde la cartera propia (rebanada 100): nace completo y queda en la cartera de quien lo crea.
+ * @param {{ clave: string, nombre: string, rfc: string|null, email: string|null, telefono: string|null }} datos - Ya validados.
+ * @param {number} usuarioId - Contador que lo da de alta.
+ * @returns {Promise<Object>} El cliente creado (forma de `buscarDelCatalogo`).
+ * @throws {Error} RFC_REPETIDO, NOMBRE_REPETIDO o CLAVE_REPETIDA.
+ */
+async function crearEnCartera(datos, usuarioId) {
+  await exigirRfcLibre(datos.rfc, 0);
+  return crearEnCatalogo(datos, [usuarioId]);
+}
+
+/**
+ * Edita nombre, RFC, correo y teléfono de un cliente de la cartera alcanzable por la persona (misma regla que
+ * `condicionDeElegibles`, sin filtrar por «activo»). No toca clave, estado, contadores ni `provisional`.
+ * @param {number} id - Id del cliente.
+ * @param {{ nombre?: string, rfc?: string|null, email?: string|null, telefono?: string|null }} cambios - Ya validados.
+ * @param {{ id: number|string, rol: string }} usuario - `req.user`.
+ * @returns {Promise<Object|null>} El cliente actualizado, o null si no está en su cartera.
+ * @throws {Error} RFC_REPETIDO o NOMBRE_REPETIDO.
+ */
+async function actualizarDeCartera(id, cambios, usuario) {
+  const condicion = condicionDeElegibles(usuario);
+  const alcanzable = await query(`SELECT 1 FROM clientes WHERE id = ? AND ${condicion.sql}`, [id, ...condicion.params]);
+  if (alcanzable.length === 0) return null;
+  if (cambios.rfc !== undefined) await exigirRfcLibre(cambios.rfc, id);
+  return actualizarEnCatalogo(id, cambios);
+}
+
+/**
+ * Cartera propia: todos los clientes donde la cuenta es contador (activos e inactivos), por nombre.
+ * Con `detalle` agrega los datos que edita el diálogo de la cartera (rebanada 100): RFC, correo, teléfono,
+ * si es provisional y si lo llevan otros contadores. Con `incluirDeMiContador` (auxiliar con permiso) suma los
+ * clientes de los contadores a los que apoya, marcados `es_de_mi_contador` cuando el vínculo no es suyo.
+ * @param {number} usuarioId - Cuenta que consulta.
+ * @param {{ detalle?: boolean, incluirDeMiContador?: boolean }} [opciones]
+ * @returns {Promise<Array<Object>>}
+ */
+async function listarCartera(usuarioId, { detalle = false, incluirDeMiContador = false } = {}) {
+  if (!detalle) {
+    const filas = await query(
+      `SELECT id, clave, nombre, activo FROM clientes WHERE ${ES_CONTADOR_DEL_CLIENTE} ORDER BY nombre ASC, id ASC`,
+      [usuarioId]
+    );
+    return filas.map((fila) => ({ id: fila.id, clave: fila.clave, nombre: fila.nombre, activo: Boolean(fila.activo) }));
+  }
+  const condicion = incluirDeMiContador ? condicionDeElegibles({ id: usuarioId, rol: 'auxiliar' }) : null;
   const filas = await query(
-    `SELECT id, clave, nombre, activo FROM clientes WHERE ${ES_CONTADOR_DEL_CLIENTE} ORDER BY nombre ASC, id ASC`,
-    [usuarioId]
+    `SELECT id, clave, nombre, activo, rfc, email, telefono, provisional,
+            EXISTS (SELECT 1 FROM cliente_contador otro WHERE otro.cliente_id = clientes.id AND otro.usuario_id <> ?) AS otros_contadores,
+            NOT ${ES_CONTADOR_DEL_CLIENTE} AS es_de_mi_contador
+     FROM clientes WHERE ${condicion ? condicion.sql : ES_CONTADOR_DEL_CLIENTE} ORDER BY nombre ASC, id ASC`,
+    condicion ? [usuarioId, usuarioId, ...condicion.params] : [usuarioId, usuarioId, usuarioId]
   );
-  return filas.map((fila) => ({ id: fila.id, clave: fila.clave, nombre: fila.nombre, activo: Boolean(fila.activo) }));
+  return filas.map((fila) => ({
+    id: fila.id,
+    clave: fila.clave,
+    nombre: fila.nombre,
+    activo: Boolean(fila.activo),
+    rfc: fila.rfc,
+    email: fila.email,
+    telefono: fila.telefono,
+    provisional: Boolean(fila.provisional),
+    otros_contadores: Boolean(fila.otros_contadores),
+    ...(incluirDeMiContador ? { es_de_mi_contador: Boolean(fila.es_de_mi_contador) } : {}),
+  }));
 }
 
 /**
@@ -519,4 +591,6 @@ module.exports = {
   buscarDelCatalogo,
   crearEnCatalogo,
   actualizarEnCatalogo,
+  crearEnCartera,
+  actualizarDeCartera,
 };

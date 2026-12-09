@@ -282,6 +282,18 @@
                   }}</span>
                 </div>
                 <q-btn
+                  v-if="!carteraCargando && !carteraError && puedeDarDeAlta"
+                  outline
+                  no-caps
+                  color="primary"
+                  icon-right="add"
+                  label="Nuevo cliente"
+                  class="control-touch boton-presionable cartera__nuevo"
+                  aria-label="Dar de alta un cliente nuevo en tu cartera"
+                  @click="abrirNuevoCliente"
+                >
+                </q-btn>
+                <q-btn
                   v-if="!carteraCargando && !carteraError"
                   outline
                   no-caps
@@ -388,6 +400,9 @@
                           <q-tooltip>Este cliente no tiene clave de carpeta asignada.</q-tooltip>
                         </q-chip>
                       </q-item-label>
+                      <q-item-label v-if="esDeMiContador(cliente)" caption>
+                        Cliente de tu contador
+                      </q-item-label>
                       <q-item-label v-if="!cliente.activo" class="cartera-item__inactivo">
                         <q-chip
                           dense
@@ -426,6 +441,20 @@
                         }}</span>
                       </div>
                       <q-btn
+                        v-if="puedeEditarCartera"
+                        flat
+                        dense
+                        no-caps
+                        icon="edit"
+                        label="Editar"
+                        class="accion-tonal accion-tonal--info control-touch boton-presionable cartera-item__editar"
+                        :aria-label="`Editar los datos de ${cliente.nombre}`"
+                        :disable="quitandoClienteId !== null"
+                        @click="abrirEditarCliente(cliente)"
+                      >
+                      </q-btn>
+                      <q-btn
+                        v-if="!esDeMiContador(cliente)"
                         flat
                         dense
                         no-caps
@@ -462,6 +491,12 @@
       v-model="dialogoContrasenaAbierto"
     />
     <VincularClientesDialog v-model="dialogoVincularAbierto" @vinculados="alVincular" />
+    <ClienteCarteraDialog
+      v-if="puedeEditarCartera"
+      v-model="dialogoClienteAbierto"
+      :cliente="clienteEnEdicion"
+      @guardado="alGuardarCliente"
+    />
   </q-page>
 </template>
 
@@ -471,6 +506,7 @@ import { useQuasar } from 'quasar'
 
 import AgregarAuxiliaresDialog from '../components/AgregarAuxiliaresDialog.vue'
 import CambiarContrasenaDialog from '../components/CambiarContrasenaDialog.vue'
+import ClienteCarteraDialog from '../components/ClienteCarteraDialog.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorState from '../components/ErrorState.vue'
 import ScreenLoader from '../components/ScreenLoader.vue'
@@ -488,6 +524,7 @@ import { useAuxiliaresStore } from '../stores/auxiliares.js'
 import { useCasesStore } from '../stores/cases.js'
 import { useSessionStore } from '../stores/session.js'
 import { nivelEn } from '../utils/permisos.js'
+import { puedeDarDeAltaClientesPropios, puedeEditarClientesPropios } from '../utils/modulos.js'
 
 const auxiliares = useAuxiliaresStore()
 const session = useSessionStore()
@@ -504,6 +541,13 @@ const $q = useQuasar()
 const dialogoAgregarAbierto = ref(false)
 const dialogoContrasenaAbierto = ref(false)
 const dialogoVincularAbierto = ref(false)
+const dialogoClienteAbierto = ref(false)
+// Cliente que se edita en el diálogo (con RFC, correo y teléfono); null abre el alta.
+const clienteEnEdicion = ref(null)
+
+// Alta y edición de clientes de la cartera (rebanada 100): permiso por persona «Modificar mi cartera de clientes».
+const puedeDarDeAlta = computed(() => puedeDarDeAltaClientesPropios(session))
+const puedeEditarCartera = computed(() => puedeEditarClientesPropios(session))
 
 // «Cambiar contraseña» está desactivado de momento (decisión del usuario, 2026-11-11).
 // Para volver a mostrar el botón y el diálogo basta con poner true.
@@ -622,7 +666,7 @@ async function cargarCartera() {
   carteraCargando.value = true
   carteraError.value = null
   try {
-    carteraCatalogo.value = await listarMiCartera()
+    carteraCatalogo.value = await listarMiCartera({ detalle: puedeEditarCartera.value })
   } catch (error) {
     carteraError.value = error
   } finally {
@@ -633,7 +677,7 @@ async function cargarCartera() {
 async function recargarCarteraEnSilencio() {
   if (!session.trabajaCasos) return
   try {
-    carteraCatalogo.value = await listarMiCartera()
+    carteraCatalogo.value = await listarMiCartera({ detalle: puedeEditarCartera.value })
   } catch {
     // Silencioso: no se presenta como fallo del guardado
   }
@@ -739,6 +783,31 @@ const alVincular = async (resultado) => {
       resultado.yaEstaban > 0
         ? `${resultado.yaEstaban} ${resultado.yaEstaban === 1 ? 'ya estaba' : 'ya estaban'} en tu cartera.`
         : undefined,
+  })
+  await recargarCarteraEnSilencio()
+}
+
+// Un auxiliar con permiso también ve los clientes de su contador: puede editarlos, pero el vínculo no es suyo.
+const esDeMiContador = (cliente) =>
+  carteraCatalogo.value.find((fila) => fila.id === cliente.id)?.es_de_mi_contador === true
+
+const abrirNuevoCliente = () => {
+  clienteEnEdicion.value = null
+  dialogoClienteAbierto.value = true
+}
+
+const abrirEditarCliente = (cliente) => {
+  // Se pasa la fila del catálogo (con sus datos completos), no la que trae las cifras de casos.
+  clienteEnEdicion.value = carteraCatalogo.value.find((fila) => fila.id === cliente.id) ?? null
+  if (clienteEnEdicion.value) dialogoClienteAbierto.value = true
+}
+
+const alGuardarCliente = async (cliente, fueEdicion) => {
+  $q.notify({
+    type: 'positive',
+    message: fueEdicion
+      ? `Se guardaron los datos de «${cliente.nombre}».`
+      : `Se agregó «${cliente.nombre}» a tu cartera.`,
   })
   await recargarCarteraEnSilencio()
 }
@@ -1218,7 +1287,8 @@ onBeforeUnmount(() => {
   min-width: 180px;
 }
 
-.cartera-item__quitar {
+.cartera-item__quitar,
+.cartera-item__editar {
   min-height: 44px;
   white-space: nowrap;
 }
@@ -1255,6 +1325,7 @@ onBeforeUnmount(() => {
   .cartera-item__acciones {
     flex: 1 1 100%;
     flex-direction: row;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     min-width: 0;
@@ -1270,7 +1341,8 @@ onBeforeUnmount(() => {
     text-align: left;
   }
 
-  .cartera-item__quitar {
+  .cartera-item__quitar,
+  .cartera-item__editar {
     flex: 0 0 auto;
   }
 }

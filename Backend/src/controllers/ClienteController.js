@@ -2,6 +2,9 @@ const ClienteModel = require('../models/ClienteModel');
 const { buildError } = require('../utils/errorUtils');
 const { parseCounterId } = require('../utils/validationUtils');
 const bitacora = require('../utils/bitacoraSeguridad');
+const { detalleDeCuenta } = require('../models/PermisoModel');
+// Las reglas de los datos del cliente son las del alta de Documentos (ESM; Node lo carga con require()).
+const { validarDatosNuevoCliente } = require('../modulos/documentos/rutas/clientes.mjs');
 
 /**
  * Controladores de /clientes: lectura de cartera propia y vínculos sobre el catálogo único.
@@ -70,7 +73,16 @@ function leerClienteIds(valor) {
  * @param {Object} res - Respuesta Express.
  */
 async function miCartera(req, res) {
-  const clientes = await ClienteModel.listarCartera(Number(req.user.id));
+  // `?detalle=1` agrega los datos que edita «Modificar mi cartera»; sin él la respuesta no cambia.
+  const detalle = req.query.detalle === '1';
+  // El auxiliar con «Modificar mi cartera» también ve (para editarlos) los clientes del contador al que apoya.
+  let incluirDeMiContador = false;
+  if (detalle && req.user.rol === 'auxiliar') {
+    const { modulos } = await detalleDeCuenta({ id: req.user.id, rol: req.user.rol });
+    const seccion = modulos.find((m) => m.modulo === 'seguimiento')?.secciones.find((s) => s.seccion === 'cartera_clientes');
+    incluirDeMiContador = seccion?.nivel === 'edicion';
+  }
+  const clientes = await ClienteModel.listarCartera(Number(req.user.id), { detalle, incluirDeMiContador });
   return res.status(200).json({ clientes });
 }
 
@@ -152,6 +164,138 @@ async function crearProvisional(req, res) {
   }
 }
 
+// Nombre del dato (la parte «sobre X» del mensaje) según el campo que rechazó la validación del alta de Documentos.
+const NOMBRE_DE_CAMPO = { nombre: 'nombre', clave: 'clave', rfc: 'rfc', email: 'correo', telefono: 'teléfono' };
+const CAMPOS_EDITABLES_DE_CARTERA = ['nombre', 'rfc', 'email', 'telefono'];
+const CAMPOS_SOLO_DE_ADMINISTRACION = ['clave', 'activo', 'contadores'];
+
+const ERROR_SOLO_CONTADOR_DA_DE_ALTA = buildError(
+  'Solo un contador puede dar de alta clientes desde su cartera',
+  'alta de clientes',
+  'Pide a tu contador o a un administrador que lo dé de alta'
+);
+const ERROR_ROL_SIN_CARTERA = buildError(
+  'Tu cuenta no puede modificar clientes de la cartera',
+  'cartera de clientes',
+  'Pide a un administrador que revise tus permisos'
+);
+const ERROR_CLAVE_OBLIGATORIA = buildError(
+  'Falta la clave de carpeta del cliente',
+  'clave',
+  'Escribe una clave de 1 a 4 caracteres sin espacios'
+);
+const ERROR_SIN_CAMBIOS = buildError(
+  'No se envió ningún dato para cambiar',
+  'cliente solicitado',
+  'Envía al menos el nombre, el RFC, el correo o el teléfono'
+);
+const ERROR_RFC_REPETIDO = buildError(
+  'Ya existe un cliente con ese RFC',
+  'rfc',
+  'Revisa el RFC; si el cliente ya existe, búscalo y vincúlalo a tu cartera'
+);
+const ERROR_CLAVE_REPETIDA = buildError(
+  'Ya existe un cliente con esa clave',
+  'clave',
+  'Usa otra clave de carpeta; si el cliente ya existe, búscalo y vincúlalo a tu cartera'
+);
+const ERROR_NOMBRE_REPETIDO = buildError(
+  'Ya existe un cliente con ese nombre',
+  'nombre',
+  'Usa otro nombre; si el cliente ya existe, búscalo y vincúlalo a tu cartera'
+);
+
+/** Error 400 con la regla de datos que rechazó la validación del alta de Documentos. */
+function errorDeDato(resultado) {
+  return buildError(
+    'No se guardó el cliente porque un dato no es válido',
+    NOMBRE_DE_CAMPO[resultado.campo] || 'datos del cliente',
+    resultado.error
+  );
+}
+
+/** Responde el rechazo del modelo por RFC, clave o nombre repetidos; cualquier otro error se propaga. */
+function responderRepetido(error, res) {
+  if (error.codigo === 'RFC_REPETIDO') return res.status(400).json(ERROR_RFC_REPETIDO);
+  if (error.codigo === 'CLAVE_REPETIDA') return res.status(400).json(ERROR_CLAVE_REPETIDA);
+  if (error.codigo === 'NOMBRE_REPETIDO') return res.status(409).json(ERROR_NOMBRE_REPETIDO);
+  throw error;
+}
+
+/**
+ * POST /clientes/propio — Un contador con el permiso «Modificar mi cartera de clientes» da de alta un cliente
+ * completo (con clave) que queda en su cartera (rebanada 100).
+ * @param {Object} req - Petición Express con `{ clave, nombre, rfc?, email?, telefono? }`.
+ * @param {Object} res - Respuesta Express.
+ */
+async function crearClientePropio(req, res) {
+  if (req.user.rol !== 'contador') return res.status(403).json(ERROR_SOLO_CONTADOR_DA_DE_ALTA);
+
+  const cuerpo = req.body || {};
+  const validacion = validarDatosNuevoCliente({
+    nombre: cuerpo.nombre,
+    clave: cuerpo.clave,
+    rfc: cuerpo.rfc,
+    email: cuerpo.email,
+    telefono: cuerpo.telefono,
+  });
+  if (validacion.error) return res.status(400).json(errorDeDato(validacion));
+  const { razonSocial, clave, rfc, email, telefono } = validacion.datos;
+  if (clave === null) return res.status(400).json(ERROR_CLAVE_OBLIGATORIA);
+
+  try {
+    const cliente = await ClienteModel.crearEnCartera({ clave, nombre: razonSocial, rfc, email, telefono }, Number(req.user.id));
+    bitacora.registrar('cliente_creado_propio', req, { clienteId: cliente.id });
+    return res.status(201).json({ cliente });
+  } catch (error) {
+    return responderRepetido(error, res);
+  }
+}
+
+/**
+ * PATCH /clientes/propio/:id — Cambia nombre, RFC, correo o teléfono de un cliente de la cartera alcanzable
+ * (contador: la suya; auxiliar: la suya o la de su contador). Clave, estado y contadores son de administración.
+ * @param {Object} req - Petición Express.
+ * @param {Object} res - Respuesta Express.
+ */
+async function actualizarClientePropio(req, res) {
+  if (!['contador', 'auxiliar'].includes(req.user.rol)) return res.status(403).json(ERROR_ROL_SIN_CARTERA);
+
+  const id = parseCounterId(req.params.id);
+  if (id === null) return res.status(400).json(ERROR_ID_INVALIDO);
+
+  const cuerpo = req.body || {};
+  const noPermitido = CAMPOS_SOLO_DE_ADMINISTRACION.find((campo) => cuerpo[campo] !== undefined);
+  if (noPermitido) {
+    return res
+      .status(400)
+      .json(buildError('No puedes cambiar ese dato', noPermitido, 'Pide a un administrador que cambie la clave, el estado o los contadores'));
+  }
+  const enviados = CAMPOS_EDITABLES_DE_CARTERA.filter((campo) => cuerpo[campo] !== undefined);
+  if (enviados.length === 0) return res.status(400).json(ERROR_SIN_CAMBIOS);
+
+  // La validación pide siempre un nombre: si no se envía, un valor de relleno deja pasar el resto de los datos.
+  const validacion = validarDatosNuevoCliente({
+    nombre: cuerpo.nombre !== undefined ? cuerpo.nombre : 'relleno',
+    rfc: cuerpo.rfc,
+    email: cuerpo.email,
+    telefono: cuerpo.telefono,
+  });
+  if (validacion.error) return res.status(400).json(errorDeDato(validacion));
+
+  const cambios = {};
+  for (const campo of enviados) cambios[campo] = validacion.datos[campo === 'nombre' ? 'razonSocial' : campo];
+
+  try {
+    const cliente = await ClienteModel.actualizarDeCartera(id, cambios, req.user);
+    if (!cliente) return res.status(404).json(ERROR_NO_EN_CARTERA);
+    bitacora.registrar('cliente_editado_propio', req, { clienteId: id, campos: Object.keys(cambios).join(',') });
+    return res.status(200).json({ cliente });
+  } catch (error) {
+    return responderRepetido(error, res);
+  }
+}
+
 /**
  * POST /clientes/vinculos — Vincula a la cuenta como contador de clientes activos del catálogo.
  * @param {Object} req - Petición Express.
@@ -192,6 +336,8 @@ module.exports = {
   buscarCatalogo,
   listarElegibles,
   crearProvisional,
+  crearClientePropio,
+  actualizarClientePropio,
   vincularClientes,
   desvincularCliente,
 };

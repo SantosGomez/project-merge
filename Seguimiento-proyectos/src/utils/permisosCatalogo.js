@@ -34,6 +34,9 @@ export const CATALOGO = {
       // contador y administrativo la reciben por excepción (la única útil es «edicion»). Rebanada 77: a
       // administrador y sistemas nunca se les quita (no pueden recibir excepciones en esta sección).
       clientes_ajustes: { administrador: 'edicion', usuarios_de_sistema: 'edicion' },
+      // Rebanada 100: alta y edición de clientes de la cartera propia («Mi perfil»). Ningún rol la tiene por
+      // omisión; contador y auxiliar la reciben por excepción (la única útil es «edicion»).
+      cartera_clientes: {},
     },
   },
   documentos: {
@@ -74,6 +77,7 @@ export const ROLES_QUE_PUEDEN_RECIBIR = {
     auditorias: ['administrador', 'contador'],
     honorarios: ['administrador', 'administrativo', 'contador'],
     clientes_ajustes: ['contador', 'administrativo'],
+    cartera_clientes: ['contador', 'auxiliar'],
   },
   documentos: {
     resumen: ['administrador'],

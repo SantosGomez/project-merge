@@ -41,6 +41,11 @@ const SECCIONES = Object.freeze({
       ayuda:
         'Dar de alta clientes y editar la razón social, clave, RFC, correo y teléfono de cualquiera en Ajustes. No activa, desactiva ni cambia contadores.',
     },
+    cartera_clientes: {
+      nombre: 'Modificar mi cartera de clientes',
+      ayuda:
+        'Dar de alta (solo contador) y editar la razón social, RFC, correo y teléfono de los clientes de su cartera en Mi perfil. No cambia la clave, el estado ni los contadores.',
+    },
   },
   documentos: {
     recepcion: { nombre: 'Nueva recepción', ayuda: 'Recibir documentos de los clientes.' },

@@ -268,6 +268,23 @@ export const puedeEditarDatosDeClientes = (rol, sesion) =>
   puedeEditarClientes(rol) || tienePermisoDeClientes(sesion)
 
 /**
+ * Quién da de alta clientes desde «Mi cartera de clientes» (rebanada 100): el contador con «edicion» en
+ * «Modificar mi cartera de clientes». El auxiliar no da de alta (igual que el backend).
+ * @param {{ rol?: string, permisos?: Object }|null|undefined} sesion - store de sesión.
+ */
+export const puedeDarDeAltaClientesPropios = (sesion) =>
+  sesion?.rol === PROFILES.contador &&
+  nivelEn(sesion, MODULOS.seguimiento, 'cartera_clientes') === 'edicion'
+
+/**
+ * Quién edita los datos de los clientes de su cartera en «Mi perfil»: contador y auxiliar con «edicion».
+ * @param {{ rol?: string, permisos?: Object }|null|undefined} sesion - store de sesión.
+ */
+export const puedeEditarClientesPropios = (sesion) =>
+  [PROFILES.contador, PROFILES.auxiliar].includes(sesion?.rol) &&
+  nivelEn(sesion, MODULOS.seguimiento, 'cartera_clientes') === 'edicion'
+
+/**
  * Si la cuenta puede entrar a Seguimiento desde el selector. Sistemas tiene el módulo pero su
  * trabajo está en Ajustes. Sin rol, o con un rol sin pantalla, no hay a dónde ir: sin acceso.
  * Una sesión vieja sin lista de módulos pero con rol válido se trata como con acceso.
