@@ -69,3 +69,14 @@ describe('Recepción — progreso y firmas', () => {
     assert.match(FUENTE, /\.style-signature-canvas \{[\s\S]*?height: 180px/)
   })
 })
+
+describe('Recepción — aviso por correo junto a los botones', () => {
+  test('el interruptor va después de las firmas, en la fila de Limpiar y Registrar', () => {
+    const aviso = PLANTILLA.indexOf('v-model="form.notificarCorreo"')
+    const firmas = PLANTILLA.indexOf('Firma de quien recibe (Delgrow)')
+    const limpiar = PLANTILLA.indexOf('label="Limpiar"')
+    assert.ok(firmas < aviso && aviso < limpiar, 'el aviso va entre las firmas y los botones')
+    const fila = PLANTILLA.lastIndexOf('<div class="row items-center q-col-gutter-sm">', aviso)
+    assert.ok(fila > firmas, 'el aviso y los botones comparten fila')
+  })
+})

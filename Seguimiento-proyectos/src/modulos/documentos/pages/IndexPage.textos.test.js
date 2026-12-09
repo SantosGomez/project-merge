@@ -44,7 +44,7 @@ describe('rebanada 50 · encabezado y secciones', () => {
 
 describe('rebanada 50 · etiquetas y validaciones', () => {
   test('etiquetas de los campos', () => {
-    contiene('label="Empresa del grupo que recibe *"')
+    contiene('label="Empresa Delgrow que recibe *"')
     contiene('label="Asunto del documento *"')
     contiene('label="Tipos de documento *"')
     contiene('label="Vía de entrega *"')

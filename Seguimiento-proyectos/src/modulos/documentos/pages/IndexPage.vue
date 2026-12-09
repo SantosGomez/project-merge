@@ -167,7 +167,7 @@
                     <q-select
                       v-model="form.empresaDca"
                       :options="opcionesEmpresasDca"
-                      label="Empresa del grupo que recibe *"
+                      label="Empresa Delgrow que recibe *"
                       name="empresaDca"
                       autocomplete="off"
                       outlined
@@ -619,28 +619,6 @@
                       </template>
                     </q-input>
                   </div>
-                  <div class="col-12 col-sm-6">
-                    <q-toggle
-                      v-model="form.notificarCorreo"
-                      label="Avisar al cliente por correo (recepción, trabajo listo y entrega)"
-                      name="notificarCorreo"
-                      color="primary"
-                      :disable="formularioBloqueado"
-                    >
-                      <q-tooltip>
-                        Envía un correo automático al cliente al recibir, completar y entregar su
-                        documentación
-                      </q-tooltip>
-                    </q-toggle>
-                    <div
-                      v-if="form.notificarCorreo && clienteSeleccionadoSinCorreo"
-                      class="text-caption text-dg-advertencia q-mt-xs"
-                      role="status"
-                    >
-                      Este cliente no tiene correo registrado: no recibirá avisos. Agrégalo en
-                      Ajustes → Clientes.
-                    </div>
-                  </div>
                 </div>
 
                 <!-- Archivos y firmas... -->
@@ -793,34 +771,61 @@
                   </div>
                 </div>
 
-                <div class="row justify-end q-gutter-sm">
-                  <q-btn
-                    label="Limpiar"
-                    no-caps
-                    flat
-                    @click="limpiarFormulario"
-                    :disable="formularioBloqueado || guardando"
-                    class="boton-tonal control-touch boton-presionable"
-                  >
-                    <q-tooltip>Vaciar el formulario para empezar otra recepción</q-tooltip>
-                  </q-btn>
-                  <q-btn
-                    unelevated
-                    type="submit"
-                    label="Registrar y generar acuse"
-                    no-caps
-                    color="primary"
-                    icon-right="receipt_long"
-                    class="boton-moderno q-px-md control-touch boton-presionable"
-                    :disable="formularioBloqueado"
-                    :loading="guardando"
-                  >
-                    <template #loading>
-                      <q-spinner size="18px" class="q-mr-sm" />
-                      {{ textoProgreso }}
-                    </template>
-                    <q-tooltip>Registrar la entrega y generar el acuse de recepción</q-tooltip>
-                  </q-btn>
+                <!-- El aviso por correo va junto a los botones: se decide al registrar -->
+                <div class="row items-center q-col-gutter-sm">
+                  <div class="col-12 col-sm">
+                    <q-toggle
+                      v-model="form.notificarCorreo"
+                      label="Avisar al cliente por correo (recepción, trabajo listo y entrega)"
+                      name="notificarCorreo"
+                      color="primary"
+                      :disable="formularioBloqueado"
+                    >
+                      <q-tooltip>
+                        Envía un correo automático al cliente al recibir, completar y entregar su
+                        documentación
+                      </q-tooltip>
+                    </q-toggle>
+                    <div
+                      v-if="form.notificarCorreo && clienteSeleccionadoSinCorreo"
+                      class="text-caption text-dg-advertencia q-mt-xs"
+                      role="status"
+                    >
+                      Este cliente no tiene correo registrado: no recibirá avisos. Agrégalo en
+                      Ajustes → Clientes.
+                    </div>
+                  </div>
+                  <div class="col-12 col-sm-auto">
+                    <div class="row justify-end q-gutter-sm">
+                      <q-btn
+                        label="Limpiar"
+                        no-caps
+                        flat
+                        @click="limpiarFormulario"
+                        :disable="formularioBloqueado || guardando"
+                        class="boton-tonal control-touch boton-presionable"
+                      >
+                        <q-tooltip>Vaciar el formulario para empezar otra recepción</q-tooltip>
+                      </q-btn>
+                      <q-btn
+                        unelevated
+                        type="submit"
+                        label="Registrar y generar acuse"
+                        no-caps
+                        color="primary"
+                        icon-right="receipt_long"
+                        class="boton-moderno q-px-md control-touch boton-presionable"
+                        :disable="formularioBloqueado"
+                        :loading="guardando"
+                      >
+                        <template #loading>
+                          <q-spinner size="18px" class="q-mr-sm" />
+                          {{ textoProgreso }}
+                        </template>
+                        <q-tooltip>Registrar la entrega y generar el acuse de recepción</q-tooltip>
+                      </q-btn>
+                    </div>
+                  </div>
                 </div>
                 <div v-if="guardando" class="sr-only" aria-live="polite">{{ textoProgreso }}</div>
               </q-form>
