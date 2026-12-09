@@ -4,6 +4,8 @@ Memoria entre sesiones (máx. ~50 líneas). Las reglas fijas están en `AGENTS.m
 
 ## Estado (2026-12-09)
 
+- **Producción actualizada (2026-12-09, 17:37)** con `161fd3b` (backend y frontend): rebanada 101 (interruptor de Seguimiento en Permisos; el usuario la probó en local). Respaldo `respaldo-prod-antes-101-20261209-1735.sql` (en `~/respaldos-seguimiento-proyectos`, sin cifrar), imágenes `:antes-101-20261209-1735`. Sin cambios de esquema; túnel sin cambio (misma URL, 200). Falta la prueba del usuario en producción.
+
 - **Rebanada 101: interruptor «Tiene acceso» de Seguimiento en «Permisos» (2026-12-09, SIN commit ni publicar; revisada una vez, la corrección de cuentas sin fila no se revisó en navegador):** apagar deja todas las secciones de Seguimiento en `sin_acceso` por excepción (no toca `usuarios.rol`); encender las quita, y si la cuenta no tiene fila de Seguimiento en `usuario_modulos` (hoy 10 practicantes que solo tienen Documentos) la crea con su `usuarios.rol` leído en el backend (rol fuera del catálogo → 400, no crea nada). `tieneAcceso` de Seguimiento sale de las secciones (`PermisoModel.js`). Bloqueado para administrador y sistemas (`clientes_ajustes` no baja). Límite conocido: `/actividades`, `/jornadas`, `/informes`, `GET /clientes`, `/clientes/mi-cartera|catalogo|vinculos` y `/eventos/pase` no usan `requierePermiso` y siguen abiertas para una cuenta apagada. Pruebas: backend 1437/0, frontend 3045/0. Detalle en `docs/rebanadas/101-*.md`.
 - **Borrado de cuentas (2026-12-09):** el usuario borró a mano en producción dos cuentas auxiliares duplicadas (11102 y 11104); sin datos ligados. Trampa: MariaDB no acepta alias en `DELETE FROM t u` (10.4) y el cliente SQL debe ejecutar cada sentencia por separado.
 
