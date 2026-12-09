@@ -76,7 +76,6 @@
                 </q-item-section>
               </q-item>
             </template>
-            <q-tooltip>Mes al que pertenecen los documentos de los clientes</q-tooltip>
           </q-select>
         </div>
         <div class="col-12 col-md-4">
@@ -139,8 +138,9 @@
             <!-- RFC y Razón Social -->
             <template #body-cell-cliente="props">
               <q-td :props="props" class="celda-texto">
-                <q-tooltip
-                  >{{ props.row.razonSocial }} — RFC {{ textoRfc(props.row.rfc) }}</q-tooltip
+                <tooltip-recortado
+                  >{{ props.row.razonSocial }} — RFC
+                  {{ textoRfc(props.row.rfc) }}</tooltip-recortado
                 >
                 <div class="text-weight-bold text-grey-9">{{ props.row.razonSocial }}</div>
                 <div class="text-caption text-primary">
@@ -154,7 +154,7 @@
                acciones no se salgan de la pantalla -->
             <template #body-cell-contador="props">
               <q-td :props="props" class="celda-texto celda-contador">
-                <q-tooltip>{{ props.value }}</q-tooltip>
+                <tooltip-recortado>{{ props.value }}</tooltip-recortado>
                 {{ props.value }}
               </q-td>
             </template>
@@ -182,12 +182,8 @@
                     class="q-mr-xs"
                   />
                   Sin documentos
-                  <q-tooltip>Sin documentos en {{ periodoDocumentos }}</q-tooltip>
                 </div>
-                <div v-else class="text-primary text-weight-bold">
-                  {{ props.value }} documentos
-                  <q-tooltip>Documentos en {{ periodoDocumentos }}</q-tooltip>
-                </div>
+                <div v-else class="text-primary text-weight-bold">{{ props.value }} documentos</div>
               </q-td>
             </template>
 
@@ -228,6 +224,7 @@
 </template>
 
 <script setup>
+import TooltipRecortado from '@/components/TooltipRecortado.vue'
 import SeccionAnimada from '@/modulos/documentos/components/SeccionAnimada.vue'
 import ExpedienteClienteDialog from '@/modulos/documentos/components/ExpedienteClienteDialog.vue'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'

@@ -77,7 +77,7 @@
         >
           <template #body-cell-cliente="props">
             <q-td :props="props" class="celda-texto">
-              <q-tooltip>{{ props.row.cliente }}</q-tooltip>
+              <tooltip-recortado>{{ props.row.cliente }}</tooltip-recortado>
               <div class="text-weight-bold text-grey-8">{{ props.row.cliente }}</div>
               <div class="text-caption text-primary">RFC: {{ textoRfc(props.row.rfc) }}</div>
               <!-- En móvil se ocultan Folio y Asunto: aquí se muestran bajo el cliente -->
@@ -89,14 +89,14 @@
 
           <template #body-cell-asunto="props">
             <q-td :props="props" class="celda-texto celda-asunto">
-              <q-tooltip>{{ props.value }}</q-tooltip>
+              <tooltip-recortado>{{ props.value }}</tooltip-recortado>
               {{ props.value }}
             </q-td>
           </template>
 
           <template #body-cell-contador="props">
             <q-td :props="props" class="celda-texto celda-contador">
-              <q-tooltip v-if="props.value">{{ props.value }}</q-tooltip>
+              <tooltip-recortado>{{ props.value }}</tooltip-recortado>
               {{ props.value || 'Sin contador' }}
             </q-td>
           </template>
@@ -223,6 +223,7 @@
 </template>
 
 <script setup>
+import TooltipRecortado from '@/components/TooltipRecortado.vue'
 import AvisoSoloLectura from '@/components/AvisoSoloLectura.vue'
 import EntregaClienteDialog from '@/modulos/documentos/components/EntregaClienteDialog.vue'
 import AcuseEntregaCliente from '@/modulos/documentos/components/AcuseEntregaCliente.vue'

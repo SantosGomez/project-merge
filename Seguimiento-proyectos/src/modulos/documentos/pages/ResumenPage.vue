@@ -346,7 +346,7 @@
                   >
                     <span class="etiqueta-barra-ancha text-dg-texto">
                       {{ fila.cliente }}
-                      <q-tooltip>{{ fila.cliente }}</q-tooltip>
+                      <tooltip-recortado>{{ fila.cliente }}</tooltip-recortado>
                     </span>
                     <q-linear-progress
                       rounded
@@ -390,7 +390,7 @@
                   <div v-for="fila in resumen.volumen.porTipo" :key="fila.tipo" class="fila-barra">
                     <span class="etiqueta-barra-ancha text-dg-texto">
                       {{ fila.tipo }}
-                      <q-tooltip>{{ fila.tipo }}</q-tooltip>
+                      <tooltip-recortado>{{ fila.tipo }}</tooltip-recortado>
                     </span>
                     <q-linear-progress
                       rounded
@@ -435,6 +435,7 @@
 </template>
 
 <script setup>
+import TooltipRecortado from '@/components/TooltipRecortado.vue'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import {
   formatearPeriodo,

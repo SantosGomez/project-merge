@@ -167,11 +167,11 @@
         <q-td :props="props" class="honorarios-mes__celda-cliente">
           <div class="honorarios-mes__cliente honorarios-mes__recorte">
             {{ clienteDeFila(props.row) }}
-            <q-tooltip :delay="500">{{ clienteDeFila(props.row) }}</q-tooltip>
+            <tooltip-recortado :retraso="500">{{ clienteDeFila(props.row) }}</tooltip-recortado>
           </div>
           <div class="honorarios-mes__concepto honorarios-mes__recorte">
             {{ props.row.concepto }}
-            <q-tooltip :delay="500">{{ props.row.concepto }}</q-tooltip>
+            <tooltip-recortado :retraso="500">{{ props.row.concepto }}</tooltip-recortado>
           </div>
           <div v-if="props.row.caso_id" class="honorarios-mes__linea">
             <q-icon name="link" size="16px" aria-hidden="true" />
@@ -270,6 +270,7 @@
 </template>
 
 <script setup>
+import TooltipRecortado from './TooltipRecortado.vue'
 import { computed } from 'vue'
 
 import { useSessionStore } from '../stores/session.js'

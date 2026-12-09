@@ -401,14 +401,14 @@
             <template #body-cell-cliente="props">
               <q-td :props="props">
                 {{ props.value }}
-                <q-tooltip>{{ props.value }}</q-tooltip>
+                <tooltip-recortado>{{ props.value }}</tooltip-recortado>
               </q-td>
             </template>
 
             <template #body-cell-tipo="props">
               <q-td :props="props">
                 {{ props.value }}
-                <q-tooltip>{{ props.value }}</q-tooltip>
+                <tooltip-recortado>{{ props.value }}</tooltip-recortado>
               </q-td>
             </template>
 
@@ -806,6 +806,7 @@
 </template>
 
 <script setup>
+import TooltipRecortado from '@/components/TooltipRecortado.vue'
 import SeccionAnimada from '@/modulos/documentos/components/SeccionAnimada.vue'
 import AvisoSoloLectura from '@/components/AvisoSoloLectura.vue'
 import { useSessionStore } from '@/stores/session.js'

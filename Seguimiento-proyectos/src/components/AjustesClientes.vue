@@ -107,7 +107,7 @@
 
       <template #body-cell-nombre="props">
         <q-td :props="props" class="ajustes-clientes__celda-texto">
-          <q-tooltip>{{ props.value }}</q-tooltip>
+          <tooltip-recortado>{{ props.value }}</tooltip-recortado>
           {{ props.value }}
           <q-chip v-if="props.row.provisional" dense square outline color="dg-acento">
             Provisional
@@ -134,7 +134,7 @@
 
       <template #body-cell-grupo="props">
         <q-td :props="props" class="ajustes-clientes__celda-texto">
-          <q-tooltip>{{ props.value }}</q-tooltip>
+          <tooltip-recortado>{{ props.value }}</tooltip-recortado>
           {{ props.value }}
         </q-td>
       </template>
@@ -350,6 +350,7 @@
 </template>
 
 <script setup>
+import TooltipRecortado from './TooltipRecortado.vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 
