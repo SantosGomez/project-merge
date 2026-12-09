@@ -86,7 +86,7 @@ function armarTopClientes(documentos, vencidoPorId, periodo) {
   const clientes = new Map();
   for (const d of documentos) {
     const clave = d.clienteId ?? d.cliente;
-    const fila = clientes.get(clave) ?? { cliente: d.cliente, documentos: 0, vencidos: 0 };
+    const fila = clientes.get(clave) ?? { clienteId: d.clienteId ?? null, cliente: d.cliente, documentos: 0, vencidos: 0 };
     if (d.fechaRecepcion.slice(0, 7) === periodo) fila.documentos += 1;
     if (vencidoPorId.has(d.id)) fila.vencidos += 1;
     clientes.set(clave, fila);

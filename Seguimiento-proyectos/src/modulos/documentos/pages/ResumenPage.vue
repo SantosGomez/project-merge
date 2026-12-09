@@ -343,7 +343,11 @@
               >
                 <div class="text-subtitle2 text-weight-bold text-dg-texto">{{ lista.titulo }}</div>
                 <template v-if="lista.filas.length">
-                  <div v-for="fila in lista.filas" :key="fila.cliente" class="fila-barra">
+                  <div
+                    v-for="fila in lista.filas"
+                    :key="fila.clienteId ?? fila.cliente"
+                    class="fila-barra"
+                  >
                     <span class="etiqueta-barra-ancha text-dg-texto">
                       {{ fila.cliente }}
                       <q-tooltip>{{ fila.cliente }}</q-tooltip>
@@ -690,6 +694,18 @@ watch(periodo, () => cargar())
   }
   .item-atencion {
     flex-wrap: wrap;
+  }
+  /* Sin tooltip en el celular: el nombre completo va en su propia línea, sobre la barra */
+  .fila-barra:has(.etiqueta-barra-ancha) {
+    flex-wrap: wrap;
+  }
+  .etiqueta-barra-ancha {
+    flex: 1 0 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .fila-barra:has(.etiqueta-barra-ancha) .barra-resumen {
+    flex: 1 1 0;
   }
 }
 

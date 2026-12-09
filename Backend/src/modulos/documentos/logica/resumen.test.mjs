@@ -192,6 +192,14 @@ describe('armarResumen: clientes con más movimiento', () => {
   test('un cliente con vencidos de otro mes no suma documentos del mes', () => {
     assert.ok(!topClientes.masDocumentos.some((c) => c.cliente === 'Viejo'));
   });
+  test('cada fila trae su clienteId y dos clientes con el mismo nombre no se mezclan', () => {
+    const iguales = [
+      doc({ id: 1, cliente: 'Mismo Nombre', clienteId: 10 }),
+      doc({ id: 2, cliente: 'Mismo Nombre', clienteId: 11 }),
+    ];
+    const { masDocumentos } = armarResumen(iguales, { hoy: HOY, periodo: '2026-12' }).topClientes;
+    assert.deepEqual(masDocumentos.map((c) => [c.clienteId, c.documentos]), [[10, 1], [11, 1]]);
+  });
   test('corta en 5', () => {
     const muchos = Array.from({ length: 8 }, (_, i) => de(i + 1, `C${i}`, {}));
     assert.equal(armarResumen(muchos, { hoy: HOY, periodo: '2026-12' }).topClientes.masDocumentos.length, 5);
