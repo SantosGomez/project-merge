@@ -1,7 +1,7 @@
 {
   "name": "delgrow-flow",
   "version": "2.0.1",
-  "description": "Aplicacipara el seguimiento de los proyectos y recepcion de documentos de DelGrow S.A",
+  "description": "Aplicación para el seguimiento de proyectos y la recepción de documentos de Grupo DelGrow S.C.",
   "productName": "Delgrow Flow",
   "author": "SantosGomez <sentinela103@gmail.com>",
   "type": "module",

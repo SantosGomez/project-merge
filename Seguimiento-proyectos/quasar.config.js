@@ -230,7 +230,7 @@ export default defineConfig((/* ctx */) => {
       builder: {
         // https://www.electron.build/configuration
 
-        appId: 'seguimiento-proyectos',
+        appId: 'mx.delgrow.flow',
       },
     },
 
