@@ -5,7 +5,7 @@
  * Ninguna escribe `fetch` a mano.
  */
 
-import { get, post, subirArchivoCrudo } from './cliente.js'
+import { get, post, subirArchivoCrudo, descargarArchivoCrudo } from './cliente.js'
 import { URL_BASE_API } from '../../../services/api.js'
 
 /** Rutas del módulo de documentos en el backend unido (unión con status-conta, fase 4). */
@@ -165,6 +165,16 @@ export async function obtenerSeguimiento(q = '') {
  */
 export function urlDescargaArchivo(documentoId, archivoId) {
   return `${BASE_DOC}/documentos/${documentoId}/archivos/${archivoId}`
+}
+
+/**
+ * Pide un archivo del folio como Blob, para verlo dentro de la app (visor de acuses).
+ * @param {number} documentoId - ID del documento
+ * @param {number} archivoId - ID del archivo
+ * @returns {Promise<Blob>}
+ */
+export async function descargarArchivo(documentoId, archivoId) {
+  return descargarArchivoCrudo(urlDescargaArchivo(documentoId, archivoId))
 }
 
 /**

@@ -207,6 +207,18 @@
                           flat
                           dense
                           no-caps
+                          icon="visibility"
+                          label="Ver"
+                          :aria-label="`Ver ${acuse.etiqueta.toLowerCase()} del folio ${exp.folio}`"
+                          class="accion-tonal accion-tonal--info boton-presionable"
+                          @click="abrirAcuse(exp, acuse)"
+                        />
+                      </q-item-section>
+                      <q-item-section side v-if="acuse.disponible">
+                        <q-btn
+                          flat
+                          dense
+                          no-caps
                           icon="download"
                           label="Descargar"
                           :href="urlDescargaArchivo(exp.id, acuse.id)"
@@ -292,6 +304,15 @@
         </div>
       </div>
     </SeccionAnimada>
+
+    <!-- Visor de acuses: el PDF se ve dentro de la app, sin abrir otra pestaña -->
+    <VisorAcuseDialog
+      v-model="mostrarVisor"
+      :documento-id="acuseAbierto.documentoId"
+      :archivo-id="acuseAbierto.archivoId"
+      :folio="acuseAbierto.folio"
+      :titulo="acuseAbierto.titulo"
+    />
   </q-page>
 </template>
 
@@ -309,6 +330,7 @@ import {
 } from '@/modulos/documentos/composables/resumenSeguimiento.js'
 import { obtenerSeguimiento, urlDescargaArchivo } from '@/modulos/documentos/servicios/api.js'
 import { textoRfc } from '@/modulos/documentos/composables/clientesVista.js'
+import VisorAcuseDialog from '@/modulos/documentos/components/VisorAcuseDialog.vue'
 import { separarAcuses } from '@/modulos/documentos/composables/acusesVista.js'
 import { mensajeParaUsuario } from '@/modulos/documentos/servicios/cliente.js'
 
@@ -363,6 +385,20 @@ const colorDeFondo = (fondo) =>
 /** «Sin acuses», «1 acuse» o «N acuses» para el encabezado del folio. */
 const textoCantidadAcuses = (cantidad) =>
   cantidad === 0 ? 'Sin acuses' : cantidad === 1 ? '1 acuse' : `${cantidad} acuses`
+
+// Acuse que se está viendo en el visor.
+const mostrarVisor = ref(false)
+const acuseAbierto = ref({ documentoId: null, archivoId: null, folio: '', titulo: '' })
+
+const abrirAcuse = (exp, acuse) => {
+  acuseAbierto.value = {
+    documentoId: exp.id,
+    archivoId: acuse.id,
+    folio: exp.folio,
+    titulo: acuse.etiqueta,
+  }
+  mostrarVisor.value = true
+}
 
 const iconoArchivo = (tipo) => ({ pdf: 'picture_as_pdf', xml: 'code' })[tipo] ?? 'insert_drive_file'
 

@@ -402,3 +402,53 @@ export async function subirArchivoCrudo(url, contenido, mimeType, timeout = 60_0
     throw new ErrorRed('No se pudo conectar con el servidor. Revisa tu conexión.', error)
   }
 }
+
+/**
+ * Pide un archivo del Backend y lo devuelve como Blob (para verlo dentro de la app sin descargarlo).
+ * Viaja con la cookie de sesión (es una lectura: no lleva la cabecera anti-CSRF, que solo piden las
+ * escrituras); un error del servidor se traduce igual que en las demás peticiones.
+ *
+ * @param {string} url - Ruta relativa o absoluta
+ * @param {number} [timeout] - Tiempo de espera en ms
+ * @returns {Promise<Blob>}
+ */
+export async function descargarArchivoCrudo(url, timeout = 60_000) {
+  const controlador = new AbortController()
+  const idTimeout = setTimeout(() => controlador.abort(), timeout)
+
+  try {
+    avisarActividad()
+    const respuesta = await fetch(url, {
+      method: 'GET',
+      credentials: 'include',
+      signal: controlador.signal,
+    })
+    clearTimeout(idTimeout)
+
+    if (respuesta.ok) {
+      return await respuesta.blob()
+    }
+
+    let cuerpo = null
+    if ((respuesta.headers.get('content-type') || '').includes('application/json')) {
+      try {
+        cuerpo = await respuesta.json()
+      } catch {
+        cuerpo = null
+      }
+    }
+    const codigoError = cuerpo?.error || 'INTERNO'
+    const mensajeTraducido =
+      MENSAJES_ERROR[codigoError] || cuerpo?.mensaje || mensajePorStatus(respuesta.status)
+
+    avisarSiCaduco(respuesta.status, mensajeTraducido)
+    throw new ErrorHTTP(mensajeTraducido, respuesta.status, codigoError, { ...cuerpo })
+  } catch (error) {
+    clearTimeout(idTimeout)
+    if (error instanceof ErrorHTTP) throw error
+    if (error.name === 'AbortError' || error.name === 'TimeoutError') {
+      throw new ErrorRed('La descarga tardó demasiado. Inténtalo de nuevo.', error)
+    }
+    throw new ErrorRed('No se pudo conectar con el servidor. Revisa tu conexión.', error)
+  }
+}

@@ -3,7 +3,7 @@
 - **Riesgo:** medio (rutas nuevas con alcance por rol y subida de un acuse nuevo)
 - **Implementa:** Claude (sonnet)
 - **Revisa:** pendiente (riesgo bajado a bajo-medio al no haber rutas nuevas; `reviewer-ligero` bastaría)
-- **Estado:** implementada y probada (2026-12-10), sin commit ni revisión del `reviewer`
+- **Estado:** implementada y probada (2026-12-10); commit `3c7bd98`, más el visor «Ver» (sin commit) y sin revisión del `reviewer`
 
 ## Historia
 
@@ -62,13 +62,25 @@ el filtro del dashboard. Una prueba que pasa sin el cambio no prueba nada.
 
 ---
 
+## Ampliación: botón «Ver» dentro de la app (2026-12-10, aprobada por el usuario)
+
+El usuario pidió poder consultar los acuses ya generados sin descargarlos ni abrir otra pestaña. `VisorAcuseDialog.vue` pide el
+PDF con la sesión (`descargarArchivoCrudo` en `cliente.js`, `descargarArchivo` en `api.js`), lo muestra en un `iframe` con una URL
+`blob:` (se suelta al cerrar; el tipo se fuerza a PDF) y ofrece «Descargar» y cerrar; pantalla completa en celular y «Reintentar»
+si falla. Sin cambios en el backend. **Producción:** la política de nginx (`nginx/cabeceras-seguridad.conf`) bloqueaba el iframe,
+así que se agregó `frame-src 'self' blob:` (decisión del usuario); falta comprobarlo en un nginx real al publicar (reconstruir
+el frontend). La lectura no lleva la cabecera anti-CSRF (solo las escrituras la piden; `modulosUnion.test.js` cuenta 2 usos).
+Pruebas: `VisorAcuseDialog.test.js`, `descargaArchivo.test.js`, `SeguimientoPage.acuses.test.js`, `nginxCabeceras.test.js`.
+Frontend `node --test` 3077/0, eslint y prettier de lo tocado en verde, build en verde; probado en navegador (PDF visible, cerrar,
+error con «Reintentar»); datos `zz_test_` borrados.
+
 ## Reporte del implementer
 
 1. Rebanada completada: acuse interno al formalizar la entrega al contador, y bloque «Acuses» en Seguimiento. Sin rutas ni tablas nuevas.
 2. Archivos modificados: Backend `rutas/seguimiento.mjs` (`tipoDeAcuse`, campo `tipoAcuse` en cada archivo) y su prueba; Frontend `servicios/api.js` (`subirAcuseInterno`), `pages/DireccionamientoPage.vue`, `pages/SeguimientoPage.vue`; nuevos `components/AcuseInterno.vue`, `composables/acusesVista.js` y sus pruebas (`AcuseInterno.test.js`, `acusesVista.test.js`, `DireccionamientoPage.acuseInterno.test.js`, `SeguimientoPage.acuses.test.js`).
 3. Prueba en rojo y por qué falló: `seguimiento.test.mjs` devolvía `undefined` en `tipoAcuse`; las pruebas del frontend fallaban por no existir los archivos nuevos.
 4. Puertas: backend `verificarPruebas.js` 1438/0 y cada archivo de documentos por separado en verde; frontend `node --test` 3066/0, eslint 0, `prettier --check` de los archivos tocados y `build` en verde. Navegador (escritorio y 375 px): conteo en el encabezado, bloque «Acuses» ordenado, estado vacío, sin desborde; entrega real de un folio `zz_test_` generó y guardó `acuse-interno-{folio}.pdf` (PDF con encabezado, datos y dos firmas) y apareció en Seguimiento. Datos `zz_test_` y carpeta de adjuntos de prueba borrados (0 filas).
-5. Decisiones no cubiertas: no hay botón «Ver» (la descarga existente va con `Content-Disposition: attachment`; abrir en línea exigiría tocar `responder`). El acuse interno se sube con la ruta de archivos, que pide edición en Recepción: quien tenga Direccionamiento por excepción pero no Recepción verá el aviso «La entrega quedó registrada, pero…» con «Reintentar». Un folio entregado antes de esta rebanada no tiene acuse interno (no se regenera). Si falla el guardado, «Reintentar» conserva los datos y firmas en memoria; si se cierra la página se pierden.
+5. Decisiones no cubiertas: el botón «Ver» se resolvió después con un visor en la app (ver arriba). El acuse interno se sube con la ruta de archivos, que pide edición en Recepción: quien tenga Direccionamiento por excepción pero no Recepción verá el aviso «La entrega quedó registrada, pero…» con «Reintentar». Un folio entregado antes de esta rebanada no tiene acuse interno (no se regenera). Si falla el guardado, «Reintentar» conserva los datos y firmas en memoria; si se cierra la página se pierden.
 6. Para la memoria: acuses consultables en Seguimiento; el contador sigue viendo en Seguimiento lo que ya veía (no se tocó su alcance).
 
 ## Veredicto del reviewer (vuelta 1)

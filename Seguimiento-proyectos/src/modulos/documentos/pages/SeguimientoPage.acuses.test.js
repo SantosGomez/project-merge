@@ -50,4 +50,16 @@ describe('Seguimiento: acuses del folio', () => {
     )
     assert.match(cabecera, /exp\.acuses\.length/)
   })
+
+  test('cada acuse trae «Ver» con etiqueta visible, que abre el visor dentro de la app', () => {
+    const bloque = PLANTILLA.slice(
+      PLANTILLA.indexOf('v-for="acuse in exp.acuses"'),
+      PLANTILLA.indexOf('Archivos adjuntos'),
+    )
+    assert.match(bloque, /label="Ver"/)
+    assert.match(bloque, /@click="abrirAcuse\(exp, acuse\)"/)
+    assert.doesNotMatch(bloque, /label="Ver"[^>]*(href|target)/, 'no abre otra pestaña')
+    assert.match(PLANTILLA, /<VisorAcuseDialog\b/)
+    assert.match(CODIGO, /import VisorAcuseDialog from/)
+  })
 })

@@ -29,6 +29,7 @@ describe('nginx — cabeceras de seguridad', () => {
       "object-src 'none'",
       "base-uri 'self'",
       "frame-ancestors 'none'",
+      "frame-src 'self' blob:",
       "connect-src 'self'",
       "worker-src 'self'",
       "form-action 'self'",
