@@ -130,6 +130,9 @@
                     <q-chip :class="exp.estilo.chip" :icon="exp.estilo.icono">
                       {{ exp.estilo.etiqueta }}
                     </q-chip>
+                    <q-item-label caption class="text-grey-8">
+                      {{ textoCantidadAcuses(exp.acuses.length) }}
+                    </q-item-label>
                   </q-item-section>
                 </template>
 
@@ -181,6 +184,40 @@
                   <div v-else class="text-caption text-grey-8 q-mt-sm">
                     Todavía no hay movimientos registrados.
                   </div>
+                </q-card-section>
+
+                <q-separator />
+
+                <!-- Acuses del folio: recepción, entrega al contador (interno) y entrega al cliente -->
+                <q-card-section>
+                  <div class="text-subtitle1 text-weight-bold text-grey-8 q-mb-sm">Acuses</div>
+                  <q-list v-if="exp.acuses.length">
+                    <q-item v-for="acuse in exp.acuses" :key="acuse.id">
+                      <q-item-section avatar>
+                        <q-icon name="verified" color="primary" size="28px" />
+                      </q-item-section>
+                      <q-item-section>
+                        <q-item-label class="text-weight-bold">{{ acuse.etiqueta }}</q-item-label>
+                        <q-item-label caption class="text-grey-8">
+                          {{ formatearFechaHora(acuse.fecha) }}
+                        </q-item-label>
+                      </q-item-section>
+                      <q-item-section side v-if="acuse.disponible">
+                        <q-btn
+                          flat
+                          dense
+                          no-caps
+                          icon="download"
+                          label="Descargar"
+                          :href="urlDescargaArchivo(exp.id, acuse.id)"
+                          target="_blank"
+                          :aria-label="`Descargar ${acuse.etiqueta.toLowerCase()} del folio ${exp.folio}`"
+                          class="accion-tonal accion-tonal--info boton-presionable"
+                        />
+                      </q-item-section>
+                    </q-item>
+                  </q-list>
+                  <div v-else class="text-caption text-grey-8">Este folio aún no tiene acuses.</div>
                 </q-card-section>
 
                 <q-separator />
@@ -272,6 +309,7 @@ import {
 } from '@/modulos/documentos/composables/resumenSeguimiento.js'
 import { obtenerSeguimiento, urlDescargaArchivo } from '@/modulos/documentos/servicios/api.js'
 import { textoRfc } from '@/modulos/documentos/composables/clientesVista.js'
+import { separarAcuses } from '@/modulos/documentos/composables/acusesVista.js'
 import { mensajeParaUsuario } from '@/modulos/documentos/servicios/cliente.js'
 
 const $q = useQuasar()
@@ -322,23 +360,31 @@ const formatearFechaHora = (valor) => (valor ? fmtFechaHora.format(new Date(valo
 const colorDeFondo = (fondo) =>
   fondo.startsWith('bg-') && fondo !== 'bg-secondary-white-alternative' ? fondo.slice(3) : 'primary'
 
+/** «Sin acuses», «1 acuse» o «N acuses» para el encabezado del folio. */
+const textoCantidadAcuses = (cantidad) =>
+  cantidad === 0 ? 'Sin acuses' : cantidad === 1 ? '1 acuse' : `${cantidad} acuses`
+
 const iconoArchivo = (tipo) => ({ pdf: 'picture_as_pdf', xml: 'code' })[tipo] ?? 'insert_drive_file'
 
 /** Traduce lo que manda el servidor a lo que se pinta: estado y hitos con etiqueta e icono. */
-const aVista = (exp) => ({
-  ...exp,
-  estilo: estiloDeEstadoDocumento(exp.estado),
-  hitos: (exp.hitos ?? []).map((hito) => {
-    const estilo = estiloDeEstadoDocumento(hito.titulo)
-    return {
-      ...hito,
-      etiqueta: estilo.etiqueta,
-      icono: estilo.icono,
-      color: colorDeFondo(estilo.fondo),
-    }
-  }),
-  archivos: exp.archivos ?? [],
-})
+const aVista = (exp) => {
+  const { acuses, adjuntos } = separarAcuses(exp.archivos)
+  return {
+    ...exp,
+    estilo: estiloDeEstadoDocumento(exp.estado),
+    hitos: (exp.hitos ?? []).map((hito) => {
+      const estilo = estiloDeEstadoDocumento(hito.titulo)
+      return {
+        ...hito,
+        etiqueta: estilo.etiqueta,
+        icono: estilo.icono,
+        color: colorDeFondo(estilo.fondo),
+      }
+    }),
+    acuses,
+    archivos: adjuntos,
+  }
+}
 
 /** Pide los expedientes al servidor. Sin término, el Cliente recibe todos los suyos. */
 const consultar = async (termino) => {

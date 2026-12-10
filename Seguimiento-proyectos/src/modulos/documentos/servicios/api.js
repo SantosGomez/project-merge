@@ -214,6 +214,22 @@ export async function subirAcuseEntrega(documentoId, blob, folio) {
 }
 
 /**
+ * Sube el acuse interno de la entrega al contador en PDF a un documento ya entregado.
+ * @param {number} documentoId - ID del documento
+ * @param {Blob} blob - PDF del acuse interno
+ * @param {string} folio - Folio del documento (para el nombre)
+ * @returns {Promise<Object>}
+ */
+export async function subirAcuseInterno(documentoId, blob, folio) {
+  const nombre = `acuse-interno-${folio || 'dca'}.pdf`
+  const params = new URLSearchParams()
+  params.append('nombreOriginal', nombre)
+  params.append('mimeType', 'application/pdf')
+  const url = `${BASE_DOC}/documentos/${documentoId}/archivos?${params.toString()}`
+  return subirArchivoCrudo(url, blob, 'application/pdf')
+}
+
+/**
  * Obtiene los clientes que ya tienen al menos una recepción registrada.
  * Alimenta el autollenado del formulario de recepción.
  * @returns {Promise<Object>} Respuesta del endpoint: { clientes: [...] }

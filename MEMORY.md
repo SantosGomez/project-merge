@@ -2,6 +2,10 @@
 
 Memoria entre sesiones (máx. ~50 líneas). Las reglas fijas están en `AGENTS.md`; el plan de la unión, en `PLAN.md`; el detalle de cada cambio, en los commits y en `docs/rebanadas/`.
 
+## Estado (2026-12-10)
+
+- **Rebanada 103: acuses consultables (2026-12-10, SIN commit ni publicar; sin revisión del `reviewer`):** al formalizar la entrega al contador (Direccionamiento) se genera y sube `acuse-interno-{folio}.pdf` (`AcuseInterno.vue`, `subirAcuseInterno`; un fallo avisa con «Reintentar» y no deshace la entrega; sin la observación). Seguimiento ya listaba los archivos del folio: el backend marca `tipoAcuse` (`tipoDeAcuse` en `seguimiento.mjs`) y `SeguimientoPage.vue` separa un bloque «Acuses» (orden recepción → interno → entrega al cliente, botón «Descargar», conteo en el encabezado) de «Archivos adjuntos» (`composables/acusesVista.js`). Sin rutas ni tablas nuevas. Pendientes: botón «Ver» en línea (la descarga es `attachment`), y la subida pide edición en Recepción (con Direccionamiento por excepción falla con aviso). Folios entregados antes no tienen acuse interno. Detalle en `docs/rebanadas/103-*.md`.
+
 ## Estado (2026-12-09)
 
 - **Producción actualizada (2026-12-09, 18:5x)** con `44efb9a` (backend y frontend): rebanada 102. Respaldo `respaldo-prod-antes-102-20261209-1851.sql` (en `~/respaldos-seguimiento-proyectos`, sin cifrar), imágenes `:antes-102-20261209-1851`. Sin cambios de esquema; túnel sin cambio (misma URL, 200; `/api/clientes/catalogo` da 401 sin sesión). Falta la prueba del usuario en producción.
@@ -104,7 +108,9 @@ Memoria entre sesiones (máx. ~50 líneas). Las reglas fijas están en `AGENTS.m
 - **Trampa XAMPP (2026-12-09):** MariaDB arrancó sin llegar a «ready for connections» (backend con `ETIMEDOUT`) y el log mostró «log sequence number is in the future» (InnoDB inconsistente). Tras arrancarlo se respaldaron con `mysqldump` las tres bases (delgrow_merge, delgrow_contadores, dca_documentos; leen bien). Si reaparece: copiar `C:\xampp\mysql\data` antes de tocar nada; no borrar `ib_logfile*` ni `ibdata1`.
 - **Rebanada 99 (2026-12-09):** `GET /doc/resumen` suma `tiempos` (3 etapas desde `documento_historial`), `topClientes` y `volumen`; tarjetas nuevas en `/documentos/resumen`. Decisión del usuario: el top «más vencidos» cuenta igual que la cifra «Vencidos» (incluye lo vivo de meses anteriores); el resto mide lo recibido en el mes. `verificarPruebas.js` tarda ~150 s: su temporizador global se subió de 120 a 300 s (decisión del usuario) y la puerta pasa (115 archivos, 1389 pruebas). Menores del revisor corregidos: filas del top con `clienteId` como clave y nombres completos en su propia línea en móvil.
 - **Tarjetas de cifras de Documentos (2026-12-09):** todas con el mismo estilo (franja `border-left-*`, número `text-h4`, icono en `q-avatar` de 48 px y siempre blanco, también sobre amarillo). Aplicado en Resumen, Dashboard de control y Direccionamiento (antes con avatar a la izquierda y número `text-h6`).
-- **Clientes de prueba (2026-12-09):** respaldo de producción fuera del proyecto (`Documentsespaldos-delgrow`, nunca versionar). `delgrow_merge` recibió los clientes de producción que faltaban (sin contador ni grupo: los ids de usuario no coinciden; la clave `0152` ya era de «Santos Gomez» de prueba, por eso falta Alejandro Benitez) y 46 clientes de las carpetas de formatos (`provisional=1`, sin clave ni RFC; activos según estén en activas o inactivas).
-- **Clientes de carpetas en producción (2026-12-09):** se insertaron en producción los 46 clientes de las carpetas de formatos (165 → 211; `provisional=1`, sin clave, RFC ni contador). Respaldo previo en `Documentsespaldos-delgrow`. Falta que el despacho confirme nombres y complete clave y RFC.
+- **Clientes de prueba (2026-12-09):** respaldo de producción fuera del proyecto (`Documents
+espaldos-delgrow`, nunca versionar). `delgrow_merge` recibió los clientes de producción que faltaban (sin contador ni grupo: los ids de usuario no coinciden; la clave `0152` ya era de «Santos Gomez» de prueba, por eso falta Alejandro Benitez) y 46 clientes de las carpetas de formatos (`provisional=1`, sin clave ni RFC; activos según estén en activas o inactivas).
+- **Clientes de carpetas en producción (2026-12-09):** se insertaron en producción los 46 clientes de las carpetas de formatos (165 → 211; `provisional=1`, sin clave, RFC ni contador). Respaldo previo en `Documents
+espaldos-delgrow`. Falta que el despacho confirme nombres y complete clave y RFC.
 
 Nada sensible en esta memoria.

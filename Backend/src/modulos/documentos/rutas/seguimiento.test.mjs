@@ -359,6 +359,55 @@ describe('rutaSeguimiento (portal de seguimiento del cliente)', () => {
     assert.strictEqual(expediente.archivos[1].tipo, 'xml');
   });
 
+  test('marca cada archivo con su tipo de acuse (103): recepción, interno, entrega al cliente o ninguno', async () => {
+    const ahora = new Date();
+    const folio = 'DCA-2026-0001';
+    const archivo = (nombre) => ({
+      documento_id: 1,
+      nombre_original: nombre,
+      mimeType: 'application/pdf',
+      tamano_bytes: 1000,
+      created_at: ahora,
+    });
+    const base = baseSimulada({
+      clientes: [{ id: 1, razon_social: 'Cliente Uno', rfc: 'CNO120415AB3' }],
+      documentos: [
+        {
+          id: 1,
+          folio,
+          cliente_id: 1,
+          tipo_nombre: 'Facturas',
+          empresa_nombre: 'DCA Contadores S.C.',
+          periodo: '2026-10',
+          fecha_recepcion: ahora,
+          estado: 'EN_PROCESO',
+          contador_id: 10,
+        },
+      ],
+      archivos: [
+        archivo(`acuse-${folio}.pdf`),
+        archivo(`acuse-interno-${folio}.pdf`),
+        archivo(`acuse-entrega-${folio}.pdf`),
+        archivo('Facturas_Octubre.pdf'),
+        // Un adjunto del cliente que solo se parece al acuse no cuenta.
+        archivo('acuse-DCA-2026-9999.pdf'),
+      ],
+    });
+
+    const res = await rutaSeguimiento(base, { q: folio }, 1, 'Cliente');
+
+    assert.deepStrictEqual(
+      res.body.expedientes[0].archivos.map((a) => [a.nombre, a.tipoAcuse]),
+      [
+        [`acuse-${folio}.pdf`, 'recepcion'],
+        [`acuse-interno-${folio}.pdf`, 'interno'],
+        [`acuse-entrega-${folio}.pdf`, 'entrega_cliente'],
+        ['Facturas_Octubre.pdf', null],
+        ['acuse-DCA-2026-9999.pdf', null],
+      ],
+    );
+  });
+
   test('al buscar por RFC devuelve todos sus expedientes, del más reciente al más antiguo', async () => {
     const ahora = new Date();
     const base = baseSimulada({

@@ -21,6 +21,17 @@ const tamanoLegible = (bytes) => {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 };
 
+/**
+ * Tipo de acuse de un archivo del folio según su nombre, o `null` si es un adjunto cualquiera.
+ * Solo cuenta el nombre exacto con el folio de ESTE documento (un adjunto parecido no es acuse).
+ */
+export const tipoDeAcuse = (nombre = '', folio = '') => {
+  if (nombre === `acuse-${folio}.pdf`) return 'recepcion';
+  if (nombre === `acuse-interno-${folio}.pdf`) return 'interno';
+  if (nombre === `acuse-entrega-${folio}.pdf`) return 'entrega_cliente';
+  return null;
+};
+
 /** Tipo del archivo para el icono: solo PDF y XML tienen uno propio. */
 const tipoDeArchivo = (mimeType = '') => {
   if (mimeType.includes('pdf')) return 'pdf';
@@ -136,6 +147,7 @@ export async function rutaSeguimiento(pool, query = {}, clienteId, rol, soloProp
           tamano: tamanoLegible(a.tamano),
           fecha: aTextoLocal(a.fecha),
           tipo: tipoDeArchivo(a.mimeType ?? ''),
+          tipoAcuse: tipoDeAcuse(a.nombre, exp.folio),
           disponible: Boolean(a.ruta),
         })),
     }));

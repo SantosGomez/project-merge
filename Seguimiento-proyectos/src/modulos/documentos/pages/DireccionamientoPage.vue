@@ -461,6 +461,8 @@
           <EntregasClientePanel ref="panelCliente" />
         </q-tab-panel>
       </q-tab-panels>
+      <!-- Hoja del acuse interno de la entrega al contador: fuera de pantalla, solo para generar el PDF -->
+      <AcuseInterno ref="acuseInternoComp" :acuse-data="acuseInterno" />
       <!-- Diálogo de Firma de Entrega al Contador -->
       <q-dialog
         v-model="mostrarDialogoEntrega"
@@ -1017,6 +1019,7 @@
 import TooltipRecortado from '@/components/TooltipRecortado.vue'
 import SeccionAnimada from '@/modulos/documentos/components/SeccionAnimada.vue'
 import EntregasClientePanel from '@/modulos/documentos/components/EntregasClientePanel.vue'
+import AcuseInterno from '@/modulos/documentos/components/AcuseInterno.vue'
 import AvisoSoloLectura from '@/components/AvisoSoloLectura.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '@/stores/session.js'
@@ -1035,6 +1038,7 @@ import {
   obtenerDireccionamiento,
   obtenerEntregados,
   entregarDocumento,
+  subirAcuseInterno,
 } from '@/modulos/documentos/servicios/api.js'
 import { mensajeParaUsuario } from '@/modulos/documentos/servicios/cliente.js'
 import { resumirPendientes } from '@/modulos/documentos/composables/resumenDireccionamiento.js'
@@ -1299,6 +1303,11 @@ const contadorInicial = ref(null)
 const observacionesEntrega = ref('')
 const guardando = ref(false)
 
+// Acuse interno de la entrega (103): datos de la hoja y bandera de reentrada del guardado.
+const acuseInterno = ref({})
+const acuseInternoComp = ref(null)
+const guardandoAcuseInterno = ref(false)
+
 const canvasRecepcionista = ref(null)
 const canvasContador = ref(null)
 const selectContador = ref(null)
@@ -1460,6 +1469,37 @@ const imprimirRelacion = async () => {
   }
 }
 
+// Genera el PDF del acuse interno y lo sube a la carpeta del cliente. Si falla, «Reintentar» solo
+// repite esto: la entrega ya quedó registrada y no se vuelve a enviar.
+const guardarAcuseInterno = async (datos) => {
+  if (guardandoAcuseInterno.value) return
+  guardandoAcuseInterno.value = true
+  try {
+    acuseInterno.value = datos
+    await nextTick()
+    const pdf = await acuseInternoComp.value.generarPdf()
+    await subirAcuseInterno(datos.documentoId, pdf, datos.folio)
+    $q.notify({
+      type: 'positive',
+      message: 'El acuse interno quedó guardado en la carpeta del cliente.',
+      position: 'top-right',
+    })
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: `La entrega quedó registrada, pero ${mensajeParaUsuario(err, 'no se pudo guardar el acuse interno en la carpeta del cliente')}`,
+      position: 'top-right',
+      timeout: 0,
+      actions: [
+        { label: 'Reintentar', color: 'white', handler: () => guardarAcuseInterno(datos) },
+        { label: 'Cerrar', color: 'white' },
+      ],
+    })
+  } finally {
+    guardandoAcuseInterno.value = false
+  }
+}
+
 const confirmarEntrega = async () => {
   if (guardando.value) return
   if (!validarEntrega()) {
@@ -1476,6 +1516,21 @@ const confirmarEntrega = async () => {
         ? documentoSeleccionado.value.contador
         : catalogoContadores.value.find((c) => c.value === contadorEntrega.value)?.label) ||
       'el contador'
+    // Los datos del acuse interno se arman ahora: las firmas se leen de los lienzos antes de limpiarlos.
+    const fila = documentoSeleccionado.value
+    const datosAcuseInterno = {
+      documentoId: fila.id,
+      folio: fila.folio,
+      cliente: fila.cliente,
+      asunto: fila.asunto,
+      periodo: fila.periodo,
+      fechaRecepcion: fila.fechaRecepcion,
+      contador: nombreContador,
+      entregadoPor: sesionApp.nombreVisible,
+      fechaEntrega: new Date(),
+      firmaContadorUrl: firmaContador,
+      firmaEntregaUrl: firmaEntrega,
+    }
 
     await entregarDocumento(documentoSeleccionado.value.id, {
       contadorId: contadorEntrega.value,
@@ -1494,6 +1549,7 @@ const confirmarEntrega = async () => {
       position: 'top-right',
     })
     await Promise.all([cargarPendientes(), cargarEntregados()])
+    await guardarAcuseInterno(datosAcuseInterno)
   } catch (err) {
     $q.notify({
       type: 'negative',
