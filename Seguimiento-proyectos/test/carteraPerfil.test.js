@@ -68,6 +68,13 @@ describe('carteraService', () => {
     assert.deepEqual(api.llamadas[0].config, { params: { q: '', limite: 25 } })
   })
 
+  it('buscarEnCatalogo con todos pide todo el catálogo activo (todos=1, sin límite)', async () => {
+    const api = crearApiFalsa(() => ({ data: { clientes: [] } }))
+    await crearCarteraService({ api }).buscarEnCatalogo({ todos: true })
+
+    assert.deepEqual(api.llamadas[0].config, { params: { q: '', todos: 1 } })
+  })
+
   it('vincularClientes envía POST /clientes/vinculos y devuelve los conteos', async () => {
     const api = crearApiFalsa(() => ({ data: { vinculados: 2, yaEstaban: 1 } }))
 
@@ -133,13 +140,39 @@ describe('diálogo «Vincular clientes»', () => {
     assert.match(fuente, /vincularClientes/)
   })
 
-  it('busca con retraso y no antes de 2 caracteres', () => {
+  it('carga todo el catálogo una vez y filtra en pantalla (clave, nombre o RFC)', () => {
     const fuente = leer(archivo)
-    assert.match(fuente, /setTimeout\(buscarCatalogo, 300\)/)
-    assert.match(fuente, /limite: 25/)
-    // La regla vive en textoDeBusqueda y el diálogo la aplica al escribir y al consultar.
-    assert.match(fuente, /textoDeBusqueda\(busqueda\.value\) === null\) return/)
-    assert.match(fuente, /const texto = textoDeBusqueda\(busqueda\.value\)/)
+    assert.match(fuente, /buscarEnCatalogo\(\{ todos: true \}\)/)
+    assert.doesNotMatch(fuente, /setTimeout/, 'ya no consulta al servidor al escribir')
+    assert.doesNotMatch(fuente, /limite: 25/)
+    assert.match(fuente, /filtrarOpcionesClientes/)
+    assert.match(fuente, /paginarClientes/)
+    assert.match(fuente, /textoRfc/)
+    assert.match(fuente, /CLIENTES_POR_PAGINA/)
+    assert.match(fuente, /modulos\/documentos\/composables\/clientesVista\.js/)
+  })
+
+  it('es una cuadrícula de tarjetas con selección múltiple, contador y pie de acción', () => {
+    const fuente = leer(archivo)
+    const plantilla = plantillaDe(fuente)
+    assert.match(plantilla, /:maximized="\$q\.screen\.lt\.sm"/)
+    assert.match(plantilla, /col-12 col-sm-6 col-md-4 col-lg-3/)
+    assert.match(plantilla, /:aria-pressed="estaSeleccionado\(cliente\)"/)
+    assert.match(plantilla, /<q-pagination/)
+    assert.match(fuente, /Mostrando \$\{desde\}–\$\{hasta\} de \$\{total\}/)
+    assert.match(plantilla, /seleccionados\.length/)
+    assert.match(
+      plantilla,
+      /Vincular \(\$\{seleccionados\.length\}\)|Vincular \(\{\{ seleccionados\.length \}\}\)/,
+    )
+    assert.match(plantilla, /Reintentar/)
+  })
+
+  it('máximo 50 por vez con aviso, y las tarjetas ya vinculadas no se pueden marcar', () => {
+    const fuente = leer(archivo)
+    assert.match(fuente, /const MAXIMO_POR_VEZ = 50/)
+    assert.match(fuente, /Puedes vincular hasta \$\{MAXIMO_POR_VEZ\} clientes por vez/)
+    assert.match(fuente, /:disabled="cliente\.vinculado"/)
   })
 
   it('textoDeBusqueda: vacío o 2+ caracteres consulta; 1 carácter no; null es vacío', () => {
@@ -152,18 +185,17 @@ describe('diálogo «Vincular clientes»', () => {
     assert.equal(textoDeBusqueda('  acme  '), 'acme')
   })
 
-  it('conserva las casillas marcadas y repite la búsqueda que llegó en curso', () => {
+  it('conserva la selección entre búsquedas y páginas', () => {
     const fuente = leer(archivo)
     assert.match(fuente, /const seleccionados = ref\(\[\]\)/)
     assert.doesNotMatch(fuente, /seleccionado: false/, 'una búsqueda nueva no borra la selección')
-    assert.match(fuente, /hayBusquedaPendiente = true/)
-    assert.match(fuente, /if \(hayBusquedaPendiente\) \{/)
+    assert.match(fuente, /watch\(busqueda, \(\) => \{\s*paginaActual\.value = 1/)
   })
 
-  it('marca los que ya están en la cartera como «Ya en tu cartera» y los deshabilita', () => {
+  it('marca los que ya están en la cartera como «Ya en tu cartera»', () => {
     const fuente = leer(archivo)
     assert.match(fuente, /Ya en tu cartera/)
-    assert.match(fuente, /:disable="cliente\.vinculado"/)
+    assert.match(fuente, /listarMiCartera/)
   })
 
   it('sigue las convenciones de diálogos: descarte, reentrada, foco y movimiento', () => {
@@ -182,7 +214,7 @@ describe('diálogo «Vincular clientes»', () => {
     assert.doesNotMatch(fuente, /#[0-9a-fA-F]{3,8}\b/)
     assert.doesNotMatch(fuente, /transition:\s*all/)
     assert.match(plantillaDe(fuente), /<q-dialog/)
-    assert.match(plantillaDe(fuente), /<q-checkbox/)
+    assert.match(plantillaDe(fuente), /<q-pagination/)
   })
 })
 
@@ -358,7 +390,7 @@ describe('«Mi perfil»: sección «Mi cartera de clientes»', () => {
     )
     assert.match(
       buscador,
-      /hint="Escribe al menos 2 caracteres; no importan mayúsculas ni acentos\."/,
+      /hint="Busca por clave, nombre o RFC; no importan mayúsculas ni acentos\."/,
     )
     assert.doesNotMatch(buscador, /<q-tooltip>/)
   })

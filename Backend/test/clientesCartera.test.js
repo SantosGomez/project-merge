@@ -36,11 +36,11 @@ function assertTresPartes(cuerpo, contexto) {
 }
 
 /** Crea un cliente de prueba directo en la base (sin contadores). */
-async function crearCliente(nombre, { activo = 1, clave = null } = {}) {
+async function crearCliente(nombre, { activo = 1, clave = null, rfc = null } = {}) {
   secuencia += 1;
   const resultado = await query(
-    'INSERT INTO clientes (clave, usuario_id, nombre, activo, creado_en) VALUES (?, NULL, ?, ?, NOW())',
-    [clave, `zz_test_ ${nombre} ${secuencia}`, activo]
+    'INSERT INTO clientes (clave, usuario_id, nombre, activo, rfc, creado_en) VALUES (?, NULL, ?, ?, ?, NOW())',
+    [clave, `zz_test_ ${nombre} ${secuencia}`, activo, rfc]
   );
   return resultado.insertId;
 }
@@ -240,7 +240,7 @@ describe('cartera propia de clientes (rebanada 56b)', () => {
       const porNombre = await pedir('GET', '/clientes/catalogo?q=PENA%20buscable', tokens.contador);
       assert.strictEqual(porNombre.statusCode, 200);
       assert.deepStrictEqual(porNombre.body.clientes.map((c) => c.id), [id]);
-      assert.deepStrictEqual(Object.keys(porNombre.body.clientes[0]).sort(), ['clave', 'id', 'nombre', 'vinculado']);
+      assert.deepStrictEqual(Object.keys(porNombre.body.clientes[0]).sort(), ['clave', 'id', 'nombre', 'rfc', 'vinculado']);
       const porClave = await pedir('GET', '/clientes/catalogo?q=zq02', tokens.contador);
       assert.deepStrictEqual(porClave.body.clientes.map((c) => c.id), [id]);
     });
@@ -290,6 +290,24 @@ describe('cartera propia de clientes (rebanada 56b)', () => {
         assert.strictEqual(respuesta.statusCode, 400, invalido);
         assertTresPartes(respuesta.body, `limite ${invalido}`);
       }
+    });
+
+    test('todos=1 trae todos los activos sin límite, con rfc y filtro q; sin todos nada cambia', async () => {
+      for (let i = 1; i <= 55; i += 1) await crearCliente(`Todos ${String(i).padStart(2, '0')}`, { rfc: i === 1 ? 'XAXX010101000' : null });
+      await crearCliente('Todos inactivo', { activo: 0 });
+      const q = 'q=zz_test_%20todos';
+      const todos = await pedir('GET', `/clientes/catalogo?${q}&todos=1`, tokens.contador);
+      assert.strictEqual(todos.statusCode, 200);
+      assert.strictEqual(todos.body.clientes.length, 55);
+      assert.ok(todos.body.clientes.every((c) => !c.nombre.includes('inactivo')));
+      assert.strictEqual(todos.body.clientes[0].rfc, 'XAXX010101000');
+      assert.strictEqual(todos.body.clientes[1].rfc, null);
+      // `todos` ignora `limite`; otro valor de `todos` no activa el modo.
+      assert.strictEqual((await pedir('GET', `/clientes/catalogo?${q}&todos=1&limite=5`, tokens.contador)).body.clientes.length, 55);
+      assert.strictEqual((await pedir('GET', `/clientes/catalogo?${q}&todos=0`, tokens.contador)).body.clientes.length, 25);
+      assert.strictEqual((await pedir('GET', `/clientes/catalogo?${q}`, tokens.contador)).body.clientes.length, 25);
+      const sinTexto = await pedir('GET', '/clientes/catalogo?todos=1', tokens.contador);
+      assert.ok(sinTexto.body.clientes.length >= 55);
     });
 
     test('ordena por nombre', async () => {

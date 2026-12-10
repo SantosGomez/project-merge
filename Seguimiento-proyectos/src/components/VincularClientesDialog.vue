@@ -1,6 +1,7 @@
 <template>
   <q-dialog
     v-model="dialogoAbierto"
+    :maximized="$q.screen.lt.sm"
     :persistent="guardando || hayDatosSinGuardar"
     transition-show="dialogo-entra"
     transition-hide="dialogo-sale"
@@ -9,16 +10,16 @@
     @show="alAbrir"
     @shake="pedirDescartar"
   >
-    <q-card class="vincular-dialog">
+    <q-card class="vincular-dialog column no-wrap">
       <q-card-section class="vincular-dialog__cabecera">
         <h2 id="vincular-clientes-titulo" class="vincular-dialog__titulo">Vincular clientes</h2>
         <p class="vincular-dialog__ayuda">
-          Busca clientes activos del catálogo y agrégalos a tu cartera. Los que ya tienes aparecen
-          marcados.
+          Marca los clientes activos del catálogo que quieres agregar a tu cartera. Los que ya
+          tienes aparecen como «Ya en tu cartera».
         </p>
       </q-card-section>
 
-      <q-card-section class="vincular-dialog__cuerpo">
+      <q-card-section class="q-pt-none">
         <q-input
           v-model="busqueda"
           autofocus
@@ -26,18 +27,27 @@
           outlined
           clearable
           label="Buscar cliente"
-          hint="Escribe al menos 2 caracteres; no importan mayúsculas ni acentos."
+          hint="Busca por clave, nombre o RFC; no importan mayúsculas ni acentos."
           for="vincular-buscar"
+          autocomplete="off"
           class="vincular-dialog__buscador"
-          @update:model-value="alEscribir"
         >
           <template #prepend>
             <q-icon name="search" aria-hidden="true" />
           </template>
         </q-input>
+        <div
+          v-if="!cargando && !errorCarga"
+          class="vincular-dialog__conteo text-caption"
+          aria-live="polite"
+        >
+          {{ textoConteo }}
+        </div>
+      </q-card-section>
 
+      <q-card-section class="col scroll q-pt-none">
         <div v-if="cargando" class="vincular-dialog__cargando" aria-busy="true">
-          <q-skeleton v-for="n in 3" :key="n" type="rect" height="44px" />
+          <q-skeleton v-for="n in 4" :key="n" type="rect" height="88px" />
         </div>
 
         <div v-else-if="errorCarga" class="error-banner vincular-dialog__error" role="alert">
@@ -50,61 +60,66 @@
             label="Reintentar"
             color="primary"
             class="control-touch boton-presionable"
-            @click="buscarCatalogo"
+            @click="cargarCatalogo"
           />
         </div>
 
-        <p v-else-if="resultados.length === 0" class="vincular-dialog__vacio" role="status">
-          <template v-if="textoBuscado.length >= 2">
-            Ningún cliente activo coincide con «{{ textoBuscado }}». Prueba con otro nombre.
+        <p v-else-if="filtrados.length === 0" class="vincular-dialog__vacio" role="status">
+          <template v-if="textoBuscado">
+            Ningún cliente activo coincide con «{{ textoBuscado }}». Prueba con otra clave, nombre o
+            RFC.
           </template>
           <template v-else> No hay clientes activos para vincular. </template>
         </p>
 
-        <q-list
-          v-else
-          bordered
-          separator
-          class="vincular-dialog__lista"
-          aria-label="Clientes del catálogo"
-        >
-          <q-item
-            v-for="cliente in resultados"
-            :key="cliente.id"
-            clickable
-            :disable="cliente.vinculado"
-            class="vincular-dialog__item"
-            @click="alternar(cliente)"
+        <div v-else class="row q-col-gutter-sm" role="group" aria-label="Clientes del catálogo">
+          <div
+            v-for="cliente in pagina.elementos"
+            :key="cliente.value"
+            class="col-12 col-sm-6 col-md-4 col-lg-3"
           >
-            <q-item-section avatar>
-              <q-checkbox
-                :model-value="estaSeleccionado(cliente)"
-                :disable="cliente.vinculado"
-                color="primary"
-                dense
-                :aria-label="`Vincular a ${cliente.nombre}`"
-                @update:model-value="alternar(cliente)"
-                @click.stop
-              />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label class="vincular-dialog__nombre">{{ cliente.nombre }}</q-item-label>
-              <q-item-label caption>
-                {{ cliente.clave ? `Clave: ${cliente.clave}` : 'Sin clave' }}
-              </q-item-label>
-            </q-item-section>
-            <q-item-section v-if="cliente.vinculado" side>
-              <q-chip
-                dense
-                outline
-                color="dg-texto-tenue"
-                label="Ya en tu cartera"
-                class="vincular-dialog__chip"
-              />
-            </q-item-section>
-          </q-item>
-        </q-list>
+            <button
+              type="button"
+              class="tarjeta-cliente full-width full-height"
+              :class="{
+                'tarjeta-elegida': estaSeleccionado(cliente),
+                'tarjeta-vinculada': cliente.vinculado,
+              }"
+              :aria-pressed="estaSeleccionado(cliente)"
+              :disabled="cliente.vinculado"
+              @click="alternar(cliente)"
+            >
+              <div class="row items-center no-wrap">
+                <span class="clave-cliente">{{ cliente.clave || 'Sin clave' }}</span>
+                <q-space />
+                <span v-if="cliente.vinculado" class="text-caption text-dg-texto-tenue">
+                  Ya en tu cartera
+                </span>
+                <span v-else-if="estaSeleccionado(cliente)" class="text-caption text-primary">
+                  <q-icon name="check_circle" size="16px" aria-hidden="true" /> Marcado
+                </span>
+              </div>
+              <div class="razon-social text-body2">{{ cliente.razonSocial }}</div>
+              <div class="text-caption text-dg-texto-tenue">RFC: {{ textoRfc(cliente.rfc) }}</div>
+            </button>
+          </div>
+        </div>
 
+        <div v-if="pagina.totalPaginas > 1" class="row justify-center q-mt-md">
+          <q-pagination
+            v-model="paginaActual"
+            :max="pagina.totalPaginas"
+            :max-pages="5"
+            direction-links
+            boundary-links
+            color="primary"
+            aria-label="Páginas de clientes"
+          />
+        </div>
+
+        <div v-if="avisoMaximo" class="error-banner vincular-dialog__error-vincular" role="status">
+          {{ avisoMaximo }}
+        </div>
         <div v-if="errorVincular" class="error-banner vincular-dialog__error-vincular" role="alert">
           {{ errorVincular }}
         </div>
@@ -112,7 +127,13 @@
 
       <q-separator />
 
-      <q-card-actions align="right" class="q-pa-md">
+      <q-card-actions class="vincular-dialog__pie q-pa-md">
+        <div class="vincular-dialog__seleccionados text-body2" aria-live="polite">
+          {{
+            seleccionados.length === 1 ? '1 seleccionado' : `${seleccionados.length} seleccionados`
+          }}
+        </div>
+        <q-space />
         <q-btn
           flat
           no-caps
@@ -121,30 +142,40 @@
           class="control-touch boton-presionable"
           :disable="guardando"
           @click="cerrar"
-        >
-        </q-btn>
+        />
         <q-btn
           unelevated
           no-caps
           color="primary"
-          :label="guardando ? 'Vinculando…' : 'Vincular'"
+          :label="
+            guardando
+              ? 'Vinculando…'
+              : seleccionados.length
+                ? `Vincular (${seleccionados.length})`
+                : 'Vincular'
+          "
           icon="person_add"
           class="control-touch boton-presionable"
           :loading="guardando"
           :disable="guardando || seleccionados.length === 0"
           @click="vincular"
-        >
-        </q-btn>
+        />
       </q-card-actions>
     </q-card>
   </q-dialog>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { listarMiCartera, buscarEnCatalogo, vincularClientes } from '../services/carteraService.js'
-import { textoDeBusqueda } from '../utils/carteraClientes.js'
+import {
+  opcionesDeClientes,
+  filtrarOpcionesClientes,
+  paginarClientes,
+  textoRfc,
+  CLIENTES_POR_PAGINA,
+} from '../modulos/documentos/composables/clientesVista.js'
 
 const dialogoAbierto = defineModel({ type: Boolean, default: false })
 const emit = defineEmits(['vinculados'])
@@ -156,20 +187,40 @@ const DIALOGO = {
   transitionDuration: 220,
 }
 
+// El backend acepta hasta 50 clientes por vinculación.
+const MAXIMO_POR_VEZ = 50
+
 const busqueda = ref('')
-const resultados = ref([])
+const paginaActual = ref(1)
+// Todo el catálogo activo se carga una vez; la búsqueda y las páginas se resuelven en pantalla.
+const catalogo = ref([])
 const cargando = ref(false)
 const errorCarga = ref(null)
 const guardando = ref(false)
 const errorVincular = ref('')
-let temporizadorBusqueda = null
+const avisoMaximo = ref('')
 
-// Ids marcados: se guardan aparte de los resultados para que una búsqueda nueva no los pierda.
+// Ids marcados: se guardan aparte de la lista para que una búsqueda o un cambio de página no los pierdan.
 const seleccionados = ref([])
 const hayDatosSinGuardar = computed(() => seleccionados.value.length > 0)
-const estaSeleccionado = (cliente) => seleccionados.value.includes(cliente.id)
-const textoBuscado = computed(() => textoDeBusqueda(busqueda.value) ?? '')
-let hayBusquedaPendiente = false
+const estaSeleccionado = (cliente) => seleccionados.value.includes(cliente.value)
+const textoBuscado = computed(() => (busqueda.value ?? '').trim())
+
+const filtrados = computed(() => filtrarOpcionesClientes(catalogo.value, busqueda.value ?? ''))
+const pagina = computed(() => paginarClientes(filtrados.value, paginaActual.value))
+
+const textoConteo = computed(() => {
+  const total = filtrados.value.length
+  if (total === 0) return 'Sin resultados'
+  const desde = (pagina.value.pagina - 1) * CLIENTES_POR_PAGINA + 1
+  const hasta = desde + pagina.value.elementos.length - 1
+  return `Mostrando ${desde}–${hasta} de ${total} ${total === 1 ? 'cliente' : 'clientes'}`
+})
+
+// Cada búsqueda empieza en la primera página.
+watch(busqueda, () => {
+  paginaActual.value = 1
+})
 
 const pedirDescartar = () => {
   if (guardando.value) return
@@ -202,62 +253,52 @@ const cerrar = () => {
   else dialogoAbierto.value = false
 }
 
-const alEscribir = () => {
-  clearTimeout(temporizadorBusqueda)
-  // Con un solo carácter no se consulta: se conservan los resultados que ya estaban.
-  if (textoDeBusqueda(busqueda.value) === null) return
-  temporizadorBusqueda = setTimeout(buscarCatalogo, 300)
-}
-
 const alternar = (cliente) => {
   if (cliente.vinculado) return
   errorVincular.value = ''
-  seleccionados.value = estaSeleccionado(cliente)
-    ? seleccionados.value.filter((id) => id !== cliente.id)
-    : [...seleccionados.value, cliente.id]
-}
-
-// Relee el catálogo con el texto escrito y marca los que ya están en la cartera.
-const buscarCatalogo = async () => {
-  if (guardando.value) return
-  // Una búsqueda escrita mientras otra está en curso se repite al terminar, no se descarta.
-  if (cargando.value) {
-    hayBusquedaPendiente = true
+  avisoMaximo.value = ''
+  if (estaSeleccionado(cliente)) {
+    seleccionados.value = seleccionados.value.filter((id) => id !== cliente.value)
     return
   }
-  const texto = textoDeBusqueda(busqueda.value)
-  if (texto === null) return
+  if (seleccionados.value.length >= MAXIMO_POR_VEZ) {
+    avisoMaximo.value = `Puedes vincular hasta ${MAXIMO_POR_VEZ} clientes por vez. Vincula estos y vuelve a abrir esta ventana para agregar más.`
+    return
+  }
+  seleccionados.value = [...seleccionados.value, cliente.value]
+}
+
+// Lee el catálogo activo completo y la cartera propia (para marcar «Ya en tu cartera»).
+const cargarCatalogo = async () => {
+  if (cargando.value) return
   cargando.value = true
   errorCarga.value = null
   try {
     const [lista, cartera] = await Promise.all([
-      buscarEnCatalogo({ q: texto, limite: 25 }),
+      buscarEnCatalogo({ todos: true }),
       listarMiCartera(),
     ])
     const enCartera = new Set(cartera.map((cliente) => cliente.id))
-    resultados.value = lista.map((cliente) => ({
-      ...cliente,
-      vinculado: enCartera.has(cliente.id),
-    }))
+    const vinculado = new Map(lista.map((cliente) => [cliente.id, enCartera.has(cliente.id)]))
+    catalogo.value = opcionesDeClientes(
+      lista.map((cliente) => ({ ...cliente, razonSocial: cliente.nombre })),
+    ).map((opcion) => ({ ...opcion, vinculado: vinculado.get(opcion.value) }))
   } catch (error) {
     errorCarga.value = error
   } finally {
     cargando.value = false
-    if (hayBusquedaPendiente) {
-      hayBusquedaPendiente = false
-      buscarCatalogo()
-    }
   }
 }
 
-// Cada vez que se abre: empieza limpio y muestra los primeros clientes activos.
+// Cada vez que se abre: empieza limpio y relee el catálogo.
 const alAbrir = () => {
   busqueda.value = ''
-  resultados.value = []
+  paginaActual.value = 1
+  catalogo.value = []
   seleccionados.value = []
   errorVincular.value = ''
-  hayBusquedaPendiente = false
-  buscarCatalogo()
+  avisoMaximo.value = ''
+  cargarCatalogo()
 }
 
 const vincular = async () => {
@@ -278,10 +319,17 @@ const vincular = async () => {
 }
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .vincular-dialog {
-  width: 560px;
+  width: 1100px;
   max-width: 94vw;
+  max-height: 90vh;
+}
+
+// En móvil el modal ocupa toda la pantalla (`maximized`).
+.q-dialog__inner--maximized .vincular-dialog {
+  max-width: 100vw;
+  max-height: 100vh;
 }
 
 .vincular-dialog__cabecera {
@@ -303,12 +351,17 @@ const vincular = async () => {
 }
 
 .vincular-dialog__buscador {
-  margin-bottom: 12px;
+  margin-bottom: 4px;
+}
+
+.vincular-dialog__conteo {
+  margin-top: 4px;
+  color: var(--dg-texto-secundario);
 }
 
 .vincular-dialog__cargando {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 8px;
 }
 
@@ -332,26 +385,71 @@ const vincular = async () => {
   overflow-wrap: anywhere;
 }
 
-.vincular-dialog__lista {
-  max-height: 42vh;
-  overflow-y: auto;
-  border-color: var(--dg-borde);
-  border-radius: 10px;
+.vincular-dialog__pie {
+  flex-wrap: nowrap;
+  gap: 8px;
 }
 
-.vincular-dialog__nombre {
-  color: var(--dg-texto);
+.vincular-dialog__seleccionados {
+  color: var(--dg-texto-secundario);
   font-weight: 600;
+}
+
+.tarjeta-cliente {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 104px;
+  padding: 10px 12px;
+  text-align: left;
+  font: inherit;
+  color: var(--dg-texto);
+  background: var(--dg-superficie);
+  border: 1px solid var(--dg-borde);
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+
+  &:hover:not(:disabled) {
+    background-color: var(--dg-fondo-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--q-primary);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    background: var(--dg-fondo-panel);
+  }
+}
+
+.tarjeta-elegida {
+  border: 2px solid var(--q-primary);
+}
+
+.clave-cliente {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--q-primary);
+}
+
+// Dos líneas como máximo; el nombre completo está en el tooltip.
+.razon-social {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   overflow-wrap: anywhere;
 }
 
-.vincular-dialog__chip {
-  margin: 0;
-}
-
 @media (max-width: 599px) {
-  .vincular-dialog {
-    width: 100%;
+  .vincular-dialog__pie {
+    flex-wrap: wrap;
   }
 }
 </style>

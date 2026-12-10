@@ -349,24 +349,26 @@ async function listarCartera(usuarioId, { detalle = false, incluirDeMiContador =
  * colación de la tabla) y marca cuáles ya están en la cartera de la cuenta.
  * @param {number} usuarioId - Cuenta que consulta.
  * @param {string} texto - Texto buscado (puede ir vacío).
- * @param {number} limite - Máximo de resultados (ya validado, entero de 1 a 50).
- * @returns {Promise<Array<{ id: number, clave: string|null, nombre: string, vinculado: boolean }>>}
+ * @param {number|null} limite - Máximo de resultados (ya validado, entero de 1 a 50); null = sin límite.
+ * @returns {Promise<Array<{ id: number, clave: string|null, nombre: string, rfc: string|null, vinculado: boolean }>>}
  */
 async function buscarParaCartera(usuarioId, texto, limite) {
   const patron = `%${escaparComodines(texto)}%`;
   // El límite es un entero que ya validó el controlador, por eso va en el texto y no como parámetro.
+  const tope = limite === null ? '' : `LIMIT ${Number(limite)}`;
   const filas = await query(
-    `SELECT clientes.id, clientes.clave, clientes.nombre, ${ES_CONTADOR_DEL_CLIENTE} AS vinculado
+    `SELECT clientes.id, clientes.clave, clientes.nombre, clientes.rfc, ${ES_CONTADOR_DEL_CLIENTE} AS vinculado
      FROM clientes
      WHERE clientes.activo = 1 AND (clientes.nombre LIKE ? OR clientes.clave LIKE ?)
      ORDER BY clientes.nombre ASC, clientes.id ASC
-     LIMIT ${Number(limite)}`,
+     ${tope}`,
     [usuarioId, patron, patron]
   );
   return filas.map((fila) => ({
     id: fila.id,
     clave: fila.clave,
     nombre: fila.nombre,
+    rfc: fila.rfc ?? null,
     vinculado: Boolean(fila.vinculado),
   }));
 }

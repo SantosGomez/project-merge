@@ -87,13 +87,19 @@ async function miCartera(req, res) {
 }
 
 /**
- * GET /clientes/catalogo?q=&limite= — Busca clientes activos del catálogo para vincularlos.
+ * GET /clientes/catalogo?q=&limite=&todos= — Busca clientes activos del catálogo para vincularlos.
+ * Con `todos=1` trae todos los activos (sin límite; `limite` se ignora).
  * @param {Object} req - Petición Express.
  * @param {Object} res - Respuesta Express.
  */
 async function buscarCatalogo(req, res) {
   const texto = typeof req.query.q === 'string' ? req.query.q.trim() : '';
   if (texto.length > LONGITUD_MAX_BUSQUEDA) return res.status(400).json(ERROR_BUSQUEDA);
+
+  if (req.query.todos === '1') {
+    const todos = await ClienteModel.buscarParaCartera(Number(req.user.id), texto, null);
+    return res.status(200).json({ clientes: todos });
+  }
 
   let limite = LIMITE_POR_OMISION;
   if (req.query.limite !== undefined) {

@@ -41,11 +41,13 @@ export const crearCarteraService = (opciones = {}) => {
 
   /**
    * GET /clientes/catalogo: busca clientes activos del catálogo para vincularlos.
-   * @param {{ q?: string, limite?: number }} [params]
-   * @returns {Promise<Array<{ id: number, clave: string|null, nombre: string, vinculado: boolean }>>}
+   * Con `todos` trae todos los activos de una vez (sin límite).
+   * @param {{ q?: string, limite?: number, todos?: boolean }} [params]
+   * @returns {Promise<Array<{ id: number, clave: string|null, nombre: string, rfc: string|null, vinculado: boolean }>>}
    */
-  const buscarEnCatalogo = async ({ q = '', limite = 25 } = {}) => {
-    const { data } = await api.get('/clientes/catalogo', { params: { q, limite } })
+  const buscarEnCatalogo = async ({ q = '', limite = 25, todos = false } = {}) => {
+    const params = todos ? { q, todos: 1 } : { q, limite }
+    const { data } = await api.get('/clientes/catalogo', { params })
     if (!Array.isArray(data?.clientes)) throw crearErrorInesperado('el catálogo de clientes')
     return data.clientes
   }
