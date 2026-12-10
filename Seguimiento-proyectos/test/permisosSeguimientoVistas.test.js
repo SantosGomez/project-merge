@@ -47,8 +47,8 @@ const nombresDe = (sesion) => opcionesSeguimiento(sesion).map((o) => o.ruta)
 
 describe('menú de Seguimiento por sección (oráculo: el menú de siempre de cada rol)', () => {
   const MENU_DE_HOY = {
-    administrador: ['admin-dashboard', 'auditorias', 'juntas', 'honorarios'],
-    contador: ['contador-dashboard', 'contador-casos', 'auditorias', 'juntas'],
+    administrador: ['admin-dashboard', 'auditorias', 'cumplimientos', 'juntas', 'honorarios'],
+    contador: ['contador-dashboard', 'contador-casos', 'auditorias', 'cumplimientos', 'juntas'],
     auxiliar: ['contador-dashboard', 'contador-casos', 'juntas'],
     recepcionista: ['juntas', 'admin-directorio'],
     administrativo: ['juntas', 'honorarios'],
@@ -64,6 +64,7 @@ describe('menú de Seguimiento por sección (oráculo: el menú de siempre de ca
     assert.deepEqual(nombresDe(sesionDe('contador', { auditorias: 'sin_acceso' })), [
       'contador-dashboard',
       'contador-casos',
+      'cumplimientos',
       'juntas',
     ])
     assert.deepEqual(nombresDe(sesionDe('recepcionista', { mi_trabajo: 'lectura' })), [
@@ -76,6 +77,7 @@ describe('menú de Seguimiento por sección (oráculo: el menú de siempre de ca
       'contador-dashboard',
       'contador-casos',
       'auditorias',
+      'cumplimientos',
       'juntas',
     ])
   })
@@ -182,6 +184,7 @@ describe('router y guardia', () => {
       ['admin-directorio', 'directorio'],
       ['auditorias', 'auditorias'],
       ['auditoria-ficha', 'auditorias'],
+      ['cumplimientos', 'cumplimientos'],
       ['juntas', 'calendario'],
       ['contador-casos', 'mi_trabajo'],
       ['contador-dashboard', 'mi_resumen'],

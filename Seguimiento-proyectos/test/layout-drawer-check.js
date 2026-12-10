@@ -148,14 +148,15 @@ describe('Drawer sidebar — verificación estática', () => {
       !/q-item[^>]*v-if="session\.esAdministrador"/.test(src),
       'el v-if del administrador debe estar solo en el <template>',
     )
-    // Rol auxiliar (2026-11-10): dentro de «Mi trabajo» solo «Auditorías» es exclusiva del
-    // contador; el resto lo ven contador y auxiliar («Mis auxiliares» pasó a «Mi perfil», rebanada 06).
+    // Rol auxiliar (2026-11-10): dentro de «Mi trabajo» solo «Auditorías» y «Cumplimientos» (104b; el auxiliar
+    // la recibe solo por excepción, en «Otras secciones») son exclusivas del contador; el resto lo ven contador y
+    // auxiliar («Mis auxiliares» pasó a «Mi perfil», rebanada 06).
     assert.deepEqual(
       [...src.matchAll(/<q-item\s+v-if="session\.esContador"[\s\S]*?name: '([\w-]+)'/g)].map(
         (m) => m[1],
       ),
-      ['auditorias'],
-      'solo Auditorías lleva v-if del contador',
+      ['auditorias', 'cumplimientos'],
+      'solo Auditorías y Cumplimientos llevan v-if del contador',
     )
   })
 
@@ -196,14 +197,15 @@ describe('Drawer sidebar — verificación estática', () => {
       )
     }
 
-    // Rol auxiliar (2026-11-10): dentro de «Mi trabajo» solo «Auditorías» es exclusiva del
-    // contador; el resto lo ven contador y auxiliar («Mis auxiliares» pasó a «Mi perfil», rebanada 06).
+    // Rol auxiliar (2026-11-10): dentro de «Mi trabajo» solo «Auditorías» y «Cumplimientos» (104b; el auxiliar
+    // la recibe solo por excepción, en «Otras secciones») son exclusivas del contador; el resto lo ven contador y
+    // auxiliar («Mis auxiliares» pasó a «Mi perfil», rebanada 06).
     assert.deepEqual(
       [...src.matchAll(/<q-item\s+v-if="session\.esContador"[\s\S]*?name: '([\w-]+)'/g)].map(
         (m) => m[1],
       ),
-      ['auditorias'],
-      'solo Auditorías lleva v-if del contador',
+      ['auditorias', 'cumplimientos'],
+      'solo Auditorías y Cumplimientos llevan v-if del contador',
     )
     assert.ok(
       !/q-item[^>]*v-if="session\.esAdministrador"/.test(src),

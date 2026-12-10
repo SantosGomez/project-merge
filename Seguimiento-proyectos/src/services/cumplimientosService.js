@@ -1,0 +1,114 @@
+// Servicio de cumplimientos fiscales (rebanadas 104a y 104b): catálogo, obligaciones de cada cliente, tablero del mes y captura.
+// Sin Vue, sin Quasar y sin stores; la api se puede inyectar en pruebas.
+
+import { api as apiPorDefecto, crearErrorInesperado } from './api.js'
+
+/**
+ * @param {Object} [opciones] - inyección para pruebas.
+ * @param {Object} [opciones.api] - instancia de axios (o api falsa).
+ * @returns {Object} funciones del servicio de cumplimientos.
+ */
+export const crearCumplimientosService = (opciones = {}) => {
+  const api = opciones.api ?? apiPorDefecto
+
+  /**
+   * GET /cumplimientos/obligaciones: obligaciones activas del catálogo.
+   * @returns {Promise<Array<{ id: number, nombre: string }>>}
+   */
+  const obtenerObligaciones = async () => {
+    const { data } = await api.get('/cumplimientos/obligaciones')
+    if (!Array.isArray(data?.obligaciones))
+      throw crearErrorInesperado('el catálogo de obligaciones')
+    return data.obligaciones
+  }
+
+  /**
+   * GET /cumplimientos/clientes/:clienteId/obligaciones: ids de las obligaciones que le aplican al cliente.
+   * @param {number} clienteId
+   * @returns {Promise<number[]>}
+   */
+  const obtenerObligacionesDeCliente = async (clienteId) => {
+    const { data } = await api.get(`/cumplimientos/clientes/${clienteId}/obligaciones`)
+    if (!Array.isArray(data?.obligaciones))
+      throw crearErrorInesperado('las obligaciones del cliente')
+    return data.obligaciones
+  }
+
+  /**
+   * PUT /cumplimientos/clientes/:clienteId/obligaciones: reemplaza el conjunto de obligaciones del cliente.
+   * @param {number} clienteId
+   * @param {number[]} obligaciones - ids elegidos del catálogo.
+   * @returns {Promise<number[]>} los ids guardados.
+   */
+  const guardarObligacionesDeCliente = async (clienteId, obligaciones) => {
+    const { data } = await api.put(`/cumplimientos/clientes/${clienteId}/obligaciones`, {
+      obligaciones,
+    })
+    if (!Array.isArray(data?.obligaciones)) throw crearErrorInesperado('las obligaciones guardadas')
+    return data.obligaciones
+  }
+
+  /**
+   * GET /cumplimientos?periodo=AAAA-MM: clientes del alcance con sus obligaciones y el estado del mes (104b).
+   * @param {{ periodo: string, q?: string, pagina?: number, limite?: number, contadorId?: number|null, semaforo?: string|null }} consulta
+   *   `contadorId` y `semaforo` (104c): el primero solo lo acepta el backend con alcance total (administrador).
+   * @returns {Promise<{ periodo: string, total: number, pagina: number, limite: number, clientes: Object[], totales?: Object }>}
+   *   `totales` solo llega con alcance total.
+   */
+  const obtenerTablero = async ({ periodo, q, pagina, limite, contadorId, semaforo }) => {
+    const params = { periodo }
+    if (typeof q === 'string' && q.trim() !== '') params.q = q.trim()
+    if (pagina !== undefined) params.pagina = pagina
+    if (limite !== undefined) params.limite = limite
+    if (contadorId !== undefined && contadorId !== null) params.contadorId = contadorId
+    if (semaforo) params.semaforo = semaforo
+    const { data } = await api.get('/cumplimientos', { params })
+    if (!Array.isArray(data?.clientes)) throw crearErrorInesperado('el tablero de cumplimientos')
+    return data
+  }
+
+  /**
+   * GET /cumplimientos/contadores: contadores con clientes activos, para el filtro del administrador (104c).
+   * @returns {Promise<Array<{ id: number, nombre: string }>>}
+   */
+  const obtenerContadores = async () => {
+    const { data } = await api.get('/cumplimientos/contadores')
+    if (!Array.isArray(data?.contadores)) throw crearErrorInesperado('la lista de contadores')
+    return data.contadores
+  }
+
+  /**
+   * PUT /cumplimientos/clientes/:clienteId/obligaciones/:obligacionId/:periodo: guarda la celda del mes.
+   * @param {number} clienteId
+   * @param {number} obligacionId
+   * @param {string} periodo - AAAA-MM.
+   * @param {{ estado: string, fecha_limite: string|null, fecha_cumplimiento: string|null, observaciones: string|null }} datos
+   * @returns {Promise<Object>} la celda guardada.
+   */
+  const guardarCelda = async (clienteId, obligacionId, periodo, datos) => {
+    const { data } = await api.put(
+      `/cumplimientos/clientes/${clienteId}/obligaciones/${obligacionId}/${periodo}`,
+      datos,
+    )
+    if (!data?.cumplimiento) throw crearErrorInesperado('el cumplimiento guardado')
+    return data.cumplimiento
+  }
+
+  return {
+    obtenerObligaciones,
+    obtenerObligacionesDeCliente,
+    guardarObligacionesDeCliente,
+    obtenerTablero,
+    obtenerContadores,
+    guardarCelda,
+  }
+}
+
+const servicioPorDefecto = crearCumplimientosService()
+
+export const obtenerObligaciones = servicioPorDefecto.obtenerObligaciones
+export const obtenerObligacionesDeCliente = servicioPorDefecto.obtenerObligacionesDeCliente
+export const guardarObligacionesDeCliente = servicioPorDefecto.guardarObligacionesDeCliente
+export const obtenerTablero = servicioPorDefecto.obtenerTablero
+export const obtenerContadores = servicioPorDefecto.obtenerContadores
+export const guardarCelda = servicioPorDefecto.guardarCelda

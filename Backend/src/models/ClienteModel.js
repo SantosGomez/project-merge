@@ -595,4 +595,5 @@ module.exports = {
   actualizarEnCatalogo,
   crearEnCartera,
   actualizarDeCartera,
+  condicionDeElegibles,
 };

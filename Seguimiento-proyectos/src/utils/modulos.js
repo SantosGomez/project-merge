@@ -127,6 +127,15 @@ export const SECCIONES_SEGUIMIENTO = Object.freeze(
       'Ir a auditorías',
     ],
     [
+      'cumplimientos',
+      'cumplimientos',
+      '/cumplimientos',
+      'Cumplimientos',
+      'Obligaciones fiscales por mes',
+      'event_available',
+      'Ir a Cumplimientos',
+    ],
+    [
       'calendario',
       'juntas',
       '/juntas',

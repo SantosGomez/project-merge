@@ -114,6 +114,7 @@ describe('rol administrativo', () => {
       honorarios: 'edicion',
       clientes_ajustes: 'sin_acceso', // 75: solo por excepción
       cartera_clientes: 'sin_acceso', // 100: solo contador y auxiliar la reciben, por excepción
+      cumplimientos: 'sin_acceso', // 104a: administrador, contador y auxiliar (este último por excepción)
     });
   });
 

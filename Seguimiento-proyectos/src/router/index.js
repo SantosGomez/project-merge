@@ -9,6 +9,7 @@ import {
 import AdminDashboardPage from '../pages/AdminDashboardPage.vue'
 import AuditoriaFichaPage from '../pages/AuditoriaFichaPage.vue'
 import AuditoriasPage from '../pages/AuditoriasPage.vue'
+import CumplimientosPage from '../pages/CumplimientosPage.vue'
 import CambiarContrasenaPage from '../pages/CambiarContrasenaPage.vue'
 import ContadorDashboardPage from '../pages/ContadorDashboardPage.vue'
 import AjustesPage from '../pages/AjustesPage.vue'
@@ -175,6 +176,18 @@ const routes = [
           modulo: MODULOS.seguimiento,
           seccion: 'auditorias',
           titulo: 'Ficha de auditoría',
+        },
+      },
+      {
+        path: 'cumplimientos',
+        name: 'cumplimientos',
+        component: CumplimientosPage,
+        meta: {
+          requiereSesion: true,
+          perfil: [PROFILES.administrador, PROFILES.contador],
+          modulo: MODULOS.seguimiento,
+          seccion: 'cumplimientos',
+          titulo: 'Cumplimientos',
         },
       },
       {

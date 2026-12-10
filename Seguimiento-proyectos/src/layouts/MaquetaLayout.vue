@@ -170,6 +170,25 @@
                 </q-item>
 
                 <q-item
+                  v-if="veSeccion('cumplimientos')"
+                  clickable
+                  v-ripple
+                  class="q-item--nav"
+                  active-class="q-item--nav-activo"
+                  :to="{ name: 'cumplimientos' }"
+                  :aria-current="paginaActual('cumplimientos')"
+                  aria-label="Ir a Cumplimientos"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="event_available" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>Cumplimientos</q-item-label>
+                    <q-item-label caption>Obligaciones fiscales por mes</q-item-label>
+                  </q-item-section>
+                </q-item>
+
+                <q-item
                   clickable
                   v-ripple
                   class="q-item--nav"
@@ -268,6 +287,26 @@
                   <q-item-section>
                     <q-item-label>Auditorías</q-item-label>
                     <q-item-label caption>Registrar y dar seguimiento</q-item-label>
+                  </q-item-section>
+                </q-item>
+
+                <q-item
+                  v-if="session.esContador"
+                  v-show="veSeccion('cumplimientos')"
+                  clickable
+                  v-ripple
+                  class="q-item--nav"
+                  active-class="q-item--nav-activo"
+                  :to="{ name: 'cumplimientos' }"
+                  :aria-current="paginaActual('cumplimientos')"
+                  aria-label="Ir a Cumplimientos"
+                >
+                  <q-item-section avatar>
+                    <q-icon name="event_available" />
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label>Cumplimientos</q-item-label>
+                    <q-item-label caption>Obligaciones fiscales por mes</q-item-label>
                   </q-item-section>
                 </q-item>
 
@@ -920,6 +959,14 @@ const opcionesDock = computed(() => {
     'Ir a auditorías',
     enAuditorias.value,
   )
+  const cumplimientos = opcion(
+    'cumplimientos',
+    'Cumplimientos',
+    'Obligaciones fiscales por mes',
+    'event_available',
+    'cumplimientos',
+    'Ir a Cumplimientos',
+  )
   const lista = []
   if (session.esAdministrador) {
     lista.push(
@@ -932,6 +979,7 @@ const opcionesDock = computed(() => {
         'Ir al resumen del equipo',
       ),
       auditorias,
+      cumplimientos,
       calendario,
       honorarios,
     )
@@ -955,7 +1003,7 @@ const opcionesDock = computed(() => {
         'Ir a mi trabajo',
       ),
     )
-    if (session.esContador) lista.push(auditorias)
+    if (session.esContador) lista.push(auditorias, cumplimientos)
     lista.push(calendario, honorarios)
   }
   if (session.esRecepcionista) {

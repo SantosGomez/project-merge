@@ -37,6 +37,8 @@ const CATALOGO = {
       // Rebanada 100: alta y edición de clientes de la cartera propia («Mi perfil»). Ningún rol la tiene por omisión;
       // contador y auxiliar la reciben por excepción (la única útil es «edicion»).
       cartera_clientes: {},
+      // Rebanada 104a: tablero de cumplimientos fiscales por cliente y mes. El auxiliar la recibe por excepción.
+      cumplimientos: { administrador: 'edicion', contador: 'edicion' },
     },
   },
   documentos: {
@@ -67,6 +69,7 @@ const ROLES_QUE_PUEDEN_RECIBIR = {
     honorarios: ['administrador', 'administrativo', 'contador'],
     clientes_ajustes: ['contador', 'administrativo'],
     cartera_clientes: ['contador', 'auxiliar'],
+    cumplimientos: ['administrador', 'contador', 'auxiliar'],
   },
   documentos: {
     // Decisión del usuario (2026-12-08): el resumen de Documentos es solo del administrador.
@@ -81,6 +84,7 @@ const NOMBRE_SECCION_RESTRINGIDA = {
   honorarios: 'Honorarios',
   clientes_ajustes: 'Modificar clientes (Ajustes)',
   cartera_clientes: 'Modificar mi cartera de clientes',
+  cumplimientos: 'Cumplimientos',
   resumen: 'Resumen (Documentos)',
 };
 const ROL_EN_PLURAL = {

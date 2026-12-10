@@ -36,6 +36,8 @@ const ESPERADO_SEGUIMIENTO = {
   clientes_ajustes: { administrador: 'edicion', usuarios_de_sistema: 'edicion' },
   // Rebanada 100: ningún rol la tiene por omisión; contador y auxiliar la reciben por excepción.
   cartera_clientes: {},
+  // Rebanada 104a: administrador y contador la editan por su rol; el auxiliar la recibe por excepción.
+  cumplimientos: { administrador: 'edicion', contador: 'edicion' },
 };
 const ROLES_SEGUIMIENTO = ['administrador', 'contador', 'auxiliar', 'recepcionista', 'administrativo', 'usuarios_de_sistema'];
 
@@ -80,6 +82,17 @@ describe('catálogo de permisos por sección', () => {
     }
     assert.strictEqual(nombreSeccionRestringida('cartera_clientes'), 'Modificar mi cartera de clientes');
     assert.strictEqual(quienesPuedenRecibir('seguimiento', 'cartera_clientes'), 'contadores y auxiliares');
+  });
+
+  test('«Cumplimientos» la pueden recibir administrador, contador y auxiliar (104a)', () => {
+    for (const rol of ['administrador', 'contador', 'auxiliar']) {
+      assert.strictEqual(puedeRecibirSeccion('seguimiento', rol, 'cumplimientos'), true, rol);
+    }
+    for (const rol of ['usuarios_de_sistema', 'recepcionista', 'administrativo']) {
+      assert.strictEqual(puedeRecibirSeccion('seguimiento', rol, 'cumplimientos'), false, rol);
+    }
+    assert.strictEqual(nombreSeccionRestringida('cumplimientos'), 'Cumplimientos');
+    assert.strictEqual(quienesPuedenRecibir('seguimiento', 'cumplimientos'), 'administradores, contadores y auxiliares');
   });
 
   test('«Resumen» de Documentos solo lo puede recibir el administrador (97)', () => {

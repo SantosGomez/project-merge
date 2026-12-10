@@ -185,6 +185,16 @@ const MATRIZ = [
   ['POST', '/honorarios', [ADMIN, ADMINISTRATIVO], {}],
   ['PATCH', '/honorarios/:x', [ADMIN, ADMINISTRATIVO, CONTADOR], {}],
   ['DELETE', '/honorarios/:x', [ADMIN, ADMINISTRATIVO]],
+  // cumplimientos fiscales (rebanada 104a): administrador y contador por su rol; el auxiliar solo por excepción
+  // (lo prueba cumplimientosBase.test.js). Con ids inexistentes el GET da 404 y el PUT con cuerpo vacío da 400.
+  ['GET', '/cumplimientos/obligaciones', [ADMIN, CONTADOR]],
+  ['GET', '/cumplimientos/clientes/:x/obligaciones', [ADMIN, CONTADOR]],
+  ['PUT', '/cumplimientos/clientes/:x/obligaciones', [ADMIN, CONTADOR], {}],
+  // tablero mensual (rebanada 104b): sin periodo el GET da 400; el PUT con periodo no válido (`:x` es un número) da 400
+  ['GET', '/cumplimientos', [ADMIN, CONTADOR]],
+  // 104c: el filtro por contador es solo del administrador (el contador recibe 403 del controlador)
+  ['GET', '/cumplimientos/contadores', [ADMIN]],
+  ['PUT', '/cumplimientos/clientes/:x/obligaciones/:x/:x', [ADMIN, CONTADOR], {}],
   // avisos push de cada equipo (cualquier sesión)
   ['GET', '/push/clave', TODOS],
   ['POST', '/push/suscripciones', TODOS, {}],

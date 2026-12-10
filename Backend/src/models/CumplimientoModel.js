@@ -1,0 +1,255 @@
+const { query, conTransaccion } = require('../config/db');
+const { condicionDeElegibles } = require('./ClienteModel');
+const { fechasDeCorte } = require('../utils/semaforoCumplimiento');
+
+/**
+ * Cumplimientos fiscales (rebanada 104a): catálogo de obligaciones y obligaciones que aplican a cada cliente.
+ * El alcance por cliente usa la regla única de `condicionDeElegibles` (administrador: todos; contador: su cartera;
+ * auxiliar: su cartera o la de su contador).
+ */
+
+/**
+ * @returns {Promise<Array<{ id: number, nombre: string }>>} Obligaciones activas del catálogo, por id.
+ */
+async function listarObligaciones() {
+  const filas = await query('SELECT id, nombre FROM cumplimiento_obligaciones WHERE activo = 1 ORDER BY id ASC');
+  return filas.map((fila) => ({ id: fila.id, nombre: fila.nombre }));
+}
+
+/**
+ * @param {number} clienteId - Id del cliente.
+ * @param {{ id: number|string, rol: string }} usuario - `req.user`.
+ * @param {Function} [ejecutar] - `query` o la función de una transacción.
+ * @returns {Promise<boolean>} true si el cliente existe, está activo y está en el alcance de la persona.
+ */
+async function clienteEnAlcance(clienteId, usuario, ejecutar = query) {
+  const condicion = condicionDeElegibles(usuario);
+  // Solo clientes activos: son los únicos que muestra el tablero.
+  const filas = await ejecutar(`SELECT 1 FROM clientes WHERE id = ? AND activo = 1 AND ${condicion.sql}`, [clienteId, ...condicion.params]);
+  return filas.length > 0;
+}
+
+/**
+ * @param {number} clienteId - Id del cliente (ya verificado en el alcance).
+ * @returns {Promise<number[]>} Ids de las obligaciones del cliente, ordenados.
+ */
+async function obligacionesDeCliente(clienteId) {
+  const filas = await query('SELECT obligacion_id FROM cliente_obligaciones WHERE cliente_id = ? ORDER BY obligacion_id ASC', [clienteId]);
+  return filas.map((fila) => fila.obligacion_id);
+}
+
+/**
+ * Reemplaza el conjunto de obligaciones de un cliente (todo o nada).
+ * @param {number} clienteId - Id del cliente.
+ * @param {number[]} ids - Ids sin repetir.
+ * @param {{ id: number|string, rol: string }} usuario - `req.user`.
+ * @returns {Promise<{ fueraDeAlcance: true }|{ invalidas: true }|{ obligaciones: number[] }>}
+ *   `fueraDeAlcance` si el cliente no existe o no es suyo; `invalidas` si alguna obligación no existe o está inactiva.
+ */
+async function reemplazarObligaciones(clienteId, ids, usuario) {
+  return conTransaccion(async (ejecutar) => {
+    if (!(await clienteEnAlcance(clienteId, usuario, ejecutar))) return { fueraDeAlcance: true };
+    if (ids.length > 0) {
+      const marcas = ids.map(() => '?').join(', ');
+      const validas = await ejecutar(`SELECT id FROM cumplimiento_obligaciones WHERE activo = 1 AND id IN (${marcas})`, ids);
+      if (validas.length !== ids.length) return { invalidas: true };
+    }
+    await ejecutar('DELETE FROM cliente_obligaciones WHERE cliente_id = ?', [clienteId]);
+    for (const id of ids) {
+      await ejecutar('INSERT INTO cliente_obligaciones (cliente_id, obligacion_id) VALUES (?, ?)', [clienteId, id]);
+    }
+    return { obligaciones: [...ids].sort((a, b) => a - b) };
+  });
+}
+
+/** Escapa `%`, `_` y `\` para usar un texto de búsqueda dentro de un LIKE. */
+function escaparLike(texto) {
+  return texto.replace(/[\\%_]/g, (caracter) => `\\${caracter}`);
+}
+
+/** Convierte una fila de `cumplimientos` (o su ausencia) en la celda que ve el frontend. */
+function aCelda(fila) {
+  return {
+    obligacion_id: fila.obligacion_id,
+    nombre: fila.nombre,
+    periodo: fila.periodo,
+    estado: fila.estado || 'pendiente',
+    fecha_limite: fila.fecha_limite || null,
+    fecha_cumplimiento: fila.fecha_cumplimiento || null,
+    observaciones: fila.observaciones || null,
+  };
+}
+
+// Una celda está «abierta» si falta cumplirla: sin fila cuenta como pendiente; presentado, pagado y no aplica quedan fuera.
+const CELDA_ABIERTA = "COALESCE(cu.estado, 'pendiente') NOT IN ('presentado', 'pagado', 'no_aplica')";
+
+/**
+ * Condición de un cliente con alguna celda del mes en el semáforo pedido (misma regla que `utils/semaforoCumplimiento.js`).
+ * @param {'vencido'|'vence-pronto'} semaforo
+ * @param {string} periodo - AAAA-MM.
+ * @param {{ hoy: string, limitePronto: string }} corte - Fechas locales de corte.
+ */
+function condicionDeSemaforo(semaforo, periodo, corte) {
+  const rango = semaforo === 'vencido' ? 'cu.fecha_limite < ?' : 'cu.fecha_limite >= ? AND cu.fecha_limite <= ?';
+  const fechas = semaforo === 'vencido' ? [corte.hoy] : [corte.hoy, corte.limitePronto];
+  return {
+    sql: `EXISTS (
+      SELECT 1 FROM cliente_obligaciones co
+      JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1
+      JOIN cumplimientos cu ON cu.cliente_id = co.cliente_id AND cu.obligacion_id = co.obligacion_id AND cu.periodo = ?
+      WHERE co.cliente_id = clientes.id AND ${CELDA_ABIERTA} AND ${rango})`,
+    params: [periodo, ...fechas],
+  };
+}
+
+/**
+ * Totales del mes por obligación (celdas, no clientes) de los clientes activos del alcance, sin búsqueda ni página.
+ * `pendientes` es todo lo que falta cumplir (incluye vencidas, por vencer y sin fecha); no aplica no cuenta en nada.
+ * @param {string} periodo - AAAA-MM.
+ * @param {{ condicion: { sql: string, params: Array }, contadorId: number|null, corte: { hoy: string, limitePronto: string } }} datos
+ * @returns {Promise<{ vencidos: number, porVencer: number, sinFecha: number, pendientes: number, cumplidos: number }>}
+ */
+async function totalesDelTablero(periodo, { condicion, contadorId, corte }) {
+  let donde = `clientes.activo = 1 AND ${condicion.sql}`;
+  const params = [corte.hoy, corte.hoy, corte.limitePronto, periodo, ...condicion.params];
+  if (contadorId !== null) {
+    donde += ' AND EXISTS (SELECT 1 FROM cliente_contador cf WHERE cf.cliente_id = clientes.id AND cf.usuario_id = ?)';
+    params.push(contadorId);
+  }
+  const [fila] = await query(
+    `SELECT
+       COALESCE(SUM(${CELDA_ABIERTA} AND cu.fecha_limite < ?), 0) AS vencidos,
+       COALESCE(SUM(${CELDA_ABIERTA} AND cu.fecha_limite >= ? AND cu.fecha_limite <= ?), 0) AS porVencer,
+       COALESCE(SUM(${CELDA_ABIERTA} AND cu.fecha_limite IS NULL), 0) AS sinFecha,
+       COALESCE(SUM(${CELDA_ABIERTA}), 0) AS pendientes,
+       COALESCE(SUM(cu.estado IN ('presentado', 'pagado')), 0) AS cumplidos
+     FROM clientes
+     JOIN cliente_obligaciones co ON co.cliente_id = clientes.id
+     JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1
+     LEFT JOIN cumplimientos cu ON cu.cliente_id = co.cliente_id AND cu.obligacion_id = co.obligacion_id AND cu.periodo = ?
+     WHERE ${donde}`,
+    params
+  );
+  return {
+    vencidos: Number(fila.vencidos),
+    porVencer: Number(fila.porVencer),
+    sinFecha: Number(fila.sinFecha),
+    pendientes: Number(fila.pendientes),
+    cumplidos: Number(fila.cumplidos),
+  };
+}
+
+/**
+ * @returns {Promise<Array<{ id: number, nombre: string }>>} Contadores con al menos un cliente activo, por nombre.
+ */
+async function listarContadoresConClientes() {
+  const filas = await query(
+    `SELECT DISTINCT u.id, u.nombre FROM usuarios u
+     JOIN cliente_contador cc ON cc.usuario_id = u.id
+     JOIN clientes c ON c.id = cc.cliente_id AND c.activo = 1
+     ORDER BY u.nombre ASC, u.id ASC`
+  );
+  return filas.map((fila) => ({ id: fila.id, nombre: fila.nombre }));
+}
+
+/**
+ * Tablero del mes: clientes activos del alcance (con búsqueda, filtros y paginación) y, por cada uno, sus obligaciones
+ * activas con la fila del periodo si existe (si no, `pendiente` sin fechas). Un cliente sin obligaciones sale con lista vacía.
+ * @param {string} periodo - AAAA-MM ya validado.
+ * @param {{ id: number|string, rol: string }} usuario - `req.user`.
+ * @param {{ q: string, pagina: number, limite: number, contadorId?: number|null, semaforo?: string|null, conTotales?: boolean }} opciones
+ *   Ya acotadas y validadas por el controlador (`contadorId` y `conTotales` solo con alcance total).
+ * @param {Date} [hoy] - Fecha local de hoy (se inyecta en pruebas).
+ * @returns {Promise<{ total: number, clientes: Array<Object>, totales?: Object }>}
+ */
+async function listarTablero(periodo, usuario, { q, pagina, limite, contadorId = null, semaforo = null, conTotales = false }, hoy = new Date()) {
+  const condicion = condicionDeElegibles(usuario);
+  const corte = fechasDeCorte(hoy);
+  let donde = `clientes.activo = 1 AND ${condicion.sql}`;
+  const params = [...condicion.params];
+  if (contadorId !== null) {
+    donde += ' AND EXISTS (SELECT 1 FROM cliente_contador cf WHERE cf.cliente_id = clientes.id AND cf.usuario_id = ?)';
+    params.push(contadorId);
+  }
+  if (q) {
+    donde += " AND (clientes.nombre LIKE ? OR clientes.clave LIKE ?)";
+    const patron = `%${escaparLike(q)}%`;
+    params.push(patron, patron);
+  }
+  if (semaforo) {
+    const condicionSemaforo = condicionDeSemaforo(semaforo, periodo, corte);
+    donde += ` AND ${condicionSemaforo.sql}`;
+    params.push(...condicionSemaforo.params);
+  }
+  const totales = conTotales ? await totalesDelTablero(periodo, { condicion, contadorId, corte }) : null;
+  const incluirTotales = (resultado) => (totales ? { ...resultado, totales } : resultado);
+  const [{ total }] = await query(`SELECT COUNT(*) AS total FROM clientes WHERE ${donde}`, params);
+  const clientes = await query(
+    `SELECT id, clave, nombre FROM clientes WHERE ${donde} ORDER BY nombre ASC, id ASC LIMIT ? OFFSET ?`,
+    [...params, limite, (pagina - 1) * limite]
+  );
+  if (clientes.length === 0) return incluirTotales({ total: Number(total), clientes: [] });
+
+  const marcas = clientes.map(() => '?').join(', ');
+  const celdas = await query(
+    `SELECT co.cliente_id, o.id AS obligacion_id, o.nombre, cu.periodo, cu.estado, cu.observaciones,
+            DATE_FORMAT(cu.fecha_limite, '%Y-%m-%d') AS fecha_limite,
+            DATE_FORMAT(cu.fecha_cumplimiento, '%Y-%m-%d') AS fecha_cumplimiento
+     FROM cliente_obligaciones co
+     JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1
+     LEFT JOIN cumplimientos cu ON cu.cliente_id = co.cliente_id AND cu.obligacion_id = co.obligacion_id AND cu.periodo = ?
+     WHERE co.cliente_id IN (${marcas})
+     ORDER BY o.id ASC`,
+    [periodo, ...clientes.map((c) => c.id)]
+  );
+  return incluirTotales({
+    total: Number(total),
+    clientes: clientes.map((cliente) => ({
+      id: cliente.id,
+      clave: cliente.clave,
+      nombre: cliente.nombre,
+      obligaciones: celdas
+        .filter((celda) => celda.cliente_id === cliente.id)
+        .map((celda) => aCelda({ ...celda, periodo })),
+    })),
+  });
+}
+
+/**
+ * Guarda (inserta o actualiza) la celda de un cliente, obligación y mes. Una sola fila por combinación.
+ * @param {number} clienteId - Id del cliente.
+ * @param {number} obligacionId - Id de la obligación.
+ * @param {string} periodo - AAAA-MM.
+ * @param {{ estado: string, fecha_limite: string|null, fecha_cumplimiento: string|null, observaciones: string|null }} datos - Ya validados.
+ * @param {{ id: number|string, rol: string }} usuario - `req.user`.
+ * @returns {Promise<{ fueraDeAlcance: true }|{ noAsignada: true }|{ celda: Object }>}
+ */
+async function guardarCelda(clienteId, obligacionId, periodo, datos, usuario) {
+  return conTransaccion(async (ejecutar) => {
+    if (!(await clienteEnAlcance(clienteId, usuario, ejecutar))) return { fueraDeAlcance: true };
+    const asignada = await ejecutar(
+      `SELECT 1 FROM cliente_obligaciones co JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1
+       WHERE co.cliente_id = ? AND co.obligacion_id = ?`,
+      [clienteId, obligacionId]
+    );
+    if (asignada.length === 0) return { noAsignada: true };
+    await ejecutar(
+      `INSERT INTO cumplimientos (cliente_id, obligacion_id, periodo, estado, fecha_limite, fecha_cumplimiento, observaciones, actualizado_por)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE estado = VALUES(estado), fecha_limite = VALUES(fecha_limite),
+         fecha_cumplimiento = VALUES(fecha_cumplimiento), observaciones = VALUES(observaciones), actualizado_por = VALUES(actualizado_por)`,
+      [clienteId, obligacionId, periodo, datos.estado, datos.fecha_limite, datos.fecha_cumplimiento, datos.observaciones, Number(usuario.id)]
+    );
+    const [fila] = await ejecutar(
+      `SELECT obligacion_id, periodo, estado, observaciones,
+              DATE_FORMAT(fecha_limite, '%Y-%m-%d') AS fecha_limite,
+              DATE_FORMAT(fecha_cumplimiento, '%Y-%m-%d') AS fecha_cumplimiento
+       FROM cumplimientos WHERE cliente_id = ? AND obligacion_id = ? AND periodo = ?`,
+      [clienteId, obligacionId, periodo]
+    );
+    const { nombre, ...celda } = aCelda(fila);
+    return { celda };
+  });
+}
+
+module.exports = { listarContadoresConClientes, listarObligaciones, clienteEnAlcance, obligacionesDeCliente, reemplazarObligaciones, listarTablero, guardarCelda };

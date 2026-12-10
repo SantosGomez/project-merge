@@ -193,6 +193,7 @@ const DATO_POR_RUTA = [
   [/^\/auditorias\/[^/]+\/eventos/, 'la bitácora de la auditoría'],
   [/^\/auditorias/, 'las auditorías'],
   [/^\/honorarios/, 'los honorarios'],
+  [/^\/cumplimientos/, 'los cumplimientos fiscales'],
   [/^\/notificaciones/, 'tus avisos'],
   [/^\/eventos/, 'los avisos en tiempo real'],
   [/^\/usuarios\/restablecer-contrasena/, 'el restablecimiento de contraseña'],

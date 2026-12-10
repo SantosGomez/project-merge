@@ -210,6 +210,7 @@ async function seedDatabase({ cuentasDemo = debeSembrarCuentasDemo(process.env) 
   await migrarUnificacion();
   await migrarClienteId();
   await migrarHonorarios();
+  await migrarCumplimientos();
 
   if (!cuentasDemo) return;
 
@@ -776,6 +777,70 @@ async function migrarHonorarios() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
   `);
 }
+
+/**
+ * Rebanada 104a: tablero de cumplimientos fiscal. Idempotente y sin borrar datos.
+ * - `cumplimiento_obligaciones`: catálogo de obligaciones (nombre único); se siembra la lista inicial sin repetir;
+ * - `cliente_obligaciones`: qué obligaciones le aplican a cada cliente (una vez por pareja);
+ * - `cumplimientos`: una fila por cliente, obligación y mes (`periodo` = AAAA-MM). La llenará la 104b.
+ * Las llaves hacia `clientes` y `cumplimiento_obligaciones` borran en cascada.
+ */
+async function migrarCumplimientos() {
+  await query(`
+    CREATE TABLE IF NOT EXISTS cumplimiento_obligaciones (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      nombre VARCHAR(150) NOT NULL,
+      activo TINYINT(1) NOT NULL DEFAULT 1,
+      UNIQUE KEY uq_cumplimiento_obligaciones_nombre (nombre)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
+  await query(`
+    CREATE TABLE IF NOT EXISTS cliente_obligaciones (
+      cliente_id INT NOT NULL,
+      obligacion_id INT NOT NULL,
+      PRIMARY KEY (cliente_id, obligacion_id),
+      KEY idx_cliente_obligaciones_obligacion (obligacion_id),
+      CONSTRAINT fk_cliente_obligaciones_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE,
+      CONSTRAINT fk_cliente_obligaciones_obligacion FOREIGN KEY (obligacion_id) REFERENCES cumplimiento_obligaciones(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
+  await query(`
+    CREATE TABLE IF NOT EXISTS cumplimientos (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      cliente_id INT NOT NULL,
+      obligacion_id INT NOT NULL,
+      periodo CHAR(7) NOT NULL,
+      fecha_limite DATE NULL,
+      estado ENUM('pendiente','en_proceso','presentado','pagado','no_aplica') NOT NULL DEFAULT 'pendiente',
+      fecha_cumplimiento DATE NULL,
+      observaciones TEXT NULL,
+      actualizado_por INT NULL,
+      creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_cumplimientos_cliente_obligacion_periodo (cliente_id, obligacion_id, periodo),
+      KEY idx_cumplimientos_periodo (periodo),
+      CONSTRAINT fk_cumplimientos_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE,
+      CONSTRAINT fk_cumplimientos_obligacion FOREIGN KEY (obligacion_id) REFERENCES cumplimiento_obligaciones(id) ON DELETE CASCADE,
+      CONSTRAINT fk_cumplimientos_actualizado_por FOREIGN KEY (actualizado_por) REFERENCES usuarios(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
+  for (const nombre of OBLIGACIONES_INICIALES) {
+    await query('INSERT IGNORE INTO cumplimiento_obligaciones (nombre) VALUES (?)', [nombre]);
+  }
+}
+
+// Catálogo inicial de obligaciones mensuales (el despacho valida fechas y reglas fiscales antes de usarlo en serio).
+const OBLIGACIONES_INICIALES = [
+  'Pago provisional de ISR',
+  'IVA mensual',
+  'DIOT',
+  'Retenciones de ISR/IVA enteradas',
+  'Cuotas IMSS (SUA)',
+  'ISN (impuesto sobre nómina)',
+  'Balanza de comprobación (contabilidad electrónica)',
+  'Timbrado de nómina y conciliación',
+  'Buzón tributario y opinión de cumplimiento',
+];
 
 /**
  * Rebanada 54 (catálogo de clientes, fase expand). Idempotente y sin borrar datos:

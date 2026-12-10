@@ -22,6 +22,7 @@ const juntaRoutes = require('./routes/juntaRoutes');
 const ajustesRoutes = require('./routes/ajustesRoutes');
 const documentoRoutes = require('./routes/documentoRoutes');
 const honorarioRoutes = require('./routes/honorarioRoutes');
+const cumplimientoRoutes = require('./routes/cumplimientoRoutes');
 const pushRoutes = require('./routes/pushRoutes');
 const { buildError } = require('./utils/errorUtils');
 const bitacora = require('./utils/bitacoraSeguridad');
@@ -137,6 +138,7 @@ function crearApp(opciones) {
   app.use('/informes', informeRoutes);
   app.use('/juntas', juntaRoutes);
   app.use('/honorarios', honorarioRoutes);
+  app.use('/cumplimientos', cumplimientoRoutes);
   app.use('/ajustes', ajustesRoutes);
   app.use('/push', pushRoutes);
 
