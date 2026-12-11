@@ -65,6 +65,22 @@
                   </q-tooltip>
                 </q-toggle>
               </div>
+              <div v-else-if="modulo.modulo === 'sat'" class="permisos-modulo__controles">
+                <q-toggle
+                  :model-value="modulo.tieneAcceso"
+                  label="Tiene acceso"
+                  :disable="guardando || esAdministrador"
+                  @update:model-value="(valor) => cambiarAccesoSat(form, valor)"
+                >
+                  <q-tooltip>
+                    {{
+                      esAdministrador
+                        ? 'Una cuenta administradora siempre tiene acceso a Monitoreo SAT.'
+                        : 'Quita o devuelve el acceso de esta persona a Monitoreo SAT. No cambia su rol general.'
+                    }}
+                  </q-tooltip>
+                </q-toggle>
+              </div>
               <div v-else-if="modulo.modulo === 'documentos'" class="permisos-modulo__controles">
                 <q-toggle
                   :model-value="modulo.tieneAcceso"
@@ -125,6 +141,20 @@
               <template v-else>
                 Sin acceso a Seguimiento. Activa «Tiene acceso» para que cada sección vuelva al
                 nivel de su rol ({{ formatearRol(modulo.rol) }}).
+              </template>
+            </p>
+            <p v-else-if="modulo.modulo === 'sat'" class="permisos-modulo__nota">
+              <template v-if="esAdministrador">
+                Es una cuenta administradora: siempre tiene acceso a Monitoreo SAT. Aquí solo
+                ajustas la sección.
+              </template>
+              <template v-else-if="modulo.tieneAcceso">
+                Su rol general es {{ formatearRol(modulo.rol) }} y no cambia. Si quitas el acceso,
+                la sección queda en «Sin acceso»; al volver a darlo, regresa al nivel de su rol.
+              </template>
+              <template v-else>
+                Sin acceso a Monitoreo SAT. Activa «Tiene acceso» para que la sección tome el nivel
+                de su rol ({{ formatearRol(modulo.rol) }}).
               </template>
             </p>
             <p v-else-if="esAdministrador" class="permisos-modulo__nota">
@@ -248,6 +278,7 @@ import {
   OPCIONES_ROL_DOCUMENTOS,
   ayudaDeSeccion,
   cambiarAccesoDocumentos,
+  cambiarAccesoSat,
   cambiarAccesoSeguimiento,
   cambiarRolDocumentos,
   cuerpoParaGuardar,

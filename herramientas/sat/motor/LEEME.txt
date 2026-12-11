@@ -1,0 +1,77 @@
+DelGrow® BusinessSolutions · Monitoreo SAT diario            Versión 1.2 (19/11/2026)
+Constancia de Situación Fiscal (CSF) y Opinión del cumplimiento 32-D
+==========================================================================
+
+CAMBIOS EN LAS VERSIONES 1.1 Y 1.2
+  » Espera a que la página de acceso del SAT termine de cargar antes de poner la e.firma y
+    confirma que tomó el .cer y el .key (antes a veces quedaban vacíos).
+  » Escribe la contraseña de la clave privada tecla por tecla y espera la lectura de la llave
+    (corrige «La clave privada que seleccionó es incorrecta»).
+  » Conserva la dirección del servicio al cambiar a e.firma, para llegar directo a
+    «Reimpresión de Acuses» → «Generar Constancia».
+  » Guarda capturas de la pantalla que aparece justo después del acceso si algo no cuadra.
+  » (1.2) Lee bien la Constancia y la Opinión reales del SAT: nombre completo, estatus en el
+    padrón, código postal, régimen, sentido y folio. Evita falsas alertas de "cambio de obligaciones".
+
+ACTUALIZAR DESDE UNA VERSIÓN ANTERIOR
+  Reemplaza la carpeta "app" por la nueva (si habías cambiado app\config.json, conserva tu copia).
+  No hay que reinstalar ni volver a registrar clientes.
+
+QUÉ HACE
+  De lunes a viernes, a la hora que elijas, entra al portal del SAT con la e.firma de cada
+  cliente (sin captcha), descarga la CSF y la Opinión 32-D, las archiva por cliente y genera
+  un Excel resumen. Si una opinión sale NEGATIVA, cambia el estatus, el régimen, el domicilio
+  o las obligaciones, o una e.firma está por vencer, muestra una ventana de alerta y abre el Excel.
+
+REQUISITOS
+  » Windows 10 u 11 con Microsoft Edge (ya viene en Windows).
+  » Python 3.9 o superior (el instalador intenta instalarlo solo).
+  » La PC encendida y tu sesión de Windows iniciada (puede estar bloqueada). Si la PC estaba
+    apagada a la hora programada, la descarga corre en cuanto la enciendes e inicias sesión.
+
+INSTALACIÓN (una sola vez)
+  1. Copia esta carpeta a un lugar local, por ejemplo C:\DelGrow\SAT_Diario
+     (NO dentro de OneDrive, Google Drive ni Escritorio sincronizado).
+  2. Doble clic en 1_instalar.bat. Al final te pide la hora (Enter = 07:00).
+  3. Doble clic en 2_registrar_clientes.bat y elige la opción 1 por cada cliente:
+       - seleccionas su .cer y su .key, escribes la contraseña de la clave privada;
+       - el programa valida que la contraseña abra la llave y que .cer y .key correspondan;
+       - guarda una copia de .cer/.key en una carpeta privada de tu usuario y la contraseña
+         en el Administrador de credenciales de Windows.
+  4. En el mismo menú, opción 6: prueba con un cliente (verás el navegador trabajar).
+  5. Listo. La tarea "DelGrow - Monitoreo SAT diario" ya quedó en el Programador de tareas.
+
+  Si de algún cliente solo tienes CIEC, usa la opción 2. Ese cliente se procesa con el navegador
+  visible: el programa llena RFC y contraseña y espera a que escribas el captcha (2 por cliente:
+  uno para la CSF y otro para la 32-D).
+
+DÓNDE QUEDA TODO  (Documentos\SAT Diario)
+  RFC - Nombre\AAAA\MM\RFC_CSF_AAAAMMDD.pdf    Constancia del día
+  RFC - Nombre\AAAA\MM\RFC_32D_AAAAMMDD.pdf    Opinión del día
+  RFC - Nombre\RFC_CSF_VIGENTE.pdf             Copia de la más reciente (para enviar rápido)
+  RFC - Nombre\RFC_32D_VIGENTE.pdf
+  _Resumen\Resumen_SAT_AAAAMMDD.xlsx           Resumen del día + hoja Historial
+  _Bitacora\ejecucion_AAAAMMDD.log             Bitácora (nunca contiene contraseñas)
+  _Diagnostico\AAAAMMDD\                        Capturas de pantalla si algo falló
+
+  La carpeta de salida y otras opciones se cambian en app\config.json.
+
+SEGURIDAD DE LA e.firma
+  » Copia de .cer/.key:  %LOCALAPPDATA%\DelGrowSAT\resguardo\RFC\  (permisos solo para tu usuario).
+  » Contraseña de la clave privada: Panel de control > Administrador de credenciales >
+    Credenciales de Windows > "DelGrowSAT:efirma". Está cifrada y ligada a tu usuario de Windows.
+  » Esta carpeta del programa NO contiene contraseñas ni la e.firma.
+  » Recomendado: BitLocker activado, contraseña o PIN en tu usuario de Windows, bloquear la PC
+    al retirarte (Windows + L) y borrar las copias originales de .key que queden en Descargas o USB.
+  » Para dar de baja un cliente: 2_registrar_clientes.bat > opción 5 (borra su contraseña y,
+    si lo indicas, su copia de la e.firma).
+
+CAMBIAR LA HORA O QUITAR LA TAREA
+  » Cambiar hora: vuelve a ejecutar 1_instalar.bat (no reinstala nada que ya exista).
+  » Quitar la ejecución automática: quitar_tarea_programada.bat
+  » Ejecutar ahora mismo para todos: 3_ejecutar_ahora.bat
+
+SI ALGO FALLA
+  » Revisa la columna "Detalle de errores" del Excel y la carpeta _Diagnostico.
+  » El portal del SAT a veces está intermitente: el programa reintenta 2 veces por documento.
+  » Si el SAT cambia sus pantallas, las direcciones están en app\config.json (sección "urls").

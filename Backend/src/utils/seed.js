@@ -211,6 +211,7 @@ async function seedDatabase({ cuentasDemo = debeSembrarCuentasDemo(process.env) 
   await migrarClienteId();
   await migrarHonorarios();
   await migrarCumplimientos();
+  await migrarSat();
 
   if (!cuentasDemo) return;
 
@@ -774,6 +775,43 @@ async function migrarHonorarios() {
       CONSTRAINT fk_honorarios_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id),
       CONSTRAINT fk_honorarios_caso FOREIGN KEY (caso_id) REFERENCES casos(id) ON DELETE SET NULL,
       CONSTRAINT fk_honorarios_creado_por FOREIGN KEY (creado_por) REFERENCES usuarios(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
+}
+
+/**
+ * Rebanada 105: Monitoreo SAT. Idempotente y sin borrar datos.
+ * - `sat_revisiones`: una fila por cliente (RFC) y revisión del programa de descarga. `cliente_id` se llena si el RFC
+ *   existe en `clientes` (si no, queda NULL y la revisión se conserva). Una misma revisión enviada dos veces
+ *   (mismo RFC y fecha) se actualiza, no se duplica. Los PDFs se guardan en disco; aquí solo su nombre relativo.
+ */
+async function migrarSat() {
+  await query(`
+    CREATE TABLE IF NOT EXISTS sat_revisiones (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      rfc VARCHAR(13) NOT NULL,
+      cliente_id INT NULL,
+      nombre VARCHAR(255) NOT NULL DEFAULT '',
+      fecha_revision DATETIME NOT NULL,
+      metodo VARCHAR(10) NOT NULL DEFAULT 'efirma',
+      csf_ok TINYINT(1) NOT NULL DEFAULT 0,
+      opinion_ok TINYINT(1) NOT NULL DEFAULT 0,
+      opinion ENUM('positivo','negativo','') NOT NULL DEFAULT '',
+      folio_32d VARCHAR(60) NOT NULL DEFAULT '',
+      estatus VARCHAR(40) NOT NULL DEFAULT '',
+      regimenes TEXT NULL,
+      codigo_postal CHAR(5) NULL,
+      efirma_vence DATE NULL,
+      efirma_dias INT NULL,
+      alertas TEXT NULL,
+      errores TEXT NULL,
+      csf_archivo VARCHAR(255) NULL,
+      opinion_archivo VARCHAR(255) NULL,
+      creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_sat_revisiones_rfc_fecha (rfc, fecha_revision),
+      KEY idx_sat_revisiones_cliente (cliente_id),
+      CONSTRAINT fk_sat_revisiones_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
   `);
 }

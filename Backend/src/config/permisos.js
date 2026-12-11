@@ -54,6 +54,15 @@ const CATALOGO = {
       resumen: { administrador: 'lectura' },
     },
   },
+  // Monitoreo SAT (rebanada 105): como Seguimiento, el rol es el general de la cuenta; el acceso es una fila en
+  // `usuario_modulos` (el administrador la tiene siempre). Por omisión solo el administrador edita y el contador y el
+  // administrativo consultan; a los demás se les da por excepción.
+  sat: {
+    roles: ['administrador', 'contador', 'auxiliar', 'recepcionista', 'administrativo', 'usuarios_de_sistema'],
+    secciones: {
+      monitoreo: { administrador: 'edicion', contador: 'lectura', administrativo: 'lectura' },
+    },
+  },
 };
 
 /**
@@ -122,6 +131,12 @@ function puedeRecibirSeccion(modulo, rol, seccion) {
   return !permitidos || permitidos.includes(rol);
 }
 
+/**
+ * Módulos cuyo rol es el general de la cuenta (no uno propio como Documentos): se encienden y apagan como
+ * Seguimiento, con una fila en `usuario_modulos` y secciones en «sin_acceso».
+ */
+const MODULOS_CON_ROL_GENERAL = ['seguimiento', 'sat'];
+
 /** @returns {string[]} Módulos del catálogo. */
 function modulosDelCatalogo() {
   return Object.keys(CATALOGO);
@@ -151,6 +166,7 @@ module.exports = {
   NIVELES,
   CATALOGO,
   ROLES_QUE_PUEDEN_RECIBIR,
+  MODULOS_CON_ROL_GENERAL,
   modulosDelCatalogo,
   seccionesDe,
   nivelPorOmision,

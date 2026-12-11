@@ -23,6 +23,7 @@ const ajustesRoutes = require('./routes/ajustesRoutes');
 const documentoRoutes = require('./routes/documentoRoutes');
 const honorarioRoutes = require('./routes/honorarioRoutes');
 const cumplimientoRoutes = require('./routes/cumplimientoRoutes');
+const satRoutes = require('./routes/satRoutes');
 const pushRoutes = require('./routes/pushRoutes');
 const { buildError } = require('./utils/errorUtils');
 const bitacora = require('./utils/bitacoraSeguridad');
@@ -96,6 +97,9 @@ function crearApp(opciones) {
   // Módulo de documentos: va antes del parser de 100 kb porque lleva su propio parser (firmas de
   // hasta 2 MiB) y recibe archivos en crudo.
   app.use('/doc', documentoRoutes);
+
+  // Monitoreo SAT: también antes del parser de 100 kb (lotes de revisiones y PDFs en crudo con sus propios topes).
+  app.use('/sat', satRoutes);
 
   // Parsear cuerpos JSON de las peticiones entrantes (tope explícito de 100 kb)
   app.use(express.json({ limit: '100kb' }));

@@ -136,6 +136,22 @@ describe('catálogo de permisos por sección', () => {
     }
   });
 
+  test('Monitoreo SAT: el administrador edita, contador y administrativo consultan, los demás sin acceso (105)', () => {
+    assert.deepStrictEqual(seccionesDe('sat'), ['monitoreo']);
+    const esperado = {
+      administrador: 'edicion',
+      contador: 'lectura',
+      administrativo: 'lectura',
+      auxiliar: 'sin_acceso',
+      recepcionista: 'sin_acceso',
+      usuarios_de_sistema: 'sin_acceso',
+    };
+    for (const [rol, nivel] of Object.entries(esperado)) {
+      assert.strictEqual(nivelPorOmision('sat', rol, 'monitoreo'), nivel, rol);
+    }
+    assert.deepStrictEqual([...CATALOGO.sat.roles].sort(), Object.keys(esperado).sort());
+  });
+
   test('un rol desconocido, vacío o un módulo/sección inexistente da sin_acceso', () => {
     assert.strictEqual(nivelPorOmision('seguimiento', '', 'calendario'), 'sin_acceso');
     assert.strictEqual(nivelPorOmision('seguimiento', 'cliente', 'calendario'), 'sin_acceso');

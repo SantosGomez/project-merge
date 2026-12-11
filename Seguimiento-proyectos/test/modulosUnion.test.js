@@ -12,6 +12,7 @@ import {
   puedeAbrirAjustes,
   rolDocumentosDe,
   tieneAccesoDocumentos,
+  tieneAccesoSat,
   tieneAccesoSeguimiento,
   vistaInicialDocumentos,
 } from '../src/utils/modulos.js'
@@ -262,8 +263,9 @@ describe('router y menú de la app unida', () => {
 
   it('el menú cambia con el módulo y el logo lleva a inicio cuando hay varios módulos', () => {
     const dock = leer('../src/components/MenuDock.vue')
-    assert.match(layout, /<template v-if="!enDocumentos">/)
+    assert.match(layout, /<template v-if="!enDocumentos && !enSat">/)
     assert.match(layout, /<template v-if="enDocumentos">/)
+    assert.match(layout, /<template v-if="enSat">/)
     assert.match(layout, /:logo-to="\{ name: 'modulos' \}"/, 'con uno o varios módulos')
     assert.doesNotMatch(layout, /variosModulos/)
     assert.match(dock, /<router-link v-if="logoTo"[\s\S]*?aria-label="Inicio · Cambiar de módulo"/)
@@ -310,5 +312,44 @@ describe('router y menú de la app unida', () => {
     )
     assert.match(aviso, /Tu rol en Recepción de documentos es/)
     assert.match(aviso, /vistaInicialDocumentos\(sesion\)/)
+  })
+})
+
+describe('Monitoreo SAT (rebanada 105): acceso desde el selector y la ruta', () => {
+  const conSat = (nivel) => ({
+    modulos: [SEGUIMIENTO, { modulo: 'sat', rol: 'contador' }],
+    permisos: { sat: { monitoreo: nivel } },
+  })
+
+  it('entra quien tiene el módulo y alguna sección con lectura o edición', () => {
+    assert.equal(tieneAccesoSat(conSat('lectura')), true)
+    assert.equal(tieneAccesoSat(conSat('edicion')), true)
+  })
+
+  it('no entra sin el módulo ni con la sección en sin_acceso', () => {
+    assert.equal(tieneAccesoSat(conSat('sin_acceso')), false)
+    assert.equal(
+      tieneAccesoSat({ modulos: [SEGUIMIENTO], permisos: { sat: { monitoreo: 'edicion' } } }),
+      false,
+    )
+    assert.equal(tieneAccesoSat(null), false)
+  })
+
+  it('la ruta /sat declara su módulo y su sección, y no manda a documentos a quien no tiene seguimiento', () => {
+    const router = leer('../src/router/index.js')
+    assert.match(
+      router,
+      /name: 'sat-monitoreo',[\s\S]{0,260}?modulo: MODULOS\.sat,\s+seccion: 'monitoreo'/,
+    )
+    assert.match(router, /!\[MODULOS\.documentos, MODULOS\.sat\]\.includes\(to\.meta\.modulo\)/)
+  })
+
+  it('el selector tiene su tarjeta y el menú su opción', () => {
+    const selector = leer('../src/pages/ModulosPage.vue')
+    assert.match(selector, /clave: MODULOS\.sat,[\s\S]{0,200}?tieneAccesoSat\(session\)/)
+    assert.match(selector, /destino: RUTA_SAT/)
+    const layout = leer('../src/layouts/MaquetaLayout.vue')
+    assert.match(layout, /const enSat = computed\(\(\) => route\.meta\?\.modulo === MODULOS\.sat\)/)
+    assert.match(layout, /if \(enSat\.value\) \{\s+return opcionesSat\.value/)
   })
 })

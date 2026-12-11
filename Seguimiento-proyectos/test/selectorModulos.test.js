@@ -239,3 +239,31 @@ describe('Mi perfil abierto desde módulos', () => {
     assert.equal((layout.match(/label="Volver"/g) ?? []).length, 2, 'escritorio y celular')
   })
 })
+
+describe('Selector de módulos: carrusel', () => {
+  const pagina = leer('../src/pages/ModulosPage.vue')
+
+  it('los módulos van en una sola fila con ajuste por tarjeta y se mueven con flechas', () => {
+    assert.match(pagina, /<div class="modulos-carrusel">/)
+    assert.match(pagina, /\.modulos-page__lista \{[^}]*display: flex;/)
+    assert.match(pagina, /scroll-snap-type: x mandatory/)
+    assert.match(pagina, /scroll-snap-align: start/)
+    assert.match(pagina, /aria-label="Ver los módulos anteriores"/)
+    assert.match(pagina, /aria-label="Ver los módulos siguientes"/)
+  })
+
+  it('las flechas solo salen si no caben todos, se apagan en los extremos y respetan reducir movimiento', () => {
+    assert.equal((pagina.match(/v-show="hayDesborde"/g) ?? []).length, 2)
+    assert.match(pagina, /:disable="!puedeRetroceder"/)
+    assert.match(pagina, /:disable="!puedeAvanzar"/)
+    assert.match(pagina, /prefers-reduced-motion: reduce\)'\)\.matches/)
+  })
+
+  it('en celular se desliza con el dedo: sin flechas y con la siguiente tarjeta asomando', () => {
+    assert.match(
+      pagina,
+      /@media \(max-width: 599px\) \{\s+\.modulos-carrusel__flecha \{\s+display: none;/,
+    )
+    assert.match(pagina, /flex-basis: 82%/)
+  })
+})

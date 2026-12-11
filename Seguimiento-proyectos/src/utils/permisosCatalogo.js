@@ -54,6 +54,20 @@ export const CATALOGO = {
       resumen: { administrador: 'lectura' },
     },
   },
+  // Monitoreo SAT (rebanada 105): el rol es el general de la cuenta; el acceso es una fila de `usuario_modulos`.
+  sat: {
+    roles: [
+      'administrador',
+      'contador',
+      'auxiliar',
+      'recepcionista',
+      'administrativo',
+      'usuarios_de_sistema',
+    ],
+    secciones: {
+      monitoreo: { administrador: 'edicion', contador: 'lectura', administrativo: 'lectura' },
+    },
+  },
 }
 
 /** Secciones de un módulo, en orden; vacío si el módulo no existe. */

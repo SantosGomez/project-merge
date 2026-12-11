@@ -1,0 +1,359 @@
+const assert = require('node:assert');
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+const { describe, test, before, after } = require('node:test');
+const { prepararBaseDeDatos, crearUsuarioDePrueba, limpiarDatosDePrueba, cerrarBaseDeDatos } = require('../soporte-pruebas/bd');
+const { iniciarServidor, peticion, iniciarSesion } = require('../soporte-pruebas/http');
+const { query } = require('../src/config/db');
+const ClienteModel = require('../src/models/ClienteModel');
+const bitacora = require('../src/utils/bitacoraSeguridad');
+
+/**
+ * Monitoreo SAT (rebanada 105): recepción de revisiones y PDFs con la clave del programa de descarga y consulta
+ * con sesión y permiso de la sección. Requiere MariaDB. Solo crea y borra datos `zz_test_` (RFC `ZZT…`).
+ */
+
+const CLAVE = 'zz_test_clave_sat_para_pruebas_0123456789';
+const RFC_A = 'ZZT010101AA1';
+const RFC_B = 'ZZT020202BB2';
+const PDF = Buffer.from('%PDF-1.4\n%zz_test contenido de prueba\n');
+
+let servidor;
+let carpeta;
+let admin;
+let contador;
+let tokenAdmin;
+let tokenContador;
+let claveAnterior;
+let carpetaAnterior;
+
+const dos = (n) => String(n).padStart(2, '0');
+const fechaLocal = (d) =>
+  `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())} ${dos(d.getHours())}:${dos(d.getMinutes())}:${dos(d.getSeconds())}`;
+const ahora = () => fechaLocal(new Date());
+const haceDias = (n) => fechaLocal(new Date(Date.now() - n * 86400000));
+
+const revision = (extra = {}) => ({
+  rfc: RFC_A,
+  nombre: 'zz_test cliente SAT A',
+  fecha_revision: ahora(),
+  metodo: 'efirma',
+  csf_ok: true,
+  opinion_ok: true,
+  opinion: 'positivo',
+  folio_32d: '25NA1234567',
+  estatus: 'ACTIVO',
+  regimenes: ['Régimen General de Ley Personas Morales'],
+  codigo_postal: '88000',
+  efirma_vence: '2027-05-01',
+  efirma_dias: 400,
+  alertas: [],
+  errores: [],
+  ...extra,
+});
+
+const conClave = { 'X-Api-Key': CLAVE };
+const enviar = (revisiones, cabeceras = conClave) => peticion(servidor.puerto, 'POST', '/sat/revisiones', { revisiones }, null, cabeceras);
+
+/** PUT con cuerpo en crudo (la ayuda `peticion` solo envía JSON). */
+function subirPdf(ruta, contenido, cabeceras = conClave) {
+  return new Promise((resolve, reject) => {
+    const solicitud = http.request(
+      {
+        host: '127.0.0.1',
+        port: servidor.puerto,
+        path: ruta,
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/pdf', 'Content-Length': contenido.length, ...cabeceras },
+        agent: false,
+      },
+      (respuesta) => {
+        const trozos = [];
+        respuesta.on('data', (t) => trozos.push(t));
+        respuesta.on('end', () => {
+          const texto = Buffer.concat(trozos).toString('utf8');
+          let body = texto;
+          try {
+            body = texto ? JSON.parse(texto) : null;
+          } catch {
+            /* texto plano */
+          }
+          resolve({ statusCode: respuesta.statusCode, body });
+        });
+      }
+    );
+    solicitud.on('error', reject);
+    solicitud.end(contenido);
+  });
+}
+
+const limpiarSat = async () => {
+  await query("DELETE FROM sat_revisiones WHERE rfc LIKE 'ZZT%'");
+  await query("DELETE FROM clientes WHERE nombre LIKE 'zz\\_test\\_%' AND rfc LIKE 'ZZT%'");
+};
+
+before(async () => {
+  claveAnterior = process.env.SAT_API_KEY;
+  carpetaAnterior = process.env.SAT_CARPETA;
+  carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'zz_test_sat_'));
+  process.env.SAT_API_KEY = CLAVE;
+  process.env.SAT_CARPETA = carpeta;
+  await prepararBaseDeDatos();
+  await limpiarSat();
+  servidor = await iniciarServidor();
+  admin = await crearUsuarioDePrueba('administrador');
+  contador = await crearUsuarioDePrueba('contador');
+  tokenAdmin = await iniciarSesion(servidor.puerto, admin.correo, admin.password);
+  tokenContador = await iniciarSesion(servidor.puerto, contador.correo, contador.password);
+});
+
+after(async () => {
+  await servidor.cerrar();
+  await limpiarSat();
+  await limpiarDatosDePrueba();
+  await cerrarBaseDeDatos();
+  fs.rmSync(carpeta, { recursive: true, force: true });
+  if (claveAnterior === undefined) delete process.env.SAT_API_KEY;
+  else process.env.SAT_API_KEY = claveAnterior;
+  if (carpetaAnterior === undefined) delete process.env.SAT_CARPETA;
+  else process.env.SAT_CARPETA = carpetaAnterior;
+});
+
+describe('SAT: la recepción exige la clave del programa', () => {
+  test('sin clave configurada en el servidor responde 503 y no guarda nada', async () => {
+    delete process.env.SAT_API_KEY;
+    try {
+      const r = await enviar([revision()]);
+      assert.strictEqual(r.statusCode, 503);
+      assert.match(r.body.mensaje, /SAT_API_KEY/);
+    } finally {
+      process.env.SAT_API_KEY = CLAVE;
+    }
+  });
+
+  test('una clave demasiado corta tampoco habilita la recepción', async () => {
+    process.env.SAT_API_KEY = 'corta';
+    try {
+      assert.strictEqual((await enviar([revision()], { 'X-Api-Key': 'corta' })).statusCode, 503);
+    } finally {
+      process.env.SAT_API_KEY = CLAVE;
+    }
+  });
+
+  test('sin cabecera o con clave errónea responde 401 y lo registra sin escribir la clave', async () => {
+    const lineas = [];
+    const restaurar = bitacora.configurarSalida((l) => lineas.push(l));
+    try {
+      assert.strictEqual((await enviar([revision()], {})).statusCode, 401);
+      assert.strictEqual((await enviar([revision()], { 'X-Api-Key': `${CLAVE}x` })).statusCode, 401);
+    } finally {
+      restaurar();
+    }
+    assert.ok(lineas.some((l) => l.includes('sat_clave_invalida')));
+    assert.ok(!lineas.some((l) => l.includes(CLAVE)));
+    const [{ n }] = await query("SELECT COUNT(*) n FROM sat_revisiones WHERE rfc LIKE 'ZZT%'");
+    assert.strictEqual(Number(n), 0);
+  });
+
+  test('un token de sesión no sustituye a la clave del programa', async () => {
+    const r = await peticion(servidor.puerto, 'POST', '/sat/revisiones', { revisiones: [revision()] }, tokenAdmin);
+    assert.strictEqual(r.statusCode, 401);
+  });
+});
+
+describe('SAT: recepción de revisiones', () => {
+  test('guarda un lote, devuelve el id de cada una y enlaza al cliente por su RFC', async () => {
+    const cliente = await ClienteModel.crearEnCatalogo(
+      { clave: 'ZT01', nombre: 'zz_test_cliente_sat', rfc: RFC_A, email: null, telefono: null },
+      []
+    );
+    const r = await enviar([revision(), revision({ rfc: RFC_B, nombre: 'zz_test cliente SAT B', opinion: 'negativo' })]);
+    assert.strictEqual(r.statusCode, 200);
+    assert.deepStrictEqual(
+      r.body.revisiones.map((x) => [x.rfc, typeof x.id, x.clienteId]),
+      [
+        [RFC_A, 'number', cliente.id],
+        [RFC_B, 'number', null],
+      ]
+    );
+  });
+
+  test('reenviar la misma revisión la actualiza sin duplicarla', async () => {
+    const fecha = haceDias(3);
+    const primera = await enviar([revision({ rfc: RFC_B, fecha_revision: fecha, estatus: 'ACTIVO' })]);
+    const segunda = await enviar([revision({ rfc: RFC_B, fecha_revision: fecha, estatus: 'SUSPENDIDO' })]);
+    assert.strictEqual(primera.body.revisiones[0].id, segunda.body.revisiones[0].id);
+    const filas = await query('SELECT estatus FROM sat_revisiones WHERE rfc = ? AND fecha_revision = ?', [RFC_B, fecha]);
+    assert.deepStrictEqual(filas.map((f) => f.estatus), ['SUSPENDIDO']);
+  });
+
+  test('normaliza el RFC a mayúsculas y recorta el texto', async () => {
+    const fecha = haceDias(5);
+    const r = await enviar([revision({ rfc: RFC_B.toLowerCase(), fecha_revision: fecha, nombre: `  ${'N'.repeat(300)}  ` })]);
+    assert.strictEqual(r.statusCode, 200);
+    const [fila] = await query('SELECT rfc, nombre FROM sat_revisiones WHERE id = ?', [r.body.revisiones[0].id]);
+    assert.strictEqual(fila.rfc, RFC_B);
+    assert.strictEqual(fila.nombre.length, 255);
+  });
+
+  test('rechaza lo que no es válido con 400 y mensaje de tres partes, sin guardar nada del lote', async () => {
+    const malos = [
+      [[], 'lista vacía'],
+      [[revision({ rfc: 'XX' })], 'RFC inválido'],
+      [[revision({ fecha_revision: '08/12/2026 13:30' })], 'fecha con otro formato'],
+      [[revision({ fecha_revision: '2026-02-31 10:00:00' })], 'fecha que no existe'],
+      [[revision({ opinion: 'quizá' })], 'opinión desconocida'],
+      [[revision({ efirma_vence: '01/05/2027' })], 'e.firma con otro formato'],
+      [[revision({ efirma_dias: 'muchos' })], 'días no entero'],
+      [[revision({ rfc: 'ZZT990101AA9', fecha_revision: haceDias(9) }), null], 'una buena y una que no es objeto'],
+    ];
+    for (const [lote, motivo] of malos) {
+      const r = await enviar(lote);
+      assert.strictEqual(r.statusCode, 400, motivo);
+      assert.match(r.body.mensaje, /sobre/, motivo);
+    }
+    const sinLista = await peticion(servidor.puerto, 'POST', '/sat/revisiones', { otra: 1 }, null, conClave);
+    assert.strictEqual(sinLista.statusCode, 400);
+    const [{ n }] = await query("SELECT COUNT(*) n FROM sat_revisiones WHERE rfc = 'ZZT990101AA9'");
+    assert.strictEqual(Number(n), 0, 'un lote con una revisión mala no se guarda');
+  });
+
+  test('un lote de más de 200 revisiones se rechaza', async () => {
+    const lote = Array.from({ length: 201 }, () => revision());
+    assert.strictEqual((await enviar(lote)).statusCode, 400);
+  });
+});
+
+describe('SAT: PDFs', () => {
+  let revisionId;
+
+  before(async () => {
+    revisionId = (await enviar([revision({ rfc: RFC_A, fecha_revision: ahora() })])).body.revisiones[0].id;
+  });
+
+  test('guarda la constancia y la opinión y las sirve a quien tiene acceso', async () => {
+    assert.strictEqual((await subirPdf(`/sat/revisiones/${revisionId}/pdf/csf`, PDF)).statusCode, 200);
+    assert.strictEqual((await subirPdf(`/sat/revisiones/${revisionId}/pdf/32d`, PDF)).statusCode, 200);
+    for (const tipo of ['csf', '32d']) {
+      const r = await peticion(servidor.puerto, 'GET', `/sat/clientes/${RFC_A}/pdf/${tipo}`, undefined, tokenAdmin);
+      assert.strictEqual(r.statusCode, 200);
+      assert.match(r.headers['content-type'], /application\/pdf/);
+      assert.strictEqual(r.headers['cache-control'], 'private, no-store');
+      assert.match(String(r.body), /^%PDF/);
+    }
+    const [fila] = await query('SELECT csf_archivo, opinion_archivo FROM sat_revisiones WHERE id = ?', [revisionId]);
+    assert.match(fila.csf_archivo, new RegExp(`^${RFC_A}/${RFC_A}_CSF_\\d{8}\\.pdf$`));
+    assert.match(fila.opinion_archivo, new RegExp(`^${RFC_A}/${RFC_A}_32D_\\d{8}\\.pdf$`));
+    assert.ok(fs.existsSync(path.join(carpeta, fila.csf_archivo)));
+  });
+
+  test('rechaza lo que no es un PDF, el tipo desconocido y la revisión inexistente', async () => {
+    assert.strictEqual((await subirPdf(`/sat/revisiones/${revisionId}/pdf/csf`, Buffer.from('<html>no soy pdf</html>'))).statusCode, 400);
+    assert.strictEqual((await subirPdf(`/sat/revisiones/${revisionId}/pdf/xyz`, PDF)).statusCode, 400);
+    assert.strictEqual((await subirPdf('/sat/revisiones/99999999/pdf/csf', PDF)).statusCode, 404);
+    assert.strictEqual((await subirPdf(`/sat/revisiones/${revisionId}/pdf/csf`, PDF, {})).statusCode, 401);
+  });
+
+  test('un cliente sin PDF responde 404 y un RFC con ruta falsa no sale de la carpeta', async () => {
+    const sinPdf = await peticion(servidor.puerto, 'GET', '/sat/clientes/ZZT777777ZZ7/pdf/csf', undefined, tokenAdmin);
+    assert.strictEqual(sinPdf.statusCode, 404);
+    const raro = await peticion(servidor.puerto, 'GET', '/sat/clientes/..%2F..%2Fetc/pdf/csf', undefined, tokenAdmin);
+    assert.strictEqual(raro.statusCode, 404);
+  });
+
+  test('el PDF vigente es el de la revisión más reciente que lo tenga', async () => {
+    const antigua = (await enviar([revision({ rfc: RFC_A, fecha_revision: haceDias(30) })])).body.revisiones[0].id;
+    await subirPdf(`/sat/revisiones/${antigua}/pdf/csf`, Buffer.from('%PDF-1.4\nantiguo\n'));
+    const r = await peticion(servidor.puerto, 'GET', `/sat/clientes/${RFC_A}/pdf/csf`, undefined, tokenAdmin);
+    assert.match(String(r.body), /zz_test contenido de prueba/, 'gana la de hoy, no la antigua');
+  });
+});
+
+describe('SAT: consulta y permisos', () => {
+  test('el resumen trae la última revisión de cada RFC con lo que pinta la pantalla', async () => {
+    await enviar([
+      revision({ rfc: RFC_B, fecha_revision: ahora(), opinion: 'negativo', alertas: ['Opinión 32-D NEGATIVA'], efirma_dias: 20 }),
+      revision({ rfc: RFC_B, fecha_revision: haceDias(2), opinion: 'positivo' }),
+    ]);
+    const r = await peticion(servidor.puerto, 'GET', '/sat/resumen', undefined, tokenAdmin);
+    assert.strictEqual(r.statusCode, 200);
+    const filas = r.body.revisiones.filter((x) => x.rfc.startsWith('ZZT'));
+    assert.strictEqual(filas.filter((x) => x.rfc === RFC_B).length, 1, 'una fila por RFC');
+    const b = filas.find((x) => x.rfc === RFC_B);
+    assert.strictEqual(b.opinion, 'negativo');
+    assert.strictEqual(b.constancia, 'hoy');
+    assert.strictEqual(b.efirmaDias, 20);
+    assert.strictEqual(b.observaciones, 'Opinión 32-D NEGATIVA');
+    assert.ok(r.body.ultimaRevision);
+    const a = filas.find((x) => x.rfc === RFC_A);
+    assert.strictEqual(a.enCatalogo, true);
+    assert.strictEqual(a.observaciones, 'Sin novedades');
+    assert.strictEqual(a.tieneConstancia, true);
+  });
+
+  test('una revisión de otro día se ve «pendiente» hasta que llegue la de hoy', async () => {
+    const rfc = 'ZZT030303CC3';
+    await enviar([revision({ rfc, fecha_revision: haceDias(4) })]);
+    const r = await peticion(servidor.puerto, 'GET', '/sat/resumen', undefined, tokenAdmin);
+    const c = r.body.revisiones.find((x) => x.rfc === rfc);
+    assert.deepStrictEqual([c.constancia, c.opinion], ['pendiente', 'pendiente']);
+  });
+
+  test('un contador sin la fila del módulo recibe 403 en el resumen y en los PDFs; con ella entra', async () => {
+    for (const ruta of ['/sat/resumen', `/sat/clientes/${RFC_A}/pdf/csf`]) {
+      assert.strictEqual((await peticion(servidor.puerto, 'GET', ruta, undefined, tokenContador)).statusCode, 403, ruta);
+    }
+    await query("INSERT INTO usuario_modulos (usuario_id, modulo, rol) VALUES (?, 'sat', 'contador')", [contador.id]);
+    assert.strictEqual((await peticion(servidor.puerto, 'GET', '/sat/resumen', undefined, tokenContador)).statusCode, 200);
+    assert.strictEqual((await peticion(servidor.puerto, 'GET', `/sat/clientes/${RFC_A}/pdf/csf`, undefined, tokenContador)).statusCode, 200);
+    await query('UPDATE usuario_permisos SET nivel = nivel WHERE 1 = 0');
+    await query("INSERT INTO usuario_permisos (usuario_id, modulo, seccion, nivel) VALUES (?, 'sat', 'monitoreo', 'sin_acceso')", [contador.id]);
+    assert.strictEqual((await peticion(servidor.puerto, 'GET', '/sat/resumen', undefined, tokenContador)).statusCode, 403, 'una excepción lo quita');
+  });
+
+  test('sin sesión el resumen y los PDFs dan 401', async () => {
+    assert.strictEqual((await peticion(servidor.puerto, 'GET', '/sat/resumen')).statusCode, 401);
+    assert.strictEqual((await peticion(servidor.puerto, 'GET', `/sat/clientes/${RFC_A}/pdf/csf`)).statusCode, 401);
+  });
+});
+
+describe('SAT: importación desde el navegador (con sesión)', () => {
+  const importar = (revisiones, token = tokenAdmin) =>
+    peticion(servidor.puerto, 'POST', '/sat/importar/revisiones', { revisiones }, token);
+  const RFC_C = 'ZZT040404DD4';
+
+  test('el administrador importa un lote y sube su PDF sin usar la clave del programa', async () => {
+    const r = await importar([revision({ rfc: RFC_C, nombre: 'zz_test importada' })]);
+    assert.strictEqual(r.statusCode, 200);
+    const id = r.body.revisiones[0].id;
+    const pdf = await subirPdf(`/sat/importar/revisiones/${id}/pdf/csf`, PDF, { Authorization: `Bearer ${tokenAdmin}` });
+    assert.strictEqual(pdf.statusCode, 200);
+    const g = await peticion(servidor.puerto, 'GET', `/sat/clientes/${RFC_C}/pdf/csf`, undefined, tokenAdmin);
+    assert.strictEqual(g.statusCode, 200);
+  });
+
+  test('aplica las mismas validaciones que la recepción del programa', async () => {
+    assert.strictEqual((await importar([revision({ rfc: 'XX' })])).statusCode, 400);
+    assert.strictEqual((await importar([])).statusCode, 400);
+    const nofdf = await subirPdf('/sat/importar/revisiones/1/pdf/csf', Buffer.from('no'), { Authorization: `Bearer ${tokenAdmin}` });
+    assert.ok([400, 404].includes(nofdf.statusCode));
+  });
+
+  test('sin sesión da 401, y con solo lectura o sin acceso da 403', async () => {
+    assert.strictEqual((await importar([revision()], null)).statusCode, 401);
+    assert.strictEqual((await importar([revision()], tokenContador)).statusCode, 403);
+    await query("UPDATE usuario_permisos SET nivel = 'lectura' WHERE usuario_id = ? AND modulo = 'sat'", [contador.id]);
+    assert.strictEqual((await importar([revision()], tokenContador)).statusCode, 403);
+    assert.strictEqual(
+      (await subirPdf('/sat/importar/revisiones/1/pdf/csf', PDF, { Authorization: `Bearer ${tokenContador}` })).statusCode,
+      403
+    );
+  });
+
+  test('la clave del programa no sirve en las rutas de importación', async () => {
+    const r = await peticion(servidor.puerto, 'POST', '/sat/importar/revisiones', { revisiones: [revision()] }, null, conClave);
+    assert.strictEqual(r.statusCode, 401);
+  });
+});

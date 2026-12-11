@@ -1,0 +1,3 @@
+rem Copia este archivo como envio.local.cmd y llena los valores. envio.local.cmd NO se sube al repositorio.
+set "DELGROWFLOW_URL=https://TU-SERVIDOR/api"
+set "SAT_API_KEY=PEGA-AQUI-LA-CLAVE-DEL-SERVIDOR"

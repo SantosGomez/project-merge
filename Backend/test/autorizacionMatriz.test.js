@@ -195,6 +195,11 @@ const MATRIZ = [
   // 104c: el filtro por contador es solo del administrador (el contador recibe 403 del controlador)
   ['GET', '/cumplimientos/contadores', [ADMIN]],
   ['PUT', '/cumplimientos/clientes/:x/obligaciones/:x/:x', [ADMIN, CONTADOR], {}],
+  // Monitoreo SAT (rebanada 105): por rol solo el administrador; los demás necesitan encender el módulo (lo prueba sat.test.js)
+  ['GET', '/sat/resumen', [ADMIN]],
+  ['GET', '/sat/clientes/:x/pdf/:x', [ADMIN]],
+  ['POST', '/sat/importar/revisiones', [ADMIN], {}],
+  ['PUT', '/sat/importar/revisiones/:x/pdf/:x', [ADMIN], {}],
   // avisos push de cada equipo (cualquier sesión)
   ['GET', '/push/clave', TODOS],
   ['POST', '/push/suscripciones', TODOS, {}],
@@ -205,6 +210,9 @@ const MATRIZ = [
 const SIN_TOKEN = [
   ['POST', '/auth/login'],
   ['GET', '/eventos'],
+  // la recepción del SAT la autentica la clave del programa de descarga, no una sesión (sat.test.js)
+  ['POST', '/sat/revisiones'],
+  ['PUT', '/sat/revisiones/:id/pdf/:tipo'],
 ];
 // Endpoints que dejan pasar a quien aún debe crear su contraseña.
 const PERMITEN_CAMBIO_PENDIENTE = [

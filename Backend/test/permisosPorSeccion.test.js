@@ -55,6 +55,8 @@ before(async () => {
   }
   // Una segunda cuenta de contador que servirá de blanco de los cambios.
   cuentas.objetivo = await crearUsuarioDePrueba('contador');
+  // Cuenta aparte para las pruebas de Monitoreo SAT: así no alteran las filas de las demás.
+  cuentas.sat = await crearUsuarioDePrueba('contador');
 });
 
 after(async () => {
@@ -132,6 +134,54 @@ describe('GET /ajustes/usuarios/:id/permisos', () => {
       const r = await pedir(quien, 'GET', permisosDe(cuentas.objetivo.id));
       assert.strictEqual(r.statusCode, 403, quien);
     }
+  });
+});
+
+describe('Monitoreo SAT: acceso por cuenta (105)', () => {
+  test('una cuenta sin la fila del módulo lo ve apagado, con el nivel de su rol para poder encenderlo', async () => {
+    const sat = aplanar((await pedir('administrador', 'GET', permisosDe(cuentas.sat.id))).body).sat;
+    assert.strictEqual(sat.rol, 'contador');
+    assert.deepStrictEqual(
+      { nivel: sat.secciones.monitoreo.nivel, del: sat.secciones.monitoreo.nivelDelRol },
+      { nivel: 'sin_acceso', del: 'lectura' },
+    );
+  });
+
+  test('encender el módulo crea su fila con el rol general y apagarlo deja la sección sin acceso', async () => {
+    const id = cuentas.sat.id;
+    const enciende = await pedir('administrador', 'PUT', permisosDe(id), {
+      modulos: [{ modulo: 'sat', secciones: [{ seccion: 'monitoreo', nivel: 'lectura' }] }],
+    });
+    assert.strictEqual(enciende.statusCode, 200);
+    const filas = await query("SELECT rol FROM usuario_modulos WHERE usuario_id = ? AND modulo = 'sat'", [id]);
+    assert.deepStrictEqual(filas.map((f) => f.rol), ['contador']);
+    const encendido = (await pedir('administrador', 'GET', permisosDe(id))).body.modulos.find((m) => m.modulo === 'sat');
+    assert.strictEqual(encendido.tieneAcceso, true);
+    assert.strictEqual(encendido.secciones[0].nivel, 'lectura');
+
+    const apaga = await pedir('administrador', 'PUT', permisosDe(id), {
+      modulos: [{ modulo: 'sat', secciones: [{ seccion: 'monitoreo', nivel: 'sin_acceso' }] }],
+    });
+    assert.strictEqual(apaga.statusCode, 200);
+    const apagado = (await pedir('administrador', 'GET', permisosDe(id))).body.modulos.find((m) => m.modulo === 'sat');
+    assert.strictEqual(apagado.tieneAcceso, false);
+  });
+
+  test('una excepción que sube a edicion se guarda; la cuenta la trae en su perfil', async () => {
+    const id = cuentas.sat.id;
+    const r = await pedir('administrador', 'PUT', permisosDe(id), {
+      modulos: [{ modulo: 'sat', secciones: [{ seccion: 'monitoreo', nivel: 'edicion' }] }],
+    });
+    assert.strictEqual(r.statusCode, 200);
+    const detalle = (await pedir('administrador', 'GET', permisosDe(id))).body.modulos.find((m) => m.modulo === 'sat');
+    assert.strictEqual(detalle.secciones[0].personalizado, true);
+  });
+
+  test('a una sección que no existe en el módulo se le responde 400', async () => {
+    const r = await pedir('administrador', 'PUT', permisosDe(cuentas.sat.id), {
+      modulos: [{ modulo: 'sat', secciones: [{ seccion: 'inexistente', nivel: 'lectura' }] }],
+    });
+    assert.strictEqual(r.statusCode, 400);
   });
 });
 
@@ -320,14 +370,22 @@ describe('permisos en login y perfil', () => {
     }
     const perfil = await peticion(servidor.puerto, 'GET', '/auth/perfil', undefined, login.body.token);
     for (const cuerpo of [login.body, perfil.body]) {
-      assert.deepStrictEqual(Object.keys(cuerpo.permisos), ['seguimiento', 'documentos']);
+      assert.deepStrictEqual(Object.keys(cuerpo.permisos), ['seguimiento', 'documentos', 'sat']);
       assert.strictEqual(cuerpo.permisos.seguimiento.mi_trabajo, 'lectura');
       assert.strictEqual(cuerpo.permisos.seguimiento.mi_resumen, 'edicion');
       assert.strictEqual(cuerpo.permisos.seguimiento.resumen_equipo, 'sin_acceso');
       for (const seccion of seccionesDe('documentos')) {
         assert.strictEqual(cuerpo.permisos.documentos[seccion], 'sin_acceso');
       }
+      // Un contador sin la fila del módulo no entra a Monitoreo SAT.
+      assert.strictEqual(cuerpo.permisos.sat.monitoreo, 'sin_acceso');
     }
+  });
+
+  test('el perfil del administrador trae Monitoreo SAT por su rol', async () => {
+    const perfil = await pedir('administrador', 'GET', '/auth/perfil');
+    assert.strictEqual(perfil.body.permisos.sat.monitoreo, 'edicion');
+    assert.ok(perfil.body.modulos.some((m) => m.modulo === 'sat' && m.rol === 'administrador'));
   });
 
   test('el perfil del administrador trae Documentos por su rol', async () => {

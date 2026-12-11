@@ -7,7 +7,10 @@ const { query } = require('../config/db');
  */
 
 const MODULOS_POR_ROL = {
-  administrador: [{ modulo: 'documentos', rol: 'administrador' }],
+  administrador: [
+    { modulo: 'documentos', rol: 'administrador' },
+    { modulo: 'sat', rol: 'administrador' },
+  ],
 };
 
 /**

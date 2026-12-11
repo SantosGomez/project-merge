@@ -1,0 +1,6 @@
+playwright>=1.45
+keyring>=24
+cryptography>=42
+pdfplumber>=0.11
+openpyxl>=3.1
+pillow>=10

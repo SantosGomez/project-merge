@@ -9,6 +9,7 @@ import { nivelEn, tieneNivel } from './permisos.js'
 export const MODULOS = Object.freeze({
   seguimiento: 'seguimiento',
   documentos: 'documentos',
+  sat: 'sat',
 })
 
 /** Selector de módulos: pantalla a la que llega toda cuenta al entrar. */
@@ -16,6 +17,9 @@ export const RUTA_SELECTOR_MODULOS = '/modulos'
 
 /** Pantalla de entrada del módulo de documentos (elige la vista según el rol). */
 export const RUTA_DOCUMENTOS = '/documentos'
+
+/** Pantalla de entrada del módulo de Monitoreo SAT. */
+export const RUTA_SAT = '/sat'
 
 /** Datos de cada módulo para el selector y el menú. */
 export const DATOS_MODULO = Object.freeze({
@@ -28,6 +32,11 @@ export const DATOS_MODULO = Object.freeze({
     nombre: 'Recepción de documentos',
     descripcion: 'Recepción, entrega al contador y seguimiento de papelería de clientes',
     icono: 'inventory_2',
+  }),
+  [MODULOS.sat]: Object.freeze({
+    nombre: 'Monitoreo SAT',
+    descripcion: 'Constancia, opinión 32-D y e.firma de los clientes',
+    icono: 'verified_user',
   }),
 })
 
@@ -82,6 +91,15 @@ export const tieneAccesoDocumentos = (sesion) => {
   if (Object.keys(sesion?.permisos?.[MODULOS.documentos] ?? {}).length === 0) return true
   return vistaInicialDocumentos(sesion) !== null
 }
+
+/**
+ * Si la cuenta puede abrir «Monitoreo SAT» desde el selector: tiene el módulo y alguna sección con acceso.
+ * Los permisos de la sesión ya traen el módulo apagado como `sin_acceso`.
+ * @param {{ modulos?: Array, permisos?: Object }|null} sesion - store de sesión.
+ */
+export const tieneAccesoSat = (sesion) =>
+  (sesion?.modulos ?? []).some((m) => m.modulo === MODULOS.sat) &&
+  nivelEn(sesion, MODULOS.sat, 'monitoreo') !== 'sin_acceso'
 
 /*
  * Secciones de Seguimiento (65d), en el orden del menú: cada una con su vista y los textos de su opción.

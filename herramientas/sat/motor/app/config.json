@@ -1,0 +1,19 @@
+{
+  "_nota": "Configuración del monitoreo SAT. Las contraseñas NO van aquí (están en el Administrador de credenciales de Windows).",
+  "carpeta_salida": "%USERPROFILE%\\Documents\\SAT Diario",
+  "carpeta_resguardo_efirma": "%LOCALAPPDATA%\\DelGrowSAT\\resguardo",
+  "navegador": "msedge",
+  "mostrar_navegador": false,
+  "reintentos": 2,
+  "espera_maxima_seg": 90,
+  "espera_captcha_seg": 300,
+  "dias_aviso_vencimiento_efirma": 30,
+  "abrir_resumen_si_hay_alertas": true,
+  "mostrar_ventana_al_terminar": true,
+  "logo": "",
+  "urls": {
+    "csf": "https://wwwmat.sat.gob.mx/app/seg/faces/pages/lanzador.jsf?url=/operacion/43824/reimprime-tus-acuses-del-rfc&tipoLogeo=c&target=principal&hostServer=https://wwwmat.sat.gob.mx",
+    "csf_directo": "https://rfcampc.siat.sat.gob.mx/PTSC/IdcSiat/IdcGeneraConstancia.jsf",
+    "opinion_32d": "https://ptsc32d.clouda.sat.gob.mx/?/reporteOpinion32DContribuyente"
+  }
+}

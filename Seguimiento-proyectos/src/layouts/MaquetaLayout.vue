@@ -109,7 +109,7 @@
         <div class="drawer-marca__textos">
           <p class="drawer-marca__empresa">Grupo DelGrow S.C.</p>
           <p class="drawer-marca__app">
-            {{ enDocumentos ? 'Recepción de documentos' : 'Seguimiento de Proyectos' }}
+            {{ nombreDelModulo }}
           </p>
         </div>
       </div>
@@ -126,7 +126,7 @@
               aria-hidden="true"
             />
             <!-- Menú de Seguimiento de Proyectos (fuera del módulo de documentos). -->
-            <template v-if="!enDocumentos">
+            <template v-if="!enDocumentos && !enSat">
               <template v-if="session.esAdministrador">
                 <q-item-label header>Administración</q-item-label>
 
@@ -470,6 +470,30 @@
                 active-class="q-item--nav-activo"
                 :to="opcion.to"
                 :active="opcion.activa"
+                :aria-current="opcion.activa ? 'page' : undefined"
+                :aria-label="opcion.ariaLabel"
+              >
+                <q-item-section avatar>
+                  <q-icon :name="opcion.icono" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ opcion.nombre }}</q-item-label>
+                  <q-item-label caption>{{ opcion.descripcion }}</q-item-label>
+                </q-item-section>
+              </q-item>
+            </template>
+
+            <!-- Monitoreo SAT: por ahora una sola opción. -->
+            <template v-if="enSat">
+              <q-item-label header>Monitoreo SAT</q-item-label>
+              <q-item
+                v-for="opcion in opcionesSat"
+                :key="opcion.clave"
+                clickable
+                v-ripple
+                class="q-item--nav"
+                active-class="q-item--nav-activo"
+                :to="opcion.to"
                 :aria-current="opcion.activa ? 'page' : undefined"
                 :aria-label="opcion.ariaLabel"
               >
@@ -851,6 +875,26 @@ const desdeDocumentos = computed(
 const enDocumentos = computed(
   () => route.meta?.modulo === MODULOS.documentos || desdeDocumentos.value,
 )
+const enSat = computed(() => route.meta?.modulo === MODULOS.sat)
+const nombreDelModulo = computed(() =>
+  enDocumentos.value
+    ? 'Recepción de documentos'
+    : enSat.value
+      ? 'Monitoreo SAT'
+      : 'Seguimiento de Proyectos',
+)
+/** Opciones del menú de Monitoreo SAT (formato del menú lateral y del dock). */
+const opcionesSat = computed(() => [
+  {
+    clave: 'sat-monitoreo',
+    nombre: 'Monitoreo SAT',
+    descripcion: 'Constancia, opinión 32-D y e.firma',
+    icono: 'verified_user',
+    to: { name: 'sat-monitoreo' },
+    ariaLabel: 'Ir a Monitoreo SAT',
+    activa: route.name === 'sat-monitoreo',
+  },
+])
 const rutaPerfil = computed(() => ({
   name: 'mi-perfil',
   query: enDocumentos.value ? { desde: 'documentos' } : undefined,
@@ -924,6 +968,9 @@ const opcionesExtraSeguimiento = computed(() =>
 const opcionesDock = computed(() => {
   if (enDocumentos.value) {
     return opcionesDocumentos.value
+  }
+  if (enSat.value) {
+    return opcionesSat.value
   }
   const opcion = (clave, nombre, descripcion, icono, ruta, ariaLabel, activa) => ({
     clave,

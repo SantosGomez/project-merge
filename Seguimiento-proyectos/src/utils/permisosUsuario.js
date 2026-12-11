@@ -11,7 +11,11 @@ import {
 export const NOMBRES_MODULO = Object.freeze({
   seguimiento: 'Seguimiento',
   documentos: 'Documentos',
+  sat: 'Monitoreo SAT',
 })
+
+/** Módulos cuyo rol es el general de la cuenta: se encienden y apagan sin elegir un rol propio. */
+const MODULOS_CON_ROL_GENERAL = Object.freeze(['seguimiento', 'sat'])
 
 export const NOMBRES_ROL_DOCUMENTOS = Object.freeze({
   administrador: 'Administrador',
@@ -63,6 +67,12 @@ const SECCIONES = Object.freeze({
     resumen: {
       nombre: 'Resumen de documentos',
       ayuda: 'Cifras, carga por contador y documentos que requieren atención.',
+    },
+  },
+  sat: {
+    monitoreo: {
+      nombre: 'Monitoreo SAT',
+      ayuda: 'Constancia, opinión 32-D y e.firma de cada cliente.',
     },
   },
 })
@@ -187,6 +197,16 @@ export const cambiarAccesoSeguimiento = (form, tieneAcceso) => {
   for (const s of m.secciones) s.nivel = tieneAcceso ? s.nivelDelRol : 'sin_acceso'
 }
 
+/**
+ * Da o quita el acceso a Monitoreo SAT. Igual que Seguimiento: apagar deja su sección en «Sin acceso» y encender la
+ * devuelve al nivel del rol general de la cuenta.
+ */
+export const cambiarAccesoSat = (form, tieneAcceso) => {
+  const m = moduloDe(form, 'sat')
+  m.tieneAcceso = tieneAcceso
+  for (const s of m.secciones) s.nivel = tieneAcceso ? s.nivelDelRol : 'sin_acceso'
+}
+
 /** Pone cada sección de los módulos con acceso en el nivel que da el rol. Se guarda con «Guardar». */
 export const restablecerSegunRol = (form) => {
   for (const m of form.modulos) {
@@ -213,7 +233,7 @@ export const hayCambiosDePermisos = (original, form) =>
 /**
  * Cuerpo del PUT con solo lo que cambió. Si cambia el rol en Documentos se mandan todas las
  * secciones del módulo, para que el servidor borre las excepciones que ya coinciden con el rol nuevo.
- * Seguimiento nunca manda rol (lo da el rol general de la cuenta) y, apagado, manda sus secciones en «Sin acceso».
+ * Seguimiento y Monitoreo SAT nunca mandan rol (lo da el rol general de la cuenta) y, apagados, mandan sus secciones en «Sin acceso».
  * @returns {{ modulos: Array }}
  */
 export const cuerpoParaGuardar = (original, form) => {
@@ -224,7 +244,7 @@ export const cuerpoParaGuardar = (original, form) => {
       if (antes.tieneAcceso) modulos.push({ modulo: m.modulo, rol: null })
       continue
     }
-    if (!m.tieneAcceso && m.modulo !== 'seguimiento') continue
+    if (!m.tieneAcceso && !MODULOS_CON_ROL_GENERAL.includes(m.modulo)) continue
     const rolCambio = m.modulo === 'documentos' && (m.rol !== antes.rol || !antes.tieneAcceso)
     const secciones = m.secciones
       .filter((s, i) => rolCambio || s.nivel !== antes.secciones[i].nivel)

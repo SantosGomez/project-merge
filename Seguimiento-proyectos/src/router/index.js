@@ -190,6 +190,18 @@ const routes = [
           titulo: 'Cumplimientos',
         },
       },
+      // «Monitoreo SAT» (maqueta con datos de ejemplo): su sección decide quién la ve (rebanada 105).
+      {
+        path: 'sat',
+        name: 'sat-monitoreo',
+        component: () => import('../modulos/sat/pages/MonitoreoSatPage.vue'),
+        meta: {
+          requiereSesion: true,
+          modulo: MODULOS.sat,
+          seccion: 'monitoreo',
+          titulo: 'Monitoreo SAT',
+        },
+      },
       {
         path: 'juntas',
         name: 'juntas',
@@ -482,7 +494,7 @@ export default defineRouter((/* { store, ssrContext } */) => {
     // las vistas de seguimiento piden ese módulo (si la sesión ya trae la lista de módulos).
     if (sesion.autenticado && to.meta.requiereSesion === true && !to.meta.comun) {
       if (
-        to.meta.modulo !== MODULOS.documentos &&
+        ![MODULOS.documentos, MODULOS.sat].includes(to.meta.modulo) &&
         sesion.modulos.length > 0 &&
         !sesion.tieneModulo(MODULOS.seguimiento)
       ) {

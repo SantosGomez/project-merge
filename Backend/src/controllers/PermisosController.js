@@ -5,6 +5,7 @@ const bitacora = require('../utils/bitacoraSeguridad');
 const {
   NIVELES,
   CATALOGO,
+  MODULOS_CON_ROL_GENERAL,
   seccionesDe,
   puedeRecibirSeccion,
   nivelPorOmision,
@@ -102,7 +103,7 @@ async function guardarPermisos(req, res) {
 
   // 65e: hay secciones que no se le pueden dar a ciertos roles (p. ej. «Resumen del equipo» a una recepcionista).
   for (const m of validado.modulos) {
-    const rol = m.modulo === 'seguimiento' ? cuenta.rol : undefined;
+    const rol = MODULOS_CON_ROL_GENERAL.includes(m.modulo) ? cuenta.rol : undefined;
     for (const { seccion, nivel } of m.secciones) {
       // Solo vale el nivel que ya da el rol: una sección restringida no se sube ni se le quita a quien no la recibe.
       if (

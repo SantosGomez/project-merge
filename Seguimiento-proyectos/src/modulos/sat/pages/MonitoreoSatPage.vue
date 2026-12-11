@@ -1,0 +1,624 @@
+<template>
+  <q-page class="monitoreo-sat">
+    <header class="monitoreo-sat__encabezado">
+      <div>
+        <h1 class="monitoreo-sat__titulo">Monitoreo SAT</h1>
+        <p class="monitoreo-sat__lead">
+          Constancia de Situación Fiscal y Opinión del cumplimiento 32-D de cada cliente.
+        </p>
+      </div>
+      <p class="monitoreo-sat__revision">
+        <span class="text-weight-bold">Última revisión: {{ textoUltimaRevision }}</span>
+        <span>{{ completos }} de {{ filas.length }} clientes completos hoy</span>
+      </p>
+    </header>
+
+    <q-card v-if="puedeEditar" flat bordered class="monitoreo-sat__origen">
+      <q-card-section class="monitoreo-sat__origen-cuerpo">
+        <q-icon name="folder_open" size="24px" color="primary" aria-hidden="true" />
+        <div class="monitoreo-sat__origen-texto">
+          <div class="text-weight-bold">Cargar resultados del SAT</div>
+          <div class="text-dg-texto-secundario">
+            {{ textoEstadoCarga }}
+          </div>
+        </div>
+        <div class="monitoreo-sat__origen-acciones">
+          <input
+            ref="selectorCarpeta"
+            type="file"
+            webkitdirectory
+            multiple
+            class="sr-only"
+            tabindex="-1"
+            aria-hidden="true"
+            @change="alElegirCarpeta"
+          />
+          <q-btn
+            unelevated
+            no-caps
+            color="dg-acento"
+            icon="folder_open"
+            label="Elegir carpeta"
+            class="control-touch boton-presionable"
+            :loading="importando"
+            @click="selectorCarpeta.click()"
+          />
+        </div>
+      </q-card-section>
+    </q-card>
+
+    <ErrorState
+      v-if="errorCarga"
+      :detail="errorCarga.mensaje ?? 'el resumen del SAT.'"
+      @retry="cargar"
+    />
+    <q-inner-loading :showing="cargando && !errorCarga" label="Cargando el resumen del SAT…" />
+
+    <section v-if="!errorCarga" class="monitoreo-sat__tarjetas" aria-label="Resumen del monitoreo">
+      <q-card
+        v-for="tarjeta in tarjetas"
+        :key="tarjeta.clave"
+        flat
+        bordered
+        class="monitoreo-sat__tarjeta"
+        :class="{ 'monitoreo-sat__tarjeta--alerta': tarjeta.alerta }"
+      >
+        <q-card-section>
+          <div class="monitoreo-sat__cifra">{{ tarjeta.valor }}</div>
+          <div class="monitoreo-sat__etiqueta">{{ tarjeta.etiqueta }}</div>
+        </q-card-section>
+      </q-card>
+    </section>
+
+    <div v-if="!errorCarga" class="monitoreo-sat__barra">
+      <label for="sat-busqueda" class="sr-only">Buscar cliente</label>
+      <q-input
+        v-model="busqueda"
+        for="sat-busqueda"
+        type="search"
+        outlined
+        dense
+        clearable
+        placeholder="Buscar por RFC o nombre del cliente"
+        class="input-moderno monitoreo-sat__busqueda"
+      >
+        <template #prepend><q-icon name="search" aria-hidden="true" /></template>
+      </q-input>
+      <q-toggle v-model="soloConAlerta" label="Solo clientes con alerta" />
+    </div>
+
+    <q-table
+      v-if="!errorCarga"
+      flat
+      bordered
+      :rows="filasVisibles"
+      :columns="columnas"
+      row-key="rfc"
+      :grid="$q.screen.lt.md"
+      hide-pagination
+      :rows-per-page-options="[0]"
+      no-data-label="Todavía no hay revisiones. Aparecerán cuando el programa de descarga envíe su primera corrida."
+      no-results-label="Ningún cliente coincide con la búsqueda."
+      class="monitoreo-sat__tabla"
+    >
+      <template #body-cell-constancia="props">
+        <q-td :props="props">
+          <q-chip dense square :class="claseConstancia(props.row.constancia)">
+            <q-icon :name="props.row.constancia === 'hoy' ? 'check' : 'schedule'" size="14px" />
+            {{ props.row.constancia === 'hoy' ? 'Hoy' : 'Pendiente' }}
+          </q-chip>
+        </q-td>
+      </template>
+      <template #body-cell-opinion="props">
+        <q-td :props="props">
+          <q-chip dense square :class="claseOpinion(props.row.opinion)">
+            {{ etiquetaOpinion(props.row.opinion) }}
+          </q-chip>
+        </q-td>
+      </template>
+      <template #body-cell-efirma="props">
+        <q-td :props="props">
+          <span :class="claseEfirma(props.row.efirmaDias)">{{
+            textoEfirma(props.row.efirmaDias)
+          }}</span>
+        </q-td>
+      </template>
+      <template #body-cell-observaciones="props">
+        <q-td :props="props" class="monitoreo-sat__observaciones">
+          <span class="ellipsis">{{ props.row.observaciones }}</span>
+          <q-tooltip v-if="props.row.observaciones.length > 32">{{
+            props.row.observaciones
+          }}</q-tooltip>
+        </q-td>
+      </template>
+      <template #body-cell-acciones="props">
+        <q-td :props="props" auto-width>
+          <q-btn
+            flat
+            round
+            dense
+            icon="description"
+            color="primary"
+            aria-label="Ver la constancia vigente"
+            class="control-touch boton-presionable"
+            :disable="!props.row.tieneConstancia"
+            @click="verPdf(props.row, 'constancia')"
+          >
+            <q-tooltip>Ver la constancia vigente</q-tooltip>
+          </q-btn>
+          <q-btn
+            flat
+            round
+            dense
+            icon="verified_user"
+            color="primary"
+            aria-label="Ver la opinión 32-D vigente"
+            class="control-touch boton-presionable"
+            :disable="!props.row.tieneOpinion"
+            @click="verPdf(props.row, 'opinion')"
+          >
+            <q-tooltip>Ver la opinión 32-D vigente</q-tooltip>
+          </q-btn>
+        </q-td>
+      </template>
+
+      <!-- Celular y tableta: una tarjeta por cliente, para que nada se salga de la pantalla. -->
+      <template #item="props">
+        <div class="col-12 col-sm-6">
+          <q-card flat bordered class="monitoreo-sat__cliente">
+            <q-card-section>
+              <div class="text-weight-bold">{{ props.row.nombre }}</div>
+              <div class="text-caption text-dg-texto-secundario">{{ props.row.rfc }}</div>
+              <div class="monitoreo-sat__cliente-chips">
+                <q-chip dense square :class="claseConstancia(props.row.constancia)">
+                  Constancia: {{ props.row.constancia === 'hoy' ? 'hoy' : 'pendiente' }}
+                </q-chip>
+                <q-chip dense square :class="claseOpinion(props.row.opinion)">
+                  32-D: {{ etiquetaOpinion(props.row.opinion) }}
+                </q-chip>
+              </div>
+              <div class="text-body2">Estatus: {{ props.row.estatus }}</div>
+              <div class="text-body2">
+                e.firma:
+                <span :class="claseEfirma(props.row.efirmaDias)">{{
+                  textoEfirma(props.row.efirmaDias)
+                }}</span>
+              </div>
+              <div class="text-body2 text-dg-texto-secundario">{{ props.row.observaciones }}</div>
+            </q-card-section>
+            <q-card-actions>
+              <q-btn
+                flat
+                no-caps
+                color="primary"
+                icon="description"
+                label="Constancia"
+                class="boton-presionable"
+                :disable="!props.row.tieneConstancia"
+                @click="verPdf(props.row, 'constancia')"
+              />
+              <q-btn
+                flat
+                no-caps
+                color="primary"
+                icon="verified_user"
+                label="Opinión 32-D"
+                class="boton-presionable"
+                :disable="!props.row.tieneOpinion"
+                @click="verPdf(props.row, 'opinion')"
+              />
+            </q-card-actions>
+          </q-card>
+        </div>
+      </template>
+    </q-table>
+  </q-page>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useQuasar } from 'quasar'
+import ErrorState from '../../../components/ErrorState.vue'
+import { useSessionStore } from '../../../stores/session.js'
+import { nivelEn } from '../../../utils/permisos.js'
+import {
+  importarPdf,
+  importarRevisiones,
+  obtenerPdf,
+  obtenerResumen,
+  TIPOS_PDF,
+} from '../../../services/satService.js'
+import {
+  buscarPdf,
+  DIAS_POR_OMISION,
+  revisionesDelHistorial,
+  ubicarArchivos,
+} from '../logica/leerCarpeta.js'
+
+/*
+ * «Monitoreo SAT»: última revisión de cada cliente (constancia, opinión 32-D y e.firma). Los datos y los PDFs
+ * los envía el programa de descarga que corre en la PC del despacho; aquí solo se consultan.
+ * Recarga en silencio al volver a la pestaña, porque el resultado del día llega cuando termina la corrida.
+ */
+const $q = useQuasar()
+const session = useSessionStore()
+const puedeEditar = computed(() => nivelEn(session, 'sat', 'monitoreo') === 'edicion')
+const selectorCarpeta = ref(null)
+const importando = ref(false)
+const progreso = ref('')
+const LOTE = 100
+
+const DIAS_AVISO_EFIRMA = 30
+
+const filas = ref([])
+const ultimaRevision = ref(null)
+const cargando = ref(false)
+const errorCarga = ref(null)
+const busqueda = ref('')
+const soloConAlerta = ref(false)
+
+const efirmaEnRiesgo = (dias) => dias !== null && dias <= DIAS_AVISO_EFIRMA
+const tieneAlerta = (fila) => fila.opinion === 'negativo' || efirmaEnRiesgo(fila.efirmaDias)
+
+const textoUltimaRevision = computed(() => {
+  if (!ultimaRevision.value) return 'sin revisiones todavía'
+  const f = new Date(String(ultimaRevision.value).replace(' ', 'T'))
+  if (Number.isNaN(f.getTime())) return 'sin dato'
+  return f.toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short', hour12: false })
+})
+
+const completos = computed(
+  () => filas.value.filter((f) => f.constancia === 'hoy' && f.opinion !== 'pendiente').length,
+)
+
+const tarjetas = computed(() => {
+  const lista = filas.value
+  const conAlerta = lista.filter(tieneAlerta).length
+  const efirma = lista.filter((f) => efirmaEnRiesgo(f.efirmaDias)).length
+  return [
+    { clave: 'clientes', valor: lista.length, etiqueta: 'Clientes' },
+    {
+      clave: 'constancias',
+      valor: `${lista.filter((f) => f.constancia === 'hoy').length}/${lista.length}`,
+      etiqueta: 'Constancias de hoy',
+    },
+    {
+      clave: 'opiniones',
+      valor: `${lista.filter((f) => f.opinion !== 'pendiente').length}/${lista.length}`,
+      etiqueta: 'Opiniones 32-D de hoy',
+    },
+    { clave: 'alertas', valor: conAlerta, etiqueta: 'Con alerta', alerta: conAlerta > 0 },
+    {
+      clave: 'efirma',
+      valor: efirma,
+      etiqueta: 'e.firma vencida o por vencer',
+      alerta: efirma > 0,
+    },
+  ]
+})
+
+const filasVisibles = computed(() => {
+  const texto = (busqueda.value ?? '').trim().toLowerCase()
+  return filas.value.filter(
+    (f) =>
+      (!soloConAlerta.value || tieneAlerta(f)) &&
+      (!texto || f.rfc.toLowerCase().includes(texto) || f.nombre.toLowerCase().includes(texto)),
+  )
+})
+
+const columnas = [
+  { name: 'rfc', label: 'RFC', field: 'rfc', align: 'left', sortable: true },
+  { name: 'nombre', label: 'Cliente', field: 'nombre', align: 'left', sortable: true },
+  { name: 'constancia', label: 'Constancia', field: 'constancia', align: 'center' },
+  { name: 'estatus', label: 'Estatus', field: 'estatus', align: 'center' },
+  { name: 'opinion', label: 'Opinión 32-D', field: 'opinion', align: 'center' },
+  { name: 'efirma', label: 'e.firma vence', field: 'efirmaDias', align: 'center' },
+  { name: 'observaciones', label: 'Observaciones', field: 'observaciones', align: 'left' },
+  { name: 'acciones', label: 'Acciones', field: 'rfc', align: 'right' },
+]
+
+const claseConstancia = (valor) =>
+  valor === 'hoy' ? 'bg-dg-exito-fondo text-dg-exito' : 'bg-dg-aviso-fondo text-dg-aviso-texto'
+
+const claseOpinion = (valor) =>
+  ({
+    positivo: 'bg-dg-exito-fondo text-dg-exito',
+    negativo: 'bg-dg-error-fondo text-dg-error',
+    pendiente: 'bg-dg-aviso-fondo text-dg-aviso-texto',
+  })[valor]
+
+const etiquetaOpinion = (valor) =>
+  ({ positivo: 'Positivo', negativo: 'Negativo', pendiente: 'Pendiente' })[valor]
+
+const textoEfirma = (dias) => {
+  if (dias === null) return 'Sin dato'
+  if (dias < 0) return `Venció hace ${-dias} días`
+  return dias === 1 ? 'En 1 día' : `En ${dias} días`
+}
+
+const claseEfirma = (dias) => {
+  if (dias === null) return 'text-dg-texto-secundario'
+  if (dias < 0) return 'text-dg-error text-weight-bold'
+  return efirmaEnRiesgo(dias) ? 'text-dg-importante-texto text-weight-bold' : ''
+}
+
+const cargar = async ({ silencioso = false } = {}) => {
+  if (!silencioso) cargando.value = true
+  try {
+    const resumen = await obtenerResumen()
+    filas.value = resumen.revisiones
+    ultimaRevision.value = resumen.ultimaRevision
+    errorCarga.value = null
+  } catch (error) {
+    // Un fallo al releer en silencio no tapa los datos que ya se ven.
+    if (!silencioso || filas.value.length === 0) errorCarga.value = error
+  } finally {
+    cargando.value = false
+  }
+}
+
+const textoEstadoCarga = computed(
+  () =>
+    progreso.value ||
+    `Elige la carpeta donde el programa de descarga deja sus resultados (la que contiene «_Resumen»). Se cargan los últimos ${DIAS_POR_OMISION} días.`,
+)
+
+// Antes de subir nada, la persona ve cuánto se va a cargar y confirma (el navegador pide además su propio permiso).
+const confirmarCarga = (revisiones, pdfs) =>
+  new Promise((resolve) => {
+    $q.dialog({
+      title: '¿Cargar los resultados del SAT?',
+      message: `Se guardarán ${revisiones} ${revisiones === 1 ? 'revisión' : 'revisiones'} y ${pdfs} ${pdfs === 1 ? 'PDF' : 'PDFs'} de los últimos ${DIAS_POR_OMISION} días. Si ya estaban cargados, se actualizan sin duplicarse.`,
+      persistent: true,
+      transitionShow: 'dialogo-entra',
+      transitionHide: 'dialogo-sale',
+      transitionDuration: 220,
+      cancel: { label: 'Cancelar', flat: true, noCaps: true, class: 'control-touch' },
+      ok: { label: 'Cargar', color: 'dg-acento', unelevated: true, noCaps: true },
+    })
+      .onOk(() => resolve(true))
+      .onCancel(() => resolve(false))
+      .onDismiss(() => resolve(false))
+  })
+
+// Cuando la carpeta elegida no sirve, el aviso es un diálogo (no desaparece solo) que dice qué se encontró.
+const avisarCarpeta = (mensaje) =>
+  $q.dialog({
+    title: 'No se pudo cargar esa carpeta',
+    message: mensaje,
+    persistent: true,
+    transitionShow: 'dialogo-entra',
+    transitionHide: 'dialogo-sale',
+    transitionDuration: 220,
+    ok: { label: 'Entendido', color: 'dg-acento', unelevated: true, noCaps: true },
+  })
+
+const alElegirCarpeta = async (evento) => {
+  const archivos = Array.from(evento.target.files ?? [])
+  evento.target.value = ''
+  if (importando.value || archivos.length === 0) return
+  const { historial, pdfs } = ubicarArchivos(archivos)
+  if (!historial) {
+    const nombre = (archivos[0].webkitRelativePath || '').split('/')[0] || 'la carpeta elegida'
+    avisarCarpeta(
+      `«${nombre}» tiene ${archivos.length} ${archivos.length === 1 ? 'archivo' : 'archivos'}, pero ninguno es «_Resumen\\historial.csv». Elige la carpeta donde el programa de descarga deja sus resultados (normalmente «SAT Diario», la que contiene la carpeta «_Resumen»).`,
+    )
+    return
+  }
+  importando.value = true
+  try {
+    progreso.value = 'Leyendo el historial…'
+    const filas = revisionesDelHistorial(await historial.text())
+    if (filas.length === 0) {
+      progreso.value = ''
+      avisarCarpeta(
+        `El historial de esa carpeta no tiene revisiones de los últimos ${DIAS_POR_OMISION} días. Revisa que el programa de descarga haya corrido esta semana.`,
+      )
+      return
+    }
+    const tareas = []
+    filas.forEach(({ revision, momento }, indice) => {
+      for (const [tipo, marca, ok] of [
+        ['csf', 'CSF', revision.csf_ok],
+        ['32d', '32D', revision.opinion_ok],
+      ]) {
+        const archivo = ok ? buscarPdf(pdfs, revision.rfc, marca, momento) : undefined
+        if (archivo) tareas.push({ indice, tipo, archivo })
+      }
+    })
+    progreso.value = ''
+    if (!(await confirmarCarga(filas.length, tareas.length))) return
+    const guardadas = []
+    for (let i = 0; i < filas.length; i += LOTE) {
+      progreso.value = `Guardando revisiones… ${Math.min(i + LOTE, filas.length)} de ${filas.length}`
+      guardadas.push(...(await importarRevisiones(filas.slice(i, i + LOTE).map((f) => f.revision))))
+    }
+    let subidos = 0
+    for (const t of tareas) {
+      progreso.value = `Subiendo PDFs… ${subidos} de ${tareas.length}`
+      await importarPdf(guardadas[t.indice].id, t.tipo, t.archivo)
+      subidos += 1
+    }
+    progreso.value = ''
+    await cargar({ silencioso: true })
+    $q.notify({
+      type: 'positive',
+      message: `Listo: ${filas.length} revisiones y ${subidos} PDFs cargados.`,
+    })
+  } catch (e) {
+    progreso.value = ''
+    $q.notify({
+      type: 'negative',
+      message: e?.mensaje ?? 'No se pudo cargar la carpeta: inténtalo de nuevo.',
+    })
+  } finally {
+    importando.value = false
+  }
+}
+
+const abriendoPdf = ref(false)
+
+const verPdf = async (fila, tipo) => {
+  if (abriendoPdf.value) return
+  abriendoPdf.value = true
+  try {
+    const blob = await obtenerPdf(fila.rfc, TIPOS_PDF[tipo])
+    const url = URL.createObjectURL(blob)
+    window.open(url, '_blank', 'noopener')
+    setTimeout(() => URL.revokeObjectURL(url), 60000)
+  } catch {
+    $q.notify({
+      type: 'negative',
+      message: `No se pudo abrir el PDF de ${fila.nombre || fila.rfc}: revisa que ya se haya descargado o inténtalo de nuevo.`,
+    })
+  } finally {
+    abriendoPdf.value = false
+  }
+}
+
+const alVolverALaPestana = () => {
+  if (document.visibilityState === 'visible') cargar({ silencioso: true })
+}
+
+onMounted(() => {
+  cargar()
+  document.addEventListener('visibilitychange', alVolverALaPestana)
+})
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', alVolverALaPestana))
+</script>
+
+<style scoped>
+.monitoreo-sat {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.monitoreo-sat__encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+
+.monitoreo-sat__titulo {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--dg-texto);
+}
+
+.monitoreo-sat__lead {
+  margin: 4px 0 0;
+  color: var(--dg-texto-secundario);
+}
+
+.monitoreo-sat__revision {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  color: var(--dg-texto-secundario);
+  text-align: right;
+}
+
+.monitoreo-sat__origen {
+  border-color: var(--dg-borde);
+  border-radius: 12px;
+}
+
+.monitoreo-sat__origen-cuerpo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.monitoreo-sat__origen-texto {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.monitoreo-sat__ruta {
+  overflow-wrap: anywhere;
+}
+
+.monitoreo-sat__origen-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.monitoreo-sat__tarjetas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.monitoreo-sat__tarjeta {
+  border-color: var(--dg-borde);
+  border-radius: 12px;
+}
+
+.monitoreo-sat__tarjeta--alerta {
+  border-color: var(--dg-error-borde-suave);
+  background: var(--dg-error-fondo-suave);
+}
+
+.monitoreo-sat__cifra {
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--dg-texto);
+}
+
+.monitoreo-sat__etiqueta {
+  color: var(--dg-texto-secundario);
+}
+
+.monitoreo-sat__barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.monitoreo-sat__busqueda {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+
+.monitoreo-sat__tabla {
+  background: var(--dg-superficie);
+  border-color: var(--dg-borde);
+  border-radius: 12px;
+}
+
+.monitoreo-sat__tabla :deep(table) {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.monitoreo-sat__tabla :deep(td),
+.monitoreo-sat__tabla :deep(th) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.monitoreo-sat__observaciones {
+  max-width: 220px;
+}
+
+.monitoreo-sat__cliente {
+  border-color: var(--dg-borde);
+  border-radius: 12px;
+}
+
+.monitoreo-sat__cliente-chips {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+</style>

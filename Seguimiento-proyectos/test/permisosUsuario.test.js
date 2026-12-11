@@ -12,6 +12,7 @@ import { crearAjustesService } from '../src/services/ajustesService.js'
 import { CATALOGO, NIVELES, nivelPorOmision, seccionesDe } from '../src/utils/permisosCatalogo.js'
 import {
   cambiarAccesoDocumentos,
+  cambiarAccesoSat,
   cambiarRolDocumentos,
   chipsDeModulos,
   cuerpoParaGuardar,
@@ -203,6 +204,64 @@ describe('65b: formulario del diálogo «Permisos»', () => {
     form.modulos[0].secciones[0].nivel = 'edicion'
     const cuerpo = cuerpoParaGuardar(original, form)
     assert.equal('rol' in cuerpo.modulos[0], false)
+  })
+})
+
+describe('105: acceso a Monitoreo SAT en el diálogo «Permisos»', () => {
+  /** Contador con Monitoreo SAT apagado: la sección sigue mostrando el nivel de su rol. */
+  const detalleConSat = (tieneAcceso) => ({
+    modulos: [
+      ...detalle().modulos,
+      {
+        modulo: 'sat',
+        rol: 'contador',
+        tieneAcceso,
+        secciones: [seccion('monitoreo', tieneAcceso ? 'lectura' : 'sin_acceso', 'lectura')],
+      },
+    ],
+  })
+
+  it('encender lo deja en el nivel de su rol y apagar en «Sin acceso»', () => {
+    const form = formularioDesdeDetalle(detalleConSat(false))
+    cambiarAccesoSat(form, true)
+    assert.equal(form.modulos.at(-1).tieneAcceso, true)
+    assert.equal(nivelDe(form, 'sat', 'monitoreo'), 'lectura')
+    cambiarAccesoSat(form, false)
+    assert.equal(nivelDe(form, 'sat', 'monitoreo'), 'sin_acceso')
+  })
+
+  it('al guardar manda la sección sin rol; apagado y sin cambios no manda nada', () => {
+    const original = formularioDesdeDetalle(detalleConSat(false))
+    assert.deepEqual(cuerpoParaGuardar(original, formularioDesdeDetalle(detalleConSat(false))), {
+      modulos: [],
+    })
+    const form = formularioDesdeDetalle(detalleConSat(false))
+    cambiarAccesoSat(form, true)
+    assert.deepEqual(cuerpoParaGuardar(original, form), {
+      modulos: [{ modulo: 'sat', secciones: [{ seccion: 'monitoreo', nivel: 'lectura' }] }],
+    })
+  })
+
+  it('apagarlo después de tenerlo manda la sección en «Sin acceso»', () => {
+    const original = formularioDesdeDetalle(detalleConSat(true))
+    const form = formularioDesdeDetalle(detalleConSat(true))
+    cambiarAccesoSat(form, false)
+    assert.deepEqual(cuerpoParaGuardar(original, form), {
+      modulos: [{ modulo: 'sat', secciones: [{ seccion: 'monitoreo', nivel: 'sin_acceso' }] }],
+    })
+  })
+
+  it('el nombre de la sección y el chip del módulo son legibles', () => {
+    assert.equal(nombreDeSeccion('sat', 'monitoreo'), 'Monitoreo SAT')
+    assert.deepEqual(
+      chipsDeModulos({
+        modulos: [
+          { modulo: 'sat', rol: 'contador' },
+          { modulo: 'seguimiento', rol: 'contador' },
+        ],
+      }),
+      ['Seguimiento', 'Monitoreo SAT'],
+    )
   })
 })
 

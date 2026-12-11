@@ -80,69 +80,107 @@
       </RouterLink>
     </div>
 
-    <nav class="modulos-page__lista" aria-label="Módulos disponibles">
-      <!-- Sin acceso la tarjeta se ve apagada pero sigue enfocable: al pulsarla avisa y no navega. -->
-      <component
-        :is="modulo.tieneAcceso ? RouterLink : 'button'"
-        v-for="modulo in modulos"
-        :key="modulo.clave"
-        :to="modulo.tieneAcceso ? modulo.destino : undefined"
-        :type="modulo.tieneAcceso ? undefined : 'button'"
-        class="modulo-tarjeta boton-presionable"
-        :class="{ 'modulo-tarjeta--sin-acceso': !modulo.tieneAcceso }"
-        :aria-disabled="modulo.tieneAcceso ? undefined : 'true'"
-        :aria-label="
-          modulo.tieneAcceso
-            ? `Entrar a ${modulo.nombre}${modulo.rol ? ` como ${modulo.rol}` : ''}`
-            : `${modulo.nombre}: sin acceso. Pulsa para saber por qué.`
-        "
-        @click="modulo.tieneAcceso ? undefined : avisarSinAcceso(modulo)"
+    <div class="modulos-carrusel">
+      <q-btn
+        v-show="hayDesborde"
+        flat
+        round
+        icon="chevron_left"
+        color="primary"
+        aria-label="Ver los módulos anteriores"
+        class="modulos-carrusel__flecha control-touch boton-presionable"
+        :disable="!puedeRetroceder"
+        @click="desplazar(-1)"
+      />
+      <nav
+        ref="pista"
+        class="modulos-page__lista"
+        aria-label="Módulos disponibles"
+        @scroll.passive="actualizarFlechas"
       >
-        <div class="modulo-tarjeta__media">
-          <q-img
-            :src="modulo.imagen"
-            alt=""
-            fit="cover"
-            no-spinner
-            class="modulo-tarjeta__imagen"
-          />
-          <q-chip
-            v-if="modulo.rol && modulo.tieneAcceso"
-            dense
-            color="primary"
-            text-color="dg-texto-claro"
-            class="modulo-tarjeta__rol"
-          >
-            {{ modulo.rol }}
-          </q-chip>
-        </div>
-
-        <div class="modulo-tarjeta__cuerpo">
-          <div class="modulo-tarjeta__textos">
-            <div class="modulo-tarjeta__titulo-fila">
-              <q-icon :name="modulo.icono" class="modulo-tarjeta__icono" aria-hidden="true" />
-              <span class="modulo-tarjeta__nombre">{{ modulo.nombre }}</span>
-            </div>
-            <span class="modulo-tarjeta__descripcion">{{ modulo.descripcion }}</span>
-          </div>
-
-          <div class="modulo-tarjeta__pie" aria-hidden="true">
-            <span class="modulo-tarjeta__accion">{{
-              modulo.tieneAcceso ? 'Entrar al módulo' : 'Sin acceso'
-            }}</span>
-            <q-icon
-              :name="modulo.tieneAcceso ? 'arrow_forward' : 'lock'"
-              class="modulo-tarjeta__flecha"
+        <!-- Sin acceso la tarjeta se ve apagada pero sigue enfocable: al pulsarla avisa y no navega. -->
+        <component
+          :is="modulo.tieneAcceso ? RouterLink : 'button'"
+          v-for="modulo in modulos"
+          :key="modulo.clave"
+          :to="modulo.tieneAcceso ? modulo.destino : undefined"
+          :type="modulo.tieneAcceso ? undefined : 'button'"
+          class="modulo-tarjeta boton-presionable"
+          :class="{ 'modulo-tarjeta--sin-acceso': !modulo.tieneAcceso }"
+          :aria-disabled="modulo.tieneAcceso ? undefined : 'true'"
+          :aria-label="
+            modulo.tieneAcceso
+              ? `Entrar a ${modulo.nombre}${modulo.rol ? ` como ${modulo.rol}` : ''}`
+              : `${modulo.nombre}: sin acceso. Pulsa para saber por qué.`
+          "
+          @click="modulo.tieneAcceso ? undefined : avisarSinAcceso(modulo)"
+        >
+          <div class="modulo-tarjeta__media">
+            <q-img
+              v-if="modulo.imagen"
+              :src="modulo.imagen"
+              alt=""
+              fit="cover"
+              no-spinner
+              class="modulo-tarjeta__imagen"
             />
+            <!-- Módulo sin foto: bloque de color con su icono. -->
+            <div
+              v-else
+              class="modulo-tarjeta__imagen modulo-tarjeta__sin-imagen"
+              aria-hidden="true"
+            >
+              <q-icon :name="modulo.icono" size="64px" />
+            </div>
+            <q-chip
+              v-if="modulo.rol && modulo.tieneAcceso"
+              dense
+              color="primary"
+              text-color="dg-texto-claro"
+              class="modulo-tarjeta__rol"
+            >
+              {{ modulo.rol }}
+            </q-chip>
           </div>
-        </div>
-      </component>
-    </nav>
+
+          <div class="modulo-tarjeta__cuerpo">
+            <div class="modulo-tarjeta__textos">
+              <div class="modulo-tarjeta__titulo-fila">
+                <q-icon :name="modulo.icono" class="modulo-tarjeta__icono" aria-hidden="true" />
+                <span class="modulo-tarjeta__nombre">{{ modulo.nombre }}</span>
+              </div>
+              <span class="modulo-tarjeta__descripcion">{{ modulo.descripcion }}</span>
+            </div>
+
+            <div class="modulo-tarjeta__pie" aria-hidden="true">
+              <span class="modulo-tarjeta__accion">{{
+                modulo.tieneAcceso ? 'Entrar al módulo' : 'Sin acceso'
+              }}</span>
+              <q-icon
+                :name="modulo.tieneAcceso ? 'arrow_forward' : 'lock'"
+                class="modulo-tarjeta__flecha"
+              />
+            </div>
+          </div>
+        </component>
+      </nav>
+      <q-btn
+        v-show="hayDesborde"
+        flat
+        round
+        icon="chevron_right"
+        color="primary"
+        aria-label="Ver los módulos siguientes"
+        class="modulos-carrusel__flecha control-touch boton-presionable"
+        :disable="!puedeAvanzar"
+        @click="desplazar(1)"
+      />
+    </div>
   </main>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useQuasar } from 'quasar'
 import { RouterLink, useRouter } from 'vue-router'
 import AvisoSesionCaducada from '../components/AvisoSesionCaducada.vue'
@@ -151,19 +189,22 @@ import {
   DATOS_MODULO,
   MODULOS,
   RUTA_DOCUMENTOS,
+  RUTA_SAT,
   mensajeSinAccesoModulo,
   puedeAbrirAjustes,
   rutaPrincipalSeguimiento,
   tieneAccesoDocumentos,
+  tieneAccesoSat,
   tieneAccesoSeguimiento,
 } from '../utils/modulos.js'
 import { formatearRol } from '../utils/formateadores.js'
 import imgSeguimiento from '../assets/imagenes/organizacion-empresarial.jpg'
 import imgDocumentos from '../assets/imagenes/recepcionDocs.jpg'
+import imgSat from '../assets/imagenes/control-interno.jpg'
 
 /*
  * Selector de módulo de la app unida (status-conta + Recepción de documentos). Toda cuenta llega
- * aquí al entrar; desde el menú se vuelve para cambiar de módulo. Los dos módulos se muestran
+ * aquí al entrar; desde el menú se vuelve para cambiar de módulo. Todos los módulos se muestran
  * siempre: el que la cuenta no tiene queda apagado y avisa al pulsarlo. «Ajustes» (usuarios y
  * clientes) es un botón aparte, solo para administrador, sistemas y recepcionista.
  */
@@ -193,7 +234,54 @@ const modulos = computed(() => [
     rol: session.rolDocumentos,
     imagen: imgDocumentos,
   },
+  {
+    clave: MODULOS.sat,
+    ...DATOS_MODULO[MODULOS.sat],
+    tieneAcceso: tieneAccesoSat(session),
+    destino: RUTA_SAT,
+    rol: formatearRol(session.rol),
+    imagen: imgSat,
+  },
 ])
+
+/*
+ * Carrusel: los módulos van en una sola fila que se desliza (dedo, rueda, teclado) o se mueve con las flechas.
+ * Las flechas solo salen cuando no caben todos; cada clic avanza una tarjeta.
+ */
+const pista = ref(null)
+const hayDesborde = ref(false)
+const puedeRetroceder = ref(false)
+const puedeAvanzar = ref(false)
+
+const actualizarFlechas = () => {
+  const el = pista.value
+  if (!el) return
+  hayDesborde.value = el.scrollWidth - el.clientWidth > 1
+  puedeRetroceder.value = el.scrollLeft > 1
+  puedeAvanzar.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+}
+
+const desplazar = (sentido) => {
+  const el = pista.value
+  const tarjeta = el?.querySelector('.modulo-tarjeta')
+  if (!el || !tarjeta) return
+  const separacion = parseFloat(getComputedStyle(el).columnGap) || 0
+  const reducir = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  el.scrollBy({
+    left: sentido * (tarjeta.getBoundingClientRect().width + separacion),
+    behavior: reducir ? 'auto' : 'smooth',
+  })
+}
+
+let observador = null
+onMounted(() => {
+  actualizarFlechas()
+  if (typeof ResizeObserver !== 'undefined' && pista.value) {
+    observador = new ResizeObserver(actualizarFlechas)
+    observador.observe(pista.value)
+  }
+})
+onBeforeUnmount(() => observador?.disconnect())
 
 const avisarSinAcceso = (modulo) => {
   $q.notify({ type: 'warning', message: mensajeSinAccesoModulo(modulo.nombre) })
@@ -248,7 +336,7 @@ const cerrarSesion = async () => {
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 740px;
+  max-width: 1080px;
   display: flex;
   flex-direction: column;
   gap: 28px;
@@ -426,15 +514,54 @@ const cerrarSesion = async () => {
   color: var(--dg-texto-secundario);
 }
 
-.modulos-page__lista {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 18px;
+.modulos-carrusel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
-@media (min-width: 600px) {
-  .modulos-page__lista {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.modulos-carrusel__flecha {
+  flex: 0 0 auto;
+}
+
+/* Una sola fila que se desliza; el relleno deja sitio a la elevación y la sombra de las tarjetas. */
+.modulos-page__lista {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 18px;
+  min-width: 0;
+  /* Margen negativo y relleno iguales: la sombra de las tarjetas cabe dentro y no se recorta con un borde duro. */
+  margin: -28px -24px -48px;
+  padding: 28px 24px 48px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 24px;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.modulos-page__lista::-webkit-scrollbar {
+  display: none;
+}
+
+.modulos-page__lista > .modulo-tarjeta {
+  flex: 0 0 300px;
+  width: auto;
+  scroll-snap-align: start;
+  /* El desenfoque de fondo dentro de una fila con scroll pinta un rectángulo; la tarjeta queda casi opaca. */
+  backdrop-filter: none;
+  background: color-mix(in srgb, var(--dg-superficie) 94%, transparent);
+}
+
+/* Celular: una tarjeta casi completa y el borde de la siguiente, para que se note que hay más; se desliza con el dedo. */
+@media (max-width: 599px) {
+  .modulos-carrusel__flecha {
+    display: none;
+  }
+
+  .modulos-page__lista > .modulo-tarjeta {
+    flex-basis: 82%;
   }
 }
 
@@ -516,6 +643,14 @@ const cerrarSesion = async () => {
   width: 100%;
   height: 100%;
   transition: transform 0.35s var(--dg-curva-salida);
+}
+
+.modulo-tarjeta__sin-imagen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dg-texto-claro);
+  background: linear-gradient(135deg, var(--q-primary), var(--dg-acento));
 }
 
 .modulo-tarjeta:hover .modulo-tarjeta__imagen {
