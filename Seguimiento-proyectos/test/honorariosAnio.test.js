@@ -25,6 +25,7 @@ const fila = (total, cobro = null) => ({
   participacion_encargado: '0.00',
   participacion_equipo: '0.00',
   participacion_alex: '0.00',
+  participacion_otros: '0.00',
   minutos_trabajo: null,
   fecha_cobro: cobro,
 })
@@ -253,6 +254,7 @@ describe('página por año y componente de mes: texto', () => {
       'Concepto',
       'Honorario total + IVA',
       'Part. Alex',
+      'Part. otros',
       'Cobro',
     ]) {
       assert.ok(mes.includes(`'${titulo}'`), titulo)
@@ -435,17 +437,42 @@ describe('rebanada 108: Cliente y Concepto separados y «Honorario total + IVA»
     assert.match(pagina, /resumen-etiqueta">Honorario total \+ IVA</)
   })
 
-  it('la fila de totales cubre las nueve columnas', () => {
+  it('la fila de totales cubre todas las columnas', () => {
     const fila = mes.match(/#bottom-row[\s\S]*?<\/q-tr>/)[0]
     assert.match(fila, /<q-td colspan="3"/)
     const celdas = fila.match(/<q-td/g).length
-    // título (colspan 3) + 5 cifras + 2 vacías = 8 celdas que cubren 3 + 7 = 10 columnas
-    assert.equal(celdas, 8)
-    assert.equal((mes.match(/\n  \{ name: '|\n    name: '/g) || []).length, 10)
+    // título (colspan 3) + 6 cifras (total, 4 participaciones y tiempo) + 2 vacías = 9 celdas
+    // que cubren 3 + 8 = 11 columnas (109 agrega «Part. otros»)
+    assert.equal(celdas, 9)
+    assert.equal((mes.match(/\n  \{ name: '|\n    name: '/g) || []).length, 11)
   })
 
   it('el título largo de la columna de total parte en dos líneas para no desbordar la tabla', () => {
     assert.match(mes, /headerClasses: 'honorarios-mes__encabezado-total'/)
     assert.match(mes, /th\.honorarios-mes__encabezado-total\)\s*\{[^}]*white-space: normal/)
+  })
+})
+
+describe('rebanada 109: participaciones en porcentaje y «Part. otros»', () => {
+  const mes = leer('../src/components/HonorariosMes.vue').replace(/\r\n/g, '\n')
+
+  it('cada participación de la tabla muestra el monto y debajo su porcentaje', () => {
+    for (const campo of ['encargado', 'equipo', 'alex', 'otros']) {
+      assert.match(mes, new RegExp(`#body-cell-part_${campo}`), campo)
+      assert.match(mes, new RegExp(`formatearPorcentaje\\(props\\.row\\.pct_${campo}\\)`), campo)
+    }
+    assert.match(mes, /\.honorarios-mes__pct\s*\{[^}]*font-size/)
+  })
+
+  it('las tarjetas muestran las cuatro participaciones con su porcentaje y «Participación de otros»', () => {
+    assert.match(mes, /<dt>Participación de otros<\/dt>/)
+    for (const campo of ['encargado', 'equipo', 'alex', 'otros']) {
+      assert.match(mes, new RegExp(`formatearPorcentaje\\(fila\\.pct_${campo}\\)`), campo)
+    }
+  })
+
+  it('los totales (tabla y tarjetas) suman pesos de «otros» y no llevan porcentajes', () => {
+    assert.equal((mes.match(/totales\?\.participacion_otros/g) || []).length, 2)
+    assert.doesNotMatch(mes, /totales\?\.pct_/)
   })
 })

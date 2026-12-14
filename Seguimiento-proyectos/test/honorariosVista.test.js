@@ -277,6 +277,7 @@ describe('página «Honorarios»', () => {
       'Part. encargado',
       'Part. equipo',
       'Part. Alex',
+      'Part. otros',
       'Tiempo',
       'Cobro',
     ]) {

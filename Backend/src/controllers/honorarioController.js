@@ -11,6 +11,11 @@ const MAX_CONCEPTO = 255;
 const FORMATO_PERIODO = /^(\d{4})-(0[1-9]|1[0-2])$/;
 const FORMATO_FECHA = /^(\d{4})-(\d{2})-(\d{2})$/;
 const FORMATO_MONTO = /^\d{1,10}(\.\d{1,2})?$/;
+const FORMATO_PORCENTAJE = /^\d{1,3}(\.\d{1,2})?$/;
+const CENTESIMAS_DE_100 = 10000;
+/** Campos en pesos que dejaron de aceptarse en la 109 (ahora son los `pct_*`). */
+const CAMPOS_EN_PESOS_RETIRADOS = ['participacion_encargado', 'participacion_equipo', 'participacion_alex', 'participacion_otros'];
+const CAMPOS_PORCENTAJE_EN_TEXTO = 'pct_encargado, pct_equipo, pct_alex y pct_otros';
 const CAMPOS_OBLIGATORIOS_EN_ALTA = ['periodo', 'encargado_id', 'cliente_id', 'concepto', 'honorarios_total'];
 
 const ERROR_NO_ENCONTRADA = buildError(
@@ -60,6 +65,16 @@ function leerMonto(valor) {
   return FORMATO_MONTO.test(texto) ? HonorarioModel.centavosATexto(HonorarioModel.aCentavos(texto)) : null;
 }
 
+/** Lee un porcentaje de 0 a 100 con a lo más dos decimales. @returns {string|null} Texto con dos decimales. */
+function leerPorcentaje(valor) {
+  let texto = '';
+  if (typeof valor === 'number' && Number.isFinite(valor)) texto = String(valor);
+  else if (typeof valor === 'string') texto = valor.trim();
+  if (!FORMATO_PORCENTAJE.test(texto)) return null;
+  const centesimas = HonorarioModel.aCentavos(texto);
+  return centesimas <= CENTESIMAS_DE_100 ? HonorarioModel.centavosATexto(centesimas) : null;
+}
+
 /** Valida y normaliza un campo. @returns {{valor: *}|{error: Object}} */
 function normalizarCampo(campo, valor) {
   const aMonto = () => {
@@ -97,10 +112,16 @@ function normalizarCampo(campo, valor) {
     }
     case 'honorarios_total':
       return aMonto();
-    case 'participacion_encargado':
-    case 'participacion_equipo':
-    case 'participacion_alex':
-      return valor === null ? { valor: '0.00' } : aMonto();
+    case 'pct_encargado':
+    case 'pct_equipo':
+    case 'pct_alex':
+    case 'pct_otros': {
+      if (valor === null) return { valor: '0.00' };
+      const porcentaje = leerPorcentaje(valor);
+      return porcentaje === null
+        ? errorDeCampo(campo, 'El porcentaje no es válido', 'Escribe un porcentaje de 0 a 100, con máximo 2 decimales')
+        : { valor: porcentaje };
+    }
     case 'minutos_trabajo': {
       if (valor === null) return { valor: null };
       const minutos = typeof valor === 'number' ? leerEntero(valor, 0) : null;
@@ -156,14 +177,13 @@ async function validarFila(final, cambiados) {
   ) {
     return errorDeCampo('caso_id', 'El caso no existe o es de otro cliente', 'Elige un caso del mismo cliente o déjalo vacío');
   }
-  const { aCentavos } = HonorarioModel;
-  const repartido =
-    aCentavos(final.participacion_encargado) + aCentavos(final.participacion_equipo) + aCentavos(final.participacion_alex);
-  if (repartido > aCentavos(final.honorarios_total)) {
+  // Se suma en centésimas de punto (enteros) para no arrastrar errores de punto flotante.
+  const repartido = HonorarioModel.CAMPOS_DE_PORCENTAJE.reduce((suma, campo) => suma + HonorarioModel.aCentavos(final[campo]), 0);
+  if (repartido > CENTESIMAS_DE_100) {
     return errorDeCampo(
-      'participacion_encargado, participacion_equipo y participacion_alex',
-      'Las participaciones suman más que los honorarios',
-      'Baja alguna participación o sube el total',
+      CAMPOS_PORCENTAJE_EN_TEXTO,
+      'Los porcentajes suman más de 100 %',
+      'Baja alguno para que la suma no pase de 100 %',
     );
   }
   return null;
@@ -214,15 +234,18 @@ async function crear(req, res) {
       return res.status(400).json(errorDeCampo(campo, 'Falta un dato obligatorio', 'Completa el campo antes de guardar').error);
     }
   }
+  const retirado = CAMPOS_EN_PESOS_RETIRADOS.find((campo) => cuerpo[campo] !== undefined);
+  if (retirado) return res.status(400).json(normalizarCampo(retirado, cuerpo[retirado]).error);
   const campos = HonorarioModel.COLUMNAS_EDITABLES.filter((c) => cuerpo[c] !== undefined);
   const normalizado = normalizarCampos(cuerpo, campos);
   if (normalizado.error) return res.status(400).json(normalizado.error);
 
   const final = {
     caso_id: null,
-    participacion_encargado: '0.00',
-    participacion_equipo: '0.00',
-    participacion_alex: '0.00',
+    pct_encargado: '0.00',
+    pct_equipo: '0.00',
+    pct_alex: '0.00',
+    pct_otros: '0.00',
     minutos_trabajo: null,
     fecha_cobro: null,
     ...normalizado.valores,

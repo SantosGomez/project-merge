@@ -32,6 +32,7 @@ const fila = (extra) => ({
   participacion_encargado: '40.05',
   participacion_equipo: '30.00',
   participacion_alex: '30.05',
+  participacion_otros: '0.10',
   minutos_trabajo: 90,
   fecha_cobro: null,
   ...extra,
@@ -113,6 +114,7 @@ describe('totalesDeFilas', () => {
     const totales = totalesDeFilas(filas)
     assert.equal(totales.honorarios_total, '0.30')
     assert.equal(totales.participacion_encargado, '80.10')
+    assert.equal(totales.participacion_otros, '0.20')
     assert.equal(totales.minutos_trabajo, 30)
   })
 
@@ -122,6 +124,7 @@ describe('totalesDeFilas', () => {
       participacion_encargado: '0.00',
       participacion_equipo: '0.00',
       participacion_alex: '0.00',
+      participacion_otros: '0.00',
       minutos_trabajo: 0,
     })
   })

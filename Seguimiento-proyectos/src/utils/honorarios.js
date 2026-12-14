@@ -1,5 +1,7 @@
 // Honorarios por mes (rebanada 66c). Funciones puras, sin Vue.
 // Los montos llegan de la API como texto con dos decimales y los totales los suma el backend: aquí solo se muestran.
+// Desde la 109 las participaciones se capturan como porcentaje del «Honorario total + IVA» (`pct_*`); la API devuelve
+// además los pesos ya calculados (`participacion_*`).
 
 import { fechaADominioBackend, fechaParaFormulario } from './fechasCaso.js'
 import { nivelEn } from './permisos.js'
@@ -165,41 +167,98 @@ export const montoParaApi = (texto) => {
   return centavos === null || Number.isNaN(centavos) ? texto : centavosAMonto(centavos)
 }
 
-const CAMPOS_DE_MONTO_DEL_FORMULARIO = ['total', 'partEncargado', 'partEquipo', 'partAlex']
+// Porcentajes del formulario: texto de 0 a 100 con hasta 2 decimales. Se trabajan en «centésimas de punto»
+// (18.75 % = 1875) para sumar con enteros, nunca con flotantes.
+const FORMATO_PORCENTAJE = /^\d{1,3}(\.\d{1,2})?$/
+const CENTESIMAS_DE_100 = 10000
+const CAMPOS_DE_PORCENTAJE_DEL_FORMULARIO = ['partEncargado', 'partEquipo', 'partAlex', 'partOtros']
 
 /**
- * Copia del formulario con los montos en su forma de API, para comparar sin que «80000.00» y «80,000.00»
- * cuenten como un cambio.
+ * Porcentaje en texto a centésimas de punto, sin pasar por flotante.
+ * @param {string} texto - «18.75», «5.5» o «100».
+ * @returns {number|null} centésimas; null si está vacío; NaN si no es un porcentaje de 0 a 100 con máximo 2 decimales.
+ */
+export const porcentajeACentesimas = (texto) => {
+  const limpio = String(texto ?? '').trim()
+  if (limpio === '') return null
+  if (!FORMATO_PORCENTAJE.test(limpio)) return NaN
+  const [enteros, decimales = ''] = limpio.split('.')
+  const centesimas = Number(enteros) * 100 + Number(decimales.padEnd(2, '0'))
+  return centesimas <= CENTESIMAS_DE_100 ? centesimas : NaN
+}
+
+/** @param {number} centesimas @returns {string} texto con dos decimales (1875 → «18.75»). */
+export const centesimasAPorcentaje = (centesimas) =>
+  `${Math.floor(centesimas / 100)}.${String(centesimas % 100).padStart(2, '0')}`
+
+/**
+ * Porcentaje tal como va a la API, con dos decimales («18.7» → «18.70»). Lo vacío o inválido se devuelve igual.
+ * @param {string} texto
+ * @returns {string}
+ */
+export const porcentajeParaApi = (texto) => {
+  const centesimas = porcentajeACentesimas(texto)
+  return centesimas === null || Number.isNaN(centesimas) ? texto : centesimasAPorcentaje(centesimas)
+}
+
+/** Igual que `porcentajeParaApi`; es lo que se reescribe en el campo al salir de él. */
+export const formatearPorcentajeEnCampo = (texto) => porcentajeParaApi(texto)
+
+/**
+ * Porcentaje de la API para mostrar («18.75» → «18.75 %»).
+ * @param {string|null|undefined} texto
+ * @returns {string} el porcentaje, o un guion si no hay uno válido.
+ */
+export const formatearPorcentaje = (texto) =>
+  typeof texto === 'string' && FORMATO_PORCENTAJE.test(texto.trim())
+    ? `${texto.trim()} %`
+    : SIN_DATO
+
+/** @param {number} centesimas @returns {string} puntos sin ceros sobrantes (500 → «5», 250 → «2.5», 1 → «0.01»). */
+export const formatearPuntos = (centesimas) =>
+  centesimasAPorcentaje(centesimas).replace(/\.?0+$/, '')
+
+/**
+ * Pesos (en centavos) que da un porcentaje de un total: `total × porcentaje / 100` redondeado al centavo, con la
+ * mitad hacia arriba. Es la misma regla del backend; usa BigInt para no perder centavos en totales grandes.
+ * @param {number} totalCentavos
+ * @param {number} centesimas - porcentaje en centésimas de punto.
+ * @returns {number} centavos.
+ */
+export const pesoEnCentavos = (totalCentavos, centesimas) =>
+  Number((BigInt(totalCentavos) * BigInt(centesimas) + 5000n) / 10000n)
+
+/**
+ * Copia del formulario con los montos y porcentajes en su forma de API, para comparar sin que «80000.00» y
+ * «80,000.00» (o «81.2» y «81.20») cuenten como un cambio.
  * @param {Object} f - formulario.
  * @returns {Object}
  */
 export const formularioComparable = (f) => {
-  const copia = { ...f }
-  for (const campo of CAMPOS_DE_MONTO_DEL_FORMULARIO) copia[campo] = montoParaApi(copia[campo])
+  const copia = { ...f, total: montoParaApi(f.total) }
+  for (const campo of CAMPOS_DE_PORCENTAJE_DEL_FORMULARIO)
+    copia[campo] = porcentajeParaApi(f[campo])
   return copia
 }
 
 /**
- * Lo que queda del total sin repartir, en centavos (negativo si las participaciones lo pasan).
- * @param {string} total - total del formulario.
- * @param {string[]} participaciones - las tres participaciones del formulario (vacío cuenta como 0).
- * @returns {number|null} centavos; null si el total está vacío o alguno de los montos no es válido.
+ * Lo que queda del 100 % sin repartir, en centésimas de punto (negativo si los porcentajes lo pasan).
+ * @param {string[]} porcentajes - los cuatro porcentajes del formulario (vacío cuenta como 0).
+ * @returns {number|null} centésimas; null si alguno no es un porcentaje válido.
  */
-export const sinAsignarEnCentavos = (total, participaciones) => {
-  const centavosTotal = montoACentavos(total)
-  if (centavosTotal === null || Number.isNaN(centavosTotal)) return null
+export const sinAsignarEnCentesimas = (porcentajes) => {
   let repartido = 0
-  for (const participacion of participaciones) {
-    const centavos = montoACentavos(participacion)
-    if (Number.isNaN(centavos)) return null
-    repartido += centavos ?? 0
+  for (const porcentaje of porcentajes) {
+    const centesimas = porcentajeACentesimas(porcentaje)
+    if (Number.isNaN(centesimas)) return null
+    repartido += centesimas ?? 0
   }
-  return centavosTotal - repartido
+  return CENTESIMAS_DE_100 - repartido
 }
 
-/** @returns {boolean} true si las participaciones suman más que el total. */
-export const sumaPasaDelTotal = (total, participaciones) => {
-  const sinAsignar = sinAsignarEnCentavos(total, participaciones)
+/** @returns {boolean} true si los porcentajes suman más de 100 %. */
+export const sumaPasaDe100 = (porcentajes) => {
+  const sinAsignar = sinAsignarEnCentesimas(porcentajes)
   return sinAsignar !== null && sinAsignar < 0
 }
 
@@ -244,9 +303,10 @@ export const formularioDeHonorario = (fila, periodoVisto) => {
     casoId: fila?.caso_id ?? null,
     concepto: fila?.concepto ?? '',
     total: fila?.honorarios_total ?? '',
-    partEncargado: fila?.participacion_encargado ?? '',
-    partEquipo: fila?.participacion_equipo ?? '',
-    partAlex: fila?.participacion_alex ?? '',
+    partEncargado: fila?.pct_encargado ?? '',
+    partEquipo: fila?.pct_equipo ?? '',
+    partAlex: fila?.pct_alex ?? '',
+    partOtros: fila?.pct_otros ?? '',
     horas: tiempo.horas,
     minutos: tiempo.minutos,
     fechaCobro: fechaParaFormulario(fila?.fecha_cobro),
@@ -254,8 +314,9 @@ export const formularioDeHonorario = (fila, periodoVisto) => {
 }
 
 const aMontoDeApi = (texto) => centavosAMonto(montoACentavos(texto) ?? 0)
+const aPorcentajeDeApi = (texto) => centesimasAPorcentaje(porcentajeACentesimas(texto) ?? 0)
 
-/** Formulario ya válido a los campos de la API (montos con dos decimales, fecha AAAA-MM-DD, minutos o null). */
+/** Formulario ya válido a los campos de la API (monto y porcentajes con dos decimales, fecha AAAA-MM-DD, minutos o null). */
 const valoresDeApi = (f) => ({
   periodo: `${String(f.anio).trim()}-${f.mes}`,
   encargado_id: f.encargadoId,
@@ -263,9 +324,10 @@ const valoresDeApi = (f) => ({
   caso_id: f.casoId,
   concepto: String(f.concepto).trim(),
   honorarios_total: aMontoDeApi(f.total),
-  participacion_encargado: aMontoDeApi(f.partEncargado),
-  participacion_equipo: aMontoDeApi(f.partEquipo),
-  participacion_alex: aMontoDeApi(f.partAlex),
+  pct_encargado: aPorcentajeDeApi(f.partEncargado),
+  pct_equipo: aPorcentajeDeApi(f.partEquipo),
+  pct_alex: aPorcentajeDeApi(f.partAlex),
+  pct_otros: aPorcentajeDeApi(f.partOtros),
   minutos_trabajo: minutosDeTiempo(f.horas, f.minutos),
   fecha_cobro: String(f.fechaCobro ?? '').trim() === '' ? null : fechaADominioBackend(f.fechaCobro),
 })
@@ -313,12 +375,14 @@ export const erroresDeHonorario = (f) => {
   const MENSAJE_MONTO = 'Escribe un monto de cero o más, con máximo 2 decimales.'
   if (montoACentavos(f.total) === null) errores.total = 'Escribe los honorarios totales.'
   else if (Number.isNaN(montoACentavos(f.total))) errores.total = MENSAJE_MONTO
-  for (const campo of ['partEncargado', 'partEquipo', 'partAlex']) {
-    if (Number.isNaN(montoACentavos(f[campo]))) errores[campo] = MENSAJE_MONTO
+  const MENSAJE_PORCENTAJE = 'Escribe un porcentaje de 0 a 100, con máximo 2 decimales.'
+  const porcentajes = CAMPOS_DE_PORCENTAJE_DEL_FORMULARIO.map((campo) => f[campo])
+  for (const campo of CAMPOS_DE_PORCENTAJE_DEL_FORMULARIO) {
+    if (Number.isNaN(porcentajeACentesimas(f[campo]))) errores[campo] = MENSAJE_PORCENTAJE
   }
-  if (sumaPasaDelTotal(f.total, [f.partEncargado, f.partEquipo, f.partAlex])) {
+  if (sumaPasaDe100(porcentajes)) {
     errores.reparto =
-      'Las participaciones suman más que los honorarios. Baja alguna o sube el total.'
+      'Los porcentajes suman más de 100 %. Baja alguno para que la suma no pase de 100 %.'
   }
 
   if (String(f.fechaCobro ?? '').trim() !== '' && fechaADominioBackend(f.fechaCobro) === null) {
@@ -336,23 +400,24 @@ const CAMPO_POR_NOMBRE_DE_API = {
   caso_id: 'casoId',
   concepto: 'concepto',
   honorarios_total: 'total',
-  participacion_encargado: 'partEncargado',
-  participacion_equipo: 'partEquipo',
-  participacion_alex: 'partAlex',
+  pct_encargado: 'partEncargado',
+  pct_equipo: 'partEquipo',
+  pct_alex: 'partAlex',
+  pct_otros: 'partOtros',
   minutos_trabajo: 'tiempo',
   fecha_cobro: 'fechaCobro',
 }
 
 /**
  * Campo del formulario al que se refiere un error del backend («… sobre el campo X: …»), o null.
- * El error de suma de participaciones nombra los tres campos y va al reparto.
+ * El error de suma de porcentajes nombra los cuatro campos y va al reparto.
  * @param {string} mensaje
  * @returns {string|null}
  */
 export const campoDeHonorarioConError = (mensaje) => {
   const sobre = /sobre el campo ([a-z_]+)(,| y )?/.exec(String(mensaje ?? ''))
   if (!sobre) return null
-  if (sobre[2] && sobre[1].startsWith('participacion_')) return 'reparto'
+  if (sobre[2] && sobre[1].startsWith('pct_')) return 'reparto'
   return CAMPO_POR_NOMBRE_DE_API[sobre[1]] ?? null
 }
 
@@ -456,6 +521,7 @@ const CAMPOS_DE_MONTO = [
   'participacion_encargado',
   'participacion_equipo',
   'participacion_alex',
+  'participacion_otros',
 ]
 
 /**

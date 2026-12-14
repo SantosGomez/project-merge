@@ -763,6 +763,10 @@ async function migrarHonorarios() {
       participacion_encargado DECIMAL(12,2) NOT NULL DEFAULT 0,
       participacion_equipo DECIMAL(12,2) NOT NULL DEFAULT 0,
       participacion_alex DECIMAL(12,2) NOT NULL DEFAULT 0,
+      pct_encargado DECIMAL(5,2) NOT NULL DEFAULT 0,
+      pct_equipo DECIMAL(5,2) NOT NULL DEFAULT 0,
+      pct_alex DECIMAL(5,2) NOT NULL DEFAULT 0,
+      pct_otros DECIMAL(5,2) NOT NULL DEFAULT 0,
       minutos_trabajo INT NULL,
       fecha_cobro DATE NULL,
       creado_por INT NOT NULL,
@@ -775,6 +779,33 @@ async function migrarHonorarios() {
       CONSTRAINT fk_honorarios_caso FOREIGN KEY (caso_id) REFERENCES casos(id) ON DELETE SET NULL,
       CONSTRAINT fk_honorarios_creado_por FOREIGN KEY (creado_por) REFERENCES usuarios(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
+  // Rebanada 109: las participaciones pasan de pesos a porcentaje del total (con IVA). Las columnas `participacion_*`
+  // quedan sin uso y no se tocan. La conversión de las filas viejas corre solo en el arranque que agrega las columnas.
+  if (!(await columnaExiste('honorarios', 'pct_encargado'))) {
+    await query(`
+      ALTER TABLE honorarios
+        ADD COLUMN pct_encargado DECIMAL(5,2) NOT NULL DEFAULT 0 AFTER participacion_alex,
+        ADD COLUMN pct_equipo DECIMAL(5,2) NOT NULL DEFAULT 0 AFTER pct_encargado,
+        ADD COLUMN pct_alex DECIMAL(5,2) NOT NULL DEFAULT 0 AFTER pct_equipo,
+        ADD COLUMN pct_otros DECIMAL(5,2) NOT NULL DEFAULT 0 AFTER pct_alex
+    `);
+    await convertirParticipacionesAPorcentaje();
+  }
+}
+
+/**
+ * Rebanada 109: `pct = ROUND(participacion / honorarios_total * 100, 2)` (0 si el total es 0). Solo toca filas
+ * con los cuatro porcentajes en 0, así que nunca pisa un porcentaje ya capturado.
+ */
+async function convertirParticipacionesAPorcentaje() {
+  const aPorcentaje = (columna) => `IF(honorarios_total > 0, ROUND(${columna} / honorarios_total * 100, 2), 0)`;
+  await query(`
+    UPDATE honorarios
+       SET pct_encargado = ${aPorcentaje('participacion_encargado')},
+           pct_equipo = ${aPorcentaje('participacion_equipo')},
+           pct_alex = ${aPorcentaje('participacion_alex')}
+     WHERE pct_encargado = 0 AND pct_equipo = 0 AND pct_alex = 0 AND pct_otros = 0
   `);
 }
 
@@ -1167,4 +1198,6 @@ module.exports = {
   verificarSeedDemoEnProduccion,
   asegurarIndiceUnicoNombre,
   rellenarClienteId,
+  migrarHonorarios,
+  convertirParticipacionesAPorcentaje,
 };

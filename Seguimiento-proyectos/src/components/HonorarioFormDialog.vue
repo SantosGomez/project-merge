@@ -251,14 +251,15 @@
               for="honorario-part-encargado"
               type="text"
               inputmode="decimal"
-              prefix="$"
+              suffix="%"
               outlined
               dense
               class="input-moderno"
+              aria-describedby="honorario-part-ayuda"
               :error="!!errorDeCampo('partEncargado')"
               :error-message="errorDeCampo('partEncargado')"
               @update:model-value="quitarError('partEncargado', 'reparto')"
-              @blur="form.partEncargado = formatearMontoEnCampo(form.partEncargado)"
+              @blur="form.partEncargado = formatearPorcentajeEnCampo(form.partEncargado)"
             >
               <template #prepend><q-icon name="badge" /></template>
             </q-input>
@@ -271,14 +272,15 @@
               for="honorario-part-equipo"
               type="text"
               inputmode="decimal"
-              prefix="$"
+              suffix="%"
               outlined
               dense
               class="input-moderno"
+              aria-describedby="honorario-part-ayuda"
               :error="!!errorDeCampo('partEquipo')"
               :error-message="errorDeCampo('partEquipo')"
               @update:model-value="quitarError('partEquipo', 'reparto')"
-              @blur="form.partEquipo = formatearMontoEnCampo(form.partEquipo)"
+              @blur="form.partEquipo = formatearPorcentajeEnCampo(form.partEquipo)"
             >
               <template #prepend><q-icon name="groups" /></template>
             </q-input>
@@ -291,18 +293,45 @@
               for="honorario-part-alex"
               type="text"
               inputmode="decimal"
-              prefix="$"
+              suffix="%"
               outlined
               dense
               class="input-moderno"
+              aria-describedby="honorario-part-ayuda"
               :error="!!errorDeCampo('partAlex')"
               :error-message="errorDeCampo('partAlex')"
               @update:model-value="quitarError('partAlex', 'reparto')"
-              @blur="form.partAlex = formatearMontoEnCampo(form.partAlex)"
+              @blur="form.partAlex = formatearPorcentajeEnCampo(form.partAlex)"
             >
               <template #prepend><q-icon name="person" /></template>
             </q-input>
           </div>
+
+          <div class="form-group">
+            <label for="honorario-part-otros" class="form-label">Participación de otros</label>
+            <q-input
+              v-model="form.partOtros"
+              for="honorario-part-otros"
+              type="text"
+              inputmode="decimal"
+              suffix="%"
+              outlined
+              dense
+              class="input-moderno"
+              aria-describedby="honorario-part-ayuda"
+              :error="!!errorDeCampo('partOtros')"
+              :error-message="errorDeCampo('partOtros')"
+              @update:model-value="quitarError('partOtros', 'reparto')"
+              @blur="form.partOtros = formatearPorcentajeEnCampo(form.partOtros)"
+            >
+              <template #prepend><q-icon name="group_add" /></template>
+            </q-input>
+          </div>
+
+          <p id="honorario-part-ayuda" class="form-help honorario-form__ancho-completo">
+            Cada participación es un porcentaje sobre el «Honorario total + IVA». Máximo 2
+            decimales; entre las cuatro no pueden pasar de 100 %.
+          </p>
 
           <!-- Resumen del reparto: se calcula en centavos enteros. -->
           <p
@@ -525,9 +554,13 @@ import {
   erroresDeHonorario,
   formatearMonto,
   formatearMontoEnCampo,
+  formatearPorcentajeEnCampo,
+  formatearPuntos,
   formularioComparable,
   formularioDeHonorario,
-  sinAsignarEnCentavos,
+  montoACentavos,
+  pesoEnCentavos,
+  sinAsignarEnCentesimas,
 } from '../utils/honorarios.js'
 
 /*
@@ -548,7 +581,8 @@ const emit = defineEmits(['guardado'])
 const TEXTOS_ALTA = {
   titulo: 'Agregar honorario',
   formulario: 'Formulario para agregar un honorario',
-  ayuda: 'Completa los campos obligatorios. Las participaciones no pueden sumar más que el total.',
+  ayuda:
+    'Completa los campos obligatorios. Las participaciones son porcentajes y no pueden sumar más de 100 %.',
   boton: 'Agregar honorario',
   errorGuardado: 'No se pudo agregar el honorario',
   errorDetalle: 'el alta del honorario.',
@@ -556,7 +590,8 @@ const TEXTOS_ALTA = {
 const TEXTOS_EDICION = {
   titulo: 'Editar honorario',
   formulario: 'Formulario para editar un honorario',
-  ayuda: 'Cambia los datos que necesites. Las participaciones no pueden sumar más que el total.',
+  ayuda:
+    'Cambia los datos que necesites. Las participaciones son porcentajes y no pueden sumar más de 100 %.',
   boton: 'Guardar cambios',
   errorGuardado: 'No se pudieron guardar los cambios',
   errorDetalle: 'los cambios del honorario.',
@@ -618,15 +653,25 @@ const opcionesEncargado = computed(() =>
   conEncargadoActual(encargadosFiltrados.value, props.honorario, form.encargadoId),
 )
 
-const participaciones = computed(() => [form.partEncargado, form.partEquipo, form.partAlex])
-const sinAsignar = computed(() => sinAsignarEnCentavos(form.total, participaciones.value))
+const participaciones = computed(() => [
+  form.partEncargado,
+  form.partEquipo,
+  form.partAlex,
+  form.partOtros,
+])
+// Lo que queda del 100 %, en centésimas de punto (negativo si los porcentajes lo pasan).
+const sinAsignar = computed(() => sinAsignarEnCentesimas(participaciones.value))
 const textoSinAsignar = computed(() => {
   if (sinAsignar.value === null) return ''
   if (sinAsignar.value < 0) {
-    return `Las participaciones pasan del total por ${formatearMonto(centavosAMonto(-sinAsignar.value))}. Baja alguna o sube el total.`
+    const puntos = formatearPuntos(-sinAsignar.value)
+    return `Los porcentajes pasan de 100 % por ${puntos} ${puntos === '1' ? 'punto' : 'puntos'}. Baja alguno.`
   }
   if (sinAsignar.value === 0) return 'Reparto completo'
-  return `Sin asignar: ${formatearMonto(centavosAMonto(sinAsignar.value))}`
+  const porcentaje = `${formatearPuntos(sinAsignar.value)} %`
+  const total = montoACentavos(form.total)
+  if (total === null || Number.isNaN(total)) return `Sin asignar: ${porcentaje}`
+  return `Sin asignar: ${porcentaje} (${formatearMonto(centavosAMonto(pesoEnCentavos(total, sinAsignar.value)))})`
 })
 
 // Hay algo que se perdería al cerrar: cualquier campo distinto del estado con el que se abrió.

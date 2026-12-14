@@ -3,6 +3,12 @@ const { query } = require('../config/db');
 /**
  * Honorarios por mes (rebanada 66b). Los montos son DECIMAL en la base y salen como texto con dos
  * decimales; las sumas se hacen en centavos enteros para no arrastrar errores de punto flotante.
+ *
+ * Desde la 109 las participaciones se guardan como PORCENTAJE (`pct_*`, DECIMAL(5,2)) del total con IVA. Los pesos
+ * de cada participación no se guardan: se calculan al leer, en centavos enteros, como
+ * `centavos(total) * centésimas(pct) / 10000` redondeado al centavo (la mitad sube). Como cada participación se
+ * redondea por separado, la suma de los pesos puede pasar del total por uno o dos centavos; el «sin asignar» se
+ * calcula siempre con los porcentajes. Las columnas `participacion_*` en pesos ya no se leen ni se escriben.
  */
 
 const LONGITUD_DESCRIPCION_CASO = 80;
@@ -19,9 +25,10 @@ const SELECCION = `
          ca.descripcion AS caso_descripcion,
          h.concepto,
          h.honorarios_total,
-         h.participacion_encargado,
-         h.participacion_equipo,
-         h.participacion_alex,
+         h.pct_encargado,
+         h.pct_equipo,
+         h.pct_alex,
+         h.pct_otros,
          h.minutos_trabajo,
          DATE_FORMAT(h.fecha_cobro, '%Y-%m-%d') AS fecha_cobro,
          h.creado_por
@@ -30,7 +37,16 @@ const SELECCION = `
   INNER JOIN clientes c ON c.id = h.cliente_id
   LEFT JOIN casos ca ON ca.id = h.caso_id`;
 
-const CAMPOS_DE_MONTO = ['honorarios_total', 'participacion_encargado', 'participacion_equipo', 'participacion_alex'];
+const CAMPOS_DE_PORCENTAJE = ['pct_encargado', 'pct_equipo', 'pct_alex', 'pct_otros'];
+/** Cada porcentaje y el peso calculado que le corresponde en la API. */
+const PESO_DE_PORCENTAJE = {
+  pct_encargado: 'participacion_encargado',
+  pct_equipo: 'participacion_equipo',
+  pct_alex: 'participacion_alex',
+  pct_otros: 'participacion_otros',
+};
+/** Montos en pesos que se suman en los totales (los porcentajes no se suman). */
+const CAMPOS_DE_MONTO = ['honorarios_total', ...Object.values(PESO_DE_PORCENTAJE)];
 
 /** @returns {number} Centavos que representa un monto en texto («80000.30» → 8000030). */
 function aCentavos(texto) {
@@ -43,10 +59,21 @@ function centavosATexto(centavos) {
   return `${Math.floor(centavos / 100)}.${String(centavos % 100).padStart(2, '0')}`;
 }
 
-/** Deja la fila lista para la API: montos con dos decimales y descripción del caso breve. */
+/** @returns {number} Centavos de `porcentaje` (texto, hasta 2 decimales) por ciento de `totalCentavos`, redondeado al centavo. */
+function pesoEnCentavos(totalCentavos, porcentaje) {
+  const producto = BigInt(totalCentavos) * BigInt(aCentavos(porcentaje));
+  return Number((producto + 5000n) / 10000n);
+}
+
+/** Deja la fila lista para la API: porcentajes y pesos calculados con dos decimales y descripción del caso breve. */
 function aFilaDeApi(fila) {
   const salida = { ...fila };
-  for (const campo of CAMPOS_DE_MONTO) salida[campo] = centavosATexto(aCentavos(fila[campo]));
+  salida.honorarios_total = centavosATexto(aCentavos(fila.honorarios_total));
+  const totalCentavos = aCentavos(salida.honorarios_total);
+  for (const campo of CAMPOS_DE_PORCENTAJE) {
+    salida[campo] = centavosATexto(aCentavos(fila[campo]));
+    salida[PESO_DE_PORCENTAJE[campo]] = centavosATexto(pesoEnCentavos(totalCentavos, salida[campo]));
+  }
   const descripcion = fila.caso_descripcion;
   salida.caso_descripcion =
     descripcion && descripcion.length > LONGITUD_DESCRIPCION_CASO
@@ -175,8 +202,8 @@ async function listarCasosDelCliente(clienteId) {
 async function crear(valores, creadoPor) {
   const resultado = await query(
     `INSERT INTO honorarios (periodo, encargado_id, cliente_id, caso_id, concepto, honorarios_total,
-       participacion_encargado, participacion_equipo, participacion_alex, minutos_trabajo, fecha_cobro, creado_por)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       pct_encargado, pct_equipo, pct_alex, pct_otros, minutos_trabajo, fecha_cobro, creado_por)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       valores.periodo,
       valores.encargado_id,
@@ -184,9 +211,10 @@ async function crear(valores, creadoPor) {
       valores.caso_id,
       valores.concepto,
       valores.honorarios_total,
-      valores.participacion_encargado,
-      valores.participacion_equipo,
-      valores.participacion_alex,
+      valores.pct_encargado,
+      valores.pct_equipo,
+      valores.pct_alex,
+      valores.pct_otros,
       valores.minutos_trabajo,
       valores.fecha_cobro,
       creadoPor,
@@ -201,7 +229,8 @@ const COLUMNAS_EDITABLES = [
   'cliente_id',
   'caso_id',
   'concepto',
-  ...CAMPOS_DE_MONTO,
+  'honorarios_total',
+  ...CAMPOS_DE_PORCENTAJE,
   'minutos_trabajo',
   'fecha_cobro',
 ];
@@ -228,6 +257,7 @@ async function borrar(id) {
 
 module.exports = {
   CAMPOS_DE_MONTO,
+  CAMPOS_DE_PORCENTAJE,
   COLUMNAS_EDITABLES,
   aCentavos,
   centavosATexto,

@@ -13,19 +13,26 @@ import {
   clienteCambio,
   conEncargadoActual,
   centavosAMonto,
+  centesimasAPorcentaje,
   datosDeAlta,
   diaPermitidoParaCobro,
   erroresDeHonorario,
   fechaCobroFutura,
   formatearMontoEnCampo,
+  formatearPorcentaje,
+  formatearPorcentajeEnCampo,
+  formatearPuntos,
   formularioComparable,
   formularioDeHonorario,
   minutosDeTiempo,
   montoACentavos,
   montoParaApi,
+  pesoEnCentavos,
+  porcentajeACentesimas,
+  porcentajeParaApi,
   puedeAgregarHonorario,
-  sinAsignarEnCentavos,
-  sumaPasaDelTotal,
+  sinAsignarEnCentesimas,
+  sumaPasaDe100,
   tiempoDeMinutos,
 } from '../src/utils/honorarios.js'
 
@@ -43,9 +50,14 @@ const fila = {
   caso_descripcion: 'Regularización',
   concepto: 'Regularización 2014-2018',
   honorarios_total: '80000.00',
+  pct_encargado: '18.75',
+  pct_equipo: '0.00',
+  pct_alex: '81.25',
+  pct_otros: '0.00',
   participacion_encargado: '15000.00',
   participacion_equipo: '0.00',
   participacion_alex: '65000.00',
+  participacion_otros: '0.00',
   minutos_trabajo: 480,
   fecha_cobro: '2026-06-12',
   creado_por: 1,
@@ -74,18 +86,63 @@ describe('montos en centavos enteros', () => {
     assert.equal(centavosAMonto(0), '0.00')
   })
 
-  it('«sin asignar» se calcula en centavos y 0.1 + 0.2 no acumula error', () => {
-    assert.equal(sinAsignarEnCentavos('0.30', ['0.10', '0.20', '']), 0)
-    assert.equal(sinAsignarEnCentavos('80000', ['15000', '', '65000']), 0)
-    assert.equal(sinAsignarEnCentavos('100', ['30.10', '', '']), 6990)
-    assert.equal(sinAsignarEnCentavos('', ['1', '', '']), null)
+  it('«sin asignar» se calcula en centésimas de punto y 0.1 + 0.2 no acumula error', () => {
+    assert.equal(sinAsignarEnCentesimas(['33.33', '33.33', '33.33', '0.01']), 0)
+    assert.equal(sinAsignarEnCentesimas(['18.75', '', '81.25', '']), 0)
+    assert.equal(sinAsignarEnCentesimas(['30.1', '', '', '']), 6990)
+    assert.equal(sinAsignarEnCentesimas(['', '', '', '']), 10000)
+    assert.equal(sinAsignarEnCentesimas(['abc', '', '', '']), null)
+    assert.equal(sinAsignarEnCentesimas(['101', '', '', '']), null)
   })
 
-  it('avisa cuando la suma pasa del total, y no cuando es igual', () => {
-    assert.equal(sumaPasaDelTotal('0.30', ['0.10', '0.20', '']), false)
-    assert.equal(sumaPasaDelTotal('100', ['60', '30', '10.01']), true)
-    assert.equal(sumaPasaDelTotal('100', ['60', '30', '10']), false)
-    assert.equal(sumaPasaDelTotal('', ['10', '', '']), false)
+  it('avisa cuando los porcentajes pasan de 100, y no cuando llegan justo a 100', () => {
+    assert.equal(sumaPasaDe100(['60', '30', '10', '']), false)
+    assert.equal(sumaPasaDe100(['60', '30', '10.01', '']), true)
+    assert.equal(sumaPasaDe100(['50', '50', '', '0.01']), true)
+    assert.equal(sumaPasaDe100(['33.33', '33.33', '33.33', '0.01']), false)
+    assert.equal(sumaPasaDe100(['', '', '', '']), false)
+    assert.equal(sumaPasaDe100(['abc', '60', '60', '']), false)
+  })
+})
+
+describe('porcentajes del formulario (109)', () => {
+  it('porcentajeACentesimas: de 0 a 100 con hasta 2 decimales; vacío es null; lo demás NaN', () => {
+    assert.equal(porcentajeACentesimas('18.75'), 1875)
+    assert.equal(porcentajeACentesimas('100'), 10000)
+    assert.equal(porcentajeACentesimas('0'), 0)
+    assert.equal(porcentajeACentesimas(' 5.5 '), 550)
+    assert.equal(porcentajeACentesimas(''), null)
+    assert.equal(porcentajeACentesimas('   '), null)
+    for (const malo of ['abc', '-1', '100.01', '101', '1.234', '1,5', '1e1', '1000', '5 %']) {
+      assert.equal(porcentajeACentesimas(malo), NaN, malo)
+    }
+  })
+
+  it('centesimasAPorcentaje, porcentajeParaApi y formatearPorcentajeEnCampo dejan 2 decimales', () => {
+    assert.equal(centesimasAPorcentaje(1875), '18.75')
+    assert.equal(centesimasAPorcentaje(5), '0.05')
+    assert.equal(porcentajeParaApi('18.7'), '18.70')
+    assert.equal(porcentajeParaApi(''), '')
+    assert.equal(porcentajeParaApi('abc'), 'abc')
+    assert.equal(formatearPorcentajeEnCampo('25'), '25.00')
+    assert.equal(formatearPorcentajeEnCampo('abc'), 'abc')
+  })
+
+  it('formatearPorcentaje muestra el texto de la API como «18.75 %»; sin dato, un guion', () => {
+    assert.equal(formatearPorcentaje('18.75'), '18.75 %')
+    assert.equal(formatearPorcentaje('0.00'), '0.00 %')
+    assert.equal(formatearPorcentaje(undefined), '—')
+    assert.equal(formatearPorcentaje('x'), '—')
+  })
+
+  it('formatearPuntos quita ceros sobrantes y pesoEnCentavos redondea a centavo como el backend', () => {
+    assert.equal(formatearPuntos(500), '5')
+    assert.equal(formatearPuntos(250), '2.5')
+    assert.equal(formatearPuntos(1), '0.01')
+    assert.equal(pesoEnCentavos(8000030, 1875), 1500006)
+    assert.equal(pesoEnCentavos(10, 3333), 3)
+    assert.equal(pesoEnCentavos(5, 1000), 1)
+    assert.equal(pesoEnCentavos(999999999999, 9999), 999899999999)
   })
 })
 
@@ -151,8 +208,9 @@ describe('formulario y datos de la API', () => {
       clienteId: 9,
       concepto: ' Trabajo ',
       total: '80000',
-      partEncargado: '15000.5',
-      partAlex: '65000',
+      partEncargado: '18.7',
+      partAlex: '81.25',
+      partOtros: '0',
       horas: '1',
       minutos: '30',
       fechaCobro: '05-06-2026',
@@ -164,9 +222,10 @@ describe('formulario y datos de la API', () => {
       caso_id: null,
       concepto: 'Trabajo',
       honorarios_total: '80000.00',
-      participacion_encargado: '15000.50',
-      participacion_equipo: '0.00',
-      participacion_alex: '65000.00',
+      pct_encargado: '18.70',
+      pct_equipo: '0.00',
+      pct_alex: '81.25',
+      pct_otros: '0.00',
       minutos_trabajo: 90,
       fecha_cobro: '2026-06-05',
     })
@@ -201,22 +260,40 @@ describe('validación del formulario', () => {
       concepto: 'x'.repeat(256),
       total: '1.234',
       partAlex: 'abc',
+      partOtros: '100.01',
       horas: '-1',
       fechaCobro: '31-02-2026',
       anio: '1999',
     })
-    for (const campo of ['concepto', 'total', 'partAlex', 'tiempo', 'fechaCobro', 'anio']) {
+    for (const campo of [
+      'concepto',
+      'total',
+      'partAlex',
+      'partOtros',
+      'tiempo',
+      'fechaCobro',
+      'anio',
+    ]) {
       assert.ok(errores[campo], campo)
     }
   })
 
-  it('la suma de participaciones sobre el total es un error del reparto', () => {
+  it('los porcentajes que suman más de 100 son un error del reparto, aunque el total esté vacío', () => {
     const errores = erroresDeHonorario({ ...completo(), partEncargado: '60', partAlex: '41' })
-    assert.ok(errores.reparto)
+    assert.match(errores.reparto, /100 %/)
+    assert.ok(
+      erroresDeHonorario({ ...completo(), total: '', partOtros: '100', partEquipo: '1' }).reparto,
+    )
     assert.equal(
       erroresDeHonorario({ ...completo(), partEncargado: '60', partAlex: '40' }).reparto,
       undefined,
     )
+  })
+
+  it('un porcentaje inválido da el mensaje del campo en tres partes y no un error de reparto', () => {
+    const errores = erroresDeHonorario({ ...completo(), partEquipo: '101' })
+    assert.match(errores.partEquipo, /0 a 100/)
+    assert.equal(errores.reparto, undefined)
   })
 
   it('el modo contador «solo tiempo» se retiró: se revisan todos los campos aunque se pida', () => {
@@ -292,14 +369,15 @@ describe('errores del backend llevados al campo', () => {
     assert.equal(campoDeHonorarioConError(msg('periodo')), 'anio')
     assert.equal(campoDeHonorarioConError(msg('minutos_trabajo')), 'tiempo')
     assert.equal(campoDeHonorarioConError(msg('fecha_cobro')), 'fechaCobro')
-    assert.equal(campoDeHonorarioConError(msg('participacion_alex')), 'partAlex')
-    assert.equal(campoDeHonorarioConError(msg('participacion_equipo')), 'partEquipo')
-    assert.equal(campoDeHonorarioConError(msg('participacion_encargado')), 'partEncargado')
+    assert.equal(campoDeHonorarioConError(msg('pct_alex')), 'partAlex')
+    assert.equal(campoDeHonorarioConError(msg('pct_equipo')), 'partEquipo')
+    assert.equal(campoDeHonorarioConError(msg('pct_encargado')), 'partEncargado')
+    assert.equal(campoDeHonorarioConError(msg('pct_otros')), 'partOtros')
   })
 
-  it('la suma de participaciones va al reparto y lo que no es de un campo da null', () => {
+  it('la suma de porcentajes va al reparto y lo que no es de un campo da null', () => {
     const suma =
-      'Las participaciones suman más que los honorarios sobre el campo participacion_encargado, participacion_equipo y participacion_alex: Baja alguna'
+      'Los porcentajes suman más de 100 % sobre el campo pct_encargado, pct_equipo, pct_alex y pct_otros: Baja alguno'
     assert.equal(campoDeHonorarioConError(suma), 'reparto')
     assert.equal(campoDeHonorarioConError('Algo falló'), null)
     assert.equal(campoDeHonorarioConError(undefined), null)
@@ -418,6 +496,7 @@ describe('diálogo y página: patrón de formulario y botones', () => {
       'part-encargado',
       'part-equipo',
       'part-alex',
+      'part-otros',
       'horas',
       'minutos',
       'fecha-cobro',
@@ -429,7 +508,7 @@ describe('diálogo y página: patrón de formulario y botones', () => {
   it('el diálogo ya no tiene modo contador y avisa cuando la suma pasa del total', () => {
     assert.doesNotMatch(dialogo, /soloTiempo|TEXTOS_TIEMPO|honorario-form__lectura/)
     assert.match(dialogo, /cambiosDeHonorario\(/)
-    assert.match(dialogo, /sumaPasaDelTotal|sinAsignarEnCentavos/)
+    assert.match(dialogo, /sumaPasaDe100|sinAsignarEnCentesimas/)
   })
 
   it('la página abre el diálogo con los botones por nivel y recarga al guardar', () => {
@@ -537,11 +616,6 @@ describe('montos con separador de miles (87)', () => {
     }
   })
 
-  it('las sumas y «sin asignar» entienden las comas', () => {
-    assert.equal(sinAsignarEnCentavos('80,000.00', ['15,000', '', '65,000.00']), 0)
-    assert.equal(sinAsignarEnCentavos('100', ['1,000', '', '']), -90000)
-  })
-
   it('montoParaApi quita las comas y deja dos decimales; lo inválido se deja igual', () => {
     assert.equal(montoParaApi('80,000.00'), '80000.00')
     assert.equal(montoParaApi('80000'), '80000.00')
@@ -557,20 +631,21 @@ describe('montos con separador de miles (87)', () => {
       clienteId: 9,
       concepto: 'x',
       total: '80,000.00',
-      partEncargado: '15,000.50',
+      partEncargado: '15.5',
     }
     const alta = datosDeAlta(f)
     assert.equal(alta.honorarios_total, '80000.00')
-    assert.equal(alta.participacion_encargado, '15000.50')
+    assert.equal(alta.pct_encargado, '15.50')
+    assert.equal('participacion_encargado' in alta, false)
     assert.deepEqual(
       cambiosDeHonorario(fila, { ...formularioDeHonorario(fila, '2026-06'), total: '80,000.00' }),
       {},
     )
   })
 
-  it('reescribir 80000.00 como 80,000.00 no cuenta como cambio sin guardar', () => {
-    const inicial = formularioDeHonorario(fila, '2026-06')
-    const escrito = { ...inicial, total: '80,000.00', partAlex: '65,000.00' }
+  it('reescribir 80000.00 como 80,000.00 y 81.20 como 81.2 no cuenta como cambio sin guardar', () => {
+    const inicial = formularioDeHonorario({ ...fila, pct_alex: '81.20' }, '2026-06')
+    const escrito = { ...inicial, total: '80,000.00', partAlex: '81.2' }
     assert.equal(
       JSON.stringify(formularioComparable(escrito)),
       JSON.stringify(formularioComparable(inicial)),
@@ -641,6 +716,19 @@ describe('formulario en bloques y diálogo de cobro (87)', () => {
     assert.doesNotMatch(dialogo, /Honorarios total/)
     assert.match(dialogo, /Reparto completo/)
     assert.match(dialogo, /Sin asignar: /)
+  })
+
+  it('las participaciones son porcentajes del total con IVA y hay una de otros (109)', () => {
+    assert.match(dialogo, /Participación de otros/)
+    assert.match(dialogo, /suffix="%"/)
+    assert.doesNotMatch(
+      dialogo,
+      /prefix="\$"\s+outlined\s+dense\s+class="input-moderno"\s+:error="!!errorDeCampo\('part/,
+    )
+    assert.match(dialogo, /Los porcentajes pasan de 100 % por/)
+    assert.match(dialogo, /Baja alguno\./)
+    assert.match(dialogo, /sobre el «Honorario total \+ IVA»/)
+    assert.match(dialogo, /@blur="form\.partOtros = formatearPorcentajeEnCampo\(form\.partOtros\)"/)
   })
 
   it('los montos se reescriben al salir del campo y el calendario bloquea días futuros', () => {

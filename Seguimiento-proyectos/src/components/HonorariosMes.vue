@@ -33,18 +33,30 @@
               <dt>Participación del encargado</dt>
               <dd class="honorarios-mes__cifra">
                 {{ formatearMonto(fila.participacion_encargado) }}
+                <span class="honorarios-mes__pct">{{
+                  formatearPorcentaje(fila.pct_encargado)
+                }}</span>
               </dd>
             </div>
             <div>
               <dt>Participación del equipo</dt>
               <dd class="honorarios-mes__cifra">
                 {{ formatearMonto(fila.participacion_equipo) }}
+                <span class="honorarios-mes__pct">{{ formatearPorcentaje(fila.pct_equipo) }}</span>
               </dd>
             </div>
             <div>
               <dt>Participación de Alex</dt>
               <dd class="honorarios-mes__cifra">
                 {{ formatearMonto(fila.participacion_alex) }}
+                <span class="honorarios-mes__pct">{{ formatearPorcentaje(fila.pct_alex) }}</span>
+              </dd>
+            </div>
+            <div>
+              <dt>Participación de otros</dt>
+              <dd class="honorarios-mes__cifra">
+                {{ formatearMonto(fila.participacion_otros) }}
+                <span class="honorarios-mes__pct">{{ formatearPorcentaje(fila.pct_otros) }}</span>
               </dd>
             </div>
             <div>
@@ -128,6 +140,12 @@
               </dd>
             </div>
             <div>
+              <dt>Participación de otros</dt>
+              <dd class="honorarios-mes__cifra">
+                {{ formatearMonto(totales?.participacion_otros) }}
+              </dd>
+            </div>
+            <div>
               <dt>Tiempo</dt>
               <dd class="honorarios-mes__cifra">
                 {{ formatearTiempo(totales?.minutos_trabajo) }}
@@ -185,6 +203,42 @@
               <q-tooltip :delay="500">Caso: {{ props.row.caso_descripcion }}</q-tooltip></span
             >
           </div>
+        </q-td>
+      </template>
+
+      <template #body-cell-part_encargado="props">
+        <q-td :props="props">
+          <div class="honorarios-mes__cifra">
+            {{ formatearMonto(props.row.participacion_encargado) }}
+          </div>
+          <div class="honorarios-mes__pct">{{ formatearPorcentaje(props.row.pct_encargado) }}</div>
+        </q-td>
+      </template>
+
+      <template #body-cell-part_equipo="props">
+        <q-td :props="props">
+          <div class="honorarios-mes__cifra">
+            {{ formatearMonto(props.row.participacion_equipo) }}
+          </div>
+          <div class="honorarios-mes__pct">{{ formatearPorcentaje(props.row.pct_equipo) }}</div>
+        </q-td>
+      </template>
+
+      <template #body-cell-part_alex="props">
+        <q-td :props="props">
+          <div class="honorarios-mes__cifra">
+            {{ formatearMonto(props.row.participacion_alex) }}
+          </div>
+          <div class="honorarios-mes__pct">{{ formatearPorcentaje(props.row.pct_alex) }}</div>
+        </q-td>
+      </template>
+
+      <template #body-cell-part_otros="props">
+        <q-td :props="props">
+          <div class="honorarios-mes__cifra">
+            {{ formatearMonto(props.row.participacion_otros) }}
+          </div>
+          <div class="honorarios-mes__pct">{{ formatearPorcentaje(props.row.pct_otros) }}</div>
         </q-td>
       </template>
 
@@ -264,6 +318,9 @@
             formatearMonto(totales?.participacion_alex)
           }}</q-td>
           <q-td class="text-right honorarios-mes__cifra">{{
+            formatearMonto(totales?.participacion_otros)
+          }}</q-td>
+          <q-td class="text-right honorarios-mes__cifra">{{
             formatearTiempo(totales?.minutos_trabajo)
           }}</q-td>
           <q-td />
@@ -285,6 +342,7 @@ import {
   encargadoDeFila,
   etiquetaCobro,
   formatearMonto,
+  formatearPorcentaje,
   formatearTiempo,
 } from '../utils/honorarios.js'
 import { nivelEn } from '../utils/permisos.js'
@@ -351,6 +409,13 @@ const columnas = [
     classes: 'honorarios-mes__cifra',
   },
   {
+    name: 'part_otros',
+    label: 'Part. otros',
+    align: 'right',
+    field: (f) => formatearMonto(f.participacion_otros),
+    classes: 'honorarios-mes__cifra',
+  },
+  {
     name: 'tiempo',
     label: 'Tiempo',
     align: 'right',
@@ -373,6 +438,14 @@ const columnas = [
   align-items: center;
   justify-content: center;
   gap: 4px;
+}
+
+/* Porcentaje bajo el monto de cada participación: texto secundario y pequeño. */
+.honorarios-mes__pct {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--dg-texto-tenue);
 }
 
 .honorarios-mes__hueco-accion {
@@ -403,7 +476,7 @@ const columnas = [
 }
 
 .honorarios-mes__celda-concepto {
-  max-width: 150px;
+  max-width: 130px;
 }
 
 .honorarios-mes__celda-encargado {
@@ -422,7 +495,7 @@ const columnas = [
 }
 
 .honorarios-mes__celda-concepto .honorarios-mes__recorte {
-  max-width: 130px;
+  max-width: 110px;
 }
 
 .honorarios-mes__celda-encargado .honorarios-mes__recorte {
@@ -455,11 +528,11 @@ const columnas = [
   min-width: 90px;
 }
 
-/* Celdas más angostas: con la columna de acciones, la tabla de nueve columnas no cabía a 1340 px. */
+/* Celdas más angostas: con la columna de acciones y «Part. otros» (109), la tabla de once columnas no cabía a 1280 px. */
 .honorarios-mes__tabla :deep(th),
 .honorarios-mes__tabla :deep(td) {
-  padding-left: 10px;
-  padding-right: 10px;
+  padding-left: 6px;
+  padding-right: 6px;
 }
 
 .honorarios-mes__totales td {

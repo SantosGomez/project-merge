@@ -12,6 +12,7 @@ const { iniciarServidor, peticion, iniciarSesion } = require('../soporte-pruebas
 const { query } = require('../src/config/db');
 const bitacora = require('../src/utils/bitacoraSeguridad');
 const { nivelPorOmision, puedeRecibirSeccion } = require('../src/config/permisos');
+const { migrarHonorarios, convertirParticipacionesAPorcentaje } = require('../src/utils/seed');
 
 /**
  * Honorarios por mes (rebanada 66b): tabla, sección `honorarios`, API y alcance.
@@ -42,9 +43,9 @@ function fila(sobrescribir = {}) {
     cliente_id: cliente.id,
     concepto: 'zz_test_ Regularización 2014-2018',
     honorarios_total: '80000.00',
-    participacion_encargado: '15000.00',
-    participacion_equipo: '0',
-    participacion_alex: '65000.00',
+    pct_encargado: '18.75',
+    pct_equipo: '0',
+    pct_alex: '81.25',
     ...sobrescribir,
   };
 }
@@ -118,8 +119,13 @@ describe('tabla y catálogo', () => {
        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'honorarios'`,
     );
     const porNombre = Object.fromEntries(columnas.map((c) => [c.nombre, c]));
+    // Las columnas `participacion_*` en pesos quedan sin uso (rebanada 109), pero siguen ahí.
     for (const monto of ['honorarios_total', 'participacion_encargado', 'participacion_equipo', 'participacion_alex']) {
       assert.strictEqual(porNombre[monto]?.tipo, 'decimal(12,2)', monto);
+    }
+    for (const pct of ['pct_encargado', 'pct_equipo', 'pct_alex', 'pct_otros']) {
+      assert.strictEqual(porNombre[pct]?.tipo, 'decimal(5,2)', pct);
+      assert.strictEqual(porNombre[pct]?.nulo, 'NO', pct);
     }
     assert.strictEqual(porNombre.minutos_trabajo?.nulo, 'YES');
     assert.strictEqual(porNombre.fecha_cobro?.nulo, 'YES');
@@ -160,13 +166,15 @@ describe('acceso total: administrador, administrativo y contador con excepción 
       const editada = await pedir(quien, 'PATCH', `/honorarios/${deOtro.id}`, {
         concepto: 'zz_test_ concepto nuevo',
         honorarios_total: '90000.00',
-        participacion_equipo: '5000.00',
+        pct_alex: '70.00',
+        pct_equipo: '5.00',
         fecha_cobro: '2026-06-12',
         minutos_trabajo: 450,
       });
       assert.strictEqual(editada.statusCode, 200, JSON.stringify(editada.body));
       assert.strictEqual(editada.body.honorario.concepto, 'zz_test_ concepto nuevo');
       assert.strictEqual(editada.body.honorario.honorarios_total, '90000.00');
+      assert.strictEqual(editada.body.honorario.participacion_equipo, '4500.00');
       assert.strictEqual(editada.body.honorario.fecha_cobro, '2026-06-12');
       assert.strictEqual(editada.body.honorario.minutos_trabajo, 450);
 
@@ -281,44 +289,99 @@ describe('excepciones desde «Permisos»', () => {
 describe('montos y validaciones', () => {
   before(vaciarFilas);
 
-  test('los montos se guardan exactos y se devuelven con dos decimales', async () => {
+  test('los montos y porcentajes se guardan exactos y los pesos salen calculados a partir del porcentaje', async () => {
     const f = await crear('administrador', {
       honorarios_total: '80000.30',
-      participacion_encargado: '80000.10',
-      participacion_equipo: 0.2,
-      participacion_alex: '0',
+      pct_encargado: '18.75',
+      pct_equipo: 0.2,
+      pct_alex: '0',
+      pct_otros: '10.5',
     });
     assert.strictEqual(f.honorarios_total, '80000.30');
-    assert.strictEqual(f.participacion_encargado, '80000.10');
-    assert.strictEqual(f.participacion_equipo, '0.20');
+    assert.strictEqual(f.pct_encargado, '18.75');
+    assert.strictEqual(f.pct_equipo, '0.20');
+    assert.strictEqual(f.pct_alex, '0.00');
+    assert.strictEqual(f.pct_otros, '10.50');
+    // 80000.30 * 18.75 % = 15000.05625 → 15000.06; * 0.20 % = 160.0006 → 160.00; * 10.5 % = 8400.0315 → 8400.03
+    assert.strictEqual(f.participacion_encargado, '15000.06');
+    assert.strictEqual(f.participacion_equipo, '160.00');
     assert.strictEqual(f.participacion_alex, '0.00');
-    const [dato] = await query('SELECT honorarios_total, participacion_equipo FROM honorarios WHERE id = ?', [f.id]);
+    assert.strictEqual(f.participacion_otros, '8400.03');
+    const [dato] = await query('SELECT honorarios_total, pct_equipo, pct_otros, participacion_equipo FROM honorarios WHERE id = ?', [f.id]);
     assert.strictEqual(dato.honorarios_total, '80000.30');
-    assert.strictEqual(dato.participacion_equipo, '0.20');
+    assert.strictEqual(dato.pct_equipo, '0.20');
+    assert.strictEqual(dato.pct_otros, '10.50');
+    // Las columnas en pesos ya no se escriben.
+    assert.strictEqual(dato.participacion_equipo, '0.00');
   });
 
-  test('las participaciones omitidas valen 0 y el periodo se guarda como primer día del mes', async () => {
-    const f = await crear('administrador', { participacion_encargado: undefined, participacion_equipo: undefined, participacion_alex: undefined });
-    assert.strictEqual(f.participacion_alex, '0.00');
+  test('los pesos se calculan en centavos enteros y se redondean a centavo (casos raros)', async () => {
+    // 0.10 * 33.33 % = 0.03333 → 0.03; 0.10 * 33.34 % = 0.03334 → 0.03; 0.10 * 33.33 % otra vez → 0.03
+    const a = await crear('administrador', { honorarios_total: '0.10', pct_encargado: '33.33', pct_equipo: '33.34', pct_alex: '33.33', pct_otros: '0' });
+    assert.deepStrictEqual(
+      [a.participacion_encargado, a.participacion_equipo, a.participacion_alex, a.participacion_otros],
+      ['0.03', '0.03', '0.03', '0.00'],
+    );
+    // 0.05 * 10 % = 0.005 → medio centavo sube a 0.01
+    const b = await crear('administrador', { honorarios_total: '0.05', pct_encargado: '10', pct_equipo: '0', pct_alex: '0' });
+    assert.strictEqual(b.participacion_encargado, '0.01');
+    // Total de 10 dígitos: 9999999999.99 * 99.99 % sin perder centavos por punto flotante
+    const c = await crear('administrador', { honorarios_total: '9999999999.99', pct_encargado: '99.99', pct_equipo: '0', pct_alex: '0' });
+    assert.strictEqual(c.participacion_encargado, '9998999999.99');
+    // 100 % reparte todo el total
+    const d = await crear('administrador', { honorarios_total: '12345.67', pct_encargado: '100', pct_equipo: '0', pct_alex: '0' });
+    assert.strictEqual(d.participacion_encargado, '12345.67');
+  });
+
+  test('los porcentajes omitidos o null valen 0 y el periodo se guarda como primer día del mes', async () => {
+    const f = await crear('administrador', { pct_encargado: undefined, pct_equipo: undefined, pct_alex: undefined });
+    assert.strictEqual(f.pct_alex, '0.00');
+    assert.strictEqual(f.pct_otros, '0.00');
+    assert.strictEqual(f.participacion_otros, '0.00');
     assert.strictEqual(f.periodo, '2026-06-01');
     assert.strictEqual(f.minutos_trabajo, null);
     assert.strictEqual(f.fecha_cobro, null);
     assert.strictEqual(f.caso_id, null);
+    const g = await crear('administrador', { pct_encargado: null, pct_equipo: null, pct_alex: null, pct_otros: null });
+    assert.strictEqual(g.pct_encargado, '0.00');
   });
 
-  test('la suma de las participaciones puede igualar el total pero no pasarlo (400)', async () => {
-    await crear('administrador', { honorarios_total: '100.00', participacion_encargado: '40.00', participacion_equipo: '30.00', participacion_alex: '30.00' });
-    const r = await pedir('administrador', 'POST', '/honorarios', fila({ honorarios_total: '100.00', participacion_encargado: '40.00', participacion_equipo: '30.00', participacion_alex: '30.01' }));
+  test('la suma de los porcentajes puede llegar a 100 pero no pasarlo (400, nombra los cuatro campos)', async () => {
+    await crear('administrador', { pct_encargado: '40.00', pct_equipo: '30.00', pct_alex: '20.00', pct_otros: '10.00' });
+    const r = await pedir('administrador', 'POST', '/honorarios', fila({ pct_encargado: '40.00', pct_equipo: '30.00', pct_alex: '20.00', pct_otros: '10.01' }));
     assert.strictEqual(r.statusCode, 400);
-    assert.match(r.body.mensaje, /participaci/);
+    assert.match(r.body.mensaje, / sobre el campo pct_encargado, pct_equipo, pct_alex y pct_otros: /);
+    // 33.33 * 3 + 0.01 = 100.00 exacto (sin arrastrar errores de punto flotante)
+    await crear('administrador', { pct_encargado: '33.33', pct_equipo: '33.33', pct_alex: '33.33', pct_otros: '0.01' });
+    const pasa = await pedir('administrador', 'POST', '/honorarios', fila({ pct_encargado: '33.33', pct_equipo: '33.33', pct_alex: '33.33', pct_otros: '0.02' }));
+    assert.strictEqual(pasa.statusCode, 400);
   });
 
-  test('editar una fila revalida con los valores que ya tenía (bajar el total por debajo de la suma da 400)', async () => {
+  test('editar una fila revalida con los porcentajes que ya tenía (subir uno por encima de 100 en total da 400)', async () => {
     const f = await crear('administrador', {});
-    const r = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { honorarios_total: '1000.00' });
+    const r = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { pct_otros: '0.01' });
     assert.strictEqual(r.statusCode, 400);
-    const [dato] = await query('SELECT honorarios_total FROM honorarios WHERE id = ?', [f.id]);
-    assert.strictEqual(dato.honorarios_total, '80000.00');
+    assert.match(r.body.mensaje, / sobre el campo pct_encargado, pct_equipo, pct_alex y pct_otros: /);
+    const [dato] = await query('SELECT pct_otros FROM honorarios WHERE id = ?', [f.id]);
+    assert.strictEqual(dato.pct_otros, '0.00');
+    // Bajar el total no es problema: los porcentajes siguen siendo del nuevo total.
+    const baja = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { honorarios_total: '1000.00' });
+    assert.strictEqual(baja.statusCode, 200);
+    assert.strictEqual(baja.body.honorario.participacion_encargado, '187.50');
+    assert.strictEqual(baja.body.honorario.participacion_alex, '812.50');
+  });
+
+  test('participacion_* en el cuerpo ya no se acepta (400, campo no editable), en alta y en edición', async () => {
+    for (const campo of ['participacion_encargado', 'participacion_equipo', 'participacion_alex', 'participacion_otros']) {
+      const alta = await pedir('administrador', 'POST', '/honorarios', fila({ [campo]: '10.00' }));
+      assert.strictEqual(alta.statusCode, 400, campo);
+      assert.match(alta.body.mensaje, new RegExp(` sobre [^:]*${campo}[^:]*: `), campo);
+      const f = await crear('administrador', {});
+      const edicion = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { [campo]: '10.00' });
+      assert.strictEqual(edicion.statusCode, 400, campo);
+      assert.match(edicion.body.mensaje, new RegExp(`${campo}`), campo);
+      assert.match(edicion.body.mensaje, /no se puede editar/);
+    }
   });
 
   test('un caso de otro cliente da 400; uno del mismo cliente se acepta', async () => {
@@ -350,8 +413,14 @@ describe('montos y validaciones', () => {
       ['honorarios_total', { honorarios_total: 'abc' }],
       ['honorarios_total', { honorarios_total: '10.001' }],
       ['honorarios_total', { honorarios_total: undefined }],
-      ['participacion_alex', { participacion_alex: '-0.01' }],
-      ['participacion_equipo', { participacion_equipo: 'mucho' }],
+      ['pct_alex', { pct_alex: '-0.01' }],
+      ['pct_equipo', { pct_equipo: 'mucho' }],
+      ['pct_encargado', { pct_encargado: '100.01' }],
+      ['pct_encargado', { pct_encargado: '10.001' }],
+      ['pct_otros', { pct_otros: '101' }],
+      ['pct_otros', { pct_otros: '' }],
+      ['pct_otros', { pct_otros: true }],
+      ['pct_alex', { pct_alex: '1e1' }],
       ['minutos_trabajo', { minutos_trabajo: -5 }],
       ['minutos_trabajo', { minutos_trabajo: 2.5 }],
       ['encargado_id', { encargado_id: cuentas.auxiliar.id }],
@@ -435,9 +504,10 @@ describe('listado del mes y totales', () => {
   test('filtra por mes, trae encargado, cliente y caso, y suma total, participaciones y minutos', async () => {
     const a = await crear('administrador', {
       honorarios_total: '80000.10',
-      participacion_encargado: '15000.10',
-      participacion_equipo: '0',
-      participacion_alex: '65000.00',
+      pct_encargado: '18.75',
+      pct_equipo: '0',
+      pct_alex: '81.25',
+      pct_otros: '0',
       minutos_trabajo: 480,
       caso_id: casoDelCliente,
     });
@@ -445,24 +515,30 @@ describe('listado del mes y totales', () => {
       encargado_id: cuentas.otroContador.id,
       cliente_id: otroCliente.id,
       honorarios_total: '0.20',
-      participacion_encargado: '0.10',
-      participacion_equipo: '0.10',
-      participacion_alex: '0',
+      pct_encargado: '50',
+      pct_equipo: '25',
+      pct_alex: '0',
+      pct_otros: '25',
       minutos_trabajo: 30,
     });
-    await crear('administrador', { periodo: OTRO_PERIODO, honorarios_total: '999.00', participacion_encargado: '0', participacion_alex: '0' });
+    await crear('administrador', { periodo: OTRO_PERIODO, honorarios_total: '999.00', pct_encargado: '0', pct_alex: '0' });
 
     const r = await pedir('administrador', 'GET', `/honorarios?periodo=${PERIODO}`);
     assert.strictEqual(r.statusCode, 200);
     assert.strictEqual(r.body.periodo, '2026-06');
     assert.deepStrictEqual(r.body.honorarios.map((h) => h.id), [a.id, b.id]);
+    // a: 80000.10 * 18.75 % = 15000.01875 → 15000.02 y * 81.25 % = 65000.08125 → 65000.08
+    // b: 0.20 * 50 % = 0.10, * 25 % = 0.05 y * 25 % = 0.05
     assert.deepStrictEqual(r.body.totales, {
       honorarios_total: '80000.30',
-      participacion_encargado: '15000.20',
-      participacion_equipo: '0.10',
-      participacion_alex: '65000.00',
+      participacion_encargado: '15000.12',
+      participacion_equipo: '0.05',
+      participacion_alex: '65000.08',
+      participacion_otros: '0.05',
       minutos_trabajo: 510,
     });
+    assert.strictEqual(r.body.honorarios[1].pct_otros, '25.00');
+    assert.strictEqual('pct_otros' in r.body.totales, false, 'los porcentajes no se suman');
     const primera = r.body.honorarios[0];
     assert.strictEqual(primera.encargado_nombre, cuentas.contador.nombre);
     assert.strictEqual(primera.cliente_nombre, cliente.nombre);
@@ -508,11 +584,11 @@ describe('listado del año (66f)', () => {
   });
 
   test('trae los 12 meses en orden, con totales por mes y del año exactos en centavos, sin filas de otros años', async () => {
-    await crear('administrador', { periodo: `${ANIO}-03`, honorarios_total: '0.10', participacion_encargado: '0', participacion_alex: '0', minutos_trabajo: 10 });
-    await crear('administrador', { periodo: `${ANIO}-03`, honorarios_total: '0.20', participacion_encargado: '0.10', participacion_alex: '0', minutos_trabajo: 20 });
-    await crear('administrador', { periodo: `${ANIO}-11`, honorarios_total: '5.05', participacion_encargado: '0', participacion_alex: '0' });
-    await crear('administrador', { periodo: '2030-12', honorarios_total: '999.00', participacion_encargado: '0', participacion_alex: '0' });
-    await crear('administrador', { periodo: '2032-01', honorarios_total: '888.00', participacion_encargado: '0', participacion_alex: '0' });
+    await crear('administrador', { periodo: `${ANIO}-03`, honorarios_total: '0.10', pct_encargado: '0', pct_alex: '0', minutos_trabajo: 10 });
+    await crear('administrador', { periodo: `${ANIO}-03`, honorarios_total: '0.20', pct_encargado: '50', pct_otros: '25', pct_alex: '0', minutos_trabajo: 20 });
+    await crear('administrador', { periodo: `${ANIO}-11`, honorarios_total: '5.05', pct_encargado: '0', pct_alex: '0' });
+    await crear('administrador', { periodo: '2030-12', honorarios_total: '999.00', pct_encargado: '0', pct_alex: '0' });
+    await crear('administrador', { periodo: '2032-01', honorarios_total: '888.00', pct_encargado: '0', pct_alex: '0' });
 
     const r = await pedir('administrador', 'GET', `/honorarios?anio=${ANIO}`);
     assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
@@ -529,6 +605,7 @@ describe('listado del año (66f)', () => {
       participacion_encargado: '0.10',
       participacion_equipo: '0.00',
       participacion_alex: '0.00',
+      participacion_otros: '0.05',
       minutos_trabajo: 30,
     });
     const vacio = r.body.meses[0];
@@ -538,6 +615,7 @@ describe('listado del año (66f)', () => {
       participacion_encargado: '0.00',
       participacion_equipo: '0.00',
       participacion_alex: '0.00',
+      participacion_otros: '0.00',
       minutos_trabajo: 0,
     });
     assert.strictEqual(r.body.meses[10].honorarios.length, 1);
@@ -546,6 +624,7 @@ describe('listado del año (66f)', () => {
       participacion_encargado: '0.10',
       participacion_equipo: '0.00',
       participacion_alex: '0.00',
+      participacion_otros: '0.05',
       minutos_trabajo: 30,
     });
   });
@@ -674,5 +753,56 @@ describe('listas para elegir en el formulario (66d)', () => {
         assert.strictEqual(r.statusCode, 403, `${quien} ${ruta}`);
       }
     }
+  });
+});
+
+describe('migración a porcentajes (rebanada 109)', () => {
+  const insertarVieja = async ({ total, encargado, equipo, alex, pcts = [0, 0, 0, 0] }) =>
+    (
+      await query(
+        `INSERT INTO honorarios (periodo, encargado_id, cliente_id, concepto, honorarios_total,
+           participacion_encargado, participacion_equipo, participacion_alex,
+           pct_encargado, pct_equipo, pct_alex, pct_otros, creado_por)
+         VALUES ('2026-06-01', ?, ?, 'zz_test_ fila vieja', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [cuentas.contador.id, cliente.id, total, encargado, equipo, alex, ...pcts, cuentas.administrador.id],
+      )
+    ).insertId;
+  const leerPct = async (id) => {
+    const [f] = await query('SELECT pct_encargado, pct_equipo, pct_alex, pct_otros FROM honorarios WHERE id = ?', [id]);
+    return [f.pct_encargado, f.pct_equipo, f.pct_alex, f.pct_otros];
+  };
+
+  before(vaciarFilas);
+  after(vaciarFilas);
+
+  test('convierte las filas viejas (pesos) a porcentaje del total con 2 decimales y 0 si el total es 0', async () => {
+    const reparto = await insertarVieja({ total: '80000.00', encargado: '15000.00', equipo: '0', alex: '65000.00' });
+    const raro = await insertarVieja({ total: '300.00', encargado: '100.00', equipo: '100.00', alex: '99.00' });
+    const enCero = await insertarVieja({ total: '0.00', encargado: '0', equipo: '0', alex: '0' });
+    await convertirParticipacionesAPorcentaje();
+    assert.deepStrictEqual(await leerPct(reparto), ['18.75', '0.00', '81.25', '0.00']);
+    assert.deepStrictEqual(await leerPct(raro), ['33.33', '33.33', '33.00', '0.00']);
+    assert.deepStrictEqual(await leerPct(enCero), ['0.00', '0.00', '0.00', '0.00']);
+  });
+
+  test('es idempotente: migrar otra vez no cambia los porcentajes ya capturados ni las filas nuevas', async () => {
+    const capturada = await insertarVieja({
+      total: '1000.00',
+      encargado: '0',
+      equipo: '0',
+      alex: '0',
+      pcts: [12.5, 0, 50, 5],
+    });
+    const nueva = await crear('administrador', { honorarios_total: '500.00', pct_encargado: '20', pct_equipo: '0', pct_alex: '30' });
+    await migrarHonorarios();
+    await migrarHonorarios();
+    await convertirParticipacionesAPorcentaje();
+    assert.deepStrictEqual(await leerPct(capturada), ['12.50', '0.00', '50.00', '5.00']);
+    assert.deepStrictEqual(await leerPct(nueva.id), ['20.00', '0.00', '30.00', '0.00']);
+    const columnas = await query(
+      `SELECT COLUMN_NAME AS nombre FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'honorarios' AND COLUMN_NAME LIKE 'pct\\_%'`,
+    );
+    assert.strictEqual(columnas.length, 4);
   });
 });

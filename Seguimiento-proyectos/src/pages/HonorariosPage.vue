@@ -675,8 +675,8 @@ const quitarFiltros = () => {
   filtroCobro.value = 'todos'
 }
 
-// La tabla tiene nueve columnas: por debajo de este ancho no cabe sin desbordar y se usan tarjetas.
-const ANCHO_MINIMO_TABLA = 1270
+// La tabla tiene once columnas (109): por debajo de este ancho no cabe sin desbordar y se usan tarjetas.
+const ANCHO_MINIMO_TABLA = 1280
 const usaTarjetas = computed(() => $q.screen.width < ANCHO_MINIMO_TABLA)
 const mensajeError = computed(() => errorCarga.value?.mensaje ?? 'los honorarios.')
 
