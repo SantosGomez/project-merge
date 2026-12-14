@@ -251,9 +251,11 @@ async function veTodasLasAuditorias(req) {
 /**
  * GET /auditorias — El administrador y el contador con «Resumen del despacho» ven todas; cualquier otra cuenta (el
  * contador o quien recibió la sección por una excepción de permisos), solo donde está asignada.
+ * Con `?propias=true` (rebanada 106) cualquiera recibe solo las suyas: el parámetro nunca amplía el alcance.
  */
 async function listAuditorias(req, res) {
-  const filtro = (await veTodasLasAuditorias(req)) ? {} : { contadorId: req.user.id };
+  const soloPropias = req.query.propias === 'true';
+  const filtro = !soloPropias && (await veTodasLasAuditorias(req)) ? {} : { contadorId: req.user.id };
   const filas = await AuditoriaModel.findAll(filtro);
   return res.status(200).json({ auditorias: filas.map(auditoriaParaApi) });
 }

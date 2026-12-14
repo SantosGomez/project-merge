@@ -399,7 +399,7 @@ describe('acciones de escritura según el nivel', () => {
     )
     assert.match(
       pagina,
-      /session\.rol === 'contador' && veAuditorias\.value \? listarAuditorias\(\) : \[\]/,
+      /session\.rol === 'contador' && veAuditorias\.value \? listarAuditorias\(\{ propias: true \}\) : \[\]/,
     )
     const ficha = leer('../src/components/JuntaDetalleDialog.vue')
     assert.match(ficha, /props\.junta\.puede_editar === true && !props\.soloLectura/)
