@@ -635,7 +635,9 @@ describe('formulario en bloques y diálogo de cobro (87)', () => {
   })
 
   it('textos nuevos del reparto', () => {
-    assert.match(dialogo, /Total de honorarios/)
+    assert.match(dialogo, /Honorario total \+ IVA/)
+    assert.doesNotMatch(dialogo, /Total de honorarios/)
+    assert.match(dialogo, /IVA incluido/)
     assert.doesNotMatch(dialogo, /Honorarios total/)
     assert.match(dialogo, /Reparto completo/)
     assert.match(dialogo, /Sin asignar: /)

@@ -248,7 +248,7 @@
             <h2 class="honorarios-page__resumen-titulo">{{ tituloResumen }}</h2>
             <div class="honorarios-page__resumen-cifras">
               <div>
-                <div class="honorarios-page__resumen-etiqueta">Total</div>
+                <div class="honorarios-page__resumen-etiqueta">Honorario total + IVA</div>
                 <div class="honorarios-page__resumen-cifra">
                   {{ formatearMonto(totalesVisibles?.honorarios_total) }}
                 </div>
@@ -676,7 +676,7 @@ const quitarFiltros = () => {
 }
 
 // La tabla tiene nueve columnas: por debajo de este ancho no cabe sin desbordar y se usan tarjetas.
-const ANCHO_MINIMO_TABLA = 1260
+const ANCHO_MINIMO_TABLA = 1270
 const usaTarjetas = computed(() => $q.screen.width < ANCHO_MINIMO_TABLA)
 const mensajeError = computed(() => errorCarga.value?.mensaje ?? 'los honorarios.')
 

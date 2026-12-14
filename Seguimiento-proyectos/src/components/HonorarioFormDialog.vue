@@ -217,7 +217,7 @@
 
           <div class="form-group">
             <label for="honorario-total" class="form-label"
-              >Total de honorarios <span aria-hidden="true" class="required-mark">*</span></label
+              >Honorario total + IVA <span aria-hidden="true" class="required-mark">*</span></label
             >
             <q-input
               v-model="form.total"
@@ -237,7 +237,9 @@
             >
               <template #prepend><q-icon name="request_quote" /></template>
             </q-input>
-            <p id="honorario-total-ayuda" class="form-help">En pesos, con máximo 2 decimales.</p>
+            <p id="honorario-total-ayuda" class="form-help">
+              En pesos, con IVA incluido y máximo 2 decimales.
+            </p>
           </div>
 
           <div class="form-group">

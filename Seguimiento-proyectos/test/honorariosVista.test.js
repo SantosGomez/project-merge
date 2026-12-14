@@ -271,8 +271,9 @@ describe('página «Honorarios»', () => {
   it('las columnas son las acordadas', () => {
     for (const titulo of [
       'Encargado',
-      'Cliente y concepto',
-      'Honorarios',
+      'Cliente',
+      'Concepto',
+      'Honorario total + IVA',
       'Part. encargado',
       'Part. equipo',
       'Part. Alex',

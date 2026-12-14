@@ -104,7 +104,7 @@
           <div class="honorarios-mes__totales-titulo">{{ tituloTotales }}</div>
           <dl class="honorarios-mes__reparto">
             <div>
-              <dt>Honorarios</dt>
+              <dt>Honorario total + IVA</dt>
               <dd class="honorarios-mes__cifra">
                 {{ formatearMonto(totales?.honorarios_total) }}
               </dd>
@@ -169,6 +169,11 @@
             {{ clienteDeFila(props.row) }}
             <tooltip-recortado :retraso="500">{{ clienteDeFila(props.row) }}</tooltip-recortado>
           </div>
+        </q-td>
+      </template>
+
+      <template #body-cell-concepto="props">
+        <q-td :props="props" class="honorarios-mes__celda-concepto">
           <div class="honorarios-mes__concepto honorarios-mes__recorte">
             {{ props.row.concepto }}
             <tooltip-recortado :retraso="500">{{ props.row.concepto }}</tooltip-recortado>
@@ -245,7 +250,7 @@
 
       <template #bottom-row>
         <q-tr v-if="filas.length > 0" class="honorarios-mes__totales">
-          <q-td colspan="2" class="text-weight-bold">{{ tituloTotales }}</q-td>
+          <q-td colspan="3" class="text-weight-bold">{{ tituloTotales }}</q-td>
           <q-td class="text-right honorarios-mes__cifra">{{
             formatearMonto(totales?.honorarios_total)
           }}</q-td>
@@ -314,11 +319,13 @@ const textoAccion = (accion, fila) => `${accion}: ${clienteDeFila(fila)}, ${fila
 
 const columnas = [
   { name: 'encargado', label: 'Encargado', align: 'left', field: 'encargado_nombre' },
-  { name: 'cliente', label: 'Cliente y concepto', align: 'left', field: 'cliente_nombre' },
+  { name: 'cliente', label: 'Cliente', align: 'left', field: 'cliente_nombre' },
+  { name: 'concepto', label: 'Concepto', align: 'left', field: 'concepto' },
   {
     name: 'total',
-    label: 'Honorarios',
+    label: 'Honorario total + IVA',
     align: 'right',
+    headerClasses: 'honorarios-mes__encabezado-total',
     field: (f) => formatearMonto(f.honorarios_total),
     classes: 'honorarios-mes__cifra',
   },
@@ -392,8 +399,11 @@ const columnas = [
 }
 
 .honorarios-mes__celda-cliente {
-  min-width: 160px;
-  max-width: 260px;
+  max-width: 160px;
+}
+
+.honorarios-mes__celda-concepto {
+  max-width: 150px;
 }
 
 .honorarios-mes__celda-encargado {
@@ -408,7 +418,11 @@ const columnas = [
 }
 
 .honorarios-mes__celda-cliente .honorarios-mes__recorte {
-  max-width: 240px;
+  max-width: 140px;
+}
+
+.honorarios-mes__celda-concepto .honorarios-mes__recorte {
+  max-width: 130px;
 }
 
 .honorarios-mes__celda-encargado .honorarios-mes__recorte {
@@ -433,6 +447,12 @@ const columnas = [
 
 .honorarios-mes__tabla {
   background: var(--dg-superficie);
+}
+
+/* «Honorario total + IVA» parte en dos líneas para no ensanchar la columna. */
+.honorarios-mes__tabla :deep(th.honorarios-mes__encabezado-total) {
+  white-space: normal;
+  min-width: 90px;
 }
 
 /* Celdas más angostas: con la columna de acciones, la tabla de nueve columnas no cabía a 1340 px. */

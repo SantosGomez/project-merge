@@ -247,7 +247,14 @@ describe('página por año y componente de mes: texto', () => {
     assert.match(mes, /Marcar cobrado/)
     assert.doesNotMatch(mes, /Capturar tiempo/)
     assert.match(mes, /encargadoDeFila\(/)
-    for (const titulo of ['Encargado', 'Cliente y concepto', 'Honorarios', 'Part. Alex', 'Cobro']) {
+    for (const titulo of [
+      'Encargado',
+      'Cliente',
+      'Concepto',
+      'Honorario total + IVA',
+      'Part. Alex',
+      'Cobro',
+    ]) {
       assert.ok(mes.includes(`'${titulo}'`), titulo)
     }
   })
@@ -387,14 +394,18 @@ describe('rebanada 88: filtro de encargado con búsqueda y tabla desde 1280 px',
     assert.ok(ancho >= 1240 && ancho <= 1280, `ANCHO_MINIMO_TABLA vale ${ancho}`)
   })
 
-  it('«Encargado» y «Cliente y concepto» se recortan con «…» y muestran el texto completo en tooltip', () => {
+  it('«Encargado», «Cliente» y «Concepto» se recortan con «…» y muestran el texto completo en tooltip', () => {
     const mes = leer('../src/components/HonorariosMes.vue').replace(/\r\n/g, '\n')
     const celdaEncargado = mes.match(/#body-cell-encargado[\s\S]*?<\/template>/)[0]
     const celdaCliente = mes.match(/#body-cell-cliente[\s\S]*?<\/template>/)[0]
+    const celdaConcepto = mes.match(/#body-cell-concepto[\s\S]*?<\/template>/)[0]
     assert.match(celdaEncargado, /honorarios-mes__recorte/)
     assert.match(celdaEncargado, /<q-tooltip/)
     assert.match(celdaCliente, /honorarios-mes__recorte/)
-    assert.match(celdaCliente, /<q-tooltip/)
+    assert.match(celdaCliente, /<(q-tooltip|tooltip-recortado)/)
+    assert.match(celdaConcepto, /honorarios-mes__recorte/)
+    assert.match(celdaConcepto, /<(q-tooltip|tooltip-recortado)/)
+    assert.match(celdaConcepto, /Caso: /)
     assert.match(mes, /\.honorarios-mes__recorte\s*\{[^}]*text-overflow: ellipsis/)
     // El límite de ancho también vive en el bloque que recorta, sin depender de la celda.
     assert.match(
@@ -406,5 +417,35 @@ describe('rebanada 88: filtro de encargado con búsqueda y tabla desde 1280 px',
       /\.honorarios-mes__celda-encargado \.honorarios-mes__recorte\s*\{[^}]*max-width: \d+px/,
     )
     assert.match(mes, /\.honorarios-mes__linea \.honorarios-mes__recorte\s*\{[^}]*min-width: 0/)
+  })
+})
+
+describe('rebanada 108: Cliente y Concepto separados y «Honorario total + IVA»', () => {
+  const mes = leer('../src/components/HonorariosMes.vue').replace(/\r\n/g, '\n')
+  const pagina = leer('../src/pages/HonorariosPage.vue').replace(/\r\n/g, '\n')
+
+  it('ya no existe la columna «Cliente y concepto» ni «Honorarios» a secas', () => {
+    assert.doesNotMatch(mes, /Cliente y concepto/)
+    assert.doesNotMatch(mes, /label: 'Honorarios'/)
+    assert.doesNotMatch(mes, /<dt>Honorarios<\/dt>/)
+  })
+
+  it('el resumen de totales en tarjetas y el del año usan «Honorario total + IVA»', () => {
+    assert.match(mes, /<dt>Honorario total \+ IVA<\/dt>/)
+    assert.match(pagina, /resumen-etiqueta">Honorario total \+ IVA</)
+  })
+
+  it('la fila de totales cubre las nueve columnas', () => {
+    const fila = mes.match(/#bottom-row[\s\S]*?<\/q-tr>/)[0]
+    assert.match(fila, /<q-td colspan="3"/)
+    const celdas = fila.match(/<q-td/g).length
+    // título (colspan 3) + 5 cifras + 2 vacías = 8 celdas que cubren 3 + 7 = 10 columnas
+    assert.equal(celdas, 8)
+    assert.equal((mes.match(/\n  \{ name: '|\n    name: '/g) || []).length, 10)
+  })
+
+  it('el título largo de la columna de total parte en dos líneas para no desbordar la tabla', () => {
+    assert.match(mes, /headerClasses: 'honorarios-mes__encabezado-total'/)
+    assert.match(mes, /th\.honorarios-mes__encabezado-total\)\s*\{[^}]*white-space: normal/)
   })
 })
