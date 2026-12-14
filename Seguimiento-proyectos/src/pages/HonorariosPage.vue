@@ -529,7 +529,7 @@ const alGuardar = (guardado) => {
   cargar({ enSilencio: true })
 }
 
-// Marcar cobrado (66e) y borrado: cada acción vuelve a leer el año al terminar.
+// Registrar cobro (66e, 111) y borrado: cada acción vuelve a leer el año al terminar.
 const cobroAbierto = ref(false)
 const filaACobrar = ref(null)
 const borradoAbierto = ref(false)
@@ -543,7 +543,7 @@ const abrirCobro = (fila) => {
 }
 
 const alCobrar = () => {
-  $q.notify({ type: 'positive', message: 'Marcado como cobrado.' })
+  $q.notify({ type: 'positive', message: 'Cobro guardado.' })
   resaltarFila(filaACobrar.value.id)
   cargar({ enSilencio: true })
 }

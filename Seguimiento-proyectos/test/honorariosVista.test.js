@@ -73,10 +73,17 @@ describe('formatos de la tabla', () => {
     assert.equal(formatearTiempo(undefined), '—')
   })
 
-  it('el cobro dice la fecha en DD-MM-AAAA o «Por cobrar»', () => {
-    assert.equal(etiquetaCobro('2026-06-12'), 'Cobrado el 12-06-2026')
-    assert.equal(etiquetaCobro(null), 'Por cobrar')
-    assert.equal(etiquetaCobro(''), 'Por cobrar')
+  it('el cobro dice «Por cobrar», «1 de 2 cobros» o «Cobrado» según las dos fechas', () => {
+    assert.equal(etiquetaCobro({ fecha_cobro_1: null, fecha_cobro_2: null }), 'Por cobrar')
+    assert.equal(etiquetaCobro({ fecha_cobro_1: '', fecha_cobro_2: null }), 'Por cobrar')
+    assert.equal(
+      etiquetaCobro({ fecha_cobro_1: '2026-06-12', fecha_cobro_2: null }),
+      '1 de 2 cobros',
+    )
+    assert.equal(
+      etiquetaCobro({ fecha_cobro_1: '2026-06-12', fecha_cobro_2: '2026-06-20' }),
+      'Cobrado',
+    )
   })
 
   it('el mes se muestra como «Junio 2026»', () => {

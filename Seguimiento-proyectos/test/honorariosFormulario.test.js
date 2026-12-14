@@ -59,7 +59,8 @@ const fila = {
   participacion_alex: '65000.00',
   participacion_otros: '0.00',
   minutos_trabajo: 480,
-  fecha_cobro: '2026-06-12',
+  fecha_cobro_1: '2026-06-12',
+  fecha_cobro_2: null,
   creado_por: 1,
 }
 
@@ -187,7 +188,8 @@ describe('formulario y datos de la API', () => {
     assert.equal(f.total, '80000.00')
     assert.equal(f.horas, '8')
     assert.equal(f.minutos, '0')
-    assert.equal(f.fechaCobro, '12-06-2026')
+    assert.equal(f.fechaCobro1, '12-06-2026')
+    assert.equal(f.fechaCobro2, '')
   })
 
   it('el alta parte vacía y con el mes que se está viendo', () => {
@@ -198,7 +200,8 @@ describe('formulario y datos de la API', () => {
     assert.equal(f.clienteId, null)
     assert.equal(f.casoId, null)
     assert.equal(f.concepto, '')
-    assert.equal(f.fechaCobro, '')
+    assert.equal(f.fechaCobro1, '')
+    assert.equal(f.fechaCobro2, '')
   })
 
   it('el alta envía montos con dos decimales, minutos, fecha ISO y null donde no hay dato', () => {
@@ -213,7 +216,8 @@ describe('formulario y datos de la API', () => {
       partOtros: '0',
       horas: '1',
       minutos: '30',
-      fechaCobro: '05-06-2026',
+      fechaCobro1: '05-06-2026',
+      fechaCobro2: '',
     }
     assert.deepEqual(datosDeAlta(f), {
       periodo: '2026-06',
@@ -227,15 +231,16 @@ describe('formulario y datos de la API', () => {
       pct_alex: '81.25',
       pct_otros: '0.00',
       minutos_trabajo: 90,
-      fecha_cobro: '2026-06-05',
+      fecha_cobro_1: '2026-06-05',
+      fecha_cobro_2: null,
       fecha_inicio: null,
       fecha_fin: null,
       factura: false,
       comentarios: null,
     })
-    const sinTiempo = datosDeAlta({ ...f, horas: '', minutos: '', fechaCobro: '' })
+    const sinTiempo = datosDeAlta({ ...f, horas: '', minutos: '', fechaCobro1: '' })
     assert.equal(sinTiempo.minutos_trabajo, null)
-    assert.equal(sinTiempo.fecha_cobro, null)
+    assert.equal(sinTiempo.fecha_cobro_1, null)
   })
 })
 
@@ -266,7 +271,7 @@ describe('validación del formulario', () => {
       partAlex: 'abc',
       partOtros: '100.01',
       horas: '-1',
-      fechaCobro: '31-02-2026',
+      fechaCobro1: '31-02-2026',
       anio: '1999',
     })
     for (const campo of [
@@ -275,7 +280,7 @@ describe('validación del formulario', () => {
       'partAlex',
       'partOtros',
       'tiempo',
-      'fechaCobro',
+      'fechaCobro1',
       'anio',
     ]) {
       assert.ok(errores[campo], campo)
@@ -323,13 +328,14 @@ describe('cambios que se envían al editar', () => {
       total: '90000',
       horas: '7',
       minutos: '30',
-      fechaCobro: '',
+      fechaCobro1: '',
+      fechaCobro2: '',
     }
     assert.deepEqual(cambiosDeHonorario(fila, f), {
       concepto: 'Otro',
       honorarios_total: '90000.00',
       minutos_trabajo: 450,
-      fecha_cobro: null,
+      fecha_cobro_1: null,
     })
   })
 
@@ -372,7 +378,8 @@ describe('errores del backend llevados al campo', () => {
     assert.equal(campoDeHonorarioConError(msg('caso_id')), 'casoId')
     assert.equal(campoDeHonorarioConError(msg('periodo')), 'anio')
     assert.equal(campoDeHonorarioConError(msg('minutos_trabajo')), 'tiempo')
-    assert.equal(campoDeHonorarioConError(msg('fecha_cobro')), 'fechaCobro')
+    assert.equal(campoDeHonorarioConError(msg('fecha_cobro_1')), 'fechaCobro1')
+    assert.equal(campoDeHonorarioConError(msg('fecha_cobro_2')), 'fechaCobro2')
     assert.equal(campoDeHonorarioConError(msg('pct_alex')), 'partAlex')
     assert.equal(campoDeHonorarioConError(msg('pct_equipo')), 'partEquipo')
     assert.equal(campoDeHonorarioConError(msg('pct_encargado')), 'partEncargado')
@@ -503,7 +510,8 @@ describe('diálogo y página: patrón de formulario y botones', () => {
       'part-otros',
       'horas',
       'minutos',
-      'fecha-cobro',
+      'fecha-cobro-1',
+      'fecha-cobro-2',
     ]) {
       assert.match(dialogo, new RegExp(`for="honorario-${id}"`), id)
     }
@@ -690,10 +698,10 @@ describe('fecha de cobro no posterior a hoy (87)', () => {
       clienteId: 9,
       concepto: 'x',
       total: '100',
-      fechaCobro: texto,
+      fechaCobro1: texto,
     })
-    assert.match(errores.fechaCobro, /no puede ser posterior a hoy/)
-    assert.match(errores.fechaCobro, /hoy o antes/)
+    assert.match(errores.fechaCobro1, /no puede ser posterior a hoy/)
+    assert.match(errores.fechaCobro1, /hoy o antes/)
   })
 })
 
@@ -739,6 +747,7 @@ describe('formulario en bloques y diálogo de cobro (87)', () => {
     assert.match(dialogo, /formatearMontoEnCampo/)
     assert.match(dialogo, /@blur=/)
     assert.match(dialogo, /:options="diaPermitidoParaCobro"/)
+    assert.match(dialogo, /:options="diasParaCobro2"/)
     assert.match(dialogo, /formularioComparable/)
   })
 
@@ -747,8 +756,9 @@ describe('formulario en bloques y diálogo de cobro (87)', () => {
     assert.match(cobro, /:persistent="guardando \|\| hayDatosSinGuardar"/)
     assert.match(cobro, /@shake="pedirDescartar"/)
     assert.match(cobro, /¿Descartar los cambios\?/)
-    assert.match(cobro, /fechaCobroFutura/)
+    assert.match(cobro, /erroresDeCobro/)
     assert.match(cobro, /:options="diaPermitidoParaCobro"/)
+    assert.match(cobro, /:options="diasParaCobro2"/)
     assert.doesNotMatch(cobro, /new Date\(['"`]/)
   })
 })

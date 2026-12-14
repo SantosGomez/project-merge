@@ -8,6 +8,7 @@ import { fileURLToPath } from 'url'
 
 import { crearHonorarioService } from '../src/services/honorarioService.js'
 import {
+  chipDeCobro,
   detalleDeMes,
   etiquetaTrabajos,
   filtrarOpcionesPorTexto,
@@ -20,14 +21,16 @@ import {
 
 const leer = (relativa) => readFileSync(fileURLToPath(new URL(relativa, import.meta.url)), 'utf8')
 
-const fila = (total, cobro = null) => ({
+// `cobro` = fecha de cobrado completo (las dos partes el mismo día).
+const fila = (total, cobro = null, cobro2 = cobro) => ({
   honorarios_total: total,
   participacion_encargado: '0.00',
   participacion_equipo: '0.00',
   participacion_alex: '0.00',
   participacion_otros: '0.00',
   minutos_trabajo: null,
-  fecha_cobro: cobro,
+  fecha_cobro_1: cobro,
+  fecha_cobro_2: cobro2,
 })
 
 describe('porCobrarEnCentavos', () => {
@@ -245,7 +248,7 @@ describe('página por año y componente de mes: texto', () => {
     assert.match(mes, /emit\('editar'/)
     assert.match(mes, /emit\('cobrar'/)
     assert.match(mes, /emit\('borrar'/)
-    assert.match(mes, /Marcar cobrado/)
+    assert.match(mes, /Registrar cobro/)
     assert.doesNotMatch(mes, /Capturar tiempo/)
     assert.match(mes, /encargadoDeFila\(/)
     for (const titulo of [
@@ -291,7 +294,7 @@ describe('recarga sin parpadeo (rebanada 85)', () => {
       pagina,
       /alCambiarMes\(periodoGuardado, true\)\s*resaltarFila\(guardado\.id\)\s*cargar\(\{ enSilencio: true \}\)/,
     )
-    assert.match(pagina, /Marcado como cobrado\.' \}\)[\s\S]*?cargar\(\{ enSilencio: true \}\)/)
+    assert.match(pagina, /Cobro guardado\.' \}\)[\s\S]*?cargar\(\{ enSilencio: true \}\)/)
     assert.match(pagina, /Fila borrada\.' \}\)\s*cargar\(\{ enSilencio: true \}\)/)
     assert.match(
       pagina,
@@ -350,7 +353,9 @@ describe('rebanada 86: montos sin huecos y sin modo «Capturar tiempo» (107)', 
   it('el modo «Capturar tiempo» se retiró y schedule queda para «Por cobrar»', () => {
     const mes = leer('../src/components/HonorariosMes.vue').replace(/\r\n/g, '\n')
     assert.doesNotMatch(mes, /timer|accionDeFila/)
-    assert.equal((mes.match(/'check_circle' : 'schedule'/g) || []).length, 2)
+    // Desde la 111 el chip sale de `chipDeCobro` (utils): «Por cobrar» conserva el icono schedule.
+    assert.equal((mes.match(/chipDeCobro\(/g) || []).length > 0, true)
+    assert.equal(chipDeCobro({}).icon, 'schedule')
   })
 })
 

@@ -30,7 +30,8 @@ const SELECCION = `
          h.pct_alex,
          h.pct_otros,
          h.minutos_trabajo,
-         DATE_FORMAT(h.fecha_cobro, '%Y-%m-%d') AS fecha_cobro,
+         DATE_FORMAT(h.fecha_cobro_1, '%Y-%m-%d') AS fecha_cobro_1,
+         DATE_FORMAT(h.fecha_cobro_2, '%Y-%m-%d') AS fecha_cobro_2,
          DATE_FORMAT(h.fecha_inicio, '%Y-%m-%d') AS fecha_inicio,
          DATE_FORMAT(h.fecha_fin, '%Y-%m-%d') AS fecha_fin,
          h.factura,
@@ -206,8 +207,8 @@ async function listarCasosDelCliente(clienteId) {
 async function crear(valores, creadoPor) {
   const resultado = await query(
     `INSERT INTO honorarios (periodo, encargado_id, cliente_id, caso_id, concepto, honorarios_total,
-       pct_encargado, pct_equipo, pct_alex, pct_otros, minutos_trabajo, fecha_cobro, fecha_inicio, fecha_fin, factura, comentarios, creado_por)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       pct_encargado, pct_equipo, pct_alex, pct_otros, minutos_trabajo, fecha_cobro_1, fecha_cobro_2, fecha_inicio, fecha_fin, factura, comentarios, creado_por)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       valores.periodo,
       valores.encargado_id,
@@ -220,7 +221,8 @@ async function crear(valores, creadoPor) {
       valores.pct_alex,
       valores.pct_otros,
       valores.minutos_trabajo,
-      valores.fecha_cobro,
+      valores.fecha_cobro_1,
+      valores.fecha_cobro_2,
       valores.fecha_inicio,
       valores.fecha_fin,
       valores.factura ? 1 : 0,
@@ -240,7 +242,8 @@ const COLUMNAS_EDITABLES = [
   'honorarios_total',
   ...CAMPOS_DE_PORCENTAJE,
   'minutos_trabajo',
-  'fecha_cobro',
+  'fecha_cobro_1',
+  'fecha_cobro_2',
   'fecha_inicio',
   'fecha_fin',
   'factura',

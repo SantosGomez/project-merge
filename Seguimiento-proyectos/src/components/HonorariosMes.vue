@@ -77,12 +77,18 @@
           <q-chip
             dense
             square
-            :icon="fila.fecha_cobro ? 'check_circle' : 'schedule'"
-            :color="fila.fecha_cobro ? 'dg-exito-fondo' : 'dg-aviso-fondo'"
-            :text-color="fila.fecha_cobro ? 'dg-exito' : 'dg-aviso-texto'"
+            :icon="chipDeCobro(fila).icon"
+            :color="chipDeCobro(fila).color"
+            :text-color="chipDeCobro(fila).textColor"
           >
-            {{ etiquetaCobro(fila.fecha_cobro) }}
+            {{ chipDeCobro(fila).etiqueta }}
           </q-chip>
+          <span
+            v-for="cobro in fechasDeCobro(fila)"
+            :key="cobro.numero"
+            class="honorarios-mes__fecha"
+            >Cobro {{ cobro.numero }}: {{ cobro.fecha }}</span
+          >
           <q-chip
             dense
             square
@@ -109,8 +115,8 @@
             flat
             no-caps
             icon="check_circle"
-            label="Marcar cobrado"
-            :aria-label="textoAccion('Marcar cobrado', fila)"
+            label="Registrar cobro"
+            :aria-label="textoAccion('Registrar cobro', fila)"
             class="accion-tonal accion-tonal--exito control-touch boton-presionable"
             @click="emit('cobrar', fila)"
           >
@@ -286,12 +292,19 @@
               dense
               square
               class="honorarios-mes__chip-cobro"
-              :icon="props.row.fecha_cobro ? 'check_circle' : 'schedule'"
-              :color="props.row.fecha_cobro ? 'dg-exito-fondo' : 'dg-aviso-fondo'"
-              :text-color="props.row.fecha_cobro ? 'dg-exito' : 'dg-aviso-texto'"
+              :icon="chipDeCobro(props.row).icon"
+              :color="chipDeCobro(props.row).color"
+              :text-color="chipDeCobro(props.row).textColor"
             >
-              {{ etiquetaCobro(props.row.fecha_cobro) }}
+              {{ chipDeCobro(props.row).etiqueta }}
             </q-chip>
+            <div
+              v-for="cobro in fechasDeCobro(props.row)"
+              :key="cobro.numero"
+              class="honorarios-mes__fecha"
+            >
+              Cobro {{ cobro.numero }}: {{ cobro.fecha }}
+            </div>
             <q-chip
               dense
               square
@@ -327,11 +340,11 @@
               round
               dense
               icon="check_circle"
-              :aria-label="textoAccion('Marcar cobrado', props.row)"
+              :aria-label="textoAccion('Registrar cobro', props.row)"
               class="accion-tonal accion-tonal--exito control-touch boton-presionable"
               @click="emit('cobrar', props.row)"
             >
-              <q-tooltip :delay="500">Marca la fila como cobrada.</q-tooltip>
+              <q-tooltip :delay="500">Registra la fecha del cobro 1 o del cobro 2.</q-tooltip>
             </q-btn>
             <!-- Fila ya cobrada: hueco del mismo ancho para que «Borrar» quede alineado en todas. -->
             <span v-else-if="veTodo" class="honorarios-mes__hueco-accion" aria-hidden="true" />
@@ -390,9 +403,10 @@ import {
   admiteMarcarCobrado,
   clienteDeFila,
   encargadoDeFila,
-  etiquetaCobro,
+  chipDeCobro,
   etiquetaFactura,
   fechaDeTrabajo,
+  fechasDeCobro,
   formatearMonto,
   formatearPorcentaje,
   formatearTiempo,
@@ -475,7 +489,7 @@ const columnas = [
     classes: 'honorarios-mes__cifra',
   },
   { name: 'periodo', label: 'Periodo', align: 'left', field: 'fecha_inicio' },
-  { name: 'cobro', label: 'Cobro', align: 'left', field: 'fecha_cobro' },
+  { name: 'cobro', label: 'Cobro', align: 'left', field: 'fecha_cobro_1' },
   // «Editar»: quien entra a la vista siempre tiene nivel edicion (107).
   { name: 'acciones', label: 'Acciones', align: 'center', field: 'id' },
 ]
@@ -585,7 +599,7 @@ const columnas = [
   align-items: flex-start;
 }
 
-/* «Cobrado el» y la fecha pueden ir en dos líneas, en vez de ensanchar la columna. */
+/* La etiqueta del cobro puede ir en dos líneas, en vez de ensanchar la columna. */
 .honorarios-mes__chip-cobro {
   height: auto;
   min-height: 24px;

@@ -12,7 +12,7 @@ const { iniciarServidor, peticion, iniciarSesion } = require('../soporte-pruebas
 const { query } = require('../src/config/db');
 const bitacora = require('../src/utils/bitacoraSeguridad');
 const { nivelPorOmision, puedeRecibirSeccion } = require('../src/config/permisos');
-const { migrarHonorarios, convertirParticipacionesAPorcentaje } = require('../src/utils/seed');
+const { migrarHonorarios, convertirParticipacionesAPorcentaje, copiarFechaCobroAlCobro1 } = require('../src/utils/seed');
 
 /**
  * Honorarios por mes (rebanada 66b): tabla, sección `honorarios`, API y alcance.
@@ -128,7 +128,11 @@ describe('tabla y catálogo', () => {
       assert.strictEqual(porNombre[pct]?.nulo, 'NO', pct);
     }
     assert.strictEqual(porNombre.minutos_trabajo?.nulo, 'YES');
-    assert.strictEqual(porNombre.fecha_cobro?.nulo, 'YES');
+    assert.strictEqual(porNombre.fecha_cobro_1?.tipo, 'date');
+    assert.strictEqual(porNombre.fecha_cobro_1?.nulo, 'YES');
+    assert.strictEqual(porNombre.fecha_cobro_2?.tipo, 'date');
+    assert.strictEqual(porNombre.fecha_cobro_2?.nulo, 'YES');
+    assert.ok(porNombre.fecha_cobro, 'fecha_cobro se conserva sin uso');
     assert.strictEqual(porNombre.caso_id?.nulo, 'YES');
   });
 
@@ -168,14 +172,16 @@ describe('acceso total: administrador, administrativo y contador con excepción 
         honorarios_total: '90000.00',
         pct_alex: '70.00',
         pct_equipo: '5.00',
-        fecha_cobro: '2026-06-12',
+        fecha_cobro_1: '2026-06-12',
         minutos_trabajo: 450,
       });
       assert.strictEqual(editada.statusCode, 200, JSON.stringify(editada.body));
       assert.strictEqual(editada.body.honorario.concepto, 'zz_test_ concepto nuevo');
       assert.strictEqual(editada.body.honorario.honorarios_total, '90000.00');
       assert.strictEqual(editada.body.honorario.participacion_equipo, '4500.00');
-      assert.strictEqual(editada.body.honorario.fecha_cobro, '2026-06-12');
+      assert.strictEqual(editada.body.honorario.fecha_cobro_1, '2026-06-12');
+      assert.strictEqual(editada.body.honorario.fecha_cobro_2, null);
+      assert.strictEqual('fecha_cobro' in editada.body.honorario, false);
       assert.strictEqual(editada.body.honorario.minutos_trabajo, 450);
 
       const borrada = await pedir(quien, 'DELETE', `/honorarios/${propia.id}`);
@@ -340,7 +346,8 @@ describe('montos y validaciones', () => {
     assert.strictEqual(f.participacion_otros, '0.00');
     assert.strictEqual(f.periodo, '2026-06-01');
     assert.strictEqual(f.minutos_trabajo, null);
-    assert.strictEqual(f.fecha_cobro, null);
+    assert.strictEqual(f.fecha_cobro_1, null);
+    assert.strictEqual(f.fecha_cobro_2, null);
     assert.strictEqual(f.caso_id, null);
     const g = await crear('administrador', { pct_encargado: null, pct_equipo: null, pct_alex: null, pct_otros: null });
     assert.strictEqual(g.pct_encargado, '0.00');
@@ -430,8 +437,11 @@ describe('montos y validaciones', () => {
       ['cliente_id', { cliente_id: ID_INEXISTENTE }],
       ['cliente_id', { cliente_id: clienteInactivo.id }],
       ['cliente_id', { cliente_id: undefined }],
-      ['fecha_cobro', { fecha_cobro: '2026-02-30' }],
-      ['fecha_cobro', { fecha_cobro: '12-06-2026' }],
+      ['fecha_cobro_1', { fecha_cobro_1: '2026-02-30' }],
+      ['fecha_cobro_1', { fecha_cobro_1: '12-06-2026' }],
+      ['fecha_cobro_2', { fecha_cobro_1: '2026-06-01', fecha_cobro_2: '2026-02-30' }],
+      ['fecha_cobro_2', { fecha_cobro_2: '2026-06-12' }],
+      ['fecha_cobro_2', { fecha_cobro_1: '2026-06-12', fecha_cobro_2: '2026-06-11' }],
       ['concepto', { concepto: '' }],
       ['concepto', { concepto: '   ' }],
       ['concepto', { concepto: 'x'.repeat(256) }],
@@ -447,39 +457,101 @@ describe('montos y validaciones', () => {
   });
 
   test('la fecha de cobro y los minutos aceptan null (por cobrar, sin tiempo)', async () => {
-    const f = await crear('administrador', { fecha_cobro: '2026-06-15', minutos_trabajo: 60 });
-    const r = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { fecha_cobro: null, minutos_trabajo: null });
+    const f = await crear('administrador', { fecha_cobro_1: '2026-06-15', minutos_trabajo: 60 });
+    const r = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { fecha_cobro_1: null, minutos_trabajo: null });
     assert.strictEqual(r.statusCode, 200);
-    assert.strictEqual(r.body.honorario.fecha_cobro, null);
+    assert.strictEqual(r.body.honorario.fecha_cobro_1, null);
     assert.strictEqual(r.body.honorario.minutos_trabajo, null);
   });
 
-  test('una fecha de cobro posterior a hoy da 400 en alta y edición; hoy se acepta', async () => {
+  test('una fecha del cobro 1 posterior a hoy da 400 en alta y edición; hoy se acepta', async () => {
     const aTexto = (d) =>
       `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const hoy = new Date();
     const manana = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1);
     const [{ antes }] = await query('SELECT COUNT(*) AS antes FROM honorarios');
 
-    const altaFutura = await pedir('administrador', 'POST', '/honorarios', fila({ fecha_cobro: aTexto(manana) }));
+    const altaFutura = await pedir('administrador', 'POST', '/honorarios', fila({ fecha_cobro_1: aTexto(manana) }));
     assert.strictEqual(altaFutura.statusCode, 400);
-    assert.match(altaFutura.body.mensaje, / sobre [^:]*fecha_cobro[^:]*: /);
+    assert.match(altaFutura.body.mensaje, / sobre [^:]*fecha_cobro_1[^:]*: /);
     const [{ despues }] = await query('SELECT COUNT(*) AS despues FROM honorarios');
     assert.strictEqual(Number(despues), Number(antes));
 
-    const altaHoy = await crear('administrador', { fecha_cobro: aTexto(hoy) });
-    assert.strictEqual(altaHoy.fecha_cobro, aTexto(hoy));
+    const altaHoy = await crear('administrador', { fecha_cobro_1: aTexto(hoy) });
+    assert.strictEqual(altaHoy.fecha_cobro_1, aTexto(hoy));
 
     const f = await crear('administrador', {});
-    const edicionFutura = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { fecha_cobro: aTexto(manana) });
+    const edicionFutura = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { fecha_cobro_1: aTexto(manana) });
     assert.strictEqual(edicionFutura.statusCode, 400);
-    assert.match(edicionFutura.body.mensaje, / sobre [^:]*fecha_cobro[^:]*: /);
-    const [dato] = await query('SELECT fecha_cobro FROM honorarios WHERE id = ?', [f.id]);
-    assert.strictEqual(dato.fecha_cobro, null);
+    assert.match(edicionFutura.body.mensaje, / sobre [^:]*fecha_cobro_1[^:]*: /);
+    const [dato] = await query('SELECT fecha_cobro_1 FROM honorarios WHERE id = ?', [f.id]);
+    assert.strictEqual(dato.fecha_cobro_1, null);
 
-    const edicionHoy = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { fecha_cobro: aTexto(hoy) });
+    const edicionHoy = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { fecha_cobro_1: aTexto(hoy) });
     assert.strictEqual(edicionHoy.statusCode, 200);
-    assert.strictEqual(edicionHoy.body.honorario.fecha_cobro, aTexto(hoy));
+    assert.strictEqual(edicionHoy.body.honorario.fecha_cobro_1, aTexto(hoy));
+  });
+
+  test('el cobro en dos partes: la 2 exige la 1, no va antes que ella y ninguna es posterior a hoy', async () => {
+    const aTexto = (d) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const hoy = new Date();
+    const manana = aTexto(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1));
+
+    const completa = await crear('administrador', { fecha_cobro_1: '2026-06-10', fecha_cobro_2: '2026-06-10' });
+    assert.strictEqual(completa.fecha_cobro_1, '2026-06-10');
+    assert.strictEqual(completa.fecha_cobro_2, '2026-06-10');
+
+    const f = await crear('administrador', {});
+    const sinUno = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { fecha_cobro_2: '2026-06-12' });
+    assert.strictEqual(sinUno.statusCode, 400);
+    assert.match(sinUno.body.mensaje, / sobre el campo fecha_cobro_2: /);
+
+    const futura = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { fecha_cobro_1: '2026-06-01', fecha_cobro_2: manana });
+    assert.strictEqual(futura.statusCode, 400);
+    assert.match(futura.body.mensaje, / sobre el campo fecha_cobro_2: /);
+
+    const primera = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { fecha_cobro_1: '2026-06-12' });
+    assert.strictEqual(primera.statusCode, 200);
+    assert.strictEqual(primera.body.honorario.fecha_cobro_2, null);
+
+    // Cambiar solo la 2 contra la 1 guardada también se valida.
+    const antes = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { fecha_cobro_2: '2026-06-11' });
+    assert.strictEqual(antes.statusCode, 400);
+    assert.match(antes.body.mensaje, / sobre el campo fecha_cobro_2: /);
+
+    const segunda = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { fecha_cobro_2: '2026-06-20' });
+    assert.strictEqual(segunda.statusCode, 200);
+    assert.strictEqual(segunda.body.honorario.fecha_cobro_1, '2026-06-12');
+    assert.strictEqual(segunda.body.honorario.fecha_cobro_2, '2026-06-20');
+  });
+
+  test('desmarcar el cobro: la 2 sola se puede quitar; quitar la 1 con la 2 puesta se rechaza; ambas a la vez, sí', async () => {
+    const f = await crear('administrador', { fecha_cobro_1: '2026-06-10', fecha_cobro_2: '2026-06-15' });
+
+    const quitar1 = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { fecha_cobro_1: null });
+    assert.strictEqual(quitar1.statusCode, 400);
+    assert.match(quitar1.body.mensaje, / sobre el campo fecha_cobro_2: /);
+    const [intacta] = await query('SELECT fecha_cobro_1, fecha_cobro_2 FROM honorarios WHERE id = ?', [f.id]);
+    assert.ok(intacta.fecha_cobro_1 && intacta.fecha_cobro_2);
+
+    const quitar2 = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { fecha_cobro_2: null });
+    assert.strictEqual(quitar2.statusCode, 200);
+    assert.strictEqual(quitar2.body.honorario.fecha_cobro_1, '2026-06-10');
+    assert.strictEqual(quitar2.body.honorario.fecha_cobro_2, null);
+
+    const g = await crear('administrador', { fecha_cobro_1: '2026-06-10', fecha_cobro_2: '2026-06-15' });
+    const ambas = await pedir('administrador', 'PATCH', `/honorarios/${g.id}`, { fecha_cobro_1: null, fecha_cobro_2: null });
+    assert.strictEqual(ambas.statusCode, 200);
+    assert.strictEqual(ambas.body.honorario.fecha_cobro_1, null);
+    assert.strictEqual(ambas.body.honorario.fecha_cobro_2, null);
+  });
+
+  test('la fecha_cobro vieja ya no se acepta como campo editable', async () => {
+    const f = await crear('administrador', {});
+    const r = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { fecha_cobro: '2026-06-12' });
+    assert.strictEqual(r.statusCode, 400);
+    assert.match(r.body.mensaje, / sobre el campo fecha_cobro: /);
   });
 
   test('PATCH y DELETE de una fila que no existe dan 404; un id no numérico da 400', async () => {
@@ -941,5 +1013,22 @@ describe('fechas de inicio y fin, factura y comentarios (rebanada 110)', () => {
        AND COLUMN_NAME IN ('fecha_inicio', 'fecha_fin', 'factura', 'comentarios')`,
     );
     assert.strictEqual(Number(columnas[0].n), 4);
+  });
+
+  test('migración del cobro: fecha_cobro se copia a fecha_cobro_1 solo al crear la columna, nunca al repetir el arranque', async () => {
+    // Fila «vieja»: solo fecha_cobro (la columna sin uso). Repetir la migración no la copia (las columnas ya existen).
+    const f = await crear('administrador', {});
+    await query("UPDATE honorarios SET fecha_cobro = '2026-05-05', fecha_cobro_1 = NULL, fecha_cobro_2 = NULL WHERE id = ?", [f.id]);
+    await migrarHonorarios();
+    const [sinCopiar] = await query('SELECT fecha_cobro_1 FROM honorarios WHERE id = ?', [f.id]);
+    assert.strictEqual(sinCopiar.fecha_cobro_1, null);
+    // La copia única (la que corre al crear la columna) deja el cobro 1 con la fecha vieja y no pisa lo capturado.
+    const g = await crear('administrador', { fecha_cobro_1: '2026-06-01' });
+    await query("UPDATE honorarios SET fecha_cobro = '2026-05-09' WHERE id = ?", [g.id]);
+    await copiarFechaCobroAlCobro1([f.id, g.id]);
+    const [copiada] = await query('SELECT DATE_FORMAT(fecha_cobro_1, "%Y-%m-%d") AS c1 FROM honorarios WHERE id = ?', [f.id]);
+    const [intacta] = await query('SELECT DATE_FORMAT(fecha_cobro_1, "%Y-%m-%d") AS c1 FROM honorarios WHERE id = ?', [g.id]);
+    assert.strictEqual(copiada.c1, '2026-05-05');
+    assert.strictEqual(intacta.c1, '2026-06-01');
   });
 });

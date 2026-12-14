@@ -747,7 +747,7 @@ async function migrarUnificacion() {
 
 /**
  * Rebanada 66b: honorarios por mes. Idempotente y sin tocar las tablas existentes.
- * Los montos son DECIMAL (nunca FLOAT); el tiempo de trabajo se guarda en minutos; «cobrado» = tiene `fecha_cobro`.
+ * Los montos son DECIMAL (nunca FLOAT); el tiempo de trabajo se guarda en minutos; «cobrado» = tiene `fecha_cobro_1` y `fecha_cobro_2` (rebanada 111).
  * Si se borra el caso ligado, la fila se conserva con `caso_id` en NULL.
  */
 async function migrarHonorarios() {
@@ -769,6 +769,8 @@ async function migrarHonorarios() {
       pct_otros DECIMAL(5,2) NOT NULL DEFAULT 0,
       minutos_trabajo INT NULL,
       fecha_cobro DATE NULL,
+      fecha_cobro_1 DATE NULL,
+      fecha_cobro_2 DATE NULL,
       fecha_inicio DATE NULL,
       fecha_fin DATE NULL,
       factura TINYINT(1) NOT NULL DEFAULT 0,
@@ -808,6 +810,29 @@ async function migrarHonorarios() {
       await query(`ALTER TABLE honorarios ADD COLUMN ${columna} ${definicion}`);
     }
   }
+  // Rebanada 111: el cobro se divide en dos fechas. `fecha_cobro` queda sin uso y no se toca; su valor pasa a
+  // `fecha_cobro_1` una sola vez, en el arranque que crea la columna (después, un cobro 1 vacío es un cobro quitado).
+  const faltaCobro1 = !(await columnaExiste('honorarios', 'fecha_cobro_1'));
+  if (faltaCobro1) {
+    await query('ALTER TABLE honorarios ADD COLUMN fecha_cobro_1 DATE NULL');
+    await copiarFechaCobroAlCobro1();
+  }
+  if (!(await columnaExiste('honorarios', 'fecha_cobro_2'))) {
+    await query('ALTER TABLE honorarios ADD COLUMN fecha_cobro_2 DATE NULL');
+  }
+}
+
+/**
+ * Rebanada 111: copia `fecha_cobro` a `fecha_cobro_1` en las filas que aún no tienen cobro 1. Corre solo al crear la
+ * columna; `ids` (opcional) limita la copia a esas filas.
+ * @param {number[]|null} [ids]
+ */
+async function copiarFechaCobroAlCobro1(ids = null) {
+  const filtro = ids ? `AND id IN (${ids.map(() => '?').join(', ')})` : '';
+  await query(
+    `UPDATE honorarios SET fecha_cobro_1 = fecha_cobro WHERE fecha_cobro IS NOT NULL AND fecha_cobro_1 IS NULL ${filtro}`,
+    ids ?? [],
+  );
 }
 
 /**
@@ -1216,4 +1241,5 @@ module.exports = {
   rellenarClienteId,
   migrarHonorarios,
   convertirParticipacionesAPorcentaje,
+  copiarFechaCobroAlCobro1,
 };

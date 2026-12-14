@@ -537,20 +537,20 @@
           </div>
 
           <div class="form-group">
-            <label for="honorario-fecha-cobro" class="form-label">Fecha de cobro</label>
+            <label for="honorario-fecha-cobro-1" class="form-label">Fecha del cobro 1</label>
             <q-input
-              v-model="form.fechaCobro"
-              for="honorario-fecha-cobro"
+              v-model="form.fechaCobro1"
+              for="honorario-fecha-cobro-1"
               type="text"
               placeholder="DD-MM-AAAA"
               maxlength="10"
               outlined
               dense
               class="input-moderno"
-              aria-describedby="honorario-fecha-cobro-ayuda"
-              :error="!!errorDeCampo('fechaCobro')"
-              :error-message="errorDeCampo('fechaCobro')"
-              @update:model-value="quitarError('fechaCobro')"
+              aria-describedby="honorario-fecha-cobro-1-ayuda"
+              :error="!!errorDeCampo('fechaCobro1')"
+              :error-message="errorDeCampo('fechaCobro1')"
+              @update:model-value="quitarError('fechaCobro1')"
             >
               <template #prepend><q-icon name="paid" /></template>
               <template #append>
@@ -560,7 +560,7 @@
                   dense
                   icon="event"
                   color="dg-acento"
-                  aria-label="Abrir calendario de la fecha de cobro"
+                  aria-label="Abrir calendario de la fecha del cobro 1"
                 >
                   <q-popup-proxy
                     :breakpoint="700"
@@ -569,11 +569,11 @@
                     :transition-duration="180"
                   >
                     <q-date
-                      v-model="form.fechaCobro"
+                      v-model="form.fechaCobro1"
                       mask="DD-MM-YYYY"
                       :options="diaPermitidoParaCobro"
                       today-btn
-                      @update:model-value="quitarError('fechaCobro')"
+                      @update:model-value="quitarError('fechaCobro1')"
                     >
                       <div class="row justify-end">
                         <q-btn v-close-popup label="Listo" color="primary" flat no-caps />
@@ -583,8 +583,61 @@
                 </q-btn>
               </template>
             </q-input>
-            <p id="honorario-fecha-cobro-ayuda" class="form-help">
+            <p id="honorario-fecha-cobro-1-ayuda" class="form-help">
               Formato DD-MM-AAAA. Déjala vacía si todavía no se cobra.
+            </p>
+          </div>
+
+          <div class="form-group">
+            <label for="honorario-fecha-cobro-2" class="form-label">Fecha del cobro 2</label>
+            <q-input
+              v-model="form.fechaCobro2"
+              for="honorario-fecha-cobro-2"
+              type="text"
+              placeholder="DD-MM-AAAA"
+              maxlength="10"
+              outlined
+              dense
+              class="input-moderno"
+              aria-describedby="honorario-fecha-cobro-2-ayuda"
+              :error="!!errorDeCampo('fechaCobro2')"
+              :error-message="errorDeCampo('fechaCobro2')"
+              @update:model-value="quitarError('fechaCobro2')"
+            >
+              <template #prepend><q-icon name="paid" /></template>
+              <template #append>
+                <q-btn
+                  flat
+                  round
+                  dense
+                  icon="event"
+                  color="dg-acento"
+                  aria-label="Abrir calendario de la fecha del cobro 2"
+                >
+                  <q-popup-proxy
+                    :breakpoint="700"
+                    transition-show="jump-down"
+                    transition-hide="jump-up"
+                    :transition-duration="180"
+                  >
+                    <q-date
+                      v-model="form.fechaCobro2"
+                      mask="DD-MM-YYYY"
+                      :options="diasParaCobro2"
+                      today-btn
+                      @update:model-value="quitarError('fechaCobro2')"
+                    >
+                      <div class="row justify-end">
+                        <q-btn v-close-popup label="Listo" color="primary" flat no-caps />
+                      </div>
+                    </q-date>
+                  </q-popup-proxy>
+                </q-btn>
+              </template>
+            </q-input>
+            <p id="honorario-fecha-cobro-2-ayuda" class="form-help">
+              Formato DD-MM-AAAA. Con las dos fechas, el honorario queda Cobrado. Necesita la fecha
+              del cobro 1.
             </p>
           </div>
 
@@ -794,6 +847,9 @@ const opcionesEncargado = computed(() =>
 
 // La fecha final no deja elegir días anteriores a la de inicio (sin el tope de «hasta hoy» de la de cobro).
 const diasParaFechaFin = (dia) => diaPermitidoParaFechaFin(dia, form.fechaInicio)
+// El cobro 2 no deja elegir días futuros ni anteriores al cobro 1.
+const diasParaCobro2 = (dia) =>
+  diaPermitidoParaCobro(dia) && diaPermitidoParaFechaFin(dia, form.fechaCobro1)
 
 const participaciones = computed(() => [
   form.partEncargado,

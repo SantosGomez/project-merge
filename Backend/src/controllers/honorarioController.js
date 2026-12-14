@@ -130,15 +130,18 @@ function normalizarCampo(campo, valor) {
         ? errorDeCampo(campo, 'El tiempo de trabajo no es válido', 'Escribe los minutos como un número entero de cero o más')
         : { valor: minutos };
     }
-    case 'fecha_cobro':
+    case 'fecha_cobro_1':
+    case 'fecha_cobro_2': {
+      const numero = campo === 'fecha_cobro_1' ? '1' : '2';
       if (valor === null) return { valor: null };
       if (typeof valor !== 'string' || !esFechaReal(valor)) {
-        return errorDeCampo(campo, 'La fecha de cobro no es válida', 'Escribe una fecha real con el formato AAAA-MM-DD');
+        return errorDeCampo(campo, `La fecha del cobro ${numero} no es válida`, 'Escribe una fecha real con el formato AAAA-MM-DD');
       }
       // AAAA-MM-DD se compara como texto contra la fecha local de hoy.
       return valor > fechaDeHoy()
-        ? errorDeCampo(campo, 'La fecha de cobro es posterior a hoy', 'Escribe la fecha en que se cobró, hoy o antes')
+        ? errorDeCampo(campo, `La fecha del cobro ${numero} es posterior a hoy`, 'Escribe la fecha en que se cobró, hoy o antes')
         : { valor };
+    }
     case 'fecha_inicio':
     case 'fecha_fin':
       // Pueden ser futuras: no tienen el tope de «hasta hoy» de la fecha de cobro.
@@ -198,6 +201,13 @@ async function validarFila(final, cambiados) {
     !(await HonorarioModel.casoEsDelCliente(final.caso_id, final.cliente_id))
   ) {
     return errorDeCampo('caso_id', 'El caso no existe o es de otro cliente', 'Elige un caso del mismo cliente o déjalo vacío');
+  }
+  // El cobro 2 necesita el 1 (quitar el 1 con el 2 puesto se rechaza: hay que quitar el 2 primero o ambos a la vez).
+  if (final.fecha_cobro_2 && !final.fecha_cobro_1) {
+    return errorDeCampo('fecha_cobro_2', 'El cobro 2 no puede existir sin el cobro 1', 'Escribe primero la fecha del cobro 1 o quita también la del cobro 2');
+  }
+  if (final.fecha_cobro_1 && final.fecha_cobro_2 && final.fecha_cobro_2 < final.fecha_cobro_1) {
+    return errorDeCampo('fecha_cobro_2', 'La fecha del cobro 2 es anterior a la del cobro 1', 'Escribe una fecha del cobro 2 igual o posterior a la del cobro 1');
   }
   if (final.fecha_inicio && final.fecha_fin && final.fecha_fin < final.fecha_inicio) {
     // AAAA-MM-DD se compara como texto.
@@ -273,7 +283,8 @@ async function crear(req, res) {
     pct_alex: '0.00',
     pct_otros: '0.00',
     minutos_trabajo: null,
-    fecha_cobro: null,
+    fecha_cobro_1: null,
+    fecha_cobro_2: null,
     fecha_inicio: null,
     fecha_fin: null,
     factura: false,

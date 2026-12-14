@@ -34,7 +34,8 @@ const fila = (extra) => ({
   participacion_alex: '30.05',
   participacion_otros: '0.10',
   minutos_trabajo: 90,
-  fecha_cobro: null,
+  fecha_cobro_1: null,
+  fecha_cobro_2: null,
   ...extra,
 })
 
@@ -48,7 +49,17 @@ describe('fechaDeHoy', () => {
 describe('admiteMarcarCobrado', () => {
   it('solo con edicion y en filas por cobrar', () => {
     assert.equal(admiteMarcarCobrado(sesion('edicion'), fila()), true)
-    assert.equal(admiteMarcarCobrado(sesion('edicion'), fila({ fecha_cobro: '2026-12-01' })), false)
+    assert.equal(
+      admiteMarcarCobrado(
+        sesion('edicion'),
+        fila({ fecha_cobro_1: '2026-12-01', fecha_cobro_2: '2026-12-05' }),
+      ),
+      false,
+    )
+    assert.equal(
+      admiteMarcarCobrado(sesion('edicion'), fila({ fecha_cobro_1: '2026-12-01' })),
+      true,
+    )
     assert.equal(admiteMarcarCobrado(sesion('lectura'), fila()), false)
     assert.equal(admiteMarcarCobrado(sesion('sin_acceso'), fila()), false)
   })
@@ -57,21 +68,22 @@ describe('admiteMarcarCobrado', () => {
 describe('filtrarFilas', () => {
   const filas = [
     fila({ id: 1, encargado_id: 5 }),
-    fila({ id: 2, encargado_id: 6, fecha_cobro: '2026-12-02' }),
+    fila({ id: 2, encargado_id: 6, fecha_cobro_1: '2026-12-02', fecha_cobro_2: '2026-12-03' }),
     fila({ id: 3, encargado_id: 6 }),
+    fila({ id: 4, encargado_id: 5, fecha_cobro_1: '2026-12-02' }),
   ]
 
   it('sin filtros devuelve todo', () => {
     assert.deepEqual(
       filtrarFilas(filas, { encargado: 'todos', cobro: 'todos' }).map((f) => f.id),
-      [1, 2, 3],
+      [1, 2, 3, 4],
     )
   })
 
   it('filtra por encargado y por cobro, juntos o por separado', () => {
     const ids = (filtros) => filtrarFilas(filas, filtros).map((f) => f.id)
     assert.deepEqual(ids({ encargado: 6, cobro: 'todos' }), [2, 3])
-    assert.deepEqual(ids({ encargado: 'todos', cobro: 'por_cobrar' }), [1, 3])
+    assert.deepEqual(ids({ encargado: 'todos', cobro: 'por_cobrar' }), [1, 3, 4])
     assert.deepEqual(ids({ encargado: 'todos', cobro: 'cobrados' }), [2])
     assert.deepEqual(ids({ encargado: 6, cobro: 'por_cobrar' }), [3])
     assert.deepEqual(ids({ encargado: 99, cobro: 'todos' }), [])
@@ -156,9 +168,10 @@ describe('página y diálogo de cobro: texto', () => {
   const mes = leer('../src/components/HonorariosMes.vue')
   const cobro = leer('../src/components/HonorarioCobroDialog.vue')
 
-  it('el diálogo de cobro envía solo fecha_cobro y usa el patrón de diálogos', () => {
+  it('el diálogo de cobro envía fecha_cobro_1 y fecha_cobro_2 y usa el patrón de diálogos', () => {
     assert.match(cobro, /fechaADominioBackend/)
-    assert.match(cobro, /fecha_cobro/)
+    assert.match(cobro, /fecha_cobro_1/)
+    assert.match(cobro, /fecha_cobro_2/)
     assert.match(cobro, /editar\(/)
     assert.match(cobro, /dialogo-entra/)
     assert.match(cobro, /dialogo-sale/)
@@ -170,13 +183,13 @@ describe('página y diálogo de cobro: texto', () => {
     assert.doesNotMatch(cobro, /new Date\(['"`]/)
   })
 
-  it('la página ofrece Marcar cobrado, Borrar y los dos filtros', () => {
-    assert.match(mes, /Marcar cobrado/)
+  it('la página ofrece Registrar cobro, Borrar y los dos filtros', () => {
+    assert.match(mes, /Registrar cobro/)
     assert.match(mes, /Borrar/)
     assert.match(pagina, /Borrar/)
     assert.match(pagina, /No se puede deshacer/i)
     assert.match(pagina, /Fila borrada\./)
-    assert.match(pagina, /Marcado como cobrado\./)
+    assert.match(pagina, /Cobro guardado\./)
     assert.match(pagina, /Quitar filtros/)
     assert.match(pagina, /Totales de \${mes\.nombreCompleto} con los filtros/)
     // El texto del mes sin filas visibles vive en `detalleDeMes` (utils).
