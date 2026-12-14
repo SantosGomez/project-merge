@@ -721,6 +721,14 @@ describe('formulario en bloques y diálogo de cobro (87)', () => {
     )
   })
 
+  it('«Tiempo y cobro» solo aparece al editar, no al registrar', () => {
+    const desde = dialogo.indexOf('<template v-if="honorario">')
+    assert.ok(desde > -1)
+    assert.ok(desde < dialogo.indexOf('Tiempo y cobro</h3>'))
+    const bloque = dialogo.slice(desde, dialogo.indexOf('<ErrorState'))
+    assert.ok(bloque.lastIndexOf('</template>') > bloque.indexOf('honorario-fecha-cobro-2-ayuda'))
+  })
+
   it('textos nuevos del reparto', () => {
     assert.match(dialogo, /Honorario total \+ IVA/)
     assert.doesNotMatch(dialogo, /Total de honorarios/)

@@ -490,156 +490,159 @@
             <span>{{ errorDeCampo('reparto') }}</span>
           </p>
 
-          <h3 class="honorario-form__bloque honorario-form__ancho-completo">Tiempo y cobro</h3>
+          <!-- Tiempo y cobro solo al editar: al registrar un honorario aún no hay tiempo ni cobro. -->
+          <template v-if="honorario">
+            <h3 class="honorario-form__bloque honorario-form__ancho-completo">Tiempo y cobro</h3>
 
-          <div class="form-group">
-            <label for="honorario-horas" class="form-label">Tiempo de trabajo: horas</label>
-            <q-input
-              v-model="form.horas"
-              for="honorario-horas"
-              type="text"
-              inputmode="numeric"
-              maxlength="4"
-              suffix="h"
-              outlined
-              dense
-              class="input-moderno"
-              aria-describedby="honorario-tiempo-ayuda"
-              :error="!!errorDeCampo('tiempo')"
-              @update:model-value="quitarError('tiempo')"
-            >
-              <template #prepend><q-icon name="timer" /></template>
-            </q-input>
-            <p id="honorario-tiempo-ayuda" class="form-help">
-              Deja horas y minutos vacíos si todavía no hay tiempo registrado.
-            </p>
-          </div>
+            <div class="form-group">
+              <label for="honorario-horas" class="form-label">Tiempo de trabajo: horas</label>
+              <q-input
+                v-model="form.horas"
+                for="honorario-horas"
+                type="text"
+                inputmode="numeric"
+                maxlength="4"
+                suffix="h"
+                outlined
+                dense
+                class="input-moderno"
+                aria-describedby="honorario-tiempo-ayuda"
+                :error="!!errorDeCampo('tiempo')"
+                @update:model-value="quitarError('tiempo')"
+              >
+                <template #prepend><q-icon name="timer" /></template>
+              </q-input>
+              <p id="honorario-tiempo-ayuda" class="form-help">
+                Deja horas y minutos vacíos si todavía no hay tiempo registrado.
+              </p>
+            </div>
 
-          <div class="form-group">
-            <label for="honorario-minutos" class="form-label">Tiempo de trabajo: minutos</label>
-            <q-input
-              v-model="form.minutos"
-              for="honorario-minutos"
-              type="text"
-              inputmode="numeric"
-              maxlength="2"
-              suffix="min"
-              outlined
-              dense
-              class="input-moderno"
-              aria-describedby="honorario-tiempo-ayuda"
-              :error="!!errorDeCampo('tiempo')"
-              :error-message="errorDeCampo('tiempo')"
-              @update:model-value="quitarError('tiempo')"
-            >
-              <template #prepend><q-icon name="hourglass_bottom" /></template>
-            </q-input>
-          </div>
+            <div class="form-group">
+              <label for="honorario-minutos" class="form-label">Tiempo de trabajo: minutos</label>
+              <q-input
+                v-model="form.minutos"
+                for="honorario-minutos"
+                type="text"
+                inputmode="numeric"
+                maxlength="2"
+                suffix="min"
+                outlined
+                dense
+                class="input-moderno"
+                aria-describedby="honorario-tiempo-ayuda"
+                :error="!!errorDeCampo('tiempo')"
+                :error-message="errorDeCampo('tiempo')"
+                @update:model-value="quitarError('tiempo')"
+              >
+                <template #prepend><q-icon name="hourglass_bottom" /></template>
+              </q-input>
+            </div>
 
-          <div class="form-group">
-            <label for="honorario-fecha-cobro-1" class="form-label">Fecha del cobro 1</label>
-            <q-input
-              v-model="form.fechaCobro1"
-              for="honorario-fecha-cobro-1"
-              type="text"
-              placeholder="DD-MM-AAAA"
-              maxlength="10"
-              outlined
-              dense
-              class="input-moderno"
-              aria-describedby="honorario-fecha-cobro-1-ayuda"
-              :error="!!errorDeCampo('fechaCobro1')"
-              :error-message="errorDeCampo('fechaCobro1')"
-              @update:model-value="quitarError('fechaCobro1')"
-            >
-              <template #prepend><q-icon name="paid" /></template>
-              <template #append>
-                <q-btn
-                  flat
-                  round
-                  dense
-                  icon="event"
-                  color="dg-acento"
-                  aria-label="Abrir calendario de la fecha del cobro 1"
-                >
-                  <q-popup-proxy
-                    :breakpoint="700"
-                    transition-show="jump-down"
-                    transition-hide="jump-up"
-                    :transition-duration="180"
+            <div class="form-group">
+              <label for="honorario-fecha-cobro-1" class="form-label">Fecha del cobro 1</label>
+              <q-input
+                v-model="form.fechaCobro1"
+                for="honorario-fecha-cobro-1"
+                type="text"
+                placeholder="DD-MM-AAAA"
+                maxlength="10"
+                outlined
+                dense
+                class="input-moderno"
+                aria-describedby="honorario-fecha-cobro-1-ayuda"
+                :error="!!errorDeCampo('fechaCobro1')"
+                :error-message="errorDeCampo('fechaCobro1')"
+                @update:model-value="quitarError('fechaCobro1')"
+              >
+                <template #prepend><q-icon name="paid" /></template>
+                <template #append>
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    icon="event"
+                    color="dg-acento"
+                    aria-label="Abrir calendario de la fecha del cobro 1"
                   >
-                    <q-date
-                      v-model="form.fechaCobro1"
-                      mask="DD-MM-YYYY"
-                      :options="diaPermitidoParaCobro"
-                      today-btn
-                      @update:model-value="quitarError('fechaCobro1')"
+                    <q-popup-proxy
+                      :breakpoint="700"
+                      transition-show="jump-down"
+                      transition-hide="jump-up"
+                      :transition-duration="180"
                     >
-                      <div class="row justify-end">
-                        <q-btn v-close-popup label="Listo" color="primary" flat no-caps />
-                      </div>
-                    </q-date>
-                  </q-popup-proxy>
-                </q-btn>
-              </template>
-            </q-input>
-            <p id="honorario-fecha-cobro-1-ayuda" class="form-help">
-              Formato DD-MM-AAAA. Déjala vacía si todavía no se cobra.
-            </p>
-          </div>
+                      <q-date
+                        v-model="form.fechaCobro1"
+                        mask="DD-MM-YYYY"
+                        :options="diaPermitidoParaCobro"
+                        today-btn
+                        @update:model-value="quitarError('fechaCobro1')"
+                      >
+                        <div class="row justify-end">
+                          <q-btn v-close-popup label="Listo" color="primary" flat no-caps />
+                        </div>
+                      </q-date>
+                    </q-popup-proxy>
+                  </q-btn>
+                </template>
+              </q-input>
+              <p id="honorario-fecha-cobro-1-ayuda" class="form-help">
+                Formato DD-MM-AAAA. Déjala vacía si todavía no se cobra.
+              </p>
+            </div>
 
-          <div class="form-group">
-            <label for="honorario-fecha-cobro-2" class="form-label">Fecha del cobro 2</label>
-            <q-input
-              v-model="form.fechaCobro2"
-              for="honorario-fecha-cobro-2"
-              type="text"
-              placeholder="DD-MM-AAAA"
-              maxlength="10"
-              outlined
-              dense
-              class="input-moderno"
-              aria-describedby="honorario-fecha-cobro-2-ayuda"
-              :error="!!errorDeCampo('fechaCobro2')"
-              :error-message="errorDeCampo('fechaCobro2')"
-              @update:model-value="quitarError('fechaCobro2')"
-            >
-              <template #prepend><q-icon name="paid" /></template>
-              <template #append>
-                <q-btn
-                  flat
-                  round
-                  dense
-                  icon="event"
-                  color="dg-acento"
-                  aria-label="Abrir calendario de la fecha del cobro 2"
-                >
-                  <q-popup-proxy
-                    :breakpoint="700"
-                    transition-show="jump-down"
-                    transition-hide="jump-up"
-                    :transition-duration="180"
+            <div class="form-group">
+              <label for="honorario-fecha-cobro-2" class="form-label">Fecha del cobro 2</label>
+              <q-input
+                v-model="form.fechaCobro2"
+                for="honorario-fecha-cobro-2"
+                type="text"
+                placeholder="DD-MM-AAAA"
+                maxlength="10"
+                outlined
+                dense
+                class="input-moderno"
+                aria-describedby="honorario-fecha-cobro-2-ayuda"
+                :error="!!errorDeCampo('fechaCobro2')"
+                :error-message="errorDeCampo('fechaCobro2')"
+                @update:model-value="quitarError('fechaCobro2')"
+              >
+                <template #prepend><q-icon name="paid" /></template>
+                <template #append>
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    icon="event"
+                    color="dg-acento"
+                    aria-label="Abrir calendario de la fecha del cobro 2"
                   >
-                    <q-date
-                      v-model="form.fechaCobro2"
-                      mask="DD-MM-YYYY"
-                      :options="diasParaCobro2"
-                      today-btn
-                      @update:model-value="quitarError('fechaCobro2')"
+                    <q-popup-proxy
+                      :breakpoint="700"
+                      transition-show="jump-down"
+                      transition-hide="jump-up"
+                      :transition-duration="180"
                     >
-                      <div class="row justify-end">
-                        <q-btn v-close-popup label="Listo" color="primary" flat no-caps />
-                      </div>
-                    </q-date>
-                  </q-popup-proxy>
-                </q-btn>
-              </template>
-            </q-input>
-            <p id="honorario-fecha-cobro-2-ayuda" class="form-help">
-              Formato DD-MM-AAAA. Con las dos fechas, el honorario queda Cobrado. Necesita la fecha
-              del cobro 1.
-            </p>
-          </div>
+                      <q-date
+                        v-model="form.fechaCobro2"
+                        mask="DD-MM-YYYY"
+                        :options="diasParaCobro2"
+                        today-btn
+                        @update:model-value="quitarError('fechaCobro2')"
+                      >
+                        <div class="row justify-end">
+                          <q-btn v-close-popup label="Listo" color="primary" flat no-caps />
+                        </div>
+                      </q-date>
+                    </q-popup-proxy>
+                  </q-btn>
+                </template>
+              </q-input>
+              <p id="honorario-fecha-cobro-2-ayuda" class="form-help">
+                Formato DD-MM-AAAA. Con las dos fechas, el honorario queda Cobrado. Necesita la
+                fecha del cobro 1.
+              </p>
+            </div>
+          </template>
 
           <ErrorState
             v-if="errorGuardado"
