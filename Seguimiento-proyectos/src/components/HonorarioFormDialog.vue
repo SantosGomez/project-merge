@@ -370,13 +370,39 @@
               aria-describedby="honorario-total-ayuda"
               :error="!!errorDeCampo('total')"
               :error-message="errorDeCampo('total')"
-              @update:model-value="quitarError('total', 'reparto')"
+              @update:model-value="quitarError('total', 'reparto', 'cantidadCobros')"
               @blur="form.total = formatearMontoEnCampo(form.total)"
             >
               <template #prepend><q-icon name="request_quote" /></template>
             </q-input>
             <p id="honorario-total-ayuda" class="form-help">
               En pesos, con IVA incluido y máximo 2 decimales.
+            </p>
+          </div>
+
+          <div class="form-group">
+            <label for="honorario-cobros" class="form-label"
+              >Cobros <span aria-hidden="true" class="required-mark">*</span></label
+            >
+            <q-input
+              v-model="form.cantidadCobros"
+              for="honorario-cobros"
+              type="text"
+              inputmode="numeric"
+              maxlength="2"
+              outlined
+              dense
+              class="input-moderno"
+              aria-required="true"
+              aria-describedby="honorario-cobros-ayuda"
+              :error="!!errorDeCampo('cantidadCobros')"
+              :error-message="errorDeCampo('cantidadCobros')"
+              @update:model-value="quitarError('cantidadCobros', 'total')"
+            >
+              <template #prepend><q-icon name="payments" /></template>
+            </q-input>
+            <p id="honorario-cobros-ayuda" class="form-help">
+              En cuántos cobros se divide este honorario. Cada cobro vale una parte igual.
             </p>
           </div>
 
@@ -884,7 +910,7 @@ const guardar = async () => {
   if (guardando.value) return
   errorGuardado.value = null
 
-  erroresCampo.value = erroresDeHonorario(form)
+  erroresCampo.value = erroresDeHonorario(form, props.honorario)
   if (Object.keys(erroresCampo.value).length > 0) {
     enfocarPrimerError()
     return

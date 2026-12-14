@@ -71,6 +71,60 @@ export const saldoDeFila = (fila) =>
   Math.max(0, (montoACentavos(fila?.honorarios_total) || 0) - cobradoDeFila(fila))
 
 /**
+ * En cuántos cobros se divide el honorario (`cantidad_cobros`, de 1 a 12). Una fila sin ese dato toma la cantidad de
+ * cobros que ya tiene, y al menos 1.
+ * @param {{ cantidad_cobros?: number, cobros?: Array }} fila
+ * @returns {number}
+ */
+export const cantidadDeCobros = (fila) =>
+  Number.isInteger(fila?.cantidad_cobros) && fila.cantidad_cobros >= 1
+    ? fila.cantidad_cobros
+    : Math.max(1, fila?.cobros?.length ?? 0)
+
+/**
+ * Monto del siguiente cobro (rebanada 114): el saldo entre los cobros que faltan, truncado al centavo; con un solo cobro
+ * pendiente, todo el saldo (el último absorbe el sobrante de centavos y la suma es exacta). Es la misma fórmula del
+ * backend (`montoDeCobroEnCentavos`); las dos pruebas usan la misma tabla de casos.
+ * @param {number} saldoCentavos - total menos lo ya cobrado.
+ * @param {number} pendientes - cobros que faltan, contando el que se registra.
+ * @returns {number} centavos.
+ */
+export const montoPrevistoDeCobro = (saldoCentavos, pendientes) =>
+  pendientes <= 1 ? saldoCentavos : Number(BigInt(saldoCentavos) / BigInt(pendientes))
+
+/**
+ * Los N espacios de cobro de la fila: los registrados (con su id, fecha y monto) y los pendientes con su monto
+ * previsto, calculado como lo hará el backend.
+ * @param {Object} fila
+ * @returns {Array<{ numero: number, registrado: boolean, id?: number, fecha?: string, monto: string }>}
+ */
+export const espaciosDeCobro = (fila) => {
+  const cobros = fila?.cobros ?? []
+  const cantidad = cantidadDeCobros(fila)
+  const espacios = cobros.map((c, i) => ({
+    numero: i + 1,
+    registrado: true,
+    id: c.id,
+    fecha: c.fecha,
+    monto: c.monto,
+  }))
+  let saldo = saldoDeFila(fila)
+  for (let numero = cobros.length + 1; numero <= cantidad; numero += 1) {
+    const monto = montoPrevistoDeCobro(saldo, cantidad - numero + 1)
+    saldo -= monto
+    espacios.push({ numero, registrado: false, monto: centavosAMonto(monto) })
+  }
+  return espacios
+}
+
+/** @returns {boolean} true si todavía hay un cobro por registrar (faltan cobros y queda saldo). */
+export const puedeRegistrarCobro = (fila) =>
+  (fila?.cobros?.length ?? 0) < cantidadDeCobros(fila) && saldoDeFila(fila) > 0
+
+/** @returns {Object|null} el último cobro registrado (el de fecha más reciente; la API los entrega por fecha e id). */
+export const ultimoCobroDeFila = (fila) => fila?.cobros?.at(-1) ?? null
+
+/**
  * Estado del cobro (rebanada 113): sin cobros es «por cobrar»; con la suma menor al «Honorario total + IVA», «parcial»;
  * con la suma igual al total, «cobrado». Es la única regla: tabla, tarjetas, filtros, totales y vista por año la usan.
  * @param {{ honorarios_total?: string, cobros?: Array<{ monto: string }> }} fila
@@ -112,23 +166,24 @@ export const chipDeCobro = (fila) => CHIPS_DE_COBRO[estadoDeCobro(fila)]
 export const etiquetaCobro = (fila) => chipDeCobro(fila).etiqueta
 
 /**
- * Líneas cortas bajo el chip: en un cobro parcial cuánto se cobró y cuánto falta; en uno cobrado, cuántos cobros
- * fueron; sin cobros, ninguna. El detalle de cada cobro está en el diálogo de cobros.
+ * Líneas cortas bajo el chip: sin cobros, en cuántos se dividirá (si son varios); en un cobro parcial el avance
+ * «Cobro 1 de 2», cuánto se cobró y cuánto falta; en uno cobrado, cuántos cobros fueron. El detalle de cada cobro
+ * está en el diálogo de cobros.
  * @returns {string[]}
  */
 export const lineasDeCobro = (fila) => {
   const estado = estadoDeCobro(fila)
+  const cantidad = cantidadDeCobros(fila)
+  const registrados = fila?.cobros?.length ?? 0
   if (estado === 'parcial') {
     return [
+      `Cobro ${registrados} de ${cantidad}`,
       `Cobrado ${formatearMonto(centavosAMonto(cobradoDeFila(fila)))}`,
       `Falta ${formatearMonto(centavosAMonto(saldoDeFila(fila)))}`,
     ]
   }
-  if (estado === 'cobrado') {
-    const cantidad = fila.cobros.length
-    return [cantidad === 1 ? '1 cobro' : `${cantidad} cobros`]
-  }
-  return []
+  if (estado === 'cobrado') return [registrados === 1 ? '1 cobro' : `${registrados} cobros`]
+  return cantidad > 1 ? [`En ${cantidad} cobros`] : []
 }
 
 /** @returns {string} «Registrar cobro», o «Ver cobros» si la fila ya está cobrada del todo (solo se corrige). */
@@ -304,7 +359,11 @@ export const pesoEnCentavos = (totalCentavos, centesimas) =>
  * @returns {Object}
  */
 export const formularioComparable = (f) => {
-  const copia = { ...f, total: montoParaApi(f.total) }
+  const copia = {
+    ...f,
+    total: montoParaApi(f.total),
+    cantidadCobros: String(f.cantidadCobros ?? '').trim(),
+  }
   for (const campo of CAMPOS_DE_PORCENTAJE_DEL_FORMULARIO)
     copia[campo] = porcentajeParaApi(f[campo])
   return copia
@@ -372,6 +431,7 @@ export const formularioDeHonorario = (fila, periodoVisto) => {
     casoId: fila?.caso_id ?? null,
     concepto: fila?.concepto ?? '',
     total: fila?.honorarios_total ?? '',
+    cantidadCobros: String(fila?.cantidad_cobros ?? 1),
     partEncargado: fila?.pct_encargado ?? '',
     partEquipo: fila?.pct_equipo ?? '',
     partAlex: fila?.pct_alex ?? '',
@@ -400,6 +460,7 @@ const valoresDeApi = (f) => ({
   caso_id: f.casoId,
   concepto: String(f.concepto).trim(),
   honorarios_total: aMontoDeApi(f.total),
+  cantidad_cobros: Number(String(f.cantidadCobros ?? 1).trim()),
   pct_encargado: aPorcentajeDeApi(f.partEncargado),
   pct_equipo: aPorcentajeDeApi(f.partEquipo),
   pct_alex: aPorcentajeDeApi(f.partAlex),
@@ -430,11 +491,69 @@ export const cambiosDeHonorario = (fila, f) => {
   return cambios
 }
 
+/** Máximo de cobros en que se divide un honorario. */
+export const MAX_COBROS = 12
+
+/** @returns {number|null} la cantidad de cobros del formulario si es un entero de 1 a 12; si no, null. */
+const cantidadDelFormulario = (texto) => {
+  const limpio = String(texto ?? '').trim()
+  if (!/^\d{1,2}$/.test(limpio)) return null
+  const cantidad = Number(limpio)
+  return cantidad >= 1 && cantidad <= MAX_COBROS ? cantidad : null
+}
+
+/**
+ * Revisa el total y la cantidad de cobros del formulario contra los cobros ya registrados (las mismas reglas que el
+ * backend): el total no baja de lo cobrado, la cantidad no baja de los cobros registrados y no queda saldo sin un
+ * cobro donde registrarlo ni cobros pendientes sin saldo. Solo se revisa si cambia el total o la cantidad.
+ * @param {Object} fila - fila guardada con sus cobros.
+ * @param {number} cantidad - cantidad de cobros del formulario.
+ * @param {number} totalCentavos - total del formulario.
+ * @returns {{ campo: 'total'|'cantidadCobros', mensaje: string }|null}
+ */
+const errorDeEsquemaDeCobros = (fila, cantidad, totalCentavos) => {
+  const cambiaTotal = totalCentavos !== (montoACentavos(fila.honorarios_total) || 0)
+  const cambiaCantidad = cantidad !== cantidadDeCobros(fila)
+  if (!cambiaTotal && !cambiaCantidad) return null
+  const cobrado = cobradoDeFila(fila)
+  const registrados = fila.cobros?.length ?? 0
+  const campo = cambiaCantidad ? 'cantidadCobros' : 'total'
+  const textoCobros = registrados === 1 ? '1 cobro registrado' : `${registrados} cobros registrados`
+  const pesos = (centavos) => formatearMonto(centavosAMonto(centavos))
+  if (cambiaTotal && totalCentavos < cobrado) {
+    return {
+      campo: 'total',
+      mensaje: `El total es menor que lo ya cobrado (${pesos(cobrado)}). Escribe un total igual o mayor, o quita antes algún cobro.`,
+    }
+  }
+  if (registrados === 0) return null
+  if (cantidad < registrados) {
+    return {
+      campo: 'cantidadCobros',
+      mensaje: `Ya hay ${textoCobros}. Escribe ${registrados} o más, o quita antes los últimos cobros.`,
+    }
+  }
+  if (registrados >= cantidad && cobrado < totalCentavos) {
+    return {
+      campo,
+      mensaje: `Con ${textoCobros} quedarían ${pesos(totalCentavos - cobrado)} por cobrar y ningún cobro para registrarlos. Sube «Cobros» a ${registrados + 1} o más, o deja el total en ${pesos(cobrado)}.`,
+    }
+  }
+  if (registrados < cantidad && cobrado >= totalCentavos) {
+    return {
+      campo,
+      mensaje: `Con lo ya cobrado (${pesos(cobrado)}) el honorario quedaría cobrado completo y aún tendría cobros pendientes. Deja «Cobros» en ${registrados} o quita antes el último cobro.`,
+    }
+  }
+  return null
+}
+
 /**
  * Todos los errores del formulario de una vez, por campo ({} si está bien). Mensajes en tú.
  * @param {Object} f - formulario.
+ * @param {Object|null} [fila] - fila guardada que se edita (con sus cobros); null en el alta.
  */
-export const erroresDeHonorario = (f) => {
+export const erroresDeHonorario = (f, fila = null) => {
   const errores = {}
   if (Number.isNaN(minutosDeTiempo(f.horas, f.minutos))) {
     errores.tiempo = 'Escribe horas y minutos con números enteros. Los minutos van de 0 a 59.'
@@ -454,6 +573,13 @@ export const erroresDeHonorario = (f) => {
   const MENSAJE_MONTO = 'Escribe un monto de cero o más, con máximo 2 decimales.'
   if (montoACentavos(f.total) === null) errores.total = 'Escribe los honorarios totales.'
   else if (Number.isNaN(montoACentavos(f.total))) errores.total = MENSAJE_MONTO
+  const cantidad = cantidadDelFormulario(f.cantidadCobros)
+  if (cantidad === null) errores.cantidadCobros = `Escribe un número entero de 1 a ${MAX_COBROS}.`
+  const totalCentavos = montoACentavos(f.total)
+  if (fila && cantidad !== null && totalCentavos !== null && !Number.isNaN(totalCentavos)) {
+    const esquema = errorDeEsquemaDeCobros(fila, cantidad, totalCentavos)
+    if (esquema) errores[esquema.campo] = esquema.mensaje
+  }
   const MENSAJE_PORCENTAJE = 'Escribe un porcentaje de 0 a 100, con máximo 2 decimales.'
   const porcentajes = CAMPOS_DE_PORCENTAJE_DEL_FORMULARIO.map((campo) => f[campo])
   for (const campo of CAMPOS_DE_PORCENTAJE_DEL_FORMULARIO) {
@@ -490,6 +616,7 @@ const CAMPO_POR_NOMBRE_DE_API = {
   caso_id: 'casoId',
   concepto: 'concepto',
   honorarios_total: 'total',
+  cantidad_cobros: 'cantidadCobros',
   pct_encargado: 'partEncargado',
   pct_equipo: 'partEquipo',
   pct_alex: 'partAlex',
@@ -534,7 +661,7 @@ export const conEncargadoActual = (opciones, fila, encargadoId) => {
 /** @returns {boolean} true si se eligió un cliente distinto del anterior (el mismo cliente no cambia el caso). */
 export const clienteCambio = (anterior, nuevo) => (anterior ?? null) !== (nuevo ?? null)
 
-// --- Cobros, filtros y borrado (rebanada 66e; cobros con monto desde la 113) ---
+// --- Cobros, filtros y borrado (rebanada 66e; cobros con monto desde la 113, en partes iguales desde la 114) ---
 
 /** @param {Date} [hoy] @returns {string} fecha local de hoy en DD-MM-AAAA (nunca `new Date('AAAA-MM-DD')`). */
 export const fechaDeHoy = (hoy = new Date()) =>
@@ -556,51 +683,33 @@ export const fechaCobroFutura = (fecha, hoy = new Date()) => {
 }
 
 /**
- * Errores de un cobro (rebanada 113), por campo ({} si está bien): la fecha es real y no posterior a hoy; el monto es
- * mayor a cero, con máximo 2 decimales y sin pasar de lo que falta por cobrar.
- * @param {{ fecha: string, monto: string }} valores - fecha en DD-MM-AAAA y monto como lo escribe la persona.
- * @param {number} saldoCentavos - lo que se puede cobrar todavía (al editar un cobro, con el suyo ya devuelto).
+ * Errores de un cobro (rebanada 114), por campo ({} si está bien): solo la fecha, que es real y no posterior a hoy. El
+ * monto no se captura: lo calcula el sistema.
+ * @param {{ fecha: string }} valores - fecha en DD-MM-AAAA.
  * @param {Date} [hoy]
- * @returns {{ fecha?: string, monto?: string }}
+ * @returns {{ fecha?: string }}
  */
-export const erroresDeCobroNuevo = ({ fecha, monto }, saldoCentavos, hoy = new Date()) => {
+export const erroresDeCobro = ({ fecha }, hoy = new Date()) => {
   const errores = {}
   const textoFecha = String(fecha ?? '').trim()
   if (textoFecha === '') errores.fecha = 'Escribe la fecha del cobro con el formato DD-MM-AAAA.'
   else if (fechaADominioBackend(textoFecha) === null) {
     errores.fecha = 'Escribe una fecha real con el formato DD-MM-AAAA.'
   } else if (fechaCobroFutura(textoFecha, hoy)) errores.fecha = MENSAJE_FECHA_COBRO_FUTURA
-
-  const centavos = montoACentavos(monto)
-  if (centavos === null) errores.monto = 'Escribe el monto del cobro.'
-  else if (Number.isNaN(centavos)) {
-    errores.monto = 'Escribe un monto mayor a cero, con máximo 2 decimales.'
-  } else if (centavos === 0)
-    errores.monto = 'El monto debe ser mayor a cero. Escribe lo que se cobró.'
-  else if (saldoCentavos <= 0) {
-    errores.monto =
-      'Este honorario ya está cobrado completo. Edita o quita un cobro para cambiar el monto.'
-  } else if (centavos > saldoCentavos) {
-    errores.monto = `El monto pasa de lo que falta por cobrar. Escribe ${formatearMonto(centavosAMonto(saldoCentavos))} o menos.`
-  }
   return errores
 }
 
-/** @returns {{ fecha: string, monto: string }} cuerpo del POST o PATCH de un cobro (fecha AAAA-MM-DD, monto sin comas). */
-export const datosDeCobro = ({ fecha, monto }) => ({
-  fecha: fechaADominioBackend(fecha),
-  monto: montoParaApi(monto),
-})
+/** @returns {{ fecha: string }} cuerpo del POST o PATCH de un cobro (fecha AAAA-MM-DD; sin monto). */
+export const datosDeCobro = ({ fecha }) => ({ fecha: fechaADominioBackend(fecha) })
 
 /**
- * Campo del diálogo de cobros al que se refiere un error del backend («… sobre el campo X: …»), o null.
+ * Campo del diálogo de cobros al que se refiere un error del backend («… sobre el campo fecha: …»), o null. Los demás
+ * errores (sin cobros disponibles, no es el último…) se muestran como aviso del diálogo.
  * @param {string} mensaje
- * @returns {'fecha'|'monto'|null}
+ * @returns {'fecha'|null}
  */
-export const campoDeCobroConError = (mensaje) => {
-  const campo = /sobre el campo (fecha|monto):/.exec(String(mensaje ?? ''))
-  return campo ? campo[1] : null
-}
+export const campoDeCobroConError = (mensaje) =>
+  /sobre el campo fecha:/.test(String(mensaje ?? '')) ? 'fecha' : null
 
 /**
  * Para el `options` de `q-date`: solo hoy y días anteriores.

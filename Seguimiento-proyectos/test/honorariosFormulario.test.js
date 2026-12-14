@@ -17,7 +17,7 @@ import {
   datosDeAlta,
   diaPermitidoParaCobro,
   erroresDeHonorario,
-  erroresDeCobroNuevo,
+  erroresDeCobro,
   fechaCobroFutura,
   formatearMontoEnCampo,
   formatearPorcentaje,
@@ -223,6 +223,7 @@ describe('formulario y datos de la API', () => {
       caso_id: null,
       concepto: 'Trabajo',
       honorarios_total: '80000.00',
+      cantidad_cobros: 1,
       pct_encargado: '18.70',
       pct_equipo: '0.00',
       pct_alex: '81.25',
@@ -672,7 +673,7 @@ describe('fecha de cobro no posterior a hoy (87)', () => {
     const manana = new Date()
     manana.setDate(manana.getDate() + 1)
     const texto = `${String(manana.getDate()).padStart(2, '0')}-${String(manana.getMonth() + 1).padStart(2, '0')}-${manana.getFullYear()}`
-    const errores = erroresDeCobroNuevo({ fecha: texto, monto: '10' }, 1000)
+    const errores = erroresDeCobro({ fecha: texto })
     assert.match(errores.fecha, /no puede ser posterior a hoy/)
     assert.match(errores.fecha, /hoy o antes/)
   })
@@ -737,7 +738,7 @@ describe('formulario en bloques y diálogo de cobro (87)', () => {
     assert.match(cobro, /:persistent="guardando \|\| quitando \|\| hayDatosSinGuardar"/)
     assert.match(cobro, /@shake="pedirDescartar"/)
     assert.match(cobro, /¿Descartar los cambios\?/)
-    assert.match(cobro, /erroresDeCobroNuevo/)
+    assert.match(cobro, /erroresDeCobro\(/)
     assert.match(cobro, /:options="diaPermitidoParaCobro"/)
     assert.doesNotMatch(cobro, /new Date\(['"`]/)
   })

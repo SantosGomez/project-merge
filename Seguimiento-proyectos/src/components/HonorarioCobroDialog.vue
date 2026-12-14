@@ -43,24 +43,36 @@
           {{ chip.etiqueta }}
         </q-chip>
 
-        <h3 class="honorario-cobro__subtitulo">Cobros registrados</h3>
-        <p v-if="cobros.length === 0" class="honorario-cobro__ayuda" role="status">
-          Todavía no hay cobros registrados. Agrega el primero abajo.
+        <p v-if="actual" class="honorario-cobro__avance" role="status">
+          {{ registrados }} de {{ cantidad }}
+          {{ cantidad === 1 ? 'cobro registrado' : 'cobros registrados' }}
         </p>
-        <q-list v-else separator bordered class="honorario-cobro__lista">
+
+        <h3 class="honorario-cobro__subtitulo">
+          {{ cantidad === 1 ? 'Cobro del honorario' : `Los ${cantidad} cobros del honorario` }}
+        </h3>
+        <q-list separator bordered class="honorario-cobro__lista">
           <q-item
-            v-for="cobro in cobros"
-            :key="cobro.id"
+            v-for="espacio in espacios"
+            :key="espacio.numero"
             class="honorario-cobro__item"
-            :class="{ 'honorario-cobro__item--editando': cobro.id === editandoId }"
+            :class="{
+              'honorario-cobro__item--editando': espacio.registrado && espacio.id === editandoId,
+              'honorario-cobro__item--pendiente': !espacio.registrado,
+            }"
           >
             <q-item-section>
-              <q-item-label class="honorario-cobro__item-monto">{{
-                formatearMonto(cobro.monto)
+              <q-item-label class="honorario-cobro__item-monto"
+                >Cobro {{ espacio.numero }} de {{ cantidad }} ·
+                {{ formatearMonto(espacio.monto) }}</q-item-label
+              >
+              <q-item-label caption>{{
+                espacio.registrado
+                  ? `Cobrado el ${fechaParaFormulario(espacio.fecha)}`
+                  : 'Pendiente: este es el monto previsto'
               }}</q-item-label>
-              <q-item-label caption>Cobrado el {{ fechaParaFormulario(cobro.fecha) }}</q-item-label>
             </q-item-section>
-            <q-item-section side>
+            <q-item-section v-if="espacio.registrado" side>
               <div class="honorario-cobro__acciones">
                 <q-btn
                   flat
@@ -68,23 +80,24 @@
                   dense
                   size="sm"
                   icon="edit"
-                  :aria-label="`Editar el cobro de ${formatearMonto(cobro.monto)} del ${fechaParaFormulario(cobro.fecha)}`"
+                  :aria-label="`Cambiar la fecha del cobro ${espacio.numero} de ${cantidad}`"
                   class="accion-tonal accion-tonal--info boton-presionable"
                   :disable="guardando || quitando"
-                  @click="iniciarEdicion(cobro)"
+                  @click="iniciarEdicion(espacio)"
                 >
-                  <q-tooltip :delay="500">Cambia la fecha o el monto de este cobro.</q-tooltip>
+                  <q-tooltip :delay="500">Cambia la fecha de este cobro.</q-tooltip>
                 </q-btn>
                 <q-btn
+                  v-if="espacio.id === ultimoId"
                   flat
                   round
                   dense
                   size="sm"
                   icon="delete"
-                  :aria-label="`Quitar el cobro de ${formatearMonto(cobro.monto)} del ${fechaParaFormulario(cobro.fecha)}`"
+                  :aria-label="`Quitar el cobro ${espacio.numero} de ${cantidad}`"
                   class="accion-tonal accion-tonal--error boton-presionable"
                   :disable="guardando || quitando"
-                  @click="pedirQuitar(cobro)"
+                  @click="pedirQuitar(espacio)"
                 >
                   <q-tooltip :delay="500">Quita este cobro. No se puede deshacer.</q-tooltip>
                 </q-btn>
@@ -92,6 +105,9 @@
             </q-item-section>
           </q-item>
         </q-list>
+        <p v-if="registrados > 1" class="honorario-cobro__ayuda">
+          Solo se puede quitar el último cobro registrado.
+        </p>
 
         <q-form
           v-if="formularioVisible"
@@ -99,13 +115,17 @@
           class="honorario-cobro__formulario"
           :aria-label="
             editandoId === null
-              ? 'Formulario para agregar un cobro'
-              : 'Formulario para editar un cobro'
+              ? 'Formulario para registrar el siguiente cobro'
+              : 'Formulario para cambiar la fecha de un cobro'
           "
           @submit="guardar"
         >
           <h3 class="honorario-cobro__subtitulo">
-            {{ editandoId === null ? 'Agregar un cobro' : 'Editar el cobro' }}
+            {{
+              editandoId === null
+                ? `Registrar el cobro ${registrados + 1} de ${cantidad}`
+                : 'Cambiar la fecha del cobro'
+            }}
           </h3>
 
           <label for="honorario-cobro-fecha" class="honorario-cobro__etiqueta">
@@ -127,7 +147,7 @@
             :error-message="errorFecha"
             @update:model-value="alCambiarFecha"
           >
-            <template #prepend><q-icon name="paid" /></template>
+            <template #prepend><q-icon name="event" /></template>
             <template #append>
               <q-btn
                 flat
@@ -159,34 +179,13 @@
             </template>
           </q-input>
           <p id="honorario-cobro-ayuda-fecha" class="honorario-cobro__ayuda">
-            Formato DD-MM-AAAA. Empieza con la fecha de hoy.
-          </p>
-
-          <label for="honorario-cobro-monto" class="honorario-cobro__etiqueta">
-            Monto cobrado
-            <span aria-hidden="true" class="honorario-cobro__requerido">*</span>
-          </label>
-          <q-input
-            v-model="monto"
-            for="honorario-cobro-monto"
-            type="text"
-            inputmode="decimal"
-            prefix="$"
-            outlined
-            dense
-            class="input-moderno"
-            aria-required="true"
-            aria-describedby="honorario-cobro-ayuda-monto"
-            :error="!!errorMonto"
-            :error-message="errorMonto"
-            @update:model-value="alCambiarMonto"
-            @blur="monto = formatearMontoEnCampo(monto)"
-          >
-            <template #prepend><q-icon name="request_quote" /></template>
-          </q-input>
-          <p id="honorario-cobro-ayuda-monto" class="honorario-cobro__ayuda">
-            En pesos, con máximo 2 decimales. Puedes cobrar hasta
-            {{ formatearMonto(centavosAMonto(saldoParaFormulario)) }}.
+            <template v-if="editandoId === null">
+              Formato DD-MM-AAAA. Se registrará por
+              {{ formatearMonto(siguienteMonto) }}: la parte que toca del saldo.
+            </template>
+            <template v-else
+              >Formato DD-MM-AAAA. Solo cambia la fecha: el monto no se modifica.</template
+            >
           </p>
 
           <ErrorState
@@ -202,7 +201,7 @@
               v-if="editandoId !== null"
               flat
               no-caps
-              label="Cancelar edición"
+              label="Cancelar"
               class="boton-tonal control-touch boton-presionable"
               :disable="guardando"
               @click="cancelarEdicion"
@@ -214,7 +213,7 @@
               unelevated
               no-caps
               :icon="editandoId === null ? 'add_circle' : 'check_circle'"
-              :label="editandoId === null ? 'Agregar cobro' : 'Guardar cambios'"
+              :label="editandoId === null ? 'Registrar cobro' : 'Guardar fecha'"
               class="boton-moderno control-touch boton-presionable"
               :loading="guardando"
               :disable="guardando"
@@ -223,7 +222,8 @@
           </div>
         </q-form>
         <p v-else class="honorario-cobro__ayuda" role="status">
-          Este honorario ya está cobrado completo. Si hubo un error, edita o quita un cobro.
+          Este honorario ya no tiene cobros por registrar. Si hubo un error, cambia la fecha de un
+          cobro o quita el último.
         </p>
 
         <ErrorState
@@ -301,7 +301,8 @@
               ¿Quitar este cobro?
             </h2>
             <p v-if="cobroAQuitar" class="honorario-cobro__descartar-texto">
-              Se quitará el cobro de {{ formatearMonto(cobroAQuitar.monto) }} del
+              Se quitará el cobro {{ cobroAQuitar.numero }} de {{ cantidad }}, de
+              {{ formatearMonto(cobroAQuitar.monto) }}, del
               {{ fechaParaFormulario(cobroAQuitar.fecha) }}. No se puede deshacer.
             </p>
           </q-card-section>
@@ -341,28 +342,30 @@ import ErrorState from './ErrorState.vue'
 import { agregarCobro, editarCobro, quitarCobro } from '../services/honorarioService.js'
 import {
   campoDeCobroConError,
+  cantidadDeCobros,
   centavosAMonto,
   chipDeCobro,
   clienteDeFila,
   cobradoDeFila,
   datosDeCobro,
   diaPermitidoParaCobro,
-  erroresDeCobroNuevo,
-  estadoDeCobro,
+  erroresDeCobro,
+  espaciosDeCobro,
   fechaDeHoy,
   formatearMonto,
-  formatearMontoEnCampo,
-  montoACentavos,
+  puedeRegistrarCobro,
   saldoDeFila,
+  ultimoCobroDeFila,
 } from '../utils/honorarios.js'
 import { fechaParaFormulario } from '../utils/fechasCaso.js'
 
 /*
- * «Cobros del honorario» (66e, 111, 113): un honorario se cobra en 1, 2 o más pagos, cada uno con fecha y monto. El
- * diálogo muestra el total, lo cobrado y lo que falta, lista los cobros y permite agregar, editar y quitar cada uno.
- * Decisión: cada cobro se guarda por sí solo al darle «Agregar cobro» o «Guardar cambios» (no hay un guardado general),
- * así lo que se ve aquí es siempre lo que está guardado. La suma nunca pasa del total: se avisa en vivo y el
- * servidor lo vuelve a comprobar.
+ * «Cobros del honorario» (66e, 111, 113, 114): el honorario se divide en N cobros de partes iguales. El diálogo muestra
+ * el total, lo cobrado y lo que falta, y los N cobros como una lista («Cobro 1 de N»): los registrados con su fecha y
+ * los pendientes con su monto previsto. Solo se captura la fecha: el monto lo calcula el servidor (saldo entre los
+ * cobros que faltan) y aquí se previsualiza con la misma fórmula. Se puede cambiar la fecha de cualquier cobro y
+ * quitar solo el último. Cada cobro se guarda por sí solo (no hay un guardado general), así lo que se ve aquí es
+ * siempre lo que está guardado.
  */
 const dialogoAbierto = defineModel({ type: Boolean, default: false })
 
@@ -376,7 +379,6 @@ const emit = defineEmits(['cambio'])
 const actual = ref(null)
 const editandoId = ref(null)
 const fecha = ref('')
-const monto = ref('')
 const intentado = ref(false)
 const errorServidor = ref(null)
 const errorGuardado = ref(null)
@@ -387,47 +389,36 @@ const confirmacionAbierta = ref(false)
 const quitarAbierto = ref(false)
 const cobroAQuitar = ref(null)
 
-const cobros = computed(() => actual.value?.cobros ?? [])
+const espacios = computed(() => espaciosDeCobro(actual.value))
+const cantidad = computed(() => cantidadDeCobros(actual.value))
+const registrados = computed(() => actual.value?.cobros?.length ?? 0)
 const cobrado = computed(() => cobradoDeFila(actual.value))
 const saldo = computed(() => saldoDeFila(actual.value))
 const chip = computed(() => chipDeCobro(actual.value))
-const cobroEnEdicion = computed(() => cobros.value.find((c) => c.id === editandoId.value) ?? null)
-
-// Lo que se puede cobrar en el formulario: al editar, el cobro editado devuelve su monto al saldo.
-const saldoParaFormulario = computed(
-  () => saldo.value + (cobroEnEdicion.value ? montoACentavos(cobroEnEdicion.value.monto) : 0),
+const ultimoId = computed(() => ultimoCobroDeFila(actual.value)?.id ?? null)
+const cobroEnEdicion = computed(
+  () => actual.value?.cobros?.find((c) => c.id === editandoId.value) ?? null,
 )
 
-// Con el honorario cobrado completo solo se muestra el formulario para corregir un cobro.
+// Monto que tendrá el siguiente cobro (el espacio pendiente que sigue), centavos como texto de la API.
+const siguienteMonto = computed(() => espacios.value.find((e) => !e.registrado)?.monto ?? '0.00')
+
+// El formulario sirve para registrar el siguiente cobro (si falta alguno) o para cambiar la fecha de uno.
 const formularioVisible = computed(
-  () => editandoId.value !== null || estadoDeCobro(actual.value) !== 'cobrado',
+  () => editandoId.value !== null || puedeRegistrarCobro(actual.value),
 )
 
-const valoresIniciales = computed(() =>
-  cobroEnEdicion.value
-    ? {
-        fecha: fechaParaFormulario(cobroEnEdicion.value.fecha),
-        monto: formatearMontoEnCampo(cobroEnEdicion.value.monto),
-      }
-    : { fecha: fechaDeHoy(), monto: '' },
+const fechaInicial = computed(() =>
+  cobroEnEdicion.value ? fechaParaFormulario(cobroEnEdicion.value.fecha) : fechaDeHoy(),
 )
 
-// Hay algo que se perdería al cerrar: el formulario difiere de lo que se puso al abrirlo.
+// Hay algo que se perdería al cerrar: la fecha difiere de la que se puso al abrir el formulario.
 const hayDatosSinGuardar = computed(
-  () =>
-    formularioVisible.value &&
-    (fecha.value !== valoresIniciales.value.fecha ||
-      formatearMontoEnCampo(monto.value) !== valoresIniciales.value.monto),
+  () => formularioVisible.value && fecha.value !== fechaInicial.value,
 )
 
-// Errores en vivo; los de campo vacío solo salen después de intentar guardar.
-const errores = computed(() =>
-  erroresDeCobroNuevo(
-    { fecha: fecha.value, monto: monto.value },
-    saldoParaFormulario.value,
-    new Date(),
-  ),
-)
+// Errores en vivo; el de fecha vacía solo sale después de intentar guardar.
+const errores = computed(() => erroresDeCobro({ fecha: fecha.value }, new Date()))
 const errorFecha = computed(() =>
   errorServidor.value?.campo === 'fecha'
     ? errorServidor.value.mensaje
@@ -435,20 +426,11 @@ const errorFecha = computed(() =>
       ? (errores.value.fecha ?? null)
       : null,
 )
-const errorMonto = computed(() =>
-  errorServidor.value?.campo === 'monto'
-    ? errorServidor.value.mensaje
-    : monto.value.trim() !== '' || intentado.value
-      ? (errores.value.monto ?? null)
-      : null,
-)
-
 const mensajeError = computed(() => errorGuardado.value?.mensaje ?? 'los cobros de este honorario.')
 
 const reiniciarFormulario = () => {
   editandoId.value = null
   fecha.value = fechaDeHoy()
-  monto.value = ''
   intentado.value = false
   errorServidor.value = null
   errorGuardado.value = null
@@ -466,14 +448,10 @@ watch(dialogoAbierto, (abierto) => {
 const alCambiarFecha = () => {
   if (errorServidor.value?.campo === 'fecha') errorServidor.value = null
 }
-const alCambiarMonto = () => {
-  if (errorServidor.value?.campo === 'monto') errorServidor.value = null
-}
 
 const iniciarEdicion = (cobro) => {
   editandoId.value = cobro.id
   fecha.value = fechaParaFormulario(cobro.fecha)
-  monto.value = formatearMontoEnCampo(cobro.monto)
   intentado.value = false
   errorServidor.value = null
   errorGuardado.value = null
@@ -508,11 +486,11 @@ const guardar = async () => {
   errorGuardado.value = null
   errorServidor.value = null
   intentado.value = true
-  if (errores.value.fecha || errores.value.monto) return
+  if (errores.value.fecha) return
   guardando.value = true
   const nuevo = editandoId.value === null
   try {
-    const datos = datosDeCobro({ fecha: fecha.value, monto: monto.value })
+    const datos = datosDeCobro({ fecha: fecha.value })
     const guardado = nuevo
       ? await agregarCobro(actual.value.id, datos)
       : await editarCobro(actual.value.id, editandoId.value, datos)
@@ -520,7 +498,7 @@ const guardar = async () => {
     reiniciarFormulario()
     emit('cambio', {
       honorario: guardado,
-      mensaje: nuevo ? 'Cobro agregado.' : 'Cobro actualizado.',
+      mensaje: nuevo ? 'Cobro registrado.' : 'Fecha del cobro actualizada.',
     })
   } catch (error) {
     const campo = campoDeCobroConError(error?.mensaje)
@@ -609,6 +587,12 @@ const quitar = async () => {
   margin: 0;
 }
 
+.honorario-cobro__avance {
+  margin: 4px 0 0;
+  color: var(--dg-texto-secundario);
+  font-size: 0.9rem;
+}
+
 .honorario-cobro__lista {
   border-radius: 12px;
 }
@@ -620,6 +604,12 @@ const quitar = async () => {
 .honorario-cobro__item-monto {
   color: var(--dg-texto);
   font-weight: 600;
+}
+
+/* Un cobro pendiente se ve más tenue: es el monto previsto, no uno cobrado. */
+.honorario-cobro__item--pendiente .honorario-cobro__item-monto {
+  color: var(--dg-texto-secundario);
+  font-weight: 500;
 }
 
 .honorario-cobro__acciones {

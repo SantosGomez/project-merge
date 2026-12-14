@@ -11,12 +11,14 @@ const {
 const { iniciarServidor, peticion, iniciarSesion } = require('../soporte-pruebas/http');
 const { query } = require('../src/config/db');
 const bitacora = require('../src/utils/bitacoraSeguridad');
+const HonorarioModel = require('../src/models/HonorarioModel');
 const { nivelPorOmision, puedeRecibirSeccion } = require('../src/config/permisos');
 const {
   migrarHonorarios,
   convertirParticipacionesAPorcentaje,
   copiarFechaCobroAlCobro1,
   migrarCobrosDeFechas,
+  asignarCantidadDeCobros,
 } = require('../src/utils/seed');
 
 /**
@@ -951,7 +953,7 @@ describe('fechas de inicio y fin, factura y comentarios (rebanada 110)', () => {
   });
 });
 
-describe('cobros con monto (rebanada 113)', () => {
+describe('cobros en partes iguales (rebanadas 113 y 114)', () => {
   const aTexto = (d) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const hoy = new Date();
@@ -959,11 +961,14 @@ describe('cobros con monto (rebanada 113)', () => {
   const MANANA = aTexto(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1));
 
   const cobrar = (quien, id, cuerpo) => pedir(quien, 'POST', `/honorarios/${id}/cobros`, cuerpo);
-  const filaDe20000 = () => crear('administrador', { honorarios_total: '20000.00' });
+  const filaDe20000 = (cantidad = 2) =>
+    crear('administrador', { honorarios_total: '20000.00', cantidad_cobros: cantidad });
+  const montos = (honorario) => honorario.cobros.map((c) => c.monto);
   const sumaGuardada = async (id) => {
     const [{ suma }] = await query('SELECT COALESCE(SUM(monto), 0) AS suma FROM honorario_cobros WHERE honorario_id = ?', [id]);
     return String(suma);
   };
+  const editar = (quien, id, cuerpo) => pedir(quien, 'PATCH', `/honorarios/${id}`, cuerpo);
 
   before(vaciarFilas);
   after(vaciarFilas);
@@ -991,26 +996,60 @@ describe('cobros con monto (rebanada 113)', () => {
     assert.strictEqual(regla, 'CASCADE');
   });
 
-  test('un honorario nuevo no tiene cobros: cobros [] y cobrado 0.00', async () => {
-    const f = await filaDe20000();
+  test('esquema 114: honorarios.cantidad_cobros es TINYINT UNSIGNED NOT NULL con 1 por omisión', async () => {
+    const [col] = await query(
+      `SELECT COLUMN_TYPE AS tipo, IS_NULLABLE AS nulo, COLUMN_DEFAULT AS valor FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'honorarios' AND COLUMN_NAME = 'cantidad_cobros'`,
+    );
+    assert.strictEqual(col?.tipo, 'tinyint(3) unsigned');
+    assert.strictEqual(col?.nulo, 'NO');
+    assert.strictEqual(String(col?.valor), '1');
+  });
+
+  test('un honorario nuevo sin «cantidad_cobros» se divide en 1 cobro y no tiene cobros: cobros [] y cobrado 0.00', async () => {
+    const f = await crear('administrador', { honorarios_total: '20000.00' });
+    assert.strictEqual(f.cantidad_cobros, 1);
     assert.deepStrictEqual(f.cobros, []);
     assert.strictEqual(f.cobrado, '0.00');
   });
 
-  test('el cobrado se va sumando: 10,000 + 10,000 de 20,000 deja el honorario cobrado completo', async () => {
-    const f = await filaDe20000();
-    const primero = await cobrar('administrador', f.id, { fecha: '2026-06-10', monto: '10000' });
+  test('cantidad_cobros acepta enteros de 1 a 12 en el alta y el PATCH; fuera de rango, con decimales o texto da 400 sobre el campo', async () => {
+    const f = await filaDe20000(2);
+    assert.strictEqual(f.cantidad_cobros, 2);
+    for (const bueno of [1, 12]) {
+      const r = await editar('administrador', f.id, { cantidad_cobros: bueno });
+      assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
+      assert.strictEqual(r.body.honorario.cantidad_cobros, bueno);
+    }
+    for (const malo of [0, 13, -1, 1.5, '2', 'abc', null, true, 100000]) {
+      const alta = await pedir('administrador', 'POST', '/honorarios', fila({ cantidad_cobros: malo }));
+      assert.strictEqual(alta.statusCode, 400, `alta ${JSON.stringify(malo)}`);
+      assert.match(alta.body.mensaje, / sobre el campo cantidad_cobros: /, JSON.stringify(malo));
+      const cambio = await editar('administrador', f.id, { cantidad_cobros: malo });
+      assert.strictEqual(cambio.statusCode, 400, `patch ${JSON.stringify(malo)}`);
+      assert.match(cambio.body.mensaje, / sobre el campo cantidad_cobros: /, JSON.stringify(malo));
+    }
+  });
+
+  test('20,000 en 2 cobros: cada cobro vale 10,000.00 sin capturar monto, el segundo deja el honorario cobrado y un tercero se rechaza', async () => {
+    const f = await filaDe20000(2);
+    const primero = await cobrar('administrador', f.id, { fecha: '2026-06-10' });
     assert.strictEqual(primero.statusCode, 201, JSON.stringify(primero.body));
-    assert.strictEqual(primero.body.honorario.cobrado, '10000.00');
     assert.deepStrictEqual(primero.body.honorario.cobros.map(({ fecha, monto }) => ({ fecha, monto })), [
       { fecha: '2026-06-10', monto: '10000.00' },
     ]);
+    assert.strictEqual(primero.body.honorario.cobrado, '10000.00');
     assert.ok(Number.isInteger(primero.body.honorario.cobros[0].id));
 
-    const segundo = await cobrar('administrador', f.id, { fecha: HOY, monto: 10000 });
+    const segundo = await cobrar('administrador', f.id, { fecha: HOY });
     assert.strictEqual(segundo.statusCode, 201, JSON.stringify(segundo.body));
+    assert.deepStrictEqual(montos(segundo.body.honorario), ['10000.00', '10000.00']);
     assert.strictEqual(segundo.body.honorario.cobrado, '20000.00');
-    assert.strictEqual(segundo.body.honorario.cobros.length, 2);
+
+    const tercero = await cobrar('administrador', f.id, { fecha: HOY });
+    assert.strictEqual(tercero.statusCode, 400);
+    assert.match(tercero.body.mensaje, / sobre el campo cantidad_cobros: /);
+    assert.strictEqual(await sumaGuardada(f.id), '20000.00');
 
     const lista = await pedir('administrador', 'GET', `/honorarios?periodo=${PERIODO}`);
     const leida = lista.body.honorarios.find((h) => h.id === f.id);
@@ -1018,147 +1057,237 @@ describe('cobros con monto (rebanada 113)', () => {
     assert.deepStrictEqual(leida.cobros.map((c) => c.fecha), ['2026-06-10', HOY]);
     const anual = await pedir('administrador', 'GET', '/honorarios?anio=2026');
     const delAnio = anual.body.meses.find((m) => m.periodo === PERIODO).honorarios.find((h) => h.id === f.id);
-    assert.strictEqual(delAnio.cobrado, '20000.00');
     assert.strictEqual(delAnio.cobros.length, 2);
+    assert.strictEqual(delAnio.cantidad_cobros, 2);
   });
 
-  test('la suma no puede pasar del total (400 sobre el campo monto) y se exige en centavos exactos', async () => {
-    const f = await crear('administrador', { honorarios_total: '100.10' });
-    for (const monto of ['33.37', '33.37', '33.36']) {
-      assert.strictEqual((await cobrar('administrador', f.id, { fecha: HOY, monto })).statusCode, 201, monto);
-    }
-    const exacto = await pedir('administrador', 'GET', `/honorarios?periodo=${PERIODO}`);
-    assert.strictEqual(exacto.body.honorarios.find((h) => h.id === f.id).cobrado, '100.10');
-    const demas = await cobrar('administrador', f.id, { fecha: HOY, monto: '0.01' });
-    assert.strictEqual(demas.statusCode, 400);
-    assert.match(demas.body.mensaje, / sobre el campo monto: /);
-    assert.strictEqual(await sumaGuardada(f.id), '100.10');
+  test('30,000 en 3 cobros valen 10,000.00 cada uno; con 1 cobro el único toma todo el total', async () => {
+    const f = await crear('administrador', { honorarios_total: '30000.00', cantidad_cobros: 3 });
+    let ultimo;
+    for (let i = 0; i < 3; i += 1) ultimo = await cobrar('administrador', f.id, { fecha: HOY });
+    assert.deepStrictEqual(montos(ultimo.body.honorario), ['10000.00', '10000.00', '10000.00']);
 
-    const g = await filaDe20000();
-    await cobrar('administrador', g.id, { fecha: HOY, monto: '15000' });
-    const pasado = await cobrar('administrador', g.id, { fecha: HOY, monto: '5000.01' });
-    assert.strictEqual(pasado.statusCode, 400);
-    assert.match(pasado.body.mensaje, / sobre el campo monto: .*5,000\.00/);
-    assert.strictEqual(await sumaGuardada(g.id), '15000.00');
+    const g = await crear('administrador', { honorarios_total: '1234.56', cantidad_cobros: 1 });
+    const unico = await cobrar('administrador', g.id, { fecha: HOY });
+    assert.deepStrictEqual(montos(unico.body.honorario), ['1234.56']);
   });
 
-  test('fecha posterior a hoy, irreal o ausente y monto 0, negativo, con formato malo o ausente dan 400 con el campo y no guardan', async () => {
-    const f = await filaDe20000();
+  test('100.00 en 3 cobros: 33.33, 33.33 y 33.34 (el último toma el sobrante de centavos y todo suma exacto)', async () => {
+    const f = await crear('administrador', { honorarios_total: '100.00', cantidad_cobros: 3 });
+    let ultimo;
+    for (let i = 0; i < 3; i += 1) ultimo = await cobrar('administrador', f.id, { fecha: HOY });
+    assert.deepStrictEqual(montos(ultimo.body.honorario), ['33.33', '33.33', '33.34']);
+    assert.strictEqual(ultimo.body.honorario.cobrado, '100.00');
+    assert.strictEqual(await sumaGuardada(f.id), '100.00');
+  });
+
+  test('montoDeCobroEnCentavos: el saldo entre los cobros pendientes, truncado, y el último cobro toma todo el saldo', () => {
+    // [saldo en centavos, cobros pendientes, monto esperado en centavos]. Misma tabla que la prueba del frontend.
     const casos = [
-      ['fecha', { fecha: MANANA, monto: '100' }],
-      ['fecha', { fecha: '2026-02-30', monto: '100' }],
-      ['fecha', { fecha: '12-06-2026', monto: '100' }],
-      ['fecha', { fecha: null, monto: '100' }],
-      ['fecha', { monto: '100' }],
-      ['monto', { fecha: HOY, monto: '0' }],
-      ['monto', { fecha: HOY, monto: '0.00' }],
-      ['monto', { fecha: HOY, monto: '-5' }],
-      ['monto', { fecha: HOY, monto: 'abc' }],
-      ['monto', { fecha: HOY, monto: '1.234' }],
-      ['monto', { fecha: HOY, monto: '1e3' }],
-      ['monto', { fecha: HOY, monto: '' }],
-      ['monto', { fecha: HOY, monto: null }],
-      ['monto', { fecha: HOY }],
+      [2000000, 2, 1000000],
+      [2000000, 1, 2000000],
+      [10000, 3, 3333],
+      [6667, 2, 3333],
+      [3334, 1, 3334],
+      [3000000, 3, 1000000],
+      [123456, 1, 123456],
+      [1, 2, 0],
+      [100, 12, 8],
+      [99999999999, 7, 14285714285],
     ];
-    for (const [campo, cuerpo] of casos) {
+    for (const [saldo, pendientes, esperado] of casos) {
+      assert.strictEqual(HonorarioModel.montoDeCobroEnCentavos(saldo, pendientes), esperado, `${saldo} entre ${pendientes}`);
+    }
+  });
+
+  test('fecha posterior a hoy, irreal o ausente dan 400 sobre fecha y no guardan; hoy se acepta', async () => {
+    const f = await filaDe20000(2);
+    const casos = [{ fecha: MANANA }, { fecha: '2026-02-30' }, { fecha: '12-06-2026' }, { fecha: null }, {}];
+    for (const cuerpo of casos) {
       const r = await cobrar('administrador', f.id, cuerpo);
       assert.strictEqual(r.statusCode, 400, JSON.stringify(cuerpo));
-      assert.match(r.body.mensaje, new RegExp(` sobre el campo ${campo}: `), JSON.stringify(cuerpo));
+      assert.match(r.body.mensaje, / sobre el campo fecha: /, JSON.stringify(cuerpo));
     }
-    const sobrante = await cobrar('administrador', f.id, { fecha: HOY, monto: '100', creado_por: 1 });
-    assert.strictEqual(sobrante.statusCode, 400);
     assert.strictEqual(await sumaGuardada(f.id), '0.00');
-    const hoy = await cobrar('administrador', f.id, { fecha: HOY, monto: '0.01' });
-    assert.strictEqual(hoy.statusCode, 201, 'hoy y un centavo se aceptan');
+    assert.strictEqual((await cobrar('administrador', f.id, { fecha: HOY })).statusCode, 201);
   });
 
-  test('editar un cobro cambia fecha y monto, revalida contra el total sin contarse a sí mismo y quitar baja el cobrado', async () => {
-    const f = await filaDe20000();
-    const a = (await cobrar('administrador', f.id, { fecha: '2026-06-01', monto: '10000' })).body.honorario.cobros[0];
-    const alta = await cobrar('administrador', f.id, { fecha: '2026-06-02', monto: '5000' });
-    const b = alta.body.honorario.cobros.find((c) => c.id !== a.id);
+  test('el monto ya no se captura: monto y cualquier otro campo extra dan 400 sobre ese campo, en el alta y en el PATCH del cobro', async () => {
+    const f = await filaDe20000(2);
+    const r = await cobrar('administrador', f.id, { fecha: HOY, monto: '100' });
+    assert.strictEqual(r.statusCode, 400);
+    assert.match(r.body.mensaje, / sobre el campo monto: /);
+    const otro = await cobrar('administrador', f.id, { fecha: HOY, creado_por: 1 });
+    assert.strictEqual(otro.statusCode, 400);
+    assert.match(otro.body.mensaje, / sobre el campo creado_por: /);
+    assert.strictEqual(await sumaGuardada(f.id), '0.00');
 
+    const cobro = (await cobrar('administrador', f.id, { fecha: '2026-06-01' })).body.honorario.cobros[0];
+    const ruta = `/honorarios/${f.id}/cobros/${cobro.id}`;
+    const conMonto = await pedir('administrador', 'PATCH', ruta, { monto: '1' });
+    assert.strictEqual(conMonto.statusCode, 400);
+    assert.match(conMonto.body.mensaje, / sobre el campo monto: /);
+    const conAmbos = await pedir('administrador', 'PATCH', ruta, { fecha: '2026-06-02', monto: '1' });
+    assert.strictEqual(conAmbos.statusCode, 400);
+    assert.strictEqual(await sumaGuardada(f.id), '10000.00');
+  });
+
+  test('editar un cobro solo cambia la fecha (el monto no se toca) y la fecha sigue sin poder ser futura', async () => {
+    const f = await filaDe20000(2);
+    const a = (await cobrar('administrador', f.id, { fecha: '2026-06-01' })).body.honorario.cobros[0];
+    const ruta = `/honorarios/${f.id}/cobros/${a.id}`;
+    const cambio = await pedir('administrador', 'PATCH', ruta, { fecha: '2026-06-05' });
+    assert.strictEqual(cambio.statusCode, 200, JSON.stringify(cambio.body));
+    assert.deepStrictEqual(cambio.body.honorario.cobros.map(({ id, fecha, monto }) => ({ id, fecha, monto })), [
+      { id: a.id, fecha: '2026-06-05', monto: '10000.00' },
+    ]);
+    assert.strictEqual((await pedir('administrador', 'PATCH', ruta, { fecha: MANANA })).statusCode, 400);
+    assert.strictEqual((await pedir('administrador', 'PATCH', ruta, { fecha: 'x' })).statusCode, 400);
+    assert.strictEqual((await pedir('administrador', 'PATCH', ruta, {})).statusCode, 400);
+    assert.strictEqual(await sumaGuardada(f.id), '10000.00');
+  });
+
+  test('solo se puede quitar el último cobro registrado (por fecha e id); los demás dan 400 y no cambian nada', async () => {
+    const f = await filaDe20000(3);
+    const uno = (await cobrar('administrador', f.id, { fecha: '2026-06-01' })).body.honorario.cobros[0];
+    const dos = (await cobrar('administrador', f.id, { fecha: '2026-06-02' })).body.honorario.cobros.find((c) => c.id !== uno.id);
     const ruta = (cobro) => `/honorarios/${f.id}/cobros/${cobro.id}`;
-    const hasta = await pedir('administrador', 'PATCH', ruta(a), { monto: '15000' });
-    assert.strictEqual(hasta.statusCode, 200, JSON.stringify(hasta.body));
-    assert.strictEqual(hasta.body.honorario.cobrado, '20000.00');
-    const pasa = await pedir('administrador', 'PATCH', ruta(a), { monto: '15000.01' });
-    assert.strictEqual(pasa.statusCode, 400);
-    assert.match(pasa.body.mensaje, / sobre el campo monto: /);
 
-    const fecha = await pedir('administrador', 'PATCH', ruta(b), { fecha: '2026-06-05' });
-    assert.strictEqual(fecha.statusCode, 200);
-    assert.strictEqual(fecha.body.honorario.cobros.find((c) => c.id === b.id).fecha, '2026-06-05');
-    assert.strictEqual(fecha.body.honorario.cobros.find((c) => c.id === b.id).monto, '5000.00');
-    assert.strictEqual((await pedir('administrador', 'PATCH', ruta(b), { fecha: MANANA })).statusCode, 400);
-    assert.strictEqual((await pedir('administrador', 'PATCH', ruta(b), {})).statusCode, 400);
-    assert.strictEqual((await pedir('administrador', 'PATCH', ruta(b), { monto: '0' })).statusCode, 400);
+    const noUltimo = await pedir('administrador', 'DELETE', ruta(uno));
+    assert.strictEqual(noUltimo.statusCode, 400);
+    assert.match(noUltimo.body.mensaje, /último cobro/);
+    assert.strictEqual(await sumaGuardada(f.id), '13333.33');
 
-    const quitado = await pedir('administrador', 'DELETE', ruta(a));
-    assert.strictEqual(quitado.statusCode, 200);
-    assert.strictEqual(quitado.body.honorario.cobrado, '5000.00');
-    assert.strictEqual(quitado.body.honorario.cobros.length, 1);
-    assert.strictEqual(await sumaGuardada(f.id), '5000.00');
+    // Con las fechas cambiadas el «último» es otro: manda la fecha y, a igualdad, el id.
+    await pedir('administrador', 'PATCH', ruta(uno), { fecha: '2026-06-09' });
+    assert.strictEqual((await pedir('administrador', 'DELETE', ruta(dos))).statusCode, 400);
+    const quitaUno = await pedir('administrador', 'DELETE', ruta(uno));
+    assert.strictEqual(quitaUno.statusCode, 200, JSON.stringify(quitaUno.body));
+    assert.strictEqual(quitaUno.body.honorario.cobros.length, 1);
+
+    const quitaDos = await pedir('administrador', 'DELETE', ruta(dos));
+    assert.strictEqual(quitaDos.statusCode, 200);
+    assert.deepStrictEqual(quitaDos.body.honorario.cobros, []);
+    assert.strictEqual(quitaDos.body.honorario.cobrado, '0.00');
+
+    // Mismo día: el de id mayor es el último.
+    const a = (await cobrar('administrador', f.id, { fecha: HOY })).body.honorario.cobros[0];
+    const b = (await cobrar('administrador', f.id, { fecha: HOY })).body.honorario.cobros.find((c) => c.id !== a.id);
+    assert.ok(b.id > a.id);
+    assert.strictEqual((await pedir('administrador', 'DELETE', ruta(a))).statusCode, 400);
+    assert.strictEqual((await pedir('administrador', 'DELETE', ruta(b))).statusCode, 200);
+  });
+
+  test('al quitar el último y registrar otro, el monto se recalcula con el saldo (sigue siendo la parte igual)', async () => {
+    const f = await filaDe20000(2);
+    await cobrar('administrador', f.id, { fecha: '2026-06-01' });
+    const dos = (await cobrar('administrador', f.id, { fecha: '2026-06-02' })).body.honorario.cobros[1];
+    await pedir('administrador', 'DELETE', `/honorarios/${f.id}/cobros/${dos.id}`);
+    const otra = await cobrar('administrador', f.id, { fecha: '2026-06-03' });
+    assert.deepStrictEqual(montos(otra.body.honorario), ['10000.00', '10000.00']);
   });
 
   test('un cobro que no existe o es de otro honorario da 404; ids no numéricos, 400; el honorario inexistente, 404', async () => {
     const f = await filaDe20000();
     const g = await filaDe20000();
-    const ajeno = (await cobrar('administrador', g.id, { fecha: HOY, monto: '100' })).body.honorario.cobros[0];
+    const ajeno = (await cobrar('administrador', g.id, { fecha: HOY })).body.honorario.cobros[0];
     for (const metodo of ['PATCH', 'DELETE']) {
-      const cuerpo = metodo === 'PATCH' ? { monto: '50' } : undefined;
+      const cuerpo = metodo === 'PATCH' ? { fecha: HOY } : undefined;
       assert.strictEqual((await pedir('administrador', metodo, `/honorarios/${f.id}/cobros/${ajeno.id}`, cuerpo)).statusCode, 404);
       assert.strictEqual((await pedir('administrador', metodo, `/honorarios/${f.id}/cobros/${ID_INEXISTENTE}`, cuerpo)).statusCode, 404);
       assert.strictEqual((await pedir('administrador', metodo, `/honorarios/${f.id}/cobros/abc`, cuerpo)).statusCode, 400);
       assert.strictEqual((await pedir('administrador', metodo, `/honorarios/abc/cobros/${ajeno.id}`, cuerpo)).statusCode, 400);
     }
-    assert.strictEqual((await cobrar('administrador', ID_INEXISTENTE, { fecha: HOY, monto: '1' })).statusCode, 404);
-    assert.strictEqual((await cobrar('administrador', 'abc', { fecha: HOY, monto: '1' })).statusCode, 400);
-    assert.strictEqual(await sumaGuardada(g.id), '100.00', 'el cobro ajeno quedó intacto');
+    assert.strictEqual((await cobrar('administrador', ID_INEXISTENTE, { fecha: HOY })).statusCode, 404);
+    assert.strictEqual((await cobrar('administrador', 'abc', { fecha: HOY })).statusCode, 400);
+    assert.strictEqual(await sumaGuardada(g.id), '10000.00', 'el cobro ajeno quedó intacto');
   });
 
-  test('concurrencia: cinco cobros simultáneos de 6,000 sobre 20,000 dejan como máximo tres (nunca pasa del total)', async () => {
-    const f = await filaDe20000();
-    const respuestas = await Promise.all(
-      Array.from({ length: 5 }, () => cobrar('administrador', f.id, { fecha: HOY, monto: '6000' })),
-    );
+  test('concurrencia: cinco cobros simultáneos en un honorario de 2 cobros dejan exactamente dos, de 10,000.00 (nunca pasa de N)', async () => {
+    const f = await filaDe20000(2);
+    const respuestas = await Promise.all(Array.from({ length: 5 }, () => cobrar('administrador', f.id, { fecha: HOY })));
     const codigos = respuestas.map((r) => r.statusCode).sort();
-    assert.deepStrictEqual(codigos, [201, 201, 201, 400, 400]);
-    assert.strictEqual(await sumaGuardada(f.id), '18000.00');
+    assert.deepStrictEqual(codigos, [201, 201, 400, 400, 400]);
+    assert.strictEqual(await sumaGuardada(f.id), '20000.00');
+    const montosGuardados = (await query('SELECT monto FROM honorario_cobros WHERE honorario_id = ?', [f.id])).map((c) => String(c.monto));
+    assert.deepStrictEqual(montosGuardados, ['10000.00', '10000.00']);
   });
 
-  test('bajar el total del honorario por debajo de lo ya cobrado da 400 sobre honorarios_total; igualarlo se acepta', async () => {
-    const f = await filaDe20000();
-    await cobrar('administrador', f.id, { fecha: HOY, monto: '12000' });
-    const menos = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { honorarios_total: '11999.99' });
-    assert.strictEqual(menos.statusCode, 400);
-    assert.match(menos.body.mensaje, / sobre el campo honorarios_total: /);
-    const [intacta] = await query('SELECT honorarios_total FROM honorarios WHERE id = ?', [f.id]);
+  test('cambiar «cantidad_cobros»: no baja de lo registrado, no deja un esquema imposible y los montos ya registrados no se tocan', async () => {
+    const f = await filaDe20000(2);
+    await cobrar('administrador', f.id, { fecha: HOY });
+    const rechazado = async (cuerpo, campo) => {
+      const r = await editar('administrador', f.id, cuerpo);
+      assert.strictEqual(r.statusCode, 400, JSON.stringify(cuerpo));
+      assert.match(r.body.mensaje, new RegExp(` sobre el campo ${campo}: `), JSON.stringify(cuerpo));
+    };
+    // Con un cobro de dos registrado y 10,000 por cobrar: pasar a 1 cobro dejaría el saldo sin cobro donde cobrarlo.
+    await rechazado({ cantidad_cobros: 1 }, 'cantidad_cobros');
+    // El total no baja de lo cobrado; igualarlo con cobros pendientes deja un cobro de 0.00.
+    await rechazado({ honorarios_total: '9999.99' }, 'honorarios_total');
+    await rechazado({ honorarios_total: '10000.00' }, 'honorarios_total');
+    const [intacta] = await query('SELECT honorarios_total, cantidad_cobros FROM honorarios WHERE id = ?', [f.id]);
     assert.strictEqual(String(intacta.honorarios_total), '20000.00');
-    const igual = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { honorarios_total: '12000.00' });
-    assert.strictEqual(igual.statusCode, 200);
-    assert.strictEqual(igual.body.honorario.cobrado, '12000.00');
+    assert.strictEqual(intacta.cantidad_cobros, 2);
+
+    // Subir N sí: el cobro registrado se conserva tal cual y el siguiente vale la parte de lo que falta.
+    const sube = await editar('administrador', f.id, { cantidad_cobros: 4 });
+    assert.strictEqual(sube.statusCode, 200, JSON.stringify(sube.body));
+    assert.deepStrictEqual(montos(sube.body.honorario), ['10000.00']);
+    const siguiente = await cobrar('administrador', f.id, { fecha: HOY });
+    assert.deepStrictEqual(montos(siguiente.body.honorario), ['10000.00', '3333.33']);
+
+    // Bajar total y N juntos hasta lo cobrado, con un cobro: cobrado completo y coherente.
+    const g = await filaDe20000(2);
+    await cobrar('administrador', g.id, { fecha: HOY });
+    const junto = await editar('administrador', g.id, { cantidad_cobros: 1, honorarios_total: '10000.00' });
+    assert.strictEqual(junto.statusCode, 200, JSON.stringify(junto.body));
+    assert.strictEqual(junto.body.honorario.cobrado, '10000.00');
+  });
+
+  test('con todos los cobros registrados no se puede bajar «cantidad_cobros» ni subirla (quedaría un cobro sin saldo) ni subir el total', async () => {
+    const f = await filaDe20000(2);
+    await cobrar('administrador', f.id, { fecha: HOY });
+    await cobrar('administrador', f.id, { fecha: HOY });
+    for (const [cuerpo, campo] of [
+      [{ cantidad_cobros: 1 }, 'cantidad_cobros'],
+      [{ cantidad_cobros: 3 }, 'cantidad_cobros'],
+      [{ honorarios_total: '25000.00' }, 'honorarios_total'],
+      [{ honorarios_total: '19999.99' }, 'honorarios_total'],
+    ]) {
+      const r = await editar('administrador', f.id, cuerpo);
+      assert.strictEqual(r.statusCode, 400, JSON.stringify(cuerpo));
+      assert.match(r.body.mensaje, new RegExp(` sobre el campo ${campo}: `), JSON.stringify(cuerpo));
+    }
+    // Lo que no toca el total ni la cantidad se sigue pudiendo editar.
+    const otros = await editar('administrador', f.id, { comentarios: 'zz_test_ nota' });
+    assert.strictEqual(otros.statusCode, 200);
+    // Quitar el último cobro devuelve la libertad de cambiar el esquema.
+    const ultimo = (await pedir('administrador', 'GET', `/honorarios?periodo=${PERIODO}`)).body.honorarios.find((h) => h.id === f.id).cobros[1];
+    await pedir('administrador', 'DELETE', `/honorarios/${f.id}/cobros/${ultimo.id}`);
+    assert.strictEqual((await editar('administrador', f.id, { cantidad_cobros: 3 })).statusCode, 200);
   });
 
   test('permisos: administrador, administrativo y contador con edicion cobran; el resto recibe 403 y no cambia nada', async () => {
-    const f = await filaDe20000();
+    const f = await filaDe20000(12);
     for (const quien of ['administrador', 'administrativo', 'contadorConEdicion']) {
-      assert.strictEqual((await cobrar(quien, f.id, { fecha: HOY, monto: '100' })).statusCode, 201, quien);
+      assert.strictEqual((await cobrar(quien, f.id, { fecha: HOY })).statusCode, 201, quien);
     }
-    const [cobro] = await query('SELECT id FROM honorario_cobros WHERE honorario_id = ? LIMIT 1', [f.id]);
+    const [cobro] = await query('SELECT id FROM honorario_cobros WHERE honorario_id = ? ORDER BY id DESC LIMIT 1', [f.id]);
     for (const quien of ['contador', 'otroContador', 'auxiliar', 'recepcionista', 'sistema']) {
       const respuestas = [
-        await cobrar(quien, f.id, { fecha: HOY, monto: '100' }),
-        await pedir(quien, 'PATCH', `/honorarios/${f.id}/cobros/${cobro.id}`, { monto: '1' }),
+        await cobrar(quien, f.id, { fecha: HOY }),
+        await pedir(quien, 'PATCH', `/honorarios/${f.id}/cobros/${cobro.id}`, { fecha: HOY }),
         await pedir(quien, 'DELETE', `/honorarios/${f.id}/cobros/${cobro.id}`),
       ];
       assert.deepStrictEqual(respuestas.map((r) => r.statusCode), [403, 403, 403], quien);
     }
-    assert.strictEqual(await sumaGuardada(f.id), '300.00');
+    const [{ n }] = await query('SELECT COUNT(*) AS n FROM honorario_cobros WHERE honorario_id = ?', [f.id]);
+    assert.strictEqual(Number(n), 3);
 
     await fijar('contadorConEdicion', 'lectura');
     try {
-      assert.strictEqual((await cobrar('contadorConEdicion', f.id, { fecha: HOY, monto: '100' })).statusCode, 403);
+      assert.strictEqual((await cobrar('contadorConEdicion', f.id, { fecha: HOY })).statusCode, 403);
     } finally {
       await fijar('contadorConEdicion', 'edicion');
     }
@@ -1168,24 +1297,24 @@ describe('cobros con monto (rebanada 113)', () => {
   test('borrar el honorario borra sus cobros (cascada) y deja los de los demás', async () => {
     const f = await filaDe20000();
     const g = await filaDe20000();
-    await cobrar('administrador', f.id, { fecha: HOY, monto: '100' });
-    await cobrar('administrador', f.id, { fecha: HOY, monto: '200' });
-    await cobrar('administrador', g.id, { fecha: HOY, monto: '300' });
+    await cobrar('administrador', f.id, { fecha: HOY });
+    await cobrar('administrador', f.id, { fecha: HOY });
+    await cobrar('administrador', g.id, { fecha: HOY });
     const r = await pedir('administrador', 'DELETE', `/honorarios/${f.id}`);
     assert.strictEqual(r.statusCode, 200);
     const [{ n }] = await query('SELECT COUNT(*) AS n FROM honorario_cobros WHERE honorario_id = ?', [f.id]);
     assert.strictEqual(Number(n), 0);
-    assert.strictEqual(await sumaGuardada(g.id), '300.00');
+    assert.strictEqual(await sumaGuardada(g.id), '10000.00');
   });
 
-  test('bitácora: agregar, editar y quitar un cobro quedan registrados con el honorario y el cobro', async () => {
+  test('bitácora: agregar, editar la fecha y quitar un cobro quedan registrados con el honorario y el cobro', async () => {
     const f = await filaDe20000();
     const lineas = [];
     const restaurar = bitacora.configurarSalida((linea) => lineas.push(JSON.parse(linea)));
     let cobro;
     try {
-      cobro = (await cobrar('administrador', f.id, { fecha: HOY, monto: '100' })).body.honorario.cobros[0];
-      await pedir('administrador', 'PATCH', `/honorarios/${f.id}/cobros/${cobro.id}`, { monto: '150' });
+      cobro = (await cobrar('administrador', f.id, { fecha: HOY })).body.honorario.cobros[0];
+      await pedir('administrador', 'PATCH', `/honorarios/${f.id}/cobros/${cobro.id}`, { fecha: '2026-06-01' });
       await pedir('administrador', 'DELETE', `/honorarios/${f.id}/cobros/${cobro.id}`);
     } finally {
       restaurar();
@@ -1254,6 +1383,65 @@ describe('cobros con monto (rebanada 113)', () => {
       const id = await insertarVieja('0.01', '2026-05-04', '2026-05-22');
       await migrarCobrosDeFechas([id]);
       assert.deepStrictEqual(await cobrosDe(id), [{ fecha: '2026-05-22', monto: '0.01' }]);
+    });
+  });
+
+  describe('migración de cantidad_cobros (114)', () => {
+    const insertarConCobros = async (total, montosCobrados) => {
+      const id = (
+        await query(
+          `INSERT INTO honorarios (periodo, encargado_id, cliente_id, concepto, honorarios_total, creado_por)
+           VALUES ('2026-06-01', ?, ?, 'zz_test_ fila de la 113', ?, ?)`,
+          [cuentas.contador.id, cliente.id, total, cuentas.administrador.id],
+        )
+      ).insertId;
+      for (const [i, monto] of montosCobrados.entries()) {
+        await query('INSERT INTO honorario_cobros (honorario_id, fecha, monto, creado_por) VALUES (?, ?, ?, ?)', [
+          id,
+          `2026-06-0${i + 1}`,
+          monto,
+          cuentas.administrador.id,
+        ]);
+      }
+      return id;
+    };
+    const estadoDe = async (id) => {
+      const [h] = await query('SELECT cantidad_cobros FROM honorarios WHERE id = ?', [id]);
+      const cobros = (await query('SELECT monto FROM honorario_cobros WHERE honorario_id = ? ORDER BY id', [id])).map((c) => String(c.monto));
+      return { cantidad: h.cantidad_cobros, cobros };
+    };
+
+    test('completos: N = cantidad de cobros (mínimo 1); parciales: cobros + 1 (mínimo 2); sin cobros: 1; los montos no se reescriben', async () => {
+      const completoDos = await insertarConCobros('1000.00', ['300.00', '700.00']);
+      const completoUno = await insertarConCobros('500.00', ['500.00']);
+      const parcialUno = await insertarConCobros('1000.00', ['400.00']);
+      const parcialDos = await insertarConCobros('1000.00', ['100.00', '250.50']);
+      const sinCobros = await insertarConCobros('800.00', []);
+      const ids = [completoDos, completoUno, parcialUno, parcialDos, sinCobros];
+      await query(`UPDATE honorarios SET cantidad_cobros = 1 WHERE id IN (${ids.map(() => '?').join(', ')})`, ids);
+      await asignarCantidadDeCobros(ids);
+      assert.deepStrictEqual(await estadoDe(completoDos), { cantidad: 2, cobros: ['300.00', '700.00'] });
+      assert.deepStrictEqual(await estadoDe(completoUno), { cantidad: 1, cobros: ['500.00'] });
+      assert.deepStrictEqual(await estadoDe(parcialUno), { cantidad: 2, cobros: ['400.00'] });
+      assert.deepStrictEqual(await estadoDe(parcialDos), { cantidad: 3, cobros: ['100.00', '250.50'] });
+      assert.deepStrictEqual(await estadoDe(sinCobros), { cantidad: 1, cobros: [] });
+      // El esquema resultante es coherente: el parcial puede cobrar su siguiente parte (lo que falta entre lo pendiente).
+      const siguiente = await cobrar('administrador', parcialUno, { fecha: HOY });
+      assert.strictEqual(siguiente.statusCode, 201, JSON.stringify(siguiente.body));
+      assert.deepStrictEqual(montos(siguiente.body.honorario), ['400.00', '600.00']);
+    });
+
+    test('es idempotente y no corre en cada arranque: repetirla da lo mismo y migrarHonorarios no pisa una cantidad ya elegida', async () => {
+      const id = await insertarConCobros('1000.00', ['400.00']);
+      await query('UPDATE honorarios SET cantidad_cobros = 1 WHERE id = ?', [id]);
+      await asignarCantidadDeCobros([id]);
+      await asignarCantidadDeCobros([id]);
+      assert.strictEqual((await estadoDe(id)).cantidad, 2);
+
+      await query('UPDATE honorarios SET cantidad_cobros = 5 WHERE id = ?', [id]);
+      await migrarHonorarios();
+      await migrarHonorarios();
+      assert.strictEqual((await estadoDe(id)).cantidad, 5, 'un arranque normal no recalcula la cantidad');
     });
   });
 });

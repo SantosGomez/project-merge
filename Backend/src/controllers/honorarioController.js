@@ -9,6 +9,7 @@ const bitacora = require('../utils/bitacoraSeguridad');
 const MAX_ENTERO = 2147483647;
 const MAX_CONCEPTO = 255;
 const MAX_COMENTARIOS = 1000;
+const MAX_COBROS = 12;
 const FORMATO_PERIODO = /^(\d{4})-(0[1-9]|1[0-2])$/;
 const FORMATO_FECHA = /^(\d{4})-(\d{2})-(\d{2})$/;
 const FORMATO_MONTO = /^\d{1,10}(\.\d{1,2})?$/;
@@ -113,6 +114,13 @@ function normalizarCampo(campo, valor) {
     }
     case 'honorarios_total':
       return aMonto();
+    case 'cantidad_cobros': {
+      // Solo un número entero (no texto ni decimales): en cuántos cobros se divide el honorario.
+      const cantidad = typeof valor === 'number' ? leerEntero(valor, 1) : null;
+      return cantidad !== null && cantidad <= MAX_COBROS
+        ? { valor: cantidad }
+        : errorDeCampo(campo, 'La cantidad de cobros no es válida', `Escribe un número entero de 1 a ${MAX_COBROS}`);
+    }
     case 'pct_encargado':
     case 'pct_equipo':
     case 'pct_alex':
@@ -213,85 +221,93 @@ function formatearPesos(monto) {
 }
 
 /**
- * Lee el cuerpo de un cobro: `fecha` (AAAA-MM-DD real, no posterior a hoy) y `monto` (mayor a cero, máximo 2 decimales).
- * Al editar (`parcial`) basta con uno de los dos; al agregar, los dos son obligatorios.
- * @returns {{valores: {fecha?: string, monto?: string}}|{error: Object}}
+ * Lee el cuerpo de un cobro (rebanada 114): solo `fecha` (AAAA-MM-DD real, no posterior a hoy). El monto no se captura:
+ * lo calcula el backend (partes iguales). Cualquier otro campo, `monto` incluido, da 400 sobre ese campo (mismo patrón
+ * que 113: un campo desconocido se rechaza, no se ignora).
+ * @returns {{ valores: { fecha: string } }|{ error: Object }}
  */
-function leerCobro(cuerpo, parcial) {
+function leerCobro(cuerpo) {
   const datos = cuerpo && typeof cuerpo === 'object' && !Array.isArray(cuerpo) ? cuerpo : {};
-  const desconocido = Object.keys(datos).find((clave) => clave !== 'fecha' && clave !== 'monto');
-  if (desconocido) return errorDeCampo(desconocido, 'El campo no se puede editar', 'Envía solo fecha y monto');
-  const valores = {};
-  if (!parcial || datos.fecha !== undefined) {
-    if (typeof datos.fecha !== 'string' || !esFechaReal(datos.fecha)) {
-      return errorDeCampo('fecha', 'La fecha del cobro no es válida', 'Escribe una fecha real con el formato AAAA-MM-DD');
-    }
-    // AAAA-MM-DD se compara como texto contra la fecha local de hoy.
-    if (datos.fecha > fechaDeHoy()) {
-      return errorDeCampo('fecha', 'La fecha del cobro es posterior a hoy', 'Escribe la fecha en que se cobró, hoy o antes');
-    }
-    valores.fecha = datos.fecha;
+  const desconocido = Object.keys(datos).find((clave) => clave !== 'fecha');
+  if (desconocido) return errorDeCampo(desconocido, 'El campo no se puede enviar', 'Envía solo la fecha del cobro: el monto lo calcula el sistema');
+  if (typeof datos.fecha !== 'string' || !esFechaReal(datos.fecha)) {
+    return errorDeCampo('fecha', 'La fecha del cobro no es válida', 'Escribe una fecha real con el formato AAAA-MM-DD');
   }
-  if (!parcial || datos.monto !== undefined) {
-    const monto = leerMonto(datos.monto);
-    if (monto === null || HonorarioModel.aCentavos(monto) === 0) {
-      return errorDeCampo('monto', 'El monto del cobro no es válido', 'Escribe un monto mayor a cero, con máximo 2 decimales');
-    }
-    valores.monto = monto;
+  // AAAA-MM-DD se compara como texto contra la fecha local de hoy.
+  if (datos.fecha > fechaDeHoy()) {
+    return errorDeCampo('fecha', 'La fecha del cobro es posterior a hoy', 'Escribe la fecha en que se cobró, hoy o antes');
   }
-  if (Object.keys(valores).length === 0) {
-    return errorDeCampo('monto', 'No hay nada que guardar', 'Envía la fecha o el monto del cobro');
-  }
-  return { valores };
+  return { valores: { fecha: datos.fecha } };
 }
 
-/** Respuesta de un cobro guardado o quitado: 404, 400 por pasar del total, o la fila actualizada. */
+/** Error 400 de un cobro que el esquema del honorario no permite (sin cobros disponibles, sin saldo o saldo muy chico). */
+function errorDeEsquemaDeCobros(resultado) {
+  if (resultado.sinCobrosDisponibles) {
+    return errorDeCampo(
+      'cantidad_cobros',
+      `Ya se registraron los ${resultado.sinCobrosDisponibles} cobros de este honorario`,
+      'Sube «Cobros» al editar el honorario si necesitas otro, o quita el último cobro',
+    ).error;
+  }
+  if (resultado.sinSaldo) {
+    return errorDeCampo(
+      'honorarios_total',
+      'Este honorario ya no tiene saldo por cobrar',
+      'Sube el total del honorario o quita el último cobro',
+    ).error;
+  }
+  return errorDeCampo(
+    'cantidad_cobros',
+    'El saldo es demasiado pequeño para dividirlo en los cobros que faltan',
+    'Baja «Cobros» para que cada cobro valga al menos un centavo',
+  ).error;
+}
+
+/** Respuesta de un cobro guardado o quitado: 404, 400 por el esquema o por no ser el último, o la fila actualizada. */
 async function responderCobro(res, honorarioId, resultado, estado) {
   if (resultado.noExiste) return res.status(404).json(ERROR_NO_ENCONTRADA);
-  if (resultado.pasaDelTotal) {
-    const { total, falta } = resultado.pasaDelTotal;
+  if (resultado.noEsElUltimo) {
     return res.status(400).json(
-      errorDeCampo(
-        'monto',
-        `El cobro pasa del total del honorario (${formatearPesos(total)})`,
-        `Solo faltan ${formatearPesos(falta)} por cobrar: escribe ese monto o uno menor`,
-      ).error,
+      buildError('Solo se puede quitar el último cobro registrado', 'el cobro', 'Quita primero el cobro más reciente y después este'),
     );
+  }
+  if (resultado.sinCobrosDisponibles || resultado.sinSaldo || resultado.saldoMuyChico) {
+    return res.status(400).json(errorDeEsquemaDeCobros(resultado));
   }
   return res.status(estado).json({ honorario: await HonorarioModel.obtener(honorarioId) });
 }
 
-/** POST /honorarios/:id/cobros — Agrega un cobro. */
+/** POST /honorarios/:id/cobros — Registra el siguiente cobro (solo fecha; el monto es la parte que toca). */
 async function agregarCobro(req, res) {
   const id = leerId(req.params.id);
   if (id === null) return res.status(400).json(ERROR_ID);
-  const cobro = leerCobro(req.body, false);
+  const cobro = leerCobro(req.body);
   if (cobro.error) return res.status(400).json(cobro.error);
-  const resultado = await HonorarioModel.guardarCobro(id, null, cobro.valores, Number(req.user.id));
+  const resultado = await HonorarioModel.agregarCobro(id, cobro.valores.fecha, Number(req.user.id));
   if (resultado.cobroId) bitacora.registrar('honorario_cobro_agregado', req, { honorarioId: id, cobroId: resultado.cobroId });
   return responderCobro(res, id, resultado, 201);
 }
 
-/** PATCH /honorarios/:id/cobros/:cobroId — Cambia la fecha o el monto de un cobro. */
+/** PATCH /honorarios/:id/cobros/:cobroId — Cambia la fecha de un cobro (el monto no se toca). */
 async function editarCobro(req, res) {
   const id = leerId(req.params.id);
   const cobroId = leerId(req.params.cobroId);
   if (id === null || cobroId === null) return res.status(400).json(ERROR_ID);
-  const cobro = leerCobro(req.body, true);
+  const cobro = leerCobro(req.body);
   if (cobro.error) return res.status(400).json(cobro.error);
-  const resultado = await HonorarioModel.guardarCobro(id, cobroId, cobro.valores, Number(req.user.id));
+  const resultado = await HonorarioModel.cambiarFechaDeCobro(id, cobroId, cobro.valores.fecha);
   if (resultado.cobroId) bitacora.registrar('honorario_cobro_editado', req, { honorarioId: id, cobroId });
   return responderCobro(res, id, resultado, 200);
 }
 
-/** DELETE /honorarios/:id/cobros/:cobroId — Quita un cobro. */
+/** DELETE /honorarios/:id/cobros/:cobroId — Quita un cobro, solo el último registrado. */
 async function quitarCobro(req, res) {
   const id = leerId(req.params.id);
   const cobroId = leerId(req.params.cobroId);
   if (id === null || cobroId === null) return res.status(400).json(ERROR_ID);
-  const quitado = await HonorarioModel.quitarCobro(id, cobroId);
-  if (quitado) bitacora.registrar('honorario_cobro_quitado', req, { honorarioId: id, cobroId });
-  return responderCobro(res, id, { noExiste: !quitado }, 200);
+  const resultado = await HonorarioModel.quitarCobro(id, cobroId);
+  if (resultado.quitado) bitacora.registrar('honorario_cobro_quitado', req, { honorarioId: id, cobroId });
+  return responderCobro(res, id, resultado, 200);
 }
 
 /** Lee `anio` (4 cifras, de 2000 a 2100). @returns {{valor: number}|{error: Object}} */
@@ -347,6 +363,7 @@ async function crear(req, res) {
 
   const final = {
     caso_id: null,
+    cantidad_cobros: 1,
     pct_encargado: '0.00',
     pct_equipo: '0.00',
     pct_alex: '0.00',
@@ -368,6 +385,37 @@ async function crear(req, res) {
     encargadoId: final.encargado_id,
   });
   return res.status(201).json({ honorario: await HonorarioModel.obtener(id) });
+}
+
+/** Error 400 de un cambio de total o de cantidad de cobros que no cuadra con lo ya cobrado (se revisa con el honorario bloqueado). */
+function errorDeEsquema({ rechazo, campo, registrados, cobrado, total, cantidad, falta }) {
+  const cobros = registrados === 1 ? '1 cobro registrado' : `${registrados} cobros registrados`;
+  if (rechazo === 'total_bajo') {
+    return errorDeCampo(
+      campo,
+      `El total es menor que lo ya cobrado (${formatearPesos(cobrado)})`,
+      'Escribe un total igual o mayor a lo cobrado, o quita antes algún cobro',
+    ).error;
+  }
+  if (rechazo === 'cantidad_baja') {
+    return errorDeCampo(
+      campo,
+      `Ya hay ${cobros} y pediste dividir el honorario en ${cantidad}`,
+      `Escribe ${registrados} o más, o quita antes los últimos cobros`,
+    ).error;
+  }
+  if (rechazo === 'sin_cobros') {
+    return errorDeCampo(
+      campo,
+      `Con ${cobros} quedarían ${formatearPesos(falta)} por cobrar y ningún cobro para registrarlos`,
+      `Sube «Cobros» a ${registrados + 1} o más, o deja el total en ${formatearPesos(cobrado)}`,
+    ).error;
+  }
+  return errorDeCampo(
+    campo,
+    `Con lo ya cobrado (${formatearPesos(cobrado)}) el honorario quedaría cobrado completo y aún tendría cobros pendientes`,
+    `Deja «Cobros» en ${registrados} o quita antes el último cobro (total: ${formatearPesos(total)})`,
+  ).error;
 }
 
 /** PATCH /honorarios/:id — Cualquier campo editable. */
@@ -396,16 +444,7 @@ async function editar(req, res) {
 
   const guardado = await HonorarioModel.actualizar(id, normalizado.valores);
   if (guardado.noExiste) return res.status(404).json(ERROR_NO_ENCONTRADA);
-  if (guardado.cobrado !== undefined) {
-    // El total no puede quedar por debajo de lo ya cobrado (se revisa con el honorario bloqueado).
-    return res.status(400).json(
-      errorDeCampo(
-        'honorarios_total',
-        `El total es menor que lo ya cobrado (${formatearPesos(guardado.cobrado)})`,
-        'Escribe un total igual o mayor a lo cobrado, o quita antes algún cobro',
-      ).error,
-    );
-  }
+  if (guardado.rechazo) return res.status(400).json(errorDeEsquema(guardado));
   bitacora.registrar('honorario_editado', req, { honorarioId: id, campos: claves.join(',') });
   return res.status(200).json({ honorario: await HonorarioModel.obtener(id) });
 }

@@ -837,6 +837,30 @@ async function migrarHonorarios() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
   `);
   if (faltaTablaDeCobros) await migrarCobrosDeFechas();
+  // Rebanada 114: el honorario se divide en N cobros (partes iguales). La cantidad de los honorarios que ya tienen
+  // cobros se fija una sola vez, en el arranque que crea la columna; después es lo que elige la persona.
+  if (!(await columnaExiste('honorarios', 'cantidad_cobros'))) {
+    await query('ALTER TABLE honorarios ADD COLUMN cantidad_cobros TINYINT UNSIGNED NOT NULL DEFAULT 1');
+    await asignarCantidadDeCobros();
+  }
+}
+
+/**
+ * Rebanada 114: fija `cantidad_cobros` de los honorarios que ya tienen cobros, sin tocar ningún monto. Si lo cobrado ya
+ * es igual al total, N es la cantidad de cobros; si es menos, N es esa cantidad más uno (queda un cobro por registrar,
+ * mínimo 2 en total). Sin cobros se queda en 1. Calcula siempre desde los cobros, así que repetirla da lo mismo. Corre
+ * solo al crear la columna; `ids` (opcional) limita el cambio a esas filas.
+ * @param {number[]|null} [ids]
+ */
+async function asignarCantidadDeCobros(ids = null) {
+  const filtro = ids ? `WHERE h.id IN (${ids.map(() => '?').join(', ')})` : '';
+  await query(
+    `UPDATE honorarios h
+       JOIN (SELECT honorario_id, COUNT(*) AS cobros, SUM(monto) AS cobrado FROM honorario_cobros GROUP BY honorario_id) c
+         ON c.honorario_id = h.id
+        SET h.cantidad_cobros = LEAST(255, IF(c.cobrado >= h.honorarios_total, c.cobros, c.cobros + 1)) ${filtro}`,
+    ids ?? [],
+  );
 }
 
 /**
@@ -1301,4 +1325,5 @@ module.exports = {
   convertirParticipacionesAPorcentaje,
   copiarFechaCobroAlCobro1,
   migrarCobrosDeFechas,
+  asignarCantidadDeCobros,
 };
