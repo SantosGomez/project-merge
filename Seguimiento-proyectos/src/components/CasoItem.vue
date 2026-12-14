@@ -151,6 +151,32 @@
           >Pendiente: sin empezar. En proceso: en trabajo. Finalizado: terminado.</q-tooltip
         >
       </span>
+      <!-- Solo con «Resumen del despacho» en edición (105): el administrador no pasa casos desde aquí. -->
+      <q-btn
+        v-if="destinosPasar.length > 0"
+        flat
+        no-caps
+        icon="swap_horiz"
+        label="Pasar a otra persona"
+        aria-haspopup="menu"
+        :aria-label="`Pasar el caso de ${caso.client} a otra persona`"
+        :disable="deshabilitado"
+        class="accion-tonal accion-tonal--info control-touch boton-presionable"
+      >
+        <q-menu transition-show="jump-down" transition-hide="jump-up" :transition-duration="180">
+          <q-list dense style="min-width: 200px">
+            <q-item
+              v-for="destino in destinosPasar"
+              :key="destino.id"
+              v-close-popup
+              clickable
+              @click="emit('pasar', destino)"
+            >
+              <q-item-section>{{ destino.esPropio ? 'A mí' : destino.nombre }}</q-item-section>
+            </q-item>
+          </q-list>
+        </q-menu>
+      </q-btn>
     </q-item-section>
 
     <q-item-section v-else side class="caso-item__acciones">
@@ -337,6 +363,14 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  /**
+   * Con «Resumen del despacho» en edición (105): contadores a los que se puede pasar el caso desde la vista de
+   * consulta (`destinosParaPasarDelDespacho`); vacío si no aplica: no se ofrece «Pasar a…» ahí.
+   */
+  destinosDespacho: {
+    type: Array,
+    default: () => [],
+  },
 })
 
 /* Caso de otro integrante del equipo: de un auxiliar tuyo o de un contador al que apoyas. */
@@ -354,12 +388,18 @@ const esCasoDeOtroContador = computed(
  */
 const soloCambiaEstado = computed(() => props.caso.soloEstado === true)
 
-/* «Pasar a…» solo lo ve el contador con equipo, nunca en la vista del administrador ni en casos de solo estado. */
-const destinosPasar = computed(() =>
-  props.soloLectura || soloCambiaEstado.value
+/*
+ * «Pasar a…» lo ve el contador con equipo (nunca en casos de solo estado) y, en la vista de consulta, solo el contador
+ * con «Resumen del despacho» en edición: sin ella, el administrador no lo ve.
+ */
+const destinosPasar = computed(() => {
+  if (props.soloLectura) {
+    return props.destinosDespacho.filter((d) => Number(d.id) !== Number(props.caso.counterId))
+  }
+  return soloCambiaEstado.value
     ? []
-    : destinosParaPasar(props.equipoParaPasar, props.caso.counterId),
-)
+    : destinosParaPasar(props.equipoParaPasar, props.caso.counterId)
+})
 
 const ayudaDuenio = computed(() => {
   if (props.soloLectura)

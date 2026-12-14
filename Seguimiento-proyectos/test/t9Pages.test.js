@@ -718,7 +718,7 @@ describe('Dashboard: tarjetas KPI del equipo (rediseño, rebanada 1)', () => {
     )
     assert.match(
       cargar,
-      /const datos = await getResumenEquipo\(\{ soloImportantes: true \}\)[\s\S]*?resumen\.value = datos/,
+      /const datos = await getResumenEquipo\(\s*veDespacho\.value \? \{ despacho: true \} : \{ soloImportantes: true \},?\s*\)[\s\S]*?resumen\.value = datos/,
     )
     assert.match(cargar, /errorResumen\.value = fallo/)
     assert.doesNotMatch(cargar, /contadoresStore/)

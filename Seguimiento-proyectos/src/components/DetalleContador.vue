@@ -9,7 +9,7 @@
     </p>
 
     <p v-if="!contador" class="detalle-contador__aviso" role="status">
-      Todavía no hay un contador seleccionado. Elige uno de la lista para ver sus casos importantes.
+      Todavía no hay un contador seleccionado. Elige uno de la lista para ver sus {{ textoCasos }}.
     </p>
 
     <ScreenLoader
@@ -32,13 +32,15 @@
       v-else-if="estado === SCREEN_STATES.empty"
       :title="
         auxiliar
-          ? 'Este auxiliar no tiene casos importantes'
-          : 'Este contador no tiene casos importantes'
+          ? `Este auxiliar no tiene ${textoCasos}`
+          : `Este ${textoCuenta} no tiene ${textoCasos}`
       "
       :message="
         auxiliar
           ? `Ningún contador ha marcado como importante un caso de ${contador.nombre}.`
-          : `${contador.nombre} no tiene casos marcados como importantes.`
+          : todosLosCasos
+            ? `${contador.nombre} no tiene casos registrados.`
+            : `${contador.nombre} no tiene casos marcados como importantes.`
       "
     />
 
@@ -46,7 +48,7 @@
       <FiltrosCasos v-model="filtros" :estados="ESTADOS_DETALLE" :con-interruptores="false" />
 
       <p v-if="paginacion.totalPaginas === 0" class="detalle-contador__aviso" role="status">
-        {{ contador.nombre }} no tiene casos importantes en estado
+        {{ contador.nombre }} no tiene {{ textoCasos }} en estado
         {{ STATUS_LABELS[filtros.estado] }}. Elige otro estado o «Todos».
       </p>
 
@@ -55,7 +57,7 @@
         bordered
         separator
         class="detalle-contador__casos"
-        aria-label="Casos importantes del contador"
+        :aria-label="`${textoCasosTitulo} del ${textoCuenta}`"
       >
         <CasoItem
           v-for="caso in filas"
@@ -65,7 +67,9 @@
           :puede-cambiar-prioridad="puedeCambiarPrioridad"
           :contador-autenticado-id="contador.id"
           :deshabilitado="guardando"
+          :destinos-despacho="destinosDespacho"
           @cambiar-prioridad="(prioridad) => emit('cambiar-prioridad', caso, prioridad)"
+          @pasar="(destino) => emit('pasar', caso, destino)"
         />
       </q-list>
 
@@ -88,6 +92,8 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
+
 import CasoItem from './CasoItem.vue'
 import EmptyState from './EmptyState.vue'
 import ErrorState from './ErrorState.vue'
@@ -102,7 +108,7 @@ import { SCREEN_STATES } from '../utils/screenState.js'
  * prioridad (este componente solo lo emite). Se usa en el panel
  * de escritorio y en el diálogo de celular y tableta, así el detalle se escribe una sola vez.
  */
-defineProps({
+const props = defineProps({
   /** Contador seleccionado (`{ id, nombre }`), o null. */
   contador: { type: Object, default: null },
   /** Estado del detalle: carga, vacío o contenido (SCREEN_STATES). */
@@ -121,12 +127,20 @@ defineProps({
   puedeCambiarPrioridad: { type: Boolean, default: true },
   /** El detalle es de la propia cuenta (contador con «Resumen del equipo»): no hay aviso a uno mismo. */
   esPropio: { type: Boolean, default: false },
+  /** «Resumen del despacho» (105): se ven todos los casos, no solo los importantes; cambian los textos. */
+  todosLosCasos: { type: Boolean, default: false },
+  /** Con «Resumen del despacho» en edición (105): a quién se puede pasar un caso; vacío, sin «Pasar a…». */
+  destinosDespacho: { type: Array, default: () => [] },
 })
 
 /** Filtro de estado del detalle; lo comparten los chips y los conteos de la fila del contador. */
 const filtros = defineModel('filtros', { type: Object, required: true })
 
-const emit = defineEmits(['cambiar-pagina', 'cambiar-prioridad', 'reintentar'])
+const emit = defineEmits(['cambiar-pagina', 'cambiar-prioridad', 'pasar', 'reintentar'])
+
+const textoCasos = computed(() => (props.todosLosCasos ? 'casos' : 'casos importantes'))
+const textoCuenta = computed(() => (props.todosLosCasos ? 'cuenta' : 'contador'))
+const textoCasosTitulo = computed(() => (props.todosLosCasos ? 'Casos' : 'Casos importantes'))
 
 const ESTADOS_DETALLE = ['todos', 'pendiente', 'en_proceso', 'finalizado']
 </script>

@@ -2,6 +2,7 @@ const UserModel = require('../models/UserModel');
 const CaseModel = require('../models/CaseModel');
 const AuxiliarModel = require('../models/AuxiliarModel');
 const { buildError } = require('../utils/errorUtils');
+const { nivelDeDespacho } = require('../middlewares/permisos');
 const { parseCounterId } = require('../utils/validationUtils');
 const { casoConFechasLocales, formatLocalDate, formatearFechaISO, nowLocal } = require('../utils/dateUtils');
 
@@ -13,12 +14,23 @@ const conFechasLocales = casoConFechasLocales;
 const pideSoloImportantes = (req) => req.query.importantes === 'true';
 
 /**
- * Alcance de «Resumen del equipo» (65e): el administrador ve todo el despacho (devuelve null); un contador o
- * un auxiliar con la sección ven solo su equipo.
+ * Alcance de «Resumen del equipo» (65e): el administrador, o el contador con «Resumen del despacho» (105), ven todo
+ * el despacho (devuelve null); un contador o un auxiliar con la sección ven solo su equipo.
  * @param {Object} req - Petición Express.
  * @returns {Promise<{contadores: number[], miembros: number[]}|null>} Equipo, o null si ve todo.
  */
-const equipoDeLaPeticion = async (req) => (req.user.rol === 'administrador' ? null : AuxiliarModel.equipoDe(req.user));
+async function equipoDeLaPeticion(req) {
+  if (req.user.rol === 'administrador') return null;
+  if ((await nivelDeDespacho(req)) !== 'sin_acceso') return null;
+  return AuxiliarModel.equipoDe(req.user);
+}
+
+/**
+ * Modo despacho completo (105): el contador con «Resumen del despacho» que manda `?despacho=true` ve a todos los
+ * contadores y auxiliares como filas, cada una con solo sus casos (todos, no solo los importantes). Para cualquier
+ * otra cuenta la bandera no cambia nada.
+ */
+const enModoDespacho = async (req) => req.query.despacho === 'true' && (await nivelDeDespacho(req)) !== 'sin_acceso';
 
 const ERROR_FUERA_DEL_EQUIPO = buildError(
   'Acceso denegado',
@@ -35,7 +47,10 @@ const ERROR_FUERA_DEL_EQUIPO = buildError(
 async function listCounters(req, res) {
   const equipo = await equipoDeLaPeticion(req);
   const todos = await UserModel.findCountersPublic();
-  const contadores = equipo ? todos.filter((c) => equipo.contadores.includes(Number(c.id))) : todos;
+  let contadores = equipo ? todos.filter((c) => equipo.contadores.includes(Number(c.id))) : todos;
+  if (await enModoDespacho(req)) {
+    contadores = [...todos, ...(await AuxiliarModel.listarTodosLosAuxiliares())];
+  }
   if (contadores.length === 0) {
     return res.status(200).json({
       mensaje: 'No hay contadores registrados',
@@ -56,7 +71,9 @@ async function countCasesByStatus(req, res) {
 
   // El identificador debe ser un entero positivo y pertenecer a un contador (RF-16, RF-35)
   const idNumerico = parseCounterId(id);
-  const contador = idNumerico ? await UserModel.findCounterById(idNumerico) : null;
+  const despacho = await enModoDespacho(req);
+  const buscar = despacho ? UserModel.findContadorOAuxiliarById : UserModel.findCounterById;
+  const contador = idNumerico ? await buscar(idNumerico) : null;
   if (!contador) {
     return res.status(404).json(
       buildError('No se encontró el contador', 'contador solicitado', 'Revisa que el contador exista y actualiza la lista')
@@ -67,7 +84,10 @@ async function countCasesByStatus(req, res) {
   if (equipo && !equipo.contadores.includes(idNumerico)) return res.status(403).json(ERROR_FUERA_DEL_EQUIPO);
 
   // Obtener conteos con ceros incluidos (RF-13)
-  const conteos = await CaseModel.countByStatus(idNumerico, { soloImportantes: pideSoloImportantes(req) });
+  const conteos = await CaseModel.countByStatus(idNumerico, {
+    soloImportantes: pideSoloImportantes(req),
+    soloPropios: despacho,
+  });
   return res.status(200).json({
     contador_id: id,
     pendiente: conteos.pendiente,
@@ -86,7 +106,7 @@ async function teamSummary(req, res) {
   const equipoDelConsultante = await equipoDeLaPeticion(req);
   const todos = await CaseModel.resumenPorContador(
     formatearFechaISO(nowLocal()),
-    { soloImportantes: pideSoloImportantes(req) }
+    { soloImportantes: pideSoloImportantes(req), despachoCompleto: await enModoDespacho(req) }
   );
   const porContador = equipoDelConsultante
     ? todos.filter((fila) => equipoDelConsultante.contadores.includes(Number(fila.contador_id)))
@@ -121,7 +141,10 @@ async function getCasesByCounter(req, res) {
   if (equipo && !equipo.miembros.includes(idNumerico)) return res.status(403).json(ERROR_FUERA_DEL_EQUIPO);
 
   // Sus casos y los escalados de sus auxiliares; cada uno trae el nombre de su dueño
-  const casos = await CaseModel.findParaAdministrador(idNumerico, { soloImportantes: pideSoloImportantes(req) });
+  const casos = await CaseModel.findParaAdministrador(idNumerico, {
+    soloImportantes: pideSoloImportantes(req),
+    soloPropios: await enModoDespacho(req),
+  });
   if (casos.length === 0) {
     return res.status(200).json({
       mensaje: 'El contador no tiene casos registrados',

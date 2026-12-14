@@ -33,8 +33,9 @@
             <!-- 65e: fuera del administrador el resumen es de su equipo, no de todo el despacho -->
             <template v-if="!session.esAdministrador">
               <p v-if="pestana === 'casos'" class="dashboard-page__lead">
-                Revisa cuántos casos importantes tiene
-                <template v-if="session.esContador">tu equipo (tú y tus auxiliares)</template>
+                Revisa cuántos {{ textoCasos }} tiene
+                <template v-if="veDespacho">todo el despacho</template>
+                <template v-else-if="session.esContador">tu equipo (tú y tus auxiliares)</template>
                 <template v-else>tu equipo (tu contador y los demás auxiliares)</template>
                 en cada estado y selecciona uno para ver sus casos.
               </p>
@@ -69,7 +70,7 @@
         <template v-if="!enModoDia">
           <q-btn
             v-if="pestana === 'casos'"
-            v-show="puedeEditar"
+            v-show="puedeAsignarCaso"
             class="dashboard-page__asignar-btn control-touch boton-presionable boton-moderno"
             color="primary"
             no-caps
@@ -236,9 +237,9 @@
                         Contadores del equipo
                       </h2>
                       <p class="dashboard-panel__help">
-                        Cada número es la cantidad de casos importantes del contador en ese estado.
-                        Haz clic en el nombre para ver todos sus casos o en un número para ver solo
-                        ese estado.
+                        Cada número es la cantidad de {{ textoCasos }} del {{ textoCuenta }} en ese
+                        estado. Haz clic en el nombre para ver todos sus casos o en un número para
+                        ver solo ese estado.
                       </p>
                     </div>
 
@@ -287,8 +288,9 @@
                           >. Revisa el nombre o borra la búsqueda.</template
                         >
                         <template v-else
-                          >Ningún contador tiene casos importantes «{{ ETIQUETAS_KPI[filtroKpi] }}».
-                          Quita el filtro para ver a todos.</template
+                          >{{ textoNingunaCuenta }} tiene {{ textoCasos }} «{{
+                            ETIQUETAS_KPI[filtroKpi]
+                          }}». Quita el filtro para ver a todos.</template
                         >
                       </p>
 
@@ -296,7 +298,7 @@
                         <CounterCountsRow
                           v-for="contador in contadoresVisibles"
                           :key="contador.id"
-                          :counter="contadorAFila(contador)"
+                          :counter="filaDeCuenta(contador)"
                           :counts="contadoresStore.conteosDe(contador.id)"
                           :selected="contador.id === contadoresStore.contadorSeleccionadoId"
                           :cifra="
@@ -322,7 +324,8 @@
                   >
                     <div class="dashboard-panel__head">
                       <h2 id="counter-detail-title" class="dashboard-panel__title">
-                        Casos importantes<template v-if="contadorSeleccionado">
+                        {{ textoCasosTitulo
+                        }}<template v-if="contadorSeleccionado">
                           de {{ contadorSeleccionado.nombre }}</template
                         >
                       </h2>
@@ -337,10 +340,13 @@
                         :paginacion="paginacionDetalle"
                         :guardando="guardandoPrioridad"
                         :puede-cambiar-prioridad="puedeEditar"
+                        :destinos-despacho="destinosDespacho"
+                        :todos-los-casos="veDespacho"
                         :es-propio="contadorSeleccionado?.id === Number(session.id)"
                         :error="contadoresStore.errorDetalle"
                         @cambiar-pagina="(p) => (paginaDetalle = p)"
                         @cambiar-prioridad="cambiarPrioridad"
+                        @pasar="pedirPasarCaso"
                         @reintentar="reintentarDetalle"
                       />
                     </div>
@@ -370,7 +376,7 @@
         <q-card class="detalle-dialogo">
           <q-card-section class="detalle-dialogo__cabecera">
             <h2 id="dialogo-detalle-titulo" class="detalle-dialogo__titulo">
-              Casos importantes de {{ contadorSeleccionado?.nombre }}
+              {{ textoCasosTitulo }} de {{ contadorSeleccionado?.nombre }}
             </h2>
             <q-btn
               v-close-popup
@@ -394,10 +400,13 @@
               :paginacion="paginacionDetalle"
               :guardando="guardandoPrioridad"
               :puede-cambiar-prioridad="puedeEditar"
+              :destinos-despacho="destinosDespacho"
+              :todos-los-casos="veDespacho"
               :es-propio="contadorSeleccionado?.id === Number(session.id)"
               :error="contadoresStore.errorDetalle"
               @cambiar-pagina="(p) => (paginaDetalle = p)"
               @cambiar-prioridad="cambiarPrioridad"
+              @pasar="pedirPasarCaso"
               @reintentar="reintentarDetalle"
             />
           </q-card-section>
@@ -439,12 +448,12 @@ import ScreenLoader from '../components/ScreenLoader.vue'
 import TableroAuditorias from '../components/TableroAuditorias.vue'
 import VencimientosDelDia from '../components/VencimientosDelDia.vue'
 import { listarAuditorias, listarEntregasCalendario } from '../services/auditoriaService.js'
-import { cambiarPrioridadComoAdmin } from '../services/caseService.js'
+import { cambiarPrioridadComoAdmin, pasarCaso } from '../services/caseService.js'
 import { getCasosImportantesCalendario, getResumenEquipo } from '../services/counterService.js'
 import { eventos } from '../services/eventosService.js'
 import { useSessionStore } from '../stores/session.js'
 import { useCountersStore } from '../stores/counters.js'
-import { puedeAbrirAjustes } from '../utils/modulos.js'
+import { destinosParaPasarDelDespacho, puedeAbrirAjustes } from '../utils/modulos.js'
 import { nivelEn } from '../utils/permisos.js'
 import {
   agruparDelDia,
@@ -500,8 +509,27 @@ const router = useRouter()
 // de auditorías, acceso a «Auditorías» (y asignarlas, edición ahí).
 // 65e: «Resumen del equipo» es por equipo (solo el administrador ve todo el despacho) y el auxiliar nunca asigna,
 // nunca cambia prioridades ni ve auditorías ahí, aunque tenga edición.
-const puedeEditar = computed(
+// Rebanada 105: el contador con «Resumen del despacho» ve todo el despacho; con «Puede editar» también cambia la
+// prioridad y pasa casos de cualquier persona (el servidor lo vuelve a comprobar).
+const veDespacho = computed(
+  () => session.esContador && nivelEn(session, 'seguimiento', 'resumen_despacho') !== 'sin_acceso',
+)
+// Con «Resumen del despacho» se ven todos los casos; sin ella, solo los importantes.
+const textoCasos = computed(() => (veDespacho.value ? 'casos' : 'casos importantes'))
+const textoCuenta = computed(() => (veDespacho.value ? 'cuenta' : 'contador'))
+const textoNingunaCuenta = computed(() => (veDespacho.value ? 'Ninguna cuenta' : 'Ningún contador'))
+const textoCasosTitulo = computed(() => (veDespacho.value ? 'Casos' : 'Casos importantes'))
+const editaDespacho = computed(
+  () => session.esContador && nivelEn(session, 'seguimiento', 'resumen_despacho') === 'edicion',
+)
+// Asignar casos nuevos sigue siendo de «Resumen del equipo» en edición: «Resumen del despacho» no lo da.
+const puedeAsignarCaso = computed(
   () => nivelEn(session, 'seguimiento', 'resumen_equipo') === 'edicion' && !session.esAuxiliar,
+)
+const puedeEditar = computed(
+  () =>
+    (nivelEn(session, 'seguimiento', 'resumen_equipo') === 'edicion' && !session.esAuxiliar) ||
+    editaDespacho.value,
 )
 const veAuditorias = computed(
   () => nivelEn(session, 'seguimiento', 'auditorias') !== 'sin_acceso' && !session.esAuxiliar,
@@ -726,6 +754,12 @@ const alternarFiltroKpi = (clave) => {
 }
 const cifraKpi = (contadorId) => resumen.value?.porContador?.[contadorId]?.[filtroKpi.value] ?? 0
 
+// Los auxiliares (despacho completo) se distinguen en la lista.
+const filaDeCuenta = (cuenta) => {
+  const fila = contadorAFila(cuenta)
+  return cuenta.rol === 'auxiliar' ? { ...fila, name: `${fila.name} (auxiliar)` } : fila
+}
+
 const contadoresVisibles = computed(() =>
   contadoresPorKpi(
     filtrarContadores(contadores.value, busqueda.value),
@@ -872,6 +906,72 @@ const guardarPrioridad = async (caso, prioridad, nombreContador) => {
   }
 }
 
+// A quién puede pasar casos el contador con «Resumen del despacho» en edición: todos los contadores de la lista.
+const destinosDespacho = computed(() =>
+  editaDespacho.value ? destinosParaPasarDelDespacho(contadores.value, session.id, null) : [],
+)
+
+/** Texto de a quién se avisa: a quien recibe (si no eres tú) y a quien lo tenía (el dueño del detalle abierto). */
+const avisoDePasarCaso = (destino) => {
+  const dueno = contadorSeleccionado.value?.nombre ?? 'quien lo tenía'
+  // El backend no avisa a quien hace el cambio: si eres el dueño, solo se avisa al destino.
+  if (contadorSeleccionado.value?.id === Number(session.id))
+    return `Se avisará a ${destino.nombre}.`
+  return destino.esPropio
+    ? `Se avisará a ${dueno}.`
+    : `Se avisará a ${destino.nombre} y a ${dueno}.`
+}
+
+/** Pide confirmación y pasa el caso a otra persona (contador o auxiliar); el backend avisa a quien lo recibe y a quien lo pierde. */
+const pedirPasarCaso = (caso, destino) => {
+  if (guardandoPrioridad.value) return
+  const nombreDestino = destino.esPropio ? 'tu lista' : destino.nombre
+  $q.dialog({
+    title: 'Pasar caso',
+    message: `¿Pasar «${caso.client}» a ${nombreDestino}? ${avisoDePasarCaso(destino)}`,
+    cancel: {
+      label: 'Cancelar',
+      flat: true,
+      noCaps: true,
+      class: 'control-touch boton-presionable',
+    },
+    ok: {
+      label: 'Pasar caso',
+      color: 'primary',
+      unelevated: true,
+      noCaps: true,
+      class: 'control-touch boton-presionable',
+    },
+    persistent: true,
+    transitionShow: 'dialogo-entra',
+    transitionHide: 'dialogo-sale',
+    transitionDuration: 220,
+  }).onOk(() => guardarPasoDeCaso(caso, destino, nombreDestino))
+}
+
+const guardarPasoDeCaso = async (caso, destino, nombreDestino) => {
+  if (guardandoPrioridad.value) return
+  guardandoPrioridad.value = true
+  try {
+    await pasarCaso(caso.id, destino.id)
+    $q.notify({ type: 'positive', message: `Caso pasado a ${nombreDestino}.` })
+    cargarResumen({ silencioso: true })
+    cargarCalendario({ silencioso: true })
+    contadoresStore.refrescarEnSilencio()
+  } catch (fallo) {
+    $q.notify({
+      type: 'negative',
+      message: `No se pasó el caso de ${caso.client}.`,
+      caption: fallo?.mensaje ?? 'Revisa tu conexión y vuelve a intentarlo.',
+      timeout: 8000,
+    })
+    // Conflicto: el caso cambió mientras lo pasabas; se relee lo que se ve.
+    if (fallo?.codigoHttp === 409) contadoresStore.refrescarEnSilencio()
+  } finally {
+    guardandoPrioridad.value = false
+  }
+}
+
 /** Diálogo para registrar un caso a nombre de un contador (el backend le avisa). */
 const dialogoAsignarAbierto = ref(false)
 
@@ -924,7 +1024,9 @@ const cargarResumen = async ({ silencioso = false } = {}) => {
     errorResumen.value = null
   }
   try {
-    const datos = await getResumenEquipo({ soloImportantes: true })
+    const datos = await getResumenEquipo(
+      veDespacho.value ? { despacho: true } : { soloImportantes: true },
+    )
     if (actual !== ultimaCargaResumen) return
     resumen.value = datos
     errorResumen.value = null
@@ -967,6 +1069,8 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', alVolver)
 onMounted(async () => {
   cargarResumen()
   cargarCalendario()
+  // «Resumen del despacho» (105): la lista pide todas las cuentas con todos sus casos.
+  contadoresStore.fijarModoDespacho(veDespacho.value)
 
   /*
    * RF-17: P-3 deja el contador elegido en el store antes de abrir P-2. La carga de P-2

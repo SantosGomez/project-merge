@@ -42,7 +42,7 @@ describe('Grupo A: textos', () => {
     assert.match(plantilla, /contadores\.length === 1 \? 'contador' : 'contadores'/)
     assert.match(
       plantilla,
-      /Casos importantes<template v-if="contadorSeleccionado">\s+de \{\{ contadorSeleccionado\.nombre \}\}<\/template\s*>/,
+      /\{\{ textoCasosTitulo\s*\}\}<template v-if="contadorSeleccionado">\s+de \{\{ contadorSeleccionado\.nombre \}\}<\/template\s*>/,
     )
     assert.match(pagina, /alta_abiertos: 'Alta sin finalizar'/)
   })

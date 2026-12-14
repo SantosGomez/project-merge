@@ -2,6 +2,10 @@
 
 Memoria entre sesiones (máx. ~50 líneas). Las reglas fijas están en `AGENTS.md`; el plan de la unión, en `PLAN.md`; el detalle de cada cambio, en los commits y en `docs/rebanadas/`.
 
+## Estado (2026-12-14)
+
+- **Rebanada 105: «Resumen del despacho» para un contador de apoyo (Brenda) (2026-12-14, SIN commit; 2 vueltas del `reviewer` (Opus), la última corrección de textos sin tercera revisión):** sección `resumen_despacho` (solo contador por excepción; `lectura` = ver todo el despacho y auditorías, `edicion` = además prioridad y pasar casos; plantilla vacía). Se decide con `nivelDeDespacho(req)` (backend) y `nivelDeSeccionSeguimiento` (frontend), nunca con `req.alcance`. `?despacho=true` en `/contadores*` lista contadores y auxiliares, cada cuenta con sus casos propios (todos); solo lo honra quien tiene la sección. Auditorías ajenas: lectura (también eventos y mensajes); `soloConsultaPorDespacho` las deja en consulta en la interfaz. «Cuenta»/«casos» en los textos solo con el despacho. Pruebas: backend 1519/0, frontend 3148/0. **Pendiente:** probar «Auditorías» en navegador (ajena frente a propia) con la cuenta real; el calendario y «Requiere atención» siguen con solo importantes. `semaforoCumplimiento.test.js:171` (rebanada 104) usa `test` sin importar y deja `node --test` con código 1 (0 fallos reales). Trampa: `prettier --check` necesita `--end-of-line auto`. Detalle en `docs/rebanadas/105-*.md`.
+
 ## Estado (2026-12-10)
 
 - **Rebanada 104 revisada por `reviewer` (2026-12-10): APROBADO**, sin commit aún. Backend 1491/0 y frontend 3128/0 con el conjunto completo; probada en navegador solo con administrador (contador y auxiliar, por pruebas). Opcionales resueltos (2026-12-10, sin commit): `clienteEnAlcance` exige `activo = 1` (inactivos → 404 en lectura y captura, prueba nueva en `cumplimientosTablero`); el chip de solo lectura usa texto oculto en vez de `aria-label`; `desplazarPeriodo` se detiene en los años de 4 dígitos; se borró la obligación que una prueba manual dejó en el cliente 375 «asd» (el cliente es de 2026-11-26 y no se tocó). Backend `verificarPruebas` 1492/0.

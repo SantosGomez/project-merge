@@ -7,6 +7,7 @@ const { formatLocalDate, formatearFechaISO, nowLocal, parseFechaInicio } = requi
 const { calcularSeguimiento } = require('../utils/seguimientoAuditoria');
 const { buildError } = require('../utils/errorUtils');
 const { avisarCambioAuditoria } = require('../utils/avisosAuditoria');
+const { nivelDeDespacho } = require('../middlewares/permisos');
 
 const ERROR_CONTADORES_FALTANTES = buildError(
   'Faltan los contadores asignados',
@@ -242,12 +243,17 @@ async function createAuditoria(req, res) {
   return res.status(201).json({ mensaje: 'Auditoría registrada correctamente', auditoria: auditoriaParaApi(auditoria) });
 }
 
+/** El administrador y el contador con «Resumen del despacho» (105) consultan todas las auditorías. */
+async function veTodasLasAuditorias(req) {
+  return req.user.rol === 'administrador' || (await nivelDeDespacho(req)) !== 'sin_acceso';
+}
+
 /**
- * GET /auditorias — El administrador ve todas; cualquier otra cuenta (el contador o quien recibió la sección
- * por una excepción de permisos), solo donde está asignada.
+ * GET /auditorias — El administrador y el contador con «Resumen del despacho» ven todas; cualquier otra cuenta (el
+ * contador o quien recibió la sección por una excepción de permisos), solo donde está asignada.
  */
 async function listAuditorias(req, res) {
-  const filtro = req.user.rol === 'administrador' ? {} : { contadorId: req.user.id };
+  const filtro = (await veTodasLasAuditorias(req)) ? {} : { contadorId: req.user.id };
   const filas = await AuditoriaModel.findAll(filtro);
   return res.status(200).json({ auditorias: filas.map(auditoriaParaApi) });
 }
@@ -307,7 +313,7 @@ async function getAuditoria(req, res) {
   if (!fila) {
     return res.status(404).json(buildError('Auditoría no encontrada', 'auditoría', 'Actualiza la lista y vuelve a intentarlo'));
   }
-  if (req.user.rol !== 'administrador' && !(await AuditoriaModel.estaAsignado(id, req.user.id))) {
+  if (!(await veTodasLasAuditorias(req)) && !(await AuditoriaModel.estaAsignado(id, req.user.id))) {
     return res.status(403).json(ERROR_NO_ASIGNADO_VER);
   }
   return res.status(200).json({ auditoria: auditoriaParaApi(fila) });
@@ -318,10 +324,11 @@ async function getAuditoria(req, res) {
  */
 async function entregasParaCalendario(req, res) {
   const todos = await AuditoriaEventoModel.findPendientesParaCalendario();
-  // 65e: el administrador ve todo el despacho; el contador, solo sus auditorías; el auxiliar, ninguna.
+  // 65e: el administrador (y el contador con «Resumen del despacho», 105) ven todo el despacho; el contador, solo
+  // sus auditorías; el auxiliar, ninguna.
   let eventos = todos;
   if (req.user.rol === 'auxiliar') eventos = [];
-  else if (req.user.rol !== 'administrador') {
+  else if (!(await veTodasLasAuditorias(req))) {
     eventos = todos.filter((evento) => evento.contadores.some((c) => Number(c.id) === Number(req.user.id)));
   }
   return res.status(200).json({ eventos });

@@ -158,7 +158,7 @@ describe('Revisión de UI 2: pendientes (rebanada 41)', () => {
     assert.match(dashboard, /const actual = \+\+ultimaCargaResumen/)
     assert.match(
       dashboard,
-      /const datos = await getResumenEquipo\(\{ soloImportantes: true \}\)\s+if \(actual !== ultimaCargaResumen\) return/,
+      /const datos = await getResumenEquipo\(\s*veDespacho\.value \? \{ despacho: true \} : \{ soloImportantes: true \},?\s*\)\s+if \(actual !== ultimaCargaResumen\) return/,
     )
     assert.match(
       dashboard,
@@ -166,7 +166,7 @@ describe('Revisión de UI 2: pendientes (rebanada 41)', () => {
     )
     // Solo la carga inicial muestra el loader; eventos, volver y guardados recargan en silencio.
     assert.equal(dashboard.match(/cargarResumen\(\)/g)?.length, 1)
-    assert.equal(dashboard.match(/cargarResumen\(\{ silencioso: true \}\)/g)?.length, 5)
+    assert.equal(dashboard.match(/cargarResumen\(\{ silencioso: true \}\)/g)?.length, 6)
   })
 
   it('la ficha quita ?chat=1 después de abrir el chat', () => {

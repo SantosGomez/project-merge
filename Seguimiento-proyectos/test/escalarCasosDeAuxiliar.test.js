@@ -110,6 +110,6 @@ describe('El administrador ve los casos escalados', () => {
 
   it('el detalle adapta sus textos cuando la cuenta es un auxiliar', () => {
     assert.match(scriptDe(detalleContador), /auxiliar:\s*\{\s*type:\s*Boolean/, 'prop auxiliar')
-    assert.match(plantillaDe(detalleContador), /Este auxiliar no tiene casos importantes/)
+    assert.match(plantillaDe(detalleContador), /Este auxiliar no tiene \$\{textoCasos\}/)
   })
 })

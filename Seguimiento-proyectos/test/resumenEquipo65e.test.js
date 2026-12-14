@@ -99,7 +99,7 @@ describe('65e: «Resumen del equipo» en pantalla', () => {
   it('el auxiliar nunca asigna ni cambia prioridades ni ve auditorías aunque tenga edición', () => {
     assert.match(
       pagina,
-      /const puedeEditar = computed\(\s*\(\) =>\s*nivelEn\(session, 'seguimiento', 'resumen_equipo'\) === 'edicion' && !session\.esAuxiliar,?\s*\)/,
+      /const puedeEditar = computed\(\s*\(\) =>\s*\(nivelEn\(session, 'seguimiento', 'resumen_equipo'\) === 'edicion' && !session\.esAuxiliar\) \|\|\s*editaDespacho\.value,?\s*\)/,
     )
     assert.match(
       pagina,
@@ -117,7 +117,7 @@ describe('65e: «Resumen del equipo» en pantalla', () => {
     assert.match(plantilla, /Revisa el avance de tus auditorías/)
     assert.match(
       plantilla,
-      /Revisa cuántos casos importantes tiene\s+<template v-if="session\.esContador">tu equipo \(tú y tus auxiliares\)<\/template>\s+<template v-else>tu equipo \(tu contador y los demás auxiliares\)<\/template>/,
+      /Revisa cuántos \{\{ textoCasos \}\} tiene\s+<template v-if="veDespacho">todo el despacho<\/template>\s+<template v-else-if="session\.esContador">tu equipo \(tú y tus auxiliares\)<\/template>\s+<template v-else>tu equipo \(tu contador y los demás auxiliares\)<\/template>/,
     )
   })
 })

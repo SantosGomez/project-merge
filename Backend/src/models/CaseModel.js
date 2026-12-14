@@ -40,7 +40,9 @@ const ESCALADOS_DE_SUS_AUXILIARES =
  * @param {{ soloImportantes?: boolean }} [opciones] - de los propios, solo los importantes.
  * @returns {Promise<Array>} Casos, del más reciente al más antiguo.
  */
-async function findParaAdministrador(usuarioId, { soloImportantes = false } = {}) {
+async function findParaAdministrador(usuarioId, { soloImportantes = false, soloPropios = false } = {}) {
+  // Modo despacho completo (105): solo los casos de la cuenta, sin importar si son importantes.
+  if (soloPropios) return query('SELECT c.*, u.nombre AS nombre_contador FROM casos c JOIN usuarios u ON u.id = c.contador_id WHERE c.contador_id = ? ORDER BY c.id DESC', [usuarioId]);
   return query(
     `SELECT c.*, u.nombre AS nombre_contador
      FROM casos c
@@ -114,15 +116,18 @@ async function findByCounterYAuxiliares(contadorId, { soloImportantes = false } 
  * @param {{ soloImportantes?: boolean }} [opciones] - contar solo los casos marcados como importantes.
  * @returns {Promise<{pendiente: number, en_proceso: number, finalizado: number}>} Conteos por estado.
  */
-async function countByStatus(contadorId, { soloImportantes = false } = {}) {
-  const rows = await query(
-    `SELECT c.estado, COUNT(*) AS cantidad
+async function countByStatus(contadorId, { soloImportantes = false, soloPropios = false } = {}) {
+  // Modo despacho completo (105): solo los casos de la cuenta, sin los escalados de sus auxiliares.
+  const rows = soloPropios
+    ? await query('SELECT c.estado, COUNT(*) AS cantidad FROM casos c WHERE c.contador_id = ? GROUP BY c.estado', [contadorId])
+    : await query(
+        `SELECT c.estado, COUNT(*) AS cantidad
      FROM casos c
      WHERE (c.contador_id = ?${soloImportantes ? ' AND c.importante = 1' : ''})
         OR ${ESCALADOS_DE_SUS_AUXILIARES}
      GROUP BY c.estado`,
-    [contadorId, contadorId]
-  );
+        [contadorId, contadorId]
+      );
 
   const conteos = { pendiente: 0, en_proceso: 0, finalizado: 0 };
   rows.forEach((row) => {
@@ -148,9 +153,26 @@ const CAMPOS_RESUMEN = ['pendiente', 'en_proceso', 'finalizado', 'abiertos', 've
  * @param {{ soloImportantes?: boolean }} [opciones] - contar solo los casos marcados como importantes.
  * @returns {Promise<Array<{contador_id: number, pendiente: number, en_proceso: number, finalizado: number, abiertos: number, vencidos: number, alta_abiertos: number}>>}
  */
-async function resumenPorContador(hoy, { soloImportantes = false } = {}) {
+async function resumenPorContador(hoy, { soloImportantes = false, despachoCompleto = false } = {}) {
   const filtroImportante = soloImportantes ? ' AND c.importante = 1' : '';
-  const rows = await query(
+  // Modo despacho completo (105): una fila por contador y por auxiliar, cada una con solo sus casos.
+  const rows = despachoCompleto
+    ? await query(
+        `SELECT u.id AS contador_id,
+            SUM(c.estado = 'Pendiente') AS pendiente,
+            SUM(c.estado = 'En proceso') AS en_proceso,
+            SUM(c.estado = 'Finalizado') AS finalizado,
+            SUM(c.estado <> 'Finalizado') AS abiertos,
+            SUM(c.estado <> 'Finalizado' AND c.fecha_vencimiento < ?) AS vencidos,
+            SUM(c.estado <> 'Finalizado' AND c.prioridad = 'Alta') AS alta_abiertos
+     FROM usuarios u
+     LEFT JOIN casos c ON c.contador_id = u.id
+     WHERE u.rol IN ('contador', 'auxiliar')
+     GROUP BY u.id
+     ORDER BY u.id`,
+        [hoy]
+      )
+    : await query(
     `SELECT u.id AS contador_id,
             SUM(c.estado = 'Pendiente') AS pendiente,
             SUM(c.estado = 'En proceso') AS en_proceso,
@@ -323,6 +345,25 @@ async function cambiarResponsable(id, { anteriorId, nuevoId, contadorId }, ejecu
 }
 
 /**
+ * Pasa un caso a otra cuenta sin exigir que sean del mismo equipo (rebanada 105: contador con «Resumen del despacho»).
+ * UPDATE condicional: solo cambia si el dueño sigue siendo `anteriorId` y el destino es una cuenta de contador o
+ * auxiliar. No toca la relación contador-auxiliar.
+ * @param {number} id - ID del caso.
+ * @param {{ anteriorId: number, nuevoId: number }} datos - Dueño leído y dueño nuevo.
+ * @param {Function} [ejecutar] - `query` o la función de una transacción.
+ * @returns {Promise<boolean>} true si cambió; false si algo cambió desde la lectura o el destino no es válido.
+ */
+async function cambiarResponsableDespacho(id, { anteriorId, nuevoId }, ejecutar = query) {
+  const resultado = await ejecutar(
+    `UPDATE casos SET contador_id = ?, actualizado_en = ?
+      WHERE id = ? AND contador_id = ?
+        AND EXISTS (SELECT 1 FROM usuarios WHERE id = ? AND rol IN ('contador', 'auxiliar'))`,
+    [nuevoId, formatLocalDate(nowLocal()), id, anteriorId, nuevoId]
+  );
+  return resultado.affectedRows === 1;
+}
+
+/**
  * Casos de una cuenta que todavía no tienen cliente del catálogo (rebanada 63c), los más recientes primero.
  * @param {number} contadorId - Dueño de los casos (`contador_id`).
  * @returns {Promise<Array<{ id: number, cliente: string }>>}
@@ -343,4 +384,4 @@ async function ligarCliente(id, clienteId) {
   return resultado.affectedRows === 1;
 }
 
-module.exports = { findSinClienteDe, ligarCliente, findById, findByCounter, findParaAdministrador, findImportantesParaCalendario, findByCounterYAuxiliares, countByStatus, resumenPorContador, create, updateStatus, updatePriority, updatePatch, cambiarResponsable };
+module.exports = { findSinClienteDe, ligarCliente, findById, findByCounter, findParaAdministrador, findImportantesParaCalendario, findByCounterYAuxiliares, countByStatus, resumenPorContador, create, updateStatus, updatePriority, updatePatch, cambiarResponsable, cambiarResponsableDespacho };

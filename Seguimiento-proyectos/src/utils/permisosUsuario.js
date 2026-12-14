@@ -50,6 +50,11 @@ const SECCIONES = Object.freeze({
       nombre: 'Cumplimientos',
       ayuda: 'Seguimiento mensual de las obligaciones fiscales de cada cliente de su cartera.',
     },
+    resumen_despacho: {
+      nombre: 'Resumen del despacho',
+      ayuda:
+        'Ver en «Resumen del equipo» todo el despacho: todos los contadores, auxiliares y casos. Con «Puede editar» también cambia la prioridad y pasa casos de cualquier persona. Ve las auditorías de todos, sin editar las ajenas.',
+    },
   },
   documentos: {
     recepcion: { nombre: 'Nueva recepción', ayuda: 'Recibir documentos de los clientes.' },

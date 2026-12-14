@@ -119,7 +119,7 @@
           <q-tooltip>Abre la ficha con el avance por fase y la bitácora.</q-tooltip>
         </q-btn>
         <q-btn
-          v-if="!soloConsulta"
+          v-if="!soloConsulta && !consultaPorFila?.(props.row)"
           flat
           round
           dense
@@ -156,6 +156,11 @@ defineProps({
   soloConsulta: {
     type: Boolean,
     default: false,
+  },
+  /** Función que dice si una fila queda solo en consulta (el despacho en auditorías ajenas, 105). */
+  consultaPorFila: {
+    type: Function,
+    default: null,
   },
 })
 

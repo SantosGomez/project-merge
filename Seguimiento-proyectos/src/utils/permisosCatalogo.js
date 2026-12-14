@@ -39,6 +39,9 @@ export const CATALOGO = {
       cartera_clientes: {},
       // Rebanada 104a: tablero de cumplimientos fiscales por cliente y mes. El auxiliar la recibe por excepción.
       cumplimientos: { administrador: 'edicion', contador: 'edicion' },
+      // Rebanada 105: «Resumen del equipo» con todo el despacho para un contador de apoyo. Ningún rol la tiene por
+      // omisión; solo el contador la recibe por excepción (la útil es «edicion»).
+      resumen_despacho: {},
     },
   },
   documentos: {
@@ -81,6 +84,7 @@ export const ROLES_QUE_PUEDEN_RECIBIR = {
     clientes_ajustes: ['contador', 'administrativo'],
     cartera_clientes: ['contador', 'auxiliar'],
     cumplimientos: ['administrador', 'contador', 'auxiliar'],
+    resumen_despacho: ['contador'],
   },
   documentos: {
     resumen: ['administrador'],

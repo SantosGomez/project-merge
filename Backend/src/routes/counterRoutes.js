@@ -15,10 +15,13 @@ const { asignarCaso } = require('../controllers/CaseController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 // Permisos por sección (65d): «Resumen del equipo» (cifras y detalle de todo el despacho).
-const verResumenEquipo = requierePermiso('seguimiento', 'resumen_equipo', 'lectura');
+// El contador con «Resumen del despacho» (105) también abre estas rutas y ve todo el despacho.
+const verResumenEquipo = requierePermiso('seguimiento', 'resumen_equipo', 'lectura', undefined, {
+  seccionesExtraPorRol: { contador: ['resumen_despacho'] },
+});
 // La lista de contadores también la usa el administrador al elegir contadores en «Auditorías».
 const listarParaElegir = requierePermiso('seguimiento', 'resumen_equipo', 'lectura', undefined, {
-  seccionesExtraPorRol: { administrador: ['auditorias'] },
+  seccionesExtraPorRol: { administrador: ['auditorias'], contador: ['resumen_despacho'] },
 });
 const editarResumenEquipo = requierePermiso('seguimiento', 'resumen_equipo', 'edicion');
 

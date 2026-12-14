@@ -175,6 +175,47 @@ export const SECCIONES_SEGUIMIENTO = Object.freeze(
 export const seccionDeRuta = (ruta) => SECCIONES_SEGUIMIENTO.find((s) => s.ruta === ruta)?.seccion
 
 /**
+ * Nivel efectivo de una sección de Seguimiento para el menú y las rutas. «Resumen del despacho» (105) abre
+ * también «Resumen del equipo»: vale el mayor de los dos niveles. Las demás secciones valen lo que dice la sesión.
+ * @param {{ permisos?: Object }|null} sesion - store de sesión.
+ * @param {string} seccion - sección de Seguimiento.
+ * @returns {'sin_acceso'|'lectura'|'edicion'}
+ */
+export const nivelDeSeccionSeguimiento = (sesion, seccion) => {
+  const propio = nivelEn(sesion, MODULOS.seguimiento, seccion)
+  if (seccion !== 'resumen_equipo') return propio
+  const despacho = nivelEn(sesion, MODULOS.seguimiento, 'resumen_despacho')
+  if (propio === 'edicion' || despacho === 'edicion') return 'edicion'
+  return propio === 'lectura' || despacho === 'lectura' ? 'lectura' : 'sin_acceso'
+}
+
+/**
+ * Con «Resumen del despacho» (105) el contador consulta todas las auditorías, pero solo edita en las que está
+ * asignado: en las demás la pantalla queda en consulta (sin «Editar», chat solo de lectura, ficha sin escribir).
+ * El administrador y el contador sin la excepción no cambian.
+ * @param {{ id?: string|number, rol?: string, permisos?: Object }|null} sesion - store de sesión.
+ * @param {Array<{ id?: number }>} [contadores] - contadores asignados a la auditoría.
+ * @returns {boolean}
+ */
+export const soloConsultaPorDespacho = (sesion, contadores) =>
+  sesion?.rol === PROFILES.contador &&
+  nivelEn(sesion, MODULOS.seguimiento, 'resumen_despacho') !== 'sin_acceso' &&
+  !(contadores ?? []).some((c) => Number(c.id) === Number(sesion.id))
+
+/**
+ * Personas a las que el contador con «Resumen del despacho» en edición puede pasar un caso desde el dashboard:
+ * todos los contadores menos el dueño actual; quien pasa sale como «A mí».
+ * @param {Array<{ id: number, nombre: string }>} contadores - contadores del despacho.
+ * @param {number|string} miId - id de quien pasa el caso.
+ * @param {number|string|null} duenioId - contador_id del caso.
+ * @returns {Array<{ id: number, nombre: string, esPropio: boolean }>}
+ */
+export const destinosParaPasarDelDespacho = (contadores, miId, duenioId) =>
+  (contadores ?? [])
+    .filter((c) => Number(c.id) !== Number(duenioId))
+    .map((c) => ({ id: Number(c.id), nombre: c.nombre, esPropio: Number(c.id) === Number(miId) }))
+
+/**
  * Opciones del menú de Seguimiento a las que la sesión tiene acceso (al menos lectura), en el orden del menú.
  * El directorio no se ofrece al administrador ni a sistemas: lo usan desde Ajustes.
  * @param {{ rol?: string, permisos?: Object }|null} sesion - store de sesión.
@@ -183,7 +224,7 @@ export const seccionDeRuta = (ruta) => SECCIONES_SEGUIMIENTO.find((s) => s.ruta 
 export const opcionesSeguimiento = (sesion) =>
   SECCIONES_SEGUIMIENTO.filter(
     ({ seccion }) =>
-      nivelEn(sesion, MODULOS.seguimiento, seccion) !== 'sin_acceso' &&
+      nivelDeSeccionSeguimiento(sesion, seccion) !== 'sin_acceso' &&
       // Con `lectura`, «Honorarios» solo se ofrece a quien es encargado de alguna fila (66c).
       (seccion !== 'honorarios' || puedeVerHonorarios(sesion)) &&
       !(
@@ -309,7 +350,7 @@ export const tieneAccesoSeguimiento = (modulos, rol, permisos) => {
   if (!RUTA_PRINCIPAL_POR_ROL[rol] || !delModulo) return false
   if (Object.keys(permisos?.[MODULOS.seguimiento] ?? {}).length > 0) {
     return SECCIONES_SEGUIMIENTO.some(
-      ({ seccion }) => nivelEn({ permisos }, MODULOS.seguimiento, seccion) !== 'sin_acceso',
+      ({ seccion }) => nivelDeSeccionSeguimiento({ permisos }, seccion) !== 'sin_acceso',
     )
   }
   return rol !== PROFILES.sistema

@@ -252,7 +252,7 @@ describe('router y menú de la app unida', () => {
   it('la guardia niega la vista de documentos sin permiso y manda a documentos a quien no tiene seguimiento', () => {
     assert.match(
       router,
-      /if \(to\.meta\.seccion && nivelEn\(sesion, to\.meta\.modulo, to\.meta\.seccion\) === 'sin_acceso'\) \{\s*accessDenied\.value = true/,
+      /if \(to\.meta\.seccion\) \{[^}]*nivelDeSeccionSeguimiento\(sesion, to\.meta\.seccion\)\s*: nivelEn\(sesion, to\.meta\.modulo, to\.meta\.seccion\)\s*if \(nivel === 'sin_acceso'\) accessDenied\.value = true/,
     )
     assert.match(
       router,

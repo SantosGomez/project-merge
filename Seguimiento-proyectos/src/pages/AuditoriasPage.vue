@@ -198,6 +198,7 @@
           :auditorias="auditoriasFiltradas"
           @ver-detalle="verFicha"
           :solo-consulta="!puedeEditar"
+          :consulta-por-fila="soloConsultaDe"
           @editar="abrirEdicion"
           @abrir-chat="(fila) => (chatAbierto = fila)"
         />
@@ -208,7 +209,7 @@
             :key="item.id"
             :auditoria="item"
             :nombres-contadores="item.contadores.map((c) => c.nombre)"
-            :solo-consulta="!puedeEditar"
+            :solo-consulta="soloConsultaDe(item)"
             @ver-detalle="verFicha(item.id)"
             @editar="abrirEdicion(item.id)"
             @abrir-chat="chatAbierto = item"
@@ -251,7 +252,7 @@
       :model-value="Boolean(chatAbierto)"
       :auditoria-id="chatAbierto.id"
       :cliente="chatAbierto.cliente"
-      :solo-lectura="!puedeEditar"
+      :solo-lectura="soloConsultaDe(chatAbierto)"
       @update:model-value="(abierto) => !abierto && (chatAbierto = null)"
     />
   </q-page>
@@ -281,6 +282,7 @@ import {
 } from '../utils/listaAuditorias.js'
 import { AYUDA_SEMAFORO } from '../utils/semaforoAuditoria.js'
 import { useSessionStore } from '../stores/session.js'
+import { soloConsultaPorDespacho } from '../utils/modulos.js'
 import { nivelEn } from '../utils/permisos.js'
 
 const $q = useQuasar()
@@ -299,6 +301,10 @@ const mensajeSinAuditorias = computed(() =>
 const selectorAbierto = ref(false)
 
 const auditorias = ref([])
+// Con «Resumen del despacho» (105), en las auditorías donde no estás asignado todo queda en consulta.
+const soloConsultaDe = (auditoria) =>
+  !puedeEditar.value || soloConsultaPorDespacho(session, auditoria?.contadores)
+
 // Contadores asignables: solo los necesita el administrador para registrar y reasignar.
 const contadores = ref([])
 

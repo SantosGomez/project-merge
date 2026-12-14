@@ -27,6 +27,7 @@ const MINIMOS = {
   'documentosResumen.test.js': 5,
   'permisosSeguimiento.test.js': 30,
   'resumenEquipoPorEquipo.test.js': 15,
+  'resumenDespacho.test.js': 26,
   'esquemaClienteContador.test.js': 6,
   'clienteContadorModel.test.js': 13,
   'clienteIdCasosAuditoriasJuntas.test.js': 12,

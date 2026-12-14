@@ -29,7 +29,12 @@ import { decidirAcceso } from '../utils/accessRules.js'
 import { PROFILES } from '../utils/constants.js'
 import { accessDenied, arranqueFallido } from './accessState.js'
 import ModulosPage from '../pages/ModulosPage.vue'
-import { MODULOS, puedeAbrirAjustes, vistaInicialDocumentos } from '../utils/modulos.js'
+import {
+  MODULOS,
+  nivelDeSeccionSeguimiento,
+  puedeAbrirAjustes,
+  vistaInicialDocumentos,
+} from '../utils/modulos.js'
 import { puedeVerHonorarios } from '../utils/honorarios.js'
 import { nivelEn } from '../utils/permisos.js'
 
@@ -488,8 +493,13 @@ export default defineRouter((/* { store, ssrContext } */) => {
       ) {
         return { name: 'documentos', replace: true }
       }
-      if (to.meta.seccion && nivelEn(sesion, to.meta.modulo, to.meta.seccion) === 'sin_acceso') {
-        accessDenied.value = true
+      if (to.meta.seccion) {
+        // En Seguimiento, «Resumen del despacho» (105) también abre «Resumen del equipo».
+        const nivel =
+          to.meta.modulo === MODULOS.seguimiento
+            ? nivelDeSeccionSeguimiento(sesion, to.meta.seccion)
+            : nivelEn(sesion, to.meta.modulo, to.meta.seccion)
+        if (nivel === 'sin_acceso') accessDenied.value = true
       }
       // «Honorarios» con `lectura`: solo para quien es encargado de alguna fila (el backend responde 403 al resto).
       if (to.meta.seccion === 'honorarios' && !puedeVerHonorarios(sesion)) {

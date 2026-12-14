@@ -661,7 +661,12 @@ import { auditoriaConChatAbierto, avisoDeMensaje } from '../utils/avisosChat.js'
 import { formatearIniciales, formatearRol } from '../utils/formateadores.js'
 import { guardarMenuFijado, leerMenuFijado } from '../utils/preferenciaMenu.js'
 import { puedeVerHonorarios } from '../utils/honorarios.js'
-import { MODULOS, opcionesSeguimiento, seccionDeRuta } from '../utils/modulos.js'
+import {
+  MODULOS,
+  nivelDeSeccionSeguimiento,
+  opcionesSeguimiento,
+  seccionDeRuta,
+} from '../utils/modulos.js'
 import { nivelPorOmision } from '../utils/permisosCatalogo.js'
 import { nivelEn } from '../utils/permisos.js'
 
@@ -898,7 +903,7 @@ const opcionesDocumentos = computed(() => {
 const veSeccion = (seccion) =>
   seccion === 'honorarios'
     ? puedeVerHonorarios(session)
-    : nivelEn(session, MODULOS.seguimiento, seccion) !== 'sin_acceso'
+    : nivelDeSeccionSeguimiento(session, seccion) !== 'sin_acceso'
 
 /** Opción de Seguimiento (de `opcionesSeguimiento`) en el formato del menú lateral y del dock. */
 const opcionDeSeccion = (opcion) => ({

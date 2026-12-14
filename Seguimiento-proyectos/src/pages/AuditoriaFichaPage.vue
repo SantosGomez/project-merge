@@ -11,7 +11,7 @@
     </q-btn>
 
     <AvisoSoloLectura
-      v-if="!puedeEditar"
+      v-if="!puedeEditarEsta"
       seccion="la ficha de la auditoría"
       accion="editarla, registrar eventos ni escribir mensajes"
     />
@@ -47,7 +47,7 @@
               <q-tooltip>{{ AYUDA_SEMAFORO[auditoria.semaforo] }}</q-tooltip>
             </q-chip>
             <q-btn
-              v-if="puedeEditar"
+              v-if="puedeEditarEsta"
               flat
               no-caps
               icon="edit"
@@ -183,7 +183,7 @@
               ref="bitacora"
               :auditoria-id="auditoria.id"
               :fases="fases"
-              :solo-lectura="!puedeEditar"
+              :solo-lectura="!puedeEditarEsta"
               @cambio="refrescar"
             />
           </q-card-section>
@@ -202,7 +202,7 @@
         v-model="chatAbierto"
         :auditoria-id="auditoria.id"
         :cliente="auditoria.cliente"
-        :solo-lectura="!puedeEditar"
+        :solo-lectura="!puedeEditarEsta"
       />
 
       <!-- En el celular el chat queda a la mano del pulgar; el panel se abre desde ese mismo lado -->
@@ -240,6 +240,7 @@ import { listarFases, obtenerAuditoria } from '../services/auditoriaService.js'
 import { listCounters } from '../services/counterService.js'
 import { eventos } from '../services/eventosService.js'
 import { useSessionStore } from '../stores/session.js'
+import { soloConsultaPorDespacho } from '../utils/modulos.js'
 import { nivelEn } from '../utils/permisos.js'
 import { destinoVolverFicha, nombreCorto, plazoDeEvento } from '../utils/listaAuditorias.js'
 import {
@@ -262,6 +263,11 @@ const session = useSessionStore()
 
 // Con «Auditorías» en lectura se consulta la ficha, sin editar, registrar eventos ni escribir mensajes (65d).
 const puedeEditar = computed(() => nivelEn(session, 'seguimiento', 'auditorias') === 'edicion')
+
+// Con «Resumen del despacho» (105), en una auditoría donde no estás asignado todo queda en consulta.
+const puedeEditarEsta = computed(
+  () => puedeEditar.value && !soloConsultaPorDespacho(session, auditoria.value?.contadores),
+)
 
 const ESTADO_CLASE = {
   Pendiente: 'pendiente',
