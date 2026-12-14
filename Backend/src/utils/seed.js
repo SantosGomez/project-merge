@@ -747,7 +747,7 @@ async function migrarUnificacion() {
 
 /**
  * Rebanada 66b: honorarios por mes. Idempotente y sin tocar las tablas existentes.
- * Los montos son DECIMAL (nunca FLOAT); el tiempo de trabajo se guarda en minutos; «cobrado» = tiene `fecha_cobro_1` y `fecha_cobro_2` (rebanada 111).
+ * Los montos son DECIMAL (nunca FLOAT); el tiempo de trabajo se guarda en minutos; los cobros son filas de `honorario_cobros` con fecha y monto (rebanada 113; `fecha_cobro*` quedan sin uso).
  * Si se borra el caso ligado, la fila se conserva con `caso_id` en NULL.
  */
 async function migrarHonorarios() {
@@ -819,6 +819,64 @@ async function migrarHonorarios() {
   }
   if (!(await columnaExiste('honorarios', 'fecha_cobro_2'))) {
     await query('ALTER TABLE honorarios ADD COLUMN fecha_cobro_2 DATE NULL');
+  }
+  // Rebanada 113: cada cobro lleva fecha y monto, en cantidad libre. `fecha_cobro_1` y `fecha_cobro_2` quedan sin uso
+  // (nunca DROP). Las fechas viejas pasan a cobros una sola vez, en el arranque que crea la tabla.
+  const faltaTablaDeCobros = !(await tablaExiste('honorario_cobros'));
+  await query(`
+    CREATE TABLE IF NOT EXISTS honorario_cobros (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      honorario_id INT NOT NULL,
+      fecha DATE NOT NULL,
+      monto DECIMAL(12,2) NOT NULL,
+      creado_por INT NOT NULL,
+      creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_honorario_cobros_honorario (honorario_id),
+      CONSTRAINT fk_honorario_cobros_honorario FOREIGN KEY (honorario_id) REFERENCES honorarios(id) ON DELETE CASCADE,
+      CONSTRAINT fk_honorario_cobros_creado_por FOREIGN KEY (creado_por) REFERENCES usuarios(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
+  if (faltaTablaDeCobros) await migrarCobrosDeFechas();
+}
+
+/**
+ * Rebanada 113: convierte `fecha_cobro_1` y `fecha_cobro_2` en cobros con monto, en las filas que aún no tienen
+ * ningún cobro (por eso repetirla no duplica). Con las dos fechas, el total se reparte en dos mitades en centavos:
+ * el primero toma el redondeo hacia abajo y el segundo el resto, de modo que sumen exactamente el total; con solo la
+ * primera, un cobro por el total completo. Nunca crea un cobro de 0.00. Corre solo al crear la tabla; `ids`
+ * (opcional) limita la migración a esas filas.
+ * @param {number[]|null} [ids]
+ */
+async function migrarCobrosDeFechas(ids = null) {
+  const filtro = ids ? `AND h.id IN (${ids.map(() => '?').join(', ')})` : '';
+  const filas = await query(
+    `SELECT h.id, h.creado_por, h.honorarios_total,
+            DATE_FORMAT(h.fecha_cobro_1, '%Y-%m-%d') AS fecha_cobro_1,
+            DATE_FORMAT(h.fecha_cobro_2, '%Y-%m-%d') AS fecha_cobro_2
+       FROM honorarios h
+      WHERE h.fecha_cobro_1 IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM honorario_cobros c WHERE c.honorario_id = h.id) ${filtro}`,
+    ids ?? [],
+  );
+  const aTexto = (centavos) => `${centavos / 100n}.${String(centavos % 100n).padStart(2, '0')}`;
+  for (const fila of filas) {
+    const [enteros, decimales = ''] = String(fila.honorarios_total).split('.');
+    const total = BigInt(enteros) * 100n + BigInt(decimales.padEnd(2, '0').slice(0, 2));
+    const partes = fila.fecha_cobro_2
+      ? [
+          [fila.fecha_cobro_1, total / 2n],
+          [fila.fecha_cobro_2, total - total / 2n],
+        ]
+      : [[fila.fecha_cobro_1, total]];
+    for (const [fecha, centavos] of partes) {
+      if (centavos <= 0n) continue;
+      await query('INSERT INTO honorario_cobros (honorario_id, fecha, monto, creado_por) VALUES (?, ?, ?, ?)', [
+        fila.id,
+        fecha,
+        aTexto(centavos),
+        fila.creado_por,
+      ]);
+    }
   }
 }
 
@@ -1242,4 +1300,5 @@ module.exports = {
   migrarHonorarios,
   convertirParticipacionesAPorcentaje,
   copiarFechaCobroAlCobro1,
+  migrarCobrosDeFechas,
 };

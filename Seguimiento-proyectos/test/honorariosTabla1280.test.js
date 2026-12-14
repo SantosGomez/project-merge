@@ -33,14 +33,14 @@ describe('tabla de Honorarios desde 1280 px', () => {
     assert.ok(ancho <= 1280, `ANCHO_MINIMO_TABLA vale ${ancho}`)
   })
 
-  it('«Periodo» y las fechas de cobro usan fecha corta, con la fecha completa a la mano', () => {
+  it('«Periodo» usa fecha corta con la fecha completa a la mano, y «Cobro» solo líneas cortas', () => {
     const periodo = mes.match(/#body-cell-periodo[\s\S]*?<\/template>/)[0]
     assert.match(periodo, /fechaCorta\(fechaDeTrabajo\(props\.row\.fecha_inicio\)\)/)
     assert.match(periodo, /fechaCorta\(fechaDeTrabajo\(props\.row\.fecha_fin\)\)/)
     assert.match(periodo, /<q-tooltip/)
     const cobro = mes.match(/#body-cell-cobro[\s\S]*?<\/template>/)[0]
-    assert.match(cobro, /fechaCorta\(cobro\.fecha\)/)
-    assert.match(cobro, /<q-tooltip/)
+    assert.match(cobro, /lineasDeCobro\(props\.row\)/)
+    assert.match(cobro, /chipDeCobro\(props\.row\)/)
   })
 
   it('los botones de acciones de la tabla son compactos (sin el área táctil de 44 px) y llevan aria-label y tooltip', () => {

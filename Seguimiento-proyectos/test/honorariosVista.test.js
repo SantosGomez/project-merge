@@ -73,15 +73,17 @@ describe('formatos de la tabla', () => {
     assert.equal(formatearTiempo(undefined), '—')
   })
 
-  it('el cobro dice «Por cobrar», «1 de 2 cobros» o «Cobrado» según las dos fechas', () => {
-    assert.equal(etiquetaCobro({ fecha_cobro_1: null, fecha_cobro_2: null }), 'Por cobrar')
-    assert.equal(etiquetaCobro({ fecha_cobro_1: '', fecha_cobro_2: null }), 'Por cobrar')
+  it('el cobro dice «Por cobrar», «Cobro parcial» o «Cobrado» según lo cobrado frente al total', () => {
+    const cobros = (...montos) =>
+      montos.map((monto, i) => ({ id: i + 1, fecha: '2026-06-12', monto }))
+    assert.equal(etiquetaCobro({ honorarios_total: '100.00', cobros: [] }), 'Por cobrar')
+    assert.equal(etiquetaCobro({ honorarios_total: '100.00' }), 'Por cobrar')
     assert.equal(
-      etiquetaCobro({ fecha_cobro_1: '2026-06-12', fecha_cobro_2: null }),
-      '1 de 2 cobros',
+      etiquetaCobro({ honorarios_total: '100.00', cobros: cobros('40.00') }),
+      'Cobro parcial',
     )
     assert.equal(
-      etiquetaCobro({ fecha_cobro_1: '2026-06-12', fecha_cobro_2: '2026-06-20' }),
+      etiquetaCobro({ honorarios_total: '100.00', cobros: cobros('40.00', '60.00') }),
       'Cobrado',
     )
   })

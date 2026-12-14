@@ -37,8 +37,7 @@ const fila = {
   pct_alex: '81.25',
   pct_otros: '0.00',
   minutos_trabajo: null,
-  fecha_cobro_1: null,
-  fecha_cobro_2: null,
+  cobros: [],
   fecha_inicio: '2026-06-01',
   fecha_fin: '2026-06-30',
   factura: true,
@@ -243,8 +242,8 @@ describe('formulario (texto): campos, etiquetas, ayuda y contador', () => {
     assert.match(dialogo, /v-model="form\.fechaInicio"/)
     assert.match(dialogo, /v-model="form\.fechaFin"/)
     assert.match(dialogo, /diaPermitidoParaFechaFin/)
-    // la fecha de cobro conserva su límite de «hasta hoy»; las nuevas no lo usan
-    assert.equal((dialogo.match(/:options="diaPermitidoParaCobro"/g) || []).length, 1)
+    // el límite de «hasta hoy» ya no vive en este formulario: los cobros se gestionan en su propio diálogo (113)
+    assert.equal((dialogo.match(/:options="diaPermitidoParaCobro"/g) || []).length, 0)
     assert.match(
       dialogo,
       /\(dia\) => diaPermitidoParaFechaFin\(dia, form\.fechaInicio\)|:options="diasParaFechaFin"/,

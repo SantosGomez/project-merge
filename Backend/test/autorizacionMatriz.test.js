@@ -185,6 +185,10 @@ const MATRIZ = [
   ['POST', '/honorarios', [ADMIN, ADMINISTRATIVO], {}],
   ['PATCH', '/honorarios/:x', [ADMIN, ADMINISTRATIVO], {}],
   ['DELETE', '/honorarios/:x', [ADMIN, ADMINISTRATIVO]],
+  // cobros con monto (rebanada 113)
+  ['POST', '/honorarios/:x/cobros', [ADMIN, ADMINISTRATIVO], {}],
+  ['PATCH', '/honorarios/:x/cobros/:x', [ADMIN, ADMINISTRATIVO], {}],
+  ['DELETE', '/honorarios/:x/cobros/:x', [ADMIN, ADMINISTRATIVO]],
   // cumplimientos fiscales (rebanada 104a): administrador y contador por su rol; el auxiliar solo por excepción
   // (lo prueba cumplimientosBase.test.js). Con ids inexistentes el GET da 404 y el PUT con cuerpo vacío da 400.
   ['GET', '/cumplimientos/obligaciones', [ADMIN, CONTADOR]],

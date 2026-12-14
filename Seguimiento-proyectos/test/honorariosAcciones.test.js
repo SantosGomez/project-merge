@@ -1,4 +1,4 @@
-// «Honorarios» (rebanada 66e): marcar cobrado, filtros y borrado.
+// «Honorarios» (rebanada 66e): cobros, filtros y borrado.
 // Sin navegador y sin red: funciones puras, servicio con api falsa y pruebas de texto sobre la página y el diálogo.
 
 import { describe, it } from 'node:test'
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'url'
 
 import { crearHonorarioService } from '../src/services/honorarioService.js'
 import {
-  admiteMarcarCobrado,
+  admiteGestionarCobros,
   fechaDeHoy,
   filtrarFilas,
   hayFiltrosActivos,
@@ -34,8 +34,7 @@ const fila = (extra) => ({
   participacion_alex: '30.05',
   participacion_otros: '0.10',
   minutos_trabajo: 90,
-  fecha_cobro_1: null,
-  fecha_cobro_2: null,
+  cobros: [],
   ...extra,
 })
 
@@ -46,31 +45,20 @@ describe('fechaDeHoy', () => {
   })
 })
 
-describe('admiteMarcarCobrado', () => {
-  it('solo con edicion y en filas por cobrar', () => {
-    assert.equal(admiteMarcarCobrado(sesion('edicion'), fila()), true)
-    assert.equal(
-      admiteMarcarCobrado(
-        sesion('edicion'),
-        fila({ fecha_cobro_1: '2026-12-01', fecha_cobro_2: '2026-12-05' }),
-      ),
-      false,
-    )
-    assert.equal(
-      admiteMarcarCobrado(sesion('edicion'), fila({ fecha_cobro_1: '2026-12-01' })),
-      true,
-    )
-    assert.equal(admiteMarcarCobrado(sesion('lectura'), fila()), false)
-    assert.equal(admiteMarcarCobrado(sesion('sin_acceso'), fila()), false)
+describe('admiteGestionarCobros', () => {
+  it('solo con edicion; también en filas ya cobradas, para corregir un cobro', () => {
+    assert.equal(admiteGestionarCobros(sesion('edicion')), true)
+    assert.equal(admiteGestionarCobros(sesion('lectura')), false)
+    assert.equal(admiteGestionarCobros(sesion('sin_acceso')), false)
   })
 })
 
 describe('filtrarFilas', () => {
   const filas = [
     fila({ id: 1, encargado_id: 5 }),
-    fila({ id: 2, encargado_id: 6, fecha_cobro_1: '2026-12-02', fecha_cobro_2: '2026-12-03' }),
+    fila({ id: 2, encargado_id: 6, cobros: [{ id: 1, fecha: '2026-12-02', monto: '100.10' }] }),
     fila({ id: 3, encargado_id: 6 }),
-    fila({ id: 4, encargado_id: 5, fecha_cobro_1: '2026-12-02' }),
+    fila({ id: 4, encargado_id: 5, cobros: [{ id: 2, fecha: '2026-12-02', monto: '50.00' }] }),
   ]
 
   it('sin filtros devuelve todo', () => {
@@ -168,11 +156,10 @@ describe('página y diálogo de cobro: texto', () => {
   const mes = leer('../src/components/HonorariosMes.vue')
   const cobro = leer('../src/components/HonorarioCobroDialog.vue')
 
-  it('el diálogo de cobro envía fecha_cobro_1 y fecha_cobro_2 y usa el patrón de diálogos', () => {
-    assert.match(cobro, /fechaADominioBackend/)
-    assert.match(cobro, /fecha_cobro_1/)
-    assert.match(cobro, /fecha_cobro_2/)
-    assert.match(cobro, /editar\(/)
+  it('el diálogo de cobros guarda cada cobro con su servicio y usa el patrón de diálogos', () => {
+    assert.match(cobro, /datosDeCobro/)
+    assert.match(cobro, /agregarCobro\(/)
+    assert.match(cobro, /editarCobro\(/)
     assert.match(cobro, /dialogo-entra/)
     assert.match(cobro, /dialogo-sale/)
     assert.match(cobro, /<q-date/)
@@ -180,16 +167,17 @@ describe('página y diálogo de cobro: texto', () => {
     assert.match(cobro, /<ErrorState/)
     assert.match(cobro, /fechaDeHoy/)
     assert.match(cobro, /if \(guardando\.value\) return/)
+    assert.match(cobro, /if \(quitando\.value\) return/)
     assert.doesNotMatch(cobro, /new Date\(['"`]/)
   })
 
   it('la página ofrece Registrar cobro, Borrar y los dos filtros', () => {
-    assert.match(mes, /Registrar cobro/)
+    assert.match(mes, /etiquetaAccionDeCobro\(/)
     assert.match(mes, /Borrar/)
     assert.match(pagina, /Borrar/)
     assert.match(pagina, /No se puede deshacer/i)
     assert.match(pagina, /Fila borrada\./)
-    assert.match(pagina, /Cobro guardado\./)
+    assert.match(pagina, /alCambiarCobro/)
     assert.match(pagina, /Quitar filtros/)
     assert.match(pagina, /Totales de \${mes\.nombreCompleto} con los filtros/)
     // El texto del mes sin filas visibles vive en `detalleDeMes` (utils).

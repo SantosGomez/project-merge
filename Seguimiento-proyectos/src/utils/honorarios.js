@@ -59,13 +59,26 @@ export const formatearTiempo = (minutos) => {
 }
 
 /**
- * Estado del cobro (rebanada 111): cobrado = tiene las dos fechas; con la del cobro 1 sola es parcial.
- * @param {{ fecha_cobro_1?: string|null, fecha_cobro_2?: string|null }} fila
+ * Lo cobrado de una fila: la suma de sus cobros, en centavos enteros (nunca flotante).
+ * @param {{ cobros?: Array<{ monto: string }> }} fila
+ * @returns {number} centavos.
+ */
+export const cobradoDeFila = (fila) =>
+  (fila?.cobros ?? []).reduce((suma, cobro) => suma + (montoACentavos(cobro.monto) || 0), 0)
+
+/** @returns {number} centavos que faltan por cobrar de la fila (nunca negativo). */
+export const saldoDeFila = (fila) =>
+  Math.max(0, (montoACentavos(fila?.honorarios_total) || 0) - cobradoDeFila(fila))
+
+/**
+ * Estado del cobro (rebanada 113): sin cobros es «por cobrar»; con la suma menor al «Honorario total + IVA», «parcial»;
+ * con la suma igual al total, «cobrado». Es la única regla: tabla, tarjetas, filtros, totales y vista por año la usan.
+ * @param {{ honorarios_total?: string, cobros?: Array<{ monto: string }> }} fila
  * @returns {'por_cobrar'|'parcial'|'cobrado'}
  */
 export const estadoDeCobro = (fila) => {
-  if (!fila?.fecha_cobro_1) return 'por_cobrar'
-  return fila.fecha_cobro_2 ? 'cobrado' : 'parcial'
+  if (cobradoDeFila(fila) === 0) return 'por_cobrar'
+  return saldoDeFila(fila) === 0 ? 'cobrado' : 'parcial'
 }
 
 const CHIPS_DE_COBRO = {
@@ -76,7 +89,7 @@ const CHIPS_DE_COBRO = {
     textColor: 'dg-aviso-texto',
   },
   parcial: {
-    etiqueta: '1 de 2 cobros',
+    etiqueta: 'Cobro parcial',
     icon: 'timelapse',
     color: 'dg-aviso-fondo',
     textColor: 'dg-aviso-texto',
@@ -94,15 +107,33 @@ export const chipDeCobro = (fila) => CHIPS_DE_COBRO[estadoDeCobro(fila)]
 
 /**
  * Texto del cobro: nunca solo color.
- * @returns {string} «Por cobrar», «1 de 2 cobros» o «Cobrado».
+ * @returns {string} «Por cobrar», «Cobro parcial» o «Cobrado».
  */
 export const etiquetaCobro = (fila) => chipDeCobro(fila).etiqueta
 
-/** @returns {Array<{ numero: 1|2, fecha: string }>} las fechas de cobro que existen, en DD-MM-AAAA. */
-export const fechasDeCobro = (fila) =>
-  [fila?.fecha_cobro_1, fila?.fecha_cobro_2]
-    .map((fecha, indice) => ({ numero: indice + 1, fecha: fechaParaFormulario(fecha) }))
-    .filter(({ fecha }) => fecha !== '')
+/**
+ * Líneas cortas bajo el chip: en un cobro parcial cuánto se cobró y cuánto falta; en uno cobrado, cuántos cobros
+ * fueron; sin cobros, ninguna. El detalle de cada cobro está en el diálogo de cobros.
+ * @returns {string[]}
+ */
+export const lineasDeCobro = (fila) => {
+  const estado = estadoDeCobro(fila)
+  if (estado === 'parcial') {
+    return [
+      `Cobrado ${formatearMonto(centavosAMonto(cobradoDeFila(fila)))}`,
+      `Falta ${formatearMonto(centavosAMonto(saldoDeFila(fila)))}`,
+    ]
+  }
+  if (estado === 'cobrado') {
+    const cantidad = fila.cobros.length
+    return [cantidad === 1 ? '1 cobro' : `${cantidad} cobros`]
+  }
+  return []
+}
+
+/** @returns {string} «Registrar cobro», o «Ver cobros» si la fila ya está cobrada del todo (solo se corrige). */
+export const etiquetaAccionDeCobro = (fila) =>
+  estadoDeCobro(fila) === 'cobrado' ? 'Ver cobros' : 'Registrar cobro'
 
 /**
  * @param {string} periodo - AAAA-MM.
@@ -347,8 +378,6 @@ export const formularioDeHonorario = (fila, periodoVisto) => {
     partOtros: fila?.pct_otros ?? '',
     horas: tiempo.horas,
     minutos: tiempo.minutos,
-    fechaCobro1: fechaParaFormulario(fila?.fecha_cobro_1),
-    fechaCobro2: fechaParaFormulario(fila?.fecha_cobro_2),
     fechaInicio: fechaParaFormulario(fila?.fecha_inicio),
     fechaFin: fechaParaFormulario(fila?.fecha_fin),
     factura: fila?.factura === true,
@@ -376,8 +405,6 @@ const valoresDeApi = (f) => ({
   pct_alex: aPorcentajeDeApi(f.partAlex),
   pct_otros: aPorcentajeDeApi(f.partOtros),
   minutos_trabajo: minutosDeTiempo(f.horas, f.minutos),
-  fecha_cobro_1: fechaOpcionalDeApi(f.fechaCobro1),
-  fecha_cobro_2: fechaOpcionalDeApi(f.fechaCobro2),
   fecha_inicio: fechaOpcionalDeApi(f.fechaInicio),
   fecha_fin: fechaOpcionalDeApi(f.fechaFin),
   factura: f.factura === true,
@@ -437,8 +464,6 @@ export const erroresDeHonorario = (f) => {
       'Los porcentajes suman más de 100 %. Baja alguno para que la suma no pase de 100 %.'
   }
 
-  Object.assign(errores, erroresDeCobro(f.fechaCobro1, f.fechaCobro2))
-
   // Fecha de inicio y final (110): opcionales, sin el tope de «hasta hoy»; la final no va antes de la de inicio.
   const MENSAJE_FECHA = 'Escribe una fecha real con el formato DD-MM-AAAA o déjala vacía.'
   for (const campo of ['fechaInicio', 'fechaFin']) {
@@ -470,8 +495,6 @@ const CAMPO_POR_NOMBRE_DE_API = {
   pct_alex: 'partAlex',
   pct_otros: 'partOtros',
   minutos_trabajo: 'tiempo',
-  fecha_cobro_1: 'fechaCobro1',
-  fecha_cobro_2: 'fechaCobro2',
   fecha_inicio: 'fechaInicio',
   fecha_fin: 'fechaFin',
   factura: 'factura',
@@ -511,13 +534,13 @@ export const conEncargadoActual = (opciones, fila, encargadoId) => {
 /** @returns {boolean} true si se eligió un cliente distinto del anterior (el mismo cliente no cambia el caso). */
 export const clienteCambio = (anterior, nuevo) => (anterior ?? null) !== (nuevo ?? null)
 
-// --- Marcar cobrado, filtros y borrado (rebanada 66e) ---
+// --- Cobros, filtros y borrado (rebanada 66e; cobros con monto desde la 113) ---
 
 /** @param {Date} [hoy] @returns {string} fecha local de hoy en DD-MM-AAAA (nunca `new Date('AAAA-MM-DD')`). */
 export const fechaDeHoy = (hoy = new Date()) =>
   `${String(hoy.getDate()).padStart(2, '0')}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${hoy.getFullYear()}`
 
-/** Mensaje cuando la fecha de cobro es posterior a hoy (mismo texto en el formulario y en «Marcar cobrado»). */
+/** Mensaje cuando la fecha de un cobro es posterior a hoy. */
 export const MENSAJE_FECHA_COBRO_FUTURA =
   'La fecha de cobro no puede ser posterior a hoy. Elige la fecha en que se cobró, hoy o antes.'
 
@@ -533,41 +556,50 @@ export const fechaCobroFutura = (fecha, hoy = new Date()) => {
 }
 
 /**
- * Errores de las dos fechas de cobro (rebanada 111), por campo ({} si están bien). Cada fecha debe ser real y no
- * posterior a hoy; el cobro 2 no existe sin el 1 ni va antes que él.
- * @param {string} fecha1 - cobro 1, DD-MM-AAAA (puede estar vacía).
- * @param {string} fecha2 - cobro 2, DD-MM-AAAA (puede estar vacía).
+ * Errores de un cobro (rebanada 113), por campo ({} si está bien): la fecha es real y no posterior a hoy; el monto es
+ * mayor a cero, con máximo 2 decimales y sin pasar de lo que falta por cobrar.
+ * @param {{ fecha: string, monto: string }} valores - fecha en DD-MM-AAAA y monto como lo escribe la persona.
+ * @param {number} saldoCentavos - lo que se puede cobrar todavía (al editar un cobro, con el suyo ya devuelto).
  * @param {Date} [hoy]
- * @param {{ cobro1Obligatorio?: boolean }} [opciones] - el diálogo de cobro exige el cobro 1.
- * @returns {{ fechaCobro1?: string, fechaCobro2?: string }}
+ * @returns {{ fecha?: string, monto?: string }}
  */
-export const erroresDeCobro = (
-  fecha1,
-  fecha2,
-  hoy = new Date(),
-  { cobro1Obligatorio = false } = {},
-) => {
+export const erroresDeCobroNuevo = ({ fecha, monto }, saldoCentavos, hoy = new Date()) => {
   const errores = {}
-  const MENSAJE_REAL = 'Escribe una fecha real con el formato DD-MM-AAAA o déjala vacía.'
-  const texto1 = String(fecha1 ?? '').trim()
-  const texto2 = String(fecha2 ?? '').trim()
-  const iso1 = texto1 === '' ? null : fechaADominioBackend(texto1)
-  const iso2 = texto2 === '' ? null : fechaADominioBackend(texto2)
-  if (texto1 !== '' && iso1 === null) errores.fechaCobro1 = MENSAJE_REAL
-  else if (fechaCobroFutura(texto1, hoy)) errores.fechaCobro1 = MENSAJE_FECHA_COBRO_FUTURA
-  else if (texto1 === '' && cobro1Obligatorio) {
-    errores.fechaCobro1 = 'Escribe la fecha del cobro 1 con el formato DD-MM-AAAA.'
-  }
-  if (texto2 !== '' && iso2 === null) errores.fechaCobro2 = MENSAJE_REAL
-  else if (fechaCobroFutura(texto2, hoy)) errores.fechaCobro2 = MENSAJE_FECHA_COBRO_FUTURA
-  else if (texto2 !== '' && texto1 === '') {
-    errores.fechaCobro2 =
-      'El cobro 2 no puede existir sin el cobro 1. Escribe primero la fecha del cobro 1 o quita esta.'
-  } else if (iso1 && iso2 && iso2 < iso1) {
-    errores.fechaCobro2 =
-      'La fecha del cobro 2 es anterior a la del cobro 1. Elige una fecha igual o posterior.'
+  const textoFecha = String(fecha ?? '').trim()
+  if (textoFecha === '') errores.fecha = 'Escribe la fecha del cobro con el formato DD-MM-AAAA.'
+  else if (fechaADominioBackend(textoFecha) === null) {
+    errores.fecha = 'Escribe una fecha real con el formato DD-MM-AAAA.'
+  } else if (fechaCobroFutura(textoFecha, hoy)) errores.fecha = MENSAJE_FECHA_COBRO_FUTURA
+
+  const centavos = montoACentavos(monto)
+  if (centavos === null) errores.monto = 'Escribe el monto del cobro.'
+  else if (Number.isNaN(centavos)) {
+    errores.monto = 'Escribe un monto mayor a cero, con máximo 2 decimales.'
+  } else if (centavos === 0)
+    errores.monto = 'El monto debe ser mayor a cero. Escribe lo que se cobró.'
+  else if (saldoCentavos <= 0) {
+    errores.monto =
+      'Este honorario ya está cobrado completo. Edita o quita un cobro para cambiar el monto.'
+  } else if (centavos > saldoCentavos) {
+    errores.monto = `El monto pasa de lo que falta por cobrar. Escribe ${formatearMonto(centavosAMonto(saldoCentavos))} o menos.`
   }
   return errores
+}
+
+/** @returns {{ fecha: string, monto: string }} cuerpo del POST o PATCH de un cobro (fecha AAAA-MM-DD, monto sin comas). */
+export const datosDeCobro = ({ fecha, monto }) => ({
+  fecha: fechaADominioBackend(fecha),
+  monto: montoParaApi(monto),
+})
+
+/**
+ * Campo del diálogo de cobros al que se refiere un error del backend («… sobre el campo X: …»), o null.
+ * @param {string} mensaje
+ * @returns {'fecha'|'monto'|null}
+ */
+export const campoDeCobroConError = (mensaje) => {
+  const campo = /sobre el campo (fecha|monto):/.exec(String(mensaje ?? ''))
+  return campo ? campo[1] : null
 }
 
 /**
@@ -601,9 +633,12 @@ export const fechaDeTrabajo = (fecha) => fechaParaFormulario(fecha) || SIN_DATO
 export const fechaCorta = (fecha) =>
   String(fecha ?? '').replace(/^(\d{2}-\d{2}-)\d{2}(\d{2})$/, '$1$2')
 
-/** @returns {boolean} true si la sesión puede registrar un cobro de la fila (nivel `edicion` y fila no cobrada del todo). */
-export const admiteMarcarCobrado = (sesion, fila) =>
-  nivelEn(sesion, 'seguimiento', 'honorarios') === 'edicion' && estadoDeCobro(fila) !== 'cobrado'
+/**
+ * @returns {boolean} true si la sesión puede abrir los cobros de la fila (nivel `edicion`). También en una fila ya
+ * cobrada, para corregir o quitar un cobro.
+ */
+export const admiteGestionarCobros = (sesion) =>
+  nivelEn(sesion, 'seguimiento', 'honorarios') === 'edicion'
 
 /**
  * @param {Object[]} filas
@@ -672,18 +707,20 @@ export const totalesDeFilas = (filas) => {
 // --- Vista por año (rebanada 66f) ---
 
 /**
- * Suma, en centavos enteros, los honorarios de las filas que aún no están cobradas del todo (sin las dos fechas de cobro).
+ * Suma, en centavos enteros, lo que falta por cobrar de las filas (el saldo real: total menos lo ya cobrado).
  * @param {Object[]} filas
  * @returns {number} centavos por cobrar.
  */
 export const porCobrarEnCentavos = (filas) =>
-  filas.reduce(
-    (suma, fila) =>
-      estadoDeCobro(fila) === 'cobrado'
-        ? suma
-        : suma + (montoACentavos(fila.honorarios_total) || 0),
-    0,
-  )
+  filas.reduce((suma, fila) => suma + saldoDeFila(fila), 0)
+
+/**
+ * Suma, en centavos enteros, lo ya cobrado de las filas.
+ * @param {Object[]} filas
+ * @returns {number} centavos cobrados.
+ */
+export const cobradoEnCentavos = (filas) =>
+  filas.reduce((suma, fila) => suma + cobradoDeFila(fila), 0)
 
 /** @param {number} cantidad @returns {string} «1 trabajo» o «4 trabajos». */
 export const etiquetaTrabajos = (cantidad) =>

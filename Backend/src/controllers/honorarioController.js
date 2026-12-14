@@ -130,18 +130,6 @@ function normalizarCampo(campo, valor) {
         ? errorDeCampo(campo, 'El tiempo de trabajo no es válido', 'Escribe los minutos como un número entero de cero o más')
         : { valor: minutos };
     }
-    case 'fecha_cobro_1':
-    case 'fecha_cobro_2': {
-      const numero = campo === 'fecha_cobro_1' ? '1' : '2';
-      if (valor === null) return { valor: null };
-      if (typeof valor !== 'string' || !esFechaReal(valor)) {
-        return errorDeCampo(campo, `La fecha del cobro ${numero} no es válida`, 'Escribe una fecha real con el formato AAAA-MM-DD');
-      }
-      // AAAA-MM-DD se compara como texto contra la fecha local de hoy.
-      return valor > fechaDeHoy()
-        ? errorDeCampo(campo, `La fecha del cobro ${numero} es posterior a hoy`, 'Escribe la fecha en que se cobró, hoy o antes')
-        : { valor };
-    }
     case 'fecha_inicio':
     case 'fecha_fin':
       // Pueden ser futuras: no tienen el tope de «hasta hoy» de la fecha de cobro.
@@ -202,13 +190,6 @@ async function validarFila(final, cambiados) {
   ) {
     return errorDeCampo('caso_id', 'El caso no existe o es de otro cliente', 'Elige un caso del mismo cliente o déjalo vacío');
   }
-  // El cobro 2 necesita el 1 (quitar el 1 con el 2 puesto se rechaza: hay que quitar el 2 primero o ambos a la vez).
-  if (final.fecha_cobro_2 && !final.fecha_cobro_1) {
-    return errorDeCampo('fecha_cobro_2', 'El cobro 2 no puede existir sin el cobro 1', 'Escribe primero la fecha del cobro 1 o quita también la del cobro 2');
-  }
-  if (final.fecha_cobro_1 && final.fecha_cobro_2 && final.fecha_cobro_2 < final.fecha_cobro_1) {
-    return errorDeCampo('fecha_cobro_2', 'La fecha del cobro 2 es anterior a la del cobro 1', 'Escribe una fecha del cobro 2 igual o posterior a la del cobro 1');
-  }
   if (final.fecha_inicio && final.fecha_fin && final.fecha_fin < final.fecha_inicio) {
     // AAAA-MM-DD se compara como texto.
     return errorDeCampo('fecha_fin', 'La fecha final es anterior a la de inicio', 'Escribe una fecha final igual o posterior a la de inicio');
@@ -223,6 +204,94 @@ async function validarFila(final, cambiados) {
     );
   }
   return null;
+}
+
+/** @returns {string} Monto con comas de miles y signo de pesos («10000.00» → «$10,000.00») para los mensajes. */
+function formatearPesos(monto) {
+  const [enteros, decimales] = monto.split('.');
+  return `$${enteros.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${decimales}`;
+}
+
+/**
+ * Lee el cuerpo de un cobro: `fecha` (AAAA-MM-DD real, no posterior a hoy) y `monto` (mayor a cero, máximo 2 decimales).
+ * Al editar (`parcial`) basta con uno de los dos; al agregar, los dos son obligatorios.
+ * @returns {{valores: {fecha?: string, monto?: string}}|{error: Object}}
+ */
+function leerCobro(cuerpo, parcial) {
+  const datos = cuerpo && typeof cuerpo === 'object' && !Array.isArray(cuerpo) ? cuerpo : {};
+  const desconocido = Object.keys(datos).find((clave) => clave !== 'fecha' && clave !== 'monto');
+  if (desconocido) return errorDeCampo(desconocido, 'El campo no se puede editar', 'Envía solo fecha y monto');
+  const valores = {};
+  if (!parcial || datos.fecha !== undefined) {
+    if (typeof datos.fecha !== 'string' || !esFechaReal(datos.fecha)) {
+      return errorDeCampo('fecha', 'La fecha del cobro no es válida', 'Escribe una fecha real con el formato AAAA-MM-DD');
+    }
+    // AAAA-MM-DD se compara como texto contra la fecha local de hoy.
+    if (datos.fecha > fechaDeHoy()) {
+      return errorDeCampo('fecha', 'La fecha del cobro es posterior a hoy', 'Escribe la fecha en que se cobró, hoy o antes');
+    }
+    valores.fecha = datos.fecha;
+  }
+  if (!parcial || datos.monto !== undefined) {
+    const monto = leerMonto(datos.monto);
+    if (monto === null || HonorarioModel.aCentavos(monto) === 0) {
+      return errorDeCampo('monto', 'El monto del cobro no es válido', 'Escribe un monto mayor a cero, con máximo 2 decimales');
+    }
+    valores.monto = monto;
+  }
+  if (Object.keys(valores).length === 0) {
+    return errorDeCampo('monto', 'No hay nada que guardar', 'Envía la fecha o el monto del cobro');
+  }
+  return { valores };
+}
+
+/** Respuesta de un cobro guardado o quitado: 404, 400 por pasar del total, o la fila actualizada. */
+async function responderCobro(res, honorarioId, resultado, estado) {
+  if (resultado.noExiste) return res.status(404).json(ERROR_NO_ENCONTRADA);
+  if (resultado.pasaDelTotal) {
+    const { total, falta } = resultado.pasaDelTotal;
+    return res.status(400).json(
+      errorDeCampo(
+        'monto',
+        `El cobro pasa del total del honorario (${formatearPesos(total)})`,
+        `Solo faltan ${formatearPesos(falta)} por cobrar: escribe ese monto o uno menor`,
+      ).error,
+    );
+  }
+  return res.status(estado).json({ honorario: await HonorarioModel.obtener(honorarioId) });
+}
+
+/** POST /honorarios/:id/cobros — Agrega un cobro. */
+async function agregarCobro(req, res) {
+  const id = leerId(req.params.id);
+  if (id === null) return res.status(400).json(ERROR_ID);
+  const cobro = leerCobro(req.body, false);
+  if (cobro.error) return res.status(400).json(cobro.error);
+  const resultado = await HonorarioModel.guardarCobro(id, null, cobro.valores, Number(req.user.id));
+  if (resultado.cobroId) bitacora.registrar('honorario_cobro_agregado', req, { honorarioId: id, cobroId: resultado.cobroId });
+  return responderCobro(res, id, resultado, 201);
+}
+
+/** PATCH /honorarios/:id/cobros/:cobroId — Cambia la fecha o el monto de un cobro. */
+async function editarCobro(req, res) {
+  const id = leerId(req.params.id);
+  const cobroId = leerId(req.params.cobroId);
+  if (id === null || cobroId === null) return res.status(400).json(ERROR_ID);
+  const cobro = leerCobro(req.body, true);
+  if (cobro.error) return res.status(400).json(cobro.error);
+  const resultado = await HonorarioModel.guardarCobro(id, cobroId, cobro.valores, Number(req.user.id));
+  if (resultado.cobroId) bitacora.registrar('honorario_cobro_editado', req, { honorarioId: id, cobroId });
+  return responderCobro(res, id, resultado, 200);
+}
+
+/** DELETE /honorarios/:id/cobros/:cobroId — Quita un cobro. */
+async function quitarCobro(req, res) {
+  const id = leerId(req.params.id);
+  const cobroId = leerId(req.params.cobroId);
+  if (id === null || cobroId === null) return res.status(400).json(ERROR_ID);
+  const quitado = await HonorarioModel.quitarCobro(id, cobroId);
+  if (quitado) bitacora.registrar('honorario_cobro_quitado', req, { honorarioId: id, cobroId });
+  return responderCobro(res, id, { noExiste: !quitado }, 200);
 }
 
 /** Lee `anio` (4 cifras, de 2000 a 2100). @returns {{valor: number}|{error: Object}} */
@@ -283,8 +352,6 @@ async function crear(req, res) {
     pct_alex: '0.00',
     pct_otros: '0.00',
     minutos_trabajo: null,
-    fecha_cobro_1: null,
-    fecha_cobro_2: null,
     fecha_inicio: null,
     fecha_fin: null,
     factura: false,
@@ -327,7 +394,18 @@ async function editar(req, res) {
   const invalida = await validarFila(final, claves);
   if (invalida) return res.status(400).json(invalida.error);
 
-  await HonorarioModel.actualizar(id, normalizado.valores);
+  const guardado = await HonorarioModel.actualizar(id, normalizado.valores);
+  if (guardado.noExiste) return res.status(404).json(ERROR_NO_ENCONTRADA);
+  if (guardado.cobrado !== undefined) {
+    // El total no puede quedar por debajo de lo ya cobrado (se revisa con el honorario bloqueado).
+    return res.status(400).json(
+      errorDeCampo(
+        'honorarios_total',
+        `El total es menor que lo ya cobrado (${formatearPesos(guardado.cobrado)})`,
+        'Escribe un total igual o mayor a lo cobrado, o quita antes algún cobro',
+      ).error,
+    );
+  }
   bitacora.registrar('honorario_editado', req, { honorarioId: id, campos: claves.join(',') });
   return res.status(200).json({ honorario: await HonorarioModel.obtener(id) });
 }
@@ -372,4 +450,4 @@ async function opcionesCasos(req, res) {
   return res.status(200).json({ casos: await HonorarioModel.listarCasosDelCliente(clienteId) });
 }
 
-module.exports = { listar, crear, editar, borrar, opcionesEncargados, opcionesClientes, opcionesCasos };
+module.exports = { listar, crear, editar, borrar, agregarCobro, editarCobro, quitarCobro, opcionesEncargados, opcionesClientes, opcionesCasos };

@@ -83,12 +83,9 @@
           >
             {{ chipDeCobro(fila).etiqueta }}
           </q-chip>
-          <span
-            v-for="cobro in fechasDeCobro(fila)"
-            :key="cobro.numero"
-            class="honorarios-mes__fecha"
-            >Cobro {{ cobro.numero }}: {{ cobro.fecha }}</span
-          >
+          <div v-for="linea in lineasDeCobro(fila)" :key="linea" class="honorarios-mes__fecha">
+            {{ linea }}
+          </div>
           <q-chip
             dense
             square
@@ -111,12 +108,12 @@
           >
           </q-btn>
           <q-btn
-            v-if="admiteMarcarCobrado(session, fila)"
+            v-if="admiteGestionarCobros(session)"
             flat
             no-caps
             icon="check_circle"
-            label="Registrar cobro"
-            :aria-label="textoAccion('Registrar cobro', fila)"
+            :label="etiquetaAccionDeCobro(fila)"
+            :aria-label="textoAccion(etiquetaAccionDeCobro(fila), fila)"
             class="accion-tonal accion-tonal--exito control-touch boton-presionable"
             @click="emit('cobrar', fila)"
           >
@@ -305,12 +302,11 @@
               {{ chipDeCobro(props.row).etiqueta }}
             </q-chip>
             <div
-              v-for="cobro in fechasDeCobro(props.row)"
-              :key="cobro.numero"
+              v-for="linea in lineasDeCobro(props.row)"
+              :key="linea"
               class="honorarios-mes__fecha"
             >
-              Cobro {{ cobro.numero }}: {{ fechaCorta(cobro.fecha) }}
-              <q-tooltip :delay="500">Cobro {{ cobro.numero }}: {{ cobro.fecha }}</q-tooltip>
+              {{ linea }}
             </div>
             <q-chip
               dense
@@ -343,20 +339,18 @@
               <q-tooltip :delay="500">Cambia los datos de esta fila de honorarios.</q-tooltip>
             </q-btn>
             <q-btn
-              v-if="admiteMarcarCobrado(session, props.row)"
+              v-if="admiteGestionarCobros(session)"
               flat
               round
               dense
               size="sm"
               icon="check_circle"
-              :aria-label="textoAccion('Registrar cobro', props.row)"
+              :aria-label="textoAccion(etiquetaAccionDeCobro(props.row), props.row)"
               class="accion-tonal accion-tonal--exito boton-presionable"
               @click="emit('cobrar', props.row)"
             >
-              <q-tooltip :delay="500">Registra la fecha del cobro 1 o del cobro 2.</q-tooltip>
+              <q-tooltip :delay="500">Registra, corrige o quita los cobros de esta fila.</q-tooltip>
             </q-btn>
-            <!-- Fila ya cobrada: hueco del mismo ancho para que «Borrar» quede alineado en todas. -->
-            <span v-else-if="veTodo" class="honorarios-mes__hueco-accion" aria-hidden="true" />
             <q-btn
               v-if="veTodo"
               flat
@@ -410,14 +404,15 @@ import { computed } from 'vue'
 
 import { useSessionStore } from '../stores/session.js'
 import {
-  admiteMarcarCobrado,
+  admiteGestionarCobros,
   clienteDeFila,
   encargadoDeFila,
   chipDeCobro,
   etiquetaFactura,
   fechaCorta,
   fechaDeTrabajo,
-  fechasDeCobro,
+  lineasDeCobro,
+  etiquetaAccionDeCobro,
   formatearMonto,
   formatearPorcentaje,
   formatearTiempo,
@@ -500,7 +495,7 @@ const columnas = [
     classes: 'honorarios-mes__cifra',
   },
   { name: 'periodo', label: 'Periodo', align: 'left', field: 'fecha_inicio' },
-  { name: 'cobro', label: 'Cobro', align: 'left', field: 'fecha_cobro_1' },
+  { name: 'cobro', label: 'Cobro', align: 'left', field: 'cobrado' },
   // «Editar»: quien entra a la vista siempre tiene nivel edicion (107).
   { name: 'acciones', label: 'Acciones', align: 'center', field: 'id' },
 ]
@@ -542,11 +537,6 @@ const columnas = [
   white-space: pre-wrap;
   color: var(--dg-texto-secundario);
   font-size: 0.875rem;
-}
-
-.honorarios-mes__hueco-accion {
-  width: 29px;
-  flex-shrink: 0;
 }
 
 .honorarios-mes__cliente {

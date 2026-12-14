@@ -1,4 +1,4 @@
-const { query } = require('../config/db');
+const { query, conTransaccion } = require('../config/db');
 
 /**
  * Honorarios por mes (rebanada 66b). Los montos son DECIMAL en la base y salen como texto con dos
@@ -9,6 +9,11 @@ const { query } = require('../config/db');
  * `centavos(total) * centésimas(pct) / 10000` redondeado al centavo (la mitad sube). Como cada participación se
  * redondea por separado, la suma de los pesos puede pasar del total por uno o dos centavos; el «sin asignar» se
  * calcula siempre con los porcentajes. Las columnas `participacion_*` en pesos ya no se leen ni se escriben.
+ *
+ * Desde la 113 el cobro son filas de `honorario_cobros` (fecha y monto, en cantidad libre): cada honorario sale con
+ * `cobros` y `cobrado` (la suma, en centavos enteros). La suma nunca pasa de `honorarios_total`; se valida dentro de
+ * una transacción con el honorario bloqueado (`FOR UPDATE`), así dos cobros simultáneos no pasan del total. Las
+ * columnas `fecha_cobro`, `fecha_cobro_1` y `fecha_cobro_2` quedan sin uso.
  */
 
 const LONGITUD_DESCRIPCION_CASO = 80;
@@ -30,8 +35,6 @@ const SELECCION = `
          h.pct_alex,
          h.pct_otros,
          h.minutos_trabajo,
-         DATE_FORMAT(h.fecha_cobro_1, '%Y-%m-%d') AS fecha_cobro_1,
-         DATE_FORMAT(h.fecha_cobro_2, '%Y-%m-%d') AS fecha_cobro_2,
          DATE_FORMAT(h.fecha_inicio, '%Y-%m-%d') AS fecha_inicio,
          DATE_FORMAT(h.fecha_fin, '%Y-%m-%d') AS fecha_fin,
          h.factura,
@@ -100,13 +103,42 @@ function sumarFilas(honorarios) {
 }
 
 /**
+ * Agrega `cobros` (`{ id, fecha, monto }`, por fecha) y `cobrado` a filas ya listas para la API, con una sola consulta.
+ * @param {Object[]} filas
+ * @returns {Promise<Object[]>} las mismas filas.
+ */
+async function conCobros(filas) {
+  const porHonorario = new Map(filas.map((fila) => [fila.id, []]));
+  if (filas.length > 0) {
+    const marcas = filas.map(() => '?').join(', ');
+    const cobros = await query(
+      `SELECT id, honorario_id, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, monto
+         FROM honorario_cobros WHERE honorario_id IN (${marcas}) ORDER BY fecha, id`,
+      filas.map((fila) => fila.id),
+    );
+    for (const cobro of cobros) {
+      porHonorario.get(cobro.honorario_id).push({
+        id: cobro.id,
+        fecha: cobro.fecha,
+        monto: centavosATexto(aCentavos(cobro.monto)),
+      });
+    }
+  }
+  for (const fila of filas) {
+    fila.cobros = porHonorario.get(fila.id);
+    fila.cobrado = centavosATexto(fila.cobros.reduce((suma, cobro) => suma + aCentavos(cobro.monto), 0));
+  }
+  return filas;
+}
+
+/**
  * Filas de un mes y sus totales.
  * @param {string} periodo - Primer día del mes, `AAAA-MM-01`.
  * @returns {Promise<{ honorarios: Object[], totales: Object }>}
  */
 async function listarDelMes(periodo) {
   const filas = await query(`${SELECCION} WHERE h.periodo = ? ORDER BY h.id`, [periodo]);
-  const honorarios = filas.map(aFilaDeApi);
+  const honorarios = await conCobros(filas.map(aFilaDeApi));
   return { honorarios, totales: sumarFilas(honorarios) };
 }
 
@@ -120,7 +152,7 @@ async function listarDelAnio(anio) {
     `${anio}-01-01`,
     `${anio}-12-01`,
   ]);
-  const todas = filas.map(aFilaDeApi);
+  const todas = await conCobros(filas.map(aFilaDeApi));
   const meses = Array.from({ length: 12 }, (_, i) => {
     const periodo = `${anio}-${String(i + 1).padStart(2, '0')}`;
     const honorarios = todas.filter((fila) => fila.periodo.startsWith(periodo));
@@ -132,7 +164,7 @@ async function listarDelAnio(anio) {
 /** @returns {Promise<Object|null>} La fila con sus datos de encargado, cliente y caso, o null. */
 async function obtener(id) {
   const [fila] = await query(`${SELECCION} WHERE h.id = ?`, [id]);
-  return fila ? aFilaDeApi(fila) : null;
+  return fila ? (await conCobros([aFilaDeApi(fila)]))[0] : null;
 }
 
 /**
@@ -207,8 +239,8 @@ async function listarCasosDelCliente(clienteId) {
 async function crear(valores, creadoPor) {
   const resultado = await query(
     `INSERT INTO honorarios (periodo, encargado_id, cliente_id, caso_id, concepto, honorarios_total,
-       pct_encargado, pct_equipo, pct_alex, pct_otros, minutos_trabajo, fecha_cobro_1, fecha_cobro_2, fecha_inicio, fecha_fin, factura, comentarios, creado_por)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       pct_encargado, pct_equipo, pct_alex, pct_otros, minutos_trabajo, fecha_inicio, fecha_fin, factura, comentarios, creado_por)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       valores.periodo,
       valores.encargado_id,
@@ -221,8 +253,6 @@ async function crear(valores, creadoPor) {
       valores.pct_alex,
       valores.pct_otros,
       valores.minutos_trabajo,
-      valores.fecha_cobro_1,
-      valores.fecha_cobro_2,
       valores.fecha_inicio,
       valores.fecha_fin,
       valores.factura ? 1 : 0,
@@ -242,8 +272,6 @@ const COLUMNAS_EDITABLES = [
   'honorarios_total',
   ...CAMPOS_DE_PORCENTAJE,
   'minutos_trabajo',
-  'fecha_cobro_1',
-  'fecha_cobro_2',
   'fecha_inicio',
   'fecha_fin',
   'factura',
@@ -258,11 +286,76 @@ const COLUMNAS_EDITABLES = [
  */
 async function actualizar(id, cambios) {
   const columnas = COLUMNAS_EDITABLES.filter((columna) => columna in cambios);
-  if (columnas.length === 0) return;
-  await query(`UPDATE honorarios SET ${columnas.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, [
-    ...columnas.map((c) => (c === 'factura' ? (cambios[c] ? 1 : 0) : cambios[c])),
-    id,
+  if (columnas.length === 0) return { actualizado: true };
+  return conTransaccion(async (ejecutar) => {
+    const [fila] = await ejecutar('SELECT honorarios_total FROM honorarios WHERE id = ? FOR UPDATE', [id]);
+    if (!fila) return { noExiste: true };
+    if ('honorarios_total' in cambios) {
+      const cobrado = await sumaDeCobros(ejecutar, id);
+      if (aCentavos(cambios.honorarios_total) < cobrado) return { cobrado: centavosATexto(cobrado) };
+    }
+    await ejecutar(`UPDATE honorarios SET ${columnas.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, [
+      ...columnas.map((c) => (c === 'factura' ? (cambios[c] ? 1 : 0) : cambios[c])),
+      id,
+    ]);
+    return { actualizado: true };
+  });
+}
+
+/** @returns {Promise<number>} Centavos cobrados de un honorario, sin contar el cobro `exceptoId` (para editarlo). */
+async function sumaDeCobros(ejecutar, honorarioId, exceptoId = 0) {
+  const filas = await ejecutar('SELECT monto FROM honorario_cobros WHERE honorario_id = ? AND id <> ?', [
+    honorarioId,
+    exceptoId,
   ]);
+  return filas.reduce((suma, cobro) => suma + aCentavos(cobro.monto), 0);
+}
+
+/**
+ * Agrega un cobro, o cambia uno si se da `cobroId`, sin pasar del total. El honorario se bloquea durante la
+ * transacción, así que dos cobros simultáneos se validan uno después del otro.
+ * @param {number} honorarioId
+ * @param {number|null} cobroId - cobro que se edita; null para uno nuevo.
+ * @param {{ fecha?: string, monto?: string }} valores - ya validados (monto con dos decimales).
+ * @param {number} usuarioId - quien lo registra (solo se guarda en cobros nuevos).
+ * @returns {Promise<{ noExiste: true }|{ pasaDelTotal: { total: string, falta: string } }|{ cobroId: number }>}
+ */
+async function guardarCobro(honorarioId, cobroId, valores, usuarioId) {
+  return conTransaccion(async (ejecutar) => {
+    const [honorario] = await ejecutar('SELECT honorarios_total FROM honorarios WHERE id = ? FOR UPDATE', [honorarioId]);
+    if (!honorario) return { noExiste: true };
+    let actual = null;
+    if (cobroId !== null) {
+      [actual] = await ejecutar("SELECT id, monto, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha FROM honorario_cobros WHERE id = ? AND honorario_id = ?", [
+        cobroId,
+        honorarioId,
+      ]);
+      if (!actual) return { noExiste: true };
+    }
+    const total = aCentavos(honorario.honorarios_total);
+    const otros = await sumaDeCobros(ejecutar, honorarioId, cobroId ?? 0);
+    const monto = valores.monto ?? centavosATexto(aCentavos(actual.monto));
+    if (otros + aCentavos(monto) > total) {
+      return { pasaDelTotal: { total: centavosATexto(total), falta: centavosATexto(total - otros) } };
+    }
+    if (cobroId === null) {
+      const resultado = await ejecutar('INSERT INTO honorario_cobros (honorario_id, fecha, monto, creado_por) VALUES (?, ?, ?, ?)', [
+        honorarioId,
+        valores.fecha,
+        monto,
+        usuarioId,
+      ]);
+      return { cobroId: resultado.insertId };
+    }
+    await ejecutar('UPDATE honorario_cobros SET fecha = ?, monto = ? WHERE id = ?', [valores.fecha ?? actual.fecha, monto, cobroId]);
+    return { cobroId };
+  });
+}
+
+/** Quita un cobro. @returns {Promise<boolean>} false si el cobro no existe o es de otro honorario. */
+async function quitarCobro(honorarioId, cobroId) {
+  const resultado = await query('DELETE FROM honorario_cobros WHERE id = ? AND honorario_id = ?', [cobroId, honorarioId]);
+  return resultado.affectedRows > 0;
 }
 
 /** Borra la fila. @returns {Promise<void>} */
@@ -287,5 +380,7 @@ module.exports = {
   casoEsDelCliente,
   crear,
   actualizar,
+  guardarCobro,
+  quitarCobro,
   borrar,
 };

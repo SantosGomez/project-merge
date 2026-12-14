@@ -253,6 +253,12 @@
                   {{ formatearMonto(totalesVisibles?.honorarios_total) }}
                 </div>
               </div>
+              <div>
+                <div class="honorarios-page__resumen-etiqueta">Cobrado</div>
+                <div class="honorarios-page__resumen-cifra">
+                  {{ formatearMonto(centavosAMonto(cobradoVisible)) }}
+                </div>
+              </div>
               <q-btn
                 v-if="porCobrarVisible > 0 && filtroCobro !== 'por_cobrar'"
                 flat
@@ -344,7 +350,11 @@
       @guardado="alGuardar"
     />
 
-    <HonorarioCobroDialog v-model="cobroAbierto" :honorario="filaACobrar" @guardado="alCobrar" />
+    <HonorarioCobroDialog
+      v-model="cobroAbierto"
+      :honorario="filaACobrar"
+      @cambio="alCambiarCobro"
+    />
 
     <!-- Confirmación de borrado: no se puede deshacer. -->
     <q-dialog
@@ -428,6 +438,7 @@ import {
   opcionesDeEncargado,
   partesDelDetalleDeMes,
   periodoParaAlta,
+  cobradoEnCentavos,
   porCobrarEnCentavos,
   puedeAgregarHonorario,
   totalesDeFilas,
@@ -542,8 +553,9 @@ const abrirCobro = (fila) => {
   cobroAbierto.value = true
 }
 
-const alCobrar = () => {
-  $q.notify({ type: 'positive', message: 'Cobro guardado.' })
+// Cada cobro agregado, editado o quitado en el diálogo ya está guardado: se avisa y se relee el año en silencio.
+const alCambiarCobro = ({ mensaje }) => {
+  $q.notify({ type: 'positive', message: mensaje })
   resaltarFila(filaACobrar.value.id)
   cargar({ enSilencio: true })
 }
@@ -620,6 +632,7 @@ const totalesVisibles = computed(() =>
   hayFiltros.value ? totalesDeFilas(filasVisibles.value) : totalesAnio.value,
 )
 const porCobrarVisible = computed(() => porCobrarEnCentavos(filasVisibles.value))
+const cobradoVisible = computed(() => cobradoEnCentavos(filasVisibles.value))
 const tituloResumen = computed(() =>
   hayFiltros.value ? `Honorarios de ${anio.value} con los filtros` : `Honorarios de ${anio.value}`,
 )

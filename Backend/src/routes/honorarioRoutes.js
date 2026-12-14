@@ -7,6 +7,9 @@ const {
   crear,
   editar,
   borrar,
+  agregarCobro,
+  editarCobro,
+  quitarCobro,
   opcionesEncargados,
   opcionesClientes,
   opcionesCasos,
@@ -32,5 +35,10 @@ router.patch('/:id', authenticateToken, editarHonorarios, asyncHandler(editar));
 
 // DELETE /honorarios/:id — Borrado
 router.delete('/:id', authenticateToken, editarHonorarios, asyncHandler(borrar));
+
+// Cobros con monto (rebanada 113): cada uno lleva fecha y monto; la suma no pasa del total del honorario.
+router.post('/:id/cobros', authenticateToken, editarHonorarios, asyncHandler(agregarCobro));
+router.patch('/:id/cobros/:cobroId', authenticateToken, editarHonorarios, asyncHandler(editarCobro));
+router.delete('/:id/cobros/:cobroId', authenticateToken, editarHonorarios, asyncHandler(quitarCobro));
 
 module.exports = router;

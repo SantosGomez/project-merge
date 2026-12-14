@@ -110,7 +110,7 @@ describe('campos del formulario de honorarios (90)', () => {
       )?.[0]
       assert.match(campo ?? '', /#prepend><q-icon name="/, id)
     }
-    for (const id of ['horas', 'minutos', 'fecha-cobro-1', 'fecha-cobro-2']) {
+    for (const id of ['horas', 'minutos']) {
       const campo = formulario.match(new RegExp(`for="honorario-${id}"[\\s\\S]*?</q-input\\s*>`))
       assert.match(campo?.[0] ?? '', /#prepend><q-icon name="/, id)
     }

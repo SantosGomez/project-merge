@@ -21,20 +21,19 @@ import {
 
 const leer = (relativa) => readFileSync(fileURLToPath(new URL(relativa, import.meta.url)), 'utf8')
 
-// `cobro` = fecha de cobrado completo (las dos partes el mismo día).
-const fila = (total, cobro = null, cobro2 = cobro) => ({
+// `cobro` = fecha de un cobro por el total completo (cobrado del todo); sin fecha, ningún cobro.
+const fila = (total, cobro = null) => ({
   honorarios_total: total,
   participacion_encargado: '0.00',
   participacion_equipo: '0.00',
   participacion_alex: '0.00',
   participacion_otros: '0.00',
   minutos_trabajo: null,
-  fecha_cobro_1: cobro,
-  fecha_cobro_2: cobro2,
+  cobros: cobro ? [{ id: 1, fecha: cobro, monto: total }] : [],
 })
 
 describe('porCobrarEnCentavos', () => {
-  it('suma en centavos solo las filas sin fecha de cobro, sin errores de flotante', () => {
+  it('suma en centavos el saldo de las filas sin cobrar, sin errores de flotante', () => {
     const filas = [fila('0.10'), fila('0.20'), fila('500.00', '2026-06-01')]
     assert.equal(porCobrarEnCentavos(filas), 30)
   })
@@ -248,7 +247,7 @@ describe('página por año y componente de mes: texto', () => {
     assert.match(mes, /emit\('editar'/)
     assert.match(mes, /emit\('cobrar'/)
     assert.match(mes, /emit\('borrar'/)
-    assert.match(mes, /Registrar cobro/)
+    assert.match(mes, /etiquetaAccionDeCobro\(/)
     assert.doesNotMatch(mes, /Capturar tiempo/)
     assert.match(mes, /encargadoDeFila\(/)
     for (const titulo of [
@@ -294,7 +293,7 @@ describe('recarga sin parpadeo (rebanada 85)', () => {
       pagina,
       /alCambiarMes\(periodoGuardado, true\)\s*resaltarFila\(guardado\.id\)\s*cargar\(\{ enSilencio: true \}\)/,
     )
-    assert.match(pagina, /Cobro guardado\.' \}\)[\s\S]*?cargar\(\{ enSilencio: true \}\)/)
+    assert.match(pagina, /message: mensaje \}\)[\s\S]*?cargar\(\{ enSilencio: true \}\)/)
     assert.match(pagina, /Fila borrada\.' \}\)\s*cargar\(\{ enSilencio: true \}\)/)
     assert.match(
       pagina,
