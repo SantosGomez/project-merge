@@ -213,6 +213,144 @@
             </p>
           </div>
 
+          <div class="form-group">
+            <label for="honorario-fecha-inicio" class="form-label">Fecha de inicio</label>
+            <q-input
+              v-model="form.fechaInicio"
+              for="honorario-fecha-inicio"
+              type="text"
+              placeholder="DD-MM-AAAA"
+              maxlength="10"
+              outlined
+              dense
+              class="input-moderno"
+              aria-describedby="honorario-fecha-inicio-ayuda"
+              :error="!!errorDeCampo('fechaInicio')"
+              :error-message="errorDeCampo('fechaInicio')"
+              @update:model-value="quitarError('fechaInicio')"
+            >
+              <template #prepend><q-icon name="event_available" /></template>
+              <template #append>
+                <q-btn
+                  flat
+                  round
+                  dense
+                  icon="event"
+                  color="dg-acento"
+                  aria-label="Abrir calendario de la fecha de inicio"
+                >
+                  <q-popup-proxy
+                    :breakpoint="700"
+                    transition-show="jump-down"
+                    transition-hide="jump-up"
+                    :transition-duration="180"
+                  >
+                    <q-date
+                      v-model="form.fechaInicio"
+                      mask="DD-MM-YYYY"
+                      today-btn
+                      @update:model-value="quitarError('fechaInicio')"
+                    >
+                      <div class="row justify-end">
+                        <q-btn v-close-popup label="Listo" color="primary" flat no-caps />
+                      </div>
+                    </q-date>
+                  </q-popup-proxy>
+                </q-btn>
+              </template>
+            </q-input>
+            <p id="honorario-fecha-inicio-ayuda" class="form-help">
+              Formato DD-MM-AAAA. Puede ser una fecha futura. Déjala vacía si no la sabes.
+            </p>
+          </div>
+
+          <div class="form-group">
+            <label for="honorario-fecha-fin" class="form-label">Fecha final</label>
+            <q-input
+              v-model="form.fechaFin"
+              for="honorario-fecha-fin"
+              type="text"
+              placeholder="DD-MM-AAAA"
+              maxlength="10"
+              outlined
+              dense
+              class="input-moderno"
+              aria-describedby="honorario-fecha-fin-ayuda"
+              :error="!!errorDeCampo('fechaFin')"
+              :error-message="errorDeCampo('fechaFin')"
+              @update:model-value="quitarError('fechaFin')"
+            >
+              <template #prepend><q-icon name="event_busy" /></template>
+              <template #append>
+                <q-btn
+                  flat
+                  round
+                  dense
+                  icon="event"
+                  color="dg-acento"
+                  aria-label="Abrir calendario de la fecha final"
+                >
+                  <q-popup-proxy
+                    :breakpoint="700"
+                    transition-show="jump-down"
+                    transition-hide="jump-up"
+                    :transition-duration="180"
+                  >
+                    <q-date
+                      v-model="form.fechaFin"
+                      mask="DD-MM-YYYY"
+                      :options="diasParaFechaFin"
+                      today-btn
+                      @update:model-value="quitarError('fechaFin')"
+                    >
+                      <div class="row justify-end">
+                        <q-btn v-close-popup label="Listo" color="primary" flat no-caps />
+                      </div>
+                    </q-date>
+                  </q-popup-proxy>
+                </q-btn>
+              </template>
+            </q-input>
+            <p id="honorario-fecha-fin-ayuda" class="form-help">
+              Formato DD-MM-AAAA. No puede ser anterior a la de inicio. Déjala vacía si aún no
+              termina.
+            </p>
+          </div>
+
+          <div class="form-group honorario-form__ancho-completo">
+            <q-toggle
+              v-model="form.factura"
+              color="dg-acento"
+              label="¿Se factura?"
+              aria-describedby="honorario-factura-ayuda"
+            />
+            <p id="honorario-factura-ayuda" class="form-help">
+              Actívalo si este trabajo lleva factura. Si no, se guarda como «Sin factura».
+            </p>
+          </div>
+
+          <div class="form-group honorario-form__ancho-completo">
+            <label for="honorario-comentarios" class="form-label">Comentarios (opcional)</label>
+            <q-input
+              v-model="form.comentarios"
+              for="honorario-comentarios"
+              type="textarea"
+              rows="3"
+              maxlength="1000"
+              counter
+              outlined
+              dense
+              class="input-moderno"
+              aria-describedby="honorario-comentarios-ayuda"
+              :error="!!errorDeCampo('comentarios')"
+              :error-message="errorDeCampo('comentarios')"
+              @update:model-value="quitarError('comentarios')"
+            />
+            <p id="honorario-comentarios-ayuda" class="form-help">
+              Información adicional del trabajo. Máximo 1000 caracteres.
+            </p>
+          </div>
+
           <h3 class="honorario-form__bloque honorario-form__ancho-completo">Reparto</h3>
 
           <div class="form-group">
@@ -551,6 +689,7 @@ import {
   centavosAMonto,
   datosDeAlta,
   diaPermitidoParaCobro,
+  diaPermitidoParaFechaFin,
   erroresDeHonorario,
   formatearMonto,
   formatearMontoEnCampo,
@@ -652,6 +791,9 @@ const opcionesCaso = computed(() => {
 const opcionesEncargado = computed(() =>
   conEncargadoActual(encargadosFiltrados.value, props.honorario, form.encargadoId),
 )
+
+// La fecha final no deja elegir días anteriores a la de inicio (sin el tope de «hasta hoy» de la de cobro).
+const diasParaFechaFin = (dia) => diaPermitidoParaFechaFin(dia, form.fechaInicio)
 
 const participaciones = computed(() => [
   form.partEncargado,

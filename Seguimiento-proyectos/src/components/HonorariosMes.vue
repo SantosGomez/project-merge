@@ -28,6 +28,16 @@
             <q-icon name="link" size="18px" aria-hidden="true" />
             <span>Caso: {{ fila.caso_descripcion }}</span>
           </div>
+          <div class="honorarios-mes__linea">
+            <q-icon name="date_range" size="18px" aria-hidden="true" />
+            <span
+              >Inicio: {{ fechaDeTrabajo(fila.fecha_inicio) }} · Fin:
+              {{ fechaDeTrabajo(fila.fecha_fin) }}</span
+            >
+          </div>
+          <p v-if="fila.comentarios" class="honorarios-mes__comentarios">
+            {{ fila.comentarios }}
+          </p>
           <dl class="honorarios-mes__reparto">
             <div>
               <dt>Participación del encargado</dt>
@@ -72,6 +82,15 @@
             :text-color="fila.fecha_cobro ? 'dg-exito' : 'dg-aviso-texto'"
           >
             {{ etiquetaCobro(fila.fecha_cobro) }}
+          </q-chip>
+          <q-chip
+            dense
+            square
+            :icon="fila.factura ? 'receipt_long' : 'block'"
+            :color="fila.factura ? 'dg-info-fondo' : 'dg-neutro-fondo'"
+            :text-color="fila.factura ? 'dg-info-texto' : 'dg-texto-secundario'"
+          >
+            {{ etiquetaFactura(fila.factura) }}
           </q-chip>
         </q-card-section>
         <q-card-actions v-if="veTodo" align="right">
@@ -203,6 +222,15 @@
               <q-tooltip :delay="500">Caso: {{ props.row.caso_descripcion }}</q-tooltip></span
             >
           </div>
+          <div v-if="props.row.comentarios" class="honorarios-mes__linea">
+            <q-icon name="notes" size="16px" aria-hidden="true" />
+            <span class="honorarios-mes__recorte"
+              >{{ props.row.comentarios }}
+              <tooltip-recortado :retraso="500">{{
+                props.row.comentarios
+              }}</tooltip-recortado></span
+            >
+          </div>
         </q-td>
       </template>
 
@@ -242,18 +270,39 @@
         </q-td>
       </template>
 
+      <template #body-cell-periodo="props">
+        <q-td :props="props" class="honorarios-mes__celda-periodo">
+          <div class="honorarios-mes__fecha">
+            Inicio {{ fechaDeTrabajo(props.row.fecha_inicio) }}
+          </div>
+          <div class="honorarios-mes__fecha">Fin {{ fechaDeTrabajo(props.row.fecha_fin) }}</div>
+        </q-td>
+      </template>
+
       <template #body-cell-cobro="props">
         <q-td :props="props">
-          <q-chip
-            dense
-            square
-            class="honorarios-mes__chip-cobro"
-            :icon="props.row.fecha_cobro ? 'check_circle' : 'schedule'"
-            :color="props.row.fecha_cobro ? 'dg-exito-fondo' : 'dg-aviso-fondo'"
-            :text-color="props.row.fecha_cobro ? 'dg-exito' : 'dg-aviso-texto'"
-          >
-            {{ etiquetaCobro(props.row.fecha_cobro) }}
-          </q-chip>
+          <div class="honorarios-mes__chips-cobro">
+            <q-chip
+              dense
+              square
+              class="honorarios-mes__chip-cobro"
+              :icon="props.row.fecha_cobro ? 'check_circle' : 'schedule'"
+              :color="props.row.fecha_cobro ? 'dg-exito-fondo' : 'dg-aviso-fondo'"
+              :text-color="props.row.fecha_cobro ? 'dg-exito' : 'dg-aviso-texto'"
+            >
+              {{ etiquetaCobro(props.row.fecha_cobro) }}
+            </q-chip>
+            <q-chip
+              dense
+              square
+              class="honorarios-mes__chip-cobro"
+              :icon="props.row.factura ? 'receipt_long' : 'block'"
+              :color="props.row.factura ? 'dg-info-fondo' : 'dg-neutro-fondo'"
+              :text-color="props.row.factura ? 'dg-info-texto' : 'dg-texto-secundario'"
+            >
+              {{ etiquetaFactura(props.row.factura) }}
+            </q-chip>
+          </div>
         </q-td>
       </template>
 
@@ -325,6 +374,7 @@
           }}</q-td>
           <q-td />
           <q-td />
+          <q-td />
         </q-tr>
       </template>
     </q-table>
@@ -341,6 +391,8 @@ import {
   clienteDeFila,
   encargadoDeFila,
   etiquetaCobro,
+  etiquetaFactura,
+  fechaDeTrabajo,
   formatearMonto,
   formatearPorcentaje,
   formatearTiempo,
@@ -422,6 +474,7 @@ const columnas = [
     field: (f) => formatearTiempo(f.minutos_trabajo),
     classes: 'honorarios-mes__cifra',
   },
+  { name: 'periodo', label: 'Periodo', align: 'left', field: 'fecha_inicio' },
   { name: 'cobro', label: 'Cobro', align: 'left', field: 'fecha_cobro' },
   // «Editar»: quien entra a la vista siempre tiene nivel edicion (107).
   { name: 'acciones', label: 'Acciones', align: 'center', field: 'id' },
@@ -446,6 +499,24 @@ const columnas = [
   font-size: 0.75rem;
   font-weight: 400;
   color: var(--dg-texto-tenue);
+}
+
+/* Fechas del trabajo en dos líneas pequeñas, sin ensanchar la columna. */
+.honorarios-mes__fecha {
+  font-size: 0.75rem;
+  white-space: nowrap;
+  color: var(--dg-texto-secundario);
+}
+
+/* Comentarios completos en las tarjetas: se parten en varias líneas y, si son largos, hacen scroll interno. */
+.honorarios-mes__comentarios {
+  max-height: 120px;
+  margin: 8px 0 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  color: var(--dg-texto-secundario);
+  font-size: 0.875rem;
 }
 
 .honorarios-mes__hueco-accion {
@@ -505,6 +576,13 @@ const columnas = [
 /* Dentro de la línea flex, sin esto el texto no se encoge y no se recorta. */
 .honorarios-mes__linea .honorarios-mes__recorte {
   min-width: 0;
+}
+
+/* Cobro y factura se apilan: lado a lado ensanchaban la columna y la tabla desbordaba. */
+.honorarios-mes__chips-cobro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 /* «Cobrado el» y la fecha pueden ir en dos líneas, en vez de ensanchar la columna. */

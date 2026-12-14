@@ -806,3 +806,140 @@ describe('migración a porcentajes (rebanada 109)', () => {
     assert.strictEqual(columnas.length, 4);
   });
 });
+
+describe('fechas de inicio y fin, factura y comentarios (rebanada 110)', () => {
+  before(vaciarFilas);
+  after(vaciarFilas);
+
+  test('esquema: fecha_inicio y fecha_fin DATE NULL, factura TINYINT(1) NOT NULL DEFAULT 0, comentarios TEXT NULL', async () => {
+    const columnas = await query(
+      `SELECT COLUMN_NAME AS nombre, COLUMN_TYPE AS tipo, IS_NULLABLE AS nulo, COLUMN_DEFAULT AS omision
+       FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'honorarios'`,
+    );
+    const por = Object.fromEntries(columnas.map((c) => [c.nombre, c]));
+    assert.strictEqual(por.fecha_inicio?.tipo, 'date');
+    assert.strictEqual(por.fecha_inicio?.nulo, 'YES');
+    assert.strictEqual(por.fecha_fin?.tipo, 'date');
+    assert.strictEqual(por.fecha_fin?.nulo, 'YES');
+    assert.strictEqual(por.factura?.tipo, 'tinyint(1)');
+    assert.strictEqual(por.factura?.nulo, 'NO');
+    assert.strictEqual(String(por.factura?.omision), '0');
+    assert.strictEqual(por.comentarios?.tipo, 'text');
+    assert.strictEqual(por.comentarios?.nulo, 'YES');
+  });
+
+  test('alta sin los campos nuevos: fechas null, factura false y comentarios null', async () => {
+    const f = await crear('administrador');
+    assert.strictEqual(f.fecha_inicio, null);
+    assert.strictEqual(f.fecha_fin, null);
+    assert.strictEqual(f.factura, false);
+    assert.strictEqual(f.comentarios, null);
+  });
+
+  test('alta con los campos nuevos: fechas AAAA-MM-DD (pueden ser futuras), factura booleano y comentarios', async () => {
+    const f = await crear('administrador', {
+      fecha_inicio: '2026-06-01',
+      fecha_fin: '2099-12-31',
+      factura: true,
+      comentarios: 'Se entrega en dos partes',
+    });
+    assert.strictEqual(f.fecha_inicio, '2026-06-01');
+    assert.strictEqual(f.fecha_fin, '2099-12-31');
+    assert.strictEqual(f.factura, true);
+    assert.strictEqual(f.comentarios, 'Se entrega en dos partes');
+    const [dato] = await query('SELECT factura FROM honorarios WHERE id = ?', [f.id]);
+    assert.strictEqual(Number(dato.factura), 1);
+    const lista = await pedir('administrador', 'GET', `/honorarios?periodo=${PERIODO}`);
+    const leida = lista.body.honorarios.find((h) => h.id === f.id);
+    assert.strictEqual(leida.fecha_inicio, '2026-06-01');
+    assert.strictEqual(leida.factura, true);
+    const anio = await pedir('administrador', 'GET', '/honorarios?anio=2026');
+    const delAnio = anio.body.meses[5].honorarios.find((h) => h.id === f.id);
+    assert.strictEqual(delAnio.fecha_fin, '2099-12-31');
+  });
+
+  test('una fecha de inicio igual a la final es válida y la final puede quedar sin inicio', async () => {
+    const igual = await crear('administrador', { fecha_inicio: '2026-06-10', fecha_fin: '2026-06-10' });
+    assert.strictEqual(igual.fecha_fin, '2026-06-10');
+    const soloFin = await crear('administrador', { fecha_fin: '2026-06-10' });
+    assert.strictEqual(soloFin.fecha_inicio, null);
+  });
+
+  test('fecha final anterior a la de inicio da 400 en fecha_fin (alta)', async () => {
+    const r = await pedir('administrador', 'POST', '/honorarios', fila({ fecha_inicio: '2026-06-10', fecha_fin: '2026-06-09' }));
+    assert.strictEqual(r.statusCode, 400);
+    assert.match(r.body.mensaje, / sobre el campo fecha_fin: /);
+  });
+
+  test('PATCH usa la fila resultante: cambiar solo una de las fechas puede dejarlas al revés', async () => {
+    const f = await crear('administrador', { fecha_inicio: '2026-06-01', fecha_fin: '2026-06-30' });
+    const inicio = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { fecha_inicio: '2026-07-01' });
+    assert.strictEqual(inicio.statusCode, 400);
+    assert.match(inicio.body.mensaje, / sobre el campo fecha_fin: /);
+    const fin = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { fecha_fin: '2026-05-31' });
+    assert.strictEqual(fin.statusCode, 400);
+    const [dato] = await query("SELECT DATE_FORMAT(fecha_inicio, '%Y-%m-%d') AS i, DATE_FORMAT(fecha_fin, '%Y-%m-%d') AS f FROM honorarios WHERE id = ?", [f.id]);
+    assert.deepStrictEqual([dato.i, dato.f], ['2026-06-01', '2026-06-30']);
+    const ok = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { fecha_inicio: null, fecha_fin: '2026-05-31' });
+    assert.strictEqual(ok.statusCode, 200, JSON.stringify(ok.body));
+    assert.strictEqual(ok.body.honorario.fecha_inicio, null);
+  });
+
+  test('fechas inexistentes o con otro formato dan 400 con el campo', async () => {
+    for (const [campo, valor] of [
+      ['fecha_inicio', '2026-02-30'],
+      ['fecha_fin', '2026-02-30'],
+      ['fecha_inicio', '10-06-2026'],
+      ['fecha_fin', 20260610],
+    ]) {
+      const r = await pedir('administrador', 'POST', '/honorarios', fila({ [campo]: valor }));
+      assert.strictEqual(r.statusCode, 400, `${campo} ${valor}`);
+      assert.match(r.body.mensaje, new RegExp(` sobre el campo ${campo}: `));
+    }
+  });
+
+  test('factura solo acepta true o false', async () => {
+    for (const valor of ['si', 'true', 1, 0, null, '']) {
+      const r = await pedir('administrador', 'POST', '/honorarios', fila({ factura: valor }));
+      assert.strictEqual(r.statusCode, 400, String(valor));
+      assert.match(r.body.mensaje, / sobre el campo factura: /);
+    }
+    const f = await crear('administrador', { factura: true });
+    const r = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { factura: false });
+    assert.strictEqual(r.statusCode, 200);
+    assert.strictEqual(r.body.honorario.factura, false);
+    const mala = await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { factura: 'no' });
+    assert.strictEqual(mala.statusCode, 400);
+  });
+
+  test('comentarios: se recortan, vacío es null, 1000 caracteres entra y 1001 da 400', async () => {
+    const conEspacios = await crear('administrador', { comentarios: '  hola  ' });
+    assert.strictEqual(conEspacios.comentarios, 'hola');
+    const vacio = await crear('administrador', { comentarios: '   ' });
+    assert.strictEqual(vacio.comentarios, null);
+    const justo = await crear('administrador', { comentarios: 'x'.repeat(1000) });
+    assert.strictEqual(justo.comentarios.length, 1000);
+    const largo = await pedir('administrador', 'POST', '/honorarios', fila({ comentarios: 'x'.repeat(1001) }));
+    assert.strictEqual(largo.statusCode, 400);
+    assert.match(largo.body.mensaje, / sobre el campo comentarios: /);
+    const noTexto = await pedir('administrador', 'POST', '/honorarios', fila({ comentarios: 5 }));
+    assert.strictEqual(noTexto.statusCode, 400);
+    const quitar = await pedir('administrador', 'PATCH', `/honorarios/${justo.id}`, { comentarios: null });
+    assert.strictEqual(quitar.body.honorario.comentarios, null);
+  });
+
+  test('la migración es idempotente y conserva lo capturado (sin DROP)', async () => {
+    const f = await crear('administrador', { fecha_inicio: '2026-06-01', factura: true, comentarios: 'zz_test_ nota' });
+    await migrarHonorarios();
+    await migrarHonorarios();
+    const leida = (await pedir('administrador', 'GET', `/honorarios?periodo=${PERIODO}`)).body.honorarios.find((h) => h.id === f.id);
+    assert.strictEqual(leida.fecha_inicio, '2026-06-01');
+    assert.strictEqual(leida.factura, true);
+    assert.strictEqual(leida.comentarios, 'zz_test_ nota');
+    const columnas = await query(
+      `SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'honorarios'
+       AND COLUMN_NAME IN ('fecha_inicio', 'fecha_fin', 'factura', 'comentarios')`,
+    );
+    assert.strictEqual(Number(columnas[0].n), 4);
+  });
+});

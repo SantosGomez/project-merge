@@ -33,7 +33,7 @@ const CON_CALENDARIO = [
   ['components/BitacoraAuditoria.vue', 1],
   ['components/CaseFormDialog.vue', 2],
   ['components/HonorarioCobroDialog.vue', 1],
-  ['components/HonorarioFormDialog.vue', 1],
+  ['components/HonorarioFormDialog.vue', 3],
   ['components/InformesActividades.vue', 2],
   ['components/JornadaFormDialog.vue', 1],
   ['components/JuntaFormDialog.vue', 2],

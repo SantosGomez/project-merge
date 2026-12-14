@@ -8,6 +8,7 @@ const bitacora = require('../utils/bitacoraSeguridad');
 
 const MAX_ENTERO = 2147483647;
 const MAX_CONCEPTO = 255;
+const MAX_COMENTARIOS = 1000;
 const FORMATO_PERIODO = /^(\d{4})-(0[1-9]|1[0-2])$/;
 const FORMATO_FECHA = /^(\d{4})-(\d{2})-(\d{2})$/;
 const FORMATO_MONTO = /^\d{1,10}(\.\d{1,2})?$/;
@@ -138,6 +139,27 @@ function normalizarCampo(campo, valor) {
       return valor > fechaDeHoy()
         ? errorDeCampo(campo, 'La fecha de cobro es posterior a hoy', 'Escribe la fecha en que se cobró, hoy o antes')
         : { valor };
+    case 'fecha_inicio':
+    case 'fecha_fin':
+      // Pueden ser futuras: no tienen el tope de «hasta hoy» de la fecha de cobro.
+      if (valor === null) return { valor: null };
+      return typeof valor === 'string' && esFechaReal(valor)
+        ? { valor }
+        : errorDeCampo(campo, 'La fecha no es válida', 'Escribe una fecha real con el formato AAAA-MM-DD o déjala vacía');
+    case 'factura':
+      return typeof valor === 'boolean'
+        ? { valor }
+        : errorDeCampo(campo, 'El valor de factura no es válido', 'Envía true si se factura o false si no se factura');
+    case 'comentarios': {
+      if (valor === null) return { valor: null };
+      if (typeof valor !== 'string') {
+        return errorDeCampo(campo, 'Los comentarios no son válidos', 'Escribe los comentarios como texto o déjalos vacíos');
+      }
+      const comentarios = valor.trim();
+      return comentarios.length > MAX_COMENTARIOS
+        ? errorDeCampo(campo, 'Los comentarios son demasiado largos', `Escribe como máximo ${MAX_COMENTARIOS} caracteres`)
+        : { valor: comentarios === '' ? null : comentarios };
+    }
     default:
       return errorDeCampo(campo, 'El campo no se puede editar', 'Quita ese campo de la petición');
   }
@@ -176,6 +198,10 @@ async function validarFila(final, cambiados) {
     !(await HonorarioModel.casoEsDelCliente(final.caso_id, final.cliente_id))
   ) {
     return errorDeCampo('caso_id', 'El caso no existe o es de otro cliente', 'Elige un caso del mismo cliente o déjalo vacío');
+  }
+  if (final.fecha_inicio && final.fecha_fin && final.fecha_fin < final.fecha_inicio) {
+    // AAAA-MM-DD se compara como texto.
+    return errorDeCampo('fecha_fin', 'La fecha final es anterior a la de inicio', 'Escribe una fecha final igual o posterior a la de inicio');
   }
   // Se suma en centésimas de punto (enteros) para no arrastrar errores de punto flotante.
   const repartido = HonorarioModel.CAMPOS_DE_PORCENTAJE.reduce((suma, campo) => suma + HonorarioModel.aCentavos(final[campo]), 0);
@@ -248,6 +274,10 @@ async function crear(req, res) {
     pct_otros: '0.00',
     minutos_trabajo: null,
     fecha_cobro: null,
+    fecha_inicio: null,
+    fecha_fin: null,
+    factura: false,
+    comentarios: null,
     ...normalizado.valores,
   };
   const invalida = await validarFila(final, campos);

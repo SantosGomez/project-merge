@@ -121,6 +121,8 @@ export const clienteDeFila = (fila) =>
 const FORMATO_MONTO = /^(\d+|\d{1,3}(,\d{3})+)(\.\d{1,2})?$/
 const MAX_CIFRAS_ENTERAS = 10
 const MAX_CONCEPTO = 255
+/** Máximo de caracteres de los comentarios (rebanada 110; el backend rechaza más). */
+export const MAX_COMENTARIOS = 1000
 const ANIO_MINIMO = 2000
 const ANIO_MAXIMO = 2100
 
@@ -310,11 +312,19 @@ export const formularioDeHonorario = (fila, periodoVisto) => {
     horas: tiempo.horas,
     minutos: tiempo.minutos,
     fechaCobro: fechaParaFormulario(fila?.fecha_cobro),
+    fechaInicio: fechaParaFormulario(fila?.fecha_inicio),
+    fechaFin: fechaParaFormulario(fila?.fecha_fin),
+    factura: fila?.factura === true,
+    comentarios: fila?.comentarios ?? '',
   }
 }
 
 const aMontoDeApi = (texto) => centavosAMonto(montoACentavos(texto) ?? 0)
 const aPorcentajeDeApi = (texto) => centesimasAPorcentaje(porcentajeACentesimas(texto) ?? 0)
+
+/** Fecha del formulario (DD-MM-AAAA) a AAAA-MM-DD; vacía → null. */
+const fechaOpcionalDeApi = (texto) =>
+  String(texto ?? '').trim() === '' ? null : fechaADominioBackend(texto)
 
 /** Formulario ya válido a los campos de la API (monto y porcentajes con dos decimales, fecha AAAA-MM-DD, minutos o null). */
 const valoresDeApi = (f) => ({
@@ -330,6 +340,10 @@ const valoresDeApi = (f) => ({
   pct_otros: aPorcentajeDeApi(f.partOtros),
   minutos_trabajo: minutosDeTiempo(f.horas, f.minutos),
   fecha_cobro: String(f.fechaCobro ?? '').trim() === '' ? null : fechaADominioBackend(f.fechaCobro),
+  fecha_inicio: fechaOpcionalDeApi(f.fechaInicio),
+  fecha_fin: fechaOpcionalDeApi(f.fechaFin),
+  factura: f.factura === true,
+  comentarios: String(f.comentarios ?? '').trim() === '' ? null : String(f.comentarios).trim(),
 })
 
 /** @returns {Object} cuerpo del POST /honorarios con todos los campos del formulario. */
@@ -390,6 +404,23 @@ export const erroresDeHonorario = (f) => {
   } else if (fechaCobroFutura(f.fechaCobro)) {
     errores.fechaCobro = MENSAJE_FECHA_COBRO_FUTURA
   }
+
+  // Fecha de inicio y final (110): opcionales, sin el tope de «hasta hoy»; la final no va antes de la de inicio.
+  const MENSAJE_FECHA = 'Escribe una fecha real con el formato DD-MM-AAAA o déjala vacía.'
+  for (const campo of ['fechaInicio', 'fechaFin']) {
+    if (String(f[campo] ?? '').trim() !== '' && fechaADominioBackend(f[campo]) === null) {
+      errores[campo] = MENSAJE_FECHA
+    }
+  }
+  const inicio = fechaOpcionalDeApi(f.fechaInicio)
+  const fin = fechaOpcionalDeApi(f.fechaFin)
+  if (!errores.fechaFin && inicio && fin && fin < inicio) {
+    errores.fechaFin =
+      'La fecha final es anterior a la de inicio. Elige una fecha igual o posterior.'
+  }
+  if (String(f.comentarios ?? '').trim().length > MAX_COMENTARIOS) {
+    errores.comentarios = `Los comentarios no deben superar los ${MAX_COMENTARIOS} caracteres.`
+  }
   return errores
 }
 
@@ -406,6 +437,10 @@ const CAMPO_POR_NOMBRE_DE_API = {
   pct_otros: 'partOtros',
   minutos_trabajo: 'tiempo',
   fecha_cobro: 'fechaCobro',
+  fecha_inicio: 'fechaInicio',
+  fecha_fin: 'fechaFin',
+  factura: 'factura',
+  comentarios: 'comentarios',
 }
 
 /**
@@ -470,6 +505,24 @@ export const fechaCobroFutura = (fecha, hoy = new Date()) => {
  */
 export const diaPermitidoParaCobro = (dia, hoy = new Date()) =>
   dia.replaceAll('/', '-') <= fechaADominioBackend(fechaDeHoy(hoy))
+
+/**
+ * Para el `options` del `q-date` de la fecha final: desde el día de inicio en adelante. Sin inicio válido no
+ * bloquea nada (al guardar se valida igual).
+ * @param {string} dia - día del calendario en AAAA/MM/DD.
+ * @param {string} fechaInicio - fecha de inicio del formulario, DD-MM-AAAA (puede estar vacía).
+ * @returns {boolean}
+ */
+export const diaPermitidoParaFechaFin = (dia, fechaInicio) => {
+  const inicio = fechaOpcionalDeApi(fechaInicio)
+  return inicio === null || dia.replaceAll('/', '-') >= inicio
+}
+
+/** @returns {string} «Factura» o «Sin factura»: el texto nunca depende del color. */
+export const etiquetaFactura = (factura) => (factura === true ? 'Factura' : 'Sin factura')
+
+/** @param {string|null|undefined} fecha - AAAA-MM-DD. @returns {string} DD-MM-AAAA, o un guion si no hay fecha. */
+export const fechaDeTrabajo = (fecha) => fechaParaFormulario(fecha) || SIN_DATO
 
 /** @returns {boolean} true si la sesión puede marcar la fila como cobrada (nivel `edicion` y fila por cobrar). */
 export const admiteMarcarCobrado = (sesion, fila) =>

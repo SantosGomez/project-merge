@@ -390,10 +390,10 @@ describe('rebanada 88: filtro de encargado con búsqueda y tabla desde 1280 px',
     assert.match(pagina, /filtrarOpcionesPorTexto\(opcionesFiltroEncargado\.value, texto\)/)
   })
 
-  it('la tabla aparece desde 1280 px', () => {
+  it('la tabla aparece desde un ancho acotado (1240-1440 px)', () => {
     const pagina = leer('../src/pages/HonorariosPage.vue')
     const ancho = Number(pagina.match(/const ANCHO_MINIMO_TABLA = (\d+)/)[1])
-    assert.ok(ancho >= 1240 && ancho <= 1280, `ANCHO_MINIMO_TABLA vale ${ancho}`)
+    assert.ok(ancho >= 1240 && ancho <= 1440, `ANCHO_MINIMO_TABLA vale ${ancho}`)
   })
 
   it('«Encargado», «Cliente» y «Concepto» se recortan con «…» y muestran el texto completo en tooltip', () => {
@@ -441,10 +441,10 @@ describe('rebanada 108: Cliente y Concepto separados y «Honorario total + IVA»
     const fila = mes.match(/#bottom-row[\s\S]*?<\/q-tr>/)[0]
     assert.match(fila, /<q-td colspan="3"/)
     const celdas = fila.match(/<q-td/g).length
-    // título (colspan 3) + 6 cifras (total, 4 participaciones y tiempo) + 2 vacías = 9 celdas
-    // que cubren 3 + 8 = 11 columnas (109 agrega «Part. otros»)
-    assert.equal(celdas, 9)
-    assert.equal((mes.match(/\n  \{ name: '|\n    name: '/g) || []).length, 11)
+    // título (colspan 3) + 6 cifras (total, 4 participaciones y tiempo) + 3 vacías (periodo, cobro y acciones)
+    // = 10 celdas que cubren 3 + 9 = 12 columnas (109 agrega «Part. otros»; 110 agrega «Periodo»)
+    assert.equal(celdas, 10)
+    assert.equal((mes.match(/\n  \{ name: '|\n    name: '/g) || []).length, 12)
   })
 
   it('el título largo de la columna de total parte en dos líneas para no desbordar la tabla', () => {

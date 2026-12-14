@@ -769,6 +769,10 @@ async function migrarHonorarios() {
       pct_otros DECIMAL(5,2) NOT NULL DEFAULT 0,
       minutos_trabajo INT NULL,
       fecha_cobro DATE NULL,
+      fecha_inicio DATE NULL,
+      fecha_fin DATE NULL,
+      factura TINYINT(1) NOT NULL DEFAULT 0,
+      comentarios TEXT NULL,
       creado_por INT NOT NULL,
       creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -791,6 +795,18 @@ async function migrarHonorarios() {
         ADD COLUMN pct_otros DECIMAL(5,2) NOT NULL DEFAULT 0 AFTER pct_alex
     `);
     await convertirParticipacionesAPorcentaje();
+  }
+  // Rebanada 110: fechas de inicio y fin del trabajo, si se factura y comentarios. Solo ADD COLUMN, una por una.
+  const columnasNuevas = [
+    ['fecha_inicio', 'DATE NULL'],
+    ['fecha_fin', 'DATE NULL'],
+    ['factura', 'TINYINT(1) NOT NULL DEFAULT 0'],
+    ['comentarios', 'TEXT NULL'],
+  ];
+  for (const [columna, definicion] of columnasNuevas) {
+    if (!(await columnaExiste('honorarios', columna))) {
+      await query(`ALTER TABLE honorarios ADD COLUMN ${columna} ${definicion}`);
+    }
   }
 }
 

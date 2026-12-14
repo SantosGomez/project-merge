@@ -228,6 +228,10 @@ describe('formulario y datos de la API', () => {
       pct_otros: '0.00',
       minutos_trabajo: 90,
       fecha_cobro: '2026-06-05',
+      fecha_inicio: null,
+      fecha_fin: null,
+      factura: false,
+      comentarios: null,
     })
     const sinTiempo = datosDeAlta({ ...f, horas: '', minutos: '', fechaCobro: '' })
     assert.equal(sinTiempo.minutos_trabajo, null)

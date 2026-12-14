@@ -31,6 +31,10 @@ const SELECCION = `
          h.pct_otros,
          h.minutos_trabajo,
          DATE_FORMAT(h.fecha_cobro, '%Y-%m-%d') AS fecha_cobro,
+         DATE_FORMAT(h.fecha_inicio, '%Y-%m-%d') AS fecha_inicio,
+         DATE_FORMAT(h.fecha_fin, '%Y-%m-%d') AS fecha_fin,
+         h.factura,
+         h.comentarios,
          h.creado_por
   FROM honorarios h
   INNER JOIN usuarios u ON u.id = h.encargado_id
@@ -67,7 +71,7 @@ function pesoEnCentavos(totalCentavos, porcentaje) {
 
 /** Deja la fila lista para la API: porcentajes y pesos calculados con dos decimales y descripción del caso breve. */
 function aFilaDeApi(fila) {
-  const salida = { ...fila };
+  const salida = { ...fila, factura: Boolean(fila.factura) };
   salida.honorarios_total = centavosATexto(aCentavos(fila.honorarios_total));
   const totalCentavos = aCentavos(salida.honorarios_total);
   for (const campo of CAMPOS_DE_PORCENTAJE) {
@@ -202,8 +206,8 @@ async function listarCasosDelCliente(clienteId) {
 async function crear(valores, creadoPor) {
   const resultado = await query(
     `INSERT INTO honorarios (periodo, encargado_id, cliente_id, caso_id, concepto, honorarios_total,
-       pct_encargado, pct_equipo, pct_alex, pct_otros, minutos_trabajo, fecha_cobro, creado_por)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       pct_encargado, pct_equipo, pct_alex, pct_otros, minutos_trabajo, fecha_cobro, fecha_inicio, fecha_fin, factura, comentarios, creado_por)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       valores.periodo,
       valores.encargado_id,
@@ -217,6 +221,10 @@ async function crear(valores, creadoPor) {
       valores.pct_otros,
       valores.minutos_trabajo,
       valores.fecha_cobro,
+      valores.fecha_inicio,
+      valores.fecha_fin,
+      valores.factura ? 1 : 0,
+      valores.comentarios,
       creadoPor,
     ],
   );
@@ -233,6 +241,10 @@ const COLUMNAS_EDITABLES = [
   ...CAMPOS_DE_PORCENTAJE,
   'minutos_trabajo',
   'fecha_cobro',
+  'fecha_inicio',
+  'fecha_fin',
+  'factura',
+  'comentarios',
 ];
 
 /**
@@ -245,7 +257,7 @@ async function actualizar(id, cambios) {
   const columnas = COLUMNAS_EDITABLES.filter((columna) => columna in cambios);
   if (columnas.length === 0) return;
   await query(`UPDATE honorarios SET ${columnas.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, [
-    ...columnas.map((c) => cambios[c]),
+    ...columnas.map((c) => (c === 'factura' ? (cambios[c] ? 1 : 0) : cambios[c])),
     id,
   ]);
 }
