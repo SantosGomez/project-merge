@@ -597,6 +597,10 @@ export const etiquetaFactura = (factura) => (factura === true ? 'Factura' : 'Sin
 /** @param {string|null|undefined} fecha - AAAA-MM-DD. @returns {string} DD-MM-AAAA, o un guion si no hay fecha. */
 export const fechaDeTrabajo = (fecha) => fechaParaFormulario(fecha) || SIN_DATO
 
+/** @param {string|null|undefined} fecha - DD-MM-AAAA. @returns {string} DD-MM-AA para las celdas angostas; lo que no es fecha queda igual. */
+export const fechaCorta = (fecha) =>
+  String(fecha ?? '').replace(/^(\d{2}-\d{2}-)\d{2}(\d{2})$/, '$1$2')
+
 /** @returns {boolean} true si la sesión puede registrar un cobro de la fila (nivel `edicion` y fila no cobrada del todo). */
 export const admiteMarcarCobrado = (sesion, fila) =>
   nivelEn(sesion, 'seguimiento', 'honorarios') === 'edicion' && estadoDeCobro(fila) !== 'cobrado'

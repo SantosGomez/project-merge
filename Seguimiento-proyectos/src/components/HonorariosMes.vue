@@ -279,9 +279,15 @@
       <template #body-cell-periodo="props">
         <q-td :props="props" class="honorarios-mes__celda-periodo">
           <div class="honorarios-mes__fecha">
-            Inicio {{ fechaDeTrabajo(props.row.fecha_inicio) }}
+            Inicio {{ fechaCorta(fechaDeTrabajo(props.row.fecha_inicio)) }}
           </div>
-          <div class="honorarios-mes__fecha">Fin {{ fechaDeTrabajo(props.row.fecha_fin) }}</div>
+          <div class="honorarios-mes__fecha">
+            Fin {{ fechaCorta(fechaDeTrabajo(props.row.fecha_fin)) }}
+          </div>
+          <q-tooltip :delay="500"
+            >Inicio {{ fechaDeTrabajo(props.row.fecha_inicio) }} · Fin
+            {{ fechaDeTrabajo(props.row.fecha_fin) }}</q-tooltip
+          >
         </q-td>
       </template>
 
@@ -303,7 +309,8 @@
               :key="cobro.numero"
               class="honorarios-mes__fecha"
             >
-              Cobro {{ cobro.numero }}: {{ cobro.fecha }}
+              Cobro {{ cobro.numero }}: {{ fechaCorta(cobro.fecha) }}
+              <q-tooltip :delay="500">Cobro {{ cobro.numero }}: {{ cobro.fecha }}</q-tooltip>
             </div>
             <q-chip
               dense
@@ -327,9 +334,10 @@
               flat
               round
               dense
+              size="sm"
               icon="edit"
               :aria-label="textoAccion('Editar', props.row)"
-              class="accion-tonal accion-tonal--info control-touch boton-presionable"
+              class="accion-tonal accion-tonal--info boton-presionable"
               @click="emit('editar', props.row)"
             >
               <q-tooltip :delay="500">Cambia los datos de esta fila de honorarios.</q-tooltip>
@@ -339,9 +347,10 @@
               flat
               round
               dense
+              size="sm"
               icon="check_circle"
               :aria-label="textoAccion('Registrar cobro', props.row)"
-              class="accion-tonal accion-tonal--exito control-touch boton-presionable"
+              class="accion-tonal accion-tonal--exito boton-presionable"
               @click="emit('cobrar', props.row)"
             >
               <q-tooltip :delay="500">Registra la fecha del cobro 1 o del cobro 2.</q-tooltip>
@@ -353,9 +362,10 @@
               flat
               round
               dense
+              size="sm"
               icon="delete"
               :aria-label="textoAccion('Borrar', props.row)"
-              class="accion-tonal accion-tonal--error control-touch boton-presionable"
+              class="accion-tonal accion-tonal--error boton-presionable"
               @click="emit('borrar', props.row)"
             >
               <q-tooltip :delay="500">Borra la fila. No se puede deshacer.</q-tooltip>
@@ -405,6 +415,7 @@ import {
   encargadoDeFila,
   chipDeCobro,
   etiquetaFactura,
+  fechaCorta,
   fechaDeTrabajo,
   fechasDeCobro,
   formatearMonto,
@@ -504,7 +515,7 @@ const columnas = [
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 2px;
 }
 
 /* Porcentaje bajo el monto de cada participación: texto secundario y pequeño. */
@@ -534,7 +545,7 @@ const columnas = [
 }
 
 .honorarios-mes__hueco-accion {
-  width: 44px;
+  width: 29px;
   flex-shrink: 0;
 }
 
@@ -557,15 +568,15 @@ const columnas = [
 }
 
 .honorarios-mes__celda-cliente {
-  max-width: 160px;
+  max-width: 118px;
 }
 
 .honorarios-mes__celda-concepto {
-  max-width: 130px;
+  max-width: 100px;
 }
 
 .honorarios-mes__celda-encargado {
-  max-width: 140px;
+  max-width: 96px;
 }
 
 /* Texto largo en una sola línea con «…»; el texto completo sale en el tooltip. */
@@ -576,15 +587,15 @@ const columnas = [
 }
 
 .honorarios-mes__celda-cliente .honorarios-mes__recorte {
-  max-width: 140px;
-}
-
-.honorarios-mes__celda-concepto .honorarios-mes__recorte {
   max-width: 110px;
 }
 
+.honorarios-mes__celda-concepto .honorarios-mes__recorte {
+  max-width: 92px;
+}
+
 .honorarios-mes__celda-encargado .honorarios-mes__recorte {
-  max-width: 120px;
+  max-width: 88px;
 }
 
 /* Dentro de la línea flex, sin esto el texto no se encoge y no se recorta. */
@@ -603,7 +614,7 @@ const columnas = [
 .honorarios-mes__chip-cobro {
   height: auto;
   min-height: 24px;
-  max-width: 110px;
+  max-width: 96px;
 }
 
 .honorarios-mes__chip-cobro :deep(.q-chip__content) {
@@ -614,17 +625,29 @@ const columnas = [
   background: var(--dg-superficie);
 }
 
+/* Celdas y encabezados compactos (112): las doce columnas caben desde 1280 px de ventana. */
+.honorarios-mes__tabla :deep(th) {
+  padding-left: 4px;
+  padding-right: 4px;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  white-space: normal;
+}
+
 /* «Honorario total + IVA» parte en dos líneas para no ensanchar la columna. */
 .honorarios-mes__tabla :deep(th.honorarios-mes__encabezado-total) {
   white-space: normal;
-  min-width: 90px;
 }
 
-/* Celdas más angostas: con la columna de acciones y «Part. otros» (109), la tabla de once columnas no cabía a 1280 px. */
-.honorarios-mes__tabla :deep(th),
 .honorarios-mes__tabla :deep(td) {
-  padding-left: 6px;
-  padding-right: 6px;
+  padding-left: 4px;
+  padding-right: 4px;
+  font-size: 0.8125rem;
+}
+
+/* Montos un punto más chicos: «$9,999,999.00» es lo más ancho de la fila. */
+.honorarios-mes__tabla :deep(.honorarios-mes__cifra) {
+  font-size: 0.75rem;
 }
 
 .honorarios-mes__totales td {
