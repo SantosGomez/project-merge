@@ -25,16 +25,13 @@ const SIN_DATO = '—'
 const formatoPesos = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
 
 /**
- * ¿La sesión puede ver «Honorarios»? Con nivel `edicion`, siempre; con `lectura`, solo si es la persona
- * encargada de al menos una fila (`honorarios_propios` del login y del perfil). El backend lo vuelve a comprobar.
- * @param {{ permisos?: Object, honorariosPropios?: boolean }|null|undefined} sesion - store de sesión.
+ * ¿La sesión puede ver «Honorarios»? Solo con nivel `edicion` (rebanada 107): administrador y administrativo por
+ * su rol, y un contador por excepción. El backend lo vuelve a comprobar.
+ * @param {{ permisos?: Object }|null|undefined} sesion - store de sesión.
  * @returns {boolean}
  */
-export const puedeVerHonorarios = (sesion) => {
-  const nivel = nivelEn(sesion, 'seguimiento', 'honorarios')
-  if (nivel === 'edicion') return true
-  return nivel === 'lectura' && sesion?.honorariosPropios === true
-}
+export const puedeVerHonorarios = (sesion) =>
+  nivelEn(sesion, 'seguimiento', 'honorarios') === 'edicion'
 
 /**
  * Monto en pesos mexicanos a partir del texto de la API («80000.00» → «$80,000.00»).
@@ -280,15 +277,13 @@ export const datosDeAlta = (f) => valoresDeApi(f)
  * Solo lo que cambió respecto a la fila guardada, para el PATCH.
  * @param {Object} fila - fila de la API que se edita.
  * @param {Object} f - formulario ya validado.
- * @param {{ soloTiempo?: boolean }} [opciones] - modo contador: únicamente `minutos_trabajo`.
  * @returns {Object} campo → valor nuevo; vacío si nada cambió.
  */
-export const cambiosDeHonorario = (fila, f, { soloTiempo = false } = {}) => {
+export const cambiosDeHonorario = (fila, f) => {
   const nuevos = valoresDeApi(f)
   const guardados = valoresDeApi(formularioDeHonorario(fila, ''))
-  const campos = soloTiempo ? ['minutos_trabajo'] : Object.keys(nuevos)
   const cambios = {}
-  for (const campo of campos) {
+  for (const campo of Object.keys(nuevos)) {
     if (nuevos[campo] !== guardados[campo]) cambios[campo] = nuevos[campo]
   }
   return cambios
@@ -297,15 +292,12 @@ export const cambiosDeHonorario = (fila, f, { soloTiempo = false } = {}) => {
 /**
  * Todos los errores del formulario de una vez, por campo ({} si está bien). Mensajes en tú.
  * @param {Object} f - formulario.
- * @param {{ soloTiempo?: boolean }} [opciones] - modo contador: solo se revisa el tiempo.
  */
-export const erroresDeHonorario = (f, { soloTiempo = false } = {}) => {
+export const erroresDeHonorario = (f) => {
   const errores = {}
   if (Number.isNaN(minutosDeTiempo(f.horas, f.minutos))) {
     errores.tiempo = 'Escribe horas y minutos con números enteros. Los minutos van de 0 a 59.'
   }
-  if (soloTiempo) return errores
-
   const anio = Number(f.anio)
   if (!/^\d{4}$/.test(String(f.anio).trim()) || anio < ANIO_MINIMO || anio > ANIO_MAXIMO) {
     errores.anio = `Escribe un año de 4 cifras entre ${ANIO_MINIMO} y ${ANIO_MAXIMO}.`
@@ -367,19 +359,6 @@ export const campoDeHonorarioConError = (mensaje) => {
 /** @returns {boolean} true si la sesión puede dar de alta filas (nivel `edicion`). */
 export const puedeAgregarHonorario = (sesion) =>
   nivelEn(sesion, 'seguimiento', 'honorarios') === 'edicion'
-
-/**
- * Acción de la fila para la sesión: con `edicion`, «editar» en todas; con `lectura`, «capturar_tiempo» solo en
- * las filas donde es la persona encargada.
- * @returns {'editar'|'capturar_tiempo'|null}
- */
-export const accionDeFila = (sesion, fila) => {
-  const nivel = nivelEn(sesion, 'seguimiento', 'honorarios')
-  if (nivel === 'edicion') return 'editar'
-  if (nivel === 'lectura' && Number(sesion?.id) === Number(fila.encargado_id))
-    return 'capturar_tiempo'
-  return null
-}
 
 /**
  * Opciones del select de encargado con la persona actual de la fila: al editar se muestra su nombre aunque la

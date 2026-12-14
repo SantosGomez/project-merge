@@ -3,9 +3,7 @@ const { buildError } = require('../utils/errorUtils');
 const bitacora = require('../utils/bitacoraSeguridad');
 
 /**
- * Controladores de /honorarios (rebanada 66b).
- * Alcance: nivel `edicion` ve y edita todo; `lectura` ve solo las filas donde es la persona encargada y solo
- * cambia `minutos_trabajo`. No se usa `req.alcance` de la 65: ahí el contador, con `lectura` por su rol, daría `todo`.
+ * Controladores de /honorarios (rebanada 66b). Desde la 107 las rutas exigen nivel `edicion`: el alcance es siempre total.
  */
 
 const MAX_ENTERO = 2147483647;
@@ -15,16 +13,6 @@ const FORMATO_FECHA = /^(\d{4})-(\d{2})-(\d{2})$/;
 const FORMATO_MONTO = /^\d{1,10}(\.\d{1,2})?$/;
 const CAMPOS_OBLIGATORIOS_EN_ALTA = ['periodo', 'encargado_id', 'cliente_id', 'concepto', 'honorarios_total'];
 
-const ERROR_SIN_ACCESO = buildError(
-  'No tienes trabajos a tu cargo',
-  'la sección «Honorarios»',
-  'Pide a un administrador que te dé acceso a esta sección',
-);
-const ERROR_SOLO_TIEMPO = buildError(
-  'Solo puedes capturar el tiempo de trabajo',
-  'la fila de honorarios',
-  'Pide a un administrador que haga el cambio que necesitas',
-);
 const ERROR_NO_ENCONTRADA = buildError(
   'No se encontró la fila',
   'honorarios',
@@ -34,15 +22,6 @@ const ERROR_ID = buildError('El identificador no es válido', 'la fila de honora
 
 /** Error de validación de un campo (400): la parte «sobre» nombra el campo. */
 const errorDeCampo = (campo, queOcurrio, queHacer) => ({ error: buildError(queOcurrio, `el campo ${campo}`, queHacer) });
-
-/** Nivel efectivo de la sesión en «Honorarios» (lo dejó calculado `requierePermiso` en esta petición). */
-function nivelEnHonorarios(req) {
-  const seguimiento = (req.detallePermisos?.modulos ?? []).find((m) => m.modulo === 'seguimiento');
-  const seccion = (seguimiento?.secciones ?? []).find((s) => s.seccion === 'honorarios');
-  return seccion ? seccion.nivel : 'sin_acceso';
-}
-
-const esEdicion = (req) => nivelEnHonorarios(req) === 'edicion';
 
 function leerId(valor) {
   return /^[1-9]\d{0,9}$/.test(String(valor)) ? Number(valor) : null;
@@ -201,7 +180,6 @@ function leerAnio(texto) {
 /**
  * GET /honorarios?periodo=AAAA-MM — Filas del mes con sus totales.
  * GET /honorarios?anio=AAAA — Los 12 meses del año, cada uno con sus filas y totales, y la suma del año.
- * Con `edicion` salen todas; con `lectura`, solo las propias, y quien no es encargado de ninguna fila no entra.
  */
 async function listar(req, res) {
   const { anio: textoAnio, periodo: textoPeriodo } = req.query;
@@ -220,21 +198,15 @@ async function listar(req, res) {
     if (periodo.error) return res.status(400).json(periodo.error);
   }
 
-  const usuarioId = Number(req.user.id);
-  let opciones = {};
-  if (!esEdicion(req)) {
-    if (!(await HonorarioModel.esEncargadoDeAlguna(usuarioId))) return res.status(403).json(ERROR_SIN_ACCESO);
-    opciones = { encargadoId: usuarioId };
-  }
   if (anio) {
-    const { meses, totales } = await HonorarioModel.listarDelAnio(anio.valor, opciones);
+    const { meses, totales } = await HonorarioModel.listarDelAnio(anio.valor);
     return res.status(200).json({ anio: String(anio.valor), meses, totales });
   }
-  const { honorarios, totales } = await HonorarioModel.listarDelMes(periodo.valor, opciones);
+  const { honorarios, totales } = await HonorarioModel.listarDelMes(periodo.valor);
   return res.status(200).json({ periodo: periodo.valor.slice(0, 7), honorarios, totales });
 }
 
-/** POST /honorarios — Alta (solo con `edicion`). */
+/** POST /honorarios — Alta. */
 async function crear(req, res) {
   const cuerpo = req.body && typeof req.body === 'object' ? req.body : {};
   for (const campo of CAMPOS_OBLIGATORIOS_EN_ALTA) {
@@ -267,18 +239,13 @@ async function crear(req, res) {
   return res.status(201).json({ honorario: await HonorarioModel.obtener(id) });
 }
 
-/**
- * PATCH /honorarios/:id — Con `edicion`, cualquier campo; con `lectura`, solo `minutos_trabajo` de una fila propia.
- * Una fila ajena responde igual que una que no existe (404) para no revelar su existencia.
- */
+/** PATCH /honorarios/:id — Cualquier campo editable. */
 async function editar(req, res) {
   const id = leerId(req.params.id);
   if (id === null) return res.status(400).json(ERROR_ID);
   const cuerpo = req.body && typeof req.body === 'object' ? req.body : {};
   const claves = Object.keys(cuerpo);
-  const edicion = esEdicion(req);
 
-  if (!edicion && claves.some((clave) => clave !== 'minutos_trabajo')) return res.status(403).json(ERROR_SOLO_TIEMPO);
   if (claves.length === 0) {
     return res.status(400).json(errorDeCampo('minutos_trabajo', 'No hay nada que guardar', 'Envía al menos un campo para cambiar').error);
   }
@@ -286,7 +253,7 @@ async function editar(req, res) {
   if (desconocido) return res.status(400).json(normalizarCampo(desconocido, cuerpo[desconocido]).error);
 
   const actual = await HonorarioModel.obtener(id);
-  if (!actual || (!edicion && actual.encargado_id !== Number(req.user.id))) {
+  if (!actual) {
     return res.status(404).json(ERROR_NO_ENCONTRADA);
   }
 
@@ -301,7 +268,7 @@ async function editar(req, res) {
   return res.status(200).json({ honorario: await HonorarioModel.obtener(id) });
 }
 
-/** DELETE /honorarios/:id — Borrado (solo con `edicion`). */
+/** DELETE /honorarios/:id — Borrado. */
 async function borrar(req, res) {
   const id = leerId(req.params.id);
   if (id === null) return res.status(400).json(ERROR_ID);

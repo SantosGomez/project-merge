@@ -176,14 +176,14 @@ const MATRIZ = [
   ['POST', '/doc/clientes/:x/requeridos', [ADMIN], {}],
   ['GET', '/doc/seguimiento', [ADMIN]],
   ['GET', '/doc/resumen', [ADMIN]],
-  // honorarios por mes (rebanada 66b): el contador solo entra si es encargado de alguna fila y solo cambia
-  // minutos en las suyas (lo prueba honorarios.test.js); aquí, sin filas, su GET da 403 y su PATCH vacío da 400
+  // honorarios por mes (rebanada 66b): desde la 107 solo administrador y administrativo por su rol (un contador
+  // entra por excepción «edicion», lo prueba honorarios.test.js)
   ['GET', '/honorarios', [ADMIN, ADMINISTRATIVO]],
   ['GET', '/honorarios/opciones/encargados', [ADMIN, ADMINISTRATIVO]],
   ['GET', '/honorarios/opciones/clientes', [ADMIN, ADMINISTRATIVO]],
   ['GET', '/honorarios/opciones/casos', [ADMIN, ADMINISTRATIVO]],
   ['POST', '/honorarios', [ADMIN, ADMINISTRATIVO], {}],
-  ['PATCH', '/honorarios/:x', [ADMIN, ADMINISTRATIVO, CONTADOR], {}],
+  ['PATCH', '/honorarios/:x', [ADMIN, ADMINISTRATIVO], {}],
   ['DELETE', '/honorarios/:x', [ADMIN, ADMINISTRATIVO]],
   // cumplimientos fiscales (rebanada 104a): administrador y contador por su rol; el auxiliar solo por excepción
   // (lo prueba cumplimientosBase.test.js). Con ids inexistentes el GET da 404 y el PUT con cuerpo vacío da 400.

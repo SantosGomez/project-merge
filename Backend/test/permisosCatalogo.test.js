@@ -31,7 +31,7 @@ const ESPERADO_SEGUIMIENTO = {
     usuarios_de_sistema: 'edicion',
   },
   directorio: { recepcionista: 'lectura' },
-  honorarios: { administrador: 'edicion', administrativo: 'edicion', contador: 'lectura' },
+  honorarios: { administrador: 'edicion', administrativo: 'edicion' },
   // Rebanada 75: por omisión solo quien ya edita clientes hoy; contador y administrativo la reciben por excepción.
   clientes_ajustes: { administrador: 'edicion', usuarios_de_sistema: 'edicion' },
   // Rebanada 100: ningún rol la tiene por omisión; contador y auxiliar la reciben por excepción.

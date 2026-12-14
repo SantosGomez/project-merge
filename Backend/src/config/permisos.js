@@ -28,8 +28,8 @@ const CATALOGO = {
         usuarios_de_sistema: 'edicion',
       },
       directorio: { recepcionista: 'lectura' },
-      // Rebanada 66: el contador consulta solo las filas donde es el encargado (lo aplica HonorarioModel).
-      honorarios: { administrador: 'edicion', administrativo: 'edicion', contador: 'lectura' },
+      // Rebanada 107: el contador ya no entra por omisión; la recibe por excepción «edicion» (la única útil).
+      honorarios: { administrador: 'edicion', administrativo: 'edicion' },
       // Rebanada 75: editar los datos de todos los clientes en Ajustes. Por omisión solo quien ya los edita;
       // contador y administrativo la reciben por excepción (la única útil es «edicion»). Rebanada 77: a
       // administrador y sistemas nunca se les quita (no pueden recibir excepciones en esta sección).

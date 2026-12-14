@@ -8,7 +8,6 @@ import { fileURLToPath } from 'url'
 
 import { crearHonorarioService } from '../src/services/honorarioService.js'
 import {
-  accionDeFila,
   campoDeHonorarioConError,
   cambiosDeHonorario,
   clienteCambio,
@@ -220,17 +219,14 @@ describe('validación del formulario', () => {
     )
   })
 
-  it('en modo contador solo se revisa el tiempo', () => {
-    assert.deepEqual(
-      erroresDeHonorario(formularioDeHonorario(fila, '2026-06'), { soloTiempo: true }),
-      {},
+  it('el modo contador «solo tiempo» se retiró: se revisan todos los campos aunque se pida', () => {
+    const errores = erroresDeHonorario(
+      { ...formularioDeHonorario(fila, '2026-06'), concepto: '' },
+      {
+        soloTiempo: true,
+      },
     )
-    assert.ok(
-      erroresDeHonorario(
-        { ...formularioDeHonorario(fila, '2026-06'), minutos: '75' },
-        { soloTiempo: true },
-      ).tiempo,
-    )
+    assert.ok(errores.concepto)
   })
 })
 
@@ -271,19 +267,17 @@ describe('cambios que se envían al editar', () => {
     assert.deepEqual(cambiosDeHonorario(fila, f), { periodo: '2026-07' })
   })
 
-  it('modo contador: solo minutos_trabajo, aunque se hayan tocado otros campos', () => {
+  it('el modo contador «solo tiempo» se retiró: se envía todo lo que cambió', () => {
     const f = {
       ...formularioDeHonorario(fila, '2026-06'),
       concepto: 'Otro',
-      total: '1',
       horas: '2',
       minutos: '15',
     }
-    assert.deepEqual(cambiosDeHonorario(fila, f, { soloTiempo: true }), { minutos_trabajo: 135 })
-    assert.deepEqual(
-      cambiosDeHonorario(fila, formularioDeHonorario(fila, '2026-06'), { soloTiempo: true }),
-      {},
-    )
+    assert.deepEqual(cambiosDeHonorario(fila, f, { soloTiempo: true }), {
+      concepto: 'Otro',
+      minutos_trabajo: 135,
+    })
   })
 })
 
@@ -322,12 +316,9 @@ describe('botones según el nivel', () => {
     assert.equal(puedeAgregarHonorario(null), false)
   })
 
-  it('con edicion, «Editar» en todas las filas; con lectura, «Capturar tiempo» solo en las propias', () => {
-    assert.equal(accionDeFila(sesion('edicion'), fila), 'editar')
-    assert.equal(accionDeFila(sesion('edicion', '99'), fila), 'editar')
-    assert.equal(accionDeFila(sesion('lectura', '5'), fila), 'capturar_tiempo')
-    assert.equal(accionDeFila(sesion('lectura', '99'), fila), null)
-    assert.equal(accionDeFila(sesion('sin_acceso'), fila), null)
+  it('«accionDeFila» y el modo «Capturar tiempo» ya no existen (107)', async () => {
+    const utilidades = await import('../src/utils/honorarios.js')
+    assert.equal('accionDeFila' in utilidades, false)
   })
 })
 
@@ -435,8 +426,8 @@ describe('diálogo y página: patrón de formulario y botones', () => {
     }
   })
 
-  it('el modo contador envía solo los minutos y el diálogo avisa cuando la suma pasa del total', () => {
-    assert.match(dialogo, /soloTiempo/)
+  it('el diálogo ya no tiene modo contador y avisa cuando la suma pasa del total', () => {
+    assert.doesNotMatch(dialogo, /soloTiempo|TEXTOS_TIEMPO|honorario-form__lectura/)
     assert.match(dialogo, /cambiosDeHonorario\(/)
     assert.match(dialogo, /sumaPasaDelTotal|sinAsignarEnCentavos/)
   })
@@ -444,9 +435,7 @@ describe('diálogo y página: patrón de formulario y botones', () => {
   it('la página abre el diálogo con los botones por nivel y recarga al guardar', () => {
     assert.match(pagina, /Agregar honorario/)
     assert.match(pagina, /puedeAgregarHonorario\(/)
-    assert.match(pagina, /accionDeFila\(/)
-    // Desde la 66f el botón «Capturar tiempo» vive en HonorariosMes.vue.
-    assert.match(leer('../src/components/HonorariosMes.vue'), /Capturar tiempo/)
+    assert.doesNotMatch(pagina, /accionDeFila|soloTiempo|solo-tiempo/)
     assert.match(pagina, /HonorarioFormDialog/)
     assert.match(pagina, /\$q\.notify\(\{ type: 'positive'/)
     assert.match(pagina, /aria-label=/)

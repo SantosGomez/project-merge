@@ -20,360 +20,308 @@
           <p class="honorario-form__help">{{ textos.ayuda }}</p>
         </q-card-section>
 
-        <!-- Modo contador: la fila se lee como texto y solo se captura el tiempo. -->
-        <q-card-section v-if="soloTiempo && honorario" class="honorario-form__lectura">
-          <dl class="honorario-form__datos">
-            <div>
-              <dt>Cliente</dt>
-              <dd>{{ clienteDeFila(honorario) }}</dd>
-            </div>
-            <div>
-              <dt>Concepto</dt>
-              <dd>{{ honorario.concepto }}</dd>
-            </div>
-            <div>
-              <dt>Mes</dt>
-              <dd>{{ mesDePeriodo(honorario.periodo.slice(0, 7)) }}</dd>
-            </div>
-            <div>
-              <dt>Honorarios</dt>
-              <dd class="honorario-form__cifra">
-                {{ formatearMonto(honorario.honorarios_total) }}
-              </dd>
-            </div>
-            <div>
-              <dt>Participación del encargado</dt>
-              <dd class="honorario-form__cifra">
-                {{ formatearMonto(honorario.participacion_encargado) }}
-              </dd>
-            </div>
-            <div>
-              <dt>Participación del equipo</dt>
-              <dd class="honorario-form__cifra">
-                {{ formatearMonto(honorario.participacion_equipo) }}
-              </dd>
-            </div>
-            <div>
-              <dt>Participación de Alex</dt>
-              <dd class="honorario-form__cifra">
-                {{ formatearMonto(honorario.participacion_alex) }}
-              </dd>
-            </div>
-            <div>
-              <dt>Cobro</dt>
-              <dd>{{ etiquetaCobro(honorario.fecha_cobro) }}</dd>
-            </div>
-          </dl>
-        </q-card-section>
-
         <q-card-section class="honorario-form__body">
-          <template v-if="!soloTiempo">
-            <h3 class="honorario-form__bloque honorario-form__ancho-completo">Trabajo</h3>
+          <h3 class="honorario-form__bloque honorario-form__ancho-completo">Trabajo</h3>
 
-            <div class="form-group">
-              <label for="honorario-mes" class="form-label"
-                >Mes <span aria-hidden="true" class="required-mark">*</span></label
-              >
-              <q-select
-                v-model="form.mes"
-                for="honorario-mes"
-                :options="opcionesMes"
-                outlined
-                dense
-                options-dense
-                emit-value
-                map-options
-                dropdown-icon="expand_more"
-                popup-content-class="menu-seleccion-custom"
-                transition-show="jump-down"
-                transition-hide="jump-up"
-                :transition-duration="180"
-                class="selector-moderno"
-                aria-required="true"
-                aria-describedby="honorario-mes-ayuda"
-                :error="false"
-              >
-                <template #prepend><q-icon name="calendar_month" /></template>
-              </q-select>
-              <p id="honorario-mes-ayuda" class="form-help">
-                Mes al que pertenecen los honorarios.
-              </p>
-            </div>
-
-            <div class="form-group">
-              <label for="honorario-anio" class="form-label"
-                >Año <span aria-hidden="true" class="required-mark">*</span></label
-              >
-              <q-input
-                v-model="form.anio"
-                for="honorario-anio"
-                type="text"
-                inputmode="numeric"
-                maxlength="4"
-                outlined
-                dense
-                class="input-moderno"
-                aria-required="true"
-                :error="!!errorDeCampo('anio')"
-                :error-message="errorDeCampo('anio')"
-                @update:model-value="quitarError('anio')"
-              >
-                <template #prepend><q-icon name="calendar_today" /></template>
-              </q-input>
-            </div>
-
-            <div class="form-group honorario-form__ancho-completo">
-              <label for="honorario-cliente" class="form-label"
-                >Cliente <span aria-hidden="true" class="required-mark">*</span></label
-              >
-              <SelectorCliente
-                v-model="form.clienteId"
-                input-id="honorario-cliente"
-                :actual="clienteActual"
-                :servicio="servicioClientes"
-                ayuda-sin-resultados="Si el cliente no existe o está inactivo, dalo de alta o actívalo en Ajustes → Clientes."
-                requerido
-                describedBy="honorario-cliente-ayuda"
-                :error="errorDeCampo('clienteId')"
-                @update:model-value="alElegirCliente"
-              />
-              <p id="honorario-cliente-ayuda" class="form-help">Cliente activo del catálogo.</p>
-            </div>
-
-            <div class="form-group honorario-form__ancho-completo">
-              <label for="honorario-concepto" class="form-label"
-                >Concepto <span aria-hidden="true" class="required-mark">*</span></label
-              >
-              <q-input
-                v-model="form.concepto"
-                for="honorario-concepto"
-                type="text"
-                maxlength="255"
-                outlined
-                dense
-                class="input-moderno"
-                aria-required="true"
-                aria-describedby="honorario-concepto-ayuda"
-                :error="!!errorDeCampo('concepto')"
-                :error-message="errorDeCampo('concepto')"
-                @update:model-value="quitarError('concepto')"
-              >
-                <template #prepend><q-icon name="description" /></template>
-              </q-input>
-              <p id="honorario-concepto-ayuda" class="form-help">
-                Describe el trabajo, por ejemplo «Regularización 2014-2018». Máximo 255 caracteres.
-              </p>
-            </div>
-
-            <div class="form-group">
-              <label for="honorario-caso" class="form-label">Caso (opcional)</label>
-              <q-select
-                v-model="form.casoId"
-                for="honorario-caso"
-                :options="opcionesCaso"
-                :disable="form.clienteId === null"
-                :loading="cargandoCasos"
-                placeholder="Sin caso ligado"
-                clearable
-                outlined
-                dense
-                options-dense
-                emit-value
-                map-options
-                dropdown-icon="expand_more"
-                popup-content-class="menu-seleccion-custom"
-                transition-show="jump-down"
-                transition-hide="jump-up"
-                :transition-duration="180"
-                class="selector-moderno"
-                aria-describedby="honorario-caso-ayuda"
-                :error="!!errorDeCampo('casoId')"
-                :error-message="errorDeCampo('casoId')"
-                @update:model-value="quitarError('casoId')"
-              >
-                <template #prepend><q-icon name="link" /></template>
-                <template #no-option>
-                  <q-item>
-                    <q-item-section class="honorario-form__aviso" role="status">
-                      {{
-                        errorCasos
-                          ? 'No se pudieron cargar los casos de este cliente. Vuelve a elegir al cliente para intentarlo de nuevo.'
-                          : 'Este cliente no tiene casos registrados.'
-                      }}
-                    </q-item-section>
-                  </q-item>
-                </template>
-              </q-select>
-              <p id="honorario-caso-ayuda" class="form-help">
-                {{
-                  form.clienteId === null
-                    ? 'Elige primero al cliente.'
-                    : 'Liga la fila a un caso de este cliente, si aplica.'
-                }}
-              </p>
-            </div>
-
-            <div class="form-group">
-              <label for="honorario-encargado" class="form-label"
-                >Encargado <span aria-hidden="true" class="required-mark">*</span></label
-              >
-              <q-select
-                v-model="form.encargadoId"
-                for="honorario-encargado"
-                :options="opcionesEncargado"
-                placeholder="Elige al encargado"
-                outlined
-                dense
-                options-dense
-                use-input
-                hide-selected
-                fill-input
-                input-debounce="0"
-                emit-value
-                map-options
-                dropdown-icon="expand_more"
-                popup-content-class="menu-seleccion-custom"
-                transition-show="jump-down"
-                transition-hide="jump-up"
-                :transition-duration="180"
-                class="selector-moderno"
-                aria-required="true"
-                aria-describedby="honorario-encargado-ayuda"
-                :error="!!errorDeCampo('encargadoId')"
-                :error-message="errorDeCampo('encargadoId')"
-                @filter="filtrarEncargados"
-                @update:model-value="quitarError('encargadoId')"
-              >
-                <template #prepend><q-icon name="person_search" /></template>
-                <template #no-option>
-                  <q-item>
-                    <q-item-section class="honorario-form__aviso" role="status">
-                      {{
-                        errorEncargados
-                          ? 'No se pudo cargar la lista de personas. Cierra el formulario y vuelve a abrirlo.'
-                          : 'Ninguna persona coincide con lo que escribiste.'
-                      }}
-                    </q-item-section>
-                  </q-item>
-                </template>
-              </q-select>
-              <p id="honorario-encargado-ayuda" class="form-help">
-                Contador o administrador que lleva el trabajo.
-              </p>
-            </div>
-
-            <h3 class="honorario-form__bloque honorario-form__ancho-completo">Reparto</h3>
-
-            <div class="form-group">
-              <label for="honorario-total" class="form-label"
-                >Total de honorarios <span aria-hidden="true" class="required-mark">*</span></label
-              >
-              <q-input
-                v-model="form.total"
-                for="honorario-total"
-                type="text"
-                inputmode="decimal"
-                prefix="$"
-                outlined
-                dense
-                class="input-moderno"
-                aria-required="true"
-                aria-describedby="honorario-total-ayuda"
-                :error="!!errorDeCampo('total')"
-                :error-message="errorDeCampo('total')"
-                @update:model-value="quitarError('total', 'reparto')"
-                @blur="form.total = formatearMontoEnCampo(form.total)"
-              >
-                <template #prepend><q-icon name="request_quote" /></template>
-              </q-input>
-              <p id="honorario-total-ayuda" class="form-help">En pesos, con máximo 2 decimales.</p>
-            </div>
-
-            <div class="form-group">
-              <label for="honorario-part-encargado" class="form-label"
-                >Participación del encargado</label
-              >
-              <q-input
-                v-model="form.partEncargado"
-                for="honorario-part-encargado"
-                type="text"
-                inputmode="decimal"
-                prefix="$"
-                outlined
-                dense
-                class="input-moderno"
-                :error="!!errorDeCampo('partEncargado')"
-                :error-message="errorDeCampo('partEncargado')"
-                @update:model-value="quitarError('partEncargado', 'reparto')"
-                @blur="form.partEncargado = formatearMontoEnCampo(form.partEncargado)"
-              >
-                <template #prepend><q-icon name="badge" /></template>
-              </q-input>
-            </div>
-
-            <div class="form-group">
-              <label for="honorario-part-equipo" class="form-label">Participación del equipo</label>
-              <q-input
-                v-model="form.partEquipo"
-                for="honorario-part-equipo"
-                type="text"
-                inputmode="decimal"
-                prefix="$"
-                outlined
-                dense
-                class="input-moderno"
-                :error="!!errorDeCampo('partEquipo')"
-                :error-message="errorDeCampo('partEquipo')"
-                @update:model-value="quitarError('partEquipo', 'reparto')"
-                @blur="form.partEquipo = formatearMontoEnCampo(form.partEquipo)"
-              >
-                <template #prepend><q-icon name="groups" /></template>
-              </q-input>
-            </div>
-
-            <div class="form-group">
-              <label for="honorario-part-alex" class="form-label">Participación de Alex</label>
-              <q-input
-                v-model="form.partAlex"
-                for="honorario-part-alex"
-                type="text"
-                inputmode="decimal"
-                prefix="$"
-                outlined
-                dense
-                class="input-moderno"
-                :error="!!errorDeCampo('partAlex')"
-                :error-message="errorDeCampo('partAlex')"
-                @update:model-value="quitarError('partAlex', 'reparto')"
-                @blur="form.partAlex = formatearMontoEnCampo(form.partAlex)"
-              >
-                <template #prepend><q-icon name="person" /></template>
-              </q-input>
-            </div>
-
-            <!-- Resumen del reparto: se calcula en centavos enteros. -->
-            <p
-              v-if="textoSinAsignar"
-              class="honorario-form__reparto honorario-form__ancho-completo"
-              :class="{ 'honorario-form__reparto--aviso': sinAsignar < 0 }"
-              :role="sinAsignar < 0 ? 'alert' : 'status'"
+          <div class="form-group">
+            <label for="honorario-mes" class="form-label"
+              >Mes <span aria-hidden="true" class="required-mark">*</span></label
             >
-              <q-icon :name="sinAsignar < 0 ? 'warning' : 'info'" size="18px" aria-hidden="true" />
-              <span>{{ textoSinAsignar }}</span>
-            </p>
-            <p
-              v-if="errorDeCampo('reparto') && sinAsignar >= 0"
-              class="honorario-form__reparto honorario-form__reparto--aviso honorario-form__ancho-completo"
-              role="alert"
+            <q-select
+              v-model="form.mes"
+              for="honorario-mes"
+              :options="opcionesMes"
+              outlined
+              dense
+              options-dense
+              emit-value
+              map-options
+              dropdown-icon="expand_more"
+              popup-content-class="menu-seleccion-custom"
+              transition-show="jump-down"
+              transition-hide="jump-up"
+              :transition-duration="180"
+              class="selector-moderno"
+              aria-required="true"
+              aria-describedby="honorario-mes-ayuda"
+              :error="false"
             >
-              <q-icon name="warning" size="18px" aria-hidden="true" />
-              <span>{{ errorDeCampo('reparto') }}</span>
-            </p>
-          </template>
+              <template #prepend><q-icon name="calendar_month" /></template>
+            </q-select>
+            <p id="honorario-mes-ayuda" class="form-help">Mes al que pertenecen los honorarios.</p>
+          </div>
 
-          <h3 v-if="!soloTiempo" class="honorario-form__bloque honorario-form__ancho-completo">
-            Tiempo y cobro
-          </h3>
+          <div class="form-group">
+            <label for="honorario-anio" class="form-label"
+              >Año <span aria-hidden="true" class="required-mark">*</span></label
+            >
+            <q-input
+              v-model="form.anio"
+              for="honorario-anio"
+              type="text"
+              inputmode="numeric"
+              maxlength="4"
+              outlined
+              dense
+              class="input-moderno"
+              aria-required="true"
+              :error="!!errorDeCampo('anio')"
+              :error-message="errorDeCampo('anio')"
+              @update:model-value="quitarError('anio')"
+            >
+              <template #prepend><q-icon name="calendar_today" /></template>
+            </q-input>
+          </div>
+
+          <div class="form-group honorario-form__ancho-completo">
+            <label for="honorario-cliente" class="form-label"
+              >Cliente <span aria-hidden="true" class="required-mark">*</span></label
+            >
+            <SelectorCliente
+              v-model="form.clienteId"
+              input-id="honorario-cliente"
+              :actual="clienteActual"
+              :servicio="servicioClientes"
+              ayuda-sin-resultados="Si el cliente no existe o está inactivo, dalo de alta o actívalo en Ajustes → Clientes."
+              requerido
+              describedBy="honorario-cliente-ayuda"
+              :error="errorDeCampo('clienteId')"
+              @update:model-value="alElegirCliente"
+            />
+            <p id="honorario-cliente-ayuda" class="form-help">Cliente activo del catálogo.</p>
+          </div>
+
+          <div class="form-group honorario-form__ancho-completo">
+            <label for="honorario-concepto" class="form-label"
+              >Concepto <span aria-hidden="true" class="required-mark">*</span></label
+            >
+            <q-input
+              v-model="form.concepto"
+              for="honorario-concepto"
+              type="text"
+              maxlength="255"
+              outlined
+              dense
+              class="input-moderno"
+              aria-required="true"
+              aria-describedby="honorario-concepto-ayuda"
+              :error="!!errorDeCampo('concepto')"
+              :error-message="errorDeCampo('concepto')"
+              @update:model-value="quitarError('concepto')"
+            >
+              <template #prepend><q-icon name="description" /></template>
+            </q-input>
+            <p id="honorario-concepto-ayuda" class="form-help">
+              Describe el trabajo, por ejemplo «Regularización 2014-2018». Máximo 255 caracteres.
+            </p>
+          </div>
+
+          <div class="form-group">
+            <label for="honorario-caso" class="form-label">Caso (opcional)</label>
+            <q-select
+              v-model="form.casoId"
+              for="honorario-caso"
+              :options="opcionesCaso"
+              :disable="form.clienteId === null"
+              :loading="cargandoCasos"
+              placeholder="Sin caso ligado"
+              clearable
+              outlined
+              dense
+              options-dense
+              emit-value
+              map-options
+              dropdown-icon="expand_more"
+              popup-content-class="menu-seleccion-custom"
+              transition-show="jump-down"
+              transition-hide="jump-up"
+              :transition-duration="180"
+              class="selector-moderno"
+              aria-describedby="honorario-caso-ayuda"
+              :error="!!errorDeCampo('casoId')"
+              :error-message="errorDeCampo('casoId')"
+              @update:model-value="quitarError('casoId')"
+            >
+              <template #prepend><q-icon name="link" /></template>
+              <template #no-option>
+                <q-item>
+                  <q-item-section class="honorario-form__aviso" role="status">
+                    {{
+                      errorCasos
+                        ? 'No se pudieron cargar los casos de este cliente. Vuelve a elegir al cliente para intentarlo de nuevo.'
+                        : 'Este cliente no tiene casos registrados.'
+                    }}
+                  </q-item-section>
+                </q-item>
+              </template>
+            </q-select>
+            <p id="honorario-caso-ayuda" class="form-help">
+              {{
+                form.clienteId === null
+                  ? 'Elige primero al cliente.'
+                  : 'Liga la fila a un caso de este cliente, si aplica.'
+              }}
+            </p>
+          </div>
+
+          <div class="form-group">
+            <label for="honorario-encargado" class="form-label"
+              >Encargado <span aria-hidden="true" class="required-mark">*</span></label
+            >
+            <q-select
+              v-model="form.encargadoId"
+              for="honorario-encargado"
+              :options="opcionesEncargado"
+              placeholder="Elige al encargado"
+              outlined
+              dense
+              options-dense
+              use-input
+              hide-selected
+              fill-input
+              input-debounce="0"
+              emit-value
+              map-options
+              dropdown-icon="expand_more"
+              popup-content-class="menu-seleccion-custom"
+              transition-show="jump-down"
+              transition-hide="jump-up"
+              :transition-duration="180"
+              class="selector-moderno"
+              aria-required="true"
+              aria-describedby="honorario-encargado-ayuda"
+              :error="!!errorDeCampo('encargadoId')"
+              :error-message="errorDeCampo('encargadoId')"
+              @filter="filtrarEncargados"
+              @update:model-value="quitarError('encargadoId')"
+            >
+              <template #prepend><q-icon name="person_search" /></template>
+              <template #no-option>
+                <q-item>
+                  <q-item-section class="honorario-form__aviso" role="status">
+                    {{
+                      errorEncargados
+                        ? 'No se pudo cargar la lista de personas. Cierra el formulario y vuelve a abrirlo.'
+                        : 'Ninguna persona coincide con lo que escribiste.'
+                    }}
+                  </q-item-section>
+                </q-item>
+              </template>
+            </q-select>
+            <p id="honorario-encargado-ayuda" class="form-help">
+              Contador o administrador que lleva el trabajo.
+            </p>
+          </div>
+
+          <h3 class="honorario-form__bloque honorario-form__ancho-completo">Reparto</h3>
+
+          <div class="form-group">
+            <label for="honorario-total" class="form-label"
+              >Total de honorarios <span aria-hidden="true" class="required-mark">*</span></label
+            >
+            <q-input
+              v-model="form.total"
+              for="honorario-total"
+              type="text"
+              inputmode="decimal"
+              prefix="$"
+              outlined
+              dense
+              class="input-moderno"
+              aria-required="true"
+              aria-describedby="honorario-total-ayuda"
+              :error="!!errorDeCampo('total')"
+              :error-message="errorDeCampo('total')"
+              @update:model-value="quitarError('total', 'reparto')"
+              @blur="form.total = formatearMontoEnCampo(form.total)"
+            >
+              <template #prepend><q-icon name="request_quote" /></template>
+            </q-input>
+            <p id="honorario-total-ayuda" class="form-help">En pesos, con máximo 2 decimales.</p>
+          </div>
+
+          <div class="form-group">
+            <label for="honorario-part-encargado" class="form-label"
+              >Participación del encargado</label
+            >
+            <q-input
+              v-model="form.partEncargado"
+              for="honorario-part-encargado"
+              type="text"
+              inputmode="decimal"
+              prefix="$"
+              outlined
+              dense
+              class="input-moderno"
+              :error="!!errorDeCampo('partEncargado')"
+              :error-message="errorDeCampo('partEncargado')"
+              @update:model-value="quitarError('partEncargado', 'reparto')"
+              @blur="form.partEncargado = formatearMontoEnCampo(form.partEncargado)"
+            >
+              <template #prepend><q-icon name="badge" /></template>
+            </q-input>
+          </div>
+
+          <div class="form-group">
+            <label for="honorario-part-equipo" class="form-label">Participación del equipo</label>
+            <q-input
+              v-model="form.partEquipo"
+              for="honorario-part-equipo"
+              type="text"
+              inputmode="decimal"
+              prefix="$"
+              outlined
+              dense
+              class="input-moderno"
+              :error="!!errorDeCampo('partEquipo')"
+              :error-message="errorDeCampo('partEquipo')"
+              @update:model-value="quitarError('partEquipo', 'reparto')"
+              @blur="form.partEquipo = formatearMontoEnCampo(form.partEquipo)"
+            >
+              <template #prepend><q-icon name="groups" /></template>
+            </q-input>
+          </div>
+
+          <div class="form-group">
+            <label for="honorario-part-alex" class="form-label">Participación de Alex</label>
+            <q-input
+              v-model="form.partAlex"
+              for="honorario-part-alex"
+              type="text"
+              inputmode="decimal"
+              prefix="$"
+              outlined
+              dense
+              class="input-moderno"
+              :error="!!errorDeCampo('partAlex')"
+              :error-message="errorDeCampo('partAlex')"
+              @update:model-value="quitarError('partAlex', 'reparto')"
+              @blur="form.partAlex = formatearMontoEnCampo(form.partAlex)"
+            >
+              <template #prepend><q-icon name="person" /></template>
+            </q-input>
+          </div>
+
+          <!-- Resumen del reparto: se calcula en centavos enteros. -->
+          <p
+            v-if="textoSinAsignar"
+            class="honorario-form__reparto honorario-form__ancho-completo"
+            :class="{ 'honorario-form__reparto--aviso': sinAsignar < 0 }"
+            :role="sinAsignar < 0 ? 'alert' : 'status'"
+          >
+            <q-icon :name="sinAsignar < 0 ? 'warning' : 'info'" size="18px" aria-hidden="true" />
+            <span>{{ textoSinAsignar }}</span>
+          </p>
+          <p
+            v-if="errorDeCampo('reparto') && sinAsignar >= 0"
+            class="honorario-form__reparto honorario-form__reparto--aviso honorario-form__ancho-completo"
+            role="alert"
+          >
+            <q-icon name="warning" size="18px" aria-hidden="true" />
+            <span>{{ errorDeCampo('reparto') }}</span>
+          </p>
+
+          <h3 class="honorario-form__bloque honorario-form__ancho-completo">Tiempo y cobro</h3>
 
           <div class="form-group">
             <label for="honorario-horas" class="form-label">Tiempo de trabajo: horas</label>
@@ -419,7 +367,7 @@
             </q-input>
           </div>
 
-          <div v-if="!soloTiempo" class="form-group">
+          <div class="form-group">
             <label for="honorario-fecha-cobro" class="form-label">Fecha de cobro</label>
             <q-input
               v-model="form.fechaCobro"
@@ -570,23 +518,19 @@ import {
   clienteCambio,
   conEncargadoActual,
   centavosAMonto,
-  clienteDeFila,
   datosDeAlta,
   diaPermitidoParaCobro,
   erroresDeHonorario,
-  etiquetaCobro,
   formatearMonto,
   formatearMontoEnCampo,
   formularioComparable,
   formularioDeHonorario,
-  mesDePeriodo,
   sinAsignarEnCentavos,
 } from '../utils/honorarios.js'
 
 /*
  * Alta y edición de una fila de «Honorarios» (66d). Sin `honorario` da de alta; con `honorario` edita y solo
- * envía lo que cambió. Con `soloTiempo` (contador con acceso de lectura a su fila) la fila se muestra como
- * texto y solo se capturan horas y minutos; únicamente se envía `minutos_trabajo`.
+ * envía lo que cambió.
  */
 const dialogoAbierto = defineModel({ type: Boolean, default: false })
 
@@ -595,8 +539,6 @@ const props = defineProps({
   honorario: { type: Object, default: null },
   /** Mes que se está viendo (AAAA-MM): es el mes por omisión del alta. */
   periodo: { type: String, required: true },
-  /** Modo contador: solo se captura el tiempo de trabajo. */
-  soloTiempo: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['guardado'])
@@ -617,20 +559,7 @@ const TEXTOS_EDICION = {
   errorGuardado: 'No se pudieron guardar los cambios',
   errorDetalle: 'los cambios del honorario.',
 }
-const TEXTOS_TIEMPO = {
-  ...TEXTOS_EDICION,
-  titulo: 'Capturar tiempo de trabajo',
-  formulario: 'Formulario para capturar el tiempo de trabajo',
-  ayuda: 'Escribe cuánto tiempo te llevó este trabajo. Los demás datos solo se consultan.',
-  boton: 'Guardar tiempo',
-  errorGuardado: 'No se pudo guardar el tiempo',
-  errorDetalle: 'el tiempo de trabajo.',
-}
-
-const textos = computed(() => {
-  if (props.soloTiempo) return TEXTOS_TIEMPO
-  return props.honorario ? TEXTOS_EDICION : TEXTOS_ALTA
-})
+const textos = computed(() => (props.honorario ? TEXTOS_EDICION : TEXTOS_ALTA))
 
 const opcionesMes = NOMBRES_DE_MESES.map((nombre, indice) => ({
   label: nombre,
@@ -704,11 +633,7 @@ const hayDatosSinGuardar = computed(
   () => JSON.stringify(formularioComparable(form)) !== formularioInicial.value,
 )
 
-const cambios = computed(() =>
-  props.honorario
-    ? cambiosDeHonorario(props.honorario, form, { soloTiempo: props.soloTiempo })
-    : {},
-)
+const cambios = computed(() => (props.honorario ? cambiosDeHonorario(props.honorario, form) : {}))
 const hayCambios = computed(() => !props.honorario || Object.keys(cambios.value).length > 0)
 
 const mensajeError = computed(() => errorGuardado.value?.mensaje ?? textos.value.errorDetalle)
@@ -793,7 +718,6 @@ const reiniciarFormulario = () => {
 watch(dialogoAbierto, (abierto) => {
   if (!abierto) return
   reiniciarFormulario()
-  if (props.soloTiempo) return
   cargarEncargados()
   cargarCasos(form.clienteId)
 })
@@ -821,7 +745,7 @@ const guardar = async () => {
   if (guardando.value) return
   errorGuardado.value = null
 
-  erroresCampo.value = erroresDeHonorario(form, { soloTiempo: props.soloTiempo })
+  erroresCampo.value = erroresDeHonorario(form)
   if (Object.keys(erroresCampo.value).length > 0) {
     enfocarPrimerError()
     return
@@ -915,34 +839,6 @@ const guardar = async () => {
   margin-top: 0;
   padding-top: 0;
   border-top: 0;
-}
-
-.honorario-form__lectura {
-  padding-bottom: 0;
-}
-
-.honorario-form__datos {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 10px 20px;
-  margin: 0;
-  padding: 10px 12px;
-  background: var(--dg-fondo-seleccion);
-  border: 1px solid var(--dg-borde-fuerte);
-  border-radius: 8px;
-  font-size: 0.9rem;
-}
-
-.honorario-form__datos dt {
-  color: var(--dg-texto-tenue);
-  font-weight: 600;
-}
-
-.honorario-form__datos dd {
-  margin: 0;
-  color: var(--dg-texto);
-  font-weight: 600;
-  overflow-wrap: anywhere;
 }
 
 .honorario-form__reparto {

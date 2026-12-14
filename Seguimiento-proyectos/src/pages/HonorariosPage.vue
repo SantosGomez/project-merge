@@ -341,7 +341,6 @@
       v-model="dialogoAbierto"
       :honorario="filaEnEdicion"
       :periodo="periodoAlta"
-      :solo-tiempo="soloTiempo"
       @guardado="alGuardar"
     />
 
@@ -416,7 +415,6 @@ import { borrar, listarAnio } from '../services/honorarioService.js'
 import { useSessionStore } from '../stores/session.js'
 import {
   NOMBRES_DE_MESES,
-  accionDeFila,
   centavosAMonto,
   clienteDeFila,
   filtrarFilas,
@@ -500,32 +498,25 @@ const irAAnio = (nuevo, mesAAbrir = null) => {
   cargar()
 }
 
-// Diálogo de alta y edición (66d): sin fila es alta; con `soloTiempo` el contador captura únicamente su tiempo.
+// Diálogo de alta y edición (66d): sin fila es alta.
 const dialogoAbierto = ref(false)
 const filaEnEdicion = ref(null)
-const soloTiempo = ref(false)
 const periodoAlta = ref(periodoParaAlta(anio.value, null))
 
 const abrirAlta = () => {
   filaEnEdicion.value = null
-  soloTiempo.value = false
   periodoAlta.value = periodoParaAlta(anio.value, ultimoMesAbierto.value)
   dialogoAbierto.value = true
 }
 
 const abrirEdicion = (fila) => {
   filaEnEdicion.value = fila
-  soloTiempo.value = accionDeFila(session, fila) === 'capturar_tiempo'
   dialogoAbierto.value = true
 }
 
 // Tras guardar se avisa y se vuelve a leer el año; si la fila quedó en otro año, se va a ese año. Su mes queda abierto.
 const alGuardar = (guardado) => {
-  const mensaje = soloTiempo.value
-    ? 'Tiempo guardado.'
-    : filaEnEdicion.value
-      ? 'Cambios guardados.'
-      : 'Honorario agregado.'
+  const mensaje = filaEnEdicion.value ? 'Cambios guardados.' : 'Honorario agregado.'
   $q.notify({ type: 'positive', message: mensaje })
   const periodoGuardado = guardado.periodo.slice(0, 7)
   const anioGuardado = Number(periodoGuardado.slice(0, 4))

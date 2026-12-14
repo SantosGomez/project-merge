@@ -245,7 +245,7 @@ describe('página por año y componente de mes: texto', () => {
     assert.match(mes, /emit\('cobrar'/)
     assert.match(mes, /emit\('borrar'/)
     assert.match(mes, /Marcar cobrado/)
-    assert.match(mes, /Capturar tiempo/)
+    assert.doesNotMatch(mes, /Capturar tiempo/)
     assert.match(mes, /encargadoDeFila\(/)
     for (const titulo of ['Encargado', 'Cliente y concepto', 'Honorarios', 'Part. Alex', 'Cobro']) {
       assert.ok(mes.includes(`'${titulo}'`), titulo)
@@ -320,7 +320,7 @@ describe('recarga sin parpadeo (rebanada 85)', () => {
   })
 })
 
-describe('rebanada 86: montos sin huecos e icono de «Capturar tiempo»', () => {
+describe('rebanada 86: montos sin huecos y sin modo «Capturar tiempo» (107)', () => {
   const archivos = [
     '../src/pages/HonorariosPage.vue',
     '../src/components/HonorariosMes.vue',
@@ -338,10 +338,9 @@ describe('rebanada 86: montos sin huecos e icono de «Capturar tiempo»', () => 
     }
   })
 
-  it('«Capturar tiempo» usa el icono timer y schedule queda para «Por cobrar»', () => {
+  it('el modo «Capturar tiempo» se retiró y schedule queda para «Por cobrar»', () => {
     const mes = leer('../src/components/HonorariosMes.vue').replace(/\r\n/g, '\n')
-    assert.equal((mes.match(/'edit' : 'timer'/g) || []).length, 2)
-    assert.doesNotMatch(mes, /'edit' : 'schedule'/)
+    assert.doesNotMatch(mes, /timer|accionDeFila/)
     assert.equal((mes.match(/'check_circle' : 'schedule'/g) || []).length, 2)
   })
 })

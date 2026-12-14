@@ -215,7 +215,7 @@ const routes = [
         },
       },
       {
-        // Honorarios por mes (66c). Con `lectura`, solo entra quien es encargado de alguna fila (lo decide la guardia).
+        // Honorarios por mes (66c). Desde la 107 solo entra quien tiene nivel `edicion` (lo decide la guardia).
         path: 'honorarios',
         name: 'honorarios',
         component: HonorariosPage,
@@ -501,7 +501,7 @@ export default defineRouter((/* { store, ssrContext } */) => {
             : nivelEn(sesion, to.meta.modulo, to.meta.seccion)
         if (nivel === 'sin_acceso') accessDenied.value = true
       }
-      // «Honorarios» con `lectura`: solo para quien es encargado de alguna fila (el backend responde 403 al resto).
+      // «Honorarios» solo con nivel `edicion` (el backend responde 403 al resto).
       if (to.meta.seccion === 'honorarios' && !puedeVerHonorarios(sesion)) {
         accessDenied.value = true
       }

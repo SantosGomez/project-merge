@@ -225,7 +225,7 @@ export const opcionesSeguimiento = (sesion) =>
   SECCIONES_SEGUIMIENTO.filter(
     ({ seccion }) =>
       nivelDeSeccionSeguimiento(sesion, seccion) !== 'sin_acceso' &&
-      // Con `lectura`, «Honorarios» solo se ofrece a quien es encargado de alguna fila (66c).
+      // «Honorarios» solo se ofrece con nivel `edicion` (107).
       (seccion !== 'honorarios' || puedeVerHonorarios(sesion)) &&
       !(
         seccion === 'directorio' && [PROFILES.administrador, PROFILES.sistema].includes(sesion?.rol)

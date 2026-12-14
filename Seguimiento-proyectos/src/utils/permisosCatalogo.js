@@ -29,7 +29,7 @@ export const CATALOGO = {
         usuarios_de_sistema: 'edicion',
       },
       directorio: { recepcionista: 'lectura' },
-      honorarios: { administrador: 'edicion', administrativo: 'edicion', contador: 'lectura' },
+      honorarios: { administrador: 'edicion', administrativo: 'edicion' },
       // Rebanada 75: editar los datos de todos los clientes en Ajustes. Por omisión solo quien ya los edita;
       // contador y administrativo la reciben por excepción (la única útil es «edicion»). Rebanada 77: a
       // administrador y sistemas nunca se les quita (no pueden recibir excepciones en esta sección).

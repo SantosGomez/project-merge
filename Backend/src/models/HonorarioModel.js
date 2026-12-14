@@ -70,15 +70,10 @@ function sumarFilas(honorarios) {
 /**
  * Filas de un mes y sus totales.
  * @param {string} periodo - Primer día del mes, `AAAA-MM-01`.
- * @param {{ encargadoId?: number }} [opciones] - Con `encargadoId`, solo las filas de esa persona.
  * @returns {Promise<{ honorarios: Object[], totales: Object }>}
  */
-async function listarDelMes(periodo, { encargadoId } = {}) {
-  const filtro = encargadoId === undefined ? '' : ' AND h.encargado_id = ?';
-  const filas = await query(`${SELECCION} WHERE h.periodo = ?${filtro} ORDER BY h.id`, [
-    periodo,
-    ...(encargadoId === undefined ? [] : [encargadoId]),
-  ]);
+async function listarDelMes(periodo) {
+  const filas = await query(`${SELECCION} WHERE h.periodo = ? ORDER BY h.id`, [periodo]);
   const honorarios = filas.map(aFilaDeApi);
   return { honorarios, totales: sumarFilas(honorarios) };
 }
@@ -86,15 +81,12 @@ async function listarDelMes(periodo, { encargadoId } = {}) {
 /**
  * Los 12 meses de un año y la suma del año, con una sola consulta.
  * @param {number} anio - Año de 4 cifras.
- * @param {{ encargadoId?: number }} [opciones] - Con `encargadoId`, solo las filas de esa persona.
  * @returns {Promise<{ meses: Array<{ periodo: string, honorarios: Object[], totales: Object }>, totales: Object }>}
  */
-async function listarDelAnio(anio, { encargadoId } = {}) {
-  const filtro = encargadoId === undefined ? '' : ' AND h.encargado_id = ?';
-  const filas = await query(`${SELECCION} WHERE h.periodo BETWEEN ? AND ?${filtro} ORDER BY h.periodo, h.id`, [
+async function listarDelAnio(anio) {
+  const filas = await query(`${SELECCION} WHERE h.periodo BETWEEN ? AND ? ORDER BY h.periodo, h.id`, [
     `${anio}-01-01`,
     `${anio}-12-01`,
-    ...(encargadoId === undefined ? [] : [encargadoId]),
   ]);
   const todas = filas.map(aFilaDeApi);
   const meses = Array.from({ length: 12 }, (_, i) => {
@@ -109,12 +101,6 @@ async function listarDelAnio(anio, { encargadoId } = {}) {
 async function obtener(id) {
   const [fila] = await query(`${SELECCION} WHERE h.id = ?`, [id]);
   return fila ? aFilaDeApi(fila) : null;
-}
-
-/** @returns {Promise<boolean>} true si la cuenta es la encargada de al menos una fila, de cualquier mes. */
-async function esEncargadoDeAlguna(usuarioId) {
-  const [fila] = await query('SELECT 1 AS si FROM honorarios WHERE encargado_id = ? LIMIT 1', [usuarioId]);
-  return Boolean(fila);
 }
 
 /**
@@ -248,7 +234,6 @@ module.exports = {
   listarDelMes,
   listarDelAnio,
   obtener,
-  esEncargadoDeAlguna,
   puedeSerEncargado,
   listarEncargados,
   listarClientesActivos,

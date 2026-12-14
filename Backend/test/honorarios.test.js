@@ -15,8 +15,8 @@ const { nivelPorOmision, puedeRecibirSeccion } = require('../src/config/permisos
 
 /**
  * Honorarios por mes (rebanada 66b): tabla, sección `honorarios`, API y alcance.
- * Nivel `edicion` = ve y edita todo; `lectura` = solo las filas donde la cuenta es la encargada y solo
- * puede cambiar `minutos_trabajo`. Requiere MariaDB. Solo crea y borra datos `zz_test_`.
+ * Solo el nivel `edicion` entra (rebanada 107): administrador y administrativo por su rol, y un contador por
+ * excepción desde «Permisos». Requiere MariaDB. Solo crea y borra datos `zz_test_`.
  */
 
 const ID_INEXISTENTE = 99999999;
@@ -126,11 +126,11 @@ describe('tabla y catálogo', () => {
     assert.strictEqual(porNombre.caso_id?.nulo, 'YES');
   });
 
-  test('la sección honorarios: administrador y administrativo editan, contador consulta, el resto sin acceso', () => {
+  test('la sección honorarios: administrador y administrativo editan, el resto (contador incluido) sin acceso', () => {
     const esperado = {
       administrador: 'edicion',
       administrativo: 'edicion',
-      contador: 'lectura',
+      contador: 'sin_acceso',
       auxiliar: 'sin_acceso',
       recepcionista: 'sin_acceso',
       usuarios_de_sistema: 'sin_acceso',
@@ -178,95 +178,49 @@ describe('acceso total: administrador, administrativo y contador con excepción 
   }
 });
 
-describe('contador con lectura (encargado de alguna fila)', () => {
+describe('contador sin excepción (rebanada 107): ni siquiera siendo encargado de una fila', () => {
   let propia;
-  let ajena;
 
   before(async () => {
     await vaciarFilas();
     propia = await crear('administrador', { encargado_id: cuentas.contador.id });
-    ajena = await crear('administrador', { encargado_id: cuentas.otroContador.id, cliente_id: otroCliente.id });
   });
 
-  test('ve solo sus filas, con todas las columnas', async () => {
-    const r = await pedir('contador', 'GET', `/honorarios?periodo=${PERIODO}`);
-    assert.strictEqual(r.statusCode, 200);
-    assert.deepStrictEqual(r.body.honorarios.map((h) => h.id), [propia.id]);
-    const f = r.body.honorarios[0];
-    assert.strictEqual(f.honorarios_total, '80000.00');
-    assert.strictEqual(f.participacion_encargado, '15000.00');
-    assert.strictEqual(f.participacion_equipo, '0.00');
-    assert.strictEqual(f.participacion_alex, '65000.00');
-    assert.strictEqual(f.encargado_id, cuentas.contador.id);
-    assert.strictEqual(f.encargado_nombre, cuentas.contador.nombre);
-    assert.strictEqual(f.cliente_nombre, cliente.nombre);
-    assert.deepStrictEqual(r.body.totales, { honorarios_total: '80000.00', participacion_encargado: '15000.00', participacion_equipo: '0.00', participacion_alex: '65000.00', minutos_trabajo: 0 });
-  });
-
-  test('solo puede cambiar minutos_trabajo de una fila propia', async () => {
-    const r = await pedir('contador', 'PATCH', `/honorarios/${propia.id}`, { minutos_trabajo: 90 });
-    assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
-    assert.strictEqual(r.body.honorario.minutos_trabajo, 90);
-    const [dato] = await query('SELECT minutos_trabajo, honorarios_total FROM honorarios WHERE id = ?', [propia.id]);
-    assert.strictEqual(dato.minutos_trabajo, 90);
-    assert.strictEqual(dato.honorarios_total, '80000.00');
-  });
-
-  test('cambiar cualquier otro campo, solo o junto con los minutos, da 403 y no guarda nada', async () => {
-    for (const cuerpo of [
-      { honorarios_total: '1.00' },
-      { concepto: 'otro' },
-      { fecha_cobro: '2026-06-30' },
-      { minutos_trabajo: 10, participacion_alex: '0' },
-      { encargado_id: cuentas.otroContador.id },
+  test('recibe 403 en el listado del mes, el del año y las listas del formulario', async () => {
+    for (const ruta of [
+      `/honorarios?periodo=${PERIODO}`,
+      `/honorarios?anio=2026`,
+      '/honorarios/opciones/encargados',
+      '/honorarios/opciones/clientes',
     ]) {
-      const r = await pedir('contador', 'PATCH', `/honorarios/${propia.id}`, cuerpo);
-      assert.strictEqual(r.statusCode, 403, JSON.stringify(cuerpo));
-      assert.match(r.body.mensaje, /Honorarios|honorarios/);
+      const r = await pedir('contador', 'GET', ruta);
+      assert.strictEqual(r.statusCode, 403, ruta);
+      assert.match(r.body.mensaje, /Honorarios/);
     }
-    const [dato] = await query('SELECT minutos_trabajo, concepto FROM honorarios WHERE id = ?', [propia.id]);
-    assert.strictEqual(dato.minutos_trabajo, 90);
-    assert.strictEqual(dato.concepto, 'zz_test_ Regularización 2014-2018');
   });
 
-  test('una fila ajena o inexistente responde igual (404), sin filtrar su existencia', async () => {
-    const deOtro = await pedir('contador', 'PATCH', `/honorarios/${ajena.id}`, { minutos_trabajo: 5 });
-    const inexistente = await pedir('contador', 'PATCH', `/honorarios/${ID_INEXISTENTE}`, { minutos_trabajo: 5 });
-    assert.strictEqual(deOtro.statusCode, 404);
-    assert.deepStrictEqual(deOtro.body, inexistente.body);
-    assert.strictEqual(inexistente.statusCode, 404);
-  });
-
-  test('no puede dar de alta ni borrar (403)', async () => {
+  test('recibe 403 al editar los minutos de su fila, al crear y al borrar, y no cambia nada', async () => {
+    const edicion = await pedir('contador', 'PATCH', `/honorarios/${propia.id}`, { minutos_trabajo: 90 });
     const alta = await pedir('contador', 'POST', '/honorarios', fila());
-    assert.strictEqual(alta.statusCode, 403);
     const baja = await pedir('contador', 'DELETE', `/honorarios/${propia.id}`);
-    assert.strictEqual(baja.statusCode, 403);
-    const [{ total }] = await query('SELECT COUNT(*) AS total FROM honorarios WHERE id = ?', [propia.id]);
-    assert.strictEqual(Number(total), 1);
+    for (const r of [edicion, alta, baja]) assert.strictEqual(r.statusCode, 403);
+    const [dato] = await query('SELECT minutos_trabajo FROM honorarios WHERE id = ?', [propia.id]);
+    assert.strictEqual(dato.minutos_trabajo, null);
   });
 
-  test('minutos_trabajo inválido da 400 en la fila propia', async () => {
-    for (const minutos of [-1, 1.5, 'abc']) {
-      const r = await pedir('contador', 'PATCH', `/honorarios/${propia.id}`, { minutos_trabajo: minutos });
-      assert.strictEqual(r.statusCode, 400, String(minutos));
-      assert.match(r.body.mensaje, /minutos_trabajo/);
+  test('una excepción lectura guardada no le da acceso', async () => {
+    await fijar('contador', 'lectura');
+    try {
+      const lista = await pedir('contador', 'GET', `/honorarios?periodo=${PERIODO}`);
+      const edicion = await pedir('contador', 'PATCH', `/honorarios/${propia.id}`, { minutos_trabajo: 90 });
+      assert.strictEqual(lista.statusCode, 403);
+      assert.strictEqual(edicion.statusCode, 403);
+    } finally {
+      await query(
+        "DELETE FROM usuario_permisos WHERE usuario_id = ? AND modulo = 'seguimiento' AND seccion = 'honorarios'",
+        [cuentas.contador.id],
+      );
     }
-  });
-
-  test('sin filas propias en ningún mes, GET da 403', async () => {
-    const r = await pedir('contadorSinFilas', 'GET', `/honorarios?periodo=${PERIODO}`);
-    assert.strictEqual(r.statusCode, 403);
-    assert.ok(r.body.mensaje);
-    const otroMes = await pedir('contadorSinFilas', 'GET', `/honorarios?periodo=${OTRO_PERIODO}`);
-    assert.strictEqual(otroMes.statusCode, 403);
-  });
-
-  test('ser encargado de una fila de otro mes basta para entrar (la lista del mes sale vacía)', async () => {
-    const r = await pedir('contador', 'GET', `/honorarios?periodo=${OTRO_PERIODO}`);
-    assert.strictEqual(r.statusCode, 200);
-    assert.deepStrictEqual(r.body.honorarios, []);
-    assert.strictEqual(r.body.totales.honorarios_total, '0.00');
   });
 });
 
@@ -596,19 +550,15 @@ describe('listado del año (66f)', () => {
     });
   });
 
-  test('con lectura solo salen las filas propias; sin filas propias da 403', async () => {
-    const r = await pedir('contador', 'GET', `/honorarios?anio=${ANIO}`);
-    assert.strictEqual(r.statusCode, 200);
-    const ids = r.body.meses.flatMap((m) => m.honorarios.map((h) => h.encargado_id));
-    assert.ok(ids.length > 0);
-    assert.ok(ids.every((id) => id === cuentas.contador.id));
-
+  test('el contador con excepción edicion ve las filas de todos; sin excepción da 403', async () => {
     await crear('administrador', { periodo: `${ANIO}-05`, encargado_id: cuentas.otroContador.id, cliente_id: otroCliente.id });
-    const otro = await pedir('contador', 'GET', `/honorarios?anio=${ANIO}`);
-    assert.strictEqual(otro.body.meses[4].honorarios.length, 0);
+    const r = await pedir('contadorConEdicion', 'GET', `/honorarios?anio=${ANIO}`);
+    assert.strictEqual(r.statusCode, 200);
+    assert.strictEqual(r.body.meses[4].honorarios.length, 1);
+    assert.strictEqual(r.body.meses[4].honorarios[0].encargado_id, cuentas.otroContador.id);
 
-    const sinFilas = await pedir('contadorSinFilas', 'GET', `/honorarios?anio=${ANIO}`);
-    assert.strictEqual(sinFilas.statusCode, 403);
+    const sinExcepcion = await pedir('contador', 'GET', `/honorarios?anio=${ANIO}`);
+    assert.strictEqual(sinExcepcion.statusCode, 403);
   });
 
   test('un anio inválido, o anio junto con periodo, da 400', async () => {
@@ -623,33 +573,17 @@ describe('listado del año (66f)', () => {
   });
 });
 
-describe('honorarios_propios en login y perfil', () => {
-  before(async () => {
+describe('login y perfil ya no traen honorarios_propios (rebanada 107)', () => {
+  test('el campo se retiró aunque la cuenta sea encargada de una fila', async () => {
     await vaciarFilas();
     await crear('administrador', { encargado_id: cuentas.contador.id });
-  });
-
-  test('es true para quien es encargado de al menos una fila y false para quien no', async () => {
-    for (const [quien, esperado] of [
-      ['contador', true],
-      ['contadorSinFilas', false],
-      ['administrador', false],
-      ['auxiliar', false],
-    ]) {
-      const login = await peticion(servidor.puerto, 'POST', '/auth/login', {
-        correo: cuentas[quien].correo,
-        password: cuentas[quien].password,
-      });
-      assert.strictEqual(login.body.honorarios_propios, esperado, `login de ${quien}`);
-      const perfil = await pedir(quien, 'GET', '/auth/perfil');
-      assert.strictEqual(perfil.body.honorarios_propios, esperado, `perfil de ${quien}`);
-    }
-  });
-
-  test('el perfil se actualiza en cuanto la cuenta recibe su primera fila', async () => {
-    assert.strictEqual((await pedir('otroContador', 'GET', '/auth/perfil')).body.honorarios_propios, false);
-    await crear('administrador', { encargado_id: cuentas.otroContador.id });
-    assert.strictEqual((await pedir('otroContador', 'GET', '/auth/perfil')).body.honorarios_propios, true);
+    const login = await peticion(servidor.puerto, 'POST', '/auth/login', {
+      correo: cuentas.contador.correo,
+      password: cuentas.contador.password,
+    });
+    assert.strictEqual('honorarios_propios' in login.body, false);
+    const perfil = await pedir('contador', 'GET', '/auth/perfil');
+    assert.strictEqual('honorarios_propios' in perfil.body, false);
   });
 });
 
@@ -660,7 +594,7 @@ describe('bitácora', () => {
     try {
       const f = await crear('administrador', {});
       await pedir('administrador', 'PATCH', `/honorarios/${f.id}`, { concepto: 'zz_test_ editado' });
-      await pedir('contador', 'PATCH', `/honorarios/${f.id}`, { minutos_trabajo: 20 });
+      await pedir('contadorConEdicion', 'PATCH', `/honorarios/${f.id}`, { minutos_trabajo: 20 });
       await pedir('administrador', 'DELETE', `/honorarios/${f.id}`);
     } finally {
       restaurar();
@@ -729,7 +663,7 @@ describe('listas para elegir en el formulario (66d)', () => {
     assert.strictEqual(justa.statusCode, 200);
   });
 
-  test('contador con lectura, auxiliar, recepcionista y sistemas reciben 403 en las tres listas', async () => {
+  test('contador sin excepción, auxiliar, recepcionista y sistemas reciben 403 en las tres listas', async () => {
     for (const quien of ['contador', 'contadorSinFilas', 'auxiliar', 'recepcionista', 'sistema']) {
       for (const ruta of [
         '/honorarios/opciones/encargados',

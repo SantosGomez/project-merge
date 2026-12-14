@@ -62,13 +62,13 @@
             {{ etiquetaCobro(fila.fecha_cobro) }}
           </q-chip>
         </q-card-section>
-        <q-card-actions v-if="accionDeFila(session, fila)" align="right">
+        <q-card-actions v-if="veTodo" align="right">
           <q-btn
             flat
             no-caps
-            :icon="accionDeFila(session, fila) === 'editar' ? 'edit' : 'timer'"
-            :label="etiquetaAccion(fila)"
-            :aria-label="textoAccion(etiquetaAccion(fila), fila)"
+            icon="edit"
+            label="Editar"
+            :aria-label="textoAccion('Editar', fila)"
             class="accion-tonal accion-tonal--info control-touch boton-presionable"
             @click="emit('editar', fila)"
           >
@@ -202,16 +202,16 @@
         <q-td :props="props" auto-width>
           <div class="honorarios-mes__acciones">
             <q-btn
-              v-if="accionDeFila(session, props.row)"
+              v-if="veTodo"
               flat
               round
               dense
-              :icon="accionDeFila(session, props.row) === 'editar' ? 'edit' : 'timer'"
-              :aria-label="textoAccion(etiquetaAccion(props.row), props.row)"
+              icon="edit"
+              :aria-label="textoAccion('Editar', props.row)"
               class="accion-tonal accion-tonal--info control-touch boton-presionable"
               @click="emit('editar', props.row)"
             >
-              <q-tooltip :delay="500">{{ tooltipAccion(props.row) }}</q-tooltip>
+              <q-tooltip :delay="500">Cambia los datos de esta fila de honorarios.</q-tooltip>
             </q-btn>
             <q-btn
               v-if="admiteMarcarCobrado(session, props.row)"
@@ -275,7 +275,6 @@ import { computed } from 'vue'
 
 import { useSessionStore } from '../stores/session.js'
 import {
-  accionDeFila,
   admiteMarcarCobrado,
   clienteDeFila,
   encargadoDeFila,
@@ -311,12 +310,6 @@ const emit = defineEmits(['editar', 'cobrar', 'borrar'])
 const session = useSessionStore()
 const veTodo = computed(() => nivelEn(session, 'seguimiento', 'honorarios') === 'edicion')
 
-const etiquetaAccion = (fila) =>
-  accionDeFila(session, fila) === 'editar' ? 'Editar' : 'Capturar tiempo'
-const tooltipAccion = (fila) =>
-  accionDeFila(session, fila) === 'editar'
-    ? 'Cambia los datos de esta fila de honorarios.'
-    : 'Captura el tiempo que te llevó este trabajo.'
 const textoAccion = (accion, fila) => `${accion}: ${clienteDeFila(fila)}, ${fila.concepto}`
 
 const columnas = [
@@ -358,7 +351,7 @@ const columnas = [
     classes: 'honorarios-mes__cifra',
   },
   { name: 'cobro', label: 'Cobro', align: 'left', field: 'fecha_cobro' },
-  // «Editar» (acceso total) o «Capturar tiempo» (filas propias): quien entra a la vista siempre tiene una.
+  // «Editar»: quien entra a la vista siempre tiene nivel edicion (107).
   { name: 'acciones', label: 'Acciones', align: 'center', field: 'id' },
 ]
 </script>
