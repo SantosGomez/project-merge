@@ -46,9 +46,31 @@ describe('tabla de Honorarios desde 1280 px', () => {
   it('los botones de acciones de la tabla son compactos (sin el área táctil de 44 px) y llevan aria-label y tooltip', () => {
     const celda = mes.match(/#body-cell-acciones[\s\S]*?<\/template>/)[0]
     assert.doesNotMatch(celda, /control-touch/)
-    assert.equal(celda.match(/<q-btn/g).length, 3)
-    assert.equal(celda.match(/:aria-label=/g).length, 3)
-    assert.equal(celda.match(/<q-tooltip/g).length, 3)
+    assert.equal(celda.match(/<q-btn/g).length, 4)
+    assert.equal(celda.match(/:aria-label=/g).length, 4)
+    assert.equal(celda.match(/<q-tooltip/g).length, 4)
+  })
+
+  it('las acciones van en una cuadrícula de 2 columnas: Ver y Cobros arriba, Editar y Borrar abajo, cada una en su celda fija', () => {
+    const celda = mes.match(/#body-cell-acciones[\s\S]*?<\/template>/)[0]
+    const orden = [...celda.matchAll(/honorarios-mes__accion--(ver|cobros|editar|borrar)\b/g)].map(
+      (m) => m[1],
+    )
+    assert.deepEqual(orden, ['ver', 'cobros', 'editar', 'borrar'])
+    const regla = mes.match(/\.honorarios-mes__acciones\s*\{[^}]*\}/)[0]
+    assert.match(regla, /display: grid/)
+    assert.match(regla, /grid-template-columns: repeat\(2, /)
+    assert.match(regla, /grid-template-areas:\s*'ver cobros'\s*'editar borrar'/)
+    for (const nombre of ['ver', 'cobros', 'editar', 'borrar']) {
+      assert.match(
+        mes,
+        new RegExp(`\\.honorarios-mes__accion--${nombre}\\s*\\{[^}]*grid-area: ${nombre}`),
+      )
+    }
+  })
+
+  it('los botones de la matriz miden 32 px', () => {
+    assert.match(mes, /\.honorarios-mes__acciones \.q-btn\s*\{[^}]*width: 32px[^}]*height: 32px/)
   })
 
   it('los encabezados parten en varias líneas y las celdas son compactas', () => {

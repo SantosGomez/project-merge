@@ -391,6 +391,26 @@ export const sumaPasaDe100 = (porcentajes) => {
 }
 
 /**
+ * Lo que de un honorario guardado queda sin repartir (rebanada 115), con la misma regla del formulario.
+ * @param {Object} fila - con `honorarios_total` y los cuatro `pct_*`.
+ * @returns {{ porcentaje: string, monto: string }|null} «10 %» y «100.00»; null si el reparto está completo o no es válido.
+ */
+export const sinAsignarDeFila = (fila) => {
+  const restante = sinAsignarEnCentesimas([
+    fila?.pct_encargado,
+    fila?.pct_equipo,
+    fila?.pct_alex,
+    fila?.pct_otros,
+  ])
+  const total = montoACentavos(fila?.honorarios_total)
+  if (restante === null || restante <= 0 || total === null || Number.isNaN(total)) return null
+  return {
+    porcentaje: `${formatearPuntos(restante)} %`,
+    monto: centavosAMonto(pesoEnCentavos(total, restante)),
+  }
+}
+
+/**
  * Minutos guardados a los dos campos del formulario.
  * @param {number|null} minutos
  * @returns {{ horas: string, minutos: string }} vacíos si no hay tiempo.

@@ -334,6 +334,7 @@
               :nombre-del-mes="mes.nombreCompleto"
               :usa-tarjetas="usaTarjetas"
               :id-resaltado="idResaltado"
+              @ver="abrirDetalle"
               @editar="abrirEdicion"
               @cobrar="abrirCobro"
               @borrar="abrirBorrado"
@@ -342,6 +343,13 @@
         </q-list>
       </template>
     </div>
+
+    <HonorarioDetalleDialog
+      v-model="detalleAbierto"
+      :honorario="filaDelDetalle"
+      @editar="editarDesdeDetalle"
+      @cobrar="cobrarDesdeDetalle"
+    />
 
     <HonorarioFormDialog
       v-model="dialogoAbierto"
@@ -419,6 +427,7 @@ import { useQuasar } from 'quasar'
 
 import ErrorState from '../components/ErrorState.vue'
 import HonorarioCobroDialog from '../components/HonorarioCobroDialog.vue'
+import HonorarioDetalleDialog from '../components/HonorarioDetalleDialog.vue'
 import HonorarioFormDialog from '../components/HonorarioFormDialog.vue'
 import HonorariosMes from '../components/HonorariosMes.vue'
 import { borrar, listarAnio } from '../services/honorarioService.js'
@@ -581,6 +590,38 @@ const confirmarBorrado = async () => {
     borrando.value = false
   }
 }
+
+// Detalle de solo lectura (115): guarda el id y busca la fila en el año cargado, así una recarga muestra la versión nueva.
+const detalleAbierto = ref(false)
+const idDelDetalle = ref(null)
+const filaDelDetalle = computed(
+  () =>
+    meses.value
+      .flatMap((mes) => mes.honorarios)
+      .find((fila) => String(fila.id) === String(idDelDetalle.value)) ?? null,
+)
+
+const abrirDetalle = (fila) => {
+  idDelDetalle.value = fila.id
+  detalleAbierto.value = true
+}
+
+const editarDesdeDetalle = (fila) => {
+  detalleAbierto.value = false
+  abrirEdicion(fila)
+}
+
+const cobrarDesdeDetalle = (fila) => {
+  detalleAbierto.value = false
+  abrirCobro(fila)
+}
+
+// Si tras releer el año el honorario ya no está (lo borraron o cambió de año), el detalle se cierra con aviso.
+watch(meses, () => {
+  if (!detalleAbierto.value || filaDelDetalle.value || errorCarga.value) return
+  detalleAbierto.value = false
+  $q.notify({ type: 'warning', message: 'Ese honorario ya no existe.' })
+})
 
 // Filtros (66e): solo de presentación, sobre las filas cargadas del año; se conservan al cambiar de año.
 const OPCIONES_FILTRO_COBRO = [

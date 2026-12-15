@@ -100,6 +100,16 @@
           <q-btn
             flat
             no-caps
+            icon="visibility"
+            label="Ver detalle"
+            :aria-label="textoAccion('Ver detalle', fila)"
+            class="accion-tonal accion-tonal--info control-touch boton-presionable"
+            @click="emit('ver', fila)"
+          >
+          </q-btn>
+          <q-btn
+            flat
+            no-caps
             icon="edit"
             label="Editar"
             :aria-label="textoAccion('Editar', fila)"
@@ -331,12 +341,12 @@
               round
               dense
               size="sm"
-              icon="edit"
-              :aria-label="textoAccion('Editar', props.row)"
-              class="accion-tonal accion-tonal--info boton-presionable"
-              @click="emit('editar', props.row)"
+              icon="visibility"
+              :aria-label="textoAccion('Ver detalle', props.row)"
+              class="honorarios-mes__accion--ver accion-tonal accion-tonal--info boton-presionable"
+              @click="emit('ver', props.row)"
             >
-              <q-tooltip :delay="500">Cambia los datos de esta fila de honorarios.</q-tooltip>
+              <q-tooltip :delay="500">Ver detalle</q-tooltip>
             </q-btn>
             <q-btn
               v-if="admiteGestionarCobros(session)"
@@ -346,7 +356,7 @@
               size="sm"
               icon="check_circle"
               :aria-label="textoAccion(etiquetaAccionDeCobro(props.row), props.row)"
-              class="accion-tonal accion-tonal--exito boton-presionable"
+              class="honorarios-mes__accion--cobros accion-tonal accion-tonal--exito boton-presionable"
               @click="emit('cobrar', props.row)"
             >
               <q-tooltip :delay="500">Registra, corrige o quita los cobros de esta fila.</q-tooltip>
@@ -357,9 +367,22 @@
               round
               dense
               size="sm"
+              icon="edit"
+              :aria-label="textoAccion('Editar', props.row)"
+              class="honorarios-mes__accion--editar accion-tonal accion-tonal--info boton-presionable"
+              @click="emit('editar', props.row)"
+            >
+              <q-tooltip :delay="500">Cambia los datos de esta fila de honorarios.</q-tooltip>
+            </q-btn>
+            <q-btn
+              v-if="veTodo"
+              flat
+              round
+              dense
+              size="sm"
               icon="delete"
               :aria-label="textoAccion('Borrar', props.row)"
-              class="accion-tonal accion-tonal--error boton-presionable"
+              class="honorarios-mes__accion--borrar accion-tonal accion-tonal--error boton-presionable"
               @click="emit('borrar', props.row)"
             >
               <q-tooltip :delay="500">Borra la fila. No se puede deshacer.</q-tooltip>
@@ -421,7 +444,7 @@ import { nivelEn } from '../utils/permisos.js'
 
 /*
  * Contenido de un mes de «Honorarios» (66f): tabla en escritorio o tarjetas en pantallas angostas, con las
- * acciones de la fila y los totales del mes. No guarda nada: avisa a la página con `editar`, `cobrar` y `borrar`.
+ * acciones de la fila y los totales del mes. No guarda nada: avisa a la página con `ver`, `editar`, `cobrar` y `borrar`.
  */
 
 const props = defineProps({
@@ -440,7 +463,7 @@ const props = defineProps({
 const esResaltada = (fila) =>
   props.idResaltado !== null && String(fila.id) === String(props.idResaltado)
 
-const emit = defineEmits(['editar', 'cobrar', 'borrar'])
+const emit = defineEmits(['ver', 'editar', 'cobrar', 'borrar'])
 
 const session = useSessionStore()
 const veTodo = computed(() => nivelEn(session, 'seguimiento', 'honorarios') === 'edicion')
@@ -506,11 +529,39 @@ const columnas = [
   padding: 12px;
 }
 
+/* Matriz 2×2: cada acción tiene su celda fija; si una no aplica, su celda queda vacía y las demás no se mueven. */
 .honorarios-mes__acciones {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(2, 32px);
+  grid-template-areas:
+    'ver cobros'
+    'editar borrar';
   gap: 2px;
+  justify-content: center;
+}
+
+.honorarios-mes__acciones .q-btn {
+  width: 32px;
+  height: 32px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+}
+
+.honorarios-mes__accion--ver {
+  grid-area: ver;
+}
+
+.honorarios-mes__accion--cobros {
+  grid-area: cobros;
+}
+
+.honorarios-mes__accion--editar {
+  grid-area: editar;
+}
+
+.honorarios-mes__accion--borrar {
+  grid-area: borrar;
 }
 
 /* Porcentaje bajo el monto de cada participación: texto secundario y pequeño. */
