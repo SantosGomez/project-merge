@@ -981,7 +981,25 @@ async function migrarCumplimientos() {
   for (const nombre of OBLIGACIONES_INICIALES) {
     await query('INSERT IGNORE INTO cumplimiento_obligaciones (nombre) VALUES (?)', [nombre]);
   }
+  // Rebanada 120: día del mes siguiente en que vence cada obligación. Los días iniciales se escriben solo al crear la
+  // columna: después el despacho los ajusta en la base y el seed no los pisa.
+  if (!(await columnaExiste('cumplimiento_obligaciones', 'dia_limite'))) {
+    await query('ALTER TABLE cumplimiento_obligaciones ADD COLUMN dia_limite TINYINT NULL');
+    for (const [nombre, dia] of Object.entries(DIAS_LIMITE_INICIALES)) {
+      await query('UPDATE cumplimiento_obligaciones SET dia_limite = ? WHERE nombre = ?', [dia, nombre]);
+    }
+  }
 }
+
+// Día 17 del mes siguiente (pagos provisionales, DIOT, retenciones y cuotas del IMSS). Las demás obligaciones quedan
+// sin día porque su fecha depende del caso (estado, régimen, RFC) y el despacho las captura a mano.
+const DIAS_LIMITE_INICIALES = {
+  'Pago provisional de ISR': 17,
+  'IVA mensual': 17,
+  DIOT: 17,
+  'Retenciones de ISR/IVA enteradas': 17,
+  'Cuotas IMSS (SUA)': 17,
+};
 
 // Catálogo inicial de obligaciones mensuales (el despacho valida fechas y reglas fiscales antes de usarlo en serio).
 const OBLIGACIONES_INICIALES = [

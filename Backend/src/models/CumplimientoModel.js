@@ -1,6 +1,8 @@
 const { query, conTransaccion } = require('../config/db');
 const { condicionDeElegibles } = require('./ClienteModel');
 const { fechasDeCorte } = require('../utils/semaforoCumplimiento');
+const { calcularFechaLimite } = require('../utils/fechaLimiteCumplimiento');
+const { formatearFechaISO } = require('../utils/dateUtils');
 
 /**
  * Cumplimientos fiscales (rebanada 104a): catálogo de obligaciones y obligaciones que aplican a cada cliente.
@@ -153,6 +155,30 @@ async function listarContadoresConClientes() {
 }
 
 /**
+ * Rebanada 120: crea las celdas que faltan del mes en curso con la fecha límite propuesta, para que los totales y los
+ * avisos cuenten lo vencido sin esperar a que alguien capture cada celda. Solo toca las obligaciones con `dia_limite`,
+ * los clientes activos y las parejas cliente-obligación sin fila (`INSERT IGNORE` sobre la llave única: repetible y
+ * sin pisar nada capturado). En otros meses no hace nada, para no llenar de pendientes los meses anteriores a Cumplimientos.
+ * @param {string} periodo - AAAA-MM del tablero.
+ * @param {Date} hoy - Fecha local de hoy.
+ */
+async function generarCeldasDelMes(periodo, hoy) {
+  if (periodo !== formatearFechaISO(hoy).slice(0, 7)) return;
+  const conDia = await query('SELECT id, dia_limite FROM cumplimiento_obligaciones WHERE activo = 1 AND dia_limite IS NOT NULL');
+  for (const obligacion of conDia) {
+    const fecha = calcularFechaLimite(periodo, obligacion.dia_limite);
+    if (!fecha) continue;
+    await query(
+      `INSERT IGNORE INTO cumplimientos (cliente_id, obligacion_id, periodo, estado, fecha_limite)
+       SELECT co.cliente_id, co.obligacion_id, ?, 'pendiente', ?
+       FROM cliente_obligaciones co JOIN clientes c ON c.id = co.cliente_id AND c.activo = 1
+       WHERE co.obligacion_id = ?`,
+      [periodo, fecha, obligacion.id]
+    );
+  }
+}
+
+/**
  * Tablero del mes: clientes activos del alcance (con búsqueda, filtros y paginación) y, por cada uno, sus obligaciones
  * activas con la fila del periodo si existe (si no, `pendiente` sin fechas). Un cliente sin obligaciones sale con lista vacía.
  * @param {string} periodo - AAAA-MM ya validado.
@@ -163,6 +189,7 @@ async function listarContadoresConClientes() {
  * @returns {Promise<{ total: number, clientes: Array<Object>, totales?: Object }>}
  */
 async function listarTablero(periodo, usuario, { q, pagina, limite, contadorId = null, semaforo = null, conTotales = false }, hoy = new Date()) {
+  await generarCeldasDelMes(periodo, hoy);
   const condicion = condicionDeElegibles(usuario);
   const corte = fechasDeCorte(hoy);
   let donde = `clientes.activo = 1 AND ${condicion.sql}`;
