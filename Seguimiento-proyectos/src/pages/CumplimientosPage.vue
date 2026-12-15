@@ -349,7 +349,9 @@ const veTodos = computed(() => session.esAdministrador)
 const puedeEditar = computed(() => nivelEn(session, 'seguimiento', 'cumplimientos') === 'edicion')
 const usaTarjetas = computed(() => $q.screen.width < ANCHO_MINIMO_TABLA)
 
-const periodo = ref(mesActual())
+// El aviso del mes anterior (119) abre esta pantalla con `?periodo=AAAA-MM`; si no es un mes válido se ignora.
+const PERIODO_VALIDO = /^\d{4}-(0[1-9]|1[0-2])$/
+const periodo = ref(PERIODO_VALIDO.test(route.query.periodo) ? route.query.periodo : mesActual())
 const nombreDelMes = computed(() => mesDePeriodo(periodo.value))
 
 const busqueda = ref('')

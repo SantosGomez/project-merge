@@ -20,6 +20,7 @@
         seccion="el resumen del equipo"
         accion="asignar casos ni cambiar prioridades"
       />
+      <AvisoCumplimientos v-if="veCumplimientos" despacho />
       <div v-aparecer="{ orden: 0 }" class="dashboard-page__head">
         <div class="dashboard-page__title-area">
           <h2 class="dashboard-page__title">
@@ -436,6 +437,7 @@ import { reproducirAparicion, vAparecer } from '../utils/aparecer.js'
 
 import AuditoriaFormDialog from '../components/AuditoriaFormDialog.vue'
 import CalendarioAdministrador from '../components/CalendarioAdministrador.vue'
+import AvisoCumplimientos from '../components/AvisoCumplimientos.vue'
 import AvisoSoloLectura from '../components/AvisoSoloLectura.vue'
 import CaseFormDialog from '../components/CaseFormDialog.vue'
 import CounterCountsRow from '../components/CounterCountsRow.vue'
@@ -500,6 +502,11 @@ import { SCREEN_STATES } from '../utils/screenState.js'
 
 const contadoresStore = useCountersStore()
 const session = useSessionStore()
+// Aviso de obligaciones fiscales vencidas de todo el despacho (rebanada 119).
+const veCumplimientos = computed(
+  () =>
+    session.esAdministrador && nivelEn(session, 'seguimiento', 'cumplimientos') !== 'sin_acceso',
+)
 const route = useRoute()
 const router = useRouter()
 

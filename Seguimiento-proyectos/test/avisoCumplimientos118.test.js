@@ -69,9 +69,10 @@ describe('AvisoCumplimientos.vue', () => {
     const plantilla = plantillaDe(fuente)
     assert.match(plantilla, /<q-banner/)
     assert.match(plantilla, /role="status"/)
-    assert.match(plantilla, /name: 'cumplimientos'/)
-    assert.match(plantilla, /semaforo: aviso\.semaforo/)
-    assert.match(plantilla, /label="Ver cumplimientos"/)
+    // Desde la 119 los enlaces vienen del aviso (uno por mes) y el destino se arma en el script.
+    assert.match(plantilla, /v-for="enlace in aviso\.enlaces"/)
+    assert.match(fuente, /name: 'cumplimientos'/)
+    assert.match(fuente, /semaforo: enlace\.semaforo/)
     assert.match(fuente, /bg-dg-error-fondo/)
     assert.match(fuente, /bg-dg-aviso-fondo/)
     assert.doesNotMatch(fuente, /#[0-9a-fA-F]{3,8}\b/)
@@ -80,7 +81,7 @@ describe('AvisoCumplimientos.vue', () => {
 
   it('lee el tablero del mes actual y un fallo no estorba a «Mi resumen»', () => {
     const fuente = leer(archivo)
-    assert.match(fuente, /obtenerTablero\(\{ periodo: mesActual\(\)/)
+    assert.match(fuente, /totalesDe\(mesActual\(\)\)/)
     assert.match(fuente, /catch/)
     assert.match(fuente, /visibilitychange/)
     assert.doesNotMatch(fuente, /\$q\.notify/)
