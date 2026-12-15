@@ -818,10 +818,12 @@ onMounted(cargar)
   color: var(--dg-texto);
 }
 
+/* min-width: 0 deja que la fila se encoja en pantallas angostas (320 px); sin él, como ítem de .controles, no baja de su contenido y desborda 9 px. */
 .honorarios-page__filtros {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+  min-width: 0;
 }
 
 .honorarios-page__filtro {

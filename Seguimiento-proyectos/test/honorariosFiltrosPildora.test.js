@@ -163,4 +163,8 @@ describe('los filtros de Honorarios son píldoras (91)', () => {
     assert.match(pagina, /\.honorarios-page__filtros \{[^}]*flex-wrap: wrap/)
     assert.match(pagina, /\.honorarios-page__filtro \{[^}]*max-width: 100%/)
   })
+
+  it('la fila de filtros puede encogerse dentro de .controles: sin min-width: 0 desborda 9 px a 320 px', () => {
+    assert.match(pagina, /\.honorarios-page__filtros \{[^}]*min-width: 0/)
+  })
 })
