@@ -42,31 +42,37 @@
             <div>
               <dt>Participación del encargado</dt>
               <dd class="honorarios-mes__cifra">
-                {{ formatearMonto(fila.participacion_encargado) }}
-                <span class="honorarios-mes__pct">{{
-                  formatearPorcentaje(fila.pct_encargado)
+                {{ formatearPorcentaje(fila.pct_encargado) }}
+                <span class="honorarios-mes__secundario">{{
+                  formatearMonto(fila.participacion_encargado)
                 }}</span>
               </dd>
             </div>
             <div>
               <dt>Participación del equipo</dt>
               <dd class="honorarios-mes__cifra">
-                {{ formatearMonto(fila.participacion_equipo) }}
-                <span class="honorarios-mes__pct">{{ formatearPorcentaje(fila.pct_equipo) }}</span>
+                {{ formatearPorcentaje(fila.pct_equipo) }}
+                <span class="honorarios-mes__secundario">{{
+                  formatearMonto(fila.participacion_equipo)
+                }}</span>
               </dd>
             </div>
             <div>
               <dt>Participación de Alex</dt>
               <dd class="honorarios-mes__cifra">
-                {{ formatearMonto(fila.participacion_alex) }}
-                <span class="honorarios-mes__pct">{{ formatearPorcentaje(fila.pct_alex) }}</span>
+                {{ formatearPorcentaje(fila.pct_alex) }}
+                <span class="honorarios-mes__secundario">{{
+                  formatearMonto(fila.participacion_alex)
+                }}</span>
               </dd>
             </div>
             <div>
               <dt>Participación de otros</dt>
               <dd class="honorarios-mes__cifra">
-                {{ formatearMonto(fila.participacion_otros) }}
-                <span class="honorarios-mes__pct">{{ formatearPorcentaje(fila.pct_otros) }}</span>
+                {{ formatearPorcentaje(fila.pct_otros) }}
+                <span class="honorarios-mes__secundario">{{
+                  formatearMonto(fila.participacion_otros)
+                }}</span>
               </dd>
             </div>
             <div>
@@ -250,36 +256,44 @@
       <template #body-cell-part_encargado="props">
         <q-td :props="props">
           <div class="honorarios-mes__cifra">
+            {{ formatearPorcentaje(props.row.pct_encargado) }}
+          </div>
+          <div class="honorarios-mes__secundario">
             {{ formatearMonto(props.row.participacion_encargado) }}
           </div>
-          <div class="honorarios-mes__pct">{{ formatearPorcentaje(props.row.pct_encargado) }}</div>
         </q-td>
       </template>
 
       <template #body-cell-part_equipo="props">
         <q-td :props="props">
           <div class="honorarios-mes__cifra">
+            {{ formatearPorcentaje(props.row.pct_equipo) }}
+          </div>
+          <div class="honorarios-mes__secundario">
             {{ formatearMonto(props.row.participacion_equipo) }}
           </div>
-          <div class="honorarios-mes__pct">{{ formatearPorcentaje(props.row.pct_equipo) }}</div>
         </q-td>
       </template>
 
       <template #body-cell-part_alex="props">
         <q-td :props="props">
           <div class="honorarios-mes__cifra">
+            {{ formatearPorcentaje(props.row.pct_alex) }}
+          </div>
+          <div class="honorarios-mes__secundario">
             {{ formatearMonto(props.row.participacion_alex) }}
           </div>
-          <div class="honorarios-mes__pct">{{ formatearPorcentaje(props.row.pct_alex) }}</div>
         </q-td>
       </template>
 
       <template #body-cell-part_otros="props">
         <q-td :props="props">
           <div class="honorarios-mes__cifra">
+            {{ formatearPorcentaje(props.row.pct_otros) }}
+          </div>
+          <div class="honorarios-mes__secundario">
             {{ formatearMonto(props.row.participacion_otros) }}
           </div>
-          <div class="honorarios-mes__pct">{{ formatearPorcentaje(props.row.pct_otros) }}</div>
         </q-td>
       </template>
 
@@ -564,8 +578,8 @@ const columnas = [
   grid-area: borrar;
 }
 
-/* Porcentaje bajo el monto de cada participación: texto secundario y pequeño. */
-.honorarios-mes__pct {
+/* Monto bajo el porcentaje de cada participación: texto secundario y pequeño. */
+.honorarios-mes__secundario {
   display: block;
   font-size: 0.75rem;
   font-weight: 400;

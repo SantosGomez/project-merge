@@ -116,8 +116,8 @@
               <span>{{ parte.etiqueta }}</span>
             </div>
             <div class="honorario-detalle__valor">
-              {{ parte.monto }}
-              <span class="honorario-detalle__porcentaje">{{ parte.porcentaje }}</span>
+              {{ parte.porcentaje }}
+              <span class="honorario-detalle__secundario">{{ parte.monto }}</span>
             </div>
           </div>
           <div v-if="sinAsignar" class="honorario-detalle__campo">
@@ -126,8 +126,10 @@
               <span>Sin asignar</span>
             </div>
             <div class="honorario-detalle__valor">
-              {{ formatearMonto(sinAsignar.monto) }}
-              <span class="honorario-detalle__porcentaje">{{ sinAsignar.porcentaje }}</span>
+              {{ sinAsignar.porcentaje }}
+              <span class="honorario-detalle__secundario">{{
+                formatearMonto(sinAsignar.monto)
+              }}</span>
             </div>
           </div>
         </section>
@@ -440,7 +442,7 @@ const cobrosRegistrados = computed(() =>
   font-weight: 700;
 }
 
-.honorario-detalle__porcentaje {
+.honorario-detalle__secundario {
   margin-left: 6px;
   color: var(--dg-texto-tenue);
   font-size: 0.8125rem;

@@ -460,12 +460,18 @@ describe('rebanada 108: Cliente y Concepto separados y «Honorario total + IVA»
 describe('rebanada 109: participaciones en porcentaje y «Part. otros»', () => {
   const mes = leer('../src/components/HonorariosMes.vue').replace(/\r\n/g, '\n')
 
-  it('cada participación de la tabla muestra el monto y debajo su porcentaje', () => {
+  it('cada participación de la tabla muestra el porcentaje como cifra principal y debajo el monto', () => {
     for (const campo of ['encargado', 'equipo', 'alex', 'otros']) {
       assert.match(mes, new RegExp(`#body-cell-part_${campo}`), campo)
-      assert.match(mes, new RegExp(`formatearPorcentaje\\(props\\.row\\.pct_${campo}\\)`), campo)
+      assert.match(
+        mes,
+        new RegExp(
+          `honorarios-mes__cifra">\\s*\\{\\{ formatearPorcentaje\\(props\\.row\\.pct_${campo}\\) \\}\\}\\s*</div>\\s*<div class="honorarios-mes__secundario">\\s*\\{\\{ formatearMonto\\(props\\.row\\.participacion_${campo}\\) \\}\\}`,
+        ),
+        campo,
+      )
     }
-    assert.match(mes, /\.honorarios-mes__pct\s*\{[^}]*font-size/)
+    assert.match(mes, /\.honorarios-mes__secundario\s*\{[^}]*font-size/)
   })
 
   it('las tarjetas muestran las cuatro participaciones con su porcentaje y «Participación de otros»', () => {
