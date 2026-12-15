@@ -152,8 +152,8 @@ const veTodosLosClientes = (usuario) => usuario.rol === 'administrador';
 
 /**
  * GET /cumplimientos?periodo=AAAA-MM — Tablero del mes (clientes del alcance con sus obligaciones).
- * Opcionales: `contadorId` (solo alcance total), `semaforo` (`vencido` o `vence-pronto`). Con alcance total
- * la respuesta trae `totales` del mes (todos los clientes del filtro por contador, sin página ni búsqueda).
+ * Opcionales: `contadorId` (solo alcance total), `semaforo` (`vencido` o `vence-pronto`). La respuesta trae
+ * `totales` del mes de todos los clientes del alcance de quien consulta (y del filtro por contador), sin página ni búsqueda.
  */
 async function tableroDelMes(req, res) {
   const { periodo } = req.query;
@@ -179,7 +179,8 @@ async function tableroDelMes(req, res) {
     limite,
     contadorId,
     semaforo,
-    conTotales: todos,
+    // Todos reciben los totales de su propio alcance (rebanada 117); el filtro por contador sigue siendo del administrador.
+    conTotales: true,
   });
   return res.status(200).json({ periodo, total, pagina, limite, clientes, ...(totales ? { totales } : {}) });
 }

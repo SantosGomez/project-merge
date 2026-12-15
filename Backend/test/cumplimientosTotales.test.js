@@ -236,16 +236,31 @@ describe('GET /cumplimientos: totales', () => {
     assert.deepStrictEqual(r.body.totales, esperado);
   });
 
-  test('solo se devuelven con alcance total: el contador y el auxiliar con excepción no reciben `totales`', async () => {
+  test('rebanada 117: el contador y el auxiliar reciben `totales` de su propio alcance, sin contar clientes ajenos', async () => {
     await escenarioDeA();
-    await fijar('auxiliar', 'edicion');
+    const deB = await clienteConObligaciones(cuentas.contadorB.id, [0]);
+    await capturar(deB, 0, 'pendiente', fechaLocal(-7));
+    await fijar('auxiliar', 'lectura');
+    const esperadoA = { vencidos: 1, porVencer: 2, sinFecha: 2, pendientes: 6, cumplidos: 2 };
+    // El auxiliar de A ve la cartera de su contador; B solo la suya.
     for (const quien of ['contadorA', 'auxiliar']) {
-      const r = await pedir(quien, 'GET', `/cumplimientos?periodo=${PERIODO}&limite=100`);
+      const r = await pedir(quien, 'GET', `/cumplimientos?periodo=${PERIODO}&limite=1`);
       assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
-      assert.strictEqual(r.body.totales, undefined, quien);
+      assert.deepStrictEqual(r.body.totales, esperadoA, quien);
     }
+    const b = await pedir('contadorB', 'GET', `/cumplimientos?periodo=${PERIODO}&limite=1`);
+    assert.deepStrictEqual(b.body.totales, { vencidos: 1, porVencer: 0, sinFecha: 0, pendientes: 1, cumplidos: 0 });
     const admin = await pedir('administrador', 'GET', `/cumplimientos?periodo=${PERIODO}&limite=1`);
     assert.deepStrictEqual(Object.keys(admin.body.totales).sort(), ['cumplidos', 'pendientes', 'porVencer', 'sinFecha', 'vencidos']);
+  });
+
+  test('rebanada 117: los totales del contador no dependen de la búsqueda ni del filtro «semaforo»', async () => {
+    await escenarioDeA();
+    const esperado = { vencidos: 1, porVencer: 2, sinFecha: 2, pendientes: 6, cumplidos: 2 };
+    for (const extra of ['&q=zz_test_nada_que_coincida', '&semaforo=vencido']) {
+      const r = await pedir('contadorA', 'GET', `/cumplimientos?periodo=${PERIODO}&limite=100${extra}`);
+      assert.deepStrictEqual(r.body.totales, esperado, extra);
+    }
   });
 });
 

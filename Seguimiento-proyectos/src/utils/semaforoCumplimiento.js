@@ -111,6 +111,36 @@ export const tarjetasDeTotales = (totales) => {
 }
 
 /**
+ * Aviso de «Mi resumen» (118): cuántas obligaciones del mes están vencidas o vencen pronto.
+ * @param {{ vencidos: number, porVencer: number }|null|undefined} totales - los de la API.
+ * @returns {{ tono: 'vencido'|'vence-pronto', semaforo: 'vencido'|'vence-pronto', texto: string }|null}
+ *   `semaforo` es el filtro con el que se abre «Cumplimientos»; null si no hay nada que avisar.
+ */
+export const avisoDeCumplimientos = (totales) => {
+  const vencidos = totales?.vencidos ?? 0
+  const porVencer = totales?.porVencer ?? 0
+  const obligaciones = (cantidad) =>
+    cantidad === 1 ? '1 obligación fiscal' : `${cantidad} obligaciones fiscales`
+  if (vencidos > 0) {
+    const vencidas = vencidos === 1 ? 'vencida' : 'vencidas'
+    const base = `Tienes ${obligaciones(vencidos)} ${vencidas} este mes.`
+    const pronto =
+      porVencer > 0
+        ? ` Además, ${porVencer} ${porVencer === 1 ? 'vence' : 'vencen'} hoy o en los próximos ${DIAS_PARA_VENCER_PRONTO} días.`
+        : ''
+    return { tono: 'vencido', semaforo: 'vencido', texto: base + pronto }
+  }
+  if (porVencer > 0) {
+    return {
+      tono: 'vence-pronto',
+      semaforo: 'vence-pronto',
+      texto: `Tienes ${obligaciones(porVencer)} que ${porVencer === 1 ? 'vence' : 'vencen'} hoy o en los próximos ${DIAS_PARA_VENCER_PRONTO} días.`,
+    }
+  }
+  return null
+}
+
+/**
  * Mes anterior o siguiente.
  * @param {string} periodo - AAAA-MM.
  * @param {number} meses - desplazamiento (negativo para retroceder).

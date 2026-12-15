@@ -101,7 +101,6 @@
     </div>
 
     <CumplimientosTotales
-      v-if="veTodos"
       :totales="totales"
       :activa="filtroSemaforo"
       @seleccionar="alSeleccionarTarjeta"
@@ -309,6 +308,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useQuasar } from 'quasar'
+import { useRoute } from 'vue-router'
 
 import CumplimientoCeldaDialog from '../components/CumplimientoCeldaDialog.vue'
 import CumplimientoChip from '../components/CumplimientoChip.vue'
@@ -330,8 +330,9 @@ import { desplazarPeriodo } from '../utils/semaforoCumplimiento.js'
  * «Cumplimientos» (rebanada 104b): tablero mensual de obligaciones fiscales por cliente. Cada celda muestra el
  * estado y el semáforo de una obligación en el mes elegido; con nivel de edición se captura con un clic.
  * El alcance (todos los clientes, o solo la cartera) lo decide el backend.
- * Rebanada 104c: quien ve todos los clientes (administrador) tiene además el filtro «Contador» y las tarjetas de
- * totales del mes; pulsar «Vencidos» o «Vencen pronto» deja solo los clientes con alguna obligación en ese estado.
+ * Rebanada 104c: quien ve todos los clientes (administrador) tiene además el filtro «Contador».
+ * Rebanada 117: todos ven las tarjetas de totales del mes de su propio alcance; pulsar «Vencidos» o «Vencen pronto»
+ * deja solo los clientes con alguna obligación en ese estado.
  */
 
 const POR_PAGINA = 10
@@ -340,6 +341,7 @@ const ANCHO_MINIMO_TABLA = 1360
 const DURACION_RESALTADO_MS = 1500
 
 const $q = useQuasar()
+const route = useRoute()
 const session = useSessionStore()
 
 // Solo el administrador ve todos los clientes; el backend aplica la misma regla a `contadorId` y a `totales`.
@@ -364,7 +366,10 @@ const errorCarga = ref(null)
 // Vista del administrador (104c).
 const contadores = ref([])
 const filtroContador = ref('todos')
-const filtroSemaforo = ref(null)
+// El aviso de «Mi resumen» (118) abre esta pantalla con `?semaforo=vencido` o `?semaforo=vence-pronto`.
+const filtroSemaforo = ref(
+  ['vencido', 'vence-pronto'].includes(route.query.semaforo) ? route.query.semaforo : null,
+)
 const totales = ref(null)
 
 const opcionesContador = computed(() => [
@@ -402,7 +407,7 @@ const textoVacio = computed(() =>
 const textoSinResultados = computed(() =>
   busquedaAplicada.value !== ''
     ? `No hay clientes que coincidan con «${busquedaAplicada.value}». Revisa el nombre o la clave.`
-    : 'No hay clientes con esos filtros en este mes. Cambia el contador o quita el filtro.',
+    : 'No hay clientes con esos filtros en este mes. Quita el filtro para ver todos.',
 )
 
 const textoConteo = computed(() => {
@@ -455,7 +460,7 @@ const cargar = async ({ enSilencio = false, mensajeFallo = null } = {}) => {
         pagina: pagina.value,
         limite: POR_PAGINA,
         contadorId: contadorIdActivo.value,
-        semaforo: veTodos.value ? filtroSemaforo.value : null,
+        semaforo: filtroSemaforo.value,
       }),
     ])
     if (esta !== ultimaPeticion) return

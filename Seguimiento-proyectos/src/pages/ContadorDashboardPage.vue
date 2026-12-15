@@ -96,6 +96,7 @@
         class="dashboard-page__paneles"
       >
         <q-tab-panel name="casos" class="dashboard-page__panel">
+          <AvisoCumplimientos v-if="veCumplimientos" />
           <!-- Cada pestaña entra por bloques la primera vez que se abre (las pestañas se conservan). -->
           <ResumenEquipo
             v-aparecer="{ orden: 2 }"
@@ -167,6 +168,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import AgendaCasos from '../components/AgendaCasos.vue'
+import AvisoCumplimientos from '../components/AvisoCumplimientos.vue'
 import AvisoSoloLectura from '../components/AvisoSoloLectura.vue'
 import CaseFormDialog from '../components/CaseFormDialog.vue'
 import CasoDetalleDialog from '../components/CasoDetalleDialog.vue'
@@ -209,6 +211,10 @@ const soloConsulta = computed(
 )
 const veMiTrabajo = computed(() => nivelEn(session, 'seguimiento', 'mi_trabajo') !== 'sin_acceso')
 const veAuditorias = computed(() => nivelEn(session, 'seguimiento', 'auditorias') !== 'sin_acceso')
+// El aviso de obligaciones vencidas (118) es del contador con acceso a «Cumplimientos»; el auxiliar no entra a esa ruta.
+const veCumplimientos = computed(
+  () => session.esContador && nivelEn(session, 'seguimiento', 'cumplimientos') !== 'sin_acceso',
+)
 const pestanas = computed(() => [
   'casos',
   ...(tieneEquipo.value ? ['equipo'] : []),
