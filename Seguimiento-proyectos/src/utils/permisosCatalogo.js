@@ -95,6 +95,17 @@ export const ROLES_QUE_PUEDEN_RECIBIR = {
   },
 }
 
+/**
+ * Secciones que solo admiten «sin acceso» o «edición» (rebanada 119): todas sus rutas exigen edición, así que
+ * «lectura» no daría ningún acceso. Copia de `SOLO_EDICION` del backend.
+ */
+export const SOLO_EDICION = {
+  seguimiento: ['honorarios'],
+}
+
+/** `false` si la sección no admite el nivel «lectura». */
+export const admiteLectura = (modulo, seccion) => !SOLO_EDICION[modulo]?.includes(seccion)
+
 const ROL_EN_PLURAL = {
   administrador: 'administradores',
   contador: 'contadores',

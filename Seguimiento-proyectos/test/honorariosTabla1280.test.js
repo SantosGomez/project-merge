@@ -78,3 +78,27 @@ describe('tabla de Honorarios desde 1280 px', () => {
     assert.match(mes, /\.honorarios-mes__tabla :deep\(td\)[^{]*\{[^}]*padding-left: 4px/)
   })
 })
+
+describe('rebanada 121: un honorario de 9 dígitos cabe en la tabla a 1280 px sin tocar estilos', () => {
+  // Medido en navegador con 987,654,321.00 y reparto completo: scrollWidth - clientWidth = 0 a 1280, 1366 y 1440.
+  // Lo que lo permite (y lo que no hay que deshacer): montos y porcentajes a 0.75rem, monto de participación
+  // como línea secundaria bajo el porcentaje, celdas compactas y la tabla desde 1280 px.
+  const mes = leer('../src/components/HonorariosMes.vue')
+  const pagina = leer('../src/pages/HonorariosPage.vue')
+
+  it('la tabla sigue mostrándose desde 1280 px (no se sube ANCHO_MINIMO_TABLA)', () => {
+    assert.equal(Number(pagina.match(/const ANCHO_MINIMO_TABLA = (\d+)/)[1]), 1280)
+  })
+
+  it('las cifras y los montos secundarios de la tabla usan 0.75rem', () => {
+    assert.match(
+      mes,
+      /\.honorarios-mes__tabla :deep\(\.honorarios-mes__cifra\)\s*\{[^}]*font-size: 0\.75rem/,
+    )
+    assert.match(mes, /\.honorarios-mes__secundario\s*\{[^}]*font-size: 0\.75rem/)
+  })
+
+  it('las columnas de participación no llevan un ancho fijo que obligue a desbordar', () => {
+    assert.doesNotMatch(mes, /name: 'part_[a-z]+'[^}]*(style|headerStyle):/)
+  })
+})

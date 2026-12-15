@@ -7,6 +7,7 @@ const {
   CATALOGO,
   seccionesDe,
   puedeRecibirSeccion,
+  admiteLectura,
   nivelPorOmision,
   quienesPuedenRecibir,
   nombreSeccionRestringida,
@@ -104,6 +105,18 @@ async function guardarPermisos(req, res) {
   for (const m of validado.modulos) {
     const rol = m.modulo === 'seguimiento' ? cuenta.rol : undefined;
     for (const { seccion, nivel } of m.secciones) {
+      // 119: «Honorarios» no tiene nivel de solo lectura (todas sus rutas exigen edición).
+      if (nivel === 'lectura' && !admiteLectura(m.modulo, seccion)) {
+        return res
+          .status(400)
+          .json(
+            buildError(
+              'Nivel no válido para esa sección',
+              `la sección «${nombreSeccionRestringida(seccion)}» de esta cuenta`,
+              'Elige «Sin acceso» o «Puede editar»: esa sección no tiene nivel de solo lectura',
+            ),
+          );
+      }
       // Solo vale el nivel que ya da el rol: una sección restringida no se sube ni se le quita a quien no la recibe.
       if (
         rol !== undefined &&

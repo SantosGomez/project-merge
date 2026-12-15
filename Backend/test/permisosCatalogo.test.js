@@ -166,3 +166,17 @@ describe('catálogo de permisos por sección', () => {
     assert.strictEqual(nivelPorOmision('documentos', 'administrador', 'nada'), 'sin_acceso');
   });
 });
+
+describe('secciones que solo admiten sin acceso o edición (119)', () => {
+  test('solo «Honorarios» no admite lectura; el resto sí', () => {
+    const { SOLO_EDICION, admiteLectura } = require('../src/config/permisos');
+    assert.deepStrictEqual(SOLO_EDICION, { seguimiento: ['honorarios'] });
+    assert.strictEqual(admiteLectura('seguimiento', 'honorarios'), false);
+    for (const modulo of Object.keys(CATALOGO)) {
+      for (const seccion of seccionesDe(modulo)) {
+        if (modulo === 'seguimiento' && seccion === 'honorarios') continue;
+        assert.strictEqual(admiteLectura(modulo, seccion), true, `${modulo}/${seccion}`);
+      }
+    }
+  });
+});

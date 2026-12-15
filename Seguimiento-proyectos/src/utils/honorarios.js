@@ -338,6 +338,30 @@ export const formatearPorcentaje = (texto) =>
     ? `${texto.trim()} %`
     : SIN_DATO
 
+/**
+ * Porcentaje real que representa un monto dentro de un total (rebanada 120), en centavos enteros con BigInt:
+ * `monto × 100 / total` a dos decimales, con la mitad hacia arriba. Con total en 0 o montos inválidos no hay
+ * porcentaje que mostrar y devuelve null (la pantalla pone un guion).
+ * @param {string} montoTexto - «250.00».
+ * @param {string} totalTexto - «1000.00».
+ * @returns {string|null} «25.00»; null si no se puede calcular.
+ */
+export const porcentajeDeTotal = (montoTexto, totalTexto) => {
+  const monto = montoACentavos(montoTexto)
+  const total = montoACentavos(totalTexto)
+  if (
+    monto === null ||
+    total === null ||
+    Number.isNaN(monto) ||
+    Number.isNaN(total) ||
+    total === 0
+  ) {
+    return null
+  }
+  const centesimas = (BigInt(monto) * 10000n + BigInt(total) / 2n) / BigInt(total)
+  return centesimasAPorcentaje(Number(centesimas))
+}
+
 /** @param {number} centesimas @returns {string} puntos sin ceros sobrantes (500 → «5», 250 → «2.5», 1 → «0.01»). */
 export const formatearPuntos = (centesimas) =>
   centesimasAPorcentaje(centesimas).replace(/\.?0+$/, '')

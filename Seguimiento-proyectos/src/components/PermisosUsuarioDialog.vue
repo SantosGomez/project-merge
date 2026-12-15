@@ -172,7 +172,9 @@
                 <q-item-section class="permisos-seccion__control">
                   <q-select
                     v-model="seccion.nivel"
-                    :options="opcionesDeNivel(modulo.modulo, modulo.rol, seccion.seccion)"
+                    :options="
+                      opcionesDeNivel(modulo.modulo, modulo.rol, seccion.seccion, seccion.nivel)
+                    "
                     :aria-label="`Nivel de acceso a ${nombreDeSeccion(modulo.modulo, seccion.seccion)}`"
                     emit-value
                     map-options

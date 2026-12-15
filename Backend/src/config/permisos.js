@@ -85,6 +85,19 @@ const ROLES_QUE_PUEDEN_RECIBIR = {
   },
 };
 
+/**
+ * Secciones que solo admiten `sin_acceso` o `edicion` (rebanada 119): todas sus rutas exigen edición, así que
+ * «lectura» no daría ningún acceso. Una excepción `lectura` que ya estuviera guardada sigue sin dar acceso.
+ */
+const SOLO_EDICION = {
+  seguimiento: ['honorarios'],
+};
+
+/** @returns {boolean} false si la sección no admite el nivel `lectura` (solo `sin_acceso` o `edicion`). */
+function admiteLectura(modulo, seccion) {
+  return !(SOLO_EDICION[modulo] || []).includes(seccion);
+}
+
 // Nombre visible de las secciones con restricción y de los roles, para los mensajes de error.
 const NOMBRE_SECCION_RESTRINGIDA = {
   resumen_equipo: 'Resumen del equipo',
@@ -161,6 +174,8 @@ module.exports = {
   NIVELES,
   CATALOGO,
   ROLES_QUE_PUEDEN_RECIBIR,
+  SOLO_EDICION,
+  admiteLectura,
   modulosDelCatalogo,
   seccionesDe,
   nivelPorOmision,

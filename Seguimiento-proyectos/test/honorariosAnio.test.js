@@ -481,8 +481,55 @@ describe('rebanada 109: participaciones en porcentaje y «Part. otros»', () => 
     }
   })
 
-  it('los totales (tabla y tarjetas) suman pesos de «otros» y no llevan porcentajes', () => {
+  it('los totales (tabla y tarjetas) suman pesos de «otros» y su porcentaje sale del total (120), no de la API', () => {
     assert.equal((mes.match(/totales\?\.participacion_otros/g) || []).length, 2)
     assert.doesNotMatch(mes, /totales\?\.pct_/)
+  })
+})
+
+describe('rebanada 120: porcentaje real en los totales del mes', () => {
+  const mes = leer('../src/components/HonorariosMes.vue').replace(/\r\n/g, '\n')
+
+  it('porcentajeDeTotal divide en centavos enteros y redondea a dos decimales (mitad hacia arriba)', async () => {
+    const { porcentajeDeTotal } = await import('../src/utils/honorarios.js')
+    assert.equal(porcentajeDeTotal('250.00', '1000.00'), '25.00')
+    assert.equal(porcentajeDeTotal('1.00', '3.00'), '33.33')
+    assert.equal(porcentajeDeTotal('2.00', '3.00'), '66.67')
+    assert.equal(porcentajeDeTotal('0.00', '1500.00'), '0.00')
+    assert.equal(porcentajeDeTotal('1500.00', '1500.00'), '100.00')
+    // 9 dígitos: sin pérdida por flotante
+    assert.equal(porcentajeDeTotal('987654321.00', '987654321.00'), '100.00')
+    assert.equal(porcentajeDeTotal('123456789.01', '987654321.00'), '12.50')
+  })
+
+  it('con total en 0 o datos inválidos devuelve null (la pantalla muestra un guion)', async () => {
+    const { porcentajeDeTotal, formatearPorcentaje } = await import('../src/utils/honorarios.js')
+    assert.equal(porcentajeDeTotal('0.00', '0.00'), null)
+    assert.equal(porcentajeDeTotal('10.00', '0.00'), null)
+    assert.equal(porcentajeDeTotal(undefined, '10.00'), null)
+    assert.equal(porcentajeDeTotal('10.00', undefined), null)
+    assert.equal(porcentajeDeTotal('abc', '10.00'), null)
+    assert.equal(formatearPorcentaje(porcentajeDeTotal('0.00', '0.00')), '—')
+  })
+
+  it('los totales de la tabla y de las tarjetas muestran el porcentaje real y debajo el monto', () => {
+    for (const campo of ['encargado', 'equipo', 'alex', 'otros']) {
+      const pct = `formatearPorcentaje\\(porcentajeTotal\\('${campo}'\\)\\)`
+      const tabla = new RegExp(
+        `honorarios-mes__cifra">\\s*\\{\\{\\s*${pct}\\s*\\}\\}\\s*<div class="honorarios-mes__secundario">\\s*\\{\\{\\s*formatearMonto\\(totales\\?\\.participacion_${campo}\\)\\s*\\}\\}`,
+      )
+      const tarjeta = new RegExp(
+        `<dd class="honorarios-mes__cifra">\\s*\\{\\{\\s*${pct}\\s*\\}\\}\\s*<span class="honorarios-mes__secundario">\\s*\\{\\{\\s*formatearMonto\\(totales\\?\\.participacion_${campo}\\)\\s*\\}\\}`,
+      )
+      const filaTotales = mes.match(/<q-tr v-if="filas\.length > 0"[\s\S]*?<\/q-tr>/)[0]
+      assert.match(filaTotales, tabla, `tabla ${campo}`)
+      const tarjetas = mes.match(/<dl class="honorarios-mes__reparto">[\s\S]*?<\/dl>/g).at(-1)
+      assert.match(tarjetas, tarjeta, `tarjeta ${campo}`)
+    }
+    // El helper calcula contra el total del mes: «porcentajeTotal» usa `totales`, no filas.
+    assert.match(
+      mes,
+      /porcentajeDeTotal\(\s*props\.totales\?\.\[`participacion_\$\{campo\}`\],\s*props\.totales\?\.honorarios_total,?\s*\)/,
+    )
   })
 })

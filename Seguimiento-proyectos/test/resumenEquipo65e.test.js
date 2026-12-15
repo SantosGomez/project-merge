@@ -87,7 +87,7 @@ describe('65e: la sección «Resumen del equipo» no se le puede dar a recepcion
     const dialogo = leer('../src/components/PermisosUsuarioDialog.vue')
     assert.match(
       dialogo,
-      /:options="opcionesDeNivel\(modulo\.modulo, modulo\.rol, seccion\.seccion\)"/,
+      /:options="\s*opcionesDeNivel\(modulo\.modulo, modulo\.rol, seccion\.seccion, seccion\.nivel\)\s*"/,
     )
     assert.match(dialogo, /notaDeSeccion\(modulo\.modulo, modulo\.rol, seccion\.seccion\)/)
   })

@@ -162,25 +162,37 @@
             <div>
               <dt>Participación del encargado</dt>
               <dd class="honorarios-mes__cifra">
-                {{ formatearMonto(totales?.participacion_encargado) }}
+                {{ formatearPorcentaje(porcentajeTotal('encargado')) }}
+                <span class="honorarios-mes__secundario">{{
+                  formatearMonto(totales?.participacion_encargado)
+                }}</span>
               </dd>
             </div>
             <div>
               <dt>Participación del equipo</dt>
               <dd class="honorarios-mes__cifra">
-                {{ formatearMonto(totales?.participacion_equipo) }}
+                {{ formatearPorcentaje(porcentajeTotal('equipo')) }}
+                <span class="honorarios-mes__secundario">{{
+                  formatearMonto(totales?.participacion_equipo)
+                }}</span>
               </dd>
             </div>
             <div>
               <dt>Participación de Alex</dt>
               <dd class="honorarios-mes__cifra">
-                {{ formatearMonto(totales?.participacion_alex) }}
+                {{ formatearPorcentaje(porcentajeTotal('alex')) }}
+                <span class="honorarios-mes__secundario">{{
+                  formatearMonto(totales?.participacion_alex)
+                }}</span>
               </dd>
             </div>
             <div>
               <dt>Participación de otros</dt>
               <dd class="honorarios-mes__cifra">
-                {{ formatearMonto(totales?.participacion_otros) }}
+                {{ formatearPorcentaje(porcentajeTotal('otros')) }}
+                <span class="honorarios-mes__secundario">{{
+                  formatearMonto(totales?.participacion_otros)
+                }}</span>
               </dd>
             </div>
             <div>
@@ -412,17 +424,29 @@
             formatearMonto(totales?.honorarios_total)
           }}</q-td>
           <q-td class="text-right honorarios-mes__cifra">
-            {{ formatearMonto(totales?.participacion_encargado) }}
+            {{ formatearPorcentaje(porcentajeTotal('encargado')) }}
+            <div class="honorarios-mes__secundario">
+              {{ formatearMonto(totales?.participacion_encargado) }}
+            </div>
           </q-td>
           <q-td class="text-right honorarios-mes__cifra">
-            {{ formatearMonto(totales?.participacion_equipo) }}
+            {{ formatearPorcentaje(porcentajeTotal('equipo')) }}
+            <div class="honorarios-mes__secundario">
+              {{ formatearMonto(totales?.participacion_equipo) }}
+            </div>
           </q-td>
-          <q-td class="text-right honorarios-mes__cifra">{{
-            formatearMonto(totales?.participacion_alex)
-          }}</q-td>
-          <q-td class="text-right honorarios-mes__cifra">{{
-            formatearMonto(totales?.participacion_otros)
-          }}</q-td>
+          <q-td class="text-right honorarios-mes__cifra">
+            {{ formatearPorcentaje(porcentajeTotal('alex')) }}
+            <div class="honorarios-mes__secundario">
+              {{ formatearMonto(totales?.participacion_alex) }}
+            </div>
+          </q-td>
+          <q-td class="text-right honorarios-mes__cifra">
+            {{ formatearPorcentaje(porcentajeTotal('otros')) }}
+            <div class="honorarios-mes__secundario">
+              {{ formatearMonto(totales?.participacion_otros) }}
+            </div>
+          </q-td>
           <q-td class="text-right honorarios-mes__cifra">{{
             formatearTiempo(totales?.minutos_trabajo)
           }}</q-td>
@@ -453,6 +477,7 @@ import {
   formatearMonto,
   formatearPorcentaje,
   formatearTiempo,
+  porcentajeDeTotal,
 } from '../utils/honorarios.js'
 import { nivelEn } from '../utils/permisos.js'
 
@@ -473,6 +498,10 @@ const props = defineProps({
   /** Id de la fila que se acaba de guardar o cobrar: se resalta un momento (85). */
   idResaltado: { type: [Number, String], default: null },
 })
+
+/** Porcentaje real de una participación dentro del total del mes (null con total en 0: se muestra un guion). */
+const porcentajeTotal = (campo) =>
+  porcentajeDeTotal(props.totales?.[`participacion_${campo}`], props.totales?.honorarios_total)
 
 const esResaltada = (fila) =>
   props.idResaltado !== null && String(fila.id) === String(props.idResaltado)
