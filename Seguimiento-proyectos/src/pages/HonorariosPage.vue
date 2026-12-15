@@ -7,200 +7,190 @@
       >
     </p>
 
-    <div class="honorarios-page__anio">
-      <div class="selector-pildora" role="group" aria-label="Elegir el año">
-        <q-btn
-          flat
-          round
-          dense
-          color="primary"
-          icon="chevron_left"
-          aria-label="Año anterior"
-          :disable="anio <= ANIO_MINIMO"
-          class="control-touch boton-presionable"
-          @click="irAAnio(anio - 1)"
-        >
-        </q-btn>
+    <div class="honorarios-page__controles">
+      <div class="honorarios-page__anio">
+        <div class="selector-pildora" role="group" aria-label="Elegir el año">
+          <q-btn
+            flat
+            round
+            dense
+            color="primary"
+            icon="chevron_left"
+            aria-label="Año anterior"
+            :disable="anio <= ANIO_MINIMO"
+            class="control-touch boton-presionable"
+            @click="irAAnio(anio - 1)"
+          >
+          </q-btn>
 
-        <span class="honorarios-page__anio-texto" aria-live="polite">{{ anio }}</span>
+          <span class="honorarios-page__anio-texto" aria-live="polite">{{ anio }}</span>
+
+          <q-btn
+            flat
+            round
+            dense
+            color="primary"
+            icon="chevron_right"
+            aria-label="Año siguiente"
+            :disable="anio >= ANIO_MAXIMO"
+            class="control-touch boton-presionable"
+            @click="irAAnio(anio + 1)"
+          >
+          </q-btn>
+        </div>
 
         <q-btn
+          v-if="anio !== anioEnCurso()"
           flat
-          round
-          dense
-          color="primary"
-          icon="chevron_right"
-          aria-label="Año siguiente"
-          :disable="anio >= ANIO_MAXIMO"
-          class="control-touch boton-presionable"
-          @click="irAAnio(anio + 1)"
+          no-caps
+          label="Este año"
+          class="boton-tonal control-touch boton-presionable"
+          @click="irAAnio(anioEnCurso())"
         >
         </q-btn>
       </div>
 
-      <q-btn
-        v-if="anio !== anioEnCurso()"
-        flat
-        no-caps
-        label="Este año"
-        class="boton-tonal control-touch boton-presionable"
-        @click="irAAnio(anioEnCurso())"
-      >
-      </q-btn>
-
-      <q-btn
-        v-if="puedeAgregar"
-        unelevated
-        no-caps
-        color="primary"
-        icon="add_circle"
-        label="Agregar honorario"
-        class="honorarios-page__agregar boton-moderno control-touch boton-presionable"
-        @click="abrirAlta"
-      >
-      </q-btn>
-    </div>
-
-    <!-- Filtros de presentación: se aplican a las filas ya cargadas del año y se conservan al cambiar de año. -->
-    <div class="honorarios-page__filtros" role="group" aria-label="Filtrar los honorarios">
-      <div v-if="veTodo" class="honorarios-page__filtro">
-        <label for="honorarios-filtro-encargado" class="sr-only">Encargado</label>
-        <q-select
-          :model-value="filtroEncargado"
-          for="honorarios-filtro-encargado"
-          :options="encargadosFiltrados"
-          outlined
-          dense
-          options-dense
-          use-input
-          hide-selected
-          fill-input
-          input-debounce="0"
-          emit-value
-          map-options
-          prefix="Encargado:"
-          dropdown-icon="expand_more"
-          :hide-dropdown-icon="filtroEncargado !== 'todos'"
-          popup-content-class="menu-seleccion-custom"
-          transition-show="jump-down"
-          transition-hide="jump-up"
-          :transition-duration="180"
-          class="filtro-pildora"
-          :class="{ 'filtro-pildora--activo': filtroEncargado !== 'todos' }"
-          @update:model-value="(valor) => (filtroEncargado = valor ?? 'todos')"
-          @popup-show="menuEncargadoAbierto = true"
-          @popup-hide="menuEncargadoAbierto = false"
-          @filter="filtrarEncargados"
-        >
-          <template #prepend><q-icon name="person_search" /></template>
-          <template #option="scope">
-            <q-item
-              v-bind="scope.itemProps"
-              class="item-opcion-custom"
-              :class="{ 'opcion-seleccionada': scope.selected }"
-            >
-              <q-item-section avatar>
-                <q-avatar size="28px" class="bg-dg-info-fondo text-dg-info-texto">
-                  <q-icon v-if="scope.opt.value === 'todos'" name="groups" size="18px" />
-                  <span v-else class="honorarios-page__iniciales">{{
-                    inicialesDeNombre(scope.opt.label)
-                  }}</span>
-                </q-avatar>
-              </q-item-section>
-              <q-item-section>{{ scope.opt.label }}</q-item-section>
-              <q-item-section v-if="scope.selected" side>
-                <q-icon name="check" size="20px" aria-hidden="true" />
-              </q-item-section>
-            </q-item>
-          </template>
-          <template #no-option>
-            <q-item>
-              <q-item-section role="status">Sin coincidencias</q-item-section>
-            </q-item>
-          </template>
-          <template #append>
-            <q-btn
-              v-if="filtroEncargado !== 'todos'"
-              flat
-              round
-              dense
-              icon="close"
-              aria-label="Quitar el filtro de encargado"
-              class="filtro-pildora__quitar control-touch boton-presionable"
-              @click.stop.prevent="filtroEncargado = 'todos'"
-              @mousedown.stop
-              @touchstart.stop
-            >
-            </q-btn>
-          </template>
-          <q-tooltip v-if="!menuEncargadoAbierto" :delay="500"
-            >Muestra solo los honorarios de una persona encargada.</q-tooltip
+      <!-- Filtros de presentación: se aplican a las filas ya cargadas del año y se conservan al cambiar de año. -->
+      <div class="honorarios-page__filtros" role="group" aria-label="Filtrar los honorarios">
+        <div v-if="veTodo" class="honorarios-page__filtro">
+          <label for="honorarios-filtro-encargado" class="sr-only">Encargado</label>
+          <q-select
+            :model-value="filtroEncargado"
+            for="honorarios-filtro-encargado"
+            :options="encargadosFiltrados"
+            outlined
+            dense
+            options-dense
+            use-input
+            hide-selected
+            fill-input
+            input-debounce="0"
+            emit-value
+            map-options
+            prefix="Encargado:"
+            dropdown-icon="expand_more"
+            :hide-dropdown-icon="filtroEncargado !== 'todos'"
+            popup-content-class="menu-seleccion-custom"
+            transition-show="jump-down"
+            transition-hide="jump-up"
+            :transition-duration="180"
+            class="filtro-pildora"
+            :class="{ 'filtro-pildora--activo': filtroEncargado !== 'todos' }"
+            @update:model-value="(valor) => (filtroEncargado = valor ?? 'todos')"
+            @popup-show="menuEncargadoAbierto = true"
+            @popup-hide="menuEncargadoAbierto = false"
+            @filter="filtrarEncargados"
           >
-        </q-select>
-      </div>
-      <div class="honorarios-page__filtro">
-        <label for="honorarios-filtro-cobro" class="sr-only">Cobro</label>
-        <q-select
-          :model-value="filtroCobro"
-          for="honorarios-filtro-cobro"
-          :options="OPCIONES_FILTRO_COBRO"
-          outlined
-          dense
-          options-dense
-          emit-value
-          map-options
-          prefix="Cobro:"
-          dropdown-icon="expand_more"
-          :hide-dropdown-icon="filtroCobro !== 'todos'"
-          popup-content-class="menu-seleccion-custom"
-          transition-show="jump-down"
-          transition-hide="jump-up"
-          :transition-duration="180"
-          class="filtro-pildora"
-          :class="{ 'filtro-pildora--activo': filtroCobro !== 'todos' }"
-          @update:model-value="(valor) => (filtroCobro = valor ?? 'todos')"
-          @popup-show="menuCobroAbierto = true"
-          @popup-hide="menuCobroAbierto = false"
-        >
-          <template #prepend><q-icon name="payments" /></template>
-          <template #option="scope">
-            <q-item
-              v-bind="scope.itemProps"
-              class="item-opcion-custom"
-              :class="{ 'opcion-seleccionada': scope.selected }"
+            <template #prepend><q-icon name="person_search" /></template>
+            <template #option="scope">
+              <q-item
+                v-bind="scope.itemProps"
+                class="item-opcion-custom"
+                :class="{ 'opcion-seleccionada': scope.selected }"
+              >
+                <q-item-section avatar>
+                  <q-avatar size="28px" class="bg-dg-info-fondo text-dg-info-texto">
+                    <q-icon v-if="scope.opt.value === 'todos'" name="groups" size="18px" />
+                    <span v-else class="honorarios-page__iniciales">{{
+                      inicialesDeNombre(scope.opt.label)
+                    }}</span>
+                  </q-avatar>
+                </q-item-section>
+                <q-item-section>{{ scope.opt.label }}</q-item-section>
+                <q-item-section v-if="scope.selected" side>
+                  <q-icon name="check" size="20px" aria-hidden="true" />
+                </q-item-section>
+              </q-item>
+            </template>
+            <template #no-option>
+              <q-item>
+                <q-item-section role="status">Sin coincidencias</q-item-section>
+              </q-item>
+            </template>
+            <template #append>
+              <q-btn
+                v-if="filtroEncargado !== 'todos'"
+                flat
+                round
+                dense
+                icon="close"
+                aria-label="Quitar el filtro de encargado"
+                class="filtro-pildora__quitar control-touch boton-presionable"
+                @click.stop.prevent="filtroEncargado = 'todos'"
+                @mousedown.stop
+                @touchstart.stop
+              >
+              </q-btn>
+            </template>
+            <q-tooltip v-if="!menuEncargadoAbierto" :delay="500"
+              >Muestra solo los honorarios de una persona encargada.</q-tooltip
             >
-              <q-item-section avatar>
-                <span
-                  class="punto-estado-sm"
-                  :style="{ '--dot-color': COLOR_PUNTO_COBRO[scope.opt.value] }"
-                  aria-hidden="true"
-                ></span>
-              </q-item-section>
-              <q-item-section>{{ scope.opt.label }}</q-item-section>
-              <q-item-section v-if="scope.selected" side>
-                <q-icon name="check" size="20px" aria-hidden="true" />
-              </q-item-section>
-            </q-item>
-          </template>
-          <template #append>
-            <q-btn
-              v-if="filtroCobro !== 'todos'"
-              flat
-              round
-              dense
-              icon="close"
-              aria-label="Quitar el filtro de cobro"
-              class="filtro-pildora__quitar control-touch boton-presionable"
-              @click.stop.prevent="filtroCobro = 'todos'"
-              @mousedown.stop
-              @touchstart.stop
-            >
-            </q-btn>
-          </template>
-          <q-tooltip v-if="!menuCobroAbierto" :delay="500"
-            >Muestra solo los honorarios cobrados o por cobrar.</q-tooltip
+          </q-select>
+        </div>
+        <div class="honorarios-page__filtro">
+          <label for="honorarios-filtro-cobro" class="sr-only">Cobro</label>
+          <q-select
+            :model-value="filtroCobro"
+            for="honorarios-filtro-cobro"
+            :options="OPCIONES_FILTRO_COBRO"
+            outlined
+            dense
+            options-dense
+            emit-value
+            map-options
+            prefix="Cobro:"
+            dropdown-icon="expand_more"
+            :hide-dropdown-icon="filtroCobro !== 'todos'"
+            popup-content-class="menu-seleccion-custom"
+            transition-show="jump-down"
+            transition-hide="jump-up"
+            :transition-duration="180"
+            class="filtro-pildora"
+            :class="{ 'filtro-pildora--activo': filtroCobro !== 'todos' }"
+            @update:model-value="(valor) => (filtroCobro = valor ?? 'todos')"
+            @popup-show="menuCobroAbierto = true"
+            @popup-hide="menuCobroAbierto = false"
           >
-        </q-select>
+            <template #prepend><q-icon name="payments" /></template>
+            <template #option="scope">
+              <q-item
+                v-bind="scope.itemProps"
+                class="item-opcion-custom"
+                :class="{ 'opcion-seleccionada': scope.selected }"
+              >
+                <q-item-section avatar>
+                  <span
+                    class="punto-estado-sm"
+                    :style="{ '--dot-color': COLOR_PUNTO_COBRO[scope.opt.value] }"
+                    aria-hidden="true"
+                  ></span>
+                </q-item-section>
+                <q-item-section>{{ scope.opt.label }}</q-item-section>
+                <q-item-section v-if="scope.selected" side>
+                  <q-icon name="check" size="20px" aria-hidden="true" />
+                </q-item-section>
+              </q-item>
+            </template>
+            <template #append>
+              <q-btn
+                v-if="filtroCobro !== 'todos'"
+                flat
+                round
+                dense
+                icon="close"
+                aria-label="Quitar el filtro de cobro"
+                class="filtro-pildora__quitar control-touch boton-presionable"
+                @click.stop.prevent="filtroCobro = 'todos'"
+                @mousedown.stop
+                @touchstart.stop
+              >
+              </q-btn>
+            </template>
+            <q-tooltip v-if="!menuCobroAbierto" :delay="500"
+              >Muestra solo los honorarios cobrados o por cobrar.</q-tooltip
+            >
+          </q-select>
+        </div>
       </div>
     </div>
 
@@ -245,7 +235,20 @@
         <!-- Resumen del año: con filtros, las dos cifras salen de las filas visibles. -->
         <q-card flat bordered class="honorarios-page__resumen">
           <q-card-section>
-            <h2 class="honorarios-page__resumen-titulo">{{ tituloResumen }}</h2>
+            <div class="honorarios-page__resumen-cabecera">
+              <h2 class="honorarios-page__resumen-titulo">{{ tituloResumen }}</h2>
+              <q-btn
+                v-if="puedeAgregar"
+                unelevated
+                no-caps
+                color="primary"
+                icon="add_circle"
+                label="Agregar honorario"
+                class="honorarios-page__agregar boton-moderno control-touch boton-presionable"
+                @click="abrirAlta"
+              >
+              </q-btn>
+            </div>
             <div class="honorarios-page__resumen-cifras">
               <div>
                 <div class="honorarios-page__resumen-etiqueta">Honorario total + IVA</div>
@@ -791,12 +794,19 @@ onMounted(cargar)
   color: var(--dg-texto-secundario);
 }
 
+.honorarios-page__controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+}
+
 .honorarios-page__anio {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 16px;
 }
 
 .honorarios-page__anio-texto {
@@ -812,7 +822,6 @@ onMounted(cargar)
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 16px;
 }
 
 .honorarios-page__filtro {
@@ -844,6 +853,15 @@ onMounted(cargar)
   color: var(--dg-texto-secundario);
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.honorarios-page__resumen-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 8px;
 }
 
 .honorarios-page__agregar {
@@ -878,7 +896,7 @@ onMounted(cargar)
 }
 
 .honorarios-page__resumen-titulo {
-  margin: 0 0 8px;
+  margin: 0;
   color: var(--dg-texto);
   font-size: 1.15rem;
   font-weight: 600;

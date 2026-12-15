@@ -14,7 +14,7 @@ const scss = leer('../src/css/app.scss')
 const pagina = leer('../src/pages/HonorariosPage.vue')
 
 const selectDe = (modelo) => {
-  const inicio = pagina.indexOf(`<q-select\n          :model-value="${modelo}"`)
+  const inicio = pagina.search(new RegExp(`<q-select\\r?\\n\\s+:model-value="${modelo}"`))
   return inicio < 0 ? '' : pagina.slice(inicio, pagina.indexOf('</q-select>', inicio))
 }
 
