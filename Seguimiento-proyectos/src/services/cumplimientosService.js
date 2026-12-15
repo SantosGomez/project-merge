@@ -133,7 +133,54 @@ export const crearCumplimientosService = (opciones = {}) => {
     return { actualizados: data.actualizados, omitidos: data.omitidos }
   }
 
+  /**
+   * GET /cumplimientos/exportar (124): descarga el tablero del mes como CSV, con los mismos filtros del listado y sin página.
+   * @param {{ periodo: string, q?: string, contadorId?: number|null, semaforo?: string|null, orden?: string }} consulta
+   * @returns {Promise<Blob>} el archivo CSV.
+   */
+  const descargarExportacion = async ({ periodo, q, contadorId, semaforo, orden }) => {
+    const params = { periodo }
+    if (typeof q === 'string' && q.trim() !== '') params.q = q.trim()
+    if (contadorId !== undefined && contadorId !== null) params.contadorId = contadorId
+    if (semaforo) params.semaforo = semaforo
+    if (orden === 'fecha_limite') params.orden = orden
+    try {
+      const { data } = await api.get('/cumplimientos/exportar', { params, responseType: 'blob' })
+      return data
+    } catch (error) {
+      // Con responseType blob, el cuerpo del error también llega como blob: se lee para mostrar el mensaje del servidor.
+      if (typeof Blob !== 'undefined' && error?.datos instanceof Blob) {
+        try {
+          const cuerpo = JSON.parse(await error.datos.text())
+          if (typeof cuerpo?.mensaje === 'string' && cuerpo.mensaje.trim() !== '') {
+            throw { ...error, mensaje: cuerpo.mensaje, datos: cuerpo }
+          }
+        } catch (lectura) {
+          if (lectura?.mensaje) throw lectura
+        }
+      }
+      throw error
+    }
+  }
+
+  /**
+   * GET /cumplimientos/historial (124): últimos cambios de una celda, el más reciente primero.
+   * @param {number} clienteId
+   * @param {number} obligacionId
+   * @param {string} periodo - AAAA-MM.
+   * @returns {Promise<Object[]>}
+   */
+  const obtenerHistorial = async (clienteId, obligacionId, periodo) => {
+    const { data } = await api.get('/cumplimientos/historial', {
+      params: { cliente_id: clienteId, obligacion_id: obligacionId, periodo },
+    })
+    if (!Array.isArray(data?.historial)) throw crearErrorInesperado('el historial de cambios')
+    return data.historial
+  }
+
   return {
+    descargarExportacion,
+    obtenerHistorial,
     obtenerObligaciones,
     obtenerObligacionesDeCliente,
     guardarObligacionesDeCliente,
@@ -157,3 +204,5 @@ export const guardarCelda = servicioPorDefecto.guardarCelda
 export const aplicarMasivo = servicioPorDefecto.aplicarMasivo
 export const obtenerObligacionesConDia = servicioPorDefecto.obtenerObligacionesConDia
 export const cambiarDiaLimite = servicioPorDefecto.cambiarDiaLimite
+export const descargarExportacion = servicioPorDefecto.descargarExportacion
+export const obtenerHistorial = servicioPorDefecto.obtenerHistorial

@@ -166,6 +166,12 @@
             />
           </div>
 
+          <CumplimientoHistorial
+            :cliente-id="cliente?.id"
+            :obligacion-id="celda?.obligacion_id"
+            :periodo="periodo"
+          />
+
           <p v-if="errorGeneral" class="error-banner" role="alert">{{ errorGeneral }}</p>
         </q-card-section>
 
@@ -199,6 +205,7 @@
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 
+import CumplimientoHistorial from './CumplimientoHistorial.vue'
 import { guardarCelda } from '../services/cumplimientosService.js'
 import { diaPermitidoParaCobro, mesDePeriodo } from '../utils/honorarios.js'
 import {

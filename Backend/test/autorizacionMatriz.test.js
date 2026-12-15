@@ -204,6 +204,9 @@ const MATRIZ = [
   ['PUT', '/cumplimientos/clientes/:x/obligaciones/:x/:x', [ADMIN, CONTADOR], {}],
   // 123: edición masiva; con cuerpo vacío el periodo no es válido y da 400
   ['POST', '/cumplimientos/masivo', [ADMIN, CONTADOR], {}],
+  // 124: exportar CSV e historial por celda; sin parámetros ambos dan 400
+  ['GET', '/cumplimientos/exportar', [ADMIN, CONTADOR]],
+  ['GET', '/cumplimientos/historial', [ADMIN, CONTADOR]],
   // avisos push de cada equipo (cualquier sesión)
   ['GET', '/push/clave', TODOS],
   ['POST', '/push/suscripciones', TODOS, {}],

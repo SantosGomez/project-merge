@@ -121,6 +121,16 @@
       </div>
 
       <q-btn
+        flat
+        no-caps
+        icon="download"
+        label="Exportar CSV"
+        :loading="exportando"
+        class="boton-tonal control-touch boton-presionable"
+        @click="exportar"
+      />
+
+      <q-btn
         v-if="puedeEditar && !modoSeleccion"
         flat
         no-caps
@@ -375,10 +385,12 @@ import ErrorState from '../components/ErrorState.vue'
 import ObligacionesClienteDialog from '../components/ObligacionesClienteDialog.vue'
 import TooltipRecortado from '../components/TooltipRecortado.vue'
 import {
+  descargarExportacion,
   obtenerContadores,
   obtenerObligaciones,
   obtenerTablero,
 } from '../services/cumplimientosService.js'
+import { nombreArchivoCsv } from '../utils/cumplimientosHistorial.js'
 import { useSessionStore } from '../stores/session.js'
 import { mesActual, mesDePeriodo } from '../utils/honorarios.js'
 import { nivelEn } from '../utils/permisos.js'
@@ -635,6 +647,40 @@ const alSeleccionarTarjeta = (clave) => {
 }
 
 const alCambiarPagina = () => cargar({ enSilencio: true, mensajeFallo: MENSAJE_FALLO_LISTA })
+
+// Exportar CSV (124): baja todas las filas del mes con la búsqueda y los filtros activos, no solo la página.
+const exportando = ref(false)
+
+const exportar = async () => {
+  if (exportando.value) return
+  exportando.value = true
+  try {
+    const archivo = await descargarExportacion({
+      periodo: periodo.value,
+      q: busquedaAplicada.value,
+      contadorId: contadorIdActivo.value,
+      semaforo: filtroSemaforo.value,
+      orden: orden.value,
+    })
+    const enlace = document.createElement('a')
+    const direccion = URL.createObjectURL(archivo)
+    enlace.href = direccion
+    enlace.download = nombreArchivoCsv(periodo.value)
+    document.body.appendChild(enlace)
+    enlace.click()
+    enlace.remove()
+    setTimeout(() => URL.revokeObjectURL(direccion), 1000)
+    $q.notify({ type: 'positive', message: 'Se descargó el archivo CSV.' })
+  } catch (error) {
+    $q.notify({
+      type: 'negative',
+      message:
+        error?.mensaje ?? 'No se pudo exportar el archivo. Revisa tu conexión e intenta de nuevo.',
+    })
+  } finally {
+    exportando.value = false
+  }
+}
 
 // Celda resaltada un momento tras guardarla.
 const idResaltado = ref(null)
