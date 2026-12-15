@@ -81,6 +81,27 @@
         </q-select>
       </div>
 
+      <div class="cumplimientos-page__orden">
+        <q-select
+          :model-value="orden"
+          for="cumplimientos-orden"
+          label="Ordenar por"
+          :options="OPCIONES_ORDEN"
+          outlined
+          dense
+          options-dense
+          emit-value
+          map-options
+          dropdown-icon="expand_more"
+          popup-content-class="menu-seleccion-custom"
+          transition-show="jump-down"
+          transition-hide="jump-up"
+          :transition-duration="180"
+          class="input-moderno"
+          @update:model-value="alElegirOrden"
+        />
+      </div>
+
       <div class="cumplimientos-page__busqueda">
         <label for="cumplimientos-busqueda" class="sr-only">Buscar cliente</label>
         <q-input
@@ -308,7 +329,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useQuasar } from 'quasar'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import CumplimientoCeldaDialog from '../components/CumplimientoCeldaDialog.vue'
 import CumplimientoChip from '../components/CumplimientoChip.vue'
@@ -333,6 +354,7 @@ import { desplazarPeriodo } from '../utils/semaforoCumplimiento.js'
  * Rebanada 104c: quien ve todos los clientes (administrador) tiene además el filtro «Contador».
  * Rebanada 117: todos ven las tarjetas de totales del mes de su propio alcance; pulsar «Vencidos» o «Vencen pronto»
  * deja solo los clientes con alguna obligación en ese estado.
+ * Rebanada 122: «Ordenar por» (nombre, o la fecha límite más cercana de lo que sigue abierto); se guarda en `?orden=`.
  */
 
 const POR_PAGINA = 10
@@ -342,6 +364,7 @@ const DURACION_RESALTADO_MS = 1500
 
 const $q = useQuasar()
 const route = useRoute()
+const router = useRouter()
 const session = useSessionStore()
 
 // Solo el administrador ve todos los clientes; el backend aplica la misma regla a `contadorId` y a `totales`.
@@ -373,6 +396,15 @@ const filtroSemaforo = ref(
   ['vencido', 'vence-pronto'].includes(route.query.semaforo) ? route.query.semaforo : null,
 )
 const totales = ref(null)
+
+const OPCIONES_ORDEN = [
+  { value: 'nombre', label: 'Nombre' },
+  { value: 'fecha_limite', label: 'Fecha límite más cercana' },
+]
+// `?orden=` solo vale con uno de los dos valores; cualquier otro se ignora.
+const orden = ref(
+  ['nombre', 'fecha_limite'].includes(route.query.orden) ? route.query.orden : 'nombre',
+)
 
 const opcionesContador = computed(() => [
   { value: 'todos', label: 'Todos' },
@@ -463,6 +495,7 @@ const cargar = async ({ enSilencio = false, mensajeFallo = null } = {}) => {
         limite: POR_PAGINA,
         contadorId: contadorIdActivo.value,
         semaforo: filtroSemaforo.value,
+        orden: orden.value,
       }),
     ])
     if (esta !== ultimaPeticion) return
@@ -523,6 +556,14 @@ const quitarFiltros = () => {
 
 const alElegirContador = (valor) => {
   filtroContador.value = valor ?? 'todos'
+  pagina.value = 1
+  cargar({ enSilencio: true, mensajeFallo: MENSAJE_FALLO_LISTA })
+}
+
+// El orden queda en la URL junto a `periodo` y `semaforo`, que se conservan tal como llegaron.
+const alElegirOrden = (valor) => {
+  orden.value = valor === 'fecha_limite' ? 'fecha_limite' : 'nombre'
+  router.replace({ query: { ...route.query, orden: orden.value } })
   pagina.value = 1
   cargar({ enSilencio: true, mensajeFallo: MENSAJE_FALLO_LISTA })
 }
@@ -651,6 +692,12 @@ onBeforeUnmount(() => {
   gap: 4px 12px;
   margin-bottom: 8px;
   color: var(--dg-texto-secundario);
+}
+
+.cumplimientos-page__orden {
+  flex: 0 1 240px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .cumplimientos-page__busqueda {

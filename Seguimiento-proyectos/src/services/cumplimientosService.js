@@ -50,18 +50,21 @@ export const crearCumplimientosService = (opciones = {}) => {
 
   /**
    * GET /cumplimientos?periodo=AAAA-MM: clientes del alcance con sus obligaciones y el estado del mes (104b).
-   * @param {{ periodo: string, q?: string, pagina?: number, limite?: number, contadorId?: number|null, semaforo?: string|null }} consulta
+   * @param {{ periodo: string, q?: string, pagina?: number, limite?: number, contadorId?: number|null, semaforo?: string|null, orden?: 'nombre'|'fecha_limite' }} consulta
    *   `contadorId` y `semaforo` (104c): el primero solo lo acepta el backend con alcance total (administrador).
+   *   `orden` (122): `fecha_limite` ordena por la fecha límite abierta más cercana; sin él, por nombre.
    * @returns {Promise<{ periodo: string, total: number, pagina: number, limite: number, clientes: Object[], totales?: Object }>}
    *   `totales` solo llega con alcance total.
    */
-  const obtenerTablero = async ({ periodo, q, pagina, limite, contadorId, semaforo }) => {
+  const obtenerTablero = async ({ periodo, q, pagina, limite, contadorId, semaforo, orden }) => {
     const params = { periodo }
     if (typeof q === 'string' && q.trim() !== '') params.q = q.trim()
     if (pagina !== undefined) params.pagina = pagina
     if (limite !== undefined) params.limite = limite
     if (contadorId !== undefined && contadorId !== null) params.contadorId = contadorId
     if (semaforo) params.semaforo = semaforo
+    // «nombre» es el orden por omisión del backend (122): solo se manda el distinto.
+    if (orden === 'fecha_limite') params.orden = orden
     const { data } = await api.get('/cumplimientos', { params })
     if (!Array.isArray(data?.clientes)) throw crearErrorInesperado('el tablero de cumplimientos')
     return data

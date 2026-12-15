@@ -205,12 +205,12 @@ async function generarCeldasDelMes(periodo, hoy) {
  * activas con la fila del periodo si existe (si no, `pendiente` sin fechas). Un cliente sin obligaciones sale con lista vacía.
  * @param {string} periodo - AAAA-MM ya validado.
  * @param {{ id: number|string, rol: string }} usuario - `req.user`.
- * @param {{ q: string, pagina: number, limite: number, contadorId?: number|null, semaforo?: string|null, conTotales?: boolean }} opciones
+ * @param {{ q: string, pagina: number, limite: number, contadorId?: number|null, semaforo?: string|null, conTotales?: boolean, orden?: 'nombre'|'fecha_limite' }} opciones
  *   Ya acotadas y validadas por el controlador (`contadorId` y `conTotales` solo con alcance total).
  * @param {Date} [hoy] - Fecha local de hoy (se inyecta en pruebas).
  * @returns {Promise<{ total: number, clientes: Array<Object>, totales?: Object }>}
  */
-async function listarTablero(periodo, usuario, { q, pagina, limite, contadorId = null, semaforo = null, conTotales = false }, hoy = new Date()) {
+async function listarTablero(periodo, usuario, { q, pagina, limite, contadorId = null, semaforo = null, conTotales = false, orden = 'nombre' }, hoy = new Date()) {
   await generarCeldasDelMes(periodo, hoy);
   const condicion = condicionDeElegibles(usuario);
   const corte = fechasDeCorte(hoy);
@@ -233,9 +233,19 @@ async function listarTablero(periodo, usuario, { q, pagina, limite, contadorId =
   const totales = conTotales ? await totalesDelTablero(periodo, { condicion, contadorId, corte }) : null;
   const incluirTotales = (resultado) => (totales ? { ...resultado, totales } : resultado);
   const [{ total }] = await query(`SELECT COUNT(*) AS total FROM clientes WHERE ${donde}`, params);
+  // Rebanada 122: con `fecha_limite`, primero la fecha abierta más cercana del mes; sin ninguna, al final; empate por nombre.
+  const fechaMasCercana = `(SELECT MIN(cu.fecha_limite) FROM cliente_obligaciones co
+      JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1
+      JOIN cumplimientos cu ON cu.cliente_id = co.cliente_id AND cu.obligacion_id = co.obligacion_id AND cu.periodo = ?
+      WHERE co.cliente_id = clientes.id AND cu.estado IN ('pendiente', 'en_proceso') AND cu.fecha_limite IS NOT NULL)`;
+  const ordenSql =
+    orden === 'fecha_limite'
+      ? `${fechaMasCercana} IS NULL ASC, ${fechaMasCercana} ASC, nombre ASC, id ASC`
+      : 'nombre ASC, id ASC';
+  const paramsOrden = orden === 'fecha_limite' ? [periodo, periodo] : [];
   const clientes = await query(
-    `SELECT id, clave, nombre FROM clientes WHERE ${donde} ORDER BY nombre ASC, id ASC LIMIT ? OFFSET ?`,
-    [...params, limite, (pagina - 1) * limite]
+    `SELECT id, clave, nombre FROM clientes WHERE ${donde} ORDER BY ${ordenSql} LIMIT ? OFFSET ?`,
+    [...params, ...paramsOrden, limite, (pagina - 1) * limite]
   );
   if (clientes.length === 0) return incluirTotales({ total: Number(total), clientes: [] });
 

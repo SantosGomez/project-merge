@@ -50,6 +50,8 @@ const ERROR_SOLO_TODOS = buildError(
   'Quita el filtro: solo ves los clientes de tu cartera'
 );
 const ERROR_SEMAFORO = buildError('El estado del semáforo no es válido', 'el semáforo', 'Elige «vencido» o «vence-pronto», o quita el filtro');
+const ORDENES = ['nombre', 'fecha_limite'];
+const ERROR_ORDEN = buildError('El orden no es válido', 'el orden', 'Elige «nombre» o «fecha_limite», o quita el parámetro');
 const errorDeCampo = (queOcurrio, campo, queHacer) => ({ ...buildError(queOcurrio, campo, queHacer), campo });
 
 /** Interpreta `AAAA-MM-DD` sin pasar por `new Date('AAAA-MM-DD')` (se leería como UTC). */
@@ -152,7 +154,8 @@ const veTodosLosClientes = (usuario) => usuario.rol === 'administrador';
 
 /**
  * GET /cumplimientos?periodo=AAAA-MM — Tablero del mes (clientes del alcance con sus obligaciones).
- * Opcionales: `contadorId` (solo alcance total), `semaforo` (`vencido` o `vence-pronto`). La respuesta trae
+ * Opcionales: `contadorId` (solo alcance total), `semaforo` (`vencido` o `vence-pronto`), `orden` (`nombre` por omisión o
+ * `fecha_limite`, rebanada 122). La respuesta trae
  * `totales` del mes de todos los clientes del alcance de quien consulta (y del filtro por contador), sin página ni búsqueda.
  */
 async function tableroDelMes(req, res) {
@@ -170,6 +173,11 @@ async function tableroDelMes(req, res) {
     if (!SEMAFOROS_FILTRABLES.includes(req.query.semaforo)) return res.status(400).json(ERROR_SEMAFORO);
     semaforo = req.query.semaforo;
   }
+  let orden = 'nombre';
+  if (req.query.orden !== undefined) {
+    if (!ORDENES.includes(req.query.orden)) return res.status(400).json(ERROR_ORDEN);
+    orden = req.query.orden;
+  }
   const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, MAX_BUSQUEDA) : '';
   const pagina = acotar(req.query.pagina, 1, Number.MAX_SAFE_INTEGER, 1);
   const limite = acotar(req.query.limite, 1, LIMITE_MAXIMO, LIMITE_POR_OMISION);
@@ -179,6 +187,7 @@ async function tableroDelMes(req, res) {
     limite,
     contadorId,
     semaforo,
+    orden,
     // Todos reciben los totales de su propio alcance (rebanada 117); el filtro por contador sigue siendo del administrador.
     conTotales: true,
   });

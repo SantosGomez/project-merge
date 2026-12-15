@@ -49,6 +49,7 @@ const MINIMOS = {
   'cumplimientosTablero.test.js': 18,
   'cumplimientosTotales.test.js': 14,
   'cumplimientosFechaLimite.test.js': 7,
+  'cumplimientosOrden.test.js': 10,
   'fechaLimiteCumplimiento.test.js': 7,
   'semaforoCumplimientoParidad.test.js': 3,
   'consolidarClientesRepetidos.test.js': 22,
