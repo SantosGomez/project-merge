@@ -22,6 +22,7 @@ const ETIQUETAS_SEGUIMIENTO = {
   cartera_clientes: 'Modificar mi cartera de clientes',
   cumplimientos: 'Cumplimientos',
   resumen_despacho: 'Resumen del despacho',
+  obligaciones_ajustes: 'Días límite de obligaciones (Ajustes)',
 };
 
 /**

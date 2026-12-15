@@ -264,21 +264,32 @@ const tienePermisoDeClientes = (sesion) =>
   nivelEn(sesion, MODULOS.seguimiento, 'clientes_ajustes') === 'edicion'
 
 /**
+ * Si la sesión tiene «edicion» en «Días límite de obligaciones (Ajustes)» (121): administrador y sistemas lo
+ * traen por su rol; un contador lo recibe por excepción. Con solo «lectura» no hay nada que hacer en la pestaña.
+ * @param {{ permisos?: Object }|null|undefined} sesion - store de sesión.
+ */
+const tienePermisoDeObligaciones = (sesion) =>
+  nivelEn(sesion, MODULOS.seguimiento, 'obligaciones_ajustes') === 'edicion'
+
+/**
  * Quién ve el botón «Ajustes» del selector: administrador, sistemas, recepcionista y quien tiene
- * «Modificar clientes (Ajustes)» (en ese caso solo ve la pestaña «Clientes»).
+ * «Modificar clientes (Ajustes)» (solo ve la pestaña «Clientes») o «Días límite de obligaciones (Ajustes)»
+ * (solo ve la pestaña «Obligaciones»).
  * @param {string|null|undefined} rol - rol general de la cuenta.
  * @param {{ permisos?: Object }|null} [sesion] - store de sesión (sin ella solo cuenta el rol).
  */
 export const puedeAbrirAjustes = (rol, sesion) =>
   [PROFILES.administrador, PROFILES.sistema, PROFILES.recepcionista].includes(rol) ||
-  tienePermisoDeClientes(sesion)
+  tienePermisoDeClientes(sesion) ||
+  tienePermisoDeObligaciones(sesion)
 
 /**
  * Pestañas de Ajustes que ve la sesión. «Clientes»: administrador, sistemas, recepcionista y quien tiene
  * «Modificar clientes (Ajustes)». «Usuarios»: administrador, sistemas y la recepcionista con la sección
- * «Directorio» (65d); quien solo tiene el permiso de clientes no la ve.
+ * «Directorio» (65d); quien solo tiene el permiso de clientes no la ve. «Obligaciones» (121): quien tiene
+ * «Días límite de obligaciones (Ajustes)» (administrador y sistemas por su rol, un contador por excepción).
  * @param {{ rol?: string, permisos?: Object }|null} sesion - store de sesión.
- * @returns {{ clientes: boolean, usuarios: boolean }}
+ * @returns {{ clientes: boolean, usuarios: boolean, obligaciones: boolean }}
  */
 export const pestanasDeAjustes = (sesion) => {
   const rol = sesion?.rol
@@ -289,6 +300,7 @@ export const pestanasDeAjustes = (sesion) => {
     usuarios:
       delDespacho ||
       (recepcionista && nivelEn(sesion, MODULOS.seguimiento, 'directorio') !== 'sin_acceso'),
+    obligaciones: delDespacho || tienePermisoDeObligaciones(sesion),
   }
 }
 

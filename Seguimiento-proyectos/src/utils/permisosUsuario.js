@@ -50,6 +50,11 @@ const SECCIONES = Object.freeze({
       nombre: 'Cumplimientos',
       ayuda: 'Seguimiento mensual de las obligaciones fiscales de cada cliente de su cartera.',
     },
+    obligaciones_ajustes: {
+      nombre: 'Días límite de obligaciones (Ajustes)',
+      ayuda:
+        'Cambiar en Ajustes el día del mes siguiente en que vence cada obligación de Cumplimientos. No crea ni borra obligaciones.',
+    },
     resumen_despacho: {
       nombre: 'Resumen del despacho',
       ayuda:

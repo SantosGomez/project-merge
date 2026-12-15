@@ -209,4 +209,43 @@ async function guardarCelda(req, res) {
   return res.status(200).json({ cumplimiento: resultado.celda });
 }
 
-module.exports = { listarContadores, listarObligaciones, obligacionesDelCliente, guardarObligacionesDelCliente, tableroDelMes, guardarCelda };
+const ERROR_DIA_LIMITE = buildError(
+  'El día límite no es válido',
+  'el campo dia_limite',
+  'Escribe un número entero del 1 al 31, o déjalo vacío para capturar la fecha a mano'
+);
+const ERROR_OBLIGACION_NO_ENCONTRADA = buildError(
+  'No se encontró la obligación',
+  'la obligación',
+  'Actualiza la lista y elige una obligación que aparezca en ella'
+);
+
+/**
+ * GET /ajustes/obligaciones — Obligaciones activas con su día límite (rebanada 121). El permiso lo exige la ruta.
+ * @param {Object} req - Petición Express.
+ * @param {Object} res - Respuesta Express.
+ */
+async function listarObligacionesConDia(req, res) {
+  return res.status(200).json({ obligaciones: await CumplimientoModel.listarObligacionesConDia() });
+}
+
+/**
+ * PATCH /ajustes/obligaciones/:id — Cambia solo el día límite de una obligación (entero 1–31 o null). Rebanada 121.
+ * @param {Object} req - Petición Express.
+ * @param {Object} res - Respuesta Express.
+ */
+async function cambiarDiaLimite(req, res) {
+  const id = parseCounterId(req.params.id);
+  if (id === null) return res.status(400).json(ERROR_OBLIGACION_ID);
+  const cuerpo = req.body || {};
+  const dia = cuerpo.dia_limite;
+  const valido = dia === null || (typeof dia === 'number' && Number.isInteger(dia) && dia >= 1 && dia <= 31);
+  if (!valido) return res.status(400).json(ERROR_DIA_LIMITE);
+
+  const obligacion = await CumplimientoModel.actualizarDiaLimite(id, dia);
+  if (!obligacion) return res.status(404).json(ERROR_OBLIGACION_NO_ENCONTRADA);
+  bitacora.registrar('obligacion_dia_limite_cambiado', req, { obligacionId: id, diaLimite: dia === null ? 'vacio' : dia });
+  return res.status(200).json({ obligacion });
+}
+
+module.exports = { listarContadores, listarObligaciones, obligacionesDelCliente, guardarObligacionesDelCliente, tableroDelMes, guardarCelda, listarObligacionesConDia, cambiarDiaLimite };

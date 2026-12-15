@@ -40,6 +40,8 @@ const ESPERADO_SEGUIMIENTO = {
   cumplimientos: { administrador: 'edicion', contador: 'edicion' },
   // Rebanada 105: ningún rol la tiene por omisión; solo el contador la recibe por excepción.
   resumen_despacho: {},
+  // Rebanada 121: administrador y sistemas por su rol; un contador la recibe por excepción.
+  obligaciones_ajustes: { administrador: 'edicion', usuarios_de_sistema: 'edicion' },
 };
 const ROLES_SEGUIMIENTO = ['administrador', 'contador', 'auxiliar', 'recepcionista', 'administrativo', 'usuarios_de_sistema'];
 
@@ -73,6 +75,15 @@ describe('catálogo de permisos por sección', () => {
       quienesPuedenRecibir('seguimiento', 'clientes_ajustes'),
       'contadores y administrativos',
     );
+  });
+
+  test('«Días límite de obligaciones (Ajustes)» solo la puede recibir el contador (121)', () => {
+    assert.strictEqual(puedeRecibirSeccion('seguimiento', 'contador', 'obligaciones_ajustes'), true);
+    for (const rol of ['administrador', 'usuarios_de_sistema', 'auxiliar', 'recepcionista', 'administrativo']) {
+      assert.strictEqual(puedeRecibirSeccion('seguimiento', rol, 'obligaciones_ajustes'), false, rol);
+    }
+    assert.strictEqual(nombreSeccionRestringida('obligaciones_ajustes'), 'Días límite de obligaciones (Ajustes)');
+    assert.strictEqual(quienesPuedenRecibir('seguimiento', 'obligaciones_ajustes'), 'contadores');
   });
 
   test('«Modificar mi cartera de clientes» solo la pueden recibir contador y auxiliar (100)', () => {

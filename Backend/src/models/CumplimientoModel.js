@@ -19,6 +19,28 @@ async function listarObligaciones() {
 }
 
 /**
+ * Rebanada 121: obligaciones activas con su día límite (día del mes siguiente; null = captura manual), para Ajustes.
+ * @returns {Promise<Array<{ id: number, nombre: string, dia_limite: number|null }>>}
+ */
+async function listarObligacionesConDia() {
+  const filas = await query('SELECT id, nombre, dia_limite FROM cumplimiento_obligaciones WHERE activo = 1 ORDER BY id ASC');
+  return filas.map((fila) => ({ id: fila.id, nombre: fila.nombre, dia_limite: fila.dia_limite }));
+}
+
+/**
+ * Rebanada 121: cambia solo el día límite de una obligación activa.
+ * @param {number} id - Id de la obligación.
+ * @param {number|null} dia - Entero 1–31 o null.
+ * @returns {Promise<{ id: number, nombre: string, dia_limite: number|null }|null>} La obligación ya actualizada, o null si no existe o está inactiva.
+ */
+async function actualizarDiaLimite(id, dia) {
+  const resultado = await query('UPDATE cumplimiento_obligaciones SET dia_limite = ? WHERE id = ? AND activo = 1', [dia, id]);
+  if (!resultado.affectedRows) return null;
+  const [fila] = await query('SELECT id, nombre, dia_limite FROM cumplimiento_obligaciones WHERE id = ?', [id]);
+  return { id: fila.id, nombre: fila.nombre, dia_limite: fila.dia_limite };
+}
+
+/**
  * @param {number} clienteId - Id del cliente.
  * @param {{ id: number|string, rol: string }} usuario - `req.user`.
  * @param {Function} [ejecutar] - `query` o la función de una transacción.
@@ -279,4 +301,4 @@ async function guardarCelda(clienteId, obligacionId, periodo, datos, usuario) {
   });
 }
 
-module.exports = { listarContadoresConClientes, listarObligaciones, clienteEnAlcance, obligacionesDeCliente, reemplazarObligaciones, listarTablero, guardarCelda };
+module.exports = { listarContadoresConClientes, listarObligaciones, listarObligacionesConDia, actualizarDiaLimite, clienteEnAlcance, obligacionesDeCliente, reemplazarObligaciones, listarTablero, guardarCelda };

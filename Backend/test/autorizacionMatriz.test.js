@@ -139,6 +139,9 @@ const MATRIZ = [
   ['PATCH', '/ajustes/grupos/:x', [ADMIN, SISTEMA], {}],
   ['PUT', '/ajustes/grupos/:x/clientes', [ADMIN, SISTEMA], { clientes: [] }],
   // permisos por sección (rebanada 65a)
+  // rebanada 121: los días límite de las obligaciones (el contador solo entra con la excepción por persona)
+  ['GET', '/ajustes/obligaciones', [ADMIN, SISTEMA]],
+  ['PATCH', '/ajustes/obligaciones/:x', [ADMIN, SISTEMA], {}],
   ['GET', '/ajustes/usuarios/permisos', [ADMIN, SISTEMA]],
   ['GET', '/ajustes/usuarios/:x/permisos', [ADMIN, SISTEMA]],
   ['PUT', '/ajustes/usuarios/:x/permisos', [ADMIN, SISTEMA], { modulos: [] }],

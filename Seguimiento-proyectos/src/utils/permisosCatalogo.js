@@ -42,6 +42,9 @@ export const CATALOGO = {
       // Rebanada 105: «Resumen del equipo» con todo el despacho para un contador de apoyo. Ningún rol la tiene por
       // omisión; solo el contador la recibe por excepción (la útil es «edicion»).
       resumen_despacho: {},
+      // Rebanada 121: cambiar el día límite de cada obligación de Cumplimientos en Ajustes. Administrador y sistemas por
+      // su rol; un contador la recibe por excepción (la útil es «edicion»).
+      obligaciones_ajustes: { administrador: 'edicion', usuarios_de_sistema: 'edicion' },
     },
   },
   documentos: {
@@ -85,6 +88,7 @@ export const ROLES_QUE_PUEDEN_RECIBIR = {
     cartera_clientes: ['contador', 'auxiliar'],
     cumplimientos: ['administrador', 'contador', 'auxiliar'],
     resumen_despacho: ['contador'],
+    obligaciones_ajustes: ['contador'],
   },
   documentos: {
     resumen: ['administrador'],

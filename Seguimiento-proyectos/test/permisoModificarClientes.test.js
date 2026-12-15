@@ -97,13 +97,21 @@ describe('quién ve «Ajustes» y qué pestañas', () => {
 
   it('con el permiso solo se ve la pestaña «Clientes»', () => {
     for (const rol of ['contador', 'administrativo']) {
-      assert.deepEqual(pestanasDeAjustes(conPermiso(rol)), { clientes: true, usuarios: false }, rol)
+      assert.deepEqual(
+        pestanasDeAjustes(conPermiso(rol)),
+        { clientes: true, usuarios: false, obligaciones: false },
+        rol,
+      )
     }
   })
 
   it('administrador y sistemas ven las dos; la recepcionista, «Clientes» y «Usuarios» solo con el directorio', () => {
     for (const rol of ['administrador', 'usuarios_de_sistema']) {
-      assert.deepEqual(pestanasDeAjustes({ rol, permisos: {} }), { clientes: true, usuarios: true })
+      assert.deepEqual(pestanasDeAjustes({ rol, permisos: {} }), {
+        clientes: true,
+        usuarios: true,
+        obligaciones: true,
+      })
     }
     const recepcionista = (directorio) => ({
       rol: 'recepcionista',
@@ -112,10 +120,12 @@ describe('quién ve «Ajustes» y qué pestañas', () => {
     assert.deepEqual(pestanasDeAjustes(recepcionista('lectura')), {
       clientes: true,
       usuarios: true,
+      obligaciones: false,
     })
     assert.deepEqual(pestanasDeAjustes(recepcionista('sin_acceso')), {
       clientes: true,
       usuarios: false,
+      obligaciones: false,
     })
   })
 })

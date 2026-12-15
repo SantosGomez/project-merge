@@ -78,6 +78,29 @@ export const crearCumplimientosService = (opciones = {}) => {
   }
 
   /**
+   * GET /ajustes/obligaciones (121): obligaciones activas con su día límite (día del mes siguiente; null = captura manual).
+   * @returns {Promise<Array<{ id: number, nombre: string, dia_limite: number|null }>>}
+   */
+  const obtenerObligacionesConDia = async () => {
+    const { data } = await api.get('/ajustes/obligaciones')
+    if (!Array.isArray(data?.obligaciones))
+      throw crearErrorInesperado('los días límite de las obligaciones')
+    return data.obligaciones
+  }
+
+  /**
+   * PATCH /ajustes/obligaciones/:id (121): cambia solo el día límite de una obligación.
+   * @param {number} id - Id de la obligación.
+   * @param {number|null} diaLimite - Entero 1–31 o null (captura manual).
+   * @returns {Promise<{ id: number, nombre: string, dia_limite: number|null }>}
+   */
+  const cambiarDiaLimite = async (id, diaLimite) => {
+    const { data } = await api.patch(`/ajustes/obligaciones/${id}`, { dia_limite: diaLimite })
+    if (!data?.obligacion) throw crearErrorInesperado('la obligación guardada')
+    return data.obligacion
+  }
+
+  /**
    * PUT /cumplimientos/clientes/:clienteId/obligaciones/:obligacionId/:periodo: guarda la celda del mes.
    * @param {number} clienteId
    * @param {number} obligacionId
@@ -101,6 +124,8 @@ export const crearCumplimientosService = (opciones = {}) => {
     obtenerTablero,
     obtenerContadores,
     guardarCelda,
+    obtenerObligacionesConDia,
+    cambiarDiaLimite,
   }
 }
 
@@ -112,3 +137,5 @@ export const guardarObligacionesDeCliente = servicioPorDefecto.guardarObligacion
 export const obtenerTablero = servicioPorDefecto.obtenerTablero
 export const obtenerContadores = servicioPorDefecto.obtenerContadores
 export const guardarCelda = servicioPorDefecto.guardarCelda
+export const obtenerObligacionesConDia = servicioPorDefecto.obtenerObligacionesConDia
+export const cambiarDiaLimite = servicioPorDefecto.cambiarDiaLimite
