@@ -916,12 +916,21 @@ const opcionDeSeccion = (opcion) => ({
   activa: opcion.ruta === 'auditorias' ? enAuditorias.value : route.name === opcion.ruta,
 })
 
+/**
+ * Honorarios ya sale en el menú de quien trabaja casos (contador y auxiliar) y en el del rol
+ * administrativo, siempre que `veSeccion` lo permita (también con una excepción): no se repite en
+ * «Otras secciones».
+ */
+const yaEstaEnElMenuDelRol = (opcion) =>
+  opcion.seccion === 'honorarios' && (session.trabajaCasos || session.esAdministrativo)
+
 /** Secciones con acceso que el rol de la cuenta no trae: se subieron con una excepción. */
 const opcionesExtraSeguimiento = computed(() =>
   opcionesSeguimiento(session)
     .filter(
       (opcion) =>
-        nivelPorOmision(MODULOS.seguimiento, session.rol, opcion.seccion) === 'sin_acceso',
+        nivelPorOmision(MODULOS.seguimiento, session.rol, opcion.seccion) === 'sin_acceso' &&
+        !yaEstaEnElMenuDelRol(opcion),
     )
     .map(opcionDeSeccion),
 )

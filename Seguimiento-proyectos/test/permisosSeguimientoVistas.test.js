@@ -273,6 +273,16 @@ describe('menú lateral y dock', () => {
     )
   })
 
+  it('Honorarios no se repite en «Otras secciones» cuando el menú del rol ya lo trae (contador con excepción)', () => {
+    assert.match(
+      layout,
+      /const yaEstaEnElMenuDelRol = \(opcion\) =>\s+opcion\.seccion === 'honorarios' && \(session\.trabajaCasos \|\| session\.esAdministrativo\)/,
+    )
+    assert.match(layout, /!yaEstaEnElMenuDelRol\(opcion\)/)
+    // El dock agrega Honorarios en la rama de quien trabaja casos y en la del administrativo.
+    assert.match(layout, /lista\.push\(calendario, honorarios\)/)
+  })
+
   it('el dock oculta lo que está en sin_acceso y agrega lo subido (mismas opciones que el menú lateral)', () => {
     assert.match(
       layout,
