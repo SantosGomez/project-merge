@@ -119,7 +119,27 @@
           <template #prepend><q-icon name="search" /></template>
         </q-input>
       </div>
+
+      <q-btn
+        v-if="puedeEditar && !modoSeleccion"
+        flat
+        no-caps
+        icon="checklist"
+        label="Seleccionar"
+        class="boton-tonal control-touch boton-presionable"
+        @click="modoSeleccion = true"
+      />
     </div>
+
+    <CumplimientosMasivoBarra
+      v-if="modoSeleccion"
+      v-model="seleccion"
+      :ids-pagina="idsPagina"
+      :obligaciones="catalogo"
+      :periodo="periodo"
+      @aplicado="alAplicarMasivo"
+      @cancelar="salirDeSeleccion"
+    />
 
     <CumplimientosTotales
       :totales="totales"
@@ -190,9 +210,17 @@
                 v-for="col in props.cols"
                 :key="col.name"
                 :props="props"
-                :class="`cumplimientos-page__celda cumplimientos-page__celda--${col.name === 'cliente' || col.name === 'acciones' ? col.name : 'obligacion'}`"
+                :class="`cumplimientos-page__celda cumplimientos-page__celda--${['cliente', 'acciones', 'seleccion'].includes(col.name) ? col.name : 'obligacion'}`"
               >
-                <template v-if="col.name === 'cliente'">
+                <template v-if="col.name === 'seleccion'">
+                  <q-checkbox
+                    v-model="seleccion"
+                    :val="props.row.id"
+                    :aria-label="`Seleccionar a ${props.row.nombre}`"
+                    class="control-touch"
+                  />
+                </template>
+                <template v-else-if="col.name === 'cliente'">
                   <div class="cumplimientos-page__recorte">
                     {{ props.row.nombre }}
                     <TooltipRecortado>{{ props.row.nombre }}</TooltipRecortado>
@@ -261,6 +289,14 @@
             class="cumplimientos-page__tarjeta"
           >
             <q-card-section>
+              <q-checkbox
+                v-if="modoSeleccion"
+                v-model="seleccion"
+                :val="cliente.id"
+                :aria-label="`Seleccionar a ${cliente.nombre}`"
+                label="Seleccionar"
+                class="control-touch"
+              />
               <h2 class="cumplimientos-page__tarjeta-titulo">{{ cliente.nombre }}</h2>
               <p v-if="cliente.clave" class="cumplimientos-page__clave">
                 Clave {{ cliente.clave }}
@@ -333,6 +369,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import CumplimientoCeldaDialog from '../components/CumplimientoCeldaDialog.vue'
 import CumplimientoChip from '../components/CumplimientoChip.vue'
+import CumplimientosMasivoBarra from '../components/CumplimientosMasivoBarra.vue'
 import CumplimientosTotales from '../components/CumplimientosTotales.vue'
 import ErrorState from '../components/ErrorState.vue'
 import ObligacionesClienteDialog from '../components/ObligacionesClienteDialog.vue'
@@ -354,6 +391,8 @@ import { desplazarPeriodo } from '../utils/semaforoCumplimiento.js'
  * Rebanada 104c: quien ve todos los clientes (administrador) tiene además el filtro «Contador».
  * Rebanada 117: todos ven las tarjetas de totales del mes de su propio alcance; pulsar «Vencidos» o «Vencen pronto»
  * deja solo los clientes con alguna obligación en ese estado.
+ * Rebanada 123: edición masiva. Con nivel de edición, «Seleccionar» muestra una casilla por cliente y una barra para
+ * marcar una obligación como presentada o pagada en todos los clientes marcados.
  * Rebanada 122: «Ordenar por» (nombre, o la fecha límite más cercana de lo que sigue abierto); se guarda en `?orden=`.
  */
 
@@ -454,6 +493,9 @@ const textoConteo = computed(() => {
 const sinFiltroLocal = (filas) => filas
 
 const columnas = computed(() => [
+  ...(modoSeleccion.value
+    ? [{ name: 'seleccion', label: 'Seleccionar', field: 'id', align: 'left' }]
+    : []),
   { name: 'cliente', label: 'Cliente', field: 'nombre', align: 'left' },
   ...catalogo.value.map((obligacion) => ({
     name: `obligacion-${obligacion.id}`,
@@ -467,6 +509,23 @@ const columnas = computed(() => [
 const celdaDe = (cliente, obligacionId) =>
   cliente.obligaciones.find((celda) => celda.obligacion_id === obligacionId) ?? null
 const idDeCelda = (clienteId, obligacionId) => `${clienteId}-${obligacionId}`
+
+// Edición masiva (123): los ids marcados se conservan al cambiar de página; cambiar de mes, de búsqueda o de filtro no
+// los quita, y el backend omite a quien ya no corresponda.
+const modoSeleccion = ref(false)
+const seleccion = ref([])
+const idsPagina = computed(() => clientes.value.map((cliente) => cliente.id))
+
+const salirDeSeleccion = () => {
+  seleccion.value = []
+  modoSeleccion.value = false
+}
+
+const alAplicarMasivo = () => {
+  seleccion.value = []
+  modoSeleccion.value = false
+  cargar({ enSilencio: true, mensajeFallo: MENSAJE_FALLO_TRAS_GUARDAR })
+}
 
 // Si el mes cambia mientras llega una respuesta, solo vale la de la última petición.
 let ultimaPeticion = 0
@@ -756,6 +815,11 @@ onBeforeUnmount(() => {
 .cumplimientos-page__celda--acciones {
   width: 130px;
   max-width: 130px;
+}
+
+.cumplimientos-page__celda--seleccion {
+  width: 72px;
+  max-width: 72px;
 }
 
 .cumplimientos-page__recorte {

@@ -120,6 +120,19 @@ export const crearCumplimientosService = (opciones = {}) => {
     return data.cumplimiento
   }
 
+  /**
+   * POST /cumplimientos/masivo (123): marca una obligación como presentada o pagada en varios clientes del mes.
+   * @param {{ periodo: string, obligacion_id: number, estado: 'presentado'|'pagado', fecha_cumplimiento: string, cliente_ids: number[] }} datos
+   *   `fecha_cumplimiento` en AAAA-MM-DD.
+   * @returns {Promise<{ actualizados: number, omitidos: Array<{ cliente_id: number, motivo: string }> }>}
+   */
+  const aplicarMasivo = async (datos) => {
+    const { data } = await api.post('/cumplimientos/masivo', datos)
+    if (!Number.isInteger(data?.actualizados) || !Array.isArray(data?.omitidos))
+      throw crearErrorInesperado('el resultado de la edición masiva')
+    return { actualizados: data.actualizados, omitidos: data.omitidos }
+  }
+
   return {
     obtenerObligaciones,
     obtenerObligacionesDeCliente,
@@ -127,6 +140,7 @@ export const crearCumplimientosService = (opciones = {}) => {
     obtenerTablero,
     obtenerContadores,
     guardarCelda,
+    aplicarMasivo,
     obtenerObligacionesConDia,
     cambiarDiaLimite,
   }
@@ -140,5 +154,6 @@ export const guardarObligacionesDeCliente = servicioPorDefecto.guardarObligacion
 export const obtenerTablero = servicioPorDefecto.obtenerTablero
 export const obtenerContadores = servicioPorDefecto.obtenerContadores
 export const guardarCelda = servicioPorDefecto.guardarCelda
+export const aplicarMasivo = servicioPorDefecto.aplicarMasivo
 export const obtenerObligacionesConDia = servicioPorDefecto.obtenerObligacionesConDia
 export const cambiarDiaLimite = servicioPorDefecto.cambiarDiaLimite

@@ -311,4 +311,63 @@ async function guardarCelda(clienteId, obligacionId, periodo, datos, usuario) {
   });
 }
 
-module.exports = { listarContadoresConClientes, listarObligaciones, listarObligacionesConDia, actualizarDiaLimite, clienteEnAlcance, obligacionesDeCliente, reemplazarObligaciones, listarTablero, guardarCelda };
+/**
+ * Rebanada 123: marca una obligación como presentada o pagada en varios clientes del mes (todo o nada por transacción).
+ * Solo aplica a clientes activos del alcance con la obligación asignada; a los demás los omite con su motivo
+ * (`fuera_de_alcance` incluye ids inexistentes e inactivos, para no revelar cuáles existen). Escribe solo estado,
+ * fecha de cumplimiento y `actualizado_por`: no toca observaciones ni la fecha límite de una celda que ya existe; si la
+ * celda no existe nace con la fecha límite propuesta del catálogo (o sin ella).
+ * @param {{ periodo: string, obligacionId: number, estado: 'presentado'|'pagado', fechaCumplimiento: string, clienteIds: number[] }} datos
+ * @param {{ id: number|string, rol: string }} usuario - `req.user`.
+ * @returns {Promise<{ obligacionInvalida: true }|{ actualizados: number, omitidos: Array<{ cliente_id: number, motivo: string }> }>}
+ */
+async function guardarMasivo({ periodo, obligacionId, estado, fechaCumplimiento, clienteIds }, usuario) {
+  return conTransaccion(async (ejecutar) => {
+    const [obligacion] = await ejecutar('SELECT dia_limite FROM cumplimiento_obligaciones WHERE id = ? AND activo = 1', [obligacionId]);
+    if (!obligacion) return { obligacionInvalida: true };
+    const marcas = clienteIds.map(() => '?').join(', ');
+    const condicion = condicionDeElegibles(usuario);
+    const enAlcance = await ejecutar(`SELECT id FROM clientes WHERE activo = 1 AND id IN (${marcas}) AND ${condicion.sql}`, [
+      ...clienteIds,
+      ...condicion.params,
+    ]);
+    const idsEnAlcance = new Set(enAlcance.map((fila) => Number(fila.id)));
+    const asignados = new Set(
+      (await ejecutar(`SELECT cliente_id FROM cliente_obligaciones WHERE obligacion_id = ? AND cliente_id IN (${marcas})`, [obligacionId, ...clienteIds])).map(
+        (fila) => Number(fila.cliente_id)
+      )
+    );
+    const fechaLimite = calcularFechaLimite(periodo, obligacion.dia_limite);
+    const omitidos = [];
+    let actualizados = 0;
+    for (const clienteId of clienteIds) {
+      if (!idsEnAlcance.has(clienteId)) {
+        omitidos.push({ cliente_id: clienteId, motivo: 'fuera_de_alcance' });
+      } else if (!asignados.has(clienteId)) {
+        omitidos.push({ cliente_id: clienteId, motivo: 'sin_obligacion' });
+      } else {
+        await ejecutar(
+          `INSERT INTO cumplimientos (cliente_id, obligacion_id, periodo, estado, fecha_limite, fecha_cumplimiento, actualizado_por)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE estado = VALUES(estado), fecha_cumplimiento = VALUES(fecha_cumplimiento), actualizado_por = VALUES(actualizado_por)`,
+          [clienteId, obligacionId, periodo, estado, fechaLimite, fechaCumplimiento, Number(usuario.id)]
+        );
+        actualizados += 1;
+      }
+    }
+    return { actualizados, omitidos };
+  });
+}
+
+module.exports = {
+  listarContadoresConClientes,
+  listarObligaciones,
+  listarObligacionesConDia,
+  actualizarDiaLimite,
+  clienteEnAlcance,
+  obligacionesDeCliente,
+  reemplazarObligaciones,
+  listarTablero,
+  guardarCelda,
+  guardarMasivo,
+};

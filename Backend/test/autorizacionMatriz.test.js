@@ -202,6 +202,8 @@ const MATRIZ = [
   // 104c: el filtro por contador es solo del administrador (el contador recibe 403 del controlador)
   ['GET', '/cumplimientos/contadores', [ADMIN]],
   ['PUT', '/cumplimientos/clientes/:x/obligaciones/:x/:x', [ADMIN, CONTADOR], {}],
+  // 123: edición masiva; con cuerpo vacío el periodo no es válido y da 400
+  ['POST', '/cumplimientos/masivo', [ADMIN, CONTADOR], {}],
   // avisos push de cada equipo (cualquier sesión)
   ['GET', '/push/clave', TODOS],
   ['POST', '/push/suscripciones', TODOS, {}],

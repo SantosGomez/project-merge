@@ -218,6 +218,62 @@ async function guardarCelda(req, res) {
   return res.status(200).json({ cumplimiento: resultado.celda });
 }
 
+const MAX_CLIENTES_MASIVO = 500;
+const ESTADOS_MASIVO = ['presentado', 'pagado'];
+const ERROR_MASIVO_ESTADO = buildError('El estado no es válido', 'el estado', 'Elige «presentado» o «pagado»');
+const ERROR_MASIVO_CLIENTES = buildError(
+  'La lista de clientes no es válida',
+  'el campo cliente_ids',
+  `Envía de 1 a ${MAX_CLIENTES_MASIVO} identificadores de clientes, sin repetir`
+);
+const ERROR_MASIVO_OBLIGACION = buildError(
+  'La obligación no está disponible',
+  'la obligación',
+  'Actualiza la lista y elige una obligación activa del catálogo'
+);
+
+/**
+ * POST /cumplimientos/masivo — Marca una obligación como presentada o pagada en varios clientes del mes (rebanada 123).
+ * Cuerpo: `{ periodo, obligacion_id, estado, fecha_cumplimiento?, cliente_ids }`. Sin fecha de cumplimiento usa hoy; no puede
+ * ser futura. Responde `{ actualizados, omitidos: [{ cliente_id, motivo }] }`. El permiso de edición lo exige la ruta.
+ * @param {Object} req - Petición Express.
+ * @param {Object} res - Respuesta Express.
+ */
+async function guardarMasivo(req, res) {
+  const cuerpo = req.body || {};
+  if (typeof cuerpo.periodo !== 'string' || !esMesValido(cuerpo.periodo)) return res.status(400).json(ERROR_PERIODO);
+  const obligacionId =
+    typeof cuerpo.obligacion_id === 'number' || typeof cuerpo.obligacion_id === 'string' ? parseCounterId(cuerpo.obligacion_id) : null;
+  if (obligacionId === null) return res.status(400).json(ERROR_OBLIGACION_ID);
+  if (typeof cuerpo.estado !== 'string' || !ESTADOS_MASIVO.includes(cuerpo.estado)) return res.status(400).json(ERROR_MASIVO_ESTADO);
+  const hoy = formatearFechaISO(new Date());
+  const fecha = leerFecha(cuerpo.fecha_cumplimiento, 'fecha_cumplimiento', 'fecha de cumplimiento');
+  if (fecha.error) return res.status(400).json(fecha.error);
+  if (fecha.valor !== null && fecha.valor > hoy) {
+    return res
+      .status(400)
+      .json(errorDeCampo('La fecha de cumplimiento es posterior a hoy', 'fecha_cumplimiento', 'Escribe la fecha en que se cumplió, hoy o antes'));
+  }
+  const lista = cuerpo.cliente_ids;
+  if (!Array.isArray(lista) || lista.length === 0 || lista.length > MAX_CLIENTES_MASIVO) return res.status(400).json(ERROR_MASIVO_CLIENTES);
+  const clienteIds = lista.map((id) => (typeof id === 'number' || typeof id === 'string' ? parseCounterId(id) : null));
+  if (clienteIds.includes(null) || new Set(clienteIds).size !== clienteIds.length) return res.status(400).json(ERROR_MASIVO_CLIENTES);
+
+  const resultado = await CumplimientoModel.guardarMasivo(
+    { periodo: cuerpo.periodo, obligacionId, estado: cuerpo.estado, fechaCumplimiento: fecha.valor || hoy, clienteIds },
+    req.user
+  );
+  if (resultado.obligacionInvalida) return res.status(400).json(ERROR_MASIVO_OBLIGACION);
+  bitacora.registrar('cumplimientos_masivo', req, {
+    obligacionId,
+    periodo: cuerpo.periodo,
+    estado: cuerpo.estado,
+    actualizados: resultado.actualizados,
+    omitidos: resultado.omitidos.length,
+  });
+  return res.status(200).json({ actualizados: resultado.actualizados, omitidos: resultado.omitidos });
+}
+
 const ERROR_DIA_LIMITE = buildError(
   'El día límite no es válido',
   'el campo dia_limite',
@@ -257,4 +313,4 @@ async function cambiarDiaLimite(req, res) {
   return res.status(200).json({ obligacion });
 }
 
-module.exports = { listarContadores, listarObligaciones, obligacionesDelCliente, guardarObligacionesDelCliente, tableroDelMes, guardarCelda, listarObligacionesConDia, cambiarDiaLimite };
+module.exports = { listarContadores, listarObligaciones, obligacionesDelCliente, guardarObligacionesDelCliente, tableroDelMes, guardarCelda, guardarMasivo, listarObligacionesConDia, cambiarDiaLimite };

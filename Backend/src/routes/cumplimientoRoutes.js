@@ -9,6 +9,7 @@ const {
   guardarObligacionesDelCliente,
   tableroDelMes,
   guardarCelda,
+  guardarMasivo,
 } = require('../controllers/cumplimientoController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
@@ -24,6 +25,9 @@ router.put(
   requierePermiso('seguimiento', 'cumplimientos', 'edicion'),
   asyncHandler(guardarCelda)
 );
+
+// POST /cumplimientos/masivo — Marca una obligación como presentada o pagada en varios clientes (edición; rebanada 123)
+router.post('/masivo', authenticateToken, requierePermiso('seguimiento', 'cumplimientos', 'edicion'), asyncHandler(guardarMasivo));
 
 // GET /cumplimientos/contadores — Contadores con clientes, para el filtro del administrador (lectura; rebanada 104c)
 router.get('/contadores', authenticateToken, requierePermiso('seguimiento', 'cumplimientos', 'lectura'), asyncHandler(listarContadores));
