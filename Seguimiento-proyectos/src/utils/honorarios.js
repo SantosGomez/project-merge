@@ -678,6 +678,31 @@ export const conEncargadoActual = (opciones, fila, encargadoId) => {
   return [...opciones, { value: encargadoId, label: fila.encargado_nombre }]
 }
 
+/**
+ * Clientes para el selector de Recepción de documentos (`{ id, clave, razonSocial, rfc }`). Al editar, el
+ * cliente de la fila sale aunque la lista no lo traiga (p. ej. inactivo), para no perder el valor.
+ * @param {Array<{ id: number, clave: string|null, nombre: string, rfc?: string|null }>} [clientes] - opciones de la API.
+ * @param {Object|null} fila - fila que se edita; null en el alta.
+ * @param {number|null} clienteId - cliente elegido ahora en el formulario.
+ */
+export const clientesParaSelector = (clientes, fila, clienteId) => {
+  const lista = (clientes ?? []).map((c) => ({
+    id: c.id,
+    clave: c.clave ?? null,
+    razonSocial: c.nombre,
+    rfc: c.rfc ?? null,
+  }))
+  if (fila && clienteId === fila.cliente_id && !lista.some((c) => c.id === clienteId)) {
+    lista.push({
+      id: clienteId,
+      clave: fila.cliente_clave ?? null,
+      razonSocial: fila.cliente_nombre,
+      rfc: null,
+    })
+  }
+  return lista
+}
+
 /** @returns {boolean} true si se eligió un cliente distinto del anterior (el mismo cliente no cambia el caso). */
 export const clienteCambio = (anterior, nuevo) => (anterior ?? null) !== (nuevo ?? null)
 

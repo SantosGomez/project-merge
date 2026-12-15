@@ -11,6 +11,7 @@ import {
   campoDeHonorarioConError,
   cambiosDeHonorario,
   clienteCambio,
+  clientesParaSelector,
   conEncargadoActual,
   centavosAMonto,
   centesimasAPorcentaje,
@@ -549,17 +550,52 @@ describe('correcciones de la revisión de 66d', () => {
     assert.doesNotMatch(dialogo, /servicioClientes = \{ buscarClientes,/)
   })
 
-  it('sin resultados, el buscador de clientes de Honorarios da su propia ayuda (no la de la cartera)', () => {
-    const selector = leer('../src/components/SelectorCliente.vue')
+  it('el cliente se elige con el selector de Recepción de documentos (117), no con SelectorCliente', () => {
     const dialogo = leer('../src/components/HonorarioFormDialog.vue')
-    // La ayuda propia reemplaza a la de la cartera y las demás pantallas conservan la de siempre.
-    assert.match(selector, /ayudaSinResultados: \{\s*type: String,\s*default: '',/)
-    assert.match(selector, /<span v-if="ayudaSinResultados">\{\{ ayudaSinResultados \}\}<\/span>/)
-    assert.match(selector, /<span v-else-if="session\.trabajaCasos">/)
     assert.match(
       dialogo,
-      /ayuda-sin-resultados="Si el cliente no existe o está inactivo, dalo de alta o actívalo en Ajustes → Clientes\."/,
+      /import SelectorClienteDialogo from '@\/modulos\/documentos\/components\/SelectorClienteDialogo\.vue'/,
     )
+    assert.match(dialogo, /<SelectorClienteDialogo[\s\S]*?:clientes="opcionesCliente"/)
+    assert.match(dialogo, /<SelectorClienteDialogo[\s\S]*?:seleccionado="form\.clienteId"/)
+    assert.match(dialogo, /<SelectorClienteDialogo[\s\S]*?@elegir="elegirCliente"/)
+    assert.doesNotMatch(dialogo, /<SelectorCliente(?!Dialogo)|SelectorCliente\.vue/)
+    assert.doesNotMatch(dialogo, /servicioClientes/)
+    // Campo de solo lectura que abre el diálogo con clic, Enter o Espacio, con su etiqueta asociada.
+    assert.match(dialogo, /for="honorario-cliente"/)
+    assert.match(dialogo, /<q-input[\s\S]*?readonly[\s\S]*?@click="abrirSelectorCliente"/)
+    assert.match(dialogo, /@keydown\.enter\.prevent="abrirSelectorCliente"/)
+    assert.match(dialogo, /@keydown\.space\.prevent="abrirSelectorCliente"/)
+    // La lista completa se carga al abrir y se pasa por opcionesDeClientes.
+    assert.match(dialogo, /opcionesDeClientes\(/)
+    assert.match(dialogo, /cargarClientes\(\)/)
+    assert.match(dialogo, /clientesParaSelector\(/)
+    // La ayuda para un cliente que no existe o está inactivo se conserva.
+    assert.match(dialogo, /Cliente activo del catálogo\./)
+    assert.match(dialogo, /dalo de alta o actívalo en Ajustes →\s+Clientes\./)
+  })
+
+  it('al editar, el cliente de la fila sale en la lista aunque no venga en ella (inactivo)', () => {
+    const lista = [{ id: 1, clave: '0001', nombre: 'Uno SA', rfc: 'UNO010101AAA' }]
+    const filaInactivo = { cliente_id: 9, cliente_clave: '0009', cliente_nombre: 'Inactivo SA' }
+    const sinActual = clientesParaSelector(lista, null, null)
+    assert.deepEqual(sinActual, [
+      { id: 1, clave: '0001', razonSocial: 'Uno SA', rfc: 'UNO010101AAA' },
+    ])
+    const conActual = clientesParaSelector(lista, filaInactivo, 9)
+    assert.deepEqual(
+      conActual.map((c) => c.id),
+      [1, 9],
+    )
+    assert.equal(conActual[1].razonSocial, 'Inactivo SA')
+    assert.equal(conActual[1].clave, '0009')
+    // Si ya viene en la lista, no se duplica; si se eligió otro cliente, no se agrega.
+    assert.equal(
+      clientesParaSelector([...lista, { id: 9, nombre: 'X' }], filaInactivo, 9).length,
+      2,
+    )
+    assert.equal(clientesParaSelector(lista, filaInactivo, 1).length, 1)
+    assert.deepEqual(clientesParaSelector(undefined, null, null), [])
   })
 })
 

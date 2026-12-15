@@ -77,18 +77,79 @@
             <label for="honorario-cliente" class="form-label"
               >Cliente <span aria-hidden="true" class="required-mark">*</span></label
             >
-            <SelectorCliente
-              v-model="form.clienteId"
-              input-id="honorario-cliente"
-              :actual="clienteActual"
-              :servicio="servicioClientes"
-              ayuda-sin-resultados="Si el cliente no existe o está inactivo, dalo de alta o actívalo en Ajustes → Clientes."
-              requerido
-              describedBy="honorario-cliente-ayuda"
-              :error="errorDeCampo('clienteId')"
-              @update:model-value="alElegirCliente"
+            <!-- El cliente se elige en el diálogo de Recepción de documentos: el campo es de solo lectura y se abre con clic, Enter o Espacio. -->
+            <q-input
+              :model-value="etiquetaCliente"
+              for="honorario-cliente"
+              placeholder="Haz clic para buscar y elegir"
+              readonly
+              outlined
+              dense
+              class="input-moderno"
+              aria-required="true"
+              aria-describedby="honorario-cliente-ayuda"
+              :loading="cargandoClientes"
+              :error="!!errorDeCampo('clienteId')"
+              :error-message="errorDeCampo('clienteId')"
+              @click="abrirSelectorCliente"
+              @keydown.enter.prevent="abrirSelectorCliente"
+              @keydown.space.prevent="abrirSelectorCliente"
+            >
+              <template #prepend><q-icon name="person" /></template>
+              <template #append>
+                <q-btn
+                  v-if="etiquetaCliente"
+                  flat
+                  dense
+                  no-caps
+                  label="Cambiar"
+                  color="dg-acento"
+                  aria-label="Cambiar el cliente"
+                  class="control-touch boton-presionable"
+                  @click.stop="abrirSelectorCliente"
+                />
+                <q-btn
+                  v-else
+                  flat
+                  round
+                  dense
+                  icon="search"
+                  color="dg-acento"
+                  aria-label="Buscar y elegir el cliente"
+                  class="control-touch boton-presionable"
+                  @click.stop="abrirSelectorCliente"
+                >
+                  <q-tooltip>Buscar y elegir el cliente</q-tooltip>
+                </q-btn>
+              </template>
+            </q-input>
+            <SelectorClienteDialogo
+              v-model="selectorClienteAbierto"
+              :clientes="opcionesCliente"
+              :seleccionado="form.clienteId"
+              :grupos="[]"
+              @elegir="elegirCliente"
             />
-            <p id="honorario-cliente-ayuda" class="form-help">Cliente activo del catálogo.</p>
+            <p id="honorario-cliente-ayuda" class="form-help">
+              Cliente activo del catálogo. Si no lo encuentras, dalo de alta o actívalo en Ajustes →
+              Clientes.
+            </p>
+            <div v-if="errorClientes" class="honorario-form__aviso-clientes" role="status">
+              <span>
+                No se pudo cargar la lista de clientes. Puede ser un problema de conexión. Pulsa
+                «Reintentar» para cargarla de nuevo.
+              </span>
+              <q-btn
+                flat
+                no-caps
+                dense
+                label="Reintentar"
+                color="dg-acento"
+                class="control-touch boton-presionable"
+                :loading="cargandoClientes"
+                @click="cargarClientes"
+              />
+            </div>
           </div>
 
           <div class="form-group honorario-form__ancho-completo">
@@ -649,7 +710,8 @@
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 
 import ErrorState from './ErrorState.vue'
-import SelectorCliente from './SelectorCliente.vue'
+import SelectorClienteDialogo from '@/modulos/documentos/components/SelectorClienteDialogo.vue'
+import { opcionesDeClientes } from '@/modulos/documentos/composables/clientesVista.js'
 import {
   buscarClientes,
   crear,
@@ -662,6 +724,7 @@ import {
   cambiosDeHonorario,
   campoDeHonorarioConError,
   clienteCambio,
+  clientesParaSelector,
   conEncargadoActual,
   centavosAMonto,
   datosDeAlta,
@@ -734,13 +797,18 @@ const cargandoCasos = ref(false)
 const errorCasos = ref(false)
 let turnoDeCasos = 0
 
-// `SelectorCliente` solo lee `buscarClientesElegibles`: aquí busca en las opciones de honorarios.
-const servicioClientes = { buscarClientesElegibles: buscarClientes }
+// Clientes activos del catálogo completo (se cargan al abrir) para el selector de Recepción de documentos.
+const clientes = ref([])
+const cargandoClientes = ref(false)
+const errorClientes = ref(false)
+const selectorClienteAbierto = ref(false)
 
-const clienteActual = computed(() =>
-  props.honorario
-    ? { id: props.honorario.cliente_id, nombre: props.honorario.cliente_nombre }
-    : null,
+// Al editar, el cliente de la fila sale aunque no venga en la lista (p. ej. inactivo).
+const opcionesCliente = computed(() =>
+  opcionesDeClientes(clientesParaSelector(clientes.value, props.honorario, form.clienteId)),
+)
+const etiquetaCliente = computed(
+  () => opcionesCliente.value.find((c) => c.value === form.clienteId)?.label ?? '',
 )
 
 const opcionesCaso = computed(() => {
@@ -849,6 +917,29 @@ const cargarEncargados = async () => {
   encargadosFiltrados.value = encargados.value
 }
 
+const cargarClientes = async () => {
+  cargandoClientes.value = true
+  errorClientes.value = false
+  try {
+    clientes.value = await buscarClientes()
+  } catch {
+    errorClientes.value = true
+  } finally {
+    cargandoClientes.value = false
+  }
+}
+
+const abrirSelectorCliente = () => {
+  if (!guardando.value && !cargandoClientes.value && !errorClientes.value) {
+    selectorClienteAbierto.value = true
+  }
+}
+
+const elegirCliente = (id) => {
+  form.clienteId = id
+  alElegirCliente(id)
+}
+
 const filtrarEncargados = (texto, update) => {
   const buscado = texto.trim().toLocaleLowerCase('es')
   update(() => {
@@ -884,6 +975,7 @@ watch(dialogoAbierto, (abierto) => {
   if (!abierto) return
   reiniciarFormulario()
   cargarEncargados()
+  cargarClientes()
   cargarCasos(form.clienteId)
 })
 
@@ -1025,6 +1117,16 @@ const guardar = async () => {
   font-size: 0.85rem;
   line-height: 1.45;
   white-space: normal;
+}
+
+.honorario-form__aviso-clientes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--dg-texto-secundario);
+  font-size: 0.85rem;
+  line-height: 1.45;
 }
 
 .honorario-form__actions {

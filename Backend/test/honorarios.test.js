@@ -694,7 +694,7 @@ describe('listas para elegir en el formulario (66d)', () => {
       const idsClientes = clientes.body.clientes.map((c) => c.id);
       assert.ok(idsClientes.includes(cliente.id) && idsClientes.includes(otroCliente.id));
       assert.ok(!idsClientes.includes(clienteInactivo.id), 'un cliente inactivo no se ofrece');
-      assert.deepStrictEqual(Object.keys(clientes.body.clientes[0]).sort(), ['clave', 'id', 'nombre']);
+      assert.deepStrictEqual(Object.keys(clientes.body.clientes[0]).sort(), ['clave', 'id', 'nombre', 'rfc']);
       const filtrado = await pedir(quien, 'GET', `/honorarios/opciones/clientes?q=${encodeURIComponent(cliente.nombre)}`);
       assert.deepStrictEqual(filtrado.body.clientes.map((c) => c.id), [cliente.id]);
 
@@ -732,6 +732,19 @@ describe('listas para elegir en el formulario (66d)', () => {
     assert.match(larga.body.mensaje, /sobre el campo q/);
     const justa = await pedir('administrador', 'GET', `/honorarios/opciones/clientes?q=${'a'.repeat(100)}`);
     assert.strictEqual(justa.statusCode, 200);
+  });
+
+  test('con más de 50 clientes activos salen todos (sin tope) y los inactivos no (rebanada 117)', async () => {
+    const creados = [];
+    for (let i = 0; i < 55; i += 1) creados.push(await crearClienteDePrueba(cuentas.contador.id));
+    const r = await pedir('administrador', 'GET', '/honorarios/opciones/clientes');
+    assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
+    const ids = new Set(r.body.clientes.map((c) => c.id));
+    assert.ok(creados.every((c) => ids.has(c.id)), 'faltan clientes activos de prueba');
+    assert.ok(!ids.has(clienteInactivo.id), 'un cliente inactivo no se ofrece');
+    const [{ total }] = await query('SELECT COUNT(*) AS total FROM clientes WHERE activo = 1');
+    assert.strictEqual(r.body.clientes.length, Number(total));
+    assert.ok(r.body.clientes.length > 50);
   });
 
   test('contador sin excepción, auxiliar, recepcionista y sistemas reciben 403 en las tres listas', async () => {

@@ -208,7 +208,9 @@ async function casoEsDelCliente(casoId, clienteId) {
   return Boolean(fila);
 }
 
-const LIMITE_CLIENTES_OPCIONES = 50;
+// Tope de seguridad, no de paginación: el selector del formulario necesita el catálogo activo completo
+// (hoy ~210 clientes) y filtra en el navegador.
+const LIMITE_CLIENTES_OPCIONES = 5000;
 const LIMITE_CASOS_OPCIONES = 200;
 
 /** Escapa `%`, `_` y `\` para usar un texto en un LIKE. */
@@ -221,12 +223,12 @@ async function listarEncargados() {
 
 /**
  * @param {string} texto - Filtro por clave o razón social (puede ir vacío).
- * @returns {Promise<Array<{id: number, clave: string|null, nombre: string}>>} Clientes activos del catálogo.
+ * @returns {Promise<Array<{id: number, clave: string|null, nombre: string, rfc: string|null}>>} Clientes activos del catálogo.
  */
 async function listarClientesActivos(texto) {
   const patron = `%${escaparComodines(texto)}%`;
   return query(
-    `SELECT id, clave, nombre FROM clientes WHERE activo = 1 AND (nombre LIKE ? OR clave LIKE ?)
+    `SELECT id, clave, nombre, rfc FROM clientes WHERE activo = 1 AND (nombre LIKE ? OR clave LIKE ?)
      ORDER BY nombre ASC, id ASC LIMIT ${LIMITE_CLIENTES_OPCIONES}`,
     [patron, patron],
   );
