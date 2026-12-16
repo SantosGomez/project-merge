@@ -15,10 +15,18 @@
       <div class="cronometro-activo__texto">
         <p class="cronometro-activo__titulo">
           Cronómetro en marcha:
-          <strong>{{ cronometro.activo.cliente }}</strong>
-          <span class="cronometro-activo__tipo">
-            · {{ cronometro.activo.tipo }} · {{ etiquetaDeMes(cronometro.activo.mes) }}
-          </span>
+          <template v-if="enProyecto">
+            <strong>{{ cronometro.activo.proyecto_nombre }}</strong>
+            <span class="cronometro-activo__tipo">
+              · {{ TIPO_PROYECTO_ESPECIAL }} · {{ etiquetaDeMes(cronometro.activo.mes) }}
+            </span>
+          </template>
+          <template v-else>
+            <strong>{{ cronometro.activo.cliente }}</strong>
+            <span class="cronometro-activo__tipo">
+              · {{ cronometro.activo.tipo }} · {{ etiquetaDeMes(cronometro.activo.mes) }}
+            </span>
+          </template>
         </p>
         <p v-if="cronometro.masDeDiezHoras" class="cronometro-activo__aviso">
           <q-icon name="warning_amber" size="18px" aria-hidden="true" />
@@ -40,7 +48,7 @@
         class="control-touch boton-presionable"
         :loading="deteniendo"
         :disable="deteniendo"
-        :aria-label="`Detener el cronómetro: ${cronometro.activo.cliente}, ${cronometro.activo.tipo}`"
+        :aria-label="`Detener el cronómetro: ${nombreAccesibleDeBloque(cronometro.activo)}`"
         @click="detener"
       >
       </q-btn>
@@ -59,8 +67,12 @@
       >
         <q-icon name="timer" size="22px" aria-hidden="true" />
         <span class="cronometro-fijo__texto">
-          <strong>{{ cronometro.activo.cliente }}</strong>
-          <span class="cronometro-fijo__tipo"> · {{ cronometro.activo.tipo }}</span>
+          <strong>{{
+            enProyecto ? cronometro.activo.proyecto_nombre : cronometro.activo.cliente
+          }}</strong>
+          <span class="cronometro-fijo__tipo">
+            · {{ enProyecto ? TIPO_PROYECTO_ESPECIAL : cronometro.activo.tipo }}</span
+          >
         </span>
         <span class="cronometro-fijo__reloj" aria-hidden="true">
           {{ formatearCronometro(cronometro.segundos) }}
@@ -74,7 +86,7 @@
           class="control-touch boton-presionable"
           :loading="deteniendo"
           :disable="deteniendo"
-          :aria-label="`Detener el cronómetro: ${cronometro.activo.cliente}, ${cronometro.activo.tipo}`"
+          :aria-label="`Detener el cronómetro: ${nombreAccesibleDeBloque(cronometro.activo)}`"
           @click="detener"
         >
         </q-btn>
@@ -84,22 +96,31 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 
 import ContadorRodante from './ContadorRodante.vue'
 import { useCronometroStore } from '../stores/cronometro.js'
-import { etiquetaDeMes, formatearCronometro, formatearDuracion } from '../utils/actividades.js'
+import {
+  TIPO_PROYECTO_ESPECIAL,
+  descripcionDeBloque,
+  esDeProyecto,
+  etiquetaDeMes,
+  formatearCronometro,
+  formatearDuracion,
+  nombreAccesibleDeBloque,
+} from '../utils/actividades.js'
 
 /*
  * Aviso fijo del cronómetro en marcha. Va arriba de las tres vistas de «Mis actividades», con cliente,
- * tipo, mes, tiempo transcurrido y «Detener». El tiempo está en un `role="timer"` (no se anuncia cada
+ * tipo (o el nombre del proyecto especial), mes, tiempo transcurrido y «Detener». El tiempo está en un `role="timer"` (no se anuncia cada
  * segundo). Este componente es quien enciende el reloj del store mientras haya un cronómetro. Cuando el
  * aviso queda fuera de la pantalla (al desplazarte por la lista), una barra fija abajo lo sustituye.
  */
 const $q = useQuasar()
 const cronometro = useCronometroStore()
 const deteniendo = ref(false)
+const enProyecto = computed(() => esDeProyecto(cronometro.activo))
 
 let temporizador = null
 const apagarReloj = () => {
@@ -153,7 +174,7 @@ const detener = async () => {
   if (ok) {
     $q.notify({
       type: 'positive',
-      message: `Cronómetro detenido: se guardaron ${formatearDuracion(bloque.minutos)} en «${bloque.cliente}», ${bloque.tipo}.`,
+      message: `Cronómetro detenido: se guardaron ${formatearDuracion(bloque.minutos)} en ${descripcionDeBloque(bloque)}.`,
       timeout: 5000,
     })
   } else {

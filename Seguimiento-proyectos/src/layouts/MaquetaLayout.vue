@@ -483,6 +483,28 @@
               </q-item>
             </template>
 
+            <!-- Proyectos especiales (128): lo ve quien tiene nivel lectura o edición en la sección, sea cual sea su rol. -->
+            <template v-if="!enDocumentos && veSeccion('proyectos')">
+              <q-item-label header>Proyectos</q-item-label>
+              <q-item
+                clickable
+                v-ripple
+                class="q-item--nav"
+                active-class="q-item--nav-activo"
+                :to="{ name: 'proyectos' }"
+                :aria-current="paginaActual('proyectos')"
+                aria-label="Ir a Proyectos especiales"
+              >
+                <q-item-section avatar>
+                  <q-icon name="folder_special" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>Proyectos</q-item-label>
+                  <q-item-label caption>Proyectos especiales del despacho</q-item-label>
+                </q-item-section>
+              </q-item>
+            </template>
+
             <!-- Unión con documentos: menú del módulo de documentos (según el rol dentro del módulo). -->
             <template v-if="enDocumentos">
               <q-item-label header>Recepción de documentos</q-item-label>
@@ -1040,9 +1062,19 @@ const opcionesDock = computed(() => {
     lista.push(calendario)
   }
   // Las secciones sin acceso se ocultan y las que se subieron con una excepción se agregan al final (65d).
+  // Proyectos especiales (128) sale a quien tiene la sección, con cualquier rol.
+  const proyectos = opcion(
+    'proyectos',
+    'Proyectos',
+    'Proyectos especiales del despacho',
+    'folder_special',
+    'proyectos',
+    'Ir a Proyectos especiales',
+  )
   return [
     ...lista.filter((o) => veSeccion(seccionDeRuta(o.clave))),
     ...opcionesExtraSeguimiento.value,
+    ...(veSeccion('proyectos') ? [proyectos] : []),
   ]
 })
 

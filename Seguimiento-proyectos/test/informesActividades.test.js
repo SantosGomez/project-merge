@@ -99,13 +99,14 @@ describe('minutosAHoras y horasDelBloque', () => {
 })
 
 describe('armarCsv', () => {
-  it('empieza con el BOM UTF-8 y el encabezado de nueve columnas, separado por comas', () => {
+  it('empieza con el BOM UTF-8 y el encabezado de diez columnas, separado por comas', () => {
     const csv = armarCsv([])
     assert.equal(csv.charCodeAt(0), 0xfeff)
     assert.deepEqual(COLUMNAS_CSV, [
       'Fecha',
       'Cliente',
       'Tipo',
+      'Proyecto',
       'Inicio',
       'Fin',
       'Minutos',
@@ -113,7 +114,7 @@ describe('armarCsv', () => {
       'Cobrable',
       'A mano',
     ])
-    assert.equal(csv, `${BOM}Fecha,Cliente,Tipo,Inicio,Fin,Minutos,Horas,Cobrable,A mano`)
+    assert.equal(csv, `${BOM}Fecha,Cliente,Tipo,Proyecto,Inicio,Fin,Minutos,Horas,Cobrable,A mano`)
   })
 
   it('arma una fila por bloque, en el orden recibido, con Sí o No', () => {
@@ -122,9 +123,9 @@ describe('armarCsv', () => {
       bloque({ id: 2, fecha: '2026-10-04', minutos: 45, cobrable: false, manual: true }),
     ])
     assert.deepEqual(lineas(csv), [
-      'Fecha,Cliente,Tipo,Inicio,Fin,Minutos,Horas,Cobrable,A mano',
-      '2026-10-05,Abarrotes López,Declaración mensual,09:00,10:30,90,1.50,Sí,No',
-      '2026-10-04,Abarrotes López,Declaración mensual,09:00,10:30,45,0.75,No,Sí',
+      'Fecha,Cliente,Tipo,Proyecto,Inicio,Fin,Minutos,Horas,Cobrable,A mano',
+      '2026-10-05,Abarrotes López,Declaración mensual,—,09:00,10:30,90,1.50,Sí,No',
+      '2026-10-04,Abarrotes López,Declaración mensual,—,09:00,10:30,45,0.75,No,Sí',
     ])
   })
 

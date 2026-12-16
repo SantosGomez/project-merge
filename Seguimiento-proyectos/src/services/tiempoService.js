@@ -1,4 +1,5 @@
 // Servicio del cronómetro y los bloques de tiempo de «Mis actividades».
+// El tiempo es de un renglón (cliente y tipo) o de un proyecto especial (`proyecto_id`, sin cliente ni tipo).
 // Sin Vue, sin Quasar y sin stores; la api se puede inyectar en pruebas.
 
 import { api as apiPorDefecto, crearErrorInesperado } from './api.js'
@@ -11,6 +12,10 @@ import { api as apiPorDefecto, crearErrorInesperado } from './api.js'
  */
 export const crearTiempoService = (opciones = {}) => {
   const api = opciones.api ?? apiPorDefecto
+
+  // Un destino con proyecto se manda solo con el proyecto; uno de renglón, con cliente y tipo.
+  const destino = ({ cliente_id, tipo_id, proyecto_id }) =>
+    proyecto_id !== undefined && proyecto_id !== null ? { proyecto_id } : { cliente_id, tipo_id }
 
   const leerBloque = (data) => {
     if (!data?.bloque) throw crearErrorInesperado('el bloque de tiempo')
@@ -30,12 +35,12 @@ export const crearTiempoService = (opciones = {}) => {
   }
 
   /**
-   * POST /tiempo/iniciar: inicia el cronómetro de un renglón y detiene el que estuviera en marcha.
-   * @param {{ cliente_id: number, tipo_id: number, mes: string }} renglon
+   * POST /tiempo/iniciar: inicia el cronómetro de un renglón o de un proyecto y detiene el que estuviera en marcha.
+   * @param {{ cliente_id?: number, tipo_id?: number, proyecto_id?: number, mes: string }} datos
    * @returns {Promise<{ activo: Object, detenido: Object|null, ahora: string }>}
    */
-  const iniciar = async ({ cliente_id, tipo_id, mes }) => {
-    const { data } = await api.post('/tiempo/iniciar', { cliente_id, tipo_id, mes })
+  const iniciar = async ({ mes, ...datos }) => {
+    const { data } = await api.post('/tiempo/iniciar', { ...destino(datos), mes })
     if (!data?.activo || typeof data.ahora !== 'string') throw crearErrorInesperado('tu cronómetro')
     return { activo: data.activo, detenido: data.detenido ?? null, ahora: data.ahora }
   }
@@ -50,23 +55,34 @@ export const crearTiempoService = (opciones = {}) => {
   }
 
   /**
-   * GET /tiempo: bloques terminados de un renglón.
-   * @param {{ cliente_id: number, tipo_id: number, mes: string }} renglon
+   * GET /tiempo: bloques terminados propios de un renglón o de un proyecto.
+   * @param {{ cliente_id?: number, tipo_id?: number, proyecto_id?: number, mes: string }} datos
    * @returns {Promise<Array<Object>>}
    */
-  const listarBloques = async ({ cliente_id, tipo_id, mes }) => {
-    const { data } = await api.get('/tiempo', { params: { cliente_id, tipo_id, mes } })
+  const listarBloques = async ({ mes, ...datos }) => {
+    const { data } = await api.get('/tiempo', { params: { ...destino(datos), mes } })
     if (!Array.isArray(data?.bloques)) throw crearErrorInesperado('el tiempo registrado')
     return data.bloques
   }
 
   /**
+   * GET /tiempo/proyectos: proyectos activos con el tiempo propio del mes.
+   * @param {string} mes - AAAA-MM.
+   * @returns {Promise<Array<{ id: number, nombre: string, cliente_nombre: string|null, minutos: number }>>}
+   */
+  const listarProyectos = async (mes) => {
+    const { data } = await api.get('/tiempo/proyectos', { params: { mes } })
+    if (!Array.isArray(data?.proyectos)) throw crearErrorInesperado('tus proyectos especiales')
+    return data.proyectos
+  }
+
+  /**
    * POST /tiempo/manual: agrega un bloque de tiempo escrito a mano.
-   * @param {{ cliente_id: number, tipo_id: number, mes: string, minutos: number }} datos
+   * @param {{ cliente_id?: number, tipo_id?: number, proyecto_id?: number, mes: string, minutos: number }} datos
    * @returns {Promise<Object>} el bloque creado.
    */
-  const agregarManual = async ({ cliente_id, tipo_id, mes, minutos }) => {
-    const { data } = await api.post('/tiempo/manual', { cliente_id, tipo_id, mes, minutos })
+  const agregarManual = async ({ mes, minutos, ...datos }) => {
+    const { data } = await api.post('/tiempo/manual', { ...destino(datos), mes, minutos })
     return leerBloque(data)
   }
 
@@ -79,7 +95,15 @@ export const crearTiempoService = (opciones = {}) => {
     await api.delete(`/tiempo/${id}`)
   }
 
-  return { obtenerActivo, iniciar, detener, listarBloques, agregarManual, borrarBloque }
+  return {
+    obtenerActivo,
+    iniciar,
+    detener,
+    listarBloques,
+    listarProyectos,
+    agregarManual,
+    borrarBloque,
+  }
 }
 
 // Servicio por defecto con la instancia de axios real.
@@ -89,5 +113,6 @@ export const obtenerActivo = servicioPorDefecto.obtenerActivo
 export const iniciar = servicioPorDefecto.iniciar
 export const detener = servicioPorDefecto.detener
 export const listarBloques = servicioPorDefecto.listarBloques
+export const listarProyectos = servicioPorDefecto.listarProyectos
 export const agregarManual = servicioPorDefecto.agregarManual
 export const borrarBloque = servicioPorDefecto.borrarBloque

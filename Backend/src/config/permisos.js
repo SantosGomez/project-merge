@@ -45,6 +45,9 @@ const CATALOGO = {
       // Rebanada 121: cambiar el día límite de cada obligación de Cumplimientos en Ajustes. Administrador y sistemas por
       // su rol; un contador la recibe por excepción (la útil es «edicion»).
       obligaciones_ajustes: { administrador: 'edicion', usuarios_de_sistema: 'edicion' },
+      // Rebanada 128: catálogo de proyectos especiales. Por omisión solo el administrador; administrativo y contador la
+      // reciben por excepción. Una excepción «lectura» sí da acceso (consulta la lista sin crear ni editar).
+      proyectos: { administrador: 'edicion' },
     },
   },
   documentos: {
@@ -78,6 +81,7 @@ const ROLES_QUE_PUEDEN_RECIBIR = {
     cumplimientos: ['administrador', 'contador', 'auxiliar'],
     resumen_despacho: ['contador'],
     obligaciones_ajustes: ['contador'],
+    proyectos: ['administrador', 'administrativo', 'contador'],
   },
   documentos: {
     // Decisión del usuario (2026-12-08): el resumen de Documentos es solo del administrador.
@@ -108,6 +112,7 @@ const NOMBRE_SECCION_RESTRINGIDA = {
   cumplimientos: 'Cumplimientos',
   resumen_despacho: 'Resumen del despacho',
   obligaciones_ajustes: 'Días límite de obligaciones (Ajustes)',
+  proyectos: 'Proyectos especiales',
   resumen: 'Resumen (Documentos)',
 };
 const ROL_EN_PLURAL = {

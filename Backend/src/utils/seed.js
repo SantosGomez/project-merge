@@ -211,6 +211,8 @@ async function seedDatabase({ cuentasDemo = debeSembrarCuentasDemo(process.env) 
   await migrarClienteId();
   await migrarHonorarios();
   await migrarCumplimientos();
+  await migrarProyectos();
+  await migrarProyectoEnRegistrosTiempo();
 
   if (!cuentasDemo) return;
 
@@ -743,6 +745,64 @@ async function migrarUnificacion() {
 
   await migrarTablasDocumentos();
   await migrarClienteContador();
+}
+
+/**
+ * Rebanada 128: catálogo de proyectos especiales. Solo CREATE (idempotente, no toca otras tablas).
+ * El nombre es único sin importar mayúsculas (la colación `_general_ci` lo da). Si se borra el cliente, el proyecto
+ * se conserva sin cliente. No hay borrado de proyectos: se cierran con el estado `terminado`.
+ */
+async function migrarProyectos() {
+  await query(`
+    CREATE TABLE IF NOT EXISTS proyectos (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      nombre VARCHAR(150) NOT NULL,
+      descripcion TEXT NULL,
+      cliente_id INT NULL,
+      responsable_id INT NOT NULL,
+      estado ENUM('activo', 'en_pausa', 'terminado') NOT NULL DEFAULT 'activo',
+      fecha_inicio DATE NOT NULL,
+      fecha_fin DATE NULL,
+      creado_por INT NOT NULL,
+      creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_proyectos_nombre (nombre),
+      KEY idx_proyectos_responsable (responsable_id),
+      KEY idx_proyectos_estado (estado),
+      CONSTRAINT fk_proyectos_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL,
+      CONSTRAINT fk_proyectos_responsable FOREIGN KEY (responsable_id) REFERENCES usuarios(id),
+      CONSTRAINT fk_proyectos_creado_por FOREIGN KEY (creado_por) REFERENCES usuarios(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
+}
+
+/**
+ * Rebanada 129: horas por proyecto especial en `registros_tiempo`. Repetible y no destructivo (no borra ni
+ * reescribe filas): `proyecto_id` (llave a `proyectos` con RESTRICT, para no perder horas) e índice por
+ * `(proyecto_id, mes)`; `cliente_id` y `tipo_id` pasan a aceptar NULL. Un bloque es de un renglón (cliente y
+ * tipo, sin proyecto) o de un proyecto (solo proyecto): la restricción CHECK impide mezclarlos. Va después de
+ * `migrarProyectos` porque la llave necesita esa tabla.
+ */
+async function migrarProyectoEnRegistrosTiempo() {
+  const obligatorias = await query(
+    `SELECT COLUMN_NAME AS nombre FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'registros_tiempo'
+        AND COLUMN_NAME IN ('cliente_id', 'tipo_id') AND IS_NULLABLE = 'NO'`
+  );
+  for (const { nombre } of obligatorias) {
+    await query(`ALTER TABLE registros_tiempo MODIFY ${nombre} INT NULL`);
+  }
+  await query('ALTER TABLE registros_tiempo ADD COLUMN IF NOT EXISTS proyecto_id INT NULL');
+  await query('ALTER TABLE registros_tiempo ADD KEY IF NOT EXISTS idx_registros_proyecto (proyecto_id, mes)');
+  await query(
+    `ALTER TABLE registros_tiempo ADD FOREIGN KEY IF NOT EXISTS fk_registros_proyecto (proyecto_id)
+       REFERENCES proyectos(id) ON DELETE RESTRICT`
+  );
+  await query(
+    `ALTER TABLE registros_tiempo ADD CONSTRAINT IF NOT EXISTS chk_registros_destino CHECK (
+       (proyecto_id IS NULL AND cliente_id IS NOT NULL AND tipo_id IS NOT NULL)
+       OR (proyecto_id IS NOT NULL AND cliente_id IS NULL AND tipo_id IS NULL))`
+  );
 }
 
 /**
@@ -1375,6 +1435,7 @@ module.exports = {
   asegurarIndiceUnicoNombre,
   rellenarClienteId,
   migrarHonorarios,
+  migrarProyectos,
   convertirParticipacionesAPorcentaje,
   copiarFechaCobroAlCobro1,
   migrarCobrosDeFechas,

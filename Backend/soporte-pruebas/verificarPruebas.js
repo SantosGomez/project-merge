@@ -20,6 +20,8 @@ const { run } = require('node:test');
 const MINIMOS = {
   'ajustes.test.js': 5,
   'honorarios.test.js': 80,
+  'proyectos.test.js': 30,
+  'informesProyectos.test.js': 10,
   'permisosCatalogo.test.js': 10,
   'permisosPorSeccion.test.js': 27,
   'interruptorSeguimiento.test.js': 15,
@@ -102,7 +104,8 @@ const MINIMOS = {
   'fallosPersistencia.test.js': 7,
   'idsContador.test.js': 6,
   'importarCuentas.test.js': 3,
-  'informesTiempo.test.js': 14,
+  'informesTiempo.test.js': 15,
+  'tiempoProyectos.test.js': 13,
   'inyeccionSql.test.js': 9,
   'jornadaUtils.test.js': 7,
   'jornadas.test.js': 14,

@@ -532,3 +532,45 @@ export const validarMinutosManual = (valor) => {
   }
   return { valido: true, minutos }
 }
+
+// --- Tiempo de proyectos especiales (rebanada 129) ---
+
+/** Texto que ocupa el lugar del tipo de actividad en los avisos de un proyecto. */
+export const TIPO_PROYECTO_ESPECIAL = 'Proyecto especial'
+
+/**
+ * Indica si un bloque de tiempo (o el cronómetro en marcha) es de un proyecto especial y no de un renglón.
+ * @param {Object|null|undefined} bloque - Bloque del servidor (`proyecto_id` NULL si es de un renglón).
+ * @returns {boolean}
+ */
+export const esDeProyecto = (bloque) =>
+  bloque?.proyecto_id !== null && bloque?.proyecto_id !== undefined
+
+/**
+ * A qué se registró el tiempo, para los avisos: el proyecto, o el cliente y el tipo.
+ * @param {Object} bloque - Bloque del servidor.
+ * @returns {string} ««X» (proyecto especial)» o ««Cliente», Tipo»; se lee bien tras «en», «a», «de» y «del».
+ */
+export const descripcionDeBloque = (bloque) =>
+  esDeProyecto(bloque)
+    ? `«${bloque.proyecto_nombre}» (proyecto especial)`
+    : `«${bloque.cliente}», ${bloque.tipo}`
+
+/**
+ * Lo mismo sin comillas, para los `aria-label`.
+ * @param {Object} bloque - Bloque del servidor.
+ * @returns {string}
+ */
+export const nombreAccesibleDeBloque = (bloque) =>
+  esDeProyecto(bloque) ? `proyecto ${bloque.proyecto_nombre}` : `${bloque.cliente}, ${bloque.tipo}`
+
+/**
+ * Lo que se manda al servidor para guardar o leer tiempo de un destino: el proyecto solo, o cliente y tipo.
+ * @param {{ proyecto_id?: number, cliente_id?: number, tipo_id?: number }} destino - Proyecto o renglón.
+ * @param {string} mes - AAAA-MM.
+ * @returns {Object}
+ */
+export const destinoDeTiempo = (destino, mes) =>
+  esDeProyecto(destino)
+    ? { proyecto_id: destino.proyecto_id, mes }
+    : { cliente_id: destino.cliente_id, tipo_id: destino.tipo_id, mes }

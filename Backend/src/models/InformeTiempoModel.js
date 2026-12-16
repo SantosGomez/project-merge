@@ -16,6 +16,8 @@ const COLUMNAS_JORNADA = `DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha,
 /**
  * Bloques terminados del usuario cuyo inicio cae en el rango, del más reciente al más antiguo.
  * Incluyen clientes y tipos desactivados. Un cliente o tipo ajeno simplemente no coincide con nada.
+ * Los bloques de un proyecto especial (rebanada 129) traen `proyecto_id` y `proyecto`, con cliente y tipo en NULL
+ * (LEFT JOIN); los filtros de cliente y de tipo los excluyen porque esos campos no coinciden.
  * @param {number} usuarioId - Dueño.
  * @param {{ desde: string, hasta: string, clienteId: number|null, tipoId: number|null }} filtros - Ya validados.
  * @returns {Promise<Array<Object>>}
@@ -32,11 +34,12 @@ async function listarBloques(usuarioId, { desde, hasta, clienteId, tipoId }) {
     parametros.push(tipoId);
   }
   const filas = await query(
-    `SELECT r.id, r.cliente_id, r.tipo_id, r.inicio, r.fin, r.minutos, r.cobrable, r.manual,
-            c.nombre AS cliente, t.nombre AS tipo
+    `SELECT r.id, r.cliente_id, r.tipo_id, r.proyecto_id, r.inicio, r.fin, r.minutos, r.cobrable, r.manual,
+            c.nombre AS cliente, t.nombre AS tipo, p.nombre AS proyecto
        FROM registros_tiempo r
-       JOIN clientes c ON c.id = r.cliente_id
-       JOIN tipos_actividad t ON t.id = r.tipo_id
+       LEFT JOIN clientes c ON c.id = r.cliente_id
+       LEFT JOIN tipos_actividad t ON t.id = r.tipo_id
+       LEFT JOIN proyectos p ON p.id = r.proyecto_id
       WHERE ${condiciones.join(' AND ')}
       ORDER BY r.inicio DESC, r.id DESC`,
     parametros
@@ -50,6 +53,8 @@ async function listarBloques(usuarioId, { desde, hasta, clienteId, tipoId }) {
       cliente: fila.cliente,
       tipo_id: fila.tipo_id,
       tipo: fila.tipo,
+      proyecto_id: fila.proyecto_id,
+      proyecto: fila.proyecto,
       inicio,
       fin: formatLocalDate(fila.fin),
       minutos: fila.minutos,

@@ -117,6 +117,7 @@ describe('rol administrativo', () => {
       cumplimientos: 'sin_acceso', // 104a: administrador, contador y auxiliar (este último por excepción)
       resumen_despacho: 'sin_acceso', // 105: solo el contador la recibe, por excepción
       obligaciones_ajustes: 'sin_acceso', // 121: solo el contador la recibe, por excepción
+      proyectos: 'sin_acceso', // 128: solo por excepción (administrativo la puede recibir)
     });
   });
 

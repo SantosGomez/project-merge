@@ -23,6 +23,7 @@ const ETIQUETAS_SEGUIMIENTO = {
   cumplimientos: 'Cumplimientos',
   resumen_despacho: 'Resumen del despacho',
   obligaciones_ajustes: 'Días límite de obligaciones (Ajustes)',
+  proyectos: 'Proyectos especiales',
 };
 
 /**

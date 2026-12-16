@@ -105,7 +105,7 @@ describe('inventario: toda ruta de una sección pasa por requierePermiso', () =>
     'clienteRoutes:/vinculos',
     'clienteRoutes:/vinculos/:clienteId',
     'eventosRoutes',
-    'informeRoutes',
+    'informeRoutes:get:/tiempo',
     'jornadaRoutes',
     'notificacionRoutes',
     'tiempoRoutes',

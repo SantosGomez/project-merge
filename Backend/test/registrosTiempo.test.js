@@ -103,7 +103,7 @@ async function testSeedCreaLaTablaDeFormaIdempotente() {
   const columnas = await query('SHOW COLUMNS FROM registros_tiempo');
   assert.deepStrictEqual(
     columnas.map((c) => c.Field),
-    ['id', 'usuario_id', 'cliente_id', 'tipo_id', 'mes', 'inicio', 'fin', 'minutos', 'cobrable', 'manual']
+    ['id', 'usuario_id', 'cliente_id', 'tipo_id', 'mes', 'inicio', 'fin', 'minutos', 'cobrable', 'manual', 'proyecto_id']
   );
   const indices = await query('SHOW KEYS FROM registros_tiempo');
   const porNombre = {};
@@ -321,7 +321,7 @@ async function testBorrarBloqueYListarBloquesDelRenglon() {
   assert.deepStrictEqual(lista.map((x) => x.id), [a.id, b.id], 'solo el mes pedido, en orden');
   assert.deepStrictEqual(
     Object.keys(lista[0]).sort(),
-    ['cliente', 'cliente_id', 'cobrable', 'fin', 'id', 'inicio', 'manual', 'mes', 'minutos', 'tipo', 'tipo_id']
+    ['cliente', 'cliente_id', 'cobrable', 'fin', 'id', 'inicio', 'manual', 'mes', 'minutos', 'proyecto_id', 'proyecto_nombre', 'tipo', 'tipo_id']
   );
   assert.ok(otroMes.body.bloque.id);
 

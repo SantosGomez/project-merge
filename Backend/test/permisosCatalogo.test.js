@@ -42,6 +42,7 @@ const ESPERADO_SEGUIMIENTO = {
   resumen_despacho: {},
   // Rebanada 121: administrador y sistemas por su rol; un contador la recibe por excepción.
   obligaciones_ajustes: { administrador: 'edicion', usuarios_de_sistema: 'edicion' },
+  proyectos: { administrador: 'edicion' },
 };
 const ROLES_SEGUIMIENTO = ['administrador', 'contador', 'auxiliar', 'recepcionista', 'administrativo', 'usuarios_de_sistema'];
 

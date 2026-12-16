@@ -108,6 +108,7 @@ const MATRIZ = [
   ['POST', '/tiempo/iniciar', CONTADOR_O_AUXILIAR, {}],
   ['POST', '/tiempo/detener', CONTADOR_O_AUXILIAR, {}],
   ['POST', '/tiempo/manual', CONTADOR_O_AUXILIAR, {}],
+  ['GET', '/tiempo/proyectos', CONTADOR_O_AUXILIAR],
   ['GET', '/tiempo', CONTADOR_O_AUXILIAR],
   ['DELETE', '/tiempo/:x', CONTADOR_O_AUXILIAR],
   ['GET', '/jornadas/hoy', CONTADOR_O_AUXILIAR],
@@ -192,6 +193,16 @@ const MATRIZ = [
   ['POST', '/honorarios/:x/cobros', [ADMIN, ADMINISTRATIVO], {}],
   ['PATCH', '/honorarios/:x/cobros/:x', [ADMIN, ADMINISTRATIVO], {}],
   ['DELETE', '/honorarios/:x/cobros/:x', [ADMIN, ADMINISTRATIVO]],
+  // proyectos especiales (rebanada 128): solo el administrador por su rol (administrativo y contador entran por
+  // excepción, lo prueba proyectos.test.js)
+  ['GET', '/proyectos', [ADMIN]],
+  ['GET', '/proyectos/opciones/responsables', [ADMIN]],
+  ['GET', '/proyectos/opciones/clientes', [ADMIN]],
+  ['GET', '/proyectos/:x', [ADMIN]],
+  ['POST', '/proyectos', [ADMIN], {}],
+  ['PATCH', '/proyectos/:x', [ADMIN], {}],
+  // informe de horas por proyecto (rebanada 130): misma sección `proyectos`; por rol solo el administrador
+  ['GET', '/informes/proyectos', [ADMIN]],
   // cumplimientos fiscales (rebanada 104a): administrador y contador por su rol; el auxiliar solo por excepción
   // (lo prueba cumplimientosBase.test.js). Con ids inexistentes el GET da 404 y el PUT con cuerpo vacío da 400.
   ['GET', '/cumplimientos/obligaciones', [ADMIN, CONTADOR]],

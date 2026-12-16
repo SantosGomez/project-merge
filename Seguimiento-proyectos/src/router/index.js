@@ -15,6 +15,7 @@ import ContadorDashboardPage from '../pages/ContadorDashboardPage.vue'
 import AjustesPage from '../pages/AjustesPage.vue'
 import CountersDirectoryPage from '../pages/CountersDirectoryPage.vue'
 import HonorariosPage from '../pages/HonorariosPage.vue'
+import ProyectosPage from '../pages/ProyectosPage.vue'
 import JuntasPage from '../pages/JuntasPage.vue'
 import LoginPage from '../pages/LoginPage.vue'
 import MyCasesPage from '../pages/MyCasesPage.vue'
@@ -225,6 +226,19 @@ const routes = [
           modulo: MODULOS.seguimiento,
           seccion: 'honorarios',
           titulo: 'Honorarios',
+        },
+      },
+      {
+        // Proyectos especiales (128). El nivel de la sección decide: `lectura` consulta y `edicion` crea y edita.
+        path: 'proyectos',
+        name: 'proyectos',
+        component: ProyectosPage,
+        meta: {
+          requiereSesion: true,
+          perfil: [PROFILES.administrador, PROFILES.administrativo, PROFILES.contador],
+          modulo: MODULOS.seguimiento,
+          seccion: 'proyectos',
+          titulo: 'Proyectos especiales',
         },
       },
       {

@@ -56,6 +56,11 @@ const SECCIONES = Object.freeze({
       ayuda:
         'Cambiar en Ajustes el día del mes siguiente en que vence cada obligación de Cumplimientos. No crea ni borra obligaciones.',
     },
+    proyectos: {
+      nombre: 'Proyectos especiales',
+      ayuda:
+        'Ver la lista de proyectos especiales (solo lectura) o también crearlos y editarlos, con su responsable y sus fechas.',
+    },
     resumen_despacho: {
       nombre: 'Resumen del despacho',
       ayuda:
