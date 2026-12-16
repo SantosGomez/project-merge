@@ -19,7 +19,6 @@ const plantillaDe = (fuente) => fuente.split('<script')[0]
 const sinComentarios = (fuente) =>
   fuente.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '')
 
-const viejo = leer('../src/components/SelectorCliente.vue')
 const nuevo = leer('../src/components/SelectorClienteCartera.vue')
 const dialogo = leer('../src/modulos/documentos/components/SelectorClienteDialogo.vue')
 
@@ -94,18 +93,28 @@ describe('tope de la cartera', () => {
   })
 })
 
-describe('SelectorClienteCartera: misma API pública que SelectorCliente', () => {
+describe('SelectorClienteCartera: API pública (heredada del selector anterior, ya borrado)', () => {
   const propsDe = (fuente) => {
     const bloque = fuente.match(/defineProps\(\{([\s\S]*?)\n\}\)/)[1]
     return [...bloque.matchAll(/^ {2}(\w+): \{/gm)].map((m) => m[1])
   }
 
   it('tiene las mismas props, los mismos emits y expone focus', () => {
-    assert.deepEqual(propsDe(nuevo), propsDe(viejo))
-    for (const fuente of [viejo, nuevo]) {
-      assert.match(fuente, /defineEmits\(\['update:modelValue', 'elegido'\]\)/)
-      assert.match(fuente, /defineExpose\(\{ focus \}\)/)
-    }
+    assert.deepEqual(propsDe(nuevo), [
+      'modelValue',
+      'actual',
+      'antes',
+      'inputId',
+      'placeholder',
+      'error',
+      'requerido',
+      'limpiable',
+      'describedBy',
+      'ayudaSinResultados',
+      'servicio',
+    ])
+    assert.match(nuevo, /defineEmits\(\['update:modelValue', 'elegido'\]\)/)
+    assert.match(nuevo, /defineExpose\(\{ focus \}\)/)
     // Mismos tipos y valores por omisión de las props visibles.
     for (const trozo of [
       /modelValue: \{\s*type: Number,\s*default: null/,
@@ -190,7 +199,6 @@ describe('SelectorClienteCartera: misma API pública que SelectorCliente', () =>
       aviso,
       /<template v-if="!termino">\s*Si no existe, pídele a administración que lo dé de alta en Ajustes\.\s*<\/template>/,
     )
-    assert.ok(viejo.includes('Si no existe, pídele a administración que lo dé de alta en Ajustes.'))
   })
 
   it('«Antes: …», «Cambiar», quitar cliente (limpiable) y la opción actual', () => {
