@@ -2,7 +2,7 @@
   <q-page class="q-pa-md fondo-pagina">
     <SeccionAnimada rapida>
       <div class="row">
-        <div class="col-12 col-xl-10">
+        <div class="col-12">
           <!-- Encabezado de la Vista -->
           <div class="row items-center q-col-gutter-sm q-mb-md">
             <div class="col-12 col-sm">

@@ -2,7 +2,7 @@
   <q-page class="q-pa-md fondo-pagina">
     <SeccionAnimada rapida>
       <div class="row">
-        <div class="col-12 col-xl-10">
+        <div class="col-12">
           <!-- Encabezado: responde «¿en qué va lo mío?» con el resumen por estado -->
           <div class="q-mb-md">
             <h1 class="titulo-pagina-doc">{{ titulo }}</h1>
