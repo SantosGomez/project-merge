@@ -6,8 +6,8 @@
 
 import { tieneNivel } from './permisos.js'
 
-/** Orden y nombre visible de los grupos del popup. */
-const GRUPOS = [
+/** Orden y nombre visible de los grupos del popup (también los usa el correo de novedades). */
+export const GRUPOS = [
   { modulo: 'general', etiqueta: 'Para todos' },
   { modulo: 'seguimiento', etiqueta: 'Seguimiento contable' },
   { modulo: 'documentos', etiqueta: 'Recepción de documentos' },
@@ -17,6 +17,8 @@ const GRUPOS = [
  * Versiones del sistema, de la más nueva a la más vieja.
  * `modulo`: 'general' (todos), 'seguimiento' o 'documentos'. `seccion` (opcional): sección del módulo
  * (ver permisosCatalogo.js); si va, se necesita al menos nivel de lectura en ella.
+ * `imagenes` (opcional): capturas que solo usa el correo de novedades (Backend/src/utils/enviarNovedades.js); son archivos de
+ * Backend/src/assets/novedades/<versión>/. El popup las ignora.
  */
 export const NOVEDADES = [
   {
@@ -29,6 +31,7 @@ export const NOVEDADES = [
         titulo: 'Aviso de novedades',
         descripcion:
           'Cuando haya una versión nueva verás un aviso como este con lo que cambió en los módulos que usas. Puedes volver a leerlo desde «Mi perfil».',
+        imagenes: ['popup-escritorio.png', 'popup-celular.png'],
       },
       {
         modulo: 'seguimiento',
@@ -36,6 +39,7 @@ export const NOVEDADES = [
         titulo: 'Proyectos especiales',
         descripcion:
           'Lleva el catálogo de proyectos especiales, registra las horas de cada proyecto y consulta el informe de gerencia.',
+        imagenes: ['proyectos-especiales.png'],
       },
       {
         modulo: 'documentos',
