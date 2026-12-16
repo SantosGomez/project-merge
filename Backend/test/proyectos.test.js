@@ -114,7 +114,7 @@ describe('tabla y catálogo', () => {
     assert.strictEqual(porNombre.descripcion?.nulo, 'YES');
     assert.strictEqual(porNombre.cliente_id?.nulo, 'YES');
     assert.strictEqual(porNombre.responsable_id?.nulo, 'NO');
-    assert.strictEqual(porNombre.estado?.tipo, "enum('activo','en_pausa','terminado')");
+    assert.strictEqual(porNombre.estado?.tipo, "enum('activo','en_pausa','terminado','propuesto','rechazado')");
     assert.strictEqual(porNombre.fecha_inicio?.tipo, 'date');
     assert.strictEqual(porNombre.fecha_fin?.nulo, 'YES');
     for (const c of ['creado_por', 'creado_en', 'actualizado_en']) assert.ok(porNombre[c], c);

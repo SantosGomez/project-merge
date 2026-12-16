@@ -62,7 +62,50 @@ export const crearProyectoService = (opciones = {}) => {
     return data.clientes
   }
 
-  return { listar, crear, editar, listarResponsables, buscarClientes }
+  /**
+   * POST /proyectos/propuestas (rebanada 131): un contador o auxiliar propone un proyecto; gerencia lo resuelve.
+   * @param {{ nombre: string, descripcion?: string|null, cliente_id?: number|null }} datos
+   * @returns {Promise<Object>} la propuesta creada (estado `propuesto`).
+   */
+  const proponer = async (datos) => {
+    const { data } = await api.post('/proyectos/propuestas', datos)
+    if (!data?.proyecto) throw crearErrorInesperado('la propuesta del proyecto')
+    return data.proyecto
+  }
+
+  /** GET /proyectos/mis-propuestas: las propuestas de quien consulta, con su estado y el motivo si se rechazó. */
+  const listarMisPropuestas = async () => {
+    const { data } = await api.get('/proyectos/mis-propuestas')
+    if (!Array.isArray(data?.propuestas)) throw crearErrorInesperado('tus propuestas de proyecto')
+    return data.propuestas
+  }
+
+  /** POST /proyectos/:id/aprobar: la propuesta pasa a activa. Devuelve el proyecto. */
+  const aprobar = async (id) => {
+    const { data } = await api.post(`/proyectos/${id}/aprobar`, {})
+    if (!data?.proyecto) throw crearErrorInesperado('la aprobación del proyecto')
+    return data.proyecto
+  }
+
+  /** POST /proyectos/:id/rechazar: la propuesta pasa a rechazada; el motivo (opcional) solo va si tiene texto. */
+  const rechazar = async (id, motivo = '') => {
+    const texto = String(motivo ?? '').trim()
+    const { data } = await api.post(`/proyectos/${id}/rechazar`, texto ? { motivo: texto } : {})
+    if (!data?.proyecto) throw crearErrorInesperado('el rechazo del proyecto')
+    return data.proyecto
+  }
+
+  return {
+    listar,
+    crear,
+    editar,
+    listarResponsables,
+    buscarClientes,
+    proponer,
+    listarMisPropuestas,
+    aprobar,
+    rechazar,
+  }
 }
 
 const servicioPorDefecto = crearProyectoService()
@@ -72,3 +115,7 @@ export const crear = servicioPorDefecto.crear
 export const editar = servicioPorDefecto.editar
 export const listarResponsables = servicioPorDefecto.listarResponsables
 export const buscarClientes = servicioPorDefecto.buscarClientes
+export const proponer = servicioPorDefecto.proponer
+export const listarMisPropuestas = servicioPorDefecto.listarMisPropuestas
+export const aprobar = servicioPorDefecto.aprobar
+export const rechazar = servicioPorDefecto.rechazar

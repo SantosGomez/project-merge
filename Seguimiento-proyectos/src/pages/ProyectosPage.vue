@@ -19,7 +19,11 @@
         <p class="proyectos-page__lead">
           Consulta los proyectos especiales del despacho, quién es responsable de cada uno y en qué
           fechas se trabajan.
-          <template v-if="!puedeEditar">Solo puedes consultarlos.</template>
+          <template v-if="puedeEditar">
+            Las propuestas de contadores y auxiliares aparecen «En revisión»: apruébalas o
+            recházalas.
+          </template>
+          <template v-else>Solo puedes consultarlos.</template>
         </p>
 
         <div class="proyectos-page__controles">
@@ -140,7 +144,7 @@
                 <span class="proyectos-page__recorte proyectos-page__nombre">{{
                   celda.row.nombre
                 }}</span>
-                <q-tooltip v-if="celda.row.nombre.length > 28">{{ celda.row.nombre }}</q-tooltip>
+                <q-tooltip v-if="celda.row.nombre.length > 22">{{ celda.row.nombre }}</q-tooltip>
               </q-td>
             </template>
             <template #body-cell-cliente="celda">
@@ -154,24 +158,80 @@
             <template #body-cell-responsable="celda">
               <q-td :props="celda" class="proyectos-page__celda-recortada">
                 <span class="proyectos-page__recorte">{{ celda.row.responsable_nombre }}</span>
-                <q-tooltip v-if="celda.row.responsable_nombre.length > 20">{{
+                <q-tooltip v-if="celda.row.responsable_nombre.length > 18">{{
                   celda.row.responsable_nombre
                 }}</q-tooltip>
               </q-td>
             </template>
             <template #body-cell-estado="celda">
-              <q-td :props="celda">
-                <q-chip
-                  dense
-                  square
-                  :class="CLASE_ESTADO[celda.row.estado]"
-                  class="proyectos-page__chip"
-                  :label="ETIQUETA_ESTADO[celda.row.estado] ?? celda.row.estado"
-                />
+              <q-td
+                :props="celda"
+                class="proyectos-page__celda-recortada proyectos-page__celda-estado"
+              >
+                <div class="proyectos-page__estado-celda">
+                  <q-chip
+                    dense
+                    square
+                    :class="CLASE_ESTADO[celda.row.estado]"
+                    class="proyectos-page__chip"
+                    :label="ETIQUETA_ESTADO[celda.row.estado] ?? celda.row.estado"
+                  />
+                  <q-chip
+                    v-if="celda.row.propuesto_por_nombre"
+                    dense
+                    square
+                    outline
+                    class="proyectos-page__chip proyectos-page__origen"
+                  >
+                    <span class="proyectos-page__recorte"
+                      >Propuesto por {{ celda.row.propuesto_por_nombre }}</span
+                    >
+                    <q-tooltip v-if="celda.row.propuesto_por_nombre.length > 12"
+                      >Propuesto por {{ celda.row.propuesto_por_nombre }}</q-tooltip
+                    >
+                  </q-chip>
+                  <span
+                    v-if="celda.row.estado === 'rechazado'"
+                    class="proyectos-page__recorte proyectos-page__motivo"
+                    >{{ textoMotivo(celda.row) }}</span
+                  >
+                  <q-tooltip v-if="celda.row.estado === 'rechazado' && celda.row.motivo_rechazo">{{
+                    textoMotivo(celda.row)
+                  }}</q-tooltip>
+                </div>
               </q-td>
             </template>
             <template #body-cell-acciones="celda">
               <q-td :props="celda" class="proyectos-page__celda-acciones">
+                <q-btn
+                  v-if="puedeResolver(celda.row)"
+                  flat
+                  round
+                  dense
+                  icon="check_circle"
+                  color="dg-exito"
+                  :aria-label="`Aprobar la propuesta ${celda.row.nombre}`"
+                  class="control-touch boton-presionable"
+                  :loading="resolviendoId === celda.row.id"
+                  :disable="resolviendoId !== null"
+                  @click="aprobarPropuesta(celda.row)"
+                >
+                  <q-tooltip>Aprobar</q-tooltip>
+                </q-btn>
+                <q-btn
+                  v-if="puedeResolver(celda.row)"
+                  flat
+                  round
+                  dense
+                  icon="block"
+                  color="dg-error"
+                  :aria-label="`Rechazar la propuesta ${celda.row.nombre}`"
+                  class="control-touch boton-presionable"
+                  :disable="resolviendoId !== null"
+                  @click="abrirRechazo(celda.row)"
+                >
+                  <q-tooltip>Rechazar</q-tooltip>
+                </q-btn>
                 <q-btn
                   v-if="puedeEditar"
                   flat
@@ -221,7 +281,46 @@
                       <dd>{{ formatearFecha(proyecto.fecha_fin) }}</dd>
                     </div>
                   </dl>
+                  <q-chip
+                    v-if="proyecto.propuesto_por_nombre"
+                    dense
+                    square
+                    outline
+                    class="proyectos-page__chip proyectos-page__origen proyectos-page__origen--tarjeta"
+                  >
+                    <span class="proyectos-page__recorte"
+                      >Propuesto por {{ proyecto.propuesto_por_nombre }}</span
+                    >
+                  </q-chip>
+                  <p v-if="proyecto.estado === 'rechazado'" class="proyectos-page__motivo-tarjeta">
+                    {{ textoMotivo(proyecto) }}
+                  </p>
                 </q-card-section>
+                <q-card-actions v-if="puedeResolver(proyecto)" align="right">
+                  <q-btn
+                    flat
+                    no-caps
+                    icon="block"
+                    label="Rechazar"
+                    color="dg-error"
+                    class="boton-tonal control-touch boton-presionable"
+                    :aria-label="`Rechazar la propuesta ${proyecto.nombre}`"
+                    :disable="resolviendoId !== null"
+                    @click="abrirRechazo(proyecto)"
+                  />
+                  <q-btn
+                    unelevated
+                    no-caps
+                    icon="check_circle"
+                    label="Aprobar"
+                    color="primary"
+                    class="boton-moderno control-touch boton-presionable"
+                    :aria-label="`Aprobar la propuesta ${proyecto.nombre}`"
+                    :loading="resolviendoId === proyecto.id"
+                    :disable="resolviendoId !== null"
+                    @click="aprobarPropuesta(proyecto)"
+                  />
+                </q-card-actions>
                 <q-card-actions v-if="puedeEditar" align="right">
                   <q-btn
                     flat
@@ -249,6 +348,12 @@
       :proyecto="proyectoEnEdicion"
       @guardado="alGuardar"
     />
+
+    <RechazarProyectoDialog
+      v-model="rechazoAbierto"
+      :proyecto="propuestaARechazar"
+      @resuelto="alRechazar"
+    />
   </q-page>
 </template>
 
@@ -260,7 +365,8 @@ import { useRoute, useRouter } from 'vue-router'
 import ErrorState from '../components/ErrorState.vue'
 import InformeHorasProyectos from '../components/InformeHorasProyectos.vue'
 import ProyectoFormDialog from '../components/ProyectoFormDialog.vue'
-import { listar } from '../services/proyectoService.js'
+import RechazarProyectoDialog from '../components/RechazarProyectoDialog.vue'
+import { aprobar, listar } from '../services/proyectoService.js'
 import { useSessionStore } from '../stores/session.js'
 import { fechaParaFormulario } from '../utils/fechasCaso.js'
 import { nivelEn } from '../utils/permisos.js'
@@ -274,17 +380,27 @@ import { nivelEn } from '../utils/permisos.js'
 const ANCHO_MINIMO_TABLA = 1024
 const ESPERA_BUSQUEDA_MS = 300
 
-const ETIQUETA_ESTADO = { activo: 'Activo', en_pausa: 'En pausa', terminado: 'Terminado' }
+const ETIQUETA_ESTADO = {
+  propuesto: 'En revisión',
+  activo: 'Activo',
+  en_pausa: 'En pausa',
+  terminado: 'Terminado',
+  rechazado: 'Rechazado',
+}
 const CLASE_ESTADO = {
+  propuesto: 'bg-dg-aviso-fondo text-dg-aviso-texto',
   activo: 'bg-dg-info-fondo text-dg-info-texto',
   en_pausa: 'bg-dg-aviso-fondo text-dg-aviso-texto',
   terminado: 'bg-dg-exito-fondo text-dg-exito',
+  rechazado: 'bg-dg-error-fondo text-dg-error',
 }
 const OPCIONES_FILTRO_ESTADO = [
   { value: '', label: 'Todos' },
+  { value: 'propuesto', label: 'En revisión' },
   { value: 'activo', label: 'Activo' },
   { value: 'en_pausa', label: 'En pausa' },
   { value: 'terminado', label: 'Terminado' },
+  { value: 'rechazado', label: 'Rechazado' },
 ]
 
 const $q = useQuasar()
@@ -300,6 +416,8 @@ const pestana = computed({
 })
 
 const puedeEditar = computed(() => nivelEn(session, 'seguimiento', 'proyectos') === 'edicion')
+// Aprobar y rechazar (131): solo con nivel `edicion` y solo sobre propuestas que siguen en revisión.
+const puedeResolver = (proyecto) => puedeEditar.value && proyecto.estado === 'propuesto'
 const usaTabla = computed(() => $q.screen.width >= ANCHO_MINIMO_TABLA)
 
 const busqueda = ref('')
@@ -326,6 +444,8 @@ const textoVacio = computed(() =>
       },
 )
 
+const textoMotivo = (proyecto) =>
+  proyecto.motivo_rechazo ? `Motivo: ${proyecto.motivo_rechazo}` : 'Sin motivo indicado'
 const textoCliente = (proyecto) => proyecto.cliente_nombre ?? 'Sin cliente (interno)'
 const formatearFecha = (fecha) => fechaParaFormulario(fecha) || '—'
 
@@ -341,7 +461,16 @@ const columnas = [
     align: 'left',
     format: formatearFecha,
   },
-  { name: 'fin', label: 'Fin', field: 'fecha_fin', align: 'left', format: formatearFecha },
+  {
+    name: 'fin',
+    label: 'Fin',
+    field: 'fecha_fin',
+    align: 'left',
+    format: formatearFecha,
+    // Bajo 1200 px no cabe junto a las acciones de una propuesta: la fecha final se ve en «Editar».
+    classes: 'proyectos-page__col-fin',
+    headerClasses: 'proyectos-page__col-fin',
+  },
   { name: 'acciones', label: '', field: 'id', align: 'right' },
 ]
 
@@ -419,9 +548,57 @@ const alGuardar = () => {
   cargar({ enSilencio: true })
 }
 
+// Aprobar y rechazar propuestas (131). `resolviendoId` evita un segundo clic mientras se guarda; si otra persona ya la
+// resolvió, el servidor responde 409 y la lista se actualiza para mostrar cómo quedó.
+const resolviendoId = ref(null)
+const rechazoAbierto = ref(false)
+const propuestaARechazar = ref(null)
+
+const aprobarPropuesta = async (proyecto) => {
+  if (resolviendoId.value !== null) return
+  resolviendoId.value = proyecto.id
+  try {
+    await aprobar(proyecto.id)
+    $q.notify({
+      type: 'positive',
+      message: `Aprobaste «${proyecto.nombre}». Ya aparece como activo y se puede registrar horas.`,
+    })
+  } catch (error) {
+    $q.notify({
+      type: 'negative',
+      message: 'No se pudo aprobar la propuesta.',
+      caption: error.mensaje,
+      timeout: 8000,
+    })
+  } finally {
+    resolviendoId.value = null
+    cargar({ enSilencio: true })
+  }
+}
+
+const abrirRechazo = (proyecto) => {
+  if (resolviendoId.value !== null) return
+  propuestaARechazar.value = proyecto
+  rechazoAbierto.value = true
+}
+
+const alRechazar = () => {
+  $q.notify({ type: 'positive', message: 'Propuesta rechazada. Avisamos a quien la propuso.' })
+}
+
+// Al cerrar el diálogo (se rechazó, se canceló o ya la había resuelto otra persona) la lista se actualiza.
+watch(rechazoAbierto, (abierto) => {
+  if (!abierto) cargar({ enSilencio: true })
+})
+
 // Recarga en silencio al volver a la pestaña.
 const alCambiarVisibilidad = () => {
-  if (document.visibilityState === 'visible' && !cargando.value && !dialogoAbierto.value) {
+  if (
+    document.visibilityState === 'visible' &&
+    !cargando.value &&
+    !dialogoAbierto.value &&
+    !rechazoAbierto.value
+  ) {
     cargar({ enSilencio: true })
   }
 }
@@ -521,7 +698,7 @@ onBeforeUnmount(() => {
 }
 
 .proyectos-page__celda-recortada {
-  max-width: 220px;
+  max-width: 170px;
   padding-top: 0;
   padding-bottom: 0;
 }
@@ -539,7 +716,54 @@ onBeforeUnmount(() => {
 }
 
 .proyectos-page__celda-acciones {
-  width: 56px;
+  width: 1%;
+  white-space: nowrap;
+}
+
+.proyectos-page__estado-celda {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 0;
+}
+
+@media (max-width: 1199px) {
+  .proyectos-page :deep(.proyectos-page__col-fin) {
+    display: none;
+  }
+}
+
+.proyectos-page__celda-estado {
+  max-width: 140px;
+}
+
+.proyectos-page__origen {
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  color: var(--dg-texto-secundario);
+}
+
+.proyectos-page__origen :deep(.q-chip__content) {
+  min-width: 0;
+}
+
+.proyectos-page__origen--tarjeta {
+  margin: 12px 0 0;
+}
+
+.proyectos-page__motivo,
+.proyectos-page__motivo-tarjeta {
+  max-width: 100%;
+  color: var(--dg-texto-secundario);
+  font-size: 0.85rem;
+}
+
+.proyectos-page__motivo-tarjeta {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
 }
 
 .proyectos-page__chip {

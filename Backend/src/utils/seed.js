@@ -776,6 +776,32 @@ async function migrarProyectos() {
       CONSTRAINT fk_proyectos_creado_por FOREIGN KEY (creado_por) REFERENCES usuarios(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
   `);
+
+  // Rebanada 131: un contador o auxiliar propone y gerencia aprueba o rechaza. Repetible y no destructivo: el ENUM
+  // solo se amplía (conserva los valores y las filas) y las columnas nuevas aceptan NULL (NULL = lo creó gerencia).
+  const [{ tipo }] = await query(
+    `SELECT COLUMN_TYPE AS tipo FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'proyectos' AND COLUMN_NAME = 'estado'`
+  );
+  if (!tipo.includes("'propuesto'")) {
+    await query(
+      `ALTER TABLE proyectos MODIFY estado
+         ENUM('activo', 'en_pausa', 'terminado', 'propuesto', 'rechazado') NOT NULL DEFAULT 'activo'`
+    );
+  }
+  await query(
+    `ALTER TABLE proyectos
+       ADD COLUMN IF NOT EXISTS propuesto_por INT NULL,
+       ADD COLUMN IF NOT EXISTS resuelto_por INT NULL,
+       ADD COLUMN IF NOT EXISTS resuelto_en DATETIME NULL,
+       ADD COLUMN IF NOT EXISTS motivo_rechazo TEXT NULL`
+  );
+  await query(
+    `ALTER TABLE proyectos
+       ADD KEY IF NOT EXISTS idx_proyectos_propuesto_por (propuesto_por, estado),
+       ADD FOREIGN KEY IF NOT EXISTS fk_proyectos_propuesto_por (propuesto_por) REFERENCES usuarios(id),
+       ADD FOREIGN KEY IF NOT EXISTS fk_proyectos_resuelto_por (resuelto_por) REFERENCES usuarios(id)`
+  );
 }
 
 /**

@@ -294,7 +294,9 @@ describe('componentes de proyectos en «Mis actividades»', () => {
     assert.match(plantilla, /role="timer"/)
     assert.match(plantilla, /formatearDuracion\(proyecto\.minutos\)/)
     assert.match(plantilla, /TiempoRegistradoDialog/)
-    assert.match(plantilla, /v-if="[^"]*proyectos\.length[^"]*"/)
+    // Rebanada 131: la tarjeta siempre se ve (ofrece «Proponer proyecto»); sin proyectos activos dice por qué está vacía.
+    assert.doesNotMatch(plantilla, /v-if="proyectos\.length > 0 \|\| error"/)
+    assert.match(plantilla, /v-else-if="proyectos\.length === 0"/)
     assert.match(plantilla, /<q-tooltip/)
     assert.match(fuente, /control-touch/)
     assert.match(fuente, /listarProyectos/)

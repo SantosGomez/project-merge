@@ -195,7 +195,8 @@
             <q-select
               v-model="form.estado"
               for="proyecto-estado"
-              :options="OPCIONES_ESTADO"
+              :options="opcionesEstado"
+              :readonly="estadoSoloLectura"
               outlined
               dense
               options-dense
@@ -208,6 +209,7 @@
               :transition-duration="180"
               class="selector-moderno"
               aria-required="true"
+              :hint="estadoSoloLectura ? textoEstadoSoloLectura : undefined"
               :error="!!errorDeCampo('estado')"
               :error-message="errorDeCampo('estado')"
               @update:model-value="quitarError('estado')"
@@ -440,6 +442,23 @@ const OPCIONES_ESTADO = [
   { value: 'en_pausa', label: 'En pausa' },
   { value: 'terminado', label: 'Terminado' },
 ]
+
+// Una propuesta en revisión o rechazada muestra su estado, pero no se cambia desde aquí.
+const OPCIONES_ESTADO_DE_PROPUESTA = [
+  { value: 'propuesto', label: 'En revisión' },
+  { value: 'rechazado', label: 'Rechazado' },
+]
+const estadoSoloLectura = computed(() =>
+  OPCIONES_ESTADO_DE_PROPUESTA.some((o) => o.value === props.proyecto?.estado),
+)
+const opcionesEstado = computed(() =>
+  estadoSoloLectura.value ? OPCIONES_ESTADO_DE_PROPUESTA : OPCIONES_ESTADO,
+)
+const textoEstadoSoloLectura = computed(() =>
+  props.proyecto?.estado === 'propuesto'
+    ? 'Para cambiarlo usa «Aprobar» o «Rechazar» en la lista.'
+    : 'Un proyecto rechazado no se puede reabrir.',
+)
 
 /** Campo de la API → campo del formulario, para mostrar un error del servidor bajo su campo. */
 const CAMPO_POR_NOMBRE_DE_API = {

@@ -85,7 +85,7 @@ async function limpiarProyectosDePrueba() {
   await query("DELETE FROM proyectos WHERE nombre LIKE 'zz\\_test\\_%'");
 }
 
-const PERIODO = 'desde=2026-11-01&hasta=2026-11-30';
+const PERIODO = 'desde=2031-11-01&hasta=2031-11-30';
 const RUTA = `/informes/proyectos?${PERIODO}`;
 
 describe('informe de horas por proyecto (130)', () => {
@@ -117,18 +117,18 @@ describe('informe de horas por proyecto (130)', () => {
     proyectoC = await nuevoProyecto('C sin horas', { estado: 'terminado' });
 
     // Noviembre: A = contador 90 + 30 (a mano) + auxiliar 60; B = auxiliar 45 + contador 15.
-    await bloque('contador', proyectoA, '2026-11-02 09:00:00', 90);
-    await bloque('contador', proyectoA, '2026-11-02 11:00:00', 30, { manual: 1 });
-    await bloque('auxiliar', proyectoA, '2026-11-10 08:00:00', 60);
-    await bloque('auxiliar', proyectoB, '2026-11-10 10:00:00', 45);
-    await bloque('contador', proyectoB, '2026-11-20 16:00:00', 15);
+    await bloque('contador', proyectoA, '2031-11-02 09:00:00', 90);
+    await bloque('contador', proyectoA, '2031-11-02 11:00:00', 30, { manual: 1 });
+    await bloque('auxiliar', proyectoA, '2031-11-10 08:00:00', 60);
+    await bloque('auxiliar', proyectoB, '2031-11-10 10:00:00', 45);
+    await bloque('contador', proyectoB, '2031-11-20 16:00:00', 15);
     // Fuera del periodo (octubre y diciembre) y de periodo largo.
-    await bloque('contador', proyectoA, '2026-10-30 09:00:00', 120);
-    await bloque('auxiliar', proyectoB, '2026-12-01 09:00:00', 25);
+    await bloque('contador', proyectoA, '2031-10-30 09:00:00', 120);
+    await bloque('auxiliar', proyectoB, '2031-12-01 09:00:00', 25);
     // Cronómetro en marcha de un tercero: no cuenta.
-    await bloque('administrador', proyectoA, '2026-11-15 09:00:00', 0, { enMarcha: true });
+    await bloque('administrador', proyectoA, '2031-11-15 09:00:00', 0, { enMarcha: true });
     // Bloque de renglón (cliente y tipo): no entra.
-    await bloqueDeRenglon('contador', '2026-11-05 09:00:00', 200);
+    await bloqueDeRenglon('contador', '2031-11-05 09:00:00', 200);
   });
 
   after(async () => {
@@ -157,7 +157,7 @@ describe('informe de horas por proyecto (130)', () => {
     const r = await pedir('contadorLectura', RUTA);
     assert.strictEqual(r.statusCode, 200);
     const { resumen, por_proyecto, por_persona, por_mes, bloques } = r.body;
-    const filtro = `proyecto_id IN (?, ?, ?) AND fin IS NOT NULL AND DATE(inicio) BETWEEN '2026-11-01' AND '2026-11-30'`;
+    const filtro = `proyecto_id IN (?, ?, ?) AND fin IS NOT NULL AND DATE(inicio) BETWEEN '2031-11-01' AND '2031-11-30'`;
     const ids = [proyectoA.id, proyectoB.id, proyectoC.id];
 
     const [total] = await query(
@@ -242,17 +242,17 @@ describe('informe de horas por proyecto (130)', () => {
         [cuentas.auxiliar.id, cuentas.auxiliar.nombre, 105, 44],
       ]
     );
-    assert.deepStrictEqual(body.por_mes, [{ mes: '2026-11', minutos: 240, porcentaje: 100 }]);
+    assert.deepStrictEqual(body.por_mes, [{ mes: '2031-11', minutos: 240, porcentaje: 100 }]);
     assert.ok(!body.bloques.some((b) => b.usuario_id === cuentas.administrador.id), 'el cronómetro en marcha no cuenta');
     assert.strictEqual(body.resumen.minutos_total, 240, 'los 200 min del renglón no entran');
   });
 
   test('varios meses: por_mes en orden cronológico y el detalle del más reciente al más antiguo', async () => {
-    const { body } = await pedir('contadorEdicion', '/informes/proyectos?desde=2026-10-01&hasta=2026-12-31');
+    const { body } = await pedir('contadorEdicion', '/informes/proyectos?desde=2031-10-01&hasta=2031-12-31');
     assert.deepStrictEqual(body.por_mes.map((m) => [m.mes, m.minutos]), [
-      ['2026-10', 120],
-      ['2026-11', 240],
-      ['2026-12', 25],
+      ['2031-10', 120],
+      ['2031-11', 240],
+      ['2031-12', 25],
     ]);
     assert.strictEqual(body.por_mes.reduce((s, m) => s + m.porcentaje, 0), 100);
     const inicios = body.bloques.map((b) => b.inicio);
@@ -261,20 +261,20 @@ describe('informe de horas por proyecto (130)', () => {
   });
 
   test('cada bloque trae fecha, proyecto, persona, inicio, fin, minutos y «a mano»', async () => {
-    const { body } = await pedir('administrador', `/informes/proyectos?desde=2026-11-02&hasta=2026-11-02`);
+    const { body } = await pedir('administrador', `/informes/proyectos?desde=2031-11-02&hasta=2031-11-02`);
     assert.strictEqual(body.bloques.length, 2);
     const [reciente, antiguo] = body.bloques;
     assert.deepStrictEqual(
       { ...reciente, id: typeof reciente.id },
       {
         id: 'number',
-        fecha: '2026-11-02',
+        fecha: '2031-11-02',
         proyecto_id: proyectoA.id,
         proyecto: proyectoA.nombre,
         usuario_id: cuentas.contador.id,
         persona: cuentas.contador.nombre,
-        inicio: '2026-11-02 11:00:00',
-        fin: '2026-11-02 11:30:00',
+        inicio: '2031-11-02 11:00:00',
+        fin: '2031-11-02 11:30:00',
         minutos: 30,
         manual: true,
       }
@@ -345,8 +345,8 @@ describe('informe de horas por proyecto (130)', () => {
     }
     const propias = lineas.filter((l) => l.evento === 'informe_proyectos_consultado');
     assert.strictEqual(propias.length, 1);
-    assert.strictEqual(propias[0].desde, '2026-11-01');
-    assert.strictEqual(propias[0].hasta, '2026-11-30');
+    assert.strictEqual(propias[0].desde, '2031-11-01');
+    assert.strictEqual(propias[0].hasta, '2031-11-30');
     assert.strictEqual(propias[0].bloques, 5);
     const texto = JSON.stringify(propias[0]);
     assert.ok(!texto.includes('zz_test_'), 'sin nombres de proyectos ni de personas');

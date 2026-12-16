@@ -203,6 +203,11 @@ const MATRIZ = [
   ['GET', '/proyectos/:x', [ADMIN]],
   ['POST', '/proyectos', [ADMIN], {}],
   ['PATCH', '/proyectos/:x', [ADMIN], {}],
+  // propuestas (rebanada 131): contador y auxiliar proponen y consultan las suyas; aprobar y rechazar, como editar
+  ['POST', '/proyectos/propuestas', CONTADOR_O_AUXILIAR, {}],
+  ['GET', '/proyectos/mis-propuestas', CONTADOR_O_AUXILIAR],
+  ['POST', '/proyectos/:x/aprobar', [ADMIN], {}],
+  ['POST', '/proyectos/:x/rechazar', [ADMIN], {}],
   // informe de horas por proyecto (rebanada 130): misma sección `proyectos`; por rol solo el administrador
   ['GET', '/informes/proyectos', [ADMIN]],
   // cumplimientos fiscales (rebanada 104a): administrador y contador por su rol; el auxiliar solo por excepción

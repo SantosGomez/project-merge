@@ -1,23 +1,35 @@
 <template>
-  <q-card
-    v-if="proyectos.length > 0 || error"
-    flat
-    bordered
-    class="proyectos-tiempo"
-    aria-labelledby="proyectos-tiempo-titulo"
-  >
+  <q-card flat bordered class="proyectos-tiempo" aria-labelledby="proyectos-tiempo-titulo">
     <q-card-section class="proyectos-tiempo__cabecera">
-      <h2 id="proyectos-tiempo-titulo" class="proyectos-tiempo__titulo">Proyectos especiales</h2>
-      <p class="proyectos-tiempo__ayuda">
-        Trabajos del despacho que no son parte de tu lista del mes. Mide aquí el tiempo que les
-        dedicas en {{ etiquetaDeMes(mes) }}. Solo tú ves tus horas.
-      </p>
+      <div class="proyectos-tiempo__textos">
+        <h2 id="proyectos-tiempo-titulo" class="proyectos-tiempo__titulo">Proyectos especiales</h2>
+        <p class="proyectos-tiempo__ayuda">
+          Trabajos del despacho que no son parte de tu lista del mes. Mide aquí el tiempo que les
+          dedicas en {{ etiquetaDeMes(mes) }}. Solo tú ves tus horas. ¿Falta uno? Propónlo y
+          gerencia lo aprobará.
+        </p>
+      </div>
+      <q-btn
+        outline
+        no-caps
+        color="primary"
+        icon="add_circle"
+        label="Proponer proyecto"
+        aria-haspopup="dialog"
+        class="proyectos-tiempo__proponer control-touch boton-presionable"
+        @click="propuestaAbierta = true"
+      />
     </q-card-section>
 
     <q-separator />
 
     <q-card-section v-if="error && proyectos.length === 0" class="proyectos-tiempo__estado">
       <ErrorState :detail="error.mensaje" @retry="cargar()" />
+    </q-card-section>
+
+    <q-card-section v-else-if="proyectos.length === 0" class="proyectos-tiempo__vacio">
+      Todavía no hay proyectos activos. Cuando gerencia apruebe uno, podrás medir aquí el tiempo que
+      le dedicas.
     </q-card-section>
 
     <q-list v-else separator aria-label="Proyectos especiales activos">
@@ -80,6 +92,48 @@
       </q-item>
     </q-list>
 
+    <template v-if="propuestas.length > 0">
+      <q-separator />
+      <q-card-section class="proyectos-tiempo__subcabecera">
+        <h3 id="mis-propuestas-titulo" class="proyectos-tiempo__subtitulo">Mis propuestas</h3>
+        <p class="proyectos-tiempo__ayuda">
+          Lo que has propuesto a gerencia y cómo va cada propuesta.
+        </p>
+      </q-card-section>
+      <q-list separator aria-labelledby="mis-propuestas-titulo">
+        <q-item v-for="propuesta in propuestas" :key="propuesta.id" class="proyectos-tiempo__fila">
+          <q-item-section class="proyectos-tiempo__principal">
+            <q-item-label class="proyectos-tiempo__nombre">{{ propuesta.nombre }}</q-item-label>
+            <q-item-label v-if="propuesta.cliente_nombre" caption class="proyectos-tiempo__cliente">
+              {{ propuesta.cliente_nombre }}
+            </q-item-label>
+            <q-item-label
+              v-if="propuesta.estado === 'rechazado'"
+              caption
+              class="proyectos-tiempo__motivo"
+            >
+              {{
+                propuesta.motivo_rechazo
+                  ? `Motivo: ${propuesta.motivo_rechazo}`
+                  : 'Gerencia no indicó un motivo.'
+              }}
+            </q-item-label>
+          </q-item-section>
+          <q-item-section side class="proyectos-tiempo__lado">
+            <q-chip
+              dense
+              square
+              :class="CLASE_ESTADO_PROPUESTA[propuesta.estado]"
+              class="proyectos-tiempo__chip"
+              :label="ETIQUETA_ESTADO_PROPUESTA[propuesta.estado] ?? propuesta.estado"
+            />
+          </q-item-section>
+        </q-item>
+      </q-list>
+    </template>
+
+    <ProponerProyectoDialog v-model="propuestaAbierta" @propuesto="alProponer" />
+
     <TiempoRegistradoDialog
       v-if="detalle"
       v-model="detalleAbierto"
@@ -95,7 +149,9 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 
 import ErrorState from './ErrorState.vue'
+import ProponerProyectoDialog from './ProponerProyectoDialog.vue'
 import TiempoRegistradoDialog from './TiempoRegistradoDialog.vue'
+import { listarMisPropuestas } from '../services/proyectoService.js'
 import { listarProyectos } from '../services/tiempoService.js'
 import { useCronometroStore } from '../stores/cronometro.js'
 import {
@@ -108,9 +164,25 @@ import {
 
 /*
  * Tarjeta «Proyectos especiales» de la lista del mes: los proyectos activos con el tiempo propio del mes,
- * «Iniciar»/«Detener» el cronómetro y el detalle de bloques (agregar a mano y borrar). Sin proyectos
- * activos no se muestra. Se relee en silencio al cambiar el tiempo y al volver a la ventana.
+ * «Iniciar»/«Detener» el cronómetro y el detalle de bloques (agregar a mano y borrar). Siempre se muestra: con
+ * «Proponer proyecto» (131) la persona propone uno nuevo y sigue sus propuestas en «Mis propuestas» (en revisión,
+ * activa o rechazada con su motivo). Se relee en silencio al cambiar el tiempo y al volver a la ventana.
  */
+const ETIQUETA_ESTADO_PROPUESTA = {
+  propuesto: 'En revisión',
+  activo: 'Activa',
+  en_pausa: 'En pausa',
+  terminado: 'Terminada',
+  rechazado: 'Rechazada',
+}
+const CLASE_ESTADO_PROPUESTA = {
+  propuesto: 'bg-dg-aviso-fondo text-dg-aviso-texto',
+  activo: 'bg-dg-exito-fondo text-dg-exito',
+  en_pausa: 'bg-dg-aviso-fondo text-dg-aviso-texto',
+  terminado: 'bg-dg-exito-fondo text-dg-exito',
+  rechazado: 'bg-dg-error-fondo text-dg-error',
+}
+
 const props = defineProps({
   /** Mes de la lista (AAAA-MM). */
   mes: { type: String, required: true },
@@ -125,6 +197,8 @@ const error = ref(null)
 const ocupadoId = ref(null)
 const detalle = ref(null)
 const detalleAbierto = ref(false)
+const propuestas = ref([])
+const propuestaAbierta = ref(false)
 
 // Evita que una respuesta lenta de un mes anterior pise la del mes que se ve ahora.
 let secuencia = 0
@@ -143,6 +217,24 @@ const cargar = async ({ silencioso = false } = {}) => {
   }
 }
 
+// Las propuestas no dependen del mes. Si falla, se queda lo que ya había (el error de la lista de proyectos ya avisa).
+const cargarPropuestas = async ({ silencioso = false } = {}) => {
+  try {
+    propuestas.value = await listarMisPropuestas()
+  } catch {
+    if (!silencioso) propuestas.value = []
+  }
+}
+
+const alProponer = () => {
+  $q.notify({
+    type: 'positive',
+    message: 'Propuesta enviada. Gerencia la revisará y te avisaremos cuando la resuelva.',
+    timeout: 5000,
+  })
+  cargarPropuestas({ silencioso: true })
+}
+
 watch(
   () => props.mes,
   () => cargar(),
@@ -153,10 +245,14 @@ watch(
 )
 
 const alVolverALaVentana = () => {
-  if (document.visibilityState === 'visible') cargar({ silencioso: true })
+  if (document.visibilityState === 'visible') {
+    cargar({ silencioso: true })
+    cargarPropuestas({ silencioso: true })
+  }
 }
 onMounted(() => {
   cargar()
+  cargarPropuestas()
   document.addEventListener('visibilitychange', alVolverALaVentana)
 })
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', alVolverALaVentana))
@@ -237,8 +333,50 @@ const abrirDetalle = (proyecto) => {
 
 .proyectos-tiempo__cabecera {
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.proyectos-tiempo__textos {
+  display: flex;
+  flex: 1 1 320px;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
+}
+
+.proyectos-tiempo__proponer {
+  flex: 0 0 auto;
+}
+
+.proyectos-tiempo__vacio {
+  color: var(--dg-texto-secundario);
+  line-height: 1.5;
+}
+
+.proyectos-tiempo__subcabecera {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.proyectos-tiempo__subtitulo {
+  margin: 0;
+  color: var(--dg-texto);
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.proyectos-tiempo__motivo {
+  color: var(--dg-texto-secundario);
+  overflow-wrap: anywhere;
+}
+
+.proyectos-tiempo__chip {
+  margin: 0;
+  font-weight: 600;
 }
 
 .proyectos-tiempo__titulo {
