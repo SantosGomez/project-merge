@@ -283,14 +283,14 @@ const columns = [
     sortable: true,
     classes: 'celda-cliente',
   },
-  // En móvil se ocultan para que el semáforo y las acciones queden a la vista
+  // En pantallas chicas se ocultan para que el semáforo y las acciones queden a la vista
   {
     name: 'contador',
     label: 'Contador Asignado',
     field: 'contador',
     align: 'left',
-    classes: 'ocultar-en-xs',
-    headerClasses: 'ocultar-en-xs',
+    classes: 'ocultar-en-chico',
+    headerClasses: 'ocultar-en-chico',
   },
   {
     name: 'semaforo',
@@ -304,8 +304,8 @@ const columns = [
     label: 'Documentos en el Periodo',
     field: 'totalDocumentos',
     align: 'left',
-    classes: 'ocultar-en-xs',
-    headerClasses: 'ocultar-en-xs',
+    classes: 'ocultar-en-chico',
+    headerClasses: 'ocultar-en-chico',
   },
   { name: 'acciones', label: 'Acciones', field: 'acciones', align: 'center' },
 ]
@@ -435,17 +435,32 @@ const recordatorio = (cliente) => {
   max-width: 155px;
 }
 
-/* En móvil se ocultan Contador y Pendientes, y se recorta el nombre
-   del cliente para que semáforo y acciones quepan sin desplazar la tabla.
+/* Por debajo de 1024 px se ocultan Contador y Pendientes (a 768 px la tabla se salía 137 px y las
+   acciones quedaban fuera de la pantalla); en celular además se recorta más el nombre del
+   cliente, para que semáforo y acciones quepan sin desplazar la tabla.
    `:deep` es necesario porque las celdas las renderiza QTable, fuera del
    ámbito del template del componente. */
-@media (max-width: 599.98px) {
-  :deep(.ocultar-en-xs) {
+@media (max-width: 1023.98px) {
+  :deep(.ocultar-en-chico) {
     display: none;
   }
+}
 
+@media (max-width: 599.98px) {
   :deep(.celda-cliente) {
-    max-width: 140px;
+    max-width: 96px;
+  }
+
+  /* Celdas más compactas y encabezados en dos líneas: a 375 px las tres columnas que quedan
+     medían 406 px dentro de 307 px. */
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    padding: 8px;
+    white-space: normal;
+  }
+
+  :deep(.celda-texto) {
+    white-space: nowrap;
   }
 }
 </style>

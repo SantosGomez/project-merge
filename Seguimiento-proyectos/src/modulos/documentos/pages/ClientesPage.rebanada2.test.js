@@ -68,7 +68,7 @@ describe('Clientes — rebanada 2: selector moderno, buscador y acciones legible
 
   test('la tabla mantiene las columnas responsivas que ocultan datos en móvil', () => {
     assert.match(PLANTILLA, /:class="\['badge-semaforo'/)
-    assert.match(PLANTILLA, /ocultar-en-xs/)
+    assert.match(PLANTILLA, /ocultar-en-chico/)
     assert.match(PLANTILLA, /mensajeTablaVacia/)
   })
 
