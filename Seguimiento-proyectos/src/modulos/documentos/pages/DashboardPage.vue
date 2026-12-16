@@ -3,13 +3,13 @@
     <SeccionAnimada rapida>
       <!-- Encabezado -->
       <div class="row items-center justify-between q-mb-md">
-        <div class="col-12 col-sm">
+        <div class="col-12 col-md">
           <h1 class="titulo-pagina-doc">Dashboard de Control Contable</h1>
           <p class="ayuda-pagina-doc">
             Documentos recibidos en el mes elegido y todo lo que sigue pendiente de meses anteriores
           </p>
         </div>
-        <div class="col-12 col-sm-auto row items-center q-gutter-sm">
+        <div class="col-12 col-md-auto row items-center q-gutter-sm acciones-pagina-doc">
           <!-- El periodo manda en las tarjetas y en la tabla: al cambiarlo se recargan las dos -->
           <q-select
             v-model="periodo"
@@ -136,7 +136,7 @@
       <q-card flat class="tarjeta-doc">
         <q-card-section class="row items-center justify-between q-pb-none">
           <div class="row items-center q-gutter-sm">
-            <div class="titulo-seccion">Documentos</div>
+            <div class="titulo-seccion titulo-tarjeta-tabla">Documentos</div>
           </div>
 
           <!-- Búsqueda y Filtros -->
@@ -1147,6 +1147,13 @@ watch([periodo, soloMisDocumentos], cargarDocumentos)
 </script>
 
 <style scoped lang="scss">
+/* Por debajo de 1024 px los filtros bajan a su propia línea: sin este margen quedaban pegados al título */
+@media (max-width: 1023.98px) {
+  .titulo-tarjeta-tabla {
+    margin-bottom: 12px;
+  }
+}
+
 /* Fondo de la página con un neutro de la paleta institucional (en lugar de `bg-grey-2`) */
 /* Franja de color que identifica cada indicador del dashboard.
    Antes usaba hexadecimales literales: dos de ellos ni siquiera coincidían con

@@ -9,7 +9,7 @@
             Entrega formal de documentación del área de recepción al contador asignado
           </p>
         </div>
-        <div class="col-12 col-md-auto row q-gutter-sm acciones-encabezado">
+        <div class="col-12 col-md-auto row q-gutter-sm acciones-pagina-doc">
           <q-btn
             icon="refresh"
             flat
@@ -1590,18 +1590,6 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
-/* Los botones del encabezado bajan a su propia línea por debajo de 1024 px: `q-gutter-sm` les
-   quita el margen de arriba, así que se les da aire para que no queden pegados al subtítulo. */
-.acciones-encabezado {
-  padding-top: 12px;
-}
-
-@media (min-width: 1024px) {
-  .acciones-encabezado {
-    padding-top: 0;
-  }
-}
-
 /* Fondo de la página con un neutro de la paleta institucional (en lugar de `bg-grey-2`) */
 /* Franja de color de cada tarjeta de cifras, igual que en el dashboard de control */
 .border-left-warning {

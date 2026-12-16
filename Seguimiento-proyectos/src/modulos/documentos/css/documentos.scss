@@ -292,3 +292,13 @@ $chips-doc: (
     box-shadow: var(--dg-sombra-campo);
   }
 }
+
+// Controles del encabezado (mes, «Actualizar», botones principales): por debajo de 1024 px bajan a su
+// propia línea y `q-gutter-sm` les quita el margen de arriba, así que se les da aire.
+.fondo-pagina .acciones-pagina-doc {
+  padding-top: 12px;
+
+  @media (min-width: 1024px) {
+    padding-top: 0;
+  }
+}
