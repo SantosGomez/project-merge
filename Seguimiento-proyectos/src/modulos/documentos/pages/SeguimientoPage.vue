@@ -4,9 +4,9 @@
       <div class="row justify-center">
         <div class="col-12 col-md-10 col-lg-8">
           <!-- Encabezado: responde «¿en qué va lo mío?» con el resumen por estado -->
-          <q-card class="q-mb-md bg-white shadow-1 rounded-borders q-pa-md">
-            <h1 class="text-h5 text-weight-bold text-primary q-my-none">{{ titulo }}</h1>
-            <div class="text-subtitle2 text-grey-8">{{ subtitulo }}</div>
+          <div class="q-mb-md">
+            <h1 class="encabezado-doc__titulo">{{ titulo }}</h1>
+            <p class="encabezado-doc__ayuda">{{ subtitulo }}</p>
 
             <div v-if="expedientes.length" class="row q-col-gutter-sm q-mt-sm">
               <div class="col-12 col-sm-6 col-md-4">
@@ -14,7 +14,7 @@
                 <div
                   :class="[
                     'bloque-resumen',
-                    resumen.necesitanAlgo ? 'bg-warning text-primary' : 'bloque-neutro',
+                    resumen.necesitanAlgo ? 'bloque-atencion' : 'bloque-neutro',
                   ]"
                 >
                   <q-icon name="schedule" size="20px" class="q-mr-sm" />
@@ -36,14 +36,14 @@
                 </div>
               </div>
             </div>
-          </q-card>
+          </div>
 
           <!-- Buscador: el Cliente busca entre lo suyo; el personal, en todos los clientes -->
-          <q-card class="shadow-2 bg-white rounded-borders q-mb-md">
+          <q-card flat class="tarjeta-doc q-mb-md">
             <q-card-section>
-              <div class="text-h6 text-weight-bold text-grey-8 q-mb-sm">
+              <h2 class="titulo-seccion q-mb-sm">
                 {{ esCliente ? 'Buscar un folio' : 'Buscar por folio o RFC' }}
-              </div>
+              </h2>
               <div class="row q-col-gutter-sm">
                 <div class="col">
                   <q-input
@@ -85,8 +85,11 @@
           </q-card>
 
           <!-- Aviso del servidor (por ejemplo, que se recortaron los resultados) -->
-          <q-banner v-if="aviso" class="q-mb-md bg-warning text-primary rounded-borders">
-            <template #avatar><q-icon name="info" color="primary" /></template>
+          <q-banner
+            v-if="aviso"
+            class="q-mb-md bg-dg-importante-fondo text-dg-importante-texto rounded-borders"
+          >
+            <template #avatar><q-icon name="info" color="dg-importante-texto" /></template>
             {{ aviso }}
           </q-banner>
 
@@ -98,7 +101,7 @@
 
           <!-- Resultados: un expediente por documento encontrado -->
           <template v-if="expedientes.length">
-            <div class="text-subtitle2 text-grey-8 q-mb-sm" aria-live="polite">
+            <div class="text-subtitle2 text-dg-texto-secundario q-mb-sm" aria-live="polite">
               {{
                 expedientes.length === 1
                   ? 'Se encontró 1 documento'
@@ -106,11 +109,7 @@
               }}
             </div>
 
-            <q-card
-              v-for="exp in expedientes"
-              :key="exp.folio"
-              class="shadow-2 bg-white rounded-borders q-mb-md"
-            >
+            <q-card v-for="exp in expedientes" :key="exp.folio" flat class="tarjeta-doc q-mb-md">
               <q-expansion-item
                 :default-opened="expedientes.length === 1"
                 header-class="banda-folio"
@@ -118,11 +117,13 @@
               >
                 <template #header>
                   <q-item-section>
-                    <q-item-label caption class="text-grey-8">Folio de recepción</q-item-label>
-                    <q-item-label class="text-h6 text-weight-bold text-primary">
+                    <q-item-label caption class="text-dg-texto-secundario"
+                      >Folio de recepción</q-item-label
+                    >
+                    <q-item-label class="text-h6 text-weight-bold text-dg-texto">
                       {{ exp.folio }}
                     </q-item-label>
-                    <q-item-label caption class="text-grey-8">
+                    <q-item-label caption class="text-dg-texto-secundario">
                       {{ exp.tipo }} · {{ formatearPeriodo(exp.periodo) }}
                     </q-item-label>
                   </q-item-section>
@@ -130,7 +131,7 @@
                     <q-chip :class="exp.estilo.chip" :icon="exp.estilo.icono">
                       {{ exp.estilo.etiqueta }}
                     </q-chip>
-                    <q-item-label caption class="text-grey-8">
+                    <q-item-label caption class="text-dg-texto-secundario">
                       {{ textoCantidadAcuses(exp.acuses.length) }}
                     </q-item-label>
                   </q-item-section>
@@ -140,20 +141,25 @@
                 <q-card-section>
                   <div class="row q-col-gutter-sm">
                     <div class="col-12 col-sm-6">
-                      <div><strong class="text-grey-8">Cliente:</strong> {{ exp.cliente }}</div>
-                      <div><strong class="text-grey-8">RFC:</strong> {{ textoRfc(exp.rfc) }}</div>
                       <div>
-                        <strong class="text-grey-8">Empresa que recibió:</strong>
+                        <strong class="text-dg-texto-secundario">Cliente:</strong> {{ exp.cliente }}
+                      </div>
+                      <div>
+                        <strong class="text-dg-texto-secundario">RFC:</strong>
+                        {{ textoRfc(exp.rfc) }}
+                      </div>
+                      <div>
+                        <strong class="text-dg-texto-secundario">Empresa que recibió:</strong>
                         {{ exp.empresa }}
                       </div>
                     </div>
                     <div class="col-12 col-sm-6">
                       <div>
-                        <strong class="text-grey-8">Fecha de recepción:</strong>
+                        <strong class="text-dg-texto-secundario">Fecha de recepción:</strong>
                         {{ formatearFechaHora(exp.fechaRecepcion) }}
                       </div>
                       <div>
-                        <strong class="text-grey-8">Contador asignado:</strong>
+                        <strong class="text-dg-texto-secundario">Contador asignado:</strong>
                         {{ exp.contador || 'Aún sin asignar' }}
                       </div>
                     </div>
@@ -164,7 +170,9 @@
 
                 <!-- Línea de tiempo del trámite -->
                 <q-card-section>
-                  <div class="text-subtitle1 text-weight-bold text-grey-8 row items-center">
+                  <div
+                    class="text-subtitle1 text-weight-bold text-dg-texto-secundario row items-center"
+                  >
                     <q-icon name="timeline" color="primary" class="q-mr-xs" />
                     Avance del trámite
                   </div>
@@ -178,10 +186,12 @@
                       :color="hito.color"
                     >
                       <div v-if="hito.comentario">{{ hito.comentario }}</div>
-                      <div class="text-caption text-grey-8">Registrado por {{ hito.usuario }}</div>
+                      <div class="text-caption text-dg-texto-secundario">
+                        Registrado por {{ hito.usuario }}
+                      </div>
                     </q-timeline-entry>
                   </q-timeline>
-                  <div v-else class="text-caption text-grey-8 q-mt-sm">
+                  <div v-else class="text-caption text-dg-texto-secundario q-mt-sm">
                     Todavía no hay movimientos registrados.
                   </div>
                 </q-card-section>
@@ -190,7 +200,9 @@
 
                 <!-- Acuses del folio: recepción, entrega al contador (interno) y entrega al cliente -->
                 <q-card-section>
-                  <div class="text-subtitle1 text-weight-bold text-grey-8 q-mb-sm">Acuses</div>
+                  <div class="text-subtitle1 text-weight-bold text-dg-texto-secundario q-mb-sm">
+                    Acuses
+                  </div>
                   <q-list v-if="exp.acuses.length">
                     <q-item v-for="acuse in exp.acuses" :key="acuse.id">
                       <q-item-section avatar>
@@ -198,7 +210,7 @@
                       </q-item-section>
                       <q-item-section>
                         <q-item-label class="text-weight-bold">{{ acuse.etiqueta }}</q-item-label>
-                        <q-item-label caption class="text-grey-8">
+                        <q-item-label caption class="text-dg-texto-secundario">
                           {{ formatearFechaHora(acuse.fecha) }}
                         </q-item-label>
                       </q-item-section>
@@ -229,14 +241,16 @@
                       </q-item-section>
                     </q-item>
                   </q-list>
-                  <div v-else class="text-caption text-grey-8">Este folio aún no tiene acuses.</div>
+                  <div v-else class="text-caption text-dg-texto-secundario">
+                    Este folio aún no tiene acuses.
+                  </div>
                 </q-card-section>
 
                 <q-separator />
 
                 <!-- Archivos adjuntos registrados -->
                 <q-card-section>
-                  <div class="text-subtitle1 text-weight-bold text-grey-8 q-mb-sm">
+                  <div class="text-subtitle1 text-weight-bold text-dg-texto-secundario q-mb-sm">
                     Archivos adjuntos
                   </div>
                   <q-list v-if="exp.archivos.length">
@@ -246,7 +260,7 @@
                       </q-item-section>
                       <q-item-section>
                         <q-item-label class="text-weight-bold">{{ archivo.nombre }}</q-item-label>
-                        <q-item-label caption class="text-grey-8">
+                        <q-item-label caption class="text-dg-texto-secundario">
                           {{ archivo.tamano }} — {{ formatearFechaHora(archivo.fecha) }}
                         </q-item-label>
                       </q-item-section>
@@ -266,7 +280,7 @@
                       </q-item-section>
                     </q-item>
                   </q-list>
-                  <div v-else class="text-center text-grey-8 q-py-md">
+                  <div v-else class="text-center text-dg-texto-secundario q-py-md">
                     <q-icon name="folder_open" size="48px" color="grey-8" />
                     <div class="text-caption q-mt-xs">No hay archivos registrados</div>
                   </div>
@@ -278,7 +292,7 @@
           <!-- Sin resultados -->
           <div
             v-else-if="busquedaRealizada && !errorBusqueda"
-            class="text-center q-pa-xl text-grey-8"
+            class="text-center q-pa-xl text-dg-texto-secundario"
           >
             <q-icon name="find_in_page" size="64px" color="grey-8" />
             <template v-if="esCliente && !terminoConsultado">
@@ -294,7 +308,10 @@
           </div>
 
           <!-- Estado inicial del personal; el Cliente ya está cargando lo suyo -->
-          <div v-else-if="!busquedaRealizada && !esCliente" class="text-center q-pa-xl text-grey-8">
+          <div
+            v-else-if="!busquedaRealizada && !esCliente"
+            class="text-center q-pa-xl text-dg-texto-secundario"
+          >
             <q-icon name="find_in_page" size="64px" color="grey-8" />
             <div class="text-h6 q-mt-sm">Escribe un folio o un RFC para ver el avance</div>
             <div class="text-caption">
@@ -476,7 +493,7 @@ onMounted(() => {
 /* Fondo de la página con un neutro de la paleta institucional */
 /* Cabecera de cada expediente: neutro institucional */
 :deep(.banda-folio) {
-  background-color: $secondary-white-alternative;
+  background-color: var(--dg-fondo-panel);
 }
 
 /* Bloques del resumen por estado: el color solo en el que pide algo al cliente */
@@ -485,12 +502,18 @@ onMounted(() => {
   align-items: center;
   height: 100%;
   padding: 12px 16px;
-  border-radius: 8px;
-  color: $primary;
+  border-radius: 12px;
+  border: 1px solid var(--dg-borde);
+  color: var(--dg-texto);
 }
 
 .bloque-neutro {
-  background-color: $secondary-white-alternative;
+  background-color: var(--dg-fondo-panel);
+}
+
+.bloque-atencion {
+  background-color: var(--dg-importante-fondo);
+  color: var(--dg-importante-texto);
 }
 
 .cifra {

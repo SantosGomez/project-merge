@@ -265,3 +265,30 @@ $chips-doc: (
 .menu-seleccion-custom .q-item {
   min-height: 42px;
 }
+
+// Encabezado y tarjetas de Recepción y Seguimiento: mismo estilo que las demás vistas
+// (título y texto de ayuda sin tarjeta; tarjetas con borde y superficie de la paleta).
+.fondo-pagina {
+  .encabezado-doc__titulo {
+    margin: 0 0 6px;
+    color: var(--dg-texto);
+    font-size: clamp(1.35rem, 3.5vw, 1.8rem);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: normal;
+  }
+
+  .encabezado-doc__ayuda {
+    margin: 0;
+    color: var(--dg-texto-tenue);
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+
+  .tarjeta-doc.q-card {
+    border: 1px solid var(--dg-borde);
+    border-radius: 12px;
+    background: var(--dg-superficie);
+    box-shadow: var(--dg-sombra-campo);
+  }
+}

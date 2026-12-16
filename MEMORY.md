@@ -133,4 +133,6 @@ espaldos-delgrow`, nunca versionar). `delgrow_merge` recibió los clientes de pr
 - **Clientes de carpetas en producción (2026-12-09):** se insertaron en producción los 46 clientes de las carpetas de formatos (165 → 211; `provisional=1`, sin clave, RFC ni contador). Respaldo previo en `Documents
 espaldos-delgrow`. Falta que el despacho confirme nombres y complete clave y RFC.
 
+- **Estilo de Recepción y Seguimiento (2026-12-16):** `IndexPage.vue` y `SeguimientoPage.vue` ya no llevan tarjeta de encabezado ni clases genéricas de Quasar: título y ayuda con `.encabezado-doc__*`, tarjetas con `.tarjeta-doc` (ambas en `documentos.scss`), `titulo-seccion` y colores `--dg-*`. Sin cambio de lógica. Falta verlas en navegador con cada rol (no había cuenta de prueba).
+
 Nada sensible en esta memoria.
