@@ -1,12 +1,12 @@
 <template>
   <q-page class="q-pa-md fondo-pagina">
-    <SeccionAnimada>
-      <div class="row justify-center">
-        <div class="col-12 col-md-10 col-lg-8">
+    <SeccionAnimada rapida>
+      <div class="row">
+        <div class="col-12 col-xl-10">
           <!-- Encabezado: responde «¿en qué va lo mío?» con el resumen por estado -->
           <div class="q-mb-md">
-            <h1 class="encabezado-doc__titulo">{{ titulo }}</h1>
-            <p class="encabezado-doc__ayuda">{{ subtitulo }}</p>
+            <h1 class="titulo-pagina-doc">{{ titulo }}</h1>
+            <p class="ayuda-pagina-doc">{{ subtitulo }}</p>
 
             <div v-if="expedientes.length" class="row q-col-gutter-sm q-mt-sm">
               <div class="col-12 col-sm-6 col-md-4">
@@ -77,7 +77,7 @@
                     :loading="cargando"
                     :disable="cargando"
                     @click="buscar"
-                    class="boton-moderno boton-presionable"
+                    class="boton-moderno control-touch boton-presionable"
                   />
                 </div>
               </div>
@@ -109,7 +109,12 @@
               }}
             </div>
 
-            <q-card v-for="exp in expedientes" :key="exp.folio" flat class="tarjeta-doc q-mb-md">
+            <q-card
+              v-for="exp in expedientes"
+              :key="exp.folio"
+              flat
+              class="tarjeta-doc resultado-entra q-mb-md"
+            >
               <q-expansion-item
                 :default-opened="expedientes.length === 1"
                 header-class="banda-folio"
@@ -222,7 +227,7 @@
                           icon="visibility"
                           label="Ver"
                           :aria-label="`Ver ${acuse.etiqueta.toLowerCase()} del folio ${exp.folio}`"
-                          class="accion-tonal accion-tonal--info boton-presionable"
+                          class="accion-tonal accion-tonal--info control-touch boton-presionable"
                           @click="abrirAcuse(exp, acuse)"
                         />
                       </q-item-section>
@@ -236,7 +241,7 @@
                           :href="urlDescargaArchivo(exp.id, acuse.id)"
                           target="_blank"
                           :aria-label="`Descargar ${acuse.etiqueta.toLowerCase()} del folio ${exp.folio}`"
-                          class="accion-tonal accion-tonal--info boton-presionable"
+                          class="accion-tonal accion-tonal--info control-touch boton-presionable"
                         />
                       </q-item-section>
                     </q-item>
@@ -273,7 +278,7 @@
                           :href="urlDescargaArchivo(exp.id, archivo.id)"
                           target="_blank"
                           aria-label="Descargar archivo"
-                          class="accion-tonal accion-tonal--info boton-presionable"
+                          class="accion-tonal accion-tonal--info control-touch boton-presionable"
                         >
                           <q-tooltip>Descargar archivo</q-tooltip>
                         </q-btn>
@@ -498,6 +503,7 @@ onMounted(() => {
 
 /* Bloques del resumen por estado: el color solo en el que pide algo al cliente */
 .bloque-resumen {
+  transition: background-color 150ms ease;
   display: flex;
   align-items: center;
   height: 100%;
@@ -521,6 +527,31 @@ onMounted(() => {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   margin-right: 6px;
+}
+
+/* Los resultados entran con un fundido corto, en vez de aparecer de golpe */
+.resultado-entra {
+  animation: resultado-entra 180ms var(--dg-curva-salida);
+}
+
+@keyframes resultado-entra {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* Con «reducir movimiento» solo queda el fundido */
+@media (prefers-reduced-motion: reduce) {
+  .resultado-entra {
+    animation-name: resultado-entra-suave;
+  }
+}
+
+@keyframes resultado-entra-suave {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Quasar aplica `text-transform: uppercase` a los subtítulos del timeline */

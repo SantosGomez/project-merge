@@ -135,4 +135,6 @@ espaldos-delgrow`. Falta que el despacho confirme nombres y complete clave y RFC
 
 - **Estilo de Recepción y Seguimiento (2026-12-16):** `IndexPage.vue` y `SeguimientoPage.vue` ya no llevan tarjeta de encabezado ni clases genéricas de Quasar: título y ayuda con `.encabezado-doc__*`, tarjetas con `.tarjeta-doc` (ambas en `documentos.scss`), `titulo-seccion` y colores `--dg-*`. Sin cambio de lógica. Falta verlas en navegador con cada rol (no había cuenta de prueba).
 
+- **Revisión de UI de todo el módulo de documentos (2026-12-16):** las 6 vistas (Recepción, Seguimiento, Dashboard, Clientes, Direccionamiento, Resumen) comparten encabezado (`titulo-pagina-doc`/`ayuda-pagina-doc`; no llamarlos «encabezado…»: una prueba de Dashboard prohíbe esa palabra), `titulo-seccion`, `tarjeta-doc` y `text-dg-*`, y entran con `<SeccionAnimada rapida>` (0.22 s). Las tarjetas de cifras con franja izquierda (`border-left-*`) no se tocaron. Falta verlas en navegador con cada rol.
+
 Nada sensible en esta memoria.

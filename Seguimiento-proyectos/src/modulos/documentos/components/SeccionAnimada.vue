@@ -6,7 +6,25 @@
     la izquierda. Con «reducir movimiento» activado el contenido sale sin
     animar (lo resuelve AnimatedContent).
   -->
+  <!--
+    Variante `rapida` (Recepción y Seguimiento, que se abren decenas de veces al día): 0.22 s,
+    12 px, sin barrido ni desenfoque y de arriba hacia abajo, para no hacer esperar a quien
+    solo quiere empezar a escribir.
+  -->
   <AnimatedContent
+    v-if="rapida"
+    :distance="12"
+    direction="vertical"
+    :duration="0.22"
+    ease="power3.out"
+    :stagger="0.05"
+    :threshold="0.1"
+    :class-name="clase"
+  >
+    <slot />
+  </AnimatedContent>
+  <AnimatedContent
+    v-else
     :distance="40"
     direction="vertical"
     :duration="0.5"
@@ -28,5 +46,7 @@ import AnimatedContent from '@/modulos/documentos/components/vuebits/AnimatedCon
 // Clase opcional del contenedor (p. ej. para centrar una tarjeta en el login)
 defineProps({
   clase: { type: String, default: '' },
+  // Entrada corta y en orden, para las vistas de uso diario
+  rapida: { type: Boolean, default: false },
 })
 </script>

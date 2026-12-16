@@ -1,13 +1,13 @@
 <template>
   <q-page class="q-pa-md fondo-pagina">
-    <SeccionAnimada>
-      <div class="row justify-center">
-        <div class="col-12 col-md-10 col-lg-8">
+    <SeccionAnimada rapida>
+      <div class="row">
+        <div class="col-12 col-xl-10">
           <!-- Encabezado de la Vista -->
           <div class="row items-center q-col-gutter-sm q-mb-md">
             <div class="col-12 col-sm">
-              <h1 class="encabezado-doc__titulo">Recepción de documentos</h1>
-              <p class="encabezado-doc__ayuda">
+              <h1 class="titulo-pagina-doc">Recepción de documentos</h1>
+              <p class="ayuda-pagina-doc">
                 Registra lo que entrega el cliente y genera su acuse firmado.
               </p>
               <!-- El folio lo asigna el servidor al guardar (T26). Antes esta vista

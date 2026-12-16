@@ -1,15 +1,13 @@
 <template>
   <q-page class="q-pa-md fondo-pagina">
-    <SeccionAnimada>
+    <SeccionAnimada rapida>
       <!-- Encabezado -->
       <div class="row items-center justify-between q-mb-md">
         <div class="col-12 col-sm">
-          <div class="text-h5 text-weight-bold text-primary">
-            Directorio de Clientes y Semáforo Fiscal
-          </div>
-          <div class="text-subtitle2 text-grey-8">
+          <h1 class="titulo-pagina-doc">Directorio de Clientes y Semáforo Fiscal</h1>
+          <p class="ayuda-pagina-doc">
             Estado global de cumplimiento de entrega de documentos de clientes DCA
-          </div>
+          </p>
         </div>
         <div class="col-12 col-sm-auto row q-gutter-sm">
           <q-btn
@@ -60,7 +58,7 @@
                   <q-icon
                     :name="esMesActual(opt.value) ? 'today' : 'event'"
                     size="18px"
-                    :class="selected ? 'text-primary' : 'text-grey-8'"
+                    :class="selected ? 'text-primary' : 'text-dg-texto-secundario'"
                   />
                 </q-item-section>
                 <q-item-section>
@@ -112,15 +110,15 @@
       </q-banner>
 
       <!-- Tabla Principal de Clientes -->
-      <q-card class="shadow-2 rounded-borders bg-white">
+      <q-card flat class="tarjeta-doc">
         <q-card-section class="row items-center justify-between q-pb-none">
           <div>
-            <div class="text-h6 text-weight-bold text-grey-8">Clientes</div>
-            <div class="text-caption text-grey-8">
+            <div class="titulo-seccion">Clientes</div>
+            <div class="text-caption text-dg-texto-secundario">
               Semáforo calculado con los documentos de {{ periodoDocumentos }}
             </div>
           </div>
-          <div class="text-caption text-grey-8">{{ clientes.length }} clientes</div>
+          <div class="text-caption text-dg-texto-secundario">{{ clientes.length }} clientes</div>
         </q-card-section>
 
         <q-card-section>
@@ -174,7 +172,7 @@
             <!-- Documentos en el periodo -->
             <template #body-cell-pendientes="props">
               <q-td :props="props">
-                <div v-if="props.value === 0" class="text-grey-8">
+                <div v-if="props.value === 0" class="text-dg-texto-secundario">
                   <q-icon
                     name="remove_circle_outline"
                     size="18px"

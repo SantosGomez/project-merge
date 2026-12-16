@@ -269,7 +269,7 @@ $chips-doc: (
 // Encabezado y tarjetas de Recepción y Seguimiento: mismo estilo que las demás vistas
 // (título y texto de ayuda sin tarjeta; tarjetas con borde y superficie de la paleta).
 .fondo-pagina {
-  .encabezado-doc__titulo {
+  .titulo-pagina-doc {
     margin: 0 0 6px;
     color: var(--dg-texto);
     font-size: clamp(1.35rem, 3.5vw, 1.8rem);
@@ -278,7 +278,7 @@ $chips-doc: (
     letter-spacing: normal;
   }
 
-  .encabezado-doc__ayuda {
+  .ayuda-pagina-doc {
     margin: 0;
     color: var(--dg-texto-tenue);
     font-size: 0.95rem;

@@ -72,7 +72,7 @@ describe('Dashboard — tarjetas por estado y selector «Estado» como un solo f
 
   test('lo vencido sigue marcado en la tabla con esVencido', () => {
     assert.match(SCRIPT, /esVencido = \(row\) => esDocumentoVencido\(row, hoy\.value\)/)
-    assert.match(FUENTE, /esVencido\(props\.row\) \? 'text-negative text-weight-bold'/)
+    assert.match(FUENTE, /esVencido\(props\.row\)\s*\? 'text-negative text-weight-bold'/)
   })
 
   test('la tabla vacía considera el filtro de estado', () => {

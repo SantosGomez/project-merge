@@ -1,13 +1,13 @@
 <template>
   <q-page class="q-pa-md fondo-pagina">
-    <SeccionAnimada>
+    <SeccionAnimada rapida>
       <!-- Encabezado -->
       <div class="row items-center justify-between q-mb-md">
         <div class="col-12 col-sm">
-          <div class="text-h5 text-weight-bold text-primary">Dashboard de Control Contable</div>
-          <div class="text-subtitle2 text-grey-8">
+          <h1 class="titulo-pagina-doc">Dashboard de Control Contable</h1>
+          <p class="ayuda-pagina-doc">
             Documentos recibidos en el mes elegido y todo lo que sigue pendiente de meses anteriores
-          </div>
+          </p>
         </div>
         <div class="col-12 col-sm-auto row items-center q-gutter-sm">
           <!-- El periodo manda en las tarjetas y en la tabla: al cambiarlo se recargan las dos -->
@@ -45,7 +45,7 @@
                   <q-icon
                     :name="esMesActual(opt.value) ? 'today' : 'event'"
                     size="18px"
-                    :class="selected ? 'text-primary' : 'text-grey-8'"
+                    :class="selected ? 'text-primary' : 'text-dg-texto-secundario'"
                   />
                 </q-item-section>
                 <q-item-section>
@@ -113,11 +113,13 @@
           >
             <q-card-section class="row items-center justify-between no-wrap">
               <div>
-                <div class="text-caption text-weight-bold text-grey-8">{{ tarjeta.titulo }}</div>
+                <div class="text-caption text-weight-bold text-dg-texto-secundario">
+                  {{ tarjeta.titulo }}
+                </div>
                 <div class="text-h4 text-weight-bolder text-primary">
                   {{ resumen[tarjeta.estado] }}
                 </div>
-                <div class="text-caption text-grey-8">{{ tarjeta.pie }}</div>
+                <div class="text-caption text-dg-texto-secundario">{{ tarjeta.pie }}</div>
               </div>
               <q-avatar
                 :icon="tarjeta.icono"
@@ -131,10 +133,10 @@
       </div>
 
       <!-- Tabla de Control con Semáforo -->
-      <q-card class="shadow-2 rounded-borders bg-white">
+      <q-card flat class="tarjeta-doc">
         <q-card-section class="row items-center justify-between q-pb-none">
           <div class="row items-center q-gutter-sm">
-            <div class="text-h6 text-weight-bold text-grey-8">Documentos</div>
+            <div class="titulo-seccion">Documentos</div>
           </div>
 
           <!-- Búsqueda y Filtros -->
@@ -150,7 +152,7 @@
               class="input-busqueda-moderno"
             >
               <template #prepend>
-                <q-icon name="search" size="18px" class="text-grey-8" />
+                <q-icon name="search" size="18px" class="text-dg-texto-secundario" />
               </template>
             </q-input>
 
@@ -180,7 +182,7 @@
               @popup-hide="menuEstadoAbierto = false"
             >
               <template #prepend>
-                <q-icon name="tune" size="18px" class="text-grey-8" />
+                <q-icon name="tune" size="18px" class="text-dg-texto-secundario" />
               </template>
               <template #selected-item="scope">
                 <div class="row items-center no-wrap q-gutter-xs">
@@ -203,7 +205,7 @@
                       v-if="opt.value !== 'Todos'"
                       :class="['punto-estado', estiloDeEstadoDocumento(opt.value).fondo]"
                     />
-                    <q-icon v-else name="apps" size="16px" class="text-grey-8" />
+                    <q-icon v-else name="apps" size="16px" class="text-dg-texto-secundario" />
                   </q-item-section>
                   <q-item-section>
                     <q-item-label class="text-weight-medium">{{ opt.label }}</q-item-label>
@@ -259,7 +261,7 @@
               @popup-hide="menuTipoAbierto = false"
             >
               <template #prepend>
-                <q-icon name="description" size="18px" class="text-grey-8" />
+                <q-icon name="description" size="18px" class="text-dg-texto-secundario" />
               </template>
               <template #selected-item="scope">
                 <span class="text-primary text-weight-medium ellipsis">
@@ -275,7 +277,7 @@
                     <q-icon
                       :name="opt.value ? 'article' : 'category'"
                       size="16px"
-                      :class="selected ? 'text-primary' : 'text-grey-8'"
+                      :class="selected ? 'text-primary' : 'text-dg-texto-secundario'"
                     />
                   </q-item-section>
                   <q-item-section>
@@ -341,8 +343,10 @@
                         {{ estiloDeEstadoDocumento(props.row.estado).etiqueta }}
                       </q-chip>
                     </div>
-                    <div class="texto-recortado text-grey-8">{{ props.row.cliente }}</div>
-                    <div class="texto-recortado text-caption text-grey-8">
+                    <div class="texto-recortado text-dg-texto-secundario">
+                      {{ props.row.cliente }}
+                    </div>
+                    <div class="texto-recortado text-caption text-dg-texto-secundario">
                       {{ props.row.tipo }} ·
                       {{ formatearPeriodo(props.row.periodo, { mes: 'short' }) }} · Prioridad
                       {{ textoPrioridad(props.row.prioridad) }}
@@ -351,7 +355,9 @@
                       v-if="textoDelPlazo(props.row, hoy)"
                       :class="[
                         'text-caption',
-                        esVencido(props.row) ? 'text-negative text-weight-bold' : 'text-grey-8',
+                        esVencido(props.row)
+                          ? 'text-negative text-weight-bold'
+                          : 'text-dg-texto-secundario',
                       ]"
                     >
                       {{ textoDelPlazo(props.row, hoy) }}
@@ -391,7 +397,7 @@
               <q-td :props="props">
                 <span class="text-weight-bold text-primary">{{ props.value }}</span>
                 <!-- Sin la columna Periodo (bajo 1440px), el periodo va bajo el folio -->
-                <div class="lt-lg text-caption text-grey-8">
+                <div class="lt-lg text-caption text-dg-texto-secundario">
                   {{ formatearPeriodo(props.row.periodo, { mes: 'short' }) }}
                 </div>
               </q-td>
@@ -429,7 +435,9 @@
                   v-if="textoDelPlazo(props.row, hoy)"
                   :class="[
                     'text-caption',
-                    esVencido(props.row) ? 'text-negative text-weight-bold' : 'text-grey-8',
+                    esVencido(props.row)
+                      ? 'text-negative text-weight-bold'
+                      : 'text-dg-texto-secundario',
                   ]"
                 >
                   {{ textoDelPlazo(props.row, hoy) }}
