@@ -28,12 +28,12 @@ describe('LigarClientesDialog: un diálogo para casos y auditorías', () => {
     assert.match(plantilla, /Ligar con un cliente/)
   })
 
-  it('por fila muestra el texto actual y un SelectorCliente con etiqueta asociada', () => {
-    assert.match(plantilla, /<SelectorCliente/)
+  it('por fila muestra el texto actual y un SelectorClienteCartera con etiqueta asociada', () => {
+    assert.match(plantilla, /<SelectorClienteCartera/)
     assert.match(plantilla, /Texto actual/)
     assert.match(plantilla, /<label :for="/)
     assert.match(plantilla, /:input-id="/)
-    assert.match(dialogo, /import SelectorCliente from '\.\/SelectorCliente\.vue'/)
+    assert.match(dialogo, /import SelectorClienteCartera from '\.\/SelectorClienteCartera\.vue'/)
   })
 
   it('preselecciona la primera sugerencia si la hay', () => {
@@ -50,6 +50,11 @@ describe('LigarClientesDialog: un diálogo para casos y auditorías', () => {
     assert.match(plantilla, /Vincular clientes/)
     assert.match(plantilla, /:to="\{ name: 'mi-perfil' \}"/)
     assert.match(plantilla, /session\.trabajaCasos/)
+  })
+
+  it('la nota sin coincidencias no dice «escribiendo en el campo»: el campo abre un diálogo', () => {
+    assert.doesNotMatch(plantilla, /escribiendo en el campo/)
+    assert.ok(plantilla.includes('Ábrelo con el campo y búscalo en la lista.'))
   })
 
   it('«Ligar» lleva clases táctiles y pide confirmación antes de guardar', () => {

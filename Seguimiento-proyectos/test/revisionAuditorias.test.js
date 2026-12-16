@@ -157,9 +157,12 @@ describe('Rebanada 6, C: accesibilidad y paleta', () => {
     for (const id of ['aud-expediente', 'aud-dependencia', 'aud-tipo']) {
       assert.match(plantilla, new RegExp(`<q-(input|select)\\s[^>]*for="${id}"`))
     }
-    // El cliente lo pinta SelectorCliente, que pone el mismo id en su campo con `:for="inputId"`.
-    assert.match(plantilla, /<SelectorCliente[^>]*input-id="aud-cliente"/)
-    assert.match(plantillaDe(leer('../src/components/SelectorCliente.vue')), /:for="inputId"/)
+    // El cliente lo pinta SelectorClienteCartera, que pone el mismo id en su campo con `:for="inputId"`.
+    assert.match(plantilla, /<SelectorClienteCartera[^>]*input-id="aud-cliente"/)
+    assert.match(
+      plantillaDe(leer('../src/components/SelectorClienteCartera.vue')),
+      /:for="inputId"/,
+    )
     assert.doesNotMatch(plantilla, /<span class="required-mark">/)
     assert.match(plantilla, /:aria-label="`Abrir calendario: \$\{campo\.etiqueta\}`"/)
   })

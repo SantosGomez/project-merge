@@ -1456,5 +1456,74 @@ describe('cobros en partes iguales (rebanadas 113 y 114)', () => {
       await migrarHonorarios();
       assert.strictEqual((await estadoDe(id)).cantidad, 5, 'un arranque normal no recalcula la cantidad');
     });
+
+    test('el tope de N es 12: un honorario con 13 cobros parciales queda en 12, igual que la validación de la API', async () => {
+      const id = await insertarConCobros('1000.00', Array.from({ length: 9 }, () => '10.00'));
+      for (let i = 0; i < 4; i += 1) {
+        await query('INSERT INTO honorario_cobros (honorario_id, fecha, monto, creado_por) VALUES (?, ?, ?, ?)', [
+          id,
+          `2026-07-0${i + 1}`,
+          '10.00',
+          cuentas.administrador.id,
+        ]);
+      }
+      await asignarCantidadDeCobros([id]);
+      const estado = await estadoDe(id);
+      assert.strictEqual(estado.cobros.length, 13, 'los cobros existentes no se tocan');
+      assert.strictEqual(estado.cantidad, 12);
+    });
+  });
+
+  describe('recuperación de la migración de la 113/114 tras un fallo a medias', () => {
+    const defectoDeCantidad = async () =>
+      (
+        await query(
+          "SELECT COLUMN_DEFAULT AS d FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'honorarios' AND COLUMN_NAME = 'cantidad_cobros'",
+        )
+      )[0].d;
+
+    test('con la migración pendiente (tabla ya creada, sin migrar), el arranque migra las fechas y la cantidad una sola vez y sin duplicar', async () => {
+      // Simula el proceso muerto a medias: la marca de «pendiente» es que `cantidad_cobros` aún tiene el defecto 0.
+      const insertar = async (total, fecha1, fecha2) =>
+        (
+          await query(
+            `INSERT INTO honorarios (periodo, encargado_id, cliente_id, concepto, honorarios_total, fecha_cobro_1, fecha_cobro_2, creado_por)
+             VALUES ('2026-06-01', ?, ?, 'zz_test_ fila a medias', ?, ?, ?, ?)`,
+            [cuentas.contador.id, cliente.id, total, fecha1, fecha2, cuentas.administrador.id],
+          )
+        ).insertId;
+      // `migrarHonorarios` recalcula toda la tabla con el defecto en 0: se guarda el estado de los honorarios que no
+      // son de prueba para devolverlos tal cual y no alterar datos reales de la base.
+      const ajenos = await query("SELECT id, cantidad_cobros FROM honorarios WHERE concepto NOT LIKE 'zz\\_test\\_%'");
+      const [{ ultimoCobro }] = await query('SELECT COALESCE(MAX(id), 0) AS ultimoCobro FROM honorario_cobros');
+      try {
+        await query('ALTER TABLE honorarios ALTER COLUMN cantidad_cobros SET DEFAULT 0');
+        const dos = await insertar('1000.00', '2026-05-01', '2026-05-20');
+        const una = await insertar('500.00', '2026-05-03', null);
+        const sin = await insertar('900.00', null, null);
+        await migrarHonorarios();
+        await migrarHonorarios();
+        const leer = async (id) => ({
+          cobros: (await query('SELECT monto FROM honorario_cobros WHERE honorario_id = ? ORDER BY fecha', [id])).map((c) => String(c.monto)),
+          cantidad: (await query('SELECT cantidad_cobros FROM honorarios WHERE id = ?', [id]))[0].cantidad_cobros,
+        });
+        assert.deepStrictEqual(await leer(dos), { cobros: ['500.00', '500.00'], cantidad: 2 });
+        assert.deepStrictEqual(await leer(una), { cobros: ['500.00'], cantidad: 1 });
+        assert.deepStrictEqual(await leer(sin), { cobros: [], cantidad: 1 });
+        assert.strictEqual(String(await defectoDeCantidad()), '1', 'al terminar la migración el defecto vuelve a 1');
+      } finally {
+        await query('ALTER TABLE honorarios ALTER COLUMN cantidad_cobros SET DEFAULT 1');
+        // Se quitan los cobros que la migración creó a honorarios ajenos y se restituye su cantidad original.
+        const idsAjenos = ajenos.map((h) => h.id);
+        const enLista = (ids) => ids.map(() => '?').join(', ');
+        if (idsAjenos.length > 0) {
+          await query(`DELETE FROM honorario_cobros WHERE id > ? AND honorario_id IN (${enLista(idsAjenos)})`, [ultimoCobro, ...idsAjenos]);
+          for (const cantidad of new Set(ajenos.map((h) => h.cantidad_cobros))) {
+            const ids = ajenos.filter((h) => h.cantidad_cobros === cantidad).map((h) => h.id);
+            await query(`UPDATE honorarios SET cantidad_cobros = ? WHERE id IN (${enLista(ids)})`, [cantidad, ...ids]);
+          }
+        }
+      }
+    });
   });
 });

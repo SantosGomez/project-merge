@@ -822,7 +822,6 @@ async function migrarHonorarios() {
   }
   // Rebanada 113: cada cobro lleva fecha y monto, en cantidad libre. `fecha_cobro_1` y `fecha_cobro_2` quedan sin uso
   // (nunca DROP). Las fechas viejas pasan a cobros una sola vez, en el arranque que crea la tabla.
-  const faltaTablaDeCobros = !(await tablaExiste('honorario_cobros'));
   await query(`
     CREATE TABLE IF NOT EXISTS honorario_cobros (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -836,12 +835,22 @@ async function migrarHonorarios() {
       CONSTRAINT fk_honorario_cobros_creado_por FOREIGN KEY (creado_por) REFERENCES usuarios(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
   `);
-  if (faltaTablaDeCobros) await migrarCobrosDeFechas();
-  // Rebanada 114: el honorario se divide en N cobros (partes iguales). La cantidad de los honorarios que ya tienen
-  // cobros se fija una sola vez, en el arranque que crea la columna; después es lo que elige la persona.
+  // Rebanada 114: el honorario se divide en N cobros (partes iguales). Las dos migraciones (fechas → cobros y cantidad)
+  // se marcan con el defecto de `cantidad_cobros`: la columna nace con defecto 0 («migración pendiente») y solo al
+  // terminar ambas pasa a 1. Si el proceso muere a medias, el defecto sigue en 0 y el siguiente arranque las repite;
+  // ambas son seguras de repetir. Un arranque normal (defecto 1) no migra, así que no revive cobros quitados.
   if (!(await columnaExiste('honorarios', 'cantidad_cobros'))) {
-    await query('ALTER TABLE honorarios ADD COLUMN cantidad_cobros TINYINT UNSIGNED NOT NULL DEFAULT 1');
+    await query('ALTER TABLE honorarios ADD COLUMN cantidad_cobros TINYINT UNSIGNED NOT NULL DEFAULT 0');
+  }
+  const [{ defecto }] = await query(
+    `SELECT COLUMN_DEFAULT AS defecto FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'honorarios' AND COLUMN_NAME = 'cantidad_cobros'`,
+  );
+  if (String(defecto) === '0') {
+    await migrarCobrosDeFechas();
     await asignarCantidadDeCobros();
+    await query('UPDATE honorarios SET cantidad_cobros = 1 WHERE cantidad_cobros = 0');
+    await query('ALTER TABLE honorarios ALTER COLUMN cantidad_cobros SET DEFAULT 1');
   }
 }
 
@@ -858,7 +867,7 @@ async function asignarCantidadDeCobros(ids = null) {
     `UPDATE honorarios h
        JOIN (SELECT honorario_id, COUNT(*) AS cobros, SUM(monto) AS cobrado FROM honorario_cobros GROUP BY honorario_id) c
          ON c.honorario_id = h.id
-        SET h.cantidad_cobros = LEAST(255, IF(c.cobrado >= h.honorarios_total, c.cobros, c.cobros + 1)) ${filtro}`,
+        SET h.cantidad_cobros = LEAST(12, IF(c.cobrado >= h.honorarios_total, c.cobros, c.cobros + 1)) ${filtro}`,
     ids ?? [],
   );
 }

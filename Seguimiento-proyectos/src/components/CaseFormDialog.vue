@@ -26,7 +26,7 @@
             <label for="client-field" class="form-label"
               >Cliente <span aria-hidden="true" class="required-mark">*</span></label
             >
-            <SelectorCliente
+            <SelectorClienteCartera
               ref="clienteInput"
               v-model="clienteId"
               input-id="client-field"
@@ -502,7 +502,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 
 import ErrorState from './ErrorState.vue'
 import PriorityTag from './PriorityTag.vue'
-import SelectorCliente from './SelectorCliente.vue'
+import SelectorClienteCartera from './SelectorClienteCartera.vue'
 import { CASE_ERROR_CODES, cambiosDelCaso } from '../utils/caseRules.js'
 import {
   diaPermitidoParaVencimiento,

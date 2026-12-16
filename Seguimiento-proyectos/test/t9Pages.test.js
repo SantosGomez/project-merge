@@ -102,7 +102,7 @@ describe('T9 — registro de caso en diálogo (P-4, RF-19 a RF-25, RF-43)', () =
   it('el diálogo pide cliente y prioridad y muestra estado y contador de solo lectura (RF-19, RF-20)', () => {
     assert.match(caseFormSource, /<q-dialog/)
     assert.match(caseFormSource, /Registrar caso/)
-    assert.match(caseFormSource, /<SelectorCliente[\s\S]*?v-model="clienteId"/)
+    assert.match(caseFormSource, /<SelectorClienteCartera[\s\S]*?v-model="clienteId"/)
     assert.match(caseFormSource, /v-model="priority"/)
     assert.match(caseFormSource, /PriorityTag/)
 

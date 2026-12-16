@@ -29,7 +29,7 @@
               <label for="aud-cliente" class="form-label"
                 >Cliente <span aria-hidden="true" class="required-mark">*</span></label
               >
-              <SelectorCliente
+              <SelectorClienteCartera
                 ref="clienteInput"
                 v-model="clienteId"
                 input-id="aud-cliente"
@@ -457,7 +457,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 
 import ErrorState from './ErrorState.vue'
-import SelectorCliente from './SelectorCliente.vue'
+import SelectorClienteCartera from './SelectorClienteCartera.vue'
 import { actualizarAuditoria, registrarAuditoria } from '../services/auditoriaService.js'
 import { fechaADominioBackend } from '../utils/fechasCaso.js'
 import { etiquetaEstado } from '../utils/semaforoAuditoria.js'

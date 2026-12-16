@@ -96,8 +96,8 @@ describe('Grupo A: textos de «Mis casos»', () => {
     const plantilla = plantillaDe(formulario)
     // El cliente ya no se escribe: se elige del catálogo, así que no hay texto libre ni su límite de 80 caracteres.
     const cliente = plantilla.slice(
-      plantilla.indexOf('<SelectorCliente'),
-      plantilla.indexOf('/>', plantilla.indexOf('<SelectorCliente')),
+      plantilla.indexOf('<SelectorClienteCartera'),
+      plantilla.indexOf('/>', plantilla.indexOf('<SelectorClienteCartera')),
     )
     assert.match(cliente, /v-model="clienteId"/)
     assert.doesNotMatch(plantilla, /v-model="client"|maxlength="80"/)
