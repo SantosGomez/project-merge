@@ -45,6 +45,8 @@ const MATRIZ = [
   // auth (el cierre de sesión y el cambio con contraseña asignada tienen pruebas aparte)
   ['PATCH', '/auth/mi-contrasena', TODOS, {}],
   ['GET', '/auth/perfil', TODOS],
+  ['GET', '/auth/novedades-vistas', TODOS],
+  ['PUT', '/auth/novedades-vistas', TODOS, { version: '2.1.0' }],
   // casos
   ['POST', '/casos', CONTADOR_O_AUXILIAR, {}],
   ['POST', '/casos/para-auxiliar', CONTADOR_O_AUXILIAR, {}],

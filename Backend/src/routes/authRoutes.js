@@ -1,7 +1,15 @@
 const express = require('express');
 const router = express.Router();
 const { authenticateToken, autenticarConCambioPendiente } = require('../middlewares/authMiddleware');
-const { login, logout, cambiarContrasena, cambiarMiContrasena, obtenerPerfil } = require('../controllers/AuthController');
+const {
+  login,
+  logout,
+  cambiarContrasena,
+  cambiarMiContrasena,
+  obtenerPerfil,
+  obtenerNovedadesVistas,
+  marcarNovedadesVistas,
+} = require('../controllers/AuthController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 // POST /auth/login — Inicio de sesión (RF-01, RF-02, RF-03, RF-06)
@@ -18,5 +26,9 @@ router.patch('/mi-contrasena', authenticateToken, asyncHandler(cambiarMiContrase
 
 // GET /auth/perfil — Datos de la cuenta de la sesión para «Mi perfil»
 router.get('/perfil', authenticateToken, asyncHandler(obtenerPerfil));
+
+// GET/PUT /auth/novedades-vistas — Última versión de «Novedades» que la persona ya vio
+router.get('/novedades-vistas', authenticateToken, asyncHandler(obtenerNovedadesVistas));
+router.put('/novedades-vistas', authenticateToken, asyncHandler(marcarNovedadesVistas));
 
 module.exports = router;

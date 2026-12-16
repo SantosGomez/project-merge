@@ -137,6 +137,26 @@ async function updatePassword(id, hash, debeCambiarContrasena) {
 }
 
 /**
+ * Última versión de novedades que la cuenta ya vio.
+ * @param {number} id - ID del usuario.
+ * @returns {Promise<string|null>} La versión ('2.1.0') o null si no ha visto ninguna.
+ */
+async function obtenerVersionVista(id) {
+  const rows = await query('SELECT ultima_version_vista FROM usuarios WHERE id = ?', [id]);
+  return rows.length > 0 ? rows[0].ultima_version_vista : null;
+}
+
+/**
+ * Guarda la última versión de novedades que la cuenta ya vio. No toca `actualizado_en`:
+ * no es un cambio de la cuenta.
+ * @param {number} id - ID del usuario.
+ * @param {string} version - Versión ya validada ('2.1.0').
+ */
+async function guardarVersionVista(id, version) {
+  await query('UPDATE usuarios SET ultima_version_vista = ? WHERE id = ?', [version, id]);
+}
+
+/**
  * Busca una cuenta que trabaja casos (contador o auxiliar) por su ID.
  * @param {number} id - ID del usuario.
  * @returns {Promise<{id: number, nombre: string, rol: string}|null>} La cuenta, o null si no existe o tiene otro rol.
@@ -192,6 +212,8 @@ async function findCorreosByIds(ids) {
 }
 
 module.exports = {
+  obtenerVersionVista,
+  guardarVersionVista,
   update,
   contarCasosYAuxiliares,
   findCorreosByIds,

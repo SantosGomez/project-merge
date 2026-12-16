@@ -305,4 +305,40 @@ async function obtenerPerfil(req, res) {
   });
 }
 
-module.exports = { login, logout, cambiarContrasena, cambiarMiContrasena, obtenerPerfil };
+/** Versión de novedades: tres números separados por punto ('2.1.0'), de hasta 20 caracteres. */
+const FORMATO_VERSION = /^\d{1,5}\.\d{1,5}\.\d{1,5}$/;
+
+/**
+ * Última versión de novedades que la cuenta de la sesión ya vio (null si ninguna).
+ * @param {Object} req - Petición Express ya autenticada.
+ * @param {Object} res - Respuesta Express.
+ */
+async function obtenerNovedadesVistas(req, res) {
+  return res.status(200).json({ version: await UserModel.obtenerVersionVista(req.user.id) });
+}
+
+/**
+ * Guarda la versión de novedades que la cuenta de la sesión acaba de ver.
+ * @param {Object} req - Petición Express con cuerpo { version }.
+ * @param {Object} res - Respuesta Express.
+ */
+async function marcarNovedadesVistas(req, res) {
+  const { version } = req.body || {};
+  if (typeof version !== 'string' || !FORMATO_VERSION.test(version)) {
+    return res.status(400).json(
+      buildError('Versión no válida', 'versión de novedades', 'Envía la versión con el formato 2.1.0')
+    );
+  }
+  await UserModel.guardarVersionVista(req.user.id, version);
+  return res.status(200).json({ version });
+}
+
+module.exports = {
+  login,
+  logout,
+  cambiarContrasena,
+  cambiarMiContrasena,
+  obtenerPerfil,
+  obtenerNovedadesVistas,
+  marcarNovedadesVistas,
+};

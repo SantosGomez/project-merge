@@ -675,6 +675,8 @@ async function migrarAvisosDeJuntas() {
 async function migrarUnificacion() {
   await query('ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS alias VARCHAR(50) NULL AFTER correo');
   await query('CREATE UNIQUE INDEX IF NOT EXISTS uq_usuarios_alias ON usuarios (alias)');
+  // Última versión de «Novedades» que la persona ya vio (popup al entrar); NULL = ninguna.
+  await query('ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS ultima_version_vista VARCHAR(20) NULL');
 
   await query(`
     CREATE TABLE IF NOT EXISTS usuario_modulos (

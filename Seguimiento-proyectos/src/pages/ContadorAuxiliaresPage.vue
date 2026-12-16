@@ -87,6 +87,16 @@
           </div>
 
           <q-btn
+            outline
+            no-caps
+            color="primary"
+            icon="campaign"
+            :label="`Novedades (versión ${VERSION_ACTUAL})`"
+            class="control-touch boton-presionable perfil-cuenta__cambiar-contrasena"
+            @click="abrirNovedades"
+          />
+
+          <q-btn
             v-if="CAMBIO_CONTRASENA_HABILITADO"
             outline
             no-caps
@@ -490,6 +500,7 @@
       v-if="CAMBIO_CONTRASENA_HABILITADO"
       v-model="dialogoContrasenaAbierto"
     />
+    <NovedadesDialog v-model="dialogoNovedadesAbierto" :versiones="novedadesVisibles" />
     <VincularClientesDialog v-model="dialogoVincularAbierto" @vinculados="alVincular" />
     <ClienteCarteraDialog
       v-if="puedeEditarCartera"
@@ -509,6 +520,7 @@ import CambiarContrasenaDialog from '../components/CambiarContrasenaDialog.vue'
 import ClienteCarteraDialog from '../components/ClienteCarteraDialog.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorState from '../components/ErrorState.vue'
+import NovedadesDialog from '../components/NovedadesDialog.vue'
 import ScreenLoader from '../components/ScreenLoader.vue'
 import VincularClientesDialog from '../components/VincularClientesDialog.vue'
 import { SCREEN_STATES } from '../utils/screenState.js'
@@ -524,6 +536,7 @@ import { useAuxiliaresStore } from '../stores/auxiliares.js'
 import { useCasesStore } from '../stores/cases.js'
 import { useSessionStore } from '../stores/session.js'
 import { nivelEn } from '../utils/permisos.js'
+import { VERSION_ACTUAL, novedadesParaMostrar } from '../utils/novedades.js'
 import { puedeDarDeAltaClientesPropios, puedeEditarClientesPropios } from '../utils/modulos.js'
 
 const auxiliares = useAuxiliaresStore()
@@ -540,6 +553,13 @@ const $q = useQuasar()
 
 const dialogoAgregarAbierto = ref(false)
 const dialogoContrasenaAbierto = ref(false)
+// Todas las versiones con novedades para esta cuenta (desde la 0.0.0), para releerlas cuando quiera.
+const dialogoNovedadesAbierto = ref(false)
+const novedadesVisibles = ref([])
+const abrirNovedades = () => {
+  novedadesVisibles.value = novedadesParaMostrar(session, '0.0.0')
+  dialogoNovedadesAbierto.value = true
+}
 const dialogoVincularAbierto = ref(false)
 const dialogoClienteAbierto = ref(false)
 // Cliente que se edita en el diálogo (con RFC, correo y teléfono); null abre el alta.

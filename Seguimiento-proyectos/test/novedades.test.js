@@ -1,0 +1,154 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+
+import {
+  NOVEDADES,
+  VERSION_ACTUAL,
+  compararVersiones,
+  novedadesParaMostrar,
+} from '../src/utils/novedades.js'
+
+/*
+ * Popup de novedades: cada persona ve solo lo de los módulos y secciones a los que tiene acceso, y solo
+ * las versiones que aún no ha visto. Si ya vio la actual, o nada de lo nuevo le toca, no se le muestra nada.
+ */
+
+const LISTA = [
+  {
+    version: '2.2.0',
+    fecha: '2026-12-20',
+    titulo: 'Segunda',
+    items: [
+      { modulo: 'general', titulo: 'Para todos 2.2', descripcion: 'd' },
+      { modulo: 'documentos', seccion: 'dashboard', titulo: 'Dashboard 2.2', descripcion: 'd' },
+    ],
+  },
+  {
+    version: '2.1.0',
+    fecha: '2026-12-16',
+    titulo: 'Primera',
+    items: [
+      { modulo: 'seguimiento', seccion: 'proyectos', titulo: 'Proyectos 2.1', descripcion: 'd' },
+      { modulo: 'seguimiento', titulo: 'Seguimiento 2.1', descripcion: 'd' },
+    ],
+  },
+]
+
+const sesion = (modulos, permisos = {}) => ({
+  modulos: modulos.map((modulo) => ({ modulo, rol: null })),
+  permisos,
+})
+
+const titulos = (resultado) =>
+  resultado.flatMap((v) => v.grupos.flatMap((g) => g.items.map((i) => i.titulo)))
+
+describe('compararVersiones', () => {
+  it('compara número por número, no como texto', () => {
+    assert.ok(compararVersiones('2.10.0', '2.9.0') > 0)
+    assert.ok(compararVersiones('2.1.0', '2.1.1') < 0)
+    assert.equal(compararVersiones('2.1.0', '2.1.0'), 0)
+    assert.ok(compararVersiones('3.0.0', '2.99.99') > 0)
+  })
+})
+
+describe('catálogo real de novedades', () => {
+  it('la versión actual es la más reciente de la lista y ninguna versión se repite', () => {
+    assert.equal(VERSION_ACTUAL, NOVEDADES[0].version)
+    const versiones = NOVEDADES.map((v) => v.version)
+    assert.equal(new Set(versiones).size, versiones.length)
+    for (let i = 1; i < versiones.length; i += 1) {
+      assert.ok(
+        compararVersiones(versiones[i - 1], versiones[i]) > 0,
+        'de la más nueva a la más vieja',
+      )
+    }
+  })
+
+  it('cada novedad trae módulo conocido, título y descripción', () => {
+    for (const version of NOVEDADES) {
+      assert.match(version.version, /^\d+\.\d+\.\d+$/)
+      assert.ok(version.items.length > 0)
+      for (const item of version.items) {
+        assert.ok(['general', 'seguimiento', 'documentos'].includes(item.modulo), item.titulo)
+        assert.ok(item.titulo && item.descripcion)
+      }
+    }
+  })
+})
+
+describe('novedadesParaMostrar', () => {
+  it('quien nunca vio nada recibe solo la versión más reciente', () => {
+    const r = novedadesParaMostrar(
+      sesion(['seguimiento', 'documentos'], { documentos: { dashboard: 'edicion' } }),
+      null,
+      LISTA,
+    )
+    assert.deepEqual(
+      r.map((v) => v.version),
+      ['2.2.0'],
+    )
+  })
+
+  it('quien se saltó versiones recibe todas las posteriores a la que vio, de la más nueva a la más vieja', () => {
+    const r = novedadesParaMostrar(sesion(['seguimiento']), '2.0.0', LISTA)
+    assert.deepEqual(
+      r.map((v) => v.version),
+      ['2.2.0', '2.1.0'],
+    )
+  })
+
+  it('quien ya vio la versión actual no recibe nada', () => {
+    assert.deepEqual(novedadesParaMostrar(sesion(['seguimiento']), '2.2.0', LISTA), [])
+    assert.deepEqual(novedadesParaMostrar(sesion(['seguimiento']), '9.9.9', LISTA), [])
+  })
+
+  it('filtra por módulo: sin el módulo no ve sus novedades', () => {
+    const solo = sesion(['seguimiento'], { documentos: { dashboard: 'edicion' } })
+    assert.deepEqual(titulos(novedadesParaMostrar(solo, '2.0.0', LISTA)), [
+      'Para todos 2.2',
+      'Seguimiento 2.1',
+    ])
+  })
+
+  it('filtra por sección: con el módulo pero sin acceso a la sección no la ve', () => {
+    const sinNivel = sesion(['seguimiento'], { seguimiento: { proyectos: 'sin_acceso' } })
+    assert.ok(!titulos(novedadesParaMostrar(sinNivel, '2.0.0', LISTA)).includes('Proyectos 2.1'))
+    const lectura = sesion(['seguimiento'], { seguimiento: { proyectos: 'lectura' } })
+    assert.ok(titulos(novedadesParaMostrar(lectura, '2.0.0', LISTA)).includes('Proyectos 2.1'))
+    const sinDato = sesion(['seguimiento'])
+    assert.ok(!titulos(novedadesParaMostrar(sinDato, '2.0.0', LISTA)).includes('Proyectos 2.1'))
+  })
+
+  it('una versión sin nada visible para la persona se omite', () => {
+    const r = novedadesParaMostrar(sesion([]), '2.1.5', LISTA)
+    assert.deepEqual(
+      r.map((v) => v.version),
+      ['2.2.0'],
+    )
+    assert.deepEqual(titulos(r), ['Para todos 2.2'])
+  })
+
+  it('agrupa por módulo con «general» primero y etiquetas en español', () => {
+    const r = novedadesParaMostrar(
+      sesion(['seguimiento', 'documentos'], { documentos: { dashboard: 'lectura' } }),
+      '2.1.5',
+      LISTA,
+    )
+    assert.deepEqual(
+      r[0].grupos.map((g) => g.modulo),
+      ['general', 'documentos'],
+    )
+    assert.deepEqual(
+      r[0].grupos.map((g) => g.etiqueta),
+      ['Para todos', 'Recepción de documentos'],
+    )
+  })
+
+  it('sin sesión o sin lista no falla', () => {
+    assert.deepEqual(
+      novedadesParaMostrar(null, null, LISTA).flatMap((v) => v.grupos.map((g) => g.modulo)),
+      ['general'],
+    )
+    assert.deepEqual(novedadesParaMostrar(sesion([]), null, []), [])
+  })
+})

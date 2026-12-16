@@ -114,6 +114,7 @@ const MINIMOS = {
   'juntas.test.js': 16,
   'agendaJuntas.test.js': 10,
   'miPerfil.test.js': 3,
+  'novedadesVistas.test.js': 5,
   'moduloActividades.test.js': 13,
   'misCasosEnEquipo.test.js': 7,
   'originMiddleware.test.js': 3,
