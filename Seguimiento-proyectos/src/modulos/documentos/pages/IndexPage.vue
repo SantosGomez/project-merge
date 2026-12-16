@@ -76,8 +76,8 @@
           </q-banner>
 
           <!-- Formulario Principal -->
-          <q-card flat class="tarjeta-doc">
-            <q-card-section>
+          <q-card flat class="tarjeta-doc q-mt-md">
+            <q-card-section class="q-pt-lg">
               <q-form ref="formulario" @submit="onSubmit" class="q-gutter-y-md">
                 <!-- Sección 1: empieza por quién entrega (cliente o grupo, ambos en el mismo
                    modal) y, al elegirlo, se propone repetir su última recepción. -->
