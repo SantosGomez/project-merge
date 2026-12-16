@@ -50,6 +50,8 @@ services:
       CORS_ORIGENES: ${CORS_ORIGENES}
       # Ids con acceso al módulo «Mis actividades» (vacío = nadie; * = todos)
       USUARIOS_CON_ACTIVIDADES: ${USUARIOS_CON_ACTIVIDADES-}
+      # «Proyectos especiales» (128-131): solo `true` lo enciende; vacío o sin definir = apagado para todos
+      PROYECTOS_ESPECIALES_HABILITADOS: ${PROYECTOS_ESPECIALES_HABILITADOS-}
       # Ids de los administradores que atiende la recepcionista (vacío = ninguno)
       ADMINISTRADORES_DE_RECEPCION: ${ADMINISTRADORES_DE_RECEPCION-}
       # Módulo de documentos: los archivos se guardan en el volumen `adjuntos`. Con la cuenta SMB,

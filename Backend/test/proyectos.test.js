@@ -12,6 +12,8 @@ const { query } = require('../src/config/db');
 const bitacora = require('../src/utils/bitacoraSeguridad');
 const { nivelPorOmision, puedeRecibirSeccion, admiteLectura } = require('../src/config/permisos');
 const { migrarProyectos } = require('../src/utils/seed');
+const { proyectosEspecialesHabilitados } = require('../src/config/modulos');
+const { seccionesDe } = require('../src/config/permisos');
 
 /**
  * Proyectos especiales (rebanada 128): tabla, sección `proyectos`, API de catálogo y bitácora.
@@ -468,5 +470,85 @@ describe('bitácora', () => {
     assert.ok(propias.every((l) => l.proyectoId === propias[0].proyectoId));
     assert.strictEqual(propias[1].campos, 'estado,descripcion');
     assert.ok(!JSON.stringify(propias).includes('texto'), 'la descripción no va a la bitácora');
+  });
+});
+
+describe('interruptor PROYECTOS_ESPECIALES_HABILITADOS (apagado en producción hasta que se avise)', () => {
+  const VARIABLE = 'PROYECTOS_ESPECIALES_HABILITADOS';
+  let original;
+
+  before(() => {
+    original = process.env[VARIABLE];
+  });
+  after(() => {
+    if (original === undefined) delete process.env[VARIABLE];
+    else process.env[VARIABLE] = original;
+  });
+
+  test('sin definir abre en desarrollo y pruebas y cierra en producción; solo «true» abre si está definida', () => {
+    assert.strictEqual(proyectosEspecialesHabilitados({}), true);
+    assert.strictEqual(proyectosEspecialesHabilitados({ NODE_ENV: 'production' }), false);
+    assert.strictEqual(proyectosEspecialesHabilitados({ NODE_ENV: 'production', [VARIABLE]: 'true' }), true);
+    assert.strictEqual(proyectosEspecialesHabilitados({ NODE_ENV: 'production', [VARIABLE]: ' TRUE ' }), true);
+    for (const valor of ['', 'false', '0', '*', 'si']) {
+      assert.strictEqual(proyectosEspecialesHabilitados({ [VARIABLE]: valor }), false, `«${valor}» cierra`);
+    }
+  });
+
+  test('apagado, la sección desaparece del catálogo y encendido vuelve', () => {
+    process.env[VARIABLE] = 'false';
+    assert.ok(!seccionesDe('seguimiento').includes('proyectos'));
+    assert.ok(seccionesDe('seguimiento').includes('honorarios'), 'las demás secciones siguen');
+    process.env[VARIABLE] = 'true';
+    assert.ok(seccionesDe('seguimiento').includes('proyectos'));
+  });
+
+  test('apagado, nadie la tiene en su sesión ni entra a las rutas, ni el administrador', async () => {
+    process.env[VARIABLE] = 'false';
+    for (const quien of ['administrador', 'contadorConEdicion', 'administrativoConEdicion']) {
+      const perfil = await pedir(quien, 'GET', '/auth/perfil');
+      assert.strictEqual(perfil.statusCode, 200);
+      assert.ok(!('proyectos' in perfil.body.permisos.seguimiento), `${quien} no trae la sección`);
+      for (const ruta of ['/proyectos', '/proyectos/opciones/responsables', '/informes/proyectos?desde=2026-12-01&hasta=2026-12-31']) {
+        const r = await pedir(quien, 'GET', ruta);
+        assert.strictEqual(r.statusCode, 403, `${quien} ${ruta} → ${r.statusCode}`);
+      }
+      const alta = await pedir(quien, 'POST', '/proyectos', proyecto());
+      assert.strictEqual(alta.statusCode, 403, `${quien} no crea proyectos`);
+    }
+  });
+
+  test('apagado, tampoco se pueden proponer ni consultar propuestas (contador y auxiliar)', async () => {
+    process.env[VARIABLE] = 'false';
+    for (const quien of ['contador', 'auxiliar']) {
+      const propuesta = await pedir(quien, 'POST', '/proyectos/propuestas', { nombre: 'zz_test_ Propuesta apagada' });
+      assert.strictEqual(propuesta.statusCode, 403, `${quien} propone → ${propuesta.statusCode}`);
+      assert.match(propuesta.body.mensaje, /sobre proyectos especiales/);
+      assert.strictEqual((await pedir(quien, 'GET', '/proyectos/mis-propuestas')).statusCode, 403);
+    }
+    const filas = await query("SELECT COUNT(*) AS n FROM proyectos WHERE nombre = 'zz_test_ Propuesta apagada'");
+    assert.strictEqual(Number(filas[0].n), 0, 'no se guardó nada');
+  });
+
+  test('apagado, la lista de proyectos del cronómetro responde vacía y avisa que está apagado', async () => {
+    process.env[VARIABLE] = 'false';
+    const r = await pedir('contador', 'GET', '/tiempo/proyectos?mes=2026-12');
+    assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
+    assert.deepStrictEqual(r.body, { proyectos: [], habilitado: false });
+    process.env[VARIABLE] = 'true';
+    const abierto = await pedir('contador', 'GET', '/tiempo/proyectos?mes=2026-12');
+    assert.strictEqual(abierto.body.habilitado, true);
+  });
+
+  test('apagado, el diálogo «Permisos» no ofrece la sección y guardarla se rechaza', async () => {
+    process.env[VARIABLE] = 'false';
+    const detalle = await pedir('administrador', 'GET', `/ajustes/usuarios/${cuentas.contador.id}/permisos`);
+    assert.strictEqual(detalle.statusCode, 200, JSON.stringify(detalle.body));
+    const seguimiento = detalle.body.modulos.find((m) => m.modulo === 'seguimiento');
+    assert.ok(!seguimiento.secciones.some((s) => s.seccion === 'proyectos'));
+    const guardar = await pedir('administrador', 'PUT', `/ajustes/usuarios/${cuentas.contador.id}/permisos`, {
+      modulos: [{ modulo: 'seguimiento', secciones: [{ seccion: 'proyectos', nivel: 'edicion' }] }],
+    });
+    assert.strictEqual(guardar.statusCode, 400);
   });
 });

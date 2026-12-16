@@ -347,7 +347,8 @@ async function testListaDeProyectosConMinutosPropiosDelMes() {
 
   const { statusCode, body } = await proyectosDelMes(tokenContador);
   assert.strictEqual(statusCode, 200);
-  assert.deepStrictEqual(Object.keys(body), ['proyectos']);
+  assert.deepStrictEqual(Object.keys(body), ['proyectos', 'habilitado']);
+  assert.strictEqual(body.habilitado, true);
   const mios = body.proyectos.filter((p) => p.id === conCliente.id || p.id === sinCliente.id || p.id === pausado.id);
   assert.deepStrictEqual(
     mios.map((p) => [p.id, p.nombre, p.cliente_nombre, p.minutos]),

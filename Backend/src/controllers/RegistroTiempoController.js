@@ -5,6 +5,7 @@ const TipoActividadModel = require('../models/TipoActividadModel');
 const { formatLocalDate, nowLocal } = require('../utils/dateUtils');
 const { buildError } = require('../utils/errorUtils');
 const { esMesValido, parseCounterId } = require('../utils/validationUtils');
+const { proyectosEspecialesHabilitados } = require('../config/modulos');
 
 /**
  * Controladores de /tiempo (rebanada 14): cronómetro y bloques de tiempo de cada renglón de la lista del mes.
@@ -180,8 +181,10 @@ async function listarBloques(req, res) {
  */
 async function listarProyectosConTiempo(req, res) {
   if (!esMesValido(req.query.mes)) return res.status(400).json(ERROR_MES);
+  // Apagado (`PROYECTOS_ESPECIALES_HABILITADOS`): lista vacía y `habilitado: false`, para que la pantalla oculte la tarjeta.
+  if (!proyectosEspecialesHabilitados()) return res.status(200).json({ proyectos: [], habilitado: false });
   const proyectos = await RegistroTiempoModel.listarProyectosActivos(Number(req.user.id), req.query.mes);
-  return res.status(200).json({ proyectos });
+  return res.status(200).json({ proyectos, habilitado: true });
 }
 
 /**

@@ -70,11 +70,14 @@ export const crearTiempoService = (opciones = {}) => {
    * @param {string} mes - AAAA-MM.
    * @returns {Promise<Array<{ id: number, nombre: string, cliente_nombre: string|null, minutos: number }>>}
    */
-  const listarProyectos = async (mes) => {
+  const consultarProyectos = async (mes) => {
     const { data } = await api.get('/tiempo/proyectos', { params: { mes } })
     if (!Array.isArray(data?.proyectos)) throw crearErrorInesperado('tus proyectos especiales')
-    return data.proyectos
+    // `habilitado: false` = «Proyectos especiales» está apagado; sin el aviso se da por encendido.
+    return { proyectos: data.proyectos, habilitado: data.habilitado !== false }
   }
+
+  const listarProyectos = async (mes) => (await consultarProyectos(mes)).proyectos
 
   /**
    * POST /tiempo/manual: agrega un bloque de tiempo escrito a mano.
@@ -101,6 +104,7 @@ export const crearTiempoService = (opciones = {}) => {
     detener,
     listarBloques,
     listarProyectos,
+    consultarProyectos,
     agregarManual,
     borrarBloque,
   }
@@ -114,5 +118,6 @@ export const iniciar = servicioPorDefecto.iniciar
 export const detener = servicioPorDefecto.detener
 export const listarBloques = servicioPorDefecto.listarBloques
 export const listarProyectos = servicioPorDefecto.listarProyectos
+export const consultarProyectos = servicioPorDefecto.consultarProyectos
 export const agregarManual = servicioPorDefecto.agregarManual
 export const borrarBloque = servicioPorDefecto.borrarBloque

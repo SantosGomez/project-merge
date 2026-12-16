@@ -114,6 +114,24 @@ describe('servicio de tiempo con proyectos', () => {
     assert.deepEqual(lista, proyectos)
   })
 
+  it('consultarProyectos avisa si «Proyectos especiales» está apagado y, sin aviso, lo da por encendido', async () => {
+    const apagado = crearApiFalsa(() => ({ data: { proyectos: [], habilitado: false } }))
+    assert.deepEqual(await crearTiempoService({ api: apagado }).consultarProyectos('2026-11'), {
+      proyectos: [],
+      habilitado: false,
+    })
+    const encendido = crearApiFalsa(() => ({ data: { proyectos: [{ id: 7 }], habilitado: true } }))
+    assert.equal(
+      (await crearTiempoService({ api: encendido }).consultarProyectos('2026-11')).habilitado,
+      true,
+    )
+    const sinAviso = crearApiFalsa(() => ({ data: { proyectos: [] } }))
+    assert.equal(
+      (await crearTiempoService({ api: sinAviso }).consultarProyectos('2026-11')).habilitado,
+      true,
+    )
+  })
+
   it('rechaza una respuesta de proyectos sin la forma esperada', async () => {
     const api = crearApiFalsa(() => ({ data: {} }))
     await assert.rejects(crearTiempoService({ api }).listarProyectos('2026-11'), {
@@ -299,7 +317,14 @@ describe('componentes de proyectos en «Mis actividades»', () => {
     assert.match(plantilla, /v-else-if="proyectos\.length === 0"/)
     assert.match(plantilla, /<q-tooltip/)
     assert.match(fuente, /control-touch/)
-    assert.match(fuente, /listarProyectos/)
+    assert.match(fuente, /consultarProyectos/)
+  })
+
+  it('la tarjeta no se muestra mientras «Proyectos especiales» esté apagado (nada de «Proponer proyecto»)', () => {
+    const fuente = leer('../src/components/ProyectosTiempo.vue')
+    assert.match(plantillaDe(fuente), /<q-card[^>]*\sv-if="habilitado"/)
+    assert.match(fuente, /const habilitado = ref\(false\)/)
+    assert.match(fuente, /habilitado\.value = resultado\.habilitado/)
   })
 
   it('la tarjeta relee en silencio al cambiar el tiempo y al volver a la ventana', () => {

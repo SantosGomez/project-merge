@@ -1,5 +1,11 @@
 <template>
-  <q-card flat bordered class="proyectos-tiempo" aria-labelledby="proyectos-tiempo-titulo">
+  <q-card
+    v-if="habilitado"
+    flat
+    bordered
+    class="proyectos-tiempo"
+    aria-labelledby="proyectos-tiempo-titulo"
+  >
     <q-card-section class="proyectos-tiempo__cabecera">
       <div class="proyectos-tiempo__textos">
         <h2 id="proyectos-tiempo-titulo" class="proyectos-tiempo__titulo">Proyectos especiales</h2>
@@ -152,7 +158,7 @@ import ErrorState from './ErrorState.vue'
 import ProponerProyectoDialog from './ProponerProyectoDialog.vue'
 import TiempoRegistradoDialog from './TiempoRegistradoDialog.vue'
 import { listarMisPropuestas } from '../services/proyectoService.js'
-import { listarProyectos } from '../services/tiempoService.js'
+import { consultarProyectos } from '../services/tiempoService.js'
 import { useCronometroStore } from '../stores/cronometro.js'
 import {
   descripcionDeBloque,
@@ -199,6 +205,9 @@ const detalle = ref(null)
 const detalleAbierto = ref(false)
 const propuestas = ref([])
 const propuestaAbierta = ref(false)
+// «Proyectos especiales» apagado en el servidor: la tarjeta no se muestra. Hasta saberlo (o si falla la carga, para poder
+// reintentar) se decide al llegar la respuesta.
+const habilitado = ref(false)
 
 // Evita que una respuesta lenta de un mes anterior pise la del mes que se ve ahora.
 let secuencia = 0
@@ -207,18 +216,21 @@ let secuencia = 0
 const cargar = async ({ silencioso = false } = {}) => {
   const actual = ++secuencia
   try {
-    const lista = await listarProyectos(props.mes)
+    const resultado = await consultarProyectos(props.mes)
     if (actual !== secuencia) return
-    proyectos.value = lista
+    proyectos.value = resultado.proyectos
+    habilitado.value = resultado.habilitado
     error.value = null
   } catch (fallo) {
     if (actual !== secuencia || silencioso) return
+    habilitado.value = true
     error.value = fallo
   }
 }
 
 // Las propuestas no dependen del mes. Si falla, se queda lo que ya había (el error de la lista de proyectos ya avisa).
 const cargarPropuestas = async ({ silencioso = false } = {}) => {
+  if (!habilitado.value) return
   try {
     propuestas.value = await listarMisPropuestas()
   } catch {
@@ -250,10 +262,11 @@ const alVolverALaVentana = () => {
     cargarPropuestas({ silencioso: true })
   }
 }
-onMounted(() => {
-  cargar()
-  cargarPropuestas()
+onMounted(async () => {
   document.addEventListener('visibilitychange', alVolverALaVentana)
+  // Primero se sabe si está encendido; las propuestas solo se piden si lo está.
+  await cargar()
+  await cargarPropuestas()
 })
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', alVolverALaVentana))
 

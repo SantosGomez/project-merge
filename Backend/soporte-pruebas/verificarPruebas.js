@@ -20,7 +20,7 @@ const { run } = require('node:test');
 const MINIMOS = {
   'ajustes.test.js': 5,
   'honorarios.test.js': 80,
-  'proyectos.test.js': 30,
+  'proyectos.test.js': 36,
   'informesProyectos.test.js': 10,
   'propuestasProyecto.test.js': 30,
   'permisosCatalogo.test.js': 10,

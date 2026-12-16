@@ -1,5 +1,5 @@
 const { buildError } = require('../utils/errorUtils');
-const { usuarioTieneActividades } = require('../config/modulos');
+const { usuarioTieneActividades, proyectosEspecialesHabilitados } = require('../config/modulos');
 
 /**
  * Middleware que deja pasar solo a las cuentas con el módulo «Mis actividades» habilitado.
@@ -22,4 +22,18 @@ async function requireModuloActividades(req, res, next) {
   );
 }
 
-module.exports = { requireModuloActividades };
+/**
+ * Middleware que deja pasar solo si «Proyectos especiales» está encendido (`PROYECTOS_ESPECIALES_HABILITADOS`).
+ * Lo usan las rutas que no dependen de la sección `proyectos` (proponer y consultar propuestas).
+ */
+function requireProyectosEspeciales(req, res, next) {
+  if (proyectosEspecialesHabilitados()) {
+    next();
+    return;
+  }
+  res.status(403).json(
+    buildError('Función no habilitada', 'proyectos especiales', 'Esta función aún no está disponible; se avisará cuando se habilite')
+  );
+}
+
+module.exports = { requireModuloActividades, requireProyectosEspeciales };

@@ -9,6 +9,8 @@
  * Documentos, por el rol de la cuenta en el módulo (`PERMISOS` de `documentos/logica/errores.mjs`).
  */
 
+const { proyectosEspecialesHabilitados } = require('./modulos');
+
 const NIVELES = ['sin_acceso', 'lectura', 'edicion'];
 
 const CATALOGO = {
@@ -160,7 +162,10 @@ function modulosDelCatalogo() {
  * @returns {string[]} Secciones del módulo, en orden; vacío si el módulo no existe.
  */
 function seccionesDe(modulo) {
-  return CATALOGO[modulo] ? Object.keys(CATALOGO[modulo].secciones) : [];
+  if (!CATALOGO[modulo]) return [];
+  const secciones = Object.keys(CATALOGO[modulo].secciones);
+  // «Proyectos especiales» apagada: la sección no existe para nadie (ni en la sesión, ni en las rutas, ni en «Permisos»).
+  return modulo === 'seguimiento' && !proyectosEspecialesHabilitados() ? secciones.filter((s) => s !== 'proyectos') : secciones;
 }
 
 /**

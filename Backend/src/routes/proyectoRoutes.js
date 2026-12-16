@@ -3,6 +3,7 @@ const router = express.Router();
 const { authenticateToken } = require('../middlewares/authMiddleware');
 const { requierePermiso } = require('../middlewares/permisos');
 const { requireContadorOAuxiliar } = require('../middlewares/roleMiddleware');
+const { requireProyectosEspeciales } = require('../middlewares/moduloMiddleware');
 const {
   listar,
   obtener,
@@ -27,8 +28,8 @@ router.get('/opciones/clientes', authenticateToken, editarProyectos, asyncHandle
 
 // Propuestas (rebanada 131): contador y auxiliar proponen y consultan las suyas, sin necesitar la sección `proyectos`.
 // Van antes de /:id para que «mis-propuestas» no se tome por un id.
-router.post('/propuestas', authenticateToken, requireContadorOAuxiliar, asyncHandler(proponer));
-router.get('/mis-propuestas', authenticateToken, requireContadorOAuxiliar, asyncHandler(misPropuestas));
+router.post('/propuestas', authenticateToken, requireProyectosEspeciales, requireContadorOAuxiliar, asyncHandler(proponer));
+router.get('/mis-propuestas', authenticateToken, requireProyectosEspeciales, requireContadorOAuxiliar, asyncHandler(misPropuestas));
 
 // GET /proyectos?estado=&q= — Lista
 router.get('/', authenticateToken, consultarProyectos, asyncHandler(listar));
