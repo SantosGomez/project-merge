@@ -63,6 +63,10 @@ const CATALOGO = {
       seguimiento: { administrador: 'lectura', contador: 'lectura', practicante: 'lectura' },
       // Rebanada 97: resumen de supervisión del administrador (solo consulta).
       resumen: { administrador: 'lectura' },
+      // Borradores de recepción: preparar la recepción sin firmas ni registro, para ayudar a recepción. Ningún rol la
+      // tiene por omisión (administrador y recepcionista ya usan «Nueva recepción»); el contador la recibe por
+      // excepción (la útil es «edicion»).
+      borradores: {},
     },
   },
   // Monitoreo SAT (rebanada 105): como Seguimiento, el rol es el general de la cuenta; el acceso es una fila en
@@ -97,6 +101,7 @@ const ROLES_QUE_PUEDEN_RECIBIR = {
   documentos: {
     // Decisión del usuario (2026-12-08): el resumen de Documentos es solo del administrador.
     resumen: ['administrador'],
+    borradores: ['contador'],
   },
 };
 
@@ -125,6 +130,7 @@ const NOMBRE_SECCION_RESTRINGIDA = {
   obligaciones_ajustes: 'Días límite de obligaciones (Ajustes)',
   proyectos: 'Proyectos especiales',
   resumen: 'Resumen (Documentos)',
+  borradores: 'Borradores de recepción',
 };
 const ROL_EN_PLURAL = {
   administrador: 'administradores',

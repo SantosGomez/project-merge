@@ -36,8 +36,17 @@
           <AvisoSoloLectura
             seccion="el formulario de recepción"
             accion="registrar documentos"
-            v-if="soloLectura"
+            v-if="soloLectura && !soloBorrador"
           />
+
+          <!-- Contador con «Borradores de recepción»: prepara la recepción, pero no la registra -->
+          <q-banner v-if="soloBorrador" dense rounded class="propuesta-ultima q-mb-md">
+            <template #avatar>
+              <q-icon name="edit_note" color="primary" />
+            </template>
+            Estás preparando un borrador. Llena lo que sepas y usa «Guardar borrador»: Recepción lo
+            trae al elegir al cliente, agrega los archivos y las firmas, y registra la recepción.
+          </q-banner>
 
           <!-- Banner de bloqueo si falta catálogo obligatorio -->
           <q-banner
@@ -204,6 +213,39 @@
                         </q-item>
                       </template>
                     </q-select>
+                  </div>
+
+                  <!-- Borrador guardado de quien entrega -->
+                  <div v-if="propuestaBorrador" class="col-12">
+                    <q-banner
+                      dense
+                      rounded
+                      :inline-actions="$q.screen.gt.xs"
+                      class="propuesta-ultima"
+                    >
+                      <template #avatar>
+                        <q-icon name="edit_note" color="primary" />
+                      </template>
+                      <div class="text-caption text-dg-texto-tenue">
+                        Tienes un borrador guardado
+                      </div>
+                      <div class="text-body2 text-weight-medium">
+                        {{ propuestaBorrador.titulo }} · {{ propuestaBorrador.fecha }}
+                      </div>
+                      <template #action>
+                        <q-btn
+                          flat
+                          no-caps
+                          icon="edit_note"
+                          label="Traer borrador"
+                          color="primary"
+                          :disable="formularioBloqueado"
+                          class="control-touch boton-presionable"
+                          @click="traerBorrador(propuestaBorrador.borrador)"
+                        >
+                        </q-btn>
+                      </template>
+                    </q-banner>
                   </div>
 
                   <!-- Propuesta de repetir la última recepción de quien entrega -->
@@ -615,10 +657,10 @@
                 <!-- Archivos y firmas... -->
                 <div class="titulo-seccion row items-center q-pt-sm">
                   <q-icon name="draw" class="q-mr-xs text-primary" size="20px" />
-                  4. Archivos, observaciones y firmas
+                  {{ soloBorrador ? '4. Observaciones' : '4. Archivos, observaciones y firmas' }}
                 </div>
 
-                <div class="q-my-sm">
+                <div v-show="!soloBorrador" class="q-my-sm">
                   <q-file
                     v-model="form.archivos"
                     label="Elige o arrastra los archivos"
@@ -655,7 +697,7 @@
 
                 <!-- Las firmas van al final: el cliente firma cuando la entrega ya está
                    completa (archivos y observaciones incluidos). -->
-                <div class="row q-col-gutter-md">
+                <div v-show="!soloBorrador" class="row q-col-gutter-md">
                   <div class="col-12 col-sm-6">
                     <q-card
                       ref="tarjetaFirmaCliente"
@@ -791,6 +833,71 @@
                   <div class="col-12 col-sm-auto">
                     <div class="row justify-end q-gutter-sm">
                       <q-btn
+                        label="Borradores"
+                        icon="folder_open"
+                        no-caps
+                        flat
+                        :disable="formularioBloqueado || guardando"
+                        class="boton-tonal control-touch boton-presionable"
+                      >
+                        <q-badge v-if="borradores.length" color="primary" floating rounded>
+                          {{ borradores.length }}
+                        </q-badge>
+                        <q-menu transition-show="jump-down" transition-hide="jump-up" auto-close>
+                          <q-list style="min-width: 280px; max-width: 360px">
+                            <q-item v-if="!borradores.length">
+                              <q-item-section class="text-dg-texto-secundario">
+                                Aún no tienes borradores. Usa «Guardar borrador» para dejar una
+                                recepción a medias.
+                              </q-item-section>
+                            </q-item>
+                            <q-item
+                              v-for="b in borradores"
+                              :key="b.id"
+                              clickable
+                              @click="traerBorrador(b)"
+                            >
+                              <q-item-section>
+                                <q-item-label class="ellipsis text-weight-medium">
+                                  {{ etiquetaDeBorrador(b, catalogos) }}
+                                </q-item-label>
+                                <q-item-label caption class="ellipsis">
+                                  {{ b.datos.asunto || 'Sin asunto' }} ·
+                                  {{ formatearFechaHora(b.actualizadoEn) }} · {{ b.autor }}
+                                </q-item-label>
+                              </q-item-section>
+                              <q-item-section side>
+                                <q-btn
+                                  flat
+                                  round
+                                  dense
+                                  icon="delete_outline"
+                                  aria-label="Eliminar borrador"
+                                  class="control-touch boton-presionable"
+                                  @click.stop="confirmarEliminarBorrador(b)"
+                                >
+                                  <q-tooltip>Eliminar borrador (no se puede deshacer)</q-tooltip>
+                                </q-btn>
+                              </q-item-section>
+                            </q-item>
+                          </q-list>
+                        </q-menu>
+                      </q-btn>
+                      <q-btn
+                        label="Guardar borrador"
+                        icon="save"
+                        no-caps
+                        flat
+                        :disable="formularioBloqueado || guardando || !claveDelFormulario(form)"
+                        :loading="guardandoBorrador"
+                        class="boton-tonal control-touch boton-presionable"
+                        @click="guardarBorrador"
+                      >
+                        <q-tooltip v-if="!claveDelFormulario(form)">
+                          Elige primero quién entrega
+                        </q-tooltip>
+                      </q-btn>
+                      <q-btn
                         label="Limpiar"
                         no-caps
                         flat
@@ -800,6 +907,7 @@
                       >
                       </q-btn>
                       <q-btn
+                        v-if="!soloBorrador"
                         unelevated
                         type="submit"
                         label="Registrar y generar acuse"
@@ -1166,6 +1274,9 @@ import {
   subirArchivo,
   subirAcuse,
   obtenerClientesFrecuentes,
+  obtenerBorradores,
+  guardarBorrador as guardarBorradorApi,
+  eliminarBorrador as eliminarBorradorApi,
 } from '@/modulos/documentos/servicios/api.js'
 import { periodoDe, formatearFecha } from '@/modulos/documentos/composables/fechas.js'
 import { plazoDeEntrega } from '@/modulos/documentos/composables/plazoEntrega.js'
@@ -1180,6 +1291,13 @@ import {
   contadorPropuesto,
   resumenUltimaRecepcion,
 } from '@/modulos/documentos/composables/autollenado.js'
+import {
+  claveDelFormulario,
+  datosDeBorrador,
+  aplicarBorrador,
+  buscarBorrador,
+  etiquetaDeBorrador,
+} from '@/modulos/documentos/composables/borradorRecepcion.js'
 import { esErrorHTTP, detallesDeError } from '@/modulos/documentos/servicios/cliente.js'
 import { estiloDePrioridadDocumento } from '@/modulos/documentos/composables/prioridadVista.js'
 import AcuseImprimir from '@/modulos/documentos/components/AcuseImprimir.vue'
@@ -1204,7 +1322,16 @@ const catalogoFaltante = ref(false)
 const mensajeBloqueo = ref('')
 const sesionApp = useSessionStore()
 const soloLectura = computed(() => nivelEn(sesionApp, 'documentos', 'recepcion') !== 'edicion')
-const formularioBloqueado = computed(() => catalogoFaltante.value || soloLectura.value)
+// Un contador con «Borradores de recepción» (y sin «Nueva recepción») llena el formulario, pero solo guarda
+// borradores: sin firmas, archivos ni registro.
+const soloBorrador = computed(
+  () =>
+    nivelEn(sesionApp, 'documentos', 'recepcion') !== 'edicion' &&
+    nivelEn(sesionApp, 'documentos', 'borradores') === 'edicion',
+)
+const formularioBloqueado = computed(
+  () => catalogoFaltante.value || (soloLectura.value && !soloBorrador.value),
+)
 
 // Envío en curso. Sin esta bandera el botón se apagaba pero no la función: dos
 // clics seguidos llegaban al servidor y quedaban dos documentos con folios distintos.
@@ -1256,6 +1383,7 @@ const elegirCliente = async (id) => {
   form.cliente = id
   onClienteChange(id)
   ultimaRepetida.value = null
+  borradorTraidoId.value = null
   await nextTick()
   campoCliente.value?.validate()
 }
@@ -1377,6 +1505,7 @@ const elegirGrupo = async ({ grupoId, modoGrupo, clientesGrupo, cliente }) => {
   form.contadorAsignado = null
   if (cliente != null) onClienteChange(cliente)
   ultimaRepetida.value = null
+  borradorTraidoId.value = null
   await nextTick()
   campoCliente.value?.validate()
 }
@@ -1413,6 +1542,103 @@ const repetirUltima = () => {
     type: 'positive',
     message: 'Se llenó con su última recepción. Revisa lo que cambie esta vez.',
   })
+}
+
+// Borradores: lo capturado (sin firmas ni archivos) ligado al cliente o grupo, uno por cuenta y destino.
+// Se borra al registrar la recepción. Si no se pueden leer, el formulario sigue funcionando.
+const borradores = ref([])
+const guardandoBorrador = ref(false)
+const cargarBorradores = async () => {
+  try {
+    borradores.value = (await obtenerBorradores())?.borradores ?? []
+  } catch (error) {
+    console.warn('No se pudieron cargar los borradores:', error)
+  }
+}
+const borradorTraidoId = ref(null)
+const propuestaBorrador = computed(() => {
+  const borrador = buscarBorrador(borradores.value, form)
+  if (!borrador || borradorTraidoId.value === borrador.id) return null
+  return {
+    borrador,
+    titulo: etiquetaDeBorrador(borrador, catalogos),
+    fecha: `${formatearFechaHora(borrador.actualizadoEn)} · ${borrador.autor}`,
+  }
+})
+const guardarBorrador = async () => {
+  if (guardandoBorrador.value || !claveDelFormulario(form)) return
+  guardandoBorrador.value = true
+  try {
+    const { borrador } = await guardarBorradorApi({
+      clienteId: form.grupoId ? null : form.cliente,
+      grupoId: form.grupoId,
+      datos: datosDeBorrador(form),
+    })
+    borradores.value = [borrador, ...borradores.value.filter((b) => b.id !== borrador.id)]
+    borradorTraidoId.value = borrador.id
+    $q.notify({
+      type: 'positive',
+      message:
+        'Borrador guardado. Lo traes desde «Borradores» o al elegir de nuevo a este cliente.',
+    })
+  } catch (error) {
+    $q.notify({
+      type: 'negative',
+      message: esErrorHTTP(error)
+        ? error.message
+        : 'No se pudo guardar el borrador. Intenta de nuevo.',
+    })
+  } finally {
+    guardandoBorrador.value = false
+  }
+}
+// Trae un borrador: elige su cliente o grupo y llena el resto. No toca archivos ni firmas.
+const traerBorrador = async (borrador) => {
+  if (!borrador) return
+  form.grupoId = borrador.grupoId
+  form.cliente = borrador.datos.cliente ?? borrador.clienteId ?? null
+  form.modoGrupo = 'EMPRESAS'
+  form.clientesGrupo = []
+  ultimaRepetida.value = null
+  if (form.cliente != null) onClienteChange(form.cliente)
+  aplicarBorrador(borrador.datos, form, catalogos)
+  borradorTraidoId.value = borrador.id
+  $q.notify({
+    type: 'positive',
+    message: 'Se trajo el borrador. Revisa los datos y agrega firmas y archivos.',
+  })
+  await nextTick()
+  campoCliente.value?.validate()
+}
+const confirmarEliminarBorrador = (borrador) => {
+  $q.dialog({
+    title: '¿Eliminar el borrador?',
+    message: `Se borra el borrador de ${etiquetaDeBorrador(borrador, catalogos)}. No se puede deshacer.`,
+    cancel: { label: 'Conservarlo', flat: true, noCaps: true },
+    ok: { label: 'Eliminar', color: 'negative', unelevated: true, noCaps: true },
+    persistent: true,
+  }).onOk(async () => {
+    try {
+      await eliminarBorradorApi(borrador.id)
+      borradores.value = borradores.value.filter((b) => b.id !== borrador.id)
+    } catch (error) {
+      $q.notify({
+        type: 'negative',
+        message: esErrorHTTP(error) ? error.message : 'No se pudo eliminar el borrador.',
+      })
+    }
+  })
+}
+// Al concretar la recepción el borrador de ese cliente o grupo ya no hace falta.
+const descartarBorradorDe = async (clave) => {
+  const borrador = clave ? borradores.value.find((b) => b.clave === clave) : null
+  if (!borrador) return
+  borradores.value = borradores.value.filter((b) => b.id !== borrador.id)
+  try {
+    await eliminarBorradorApi(borrador.id)
+  } catch (error) {
+    console.warn('No se pudo borrar el borrador ya registrado:', error)
+  }
 }
 // El contador del formulario solo es obligatorio si alguna empresa a registrar no tiene uno habitual.
 const contadorObligatorio = computed(
@@ -1527,6 +1753,7 @@ onMounted(async () => {
     } catch (error) {
       console.warn('No se pudieron cargar los clientes frecuentes:', error)
     }
+    await cargarBorradores()
 
     // Fecha límite SLA inicial (el watch ya lo hace, pero por si acaso)
     calcularSla()
@@ -1889,6 +2116,7 @@ const onSubmit = async () => {
     } else {
       // 6. Limpiar formulario siempre tras el registro: los adjuntos descartados ya se
       // avisaron arriba, y dejar el formulario lleno permitía registrar un duplicado.
+      descartarBorradorDe(claveDelFormulario(form))
       resetForm()
       $q.notify({
         type: 'positive',
@@ -1929,6 +2157,7 @@ const resetForm = async () => {
   form.grupoId = null
   form.cliente = null
   ultimaRepetida.value = null
+  borradorTraidoId.value = null
   form.clientesGrupo = []
   form.modoGrupo = 'EMPRESAS'
   form.asunto = ''

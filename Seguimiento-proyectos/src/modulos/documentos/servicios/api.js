@@ -5,7 +5,7 @@
  * Ninguna escribe `fetch` a mano.
  */
 
-import { get, post, subirArchivoCrudo, descargarArchivoCrudo } from './cliente.js'
+import { get, post, put, del, subirArchivoCrudo, descargarArchivoCrudo } from './cliente.js'
 import { URL_BASE_API } from '../../../services/api.js'
 
 /** Rutas del módulo de documentos en el backend unido (unión con status-conta, fase 4). */
@@ -246,6 +246,31 @@ export async function subirAcuseInterno(documentoId, blob, folio) {
  */
 export async function obtenerClientesFrecuentes() {
   return get(`${BASE_DOC}/clientes/frecuentes`)
+}
+
+/**
+ * Borradores de la recepción de la cuenta (lo capturado, sin firmas ni archivos).
+ * @returns {Promise<Object>} Respuesta del endpoint: { borradores: [...] }
+ */
+export async function obtenerBorradores() {
+  return get(`${BASE_DOC}/borradores`)
+}
+
+/**
+ * Guarda el borrador de un cliente o grupo; si ya había uno, lo reemplaza.
+ * @param {{ clienteId?: number|null, grupoId?: number|null, datos: Object }} borrador
+ * @returns {Promise<Object>} Respuesta del endpoint: { borrador }
+ */
+export async function guardarBorrador(borrador) {
+  return put(`${BASE_DOC}/borradores`, borrador)
+}
+
+/**
+ * Elimina un borrador propio.
+ * @param {number} id - ID del borrador
+ */
+export async function eliminarBorrador(id) {
+  return del(`${BASE_DOC}/borradores/${id}`)
 }
 
 /**

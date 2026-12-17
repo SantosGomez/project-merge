@@ -351,6 +351,14 @@ const routes = [
         'resumen',
         'Resumen de documentos',
       ),
+      // Rebanada 132: la misma pantalla de recepción en modo borrador (sin firmas, archivos ni registro).
+      rutaDocumentos(
+        'borradores',
+        'doc-borradores',
+        () => import('../modulos/documentos/pages/IndexPage.vue'),
+        'borradores',
+        'Borradores de recepción',
+      ),
       // El acceso a módulos ahora se da con «Permisos» en la pestaña «Usuarios» de Ajustes; el enlace viejo sigue funcionando.
       {
         path: 'documentos/accesos',

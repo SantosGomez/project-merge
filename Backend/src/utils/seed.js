@@ -1424,6 +1424,33 @@ async function migrarTablasDocumentos() {
       CONSTRAINT fk_documento_historial_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
     ) ${opciones}
   `);
+  // Borradores de la recepción: lo capturado en el formulario (sin firmas ni archivos), compartido por cliente o
+  // grupo (uno por `clave`); `usuario_id` es quien lo guardó por última vez. Se borra al registrar la recepción.
+  await query(`
+    CREATE TABLE IF NOT EXISTS documento_borradores (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      usuario_id INT NOT NULL,
+      clave VARCHAR(20) NOT NULL,
+      cliente_id INT NULL,
+      grupo_id INT NULL,
+      datos MEDIUMTEXT NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_borrador_clave (clave),
+      KEY idx_borrador_usuario (usuario_id),
+      CONSTRAINT fk_borrador_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+      CONSTRAINT fk_borrador_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE,
+      CONSTRAINT fk_borrador_grupo FOREIGN KEY (grupo_id) REFERENCES grupos_clientes(id) ON DELETE CASCADE
+    ) ${opciones}
+  `);
+  // Bases que ya tenían el borrador personal (índice por cuenta y clave): pasa a uno por clave, conservando el más reciente.
+  await query('ALTER TABLE documento_borradores ADD INDEX IF NOT EXISTS idx_borrador_usuario (usuario_id)');
+  await query(`
+    DELETE b FROM documento_borradores b
+      JOIN documento_borradores m ON m.clave = b.clave AND (m.updated_at > b.updated_at OR (m.updated_at = b.updated_at AND m.id > b.id))
+  `);
+  await query('ALTER TABLE documento_borradores DROP INDEX IF EXISTS uq_borrador_usuario_clave');
+  await query('ALTER TABLE documento_borradores ADD UNIQUE INDEX IF NOT EXISTS uq_borrador_clave (clave)');
   await query(`
     CREATE TABLE IF NOT EXISTS cliente_doc_requeridos (
       id INT AUTO_INCREMENT PRIMARY KEY,

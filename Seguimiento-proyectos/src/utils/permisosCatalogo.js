@@ -61,6 +61,8 @@ export const CATALOGO = {
       seguimiento: { administrador: 'lectura', contador: 'lectura', practicante: 'lectura' },
       // Rebanada 97: resumen de supervisión del administrador (solo consulta).
       resumen: { administrador: 'lectura' },
+      // Rebanada 132: preparar la recepción sin firmas ni registro. Ningún rol la tiene; el contador la recibe por excepción.
+      borradores: {},
     },
   },
   // Monitoreo SAT (rebanada 105): el rol es el general de la cuenta; el acceso es una fila de `usuario_modulos`.
@@ -110,6 +112,7 @@ export const ROLES_QUE_PUEDEN_RECIBIR = {
   },
   documentos: {
     resumen: ['administrador'],
+    borradores: ['contador'],
   },
 }
 

@@ -125,6 +125,16 @@ describe('catálogo de permisos por sección', () => {
     }
   });
 
+  test('«Borradores de recepción» no la da ningún rol y solo el contador la puede recibir (132)', () => {
+    for (const rol of CATALOGO.documentos.roles) {
+      assert.strictEqual(nivelPorOmision('documentos', rol, 'borradores'), 'sin_acceso', rol);
+    }
+    assert.strictEqual(puedeRecibirSeccion('documentos', 'contador', 'borradores'), true);
+    for (const rol of ['administrador', 'recepcionista', 'practicante', 'sistemas']) {
+      assert.strictEqual(puedeRecibirSeccion('documentos', rol, 'borradores'), false, rol);
+    }
+  });
+
   test('Documentos: el nivel por omisión de cada rol reproduce hayAcceso', () => {
     assert.deepStrictEqual(seccionesDe('documentos'), [
       'recepcion',
@@ -133,6 +143,7 @@ describe('catálogo de permisos por sección', () => {
       'clientes',
       'seguimiento',
       'resumen',
+      'borradores',
     ]);
     const roles = CATALOGO.documentos.roles;
     assert.deepStrictEqual(roles, ['administrador', 'contador', 'recepcionista', 'practicante', 'sistemas']);

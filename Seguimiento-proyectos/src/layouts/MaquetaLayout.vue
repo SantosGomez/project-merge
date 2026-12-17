@@ -621,6 +621,13 @@ const opcionesDocumentos = computed(() => {
       'recepcion',
     ),
     opcion(
+      'doc-borradores',
+      'Borradores',
+      'Preparar la recepción sin firmas',
+      'edit_note',
+      'borradores',
+    ),
+    opcion(
       'doc-direccionamiento',
       'Direccionamiento',
       'Entregar al contador',

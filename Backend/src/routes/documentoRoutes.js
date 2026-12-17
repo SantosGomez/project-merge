@@ -11,6 +11,7 @@ const { esDocumentoPropio, esClientePropio } = require('../modulos/documentos/lo
 const { rutaCatalogos } = require('../modulos/documentos/rutas/catalogos.mjs');
 const { rutaClientes, rutaConsultarCliente } = require('../modulos/documentos/rutas/clientes.mjs');
 const { rutaClientesFrecuentes } = require('../modulos/documentos/rutas/clientesFrecuentes.mjs');
+const { rutaListarBorradores, rutaGuardarBorrador, rutaEliminarBorrador } = require('../modulos/documentos/rutas/borradores.mjs');
 const { rutaConsultarRequeridos, rutaCrearRequerido } = require('../modulos/documentos/rutas/requeridos.mjs');
 const { rutaSeguimiento } = require('../modulos/documentos/rutas/seguimiento.mjs');
 const { rutaResumen } = require('../modulos/documentos/rutas/resumen.mjs');
@@ -219,6 +220,26 @@ router.get(
   permiso('recepcion', 'lectura', 'Tu cuenta no tiene permisos para recepcionar documentos.'),
   manejar((req) => rutaClientesFrecuentes(pool, propiosDe(req)))
 );
+const SECCIONES_BORRADOR = ['recepcion', 'borradores'];
+const MENSAJE_BORRADOR = 'Tu cuenta no tiene permisos para trabajar con borradores de recepción.';
+// Borradores de la recepción: compartidos por cliente o grupo, sin firmas ni archivos. Los usa quien tiene «Nueva
+// recepción» o «Borradores de recepción» (el contador que ayuda a recepción).
+router.get(
+  '/borradores',
+  permiso(SECCIONES_BORRADOR, 'lectura', MENSAJE_BORRADOR),
+  manejar(() => rutaListarBorradores(pool))
+);
+router.put(
+  '/borradores',
+  permiso(SECCIONES_BORRADOR, 'edicion', MENSAJE_BORRADOR),
+  manejar((req) => rutaGuardarBorrador(pool, req.documentos.id, req.body || {}))
+);
+router.delete(
+  '/borradores/:id',
+  permiso(SECCIONES_BORRADOR, 'edicion', MENSAJE_BORRADOR),
+  manejar((req) => rutaEliminarBorrador(pool, id(req.params.id)))
+);
+
 router.get(
   '/clientes',
   permiso('clientes', 'lectura', 'Tu cuenta no tiene permisos para ver el directorio de clientes.'),

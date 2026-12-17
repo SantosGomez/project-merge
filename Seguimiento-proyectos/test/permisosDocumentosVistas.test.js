@@ -226,9 +226,9 @@ describe('vistas de documentos con solo lectura', () => {
     assert.match(vista, /nivelEn\(sesionApp, 'documentos', 'recepcion'\) !== 'edicion'/)
     assert.match(
       vista,
-      /const formularioBloqueado = computed\(\(\) => catalogoFaltante\.value \|\| soloLectura\.value\)/,
+      /const formularioBloqueado = computed\(\s*\(\) => catalogoFaltante\.value \|\| \(soloLectura\.value && !soloBorrador\.value\),?\s*\)/,
     )
-    assert.match(vista, /<AvisoSoloLectura[^>]*v-if="soloLectura"/)
+    assert.match(vista, /<AvisoSoloLectura[^>]*v-if="soloLectura && !soloBorrador"/)
   })
 
   it('Direccionamiento oculta «Formalizar entrega» sin edición en direccionamiento y lo explica', () => {

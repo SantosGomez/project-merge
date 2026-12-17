@@ -84,6 +84,11 @@ const SECCIONES = Object.freeze({
       nombre: 'Resumen de documentos',
       ayuda: 'Cifras, carga por contador y documentos que requieren atención.',
     },
+    borradores: {
+      nombre: 'Borradores de recepción',
+      ayuda:
+        'Preparar la recepción de un cliente sin firmas ni registro, para que recepción la termine. Con «Puede editar» guarda, trae y borra borradores.',
+    },
   },
   sat: {
     monitoreo: {
