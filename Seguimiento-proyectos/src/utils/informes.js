@@ -110,11 +110,27 @@ export const textoDeBarra = ({ minutos, porcentaje }) =>
 /** Bytes de marca de orden que Excel necesita para leer el CSV como UTF-8. */
 export const BOM = '﻿'
 
+/** Lo que se escribe donde un bloque no tiene cliente, tipo o proyecto. */
+export const SIN_DATO = '—'
+
+/**
+ * Cliente, tipo y proyecto de un bloque para mostrarlos: un bloque de renglón no tiene proyecto y uno de
+ * proyecto especial no tiene cliente ni tipo; lo que falta queda en «—».
+ * @param {{ cliente?: string|null, tipo?: string|null, proyecto?: string|null }} bloque - Bloque del informe.
+ * @returns {{ cliente: string, tipo: string, proyecto: string }}
+ */
+export const datosDeBloque = (bloque) => ({
+  cliente: bloque.cliente ?? SIN_DATO,
+  tipo: bloque.tipo ?? SIN_DATO,
+  proyecto: bloque.proyecto ?? SIN_DATO,
+})
+
 /** Columnas del CSV del detalle. */
 export const COLUMNAS_CSV = Object.freeze([
   'Fecha',
   'Cliente',
   'Tipo',
+  'Proyecto',
   'Inicio',
   'Fin',
   'Minutos',
@@ -153,10 +169,12 @@ const siONo = (valor) => (valor ? 'Sí' : 'No')
 export const armarCsv = (bloques) => {
   const filas = bloques.map((bloque) => {
     const horas = horasDelBloque(bloque)
+    const { cliente, tipo, proyecto } = datosDeBloque(bloque)
     return [
       bloque.fecha,
-      bloque.cliente,
-      bloque.tipo,
+      cliente,
+      tipo,
+      proyecto,
       horas.inicio,
       horas.fin,
       bloque.minutos,
@@ -169,6 +187,50 @@ export const armarCsv = (bloques) => {
   })
   return `${BOM}${[COLUMNAS_CSV.join(','), ...filas].join('\r\n')}`
 }
+
+/** Columnas del CSV del detalle del informe de horas por proyecto (rebanada 130). */
+export const COLUMNAS_CSV_PROYECTOS = Object.freeze([
+  'Fecha',
+  'Proyecto',
+  'Persona',
+  'Inicio',
+  'Fin',
+  'Minutos',
+  'Horas',
+  'A mano',
+])
+
+/**
+ * Arma el CSV del detalle por proyecto: mismas reglas que `armarCsv` (BOM, coma, CRLF, fórmulas neutralizadas).
+ * @param {Array<Object>} bloques - Bloques de `GET /informes/proyectos`, en el orden en que se quieren.
+ * @returns {string}
+ */
+export const armarCsvProyectos = (bloques) => {
+  const filas = bloques.map((bloque) => {
+    const horas = horasDelBloque(bloque)
+    return [
+      bloque.fecha,
+      bloque.proyecto,
+      bloque.persona,
+      horas.inicio,
+      horas.fin,
+      bloque.minutos,
+      minutosAHoras(bloque.minutos),
+      siONo(bloque.manual),
+    ]
+      .map(escaparCampoCsv)
+      .join(',')
+  })
+  return `${BOM}${[COLUMNAS_CSV_PROYECTOS.join(','), ...filas].join('\r\n')}`
+}
+
+/**
+ * Nombre del archivo del CSV por proyecto para un periodo.
+ * @param {string} desde - AAAA-MM-DD.
+ * @param {string} hasta - AAAA-MM-DD.
+ * @returns {string}
+ */
+export const nombreArchivoCsvProyectos = (desde, hasta) => `proyectos_${desde}_a_${hasta}.csv`
 
 /**
  * Nombre del archivo del CSV para un periodo.

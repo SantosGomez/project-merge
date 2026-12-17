@@ -104,6 +104,20 @@ test('listarAuditorias hace GET /auditorias y entrega las fechas como DD-MM-AAAA
   })
 })
 
+test('listarAuditorias({ propias: true }) manda ?propias=true; sin opciones, la llamada de siempre', async () => {
+  const api = crearApiFalsa({ GET: async () => ({ data: { auditorias: [] } }) })
+  const servicio = crearAuditoriaService({ api })
+
+  await servicio.listarAuditorias({ propias: true })
+  await servicio.listarAuditorias({ propias: false })
+  await servicio.listarAuditorias()
+
+  assert.deepEqual(
+    api.llamadas.map((llamada) => llamada.url),
+    ['/auditorias?propias=true', '/auditorias', '/auditorias'],
+  )
+})
+
 test('listarAuditorias deja sin próximo vencimiento a la auditoría sin plazos pendientes', async () => {
   const api = crearApiFalsa({
     GET: async () => ({

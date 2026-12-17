@@ -81,6 +81,27 @@
         </q-select>
       </div>
 
+      <div class="cumplimientos-page__orden">
+        <q-select
+          :model-value="orden"
+          for="cumplimientos-orden"
+          label="Ordenar por"
+          :options="OPCIONES_ORDEN"
+          outlined
+          dense
+          options-dense
+          emit-value
+          map-options
+          dropdown-icon="expand_more"
+          popup-content-class="menu-seleccion-custom"
+          transition-show="jump-down"
+          transition-hide="jump-up"
+          :transition-duration="180"
+          class="input-moderno"
+          @update:model-value="alElegirOrden"
+        />
+      </div>
+
       <div class="cumplimientos-page__busqueda">
         <label for="cumplimientos-busqueda" class="sr-only">Buscar cliente</label>
         <q-input
@@ -98,10 +119,39 @@
           <template #prepend><q-icon name="search" /></template>
         </q-input>
       </div>
+
+      <q-btn
+        flat
+        no-caps
+        icon="download"
+        label="Exportar CSV"
+        :loading="exportando"
+        class="boton-tonal control-touch boton-presionable"
+        @click="exportar"
+      />
+
+      <q-btn
+        v-if="puedeEditar && !modoSeleccion"
+        flat
+        no-caps
+        icon="checklist"
+        label="Seleccionar"
+        class="boton-tonal control-touch boton-presionable"
+        @click="modoSeleccion = true"
+      />
     </div>
 
+    <CumplimientosMasivoBarra
+      v-if="modoSeleccion"
+      v-model="seleccion"
+      :ids-pagina="idsPagina"
+      :obligaciones="catalogo"
+      :periodo="periodo"
+      @aplicado="alAplicarMasivo"
+      @cancelar="salirDeSeleccion"
+    />
+
     <CumplimientosTotales
-      v-if="veTodos"
       :totales="totales"
       :activa="filtroSemaforo"
       @seleccionar="alSeleccionarTarjeta"
@@ -170,9 +220,17 @@
                 v-for="col in props.cols"
                 :key="col.name"
                 :props="props"
-                :class="`cumplimientos-page__celda cumplimientos-page__celda--${col.name === 'cliente' || col.name === 'acciones' ? col.name : 'obligacion'}`"
+                :class="`cumplimientos-page__celda cumplimientos-page__celda--${['cliente', 'acciones', 'seleccion'].includes(col.name) ? col.name : 'obligacion'}`"
               >
-                <template v-if="col.name === 'cliente'">
+                <template v-if="col.name === 'seleccion'">
+                  <q-checkbox
+                    v-model="seleccion"
+                    :val="props.row.id"
+                    :aria-label="`Seleccionar a ${props.row.nombre}`"
+                    class="control-touch"
+                  />
+                </template>
+                <template v-else-if="col.name === 'cliente'">
                   <div class="cumplimientos-page__recorte">
                     {{ props.row.nombre }}
                     <TooltipRecortado>{{ props.row.nombre }}</TooltipRecortado>
@@ -241,6 +299,14 @@
             class="cumplimientos-page__tarjeta"
           >
             <q-card-section>
+              <q-checkbox
+                v-if="modoSeleccion"
+                v-model="seleccion"
+                :val="cliente.id"
+                :aria-label="`Seleccionar a ${cliente.nombre}`"
+                label="Seleccionar"
+                class="control-touch"
+              />
               <h2 class="cumplimientos-page__tarjeta-titulo">{{ cliente.nombre }}</h2>
               <p v-if="cliente.clave" class="cumplimientos-page__clave">
                 Clave {{ cliente.clave }}
@@ -309,18 +375,22 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useQuasar } from 'quasar'
+import { useRoute, useRouter } from 'vue-router'
 
 import CumplimientoCeldaDialog from '../components/CumplimientoCeldaDialog.vue'
 import CumplimientoChip from '../components/CumplimientoChip.vue'
+import CumplimientosMasivoBarra from '../components/CumplimientosMasivoBarra.vue'
 import CumplimientosTotales from '../components/CumplimientosTotales.vue'
 import ErrorState from '../components/ErrorState.vue'
 import ObligacionesClienteDialog from '../components/ObligacionesClienteDialog.vue'
 import TooltipRecortado from '../components/TooltipRecortado.vue'
 import {
+  descargarExportacion,
   obtenerContadores,
   obtenerObligaciones,
   obtenerTablero,
 } from '../services/cumplimientosService.js'
+import { nombreArchivoCsv } from '../utils/cumplimientosHistorial.js'
 import { useSessionStore } from '../stores/session.js'
 import { mesActual, mesDePeriodo } from '../utils/honorarios.js'
 import { nivelEn } from '../utils/permisos.js'
@@ -330,8 +400,12 @@ import { desplazarPeriodo } from '../utils/semaforoCumplimiento.js'
  * «Cumplimientos» (rebanada 104b): tablero mensual de obligaciones fiscales por cliente. Cada celda muestra el
  * estado y el semáforo de una obligación en el mes elegido; con nivel de edición se captura con un clic.
  * El alcance (todos los clientes, o solo la cartera) lo decide el backend.
- * Rebanada 104c: quien ve todos los clientes (administrador) tiene además el filtro «Contador» y las tarjetas de
- * totales del mes; pulsar «Vencidos» o «Vencen pronto» deja solo los clientes con alguna obligación en ese estado.
+ * Rebanada 104c: quien ve todos los clientes (administrador) tiene además el filtro «Contador».
+ * Rebanada 117: todos ven las tarjetas de totales del mes de su propio alcance; pulsar «Vencidos» o «Vencen pronto»
+ * deja solo los clientes con alguna obligación en ese estado.
+ * Rebanada 123: edición masiva. Con nivel de edición, «Seleccionar» muestra una casilla por cliente y una barra para
+ * marcar una obligación como presentada o pagada en todos los clientes marcados.
+ * Rebanada 122: «Ordenar por» (nombre, o la fecha límite más cercana de lo que sigue abierto); se guarda en `?orden=`.
  */
 
 const POR_PAGINA = 10
@@ -340,6 +414,8 @@ const ANCHO_MINIMO_TABLA = 1360
 const DURACION_RESALTADO_MS = 1500
 
 const $q = useQuasar()
+const route = useRoute()
+const router = useRouter()
 const session = useSessionStore()
 
 // Solo el administrador ve todos los clientes; el backend aplica la misma regla a `contadorId` y a `totales`.
@@ -347,7 +423,9 @@ const veTodos = computed(() => session.esAdministrador)
 const puedeEditar = computed(() => nivelEn(session, 'seguimiento', 'cumplimientos') === 'edicion')
 const usaTarjetas = computed(() => $q.screen.width < ANCHO_MINIMO_TABLA)
 
-const periodo = ref(mesActual())
+// El aviso del mes anterior (119) abre esta pantalla con `?periodo=AAAA-MM`; si no es un mes válido se ignora.
+const PERIODO_VALIDO = /^\d{4}-(0[1-9]|1[0-2])$/
+const periodo = ref(PERIODO_VALIDO.test(route.query.periodo) ? route.query.periodo : mesActual())
 const nombreDelMes = computed(() => mesDePeriodo(periodo.value))
 
 const busqueda = ref('')
@@ -364,8 +442,20 @@ const errorCarga = ref(null)
 // Vista del administrador (104c).
 const contadores = ref([])
 const filtroContador = ref('todos')
-const filtroSemaforo = ref(null)
+// El aviso de «Mi resumen» (118) abre esta pantalla con `?semaforo=vencido` o `?semaforo=vence-pronto`.
+const filtroSemaforo = ref(
+  ['vencido', 'vence-pronto'].includes(route.query.semaforo) ? route.query.semaforo : null,
+)
 const totales = ref(null)
+
+const OPCIONES_ORDEN = [
+  { value: 'nombre', label: 'Nombre' },
+  { value: 'fecha_limite', label: 'Fecha límite más cercana' },
+]
+// `?orden=` solo vale con uno de los dos valores; cualquier otro se ignora.
+const orden = ref(
+  ['nombre', 'fecha_limite'].includes(route.query.orden) ? route.query.orden : 'nombre',
+)
 
 const opcionesContador = computed(() => [
   { value: 'todos', label: 'Todos' },
@@ -402,7 +492,7 @@ const textoVacio = computed(() =>
 const textoSinResultados = computed(() =>
   busquedaAplicada.value !== ''
     ? `No hay clientes que coincidan con «${busquedaAplicada.value}». Revisa el nombre o la clave.`
-    : 'No hay clientes con esos filtros en este mes. Cambia el contador o quita el filtro.',
+    : 'No hay clientes con esos filtros en este mes. Quita el filtro para ver todos.',
 )
 
 const textoConteo = computed(() => {
@@ -415,6 +505,9 @@ const textoConteo = computed(() => {
 const sinFiltroLocal = (filas) => filas
 
 const columnas = computed(() => [
+  ...(modoSeleccion.value
+    ? [{ name: 'seleccion', label: 'Seleccionar', field: 'id', align: 'left' }]
+    : []),
   { name: 'cliente', label: 'Cliente', field: 'nombre', align: 'left' },
   ...catalogo.value.map((obligacion) => ({
     name: `obligacion-${obligacion.id}`,
@@ -428,6 +521,23 @@ const columnas = computed(() => [
 const celdaDe = (cliente, obligacionId) =>
   cliente.obligaciones.find((celda) => celda.obligacion_id === obligacionId) ?? null
 const idDeCelda = (clienteId, obligacionId) => `${clienteId}-${obligacionId}`
+
+// Edición masiva (123): los ids marcados se conservan al cambiar de página; cambiar de mes, de búsqueda o de filtro no
+// los quita, y el backend omite a quien ya no corresponda.
+const modoSeleccion = ref(false)
+const seleccion = ref([])
+const idsPagina = computed(() => clientes.value.map((cliente) => cliente.id))
+
+const salirDeSeleccion = () => {
+  seleccion.value = []
+  modoSeleccion.value = false
+}
+
+const alAplicarMasivo = () => {
+  seleccion.value = []
+  modoSeleccion.value = false
+  cargar({ enSilencio: true, mensajeFallo: MENSAJE_FALLO_TRAS_GUARDAR })
+}
 
 // Si el mes cambia mientras llega una respuesta, solo vale la de la última petición.
 let ultimaPeticion = 0
@@ -455,7 +565,8 @@ const cargar = async ({ enSilencio = false, mensajeFallo = null } = {}) => {
         pagina: pagina.value,
         limite: POR_PAGINA,
         contadorId: contadorIdActivo.value,
-        semaforo: veTodos.value ? filtroSemaforo.value : null,
+        semaforo: filtroSemaforo.value,
+        orden: orden.value,
       }),
     ])
     if (esta !== ultimaPeticion) return
@@ -520,6 +631,14 @@ const alElegirContador = (valor) => {
   cargar({ enSilencio: true, mensajeFallo: MENSAJE_FALLO_LISTA })
 }
 
+// El orden queda en la URL junto a `periodo` y `semaforo`, que se conservan tal como llegaron.
+const alElegirOrden = (valor) => {
+  orden.value = valor === 'fecha_limite' ? 'fecha_limite' : 'nombre'
+  router.replace({ query: { ...route.query, orden: orden.value } })
+  pagina.value = 1
+  cargar({ enSilencio: true, mensajeFallo: MENSAJE_FALLO_LISTA })
+}
+
 // Pulsar la tarjeta que ya filtra quita el filtro.
 const alSeleccionarTarjeta = (clave) => {
   filtroSemaforo.value = filtroSemaforo.value === clave ? null : clave
@@ -528,6 +647,40 @@ const alSeleccionarTarjeta = (clave) => {
 }
 
 const alCambiarPagina = () => cargar({ enSilencio: true, mensajeFallo: MENSAJE_FALLO_LISTA })
+
+// Exportar CSV (124): baja todas las filas del mes con la búsqueda y los filtros activos, no solo la página.
+const exportando = ref(false)
+
+const exportar = async () => {
+  if (exportando.value) return
+  exportando.value = true
+  try {
+    const archivo = await descargarExportacion({
+      periodo: periodo.value,
+      q: busquedaAplicada.value,
+      contadorId: contadorIdActivo.value,
+      semaforo: filtroSemaforo.value,
+      orden: orden.value,
+    })
+    const enlace = document.createElement('a')
+    const direccion = URL.createObjectURL(archivo)
+    enlace.href = direccion
+    enlace.download = nombreArchivoCsv(periodo.value)
+    document.body.appendChild(enlace)
+    enlace.click()
+    enlace.remove()
+    setTimeout(() => URL.revokeObjectURL(direccion), 1000)
+    $q.notify({ type: 'positive', message: 'Se descargó el archivo CSV.' })
+  } catch (error) {
+    $q.notify({
+      type: 'negative',
+      message:
+        error?.mensaje ?? 'No se pudo exportar el archivo. Revisa tu conexión e intenta de nuevo.',
+    })
+  } finally {
+    exportando.value = false
+  }
+}
 
 // Celda resaltada un momento tras guardarla.
 const idResaltado = ref(null)
@@ -646,6 +799,12 @@ onBeforeUnmount(() => {
   color: var(--dg-texto-secundario);
 }
 
+.cumplimientos-page__orden {
+  flex: 0 1 240px;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .cumplimientos-page__busqueda {
   flex: 1 1 260px;
   min-width: 0;
@@ -702,6 +861,11 @@ onBeforeUnmount(() => {
 .cumplimientos-page__celda--acciones {
   width: 130px;
   max-width: 130px;
+}
+
+.cumplimientos-page__celda--seleccion {
+  width: 72px;
+  max-width: 72px;
 }
 
 .cumplimientos-page__recorte {

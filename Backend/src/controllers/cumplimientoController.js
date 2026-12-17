@@ -3,6 +3,7 @@ const { buildError } = require('../utils/errorUtils');
 const { parseCounterId, esMesValido, validarTextoOpcional } = require('../utils/validationUtils');
 const { formatearFechaISO } = require('../utils/dateUtils');
 const bitacora = require('../utils/bitacoraSeguridad');
+const { armarCsv, filasDeExportacion } = require('../utils/cumplimientosCsv');
 
 /**
  * Controladores de /cumplimientos (rebanada 104a). El permiso de la sección lo exige la ruta; aquí se aplica el
@@ -50,6 +51,8 @@ const ERROR_SOLO_TODOS = buildError(
   'Quita el filtro: solo ves los clientes de tu cartera'
 );
 const ERROR_SEMAFORO = buildError('El estado del semáforo no es válido', 'el semáforo', 'Elige «vencido» o «vence-pronto», o quita el filtro');
+const ORDENES = ['nombre', 'fecha_limite'];
+const ERROR_ORDEN = buildError('El orden no es válido', 'el orden', 'Elige «nombre» o «fecha_limite», o quita el parámetro');
 const errorDeCampo = (queOcurrio, campo, queHacer) => ({ ...buildError(queOcurrio, campo, queHacer), campo });
 
 /** Interpreta `AAAA-MM-DD` sin pasar por `new Date('AAAA-MM-DD')` (se leería como UTC). */
@@ -152,25 +155,14 @@ const veTodosLosClientes = (usuario) => usuario.rol === 'administrador';
 
 /**
  * GET /cumplimientos?periodo=AAAA-MM — Tablero del mes (clientes del alcance con sus obligaciones).
- * Opcionales: `contadorId` (solo alcance total), `semaforo` (`vencido` o `vence-pronto`). Con alcance total
- * la respuesta trae `totales` del mes (todos los clientes del filtro por contador, sin página ni búsqueda).
+ * Opcionales: `contadorId` (solo alcance total), `semaforo` (`vencido` o `vence-pronto`), `orden` (`nombre` por omisión o
+ * `fecha_limite`, rebanada 122). La respuesta trae
+ * `totales` del mes de todos los clientes del alcance de quien consulta (y del filtro por contador), sin página ni búsqueda.
  */
 async function tableroDelMes(req, res) {
-  const { periodo } = req.query;
-  if (!esMesValido(periodo)) return res.status(400).json(ERROR_PERIODO);
-  const todos = veTodosLosClientes(req.user);
-  let contadorId = null;
-  if (req.query.contadorId !== undefined) {
-    if (!todos) return res.status(403).json(ERROR_SOLO_TODOS);
-    contadorId = typeof req.query.contadorId === 'string' ? parseCounterId(req.query.contadorId) : null;
-    if (contadorId === null) return res.status(400).json(ERROR_CONTADOR_ID);
-  }
-  let semaforo = null;
-  if (req.query.semaforo !== undefined) {
-    if (!SEMAFOROS_FILTRABLES.includes(req.query.semaforo)) return res.status(400).json(ERROR_SEMAFORO);
-    semaforo = req.query.semaforo;
-  }
-  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, MAX_BUSQUEDA) : '';
+  const filtros = leerFiltrosTablero(req);
+  if (filtros.error) return res.status(filtros.estado).json(filtros.error);
+  const { periodo, contadorId, semaforo, orden, q } = filtros;
   const pagina = acotar(req.query.pagina, 1, Number.MAX_SAFE_INTEGER, 1);
   const limite = acotar(req.query.limite, 1, LIMITE_MAXIMO, LIMITE_POR_OMISION);
   const { total, clientes, totales } = await CumplimientoModel.listarTablero(periodo, req.user, {
@@ -179,9 +171,39 @@ async function tableroDelMes(req, res) {
     limite,
     contadorId,
     semaforo,
-    conTotales: todos,
+    orden,
+    // Todos reciben los totales de su propio alcance (rebanada 117); el filtro por contador sigue siendo del administrador.
+    conTotales: true,
   });
   return res.status(200).json({ periodo, total, pagina, limite, clientes, ...(totales ? { totales } : {}) });
+}
+
+/**
+ * Lee y valida el periodo y los filtros del tablero (`contadorId`, `semaforo`, `orden`, `q`); los comparten el listado y la
+ * exportación (rebanada 124).
+ * @returns {{ error: Object, estado: number }|{ periodo: string, contadorId: number|null, semaforo: string|null, orden: string, q: string }}
+ */
+function leerFiltrosTablero(req) {
+  const { periodo } = req.query;
+  if (!esMesValido(periodo)) return { error: ERROR_PERIODO, estado: 400 };
+  let contadorId = null;
+  if (req.query.contadorId !== undefined) {
+    if (!veTodosLosClientes(req.user)) return { error: ERROR_SOLO_TODOS, estado: 403 };
+    contadorId = typeof req.query.contadorId === 'string' ? parseCounterId(req.query.contadorId) : null;
+    if (contadorId === null) return { error: ERROR_CONTADOR_ID, estado: 400 };
+  }
+  let semaforo = null;
+  if (req.query.semaforo !== undefined) {
+    if (!SEMAFOROS_FILTRABLES.includes(req.query.semaforo)) return { error: ERROR_SEMAFORO, estado: 400 };
+    semaforo = req.query.semaforo;
+  }
+  let orden = 'nombre';
+  if (req.query.orden !== undefined) {
+    if (!ORDENES.includes(req.query.orden)) return { error: ERROR_ORDEN, estado: 400 };
+    orden = req.query.orden;
+  }
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, MAX_BUSQUEDA) : '';
+  return { periodo, contadorId, semaforo, orden, q };
 }
 
 /** GET /cumplimientos/contadores — Contadores con clientes activos, para el filtro del administrador. */
@@ -208,4 +230,149 @@ async function guardarCelda(req, res) {
   return res.status(200).json({ cumplimiento: resultado.celda });
 }
 
-module.exports = { listarContadores, listarObligaciones, obligacionesDelCliente, guardarObligacionesDelCliente, tableroDelMes, guardarCelda };
+const ERROR_DEMASIADOS_PARA_EXPORTAR = buildError(
+  'Hay demasiados clientes para exportar de una vez',
+  'la exportación',
+  'Filtra por contador, semáforo o búsqueda para exportar menos clientes'
+);
+
+/**
+ * GET /cumplimientos/exportar — Descarga el tablero del mes como CSV (rebanada 124): todas las filas del alcance y de los
+ * filtros (`periodo`, `q`, `contadorId`, `semaforo`, `orden`), sin página. El nombre del archivo es fijo.
+ * @param {Object} req - Petición Express.
+ * @param {Object} res - Respuesta Express.
+ */
+async function exportarTablero(req, res) {
+  const filtros = leerFiltrosTablero(req);
+  if (filtros.error) return res.status(filtros.estado).json(filtros.error);
+  const { periodo, ...opciones } = filtros;
+  const resultado = await CumplimientoModel.exportarTablero(periodo, req.user, opciones);
+  if (resultado.demasiados) return res.status(400).json(ERROR_DEMASIADOS_PARA_EXPORTAR);
+  bitacora.registrar('cumplimientos_exportado', req, { periodo, clientes: resultado.clientes.length });
+  res.set({
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': `attachment; filename="cumplimientos-${periodo}.csv"`,
+    'Cache-Control': 'no-store',
+  });
+  return res.status(200).send(armarCsv(filasDeExportacion(resultado.obligaciones, resultado.clientes)));
+}
+
+const ERROR_HISTORIAL_PARAMETROS = buildError(
+  'Faltan datos para ver el historial',
+  'la celda',
+  'Envía cliente_id, obligacion_id y periodo (AAAA-MM) de una celda del tablero'
+);
+
+/**
+ * GET /cumplimientos/historial?cliente_id=&obligacion_id=&periodo= — Últimos 50 cambios de una celda (rebanada 124).
+ * Un cliente fuera del alcance responde 404 igual que uno inexistente.
+ * @param {Object} req - Petición Express.
+ * @param {Object} res - Respuesta Express.
+ */
+async function historialDeCelda(req, res) {
+  const { cliente_id: clienteTexto, obligacion_id: obligacionTexto, periodo } = req.query;
+  const clienteId = typeof clienteTexto === 'string' ? parseCounterId(clienteTexto) : null;
+  const obligacionId = typeof obligacionTexto === 'string' ? parseCounterId(obligacionTexto) : null;
+  if (clienteId === null || obligacionId === null || typeof periodo !== 'string' || !esMesValido(periodo)) {
+    return res.status(400).json(ERROR_HISTORIAL_PARAMETROS);
+  }
+  if (!(await CumplimientoModel.clienteEnAlcance(clienteId, req.user))) return res.status(404).json(ERROR_CLIENTE_NO_ENCONTRADO);
+  return res.status(200).json({ historial: await CumplimientoModel.listarHistorial(clienteId, obligacionId, periodo) });
+}
+
+const MAX_CLIENTES_MASIVO = 500;
+const ESTADOS_MASIVO = ['presentado', 'pagado'];
+const ERROR_MASIVO_ESTADO = buildError('El estado no es válido', 'el estado', 'Elige «presentado» o «pagado»');
+const ERROR_MASIVO_CLIENTES = buildError(
+  'La lista de clientes no es válida',
+  'el campo cliente_ids',
+  `Envía de 1 a ${MAX_CLIENTES_MASIVO} identificadores de clientes, sin repetir`
+);
+const ERROR_MASIVO_OBLIGACION = buildError(
+  'La obligación no está disponible',
+  'la obligación',
+  'Actualiza la lista y elige una obligación activa del catálogo'
+);
+
+/**
+ * POST /cumplimientos/masivo — Marca una obligación como presentada o pagada en varios clientes del mes (rebanada 123).
+ * Cuerpo: `{ periodo, obligacion_id, estado, fecha_cumplimiento?, cliente_ids }`. Sin fecha de cumplimiento usa hoy; no puede
+ * ser futura. Responde `{ actualizados, omitidos: [{ cliente_id, motivo }] }`. El permiso de edición lo exige la ruta.
+ * @param {Object} req - Petición Express.
+ * @param {Object} res - Respuesta Express.
+ */
+async function guardarMasivo(req, res) {
+  const cuerpo = req.body || {};
+  if (typeof cuerpo.periodo !== 'string' || !esMesValido(cuerpo.periodo)) return res.status(400).json(ERROR_PERIODO);
+  const obligacionId =
+    typeof cuerpo.obligacion_id === 'number' || typeof cuerpo.obligacion_id === 'string' ? parseCounterId(cuerpo.obligacion_id) : null;
+  if (obligacionId === null) return res.status(400).json(ERROR_OBLIGACION_ID);
+  if (typeof cuerpo.estado !== 'string' || !ESTADOS_MASIVO.includes(cuerpo.estado)) return res.status(400).json(ERROR_MASIVO_ESTADO);
+  const hoy = formatearFechaISO(new Date());
+  const fecha = leerFecha(cuerpo.fecha_cumplimiento, 'fecha_cumplimiento', 'fecha de cumplimiento');
+  if (fecha.error) return res.status(400).json(fecha.error);
+  if (fecha.valor !== null && fecha.valor > hoy) {
+    return res
+      .status(400)
+      .json(errorDeCampo('La fecha de cumplimiento es posterior a hoy', 'fecha_cumplimiento', 'Escribe la fecha en que se cumplió, hoy o antes'));
+  }
+  const lista = cuerpo.cliente_ids;
+  if (!Array.isArray(lista) || lista.length === 0 || lista.length > MAX_CLIENTES_MASIVO) return res.status(400).json(ERROR_MASIVO_CLIENTES);
+  const clienteIds = lista.map((id) => (typeof id === 'number' || typeof id === 'string' ? parseCounterId(id) : null));
+  if (clienteIds.includes(null) || new Set(clienteIds).size !== clienteIds.length) return res.status(400).json(ERROR_MASIVO_CLIENTES);
+
+  const resultado = await CumplimientoModel.guardarMasivo(
+    { periodo: cuerpo.periodo, obligacionId, estado: cuerpo.estado, fechaCumplimiento: fecha.valor || hoy, clienteIds },
+    req.user
+  );
+  if (resultado.obligacionInvalida) return res.status(400).json(ERROR_MASIVO_OBLIGACION);
+  bitacora.registrar('cumplimientos_masivo', req, {
+    obligacionId,
+    periodo: cuerpo.periodo,
+    estado: cuerpo.estado,
+    actualizados: resultado.actualizados,
+    omitidos: resultado.omitidos.length,
+  });
+  return res.status(200).json({ actualizados: resultado.actualizados, omitidos: resultado.omitidos });
+}
+
+const ERROR_DIA_LIMITE = buildError(
+  'El día límite no es válido',
+  'el campo dia_limite',
+  'Escribe un número entero del 1 al 31, o déjalo vacío para capturar la fecha a mano'
+);
+const ERROR_OBLIGACION_NO_ENCONTRADA = buildError(
+  'No se encontró la obligación',
+  'la obligación',
+  'Actualiza la lista y elige una obligación que aparezca en ella'
+);
+
+/**
+ * GET /ajustes/obligaciones — Obligaciones activas con su día límite (rebanada 121). El permiso lo exige la ruta.
+ * @param {Object} req - Petición Express.
+ * @param {Object} res - Respuesta Express.
+ */
+async function listarObligacionesConDia(req, res) {
+  return res.status(200).json({ obligaciones: await CumplimientoModel.listarObligacionesConDia() });
+}
+
+/**
+ * PATCH /ajustes/obligaciones/:id — Cambia solo el día límite de una obligación (entero 1–31 o null). Rebanada 121.
+ * @param {Object} req - Petición Express.
+ * @param {Object} res - Respuesta Express.
+ */
+async function cambiarDiaLimite(req, res) {
+  const id = parseCounterId(req.params.id);
+  if (id === null) return res.status(400).json(ERROR_OBLIGACION_ID);
+  const cuerpo = req.body || {};
+  const dia = cuerpo.dia_limite;
+  const valido = dia === null || (typeof dia === 'number' && Number.isInteger(dia) && dia >= 1 && dia <= 31);
+  if (!valido) return res.status(400).json(ERROR_DIA_LIMITE);
+
+  const obligacion = await CumplimientoModel.actualizarDiaLimite(id, dia);
+  if (!obligacion) return res.status(404).json(ERROR_OBLIGACION_NO_ENCONTRADA);
+  bitacora.registrar('obligacion_dia_limite_cambiado', req, { obligacionId: id, diaLimite: dia === null ? 'vacio' : dia });
+  return res.status(200).json({ obligacion });
+}
+
+module.exports = { listarContadores, listarObligaciones, obligacionesDelCliente, guardarObligacionesDelCliente, tableroDelMes, guardarCelda, guardarMasivo, exportarTablero, historialDeCelda, listarObligacionesConDia, cambiarDiaLimite };

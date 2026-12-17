@@ -507,6 +507,28 @@
               </q-item>
             </template>
 
+            <!-- Proyectos especiales (128): lo ve quien tiene nivel lectura o edición en la sección, sea cual sea su rol. -->
+            <template v-if="!enDocumentos && !enSat && veSeccion('proyectos')">
+              <q-item-label header>Proyectos</q-item-label>
+              <q-item
+                clickable
+                v-ripple
+                class="q-item--nav"
+                active-class="q-item--nav-activo"
+                :to="{ name: 'proyectos' }"
+                :aria-current="paginaActual('proyectos')"
+                aria-label="Ir a Proyectos especiales"
+              >
+                <q-item-section avatar>
+                  <q-icon name="folder_special" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>Proyectos</q-item-label>
+                  <q-item-label caption>Proyectos especiales del despacho</q-item-label>
+                </q-item-section>
+              </q-item>
+            </template>
+
             <!-- Unión con documentos: menú del módulo de documentos (según el rol dentro del módulo). -->
             <template v-if="enDocumentos">
               <q-item-label header>Recepción de documentos</q-item-label>
@@ -685,7 +707,12 @@ import { auditoriaConChatAbierto, avisoDeMensaje } from '../utils/avisosChat.js'
 import { formatearIniciales, formatearRol } from '../utils/formateadores.js'
 import { guardarMenuFijado, leerMenuFijado } from '../utils/preferenciaMenu.js'
 import { puedeVerHonorarios } from '../utils/honorarios.js'
-import { MODULOS, opcionesSeguimiento, seccionDeRuta } from '../utils/modulos.js'
+import {
+  MODULOS,
+  nivelDeSeccionSeguimiento,
+  opcionesSeguimiento,
+  seccionDeRuta,
+} from '../utils/modulos.js'
 import { nivelPorOmision } from '../utils/permisosCatalogo.js'
 import { nivelEn } from '../utils/permisos.js'
 
@@ -942,7 +969,7 @@ const opcionesDocumentos = computed(() => {
 const veSeccion = (seccion) =>
   seccion === 'honorarios'
     ? puedeVerHonorarios(session)
-    : nivelEn(session, MODULOS.seguimiento, seccion) !== 'sin_acceso'
+    : nivelDeSeccionSeguimiento(session, seccion) !== 'sin_acceso'
 
 /** Opción de Seguimiento (de `opcionesSeguimiento`) en el formato del menú lateral y del dock. */
 const opcionDeSeccion = (opcion) => ({
@@ -955,12 +982,21 @@ const opcionDeSeccion = (opcion) => ({
   activa: opcion.ruta === 'auditorias' ? enAuditorias.value : route.name === opcion.ruta,
 })
 
+/**
+ * Honorarios ya sale en el menú de quien trabaja casos (contador y auxiliar) y en el del rol
+ * administrativo, siempre que `veSeccion` lo permita (también con una excepción): no se repite en
+ * «Otras secciones».
+ */
+const yaEstaEnElMenuDelRol = (opcion) =>
+  opcion.seccion === 'honorarios' && (session.trabajaCasos || session.esAdministrativo)
+
 /** Secciones con acceso que el rol de la cuenta no trae: se subieron con una excepción. */
 const opcionesExtraSeguimiento = computed(() =>
   opcionesSeguimiento(session)
     .filter(
       (opcion) =>
-        nivelPorOmision(MODULOS.seguimiento, session.rol, opcion.seccion) === 'sin_acceso',
+        nivelPorOmision(MODULOS.seguimiento, session.rol, opcion.seccion) === 'sin_acceso' &&
+        !yaEstaEnElMenuDelRol(opcion),
     )
     .map(opcionDeSeccion),
 )
@@ -1073,9 +1109,19 @@ const opcionesDock = computed(() => {
     lista.push(calendario)
   }
   // Las secciones sin acceso se ocultan y las que se subieron con una excepción se agregan al final (65d).
+  // Proyectos especiales (128) sale a quien tiene la sección, con cualquier rol.
+  const proyectos = opcion(
+    'proyectos',
+    'Proyectos',
+    'Proyectos especiales del despacho',
+    'folder_special',
+    'proyectos',
+    'Ir a Proyectos especiales',
+  )
   return [
     ...lista.filter((o) => veSeccion(seccionDeRuta(o.clave))),
     ...opcionesExtraSeguimiento.value,
+    ...(veSeccion('proyectos') ? [proyectos] : []),
   ]
 })
 

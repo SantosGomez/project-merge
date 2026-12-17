@@ -198,11 +198,14 @@ export const crearAuditoriaService = (opciones = {}) => {
   const api = opciones.api ?? apiPorDefecto
 
   /**
-   * GET /auditorias: el administrador recibe todas; el contador, solo donde está asignado.
+   * GET /auditorias: el administrador (y el contador con «Resumen del despacho») recibe todas; el contador, solo
+   * donde está asignado. Con `propias: true` cualquiera recibe solo las suyas.
+   * @param {Object} [opciones]
+   * @param {boolean} [opciones.propias] - pide solo las auditorías donde la cuenta está asignada.
    * @returns {Promise<Array<Object>>}
    */
-  const listarAuditorias = async () => {
-    const { data } = await api.get('/auditorias')
+  const listarAuditorias = async ({ propias = false } = {}) => {
+    const { data } = await api.get(propias ? '/auditorias?propias=true' : '/auditorias')
     if (!Array.isArray(data?.auditorias)) {
       throw crearErrorInesperado('la lista de auditorías')
     }

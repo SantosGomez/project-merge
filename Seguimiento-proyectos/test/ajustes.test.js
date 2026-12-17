@@ -171,7 +171,7 @@ describe('Ajustes: pantalla con pestañas', () => {
     assert.match(pagina, /veClientes = computed\(\(\) => pestanas\.value\.clientes\)/)
     assert.match(pagina, /<q-tab v-if="veClientes" name="clientes"/)
     assert.match(pagina, /<q-tab-panel v-if="veClientes" name="clientes"/)
-    assert.match(pagina, /veClientes\.value && route\.query\.tab === 'clientes'/)
+    assert.match(pagina, /pedida === 'clientes' && veClientes\.value/)
   })
 
   it('el cambio de pestaña es instantáneo (sin animación) y respeta el movimiento reducido', () => {
@@ -201,12 +201,12 @@ describe('Ajustes: el acceso a módulos pasó a «Permisos» en Usuarios (65b)',
   const router = leer('../src/router/index.js')
   const layout = leer('../src/layouts/MaquetaLayout.vue')
 
-  it('Ajustes solo tiene las pestañas «Clientes» y «Usuarios»; ?tab=accesos cae en «Usuarios»', () => {
+  it('Ajustes solo tiene las pestañas «Clientes», «Usuarios» y «Obligaciones» (121); ?tab=accesos cae en «Usuarios»', () => {
     assert.doesNotMatch(pagina, /name="accesos"/)
     assert.doesNotMatch(pagina, /AccesoDocumentosPage/)
     assert.match(
       pagina,
-      /veClientes\.value && route\.query\.tab === 'clientes'\) return 'clientes'\n\s*return 'usuarios'/,
+      /pedida === 'clientes' && veClientes\.value\) return 'clientes'\n\s*if \(veUsuarios\.value\) return 'usuarios'/,
     )
   })
 

@@ -345,8 +345,8 @@ import { hoyLocal } from '../utils/filtrosCasos.js'
 import { reproducirAparicion, vAparecer } from '../utils/aparecer.js'
 import { vPestanasDeslizantes } from '../utils/pestanasDeslizantes.js'
 
-defineProps({
-  /** Textos para el contador («Mi resumen»): la API ya le entrega solo sus auditorías. */
+const props = defineProps({
+  /** «Mi resumen»: textos del contador y pide solo sus auditorías (`?propias=true`). */
   propias: { type: Boolean, default: false },
 })
 
@@ -431,7 +431,10 @@ const cargar = async () => {
   cargando.value = true
   errorCarga.value = null
   try {
-    const [lista, catalogo] = await Promise.all([listarAuditorias(), listarFases()])
+    const [lista, catalogo] = await Promise.all([
+      listarAuditorias({ propias: props.propias }),
+      listarFases(),
+    ])
     auditorias.value = lista
     fases.value = catalogo
   } catch (error) {
@@ -449,7 +452,7 @@ const cargar = async () => {
 const refrescarEnSilencio = async () => {
   if (cargando.value || errorCarga.value) return
   try {
-    auditorias.value = await listarAuditorias()
+    auditorias.value = await listarAuditorias({ propias: props.propias })
   } catch {
     // Se conserva la lista anterior; el siguiente aviso o la siguiente visita la actualizan.
   }

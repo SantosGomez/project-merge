@@ -29,6 +29,8 @@ const CONTEO_EN_CERO = Object.freeze({ pendiente: 0, en_proceso: 0, finalizado: 
 
 // El dashboard del administrador muestra por contador solo sus casos importantes.
 const SOLO_IMPORTANTES = Object.freeze({ soloImportantes: true })
+// «Resumen del despacho» (105): todas las cuentas con todos sus casos.
+const DESPACHO_COMPLETO = Object.freeze({ despacho: true })
 
 /** Conteos con las tres claves y valores numéricos (RF-12: el cero se muestra). */
 const normalizarConteos = (conteos) => ({
@@ -61,6 +63,9 @@ export const crearCountersStore = (dependencias = {}) => {
   // incrementa. Una respuesta o error tardío solo se aplica si la versión sigue
   // siendo la misma (respuestas tardías tras cerrar sesión o cambiar de carga).
   let version = 0
+  // Lo fija la pantalla antes de cargar: quien tiene «Resumen del despacho» pide el despacho completo.
+  let modoDespacho = false
+  const opcionesDeCarga = () => (modoDespacho ? DESPACHO_COMPLETO : SOLO_IMPORTANTES)
 
   return defineStore('counters', {
     state: () => ({
@@ -101,6 +106,11 @@ export const crearCountersStore = (dependencias = {}) => {
     },
 
     actions: {
+      /** Elige si las cargas siguientes piden el despacho completo (105) o solo los casos importantes. */
+      fijarModoDespacho(activo) {
+        modoDespacho = Boolean(activo)
+      },
+
       /** Deja la pantalla en error sin datos parciales (RF-36). */
       registrarError(error, sobreQue) {
         this.error = normalizarError(error, sobreQue)
@@ -129,7 +139,7 @@ export const crearCountersStore = (dependencias = {}) => {
         this.casosDetalle = []
 
         try {
-          const lista = await servicio.listCounters()
+          const lista = await servicio.listCounters(modoDespacho ? DESPACHO_COMPLETO : undefined)
 
           // Respuesta tardía: se descarta sin tocar el estado.
           if (versionActual !== version) {
@@ -137,7 +147,7 @@ export const crearCountersStore = (dependencias = {}) => {
           }
 
           const conteos = await Promise.all(
-            lista.map((contador) => servicio.getConteosPorEstado(contador.id, SOLO_IMPORTANTES)),
+            lista.map((contador) => servicio.getConteosPorEstado(contador.id, opcionesDeCarga())),
           )
 
           if (versionActual !== version) {
@@ -188,7 +198,7 @@ export const crearCountersStore = (dependencias = {}) => {
         this.errorDetalle = null
 
         try {
-          const casos = await servicio.getCasosPorContador(id, SOLO_IMPORTANTES)
+          const casos = await servicio.getCasosPorContador(id, opcionesDeCarga())
 
           // Respuesta tardía o selección más reciente: se descarta sin tocar el estado.
           if (versionActual !== version || this.contadorSeleccionadoId !== id) {
@@ -237,8 +247,8 @@ export const crearCountersStore = (dependencias = {}) => {
 
         try {
           const [conteos, casos] = await Promise.all([
-            Promise.all(ids.map((id) => servicio.getConteosPorEstado(id, SOLO_IMPORTANTES))),
-            conDetalle ? servicio.getCasosPorContador(seleccionado, SOLO_IMPORTANTES) : null,
+            Promise.all(ids.map((id) => servicio.getConteosPorEstado(id, opcionesDeCarga()))),
+            conDetalle ? servicio.getCasosPorContador(seleccionado, opcionesDeCarga()) : null,
           ])
           // Cerró sesión o recargó todo mientras tanto: no se aplica
           if (versionActual !== version) return

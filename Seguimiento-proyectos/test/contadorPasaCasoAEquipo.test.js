@@ -188,7 +188,15 @@ describe('interfaz de «Pasar a…»', () => {
   })
 
   it('el botón no sale en la vista de solo lectura ni en casos de solo estado', () => {
-    assert.match(scriptDe(casoItem), /props\.soloLectura \|\| soloCambiaEstado\.value/)
+    // En la vista de consulta solo hay destinos con «Resumen del despacho» en edición (105); sin ellos, ninguno.
+    assert.match(
+      scriptDe(casoItem),
+      /if \(props\.soloLectura\) \{\s*return props\.destinosDespacho\.filter/,
+    )
+    assert.match(
+      scriptDe(casoItem),
+      /return soloCambiaEstado\.value\s*\?\s*\[\]\s*:\s*destinosParaPasar\(/,
+    )
   })
 
   it('«Mis casos» arma el equipo solo para el contador y confirma antes de guardar', () => {

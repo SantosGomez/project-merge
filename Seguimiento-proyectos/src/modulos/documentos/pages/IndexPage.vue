@@ -1,39 +1,36 @@
 <template>
   <q-page class="q-pa-md fondo-pagina">
-    <SeccionAnimada>
-      <div class="row justify-center">
-        <div class="col-12 col-md-10 col-lg-8">
+    <SeccionAnimada rapida>
+      <div class="row">
+        <div class="col-12">
           <!-- Encabezado de la Vista -->
-          <q-card class="q-mb-md bg-white shadow-1 rounded-borders">
-            <q-card-section class="row items-center q-col-gutter-sm q-pb-none">
-              <div class="col-12 col-sm">
-                <div class="text-h5 text-weight-bold text-primary">Recepción de documentos</div>
-                <div class="text-subtitle2 text-grey-8">
-                  Registra lo que entrega el cliente y genera su acuse firmado.
-                </div>
-                <!-- El folio lo asigna el servidor al guardar (T26). Antes esta vista
+          <div class="row items-center q-col-gutter-sm q-mb-md">
+            <div class="col-12 col-sm">
+              <h1 class="titulo-pagina-doc">Recepción de documentos</h1>
+              <p class="ayuda-pagina-doc">
+                Registra lo que entrega el cliente y genera su acuse firmado.
+              </p>
+              <!-- El folio lo asigna el servidor al guardar (T26). Antes esta vista
                    inventaba uno con números aleatorios y mostraba un folio que
                    nunca existió: `DCA-2026-9817` con el folio real `DCA-2026-10003`.
                    El texto del comentario no repite el nombre de la función que
                    sortea, para que el `git grep` de ese nombre siga dando vacío. -->
-                <div class="text-caption text-grey-8">El folio se asigna al registrar.</div>
-              </div>
-              <!-- El acuse ya no se pierde al cerrarlo: se puede volver a abrir hasta el siguiente registro -->
-              <div v-if="acuseData.folio" class="col-12 col-sm-auto">
-                <q-btn
-                  flat
-                  no-caps
-                  icon="receipt_long"
-                  color="primary"
-                  :label="`Ver último acuse (${acuseData.folio})`"
-                  class="control-touch boton-presionable full-width"
-                  @click="mostrarAcuse = true"
-                >
-                </q-btn>
-              </div>
-            </q-card-section>
-            <q-separator class="q-mt-md" />
-          </q-card>
+              <div class="text-caption text-dg-texto-tenue">El folio se asigna al registrar.</div>
+            </div>
+            <!-- El acuse ya no se pierde al cerrarlo: se puede volver a abrir hasta el siguiente registro -->
+            <div v-if="acuseData.folio" class="col-12 col-sm-auto">
+              <q-btn
+                flat
+                no-caps
+                icon="receipt_long"
+                color="primary"
+                :label="`Ver último acuse (${acuseData.folio})`"
+                class="control-touch boton-presionable full-width"
+                @click="mostrarAcuse = true"
+              >
+              </q-btn>
+            </div>
+          </div>
 
           <!-- Con nivel «lectura» en recepción el formulario se ve, pero no se puede registrar -->
           <AvisoSoloLectura
@@ -79,12 +76,12 @@
           </q-banner>
 
           <!-- Formulario Principal -->
-          <q-card class="shadow-2 bg-white rounded-borders">
-            <q-card-section>
+          <q-card flat class="tarjeta-doc q-mt-md">
+            <q-card-section class="q-pt-lg">
               <q-form ref="formulario" @submit="onSubmit" class="q-gutter-y-md">
                 <!-- Sección 1: empieza por quién entrega (cliente o grupo, ambos en el mismo
                    modal) y, al elegirlo, se propone repetir su última recepción. -->
-                <div class="text-h6 text-weight-bold text-grey-8 row items-center">
+                <div class="titulo-seccion row items-center">
                   <q-icon name="business" class="q-mr-xs text-primary" size="20px" />
                   1. ¿Quién entrega?
                 </div>
@@ -193,7 +190,7 @@
                             <q-icon
                               name="corporate_fare"
                               size="18px"
-                              :class="selected ? 'text-primary' : 'text-grey-8'"
+                              :class="selected ? 'text-primary' : 'text-dg-texto-secundario'"
                             />
                           </q-item-section>
                           <q-item-section>
@@ -242,7 +239,7 @@
                 </div>
 
                 <!-- Sección 2: Clasificación Contable -->
-                <div class="text-h6 text-weight-bold text-grey-8 row items-center q-pt-sm">
+                <div class="titulo-seccion row items-center q-pt-sm">
                   <q-icon name="folder" class="q-mr-xs text-primary" size="20px" />
                   2. Clasificación y periodo
                 </div>
@@ -295,7 +292,7 @@
                             <q-icon
                               name="folder"
                               size="18px"
-                              :class="selected ? 'text-primary' : 'text-grey-8'"
+                              :class="selected ? 'text-primary' : 'text-dg-texto-secundario'"
                             />
                           </q-item-section>
                           <q-item-section>
@@ -385,7 +382,7 @@
                 </div>
 
                 <!-- Sección 3: Vía de Entrega y Prioridad -->
-                <div class="text-h6 text-weight-bold text-grey-8 row items-center q-pt-sm">
+                <div class="titulo-seccion row items-center q-pt-sm">
                   <q-icon name="assignment_late" class="q-mr-xs text-primary" size="20px" />
                   3. Prioridad y entrega
                 </div>
@@ -508,7 +505,7 @@
                             <q-icon
                               name="person"
                               size="18px"
-                              :class="selected ? 'text-primary' : 'text-grey-8'"
+                              :class="selected ? 'text-primary' : 'text-dg-texto-secundario'"
                             />
                           </q-item-section>
                           <q-item-section>
@@ -560,7 +557,7 @@
                             <q-icon
                               name="send"
                               size="18px"
-                              :class="selected ? 'text-primary' : 'text-grey-8'"
+                              :class="selected ? 'text-primary' : 'text-dg-texto-secundario'"
                             />
                           </q-item-section>
                           <q-item-section>
@@ -616,7 +613,7 @@
                 </div>
 
                 <!-- Archivos y firmas... -->
-                <div class="text-h6 text-weight-bold text-grey-8 row items-center q-pt-sm">
+                <div class="titulo-seccion row items-center q-pt-sm">
                   <q-icon name="draw" class="q-mr-xs text-primary" size="20px" />
                   4. Archivos, observaciones y firmas
                 </div>
@@ -673,7 +670,9 @@
                         <div
                           class="text-caption text-weight-bold"
                           :class="[
-                            firmaClienteVacia && submitted ? 'text-negative' : 'text-grey-8',
+                            firmaClienteVacia && submitted
+                              ? 'text-negative'
+                              : 'text-dg-texto-secundario',
                           ]"
                         >
                           Firma de quien entrega (cliente) *
@@ -705,7 +704,7 @@
                           opacity: formularioBloqueado ? 0.5 : 1,
                         }"
                       ></canvas>
-                      <div class="text-caption text-grey-8 text-center q-mt-xs">
+                      <div class="text-caption text-dg-texto-secundario text-center q-mt-xs">
                         <q-icon name="gesture" /> Dibuja la firma con el dedo o el ratón
                       </div>
                     </q-card>
@@ -724,7 +723,9 @@
                         <div
                           class="text-caption text-weight-bold"
                           :class="[
-                            firmaRecepcionVacia && submitted ? 'text-negative' : 'text-grey-8',
+                            firmaRecepcionVacia && submitted
+                              ? 'text-negative'
+                              : 'text-dg-texto-secundario',
                           ]"
                         >
                           Firma de quien recibe (Delgrow) *
@@ -756,7 +757,7 @@
                           opacity: formularioBloqueado ? 0.5 : 1,
                         }"
                       ></canvas>
-                      <div class="text-caption text-grey-8 text-center q-mt-xs">
+                      <div class="text-caption text-dg-texto-secundario text-center q-mt-xs">
                         <q-icon name="gesture" /> Dibuja la firma con el dedo o el ratón
                       </div>
                     </q-card>

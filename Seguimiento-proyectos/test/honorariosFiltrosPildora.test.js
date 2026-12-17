@@ -14,7 +14,7 @@ const scss = leer('../src/css/app.scss')
 const pagina = leer('../src/pages/HonorariosPage.vue')
 
 const selectDe = (modelo) => {
-  const inicio = pagina.indexOf(`<q-select\n          :model-value="${modelo}"`)
+  const inicio = pagina.search(new RegExp(`<q-select\\r?\\n\\s+:model-value="${modelo}"`))
   return inicio < 0 ? '' : pagina.slice(inicio, pagina.indexOf('</q-select>', inicio))
 }
 
@@ -162,5 +162,9 @@ describe('los filtros de Honorarios son píldoras (91)', () => {
   it('los filtros se envuelven en fila y no desbordan en pantalla angosta', () => {
     assert.match(pagina, /\.honorarios-page__filtros \{[^}]*flex-wrap: wrap/)
     assert.match(pagina, /\.honorarios-page__filtro \{[^}]*max-width: 100%/)
+  })
+
+  it('la fila de filtros puede encogerse dentro de .controles: sin min-width: 0 desborda 9 px a 320 px', () => {
+    assert.match(pagina, /\.honorarios-page__filtros \{[^}]*min-width: 0/)
   })
 })

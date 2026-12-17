@@ -336,6 +336,9 @@
                       </p>
                       <p class="informes__bloque-cliente">{{ props.row.cliente }}</p>
                       <p class="informes__bloque-tipo">{{ props.row.tipo }}</p>
+                      <p v-if="props.row.proyecto_id !== null" class="informes__bloque-tipo">
+                        Proyecto: {{ props.row.proyecto }}
+                      </p>
                       <div class="informes__bloque-pie">
                         <strong>{{ props.row.duracion }}</strong>
                         <q-badge
@@ -428,10 +431,12 @@ import { fechaParaFormulario } from '../utils/fechasCaso.js'
 import {
   armarCsv,
   descargarCsv,
+  datosDeBloque,
   horasDelBloque,
   nombreArchivoCsv,
   periodoDelMes,
   proporcion,
+  SIN_DATO,
   textoDeBarra,
   validarPeriodo,
 } from '../utils/informes.js'
@@ -450,7 +455,6 @@ const cronometro = useCronometroStore()
 const selectorAbierto = ref(false)
 
 const TODOS = 'todos'
-const SIN_DATO = '—'
 
 const periodoTexto = ref(periodoDelMes())
 const clienteElegido = ref(TODOS)
@@ -563,7 +567,7 @@ const seccionesDeBarras = computed(() => [
     titulo: 'Horas por cliente',
     ayuda: 'De mayor a menor tiempo registrado. El porcentaje es sobre el total del periodo.',
     filas: informe.value.por_cliente.map((fila) => ({
-      id: fila.cliente_id,
+      id: fila.cliente_id ?? 'proyectos',
       nombre: fila.cliente,
       minutos: fila.minutos,
       porcentaje: fila.porcentaje,
@@ -574,7 +578,7 @@ const seccionesDeBarras = computed(() => [
     titulo: 'Horas por tipo de actividad',
     ayuda: 'De mayor a menor tiempo registrado. El porcentaje es sobre el total del periodo.',
     filas: informe.value.por_tipo.map((fila) => ({
-      id: fila.tipo_id,
+      id: fila.tipo_id ?? `proyecto-${fila.proyecto_id}`,
       nombre: fila.tipo,
       minutos: fila.minutos,
       porcentaje: fila.porcentaje,
@@ -595,6 +599,13 @@ const COLUMNAS_BLOQUES = [
     name: 'tipo',
     label: 'Tipo',
     field: 'tipo',
+    align: 'left',
+    style: 'min-width: 140px; max-width: 240px; white-space: normal; overflow-wrap: anywhere',
+  },
+  {
+    name: 'proyecto',
+    label: 'Proyecto',
+    field: 'proyecto',
     align: 'left',
     style: 'min-width: 140px; max-width: 240px; white-space: normal; overflow-wrap: anywhere',
   },
@@ -623,6 +634,7 @@ const COLUMNAS_JORNADAS = [
 const filasDeBloques = computed(() =>
   (informe.value?.bloques ?? []).map((bloque) => ({
     ...bloque,
+    ...datosDeBloque(bloque),
     ...horasDelBloque(bloque),
     fecha: fechaParaFormulario(bloque.fecha),
     duracion: formatearDuracion(bloque.minutos),

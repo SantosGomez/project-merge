@@ -4,6 +4,7 @@ const UserModel = require('../models/UserModel');
 const AuxiliarModel = require('../models/AuxiliarModel');
 const { validarClienteElegible, nombreDe, agregarSugerencias } = require('../models/ClienteModel');
 const { conTransaccion } = require('../config/db');
+const { nivelDeDespacho } = require('../middlewares/permisos');
 const {
   validarCampoTexto,
   validarTextoOpcional,
@@ -508,8 +509,11 @@ async function cambiarPrioridadComoAdmin(req, res) {
     );
   }
 
-  const fueraDelEquipo = await errorFueraDelEquipo(req, casoActual.contador_id, 'prioridad del caso');
-  if (fueraDelEquipo) return res.status(403).json(fueraDelEquipo);
+  // El contador con «Resumen del despacho» en edición (105) cambia la prioridad de cualquier caso.
+  if ((await nivelDeDespacho(req)) !== 'edicion') {
+    const fueraDelEquipo = await errorFueraDelEquipo(req, casoActual.contador_id, 'prioridad del caso');
+    if (fueraDelEquipo) return res.status(403).json(fueraDelEquipo);
+  }
 
   if (prioridad !== casoActual.prioridad) {
     const administrador = await UserModel.findById(req.user.id);
@@ -743,6 +747,7 @@ async function crearCasoParaMiAuxiliar(req, res) {
 /**
  * El contador pasa un caso suyo o de uno de sus auxiliares a otra persona de su equipo
  * (él mismo o un auxiliar). Solo cambia el dueño; los avisos se guardan en la misma transacción.
+ * Con «Resumen del despacho» en edición (105) pasa el caso de cualquier persona a cualquier contador o auxiliar.
  * @param {Object} req - Petición Express con params.id y cuerpo { responsable_id }.
  * @param {Object} res - Respuesta Express.
  */
@@ -750,28 +755,41 @@ async function pasarCaso(req, res) {
   const casoId = parseCounterId(req.params.id);
   const caso = casoId ? await CaseModel.findById(casoId) : null;
   const contadorId = Number(req.user.id);
-  const misAuxiliares = await AuxiliarModel.listarAuxiliares(contadorId);
+  const delDespacho = (await nivelDeDespacho(req)) === 'edicion';
+  const misAuxiliares = delDespacho ? [] : await AuxiliarModel.listarAuxiliares(contadorId);
   const equipo = [{ id: contadorId }, ...misAuxiliares];
 
   // Un caso ajeno se trata como inexistente para no revelar que existe
-  if (!caso || !equipo.some((p) => Number(p.id) === Number(caso.contador_id))) {
+  if (!caso || (!delDespacho && !equipo.some((p) => Number(p.id) === Number(caso.contador_id)))) {
     return res.status(404).json(
       buildError('No se encontró el caso', 'ID del caso', 'Revisa que el caso exista y actualiza la lista')
     );
   }
 
   const nuevoId = parseCounterId(req.body.responsable_id);
-  const nuevo = nuevoId ? equipo.find((p) => Number(p.id) === nuevoId) : null;
+  const nuevo = !nuevoId
+    ? null
+    : delDespacho
+      ? await UserModel.findContadorOAuxiliarById(nuevoId)
+      : equipo.find((p) => Number(p.id) === nuevoId);
   if (!nuevo) {
     return res.status(400).json(
-      buildError('Responsable no válido', 'responsable', 'Elige a ti o a uno de tus auxiliares')
+      buildError(
+        'Responsable no válido',
+        'responsable',
+        delDespacho ? 'Elige a un contador o a un auxiliar' : 'Elige a ti o a uno de tus auxiliares'
+      )
     );
   }
 
   const anteriorId = Number(caso.contador_id);
   if (nuevoId === anteriorId) {
     return res.status(400).json(
-      buildError('El caso ya es de esa persona', 'responsable', 'Elige a otra persona de tu equipo')
+      buildError(
+        'El caso ya es de esa persona',
+        'responsable',
+        delDespacho ? 'Elige a otra persona' : 'Elige a otra persona de tu equipo'
+      )
     );
   }
 
@@ -784,7 +802,9 @@ async function pasarCaso(req, res) {
 
   // El UPDATE es condicional: si el dueño o el equipo cambiaron desde la lectura, no cambia nada ni avisa
   const cambio = await conTransaccion(async (ejecutar) => {
-    const cambiado = await CaseModel.cambiarResponsable(caso.id, { anteriorId, nuevoId, contadorId }, ejecutar);
+    const cambiado = delDespacho
+      ? await CaseModel.cambiarResponsableDespacho(caso.id, { anteriorId, nuevoId }, ejecutar)
+      : await CaseModel.cambiarResponsable(caso.id, { anteriorId, nuevoId, contadorId }, ejecutar);
     if (!cambiado) return false;
     if (nuevoId !== contadorId) {
       await NotificacionModel.crear({ usuarioId: nuevoId, casoId: caso.id, mensaje: mensajeNuevo }, ejecutar);

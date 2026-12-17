@@ -102,7 +102,7 @@ describe('T9 — registro de caso en diálogo (P-4, RF-19 a RF-25, RF-43)', () =
   it('el diálogo pide cliente y prioridad y muestra estado y contador de solo lectura (RF-19, RF-20)', () => {
     assert.match(caseFormSource, /<q-dialog/)
     assert.match(caseFormSource, /Registrar caso/)
-    assert.match(caseFormSource, /<SelectorCliente[\s\S]*?v-model="clienteId"/)
+    assert.match(caseFormSource, /<SelectorClienteCartera[\s\S]*?v-model="clienteId"/)
     assert.match(caseFormSource, /v-model="priority"/)
     assert.match(caseFormSource, /PriorityTag/)
 
@@ -718,7 +718,7 @@ describe('Dashboard: tarjetas KPI del equipo (rediseño, rebanada 1)', () => {
     )
     assert.match(
       cargar,
-      /const datos = await getResumenEquipo\(\{ soloImportantes: true \}\)[\s\S]*?resumen\.value = datos/,
+      /const datos = await getResumenEquipo\(\s*veDespacho\.value \? \{ despacho: true \} : \{ soloImportantes: true \},?\s*\)[\s\S]*?resumen\.value = datos/,
     )
     assert.match(cargar, /errorResumen\.value = fallo/)
     assert.doesNotMatch(cargar, /contadoresStore/)

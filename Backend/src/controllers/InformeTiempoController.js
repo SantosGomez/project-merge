@@ -7,6 +7,7 @@ const { parseCounterId } = require('../utils/validationUtils');
 
 /**
  * Controlador de /informes (rebanada 16): horas por cliente y por tipo, jornadas del periodo y detalle.
+ * Los bloques de proyectos especiales (rebanada 129) entran con su propia fila en cada lista.
  * Cada usuario solo ve lo suyo: el usuario sale siempre de la sesión.
  */
 
@@ -80,20 +81,52 @@ function repartirPorcentajes(cantidades) {
   return porcentajes;
 }
 
+const ETIQUETA_PROYECTOS_SIN_CLIENTE = 'Proyectos especiales (sin cliente)';
+
+/**
+ * Clave y datos de la fila de «Horas por cliente» de un bloque: todos los proyectos especiales van juntos
+ * en una fila sin cliente.
+ * @param {Object} bloque - Bloque del periodo.
+ * @returns {{ clave: string|number, fila: Object }}
+ */
+function filaPorCliente(bloque) {
+  if (bloque.proyecto_id !== null) {
+    return { clave: 'proyectos', fila: { cliente_id: null, cliente: ETIQUETA_PROYECTOS_SIN_CLIENTE } };
+  }
+  return { clave: bloque.cliente_id, fila: { cliente_id: bloque.cliente_id, cliente: bloque.cliente } };
+}
+
+/**
+ * Clave y datos de la fila de «Horas por tipo» de un bloque: cada proyecto especial es su propia fila,
+ * «Proyecto: {nombre}», con `tipo_id` nulo y su `proyecto_id`.
+ * @param {Object} bloque - Bloque del periodo.
+ * @returns {{ clave: string|number, fila: Object }}
+ */
+function filaPorTipo(bloque) {
+  if (bloque.proyecto_id !== null) {
+    return {
+      clave: `proyecto-${bloque.proyecto_id}`,
+      fila: { tipo_id: null, proyecto_id: bloque.proyecto_id, tipo: `Proyecto: ${bloque.proyecto}` },
+    };
+  }
+  return { clave: bloque.tipo_id, fila: { tipo_id: bloque.tipo_id, tipo: bloque.tipo } };
+}
+
 /**
  * Agrupa los bloques por cliente o por tipo y entrega las filas de mayor a menor tiempo (empate: por nombre),
  * con su porcentaje.
  * @param {Array<Object>} bloques - Bloques del periodo.
  * @param {'cliente'|'tipo'} campo - Por cuál agrupar.
- * @returns {Array<Object>} `{ <campo>_id, <campo>, minutos, porcentaje }`.
+ * @param {Function} filaDe - Clave y datos de la fila de cada bloque (`filaPorCliente` o `filaPorTipo`).
+ * @returns {Array<Object>} `{ <campo>_id, <campo>, minutos, porcentaje }` (los de tipo de proyecto, con `proyecto_id`).
  */
-function agruparPor(bloques, campo) {
+function agruparPor(bloques, campo, filaDe) {
   const filas = new Map();
   for (const bloque of bloques) {
-    const id = bloque[`${campo}_id`];
-    const fila = filas.get(id) || { [`${campo}_id`]: id, [campo]: bloque[campo], minutos: 0 };
+    const { clave, fila: datos } = filaDe(bloque);
+    const fila = filas.get(clave) || { ...datos, minutos: 0 };
     fila.minutos += bloque.minutos;
-    filas.set(id, fila);
+    filas.set(clave, fila);
   }
   const ordenadas = [...filas.values()].sort(
     (a, b) => b.minutos - a.minutos || a[campo].localeCompare(b[campo], 'es')
@@ -172,8 +205,8 @@ async function obtenerTiempo(req, res) {
       dias_con_tiempo: new Set(bloques.map((bloque) => bloque.fecha)).size,
       jornada: resumenJornada,
     },
-    por_cliente: agruparPor(bloques, 'cliente'),
-    por_tipo: agruparPor(bloques, 'tipo'),
+    por_cliente: agruparPor(bloques, 'cliente', filaPorCliente),
+    por_tipo: agruparPor(bloques, 'tipo', filaPorTipo),
     bloques,
     jornadas,
   });

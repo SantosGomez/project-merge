@@ -35,10 +35,34 @@ export const crearInformeService = (opciones = {}) => {
     return data
   }
 
-  return { obtenerTiempo }
+  /**
+   * GET /informes/proyectos (rebanada 130): horas por proyecto especial de todas las personas, agregadas por el servidor.
+   * @param {{ desde: string, hasta: string, proyecto_id?: number|null, usuario_id?: number|null }} filtros -
+   *   Fechas en AAAA-MM-DD; el proyecto y la persona son opcionales.
+   * @returns {Promise<{ resumen: Object, por_proyecto: Array, por_persona: Array, por_mes: Array, bloques: Array }>}
+   */
+  const obtenerProyectos = async ({ desde, hasta, proyecto_id, usuario_id }) => {
+    const params = { desde, hasta }
+    if (proyecto_id !== undefined && proyecto_id !== null) params.proyecto_id = proyecto_id
+    if (usuario_id !== undefined && usuario_id !== null) params.usuario_id = usuario_id
+    const { data } = await api.get('/informes/proyectos', { params })
+    if (
+      !data?.resumen ||
+      !Array.isArray(data.por_proyecto) ||
+      !Array.isArray(data.por_persona) ||
+      !Array.isArray(data.por_mes) ||
+      !Array.isArray(data.bloques)
+    ) {
+      throw crearErrorInesperado('el informe de horas por proyecto')
+    }
+    return data
+  }
+
+  return { obtenerTiempo, obtenerProyectos }
 }
 
 // Servicio por defecto con la instancia de axios real.
 const servicioPorDefecto = crearInformeService()
 
 export const obtenerTiempo = servicioPorDefecto.obtenerTiempo
+export const obtenerProyectos = servicioPorDefecto.obtenerProyectos

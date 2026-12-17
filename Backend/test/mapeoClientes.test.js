@@ -344,11 +344,14 @@ describe('rebanada 63c: mapeo asistido de casos y auditorías', () => {
       assert.strictEqual(typeof require('../src/middlewares/roleMiddleware').requireElegirCliente, 'function');
     });
 
-    test('limite mayor que 200 en /clientes/elegibles da 400 y 200 sigue valiendo', async () => {
-      const r = await api('admin', 'GET', '/clientes/elegibles?limite=201');
+    // Rebanada 126: el selector de cartera pide toda la lista de una vez; el tope subió de 200 a 1000 (la cartera de un
+    // administrador ya pasa de 200 clientes).
+    test('limite mayor que 1000 en /clientes/elegibles da 400 y 1000 sigue valiendo', async () => {
+      const r = await api('admin', 'GET', '/clientes/elegibles?limite=1001');
       assert.strictEqual(r.statusCode, 400, JSON.stringify(r.body));
       assert.match(r.body.mensaje, /sobre límite:/);
-      assert.strictEqual((await api('admin', 'GET', '/clientes/elegibles?limite=200')).statusCode, 200);
+      assert.match(r.body.mensaje, /1 a 1000/);
+      assert.strictEqual((await api('admin', 'GET', '/clientes/elegibles?limite=1000')).statusCode, 200);
     });
 
     test('q con % o _ se busca como texto literal', async () => {

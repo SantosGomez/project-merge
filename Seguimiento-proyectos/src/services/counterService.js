@@ -36,7 +36,11 @@ const traducirCasos = (casos, sobreQue) =>
  * @returns {Object} funciones del servicio de contadores.
  */
 // El dashboard del administrador pide solo los casos importantes.
-const filtroImportantes = (opciones = {}) => (opciones.soloImportantes ? '?importantes=true' : '')
+// «Resumen del despacho» (105): `despacho` pide todas las cuentas (contadores y auxiliares) con todos sus casos.
+const filtroImportantes = (opciones = {}) => {
+  if (opciones.despacho) return '?despacho=true'
+  return opciones.soloImportantes ? '?importantes=true' : ''
+}
 
 export const crearCounterService = (opciones = {}) => {
   const api = opciones.api ?? apiPorDefecto
@@ -45,8 +49,8 @@ export const crearCounterService = (opciones = {}) => {
    * GET /contadores: lista de contadores `{ id, nombre }` (RF-11, RF-16).
    * @returns {Promise<Array<{ id: number, nombre: string }>>}
    */
-  const listCounters = async () => {
-    const { data } = await api.get('/contadores')
+  const listCounters = async (opciones) => {
+    const { data } = await api.get(`/contadores${filtroImportantes(opciones)}`)
     return leerLista(data, 'contadores', 'la lista de contadores')
   }
 

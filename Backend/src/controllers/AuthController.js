@@ -18,7 +18,6 @@ const { nowLocal, formatLocalDate } = require('../utils/dateUtils');
 const { eventos } = require('../utils/eventos');
 const bitacora = require('../utils/bitacoraSeguridad');
 const { usuarioTieneActividades } = require('../config/modulos');
-const { esEncargadoDeAlguna } = require('../models/HonorarioModel');
 const JuntaModel = require('../models/JuntaModel');
 const { esSecretaria } = require('../utils/accesoJuntas');
 const { JWT_SECRET, JWT_EXPIRES_IN, JWT_EXPIRES_IN_PERSISTENTE } = require('../config/jwt');
@@ -151,8 +150,6 @@ async function login(req, res) {
     sesion_persistente: persistente,
     // El frontend muestra «Mis actividades» solo si el módulo está habilitado para esta cuenta
     actividades_habilitadas: usuarioTieneActividades(cuenta.id),
-    // «Honorarios» es visible para el contador solo si es encargado de al menos una fila
-    honorarios_propios: await esEncargadoDeAlguna(cuenta.id),
     // Módulos que ve la cuenta (seguimiento, documentos…) con su rol dentro de cada uno
     modulos: await modulosDeUsuario(cuenta),
     // Nivel efectivo por sección (excepciones o, si no hay, el del rol)
@@ -300,7 +297,6 @@ async function obtenerPerfil(req, res) {
     correo: cuenta.correo,
     rol: cuenta.rol,
     actividades_habilitadas: usuarioTieneActividades(cuenta.id),
-    honorarios_propios: await esEncargadoDeAlguna(cuenta.id),
     modulos: await modulosDeUsuario(cuenta),
     permisos: await permisosEfectivos(cuenta),
     ...(await llaveAdministradoresAtendidos(cuenta)),
@@ -309,4 +305,40 @@ async function obtenerPerfil(req, res) {
   });
 }
 
-module.exports = { login, logout, cambiarContrasena, cambiarMiContrasena, obtenerPerfil };
+/** Versión de novedades: tres números separados por punto ('2.1.0'), de hasta 20 caracteres. */
+const FORMATO_VERSION = /^\d{1,5}\.\d{1,5}\.\d{1,5}$/;
+
+/**
+ * Última versión de novedades que la cuenta de la sesión ya vio (null si ninguna).
+ * @param {Object} req - Petición Express ya autenticada.
+ * @param {Object} res - Respuesta Express.
+ */
+async function obtenerNovedadesVistas(req, res) {
+  return res.status(200).json({ version: await UserModel.obtenerVersionVista(req.user.id) });
+}
+
+/**
+ * Guarda la versión de novedades que la cuenta de la sesión acaba de ver.
+ * @param {Object} req - Petición Express con cuerpo { version }.
+ * @param {Object} res - Respuesta Express.
+ */
+async function marcarNovedadesVistas(req, res) {
+  const { version } = req.body || {};
+  if (typeof version !== 'string' || !FORMATO_VERSION.test(version)) {
+    return res.status(400).json(
+      buildError('Versión no válida', 'versión de novedades', 'Envía la versión con el formato 2.1.0')
+    );
+  }
+  await UserModel.guardarVersionVista(req.user.id, version);
+  return res.status(200).json({ version });
+}
+
+module.exports = {
+  login,
+  logout,
+  cambiarContrasena,
+  cambiarMiContrasena,
+  obtenerPerfil,
+  obtenerNovedadesVistas,
+  marcarNovedadesVistas,
+};

@@ -40,7 +40,7 @@
               <label :for="idDelCampo(fila)" class="ligar-clientes__etiqueta"
                 >Cliente del catálogo</label
               >
-              <SelectorCliente
+              <SelectorClienteCartera
                 :model-value="estados[fila.id]?.clienteId ?? null"
                 :input-id="idDelCampo(fila)"
                 :actual="estados[fila.id]?.opcion ?? null"
@@ -53,7 +53,7 @@
                 Sugerimos este cliente por su parecido con el texto. Cámbialo si no es el correcto.
               </p>
               <p v-else-if="!estados[fila.id]?.clienteId" class="ligar-clientes__nota" role="note">
-                No encontramos un cliente parecido. Búscalo escribiendo en el campo.
+                No encontramos un cliente parecido. Ábrelo con el campo y búscalo en la lista.
                 <template v-if="session.trabajaCasos">
                   Si ya existe, vincúlalo desde
                   <router-link :to="{ name: 'mi-perfil' }" class="ligar-clientes__enlace"
@@ -103,7 +103,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 
-import SelectorCliente from './SelectorCliente.vue'
+import SelectorClienteCartera from './SelectorClienteCartera.vue'
 import { ligar as ligarPorOmision } from '../services/mapeoClientesService.js'
 import { useSessionStore } from '../stores/session.js'
 

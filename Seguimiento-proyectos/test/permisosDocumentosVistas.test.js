@@ -199,7 +199,7 @@ describe('router, menú y guardia usan los niveles', () => {
   it('la guardia niega la sección sin acceso con el aviso de acceso denegado', () => {
     assert.match(
       router,
-      /if \(to\.meta\.seccion && nivelEn\(sesion, to\.meta\.modulo, to\.meta\.seccion\) === 'sin_acceso'\) \{\s*accessDenied\.value = true/,
+      /if \(to\.meta\.seccion\) \{[^}]*nivelDeSeccionSeguimiento\(sesion, to\.meta\.seccion\)\s*: nivelEn\(sesion, to\.meta\.modulo, to\.meta\.seccion\)\s*if \(nivel === 'sin_acceso'\) accessDenied\.value = true/,
     )
     assert.match(router, /vistaInicialDocumentos\(useSessionStore\(\)\)/)
   })

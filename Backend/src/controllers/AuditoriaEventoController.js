@@ -3,6 +3,7 @@ const AuditoriaEventoModel = require('../models/AuditoriaEventoModel');
 const { formatLocalDate, formatearFechaISO, parseFechaInicio } = require('../utils/dateUtils');
 const { buildError } = require('../utils/errorUtils');
 const { avisarCambioAuditoria } = require('../utils/avisosAuditoria');
+const { nivelDeDespacho } = require('../middlewares/permisos');
 
 const ESTADOS_EVENTO = ['Pendiente', 'Revision', 'En Proceso', 'Rechazado', 'Completado'];
 
@@ -138,14 +139,20 @@ function eventoParaApi(fila) {
  * el administrador siempre; el contador, solo si está asignado.
  * @returns {Promise<Object|null>} La auditoría, o null si ya se respondió con 404/403.
  */
-async function auditoriaPermitida(req, res) {
+async function auditoriaPermitida(req, res, { soloConsulta = false } = {}) {
   const id = Number(req.params.id);
   const auditoria = Number.isInteger(id) && id > 0 ? await AuditoriaModel.findById(id) : null;
   if (!auditoria) {
     res.status(404).json(buildError('Auditoría no encontrada', 'auditoría', 'Actualiza la lista y vuelve a intentarlo'));
     return null;
   }
-  if (req.user.rol !== 'administrador' && !(await AuditoriaModel.estaAsignado(id, req.user.id))) {
+  // «Resumen del despacho» (105) consulta la bitácora y el chat de cualquier auditoría, sin escribir.
+  const consultaDelDespacho = soloConsulta && (await nivelDeDespacho(req)) !== 'sin_acceso';
+  if (
+    req.user.rol !== 'administrador' &&
+    !consultaDelDespacho &&
+    !(await AuditoriaModel.estaAsignado(id, req.user.id))
+  ) {
     res.status(403).json(buildError('Acceso denegado', 'auditoría', 'Solo los contadores asignados pueden trabajar en ella'));
     return null;
   }
@@ -173,7 +180,7 @@ async function createEvento(req, res) {
  * GET /auditorias/:id/eventos — Bitácora de la auditoría en orden cronológico.
  */
 async function listEventos(req, res) {
-  const auditoria = await auditoriaPermitida(req, res);
+  const auditoria = await auditoriaPermitida(req, res, { soloConsulta: true });
   if (!auditoria) return;
 
   const eventos = await AuditoriaEventoModel.findByAuditoria(auditoria.IdAuditoria);

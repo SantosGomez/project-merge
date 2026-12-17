@@ -9,6 +9,8 @@
  * Documentos, por el rol de la cuenta en el módulo (`PERMISOS` de `documentos/logica/errores.mjs`).
  */
 
+const { proyectosEspecialesHabilitados } = require('./modulos');
+
 const NIVELES = ['sin_acceso', 'lectura', 'edicion'];
 
 const CATALOGO = {
@@ -28,8 +30,8 @@ const CATALOGO = {
         usuarios_de_sistema: 'edicion',
       },
       directorio: { recepcionista: 'lectura' },
-      // Rebanada 66: el contador consulta solo las filas donde es el encargado (lo aplica HonorarioModel).
-      honorarios: { administrador: 'edicion', administrativo: 'edicion', contador: 'lectura' },
+      // Rebanada 107: el contador ya no entra por omisión; la recibe por excepción «edicion» (la única útil).
+      honorarios: { administrador: 'edicion', administrativo: 'edicion' },
       // Rebanada 75: editar los datos de todos los clientes en Ajustes. Por omisión solo quien ya los edita;
       // contador y administrativo la reciben por excepción (la única útil es «edicion»). Rebanada 77: a
       // administrador y sistemas nunca se les quita (no pueden recibir excepciones en esta sección).
@@ -39,6 +41,15 @@ const CATALOGO = {
       cartera_clientes: {},
       // Rebanada 104a: tablero de cumplimientos fiscales por cliente y mes. El auxiliar la recibe por excepción.
       cumplimientos: { administrador: 'edicion', contador: 'edicion' },
+      // Rebanada 105: «Resumen del equipo» con todo el despacho para un contador de apoyo. Ningún rol la tiene por
+      // omisión; solo el contador la recibe por excepción (la útil es «edicion»).
+      resumen_despacho: {},
+      // Rebanada 121: cambiar el día límite de cada obligación de Cumplimientos en Ajustes. Administrador y sistemas por
+      // su rol; un contador la recibe por excepción (la útil es «edicion»).
+      obligaciones_ajustes: { administrador: 'edicion', usuarios_de_sistema: 'edicion' },
+      // Rebanada 128: catálogo de proyectos especiales. Por omisión solo el administrador; administrativo y contador la
+      // reciben por excepción. Una excepción «lectura» sí da acceso (consulta la lista sin crear ni editar).
+      proyectos: { administrador: 'edicion' },
     },
   },
   documentos: {
@@ -79,12 +90,28 @@ const ROLES_QUE_PUEDEN_RECIBIR = {
     clientes_ajustes: ['contador', 'administrativo'],
     cartera_clientes: ['contador', 'auxiliar'],
     cumplimientos: ['administrador', 'contador', 'auxiliar'],
+    resumen_despacho: ['contador'],
+    obligaciones_ajustes: ['contador'],
+    proyectos: ['administrador', 'administrativo', 'contador'],
   },
   documentos: {
     // Decisión del usuario (2026-12-08): el resumen de Documentos es solo del administrador.
     resumen: ['administrador'],
   },
 };
+
+/**
+ * Secciones que solo admiten `sin_acceso` o `edicion` (rebanada 119): todas sus rutas exigen edición, así que
+ * «lectura» no daría ningún acceso. Una excepción `lectura` que ya estuviera guardada sigue sin dar acceso.
+ */
+const SOLO_EDICION = {
+  seguimiento: ['honorarios'],
+};
+
+/** @returns {boolean} false si la sección no admite el nivel `lectura` (solo `sin_acceso` o `edicion`). */
+function admiteLectura(modulo, seccion) {
+  return !(SOLO_EDICION[modulo] || []).includes(seccion);
+}
 
 // Nombre visible de las secciones con restricción y de los roles, para los mensajes de error.
 const NOMBRE_SECCION_RESTRINGIDA = {
@@ -94,6 +121,9 @@ const NOMBRE_SECCION_RESTRINGIDA = {
   clientes_ajustes: 'Modificar clientes (Ajustes)',
   cartera_clientes: 'Modificar mi cartera de clientes',
   cumplimientos: 'Cumplimientos',
+  resumen_despacho: 'Resumen del despacho',
+  obligaciones_ajustes: 'Días límite de obligaciones (Ajustes)',
+  proyectos: 'Proyectos especiales',
   resumen: 'Resumen (Documentos)',
 };
 const ROL_EN_PLURAL = {
@@ -147,7 +177,10 @@ function modulosDelCatalogo() {
  * @returns {string[]} Secciones del módulo, en orden; vacío si el módulo no existe.
  */
 function seccionesDe(modulo) {
-  return CATALOGO[modulo] ? Object.keys(CATALOGO[modulo].secciones) : [];
+  if (!CATALOGO[modulo]) return [];
+  const secciones = Object.keys(CATALOGO[modulo].secciones);
+  // «Proyectos especiales» apagada: la sección no existe para nadie (ni en la sesión, ni en las rutas, ni en «Permisos»).
+  return modulo === 'seguimiento' && !proyectosEspecialesHabilitados() ? secciones.filter((s) => s !== 'proyectos') : secciones;
 }
 
 /**
@@ -167,6 +200,8 @@ module.exports = {
   CATALOGO,
   ROLES_QUE_PUEDEN_RECIBIR,
   MODULOS_CON_ROL_GENERAL,
+  SOLO_EDICION,
+  admiteLectura,
   modulosDelCatalogo,
   seccionesDe,
   nivelPorOmision,

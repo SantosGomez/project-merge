@@ -15,7 +15,7 @@ import {
   obtenerActivo as obtenerActivoServicio,
 } from '../services/tiempoService.js'
 import { QUE_HACER } from '../utils/mensajes.js'
-import { segundosEntre } from '../utils/actividades.js'
+import { TIPO_PROYECTO_ESPECIAL, esDeProyecto, segundosEntre } from '../utils/actividades.js'
 
 const servicioPorDefecto = {
   obtenerActivo: obtenerActivoServicio,
@@ -37,6 +37,13 @@ const normalizarError = (error, sobreQue) =>
         QUE_HACER.reintentar,
       )
 
+// Lo detenido de un proyecto no trae cliente ni tipo; los avisos de los renglones los esperan, así que
+// se les da el nombre del proyecto y «Proyecto especial» en su lugar. El cronómetro activo no se adapta.
+const paraAviso = (bloque) =>
+  bloque && esDeProyecto(bloque)
+    ? { ...bloque, cliente: bloque.proyecto_nombre, tipo: TIPO_PROYECTO_ESPECIAL }
+    : bloque
+
 /**
  * Crea la definición del store del cronómetro con dependencias inyectables.
  * @param {Object} [dependencias] - inyección para pruebas.
@@ -50,7 +57,7 @@ export const crearCronometroStore = (dependencias = {}) => {
 
   return defineStore('cronometro', {
     state: () => ({
-      /** Bloque en marcha (con `cliente`, `tipo`, `mes` e `inicio`), o null. */
+      /** Bloque en marcha (con `cliente` y `tipo`, o `proyecto_nombre`; `mes` e `inicio`), o null. */
       activo: null,
       /** Segundos que llevaba en marcha cuando llegó la respuesta del servidor. */
       segundosBase: 0,
@@ -103,16 +110,16 @@ export const crearCronometroStore = (dependencias = {}) => {
       },
 
       /**
-       * Inicia el cronómetro de un renglón; el servidor detiene el anterior y lo informa.
-       * @param {{ cliente_id: number, tipo_id: number, mes: string }} renglon
+       * Inicia el cronómetro de un renglón o de un proyecto; el servidor detiene el anterior y lo informa.
+       * @param {{ cliente_id?: number, tipo_id?: number, proyecto_id?: number, mes: string }} destino
        * @returns {Promise<{ ok: boolean, detenido?: Object|null, error?: Object }>}
        */
-      async iniciar(renglon) {
+      async iniciar(destino) {
         try {
-          const { activo, detenido, ahora } = await servicio.iniciar(renglon)
+          const { activo, detenido, ahora } = await servicio.iniciar(destino)
           this._fijarActivo(activo, ahora)
           this.cambios += 1
-          return { ok: true, detenido }
+          return { ok: true, detenido: paraAviso(detenido) }
         } catch (error) {
           return { ok: false, error: normalizarError(error, 'tu cronómetro') }
         }

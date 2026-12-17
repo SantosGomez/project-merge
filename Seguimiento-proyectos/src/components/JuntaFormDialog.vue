@@ -162,7 +162,7 @@
 
           <div class="form-group junta-form__ancho-completo">
             <label for="junta-cliente" class="form-label">Cliente a tratar</label>
-            <SelectorCliente
+            <SelectorClienteCartera
               v-model="clienteId"
               input-id="junta-cliente"
               placeholder="Busca un cliente"
@@ -424,7 +424,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 
 import ErrorState from './ErrorState.vue'
-import SelectorCliente from './SelectorCliente.vue'
+import SelectorClienteCartera from './SelectorClienteCartera.vue'
 import { actualizar, crear, participantesDisponibles } from '../services/juntaService.js'
 import { fechaParaFormulario } from '../utils/fechasCaso.js'
 import { formatearRol } from '../utils/formateadores.js'

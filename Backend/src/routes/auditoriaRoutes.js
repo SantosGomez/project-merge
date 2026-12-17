@@ -18,7 +18,10 @@ const { asyncHandler } = require('../utils/asyncHandler');
 const verAuditorias = requierePermiso('seguimiento', 'auditorias', 'lectura');
 const editarAuditorias = requierePermiso('seguimiento', 'auditorias', 'edicion');
 // Entregas pendientes de todas las auditorías (dashboard y calendario del administrador): datos de todo el despacho
-const verResumenEquipo = requierePermiso('seguimiento', 'resumen_equipo', 'lectura');
+// El contador con «Resumen del despacho» (105) también las consulta, todas y en solo lectura.
+const verResumenEquipo = requierePermiso('seguimiento', 'resumen_equipo', 'lectura', undefined, {
+  seccionesExtraPorRol: { contador: ['resumen_despacho'] },
+});
 
 // GET /auditorias — Listar auditorías (el contador solo ve aquellas donde está asignado)
 router.get('/', authenticateToken, verAuditorias, asyncHandler(listAuditorias));

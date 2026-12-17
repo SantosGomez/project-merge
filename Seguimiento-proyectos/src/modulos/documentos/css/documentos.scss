@@ -265,3 +265,40 @@ $chips-doc: (
 .menu-seleccion-custom .q-item {
   min-height: 42px;
 }
+
+// Encabezado y tarjetas de Recepción y Seguimiento: mismo estilo que las demás vistas
+// (título y texto de ayuda sin tarjeta; tarjetas con borde y superficie de la paleta).
+.fondo-pagina {
+  .titulo-pagina-doc {
+    margin: 0 0 6px;
+    color: var(--dg-texto);
+    font-size: clamp(1.35rem, 3.5vw, 1.8rem);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: normal;
+  }
+
+  .ayuda-pagina-doc {
+    margin: 0;
+    color: var(--dg-texto-tenue);
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+
+  .tarjeta-doc.q-card {
+    border: 1px solid var(--dg-borde);
+    border-radius: 12px;
+    background: var(--dg-superficie);
+    box-shadow: var(--dg-sombra-campo);
+  }
+}
+
+// Controles del encabezado (mes, «Actualizar», botones principales): por debajo de 1024 px bajan a su
+// propia línea y `q-gutter-sm` les quita el margen de arriba, así que se les da aire.
+.fondo-pagina .acciones-pagina-doc {
+  padding-top: 12px;
+
+  @media (min-width: 1024px) {
+    padding-top: 0;
+  }
+}

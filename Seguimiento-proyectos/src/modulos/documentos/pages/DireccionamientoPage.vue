@@ -1,17 +1,15 @@
 <template>
   <q-page class="q-pa-md fondo-pagina">
-    <SeccionAnimada>
+    <SeccionAnimada rapida>
       <!-- Encabezado -->
       <div class="row items-center justify-between q-mb-md">
         <div class="col-12 col-md">
-          <div class="text-h5 text-weight-bold text-primary">
-            Direccionamiento y Recepción Contable
-          </div>
-          <div class="text-subtitle2 text-grey-8">
+          <h1 class="titulo-pagina-doc">Direccionamiento y Recepción Contable</h1>
+          <p class="ayuda-pagina-doc">
             Entrega formal de documentación del área de recepción al contador asignado
-          </div>
+          </p>
         </div>
-        <div class="col-12 col-md-auto row q-gutter-sm">
+        <div class="col-12 col-md-auto row q-gutter-sm acciones-pagina-doc">
           <q-btn
             icon="refresh"
             flat
@@ -63,7 +61,7 @@
               <q-card class="shadow-1 rounded-borders bg-white border-left-info">
                 <q-card-section class="row items-center justify-between no-wrap">
                   <div>
-                    <div class="text-caption text-weight-bold text-grey-8">
+                    <div class="text-caption text-weight-bold text-dg-texto-secundario">
                       Pendientes de entrega
                     </div>
                     <div class="text-h4 text-weight-bolder text-primary">
@@ -78,7 +76,9 @@
               <q-card class="shadow-1 rounded-borders bg-white border-left-warning">
                 <q-card-section class="row items-center justify-between no-wrap">
                   <div>
-                    <div class="text-caption text-weight-bold text-grey-8">Prioridad urgente</div>
+                    <div class="text-caption text-weight-bold text-dg-texto-secundario">
+                      Prioridad urgente
+                    </div>
                     <div class="text-h4 text-weight-bolder text-primary">
                       {{ resumen.urgentes }}
                     </div>
@@ -91,7 +91,9 @@
               <q-card class="shadow-1 rounded-borders bg-white border-left-negative">
                 <q-card-section class="row items-center justify-between no-wrap">
                   <div>
-                    <div class="text-caption text-weight-bold text-grey-8">Fuera de plazo</div>
+                    <div class="text-caption text-weight-bold text-dg-texto-secundario">
+                      Fuera de plazo
+                    </div>
                     <div class="text-h4 text-weight-bolder text-primary">
                       {{ resumen.vencidos }}
                     </div>
@@ -103,9 +105,9 @@
           </div>
 
           <!-- Filtros y Tabla -->
-          <q-card class="shadow-2 rounded-borders bg-white">
+          <q-card flat class="tarjeta-doc">
             <q-card-section class="row items-center justify-between q-pb-none q-col-gutter-md">
-              <div class="col-12 col-md text-h6 text-weight-bold text-grey-8">
+              <div class="col-12 col-md text-h6 text-weight-bold text-dg-texto-secundario">
                 Documentos por Entregar
               </div>
               <div class="col-12 col-md-auto row q-col-gutter-sm items-center">
@@ -155,7 +157,7 @@
                         <q-icon
                           :name="opt.value === mesActual ? 'today' : 'event'"
                           size="18px"
-                          :class="selected ? 'text-primary' : 'text-grey-8'"
+                          :class="selected ? 'text-primary' : 'text-dg-texto-secundario'"
                         />
                       </q-item-section>
                       <q-item-section>
@@ -213,7 +215,7 @@
                         <q-icon
                           name="storefront"
                           size="18px"
-                          :class="selected ? 'text-primary' : 'text-grey-8'"
+                          :class="selected ? 'text-primary' : 'text-dg-texto-secundario'"
                         />
                       </q-item-section>
                       <q-item-section>
@@ -285,7 +287,7 @@
                         <q-icon
                           name="person"
                           size="18px"
-                          :class="selected ? 'text-primary' : 'text-grey-8'"
+                          :class="selected ? 'text-primary' : 'text-dg-texto-secundario'"
                         />
                       </q-item-section>
                       <q-item-section>
@@ -352,10 +354,12 @@
                 <template #body-cell-cliente="props">
                   <q-td :props="props" class="celda-texto">
                     <tooltip-recortado>{{ props.row.cliente }}</tooltip-recortado>
-                    <div class="text-weight-bold text-grey-8">{{ props.row.cliente }}</div>
+                    <div class="text-weight-bold text-dg-texto-secundario">
+                      {{ props.row.cliente }}
+                    </div>
                     <div class="text-caption text-primary">RFC: {{ textoRfc(props.row.rfc) }}</div>
                     <!-- En móvil se ocultan Folio y Situación: aquí se muestran bajo el cliente -->
-                    <div class="text-caption text-grey-8 solo-en-xs">
+                    <div class="text-caption text-dg-texto-secundario solo-en-xs">
                       {{ props.row.folio }} · {{ textoSituacion(props.row) }}
                     </div>
                   </q-td>
@@ -499,11 +503,11 @@
           <q-card-section class="q-pt-md">
             <div class="row q-col-gutter-sm q-mb-md banda-info q-pa-sm rounded-borders">
               <div class="col-12 col-sm-6">
-                <div class="text-caption text-grey-8">Cliente:</div>
+                <div class="text-caption text-dg-texto-secundario">Cliente:</div>
                 <div class="text-weight-bold">{{ documentoSeleccionado.cliente }}</div>
               </div>
               <div class="col-12 col-sm-6">
-                <div class="text-caption text-grey-8">Tipo de Documento:</div>
+                <div class="text-caption text-dg-texto-secundario">Tipo de Documento:</div>
                 <div class="text-weight-bold">{{ documentoSeleccionado.tipoDocumento }}</div>
               </div>
             </div>
@@ -511,7 +515,9 @@
             <div v-if="contadorFijo" class="row items-center no-wrap q-mb-sm contador-fijo">
               <q-icon name="person_pin" color="primary" size="24px" aria-hidden="true" />
               <div class="q-ml-sm">
-                <div class="text-caption text-grey-8">Contador que recibe la documentación</div>
+                <div class="text-caption text-dg-texto-secundario">
+                  Contador que recibe la documentación
+                </div>
                 <div class="text-weight-bold">{{ documentoSeleccionado.contador }}</div>
               </div>
             </div>
@@ -555,7 +561,7 @@
                     <q-icon
                       name="person"
                       size="18px"
-                      :class="selected ? 'text-primary' : 'text-grey-8'"
+                      :class="selected ? 'text-primary' : 'text-dg-texto-secundario'"
                     />
                   </q-item-section>
                   <q-item-section>
@@ -571,7 +577,7 @@
             </q-select>
 
             <div
-              class="text-subtitle1 text-weight-bold text-grey-8 q-mt-md q-mb-sm row items-center"
+              class="text-subtitle1 text-weight-bold text-dg-texto-secundario q-mt-md q-mb-sm row items-center"
             >
               <q-icon name="draw" class="q-mr-xs text-primary" size="20px" aria-hidden="true" />
               Firmas de Conformidad
@@ -584,7 +590,7 @@
                   bordered
                   :class="['q-pa-sm panel-firma', { 'borde-error': !!erroresCampo.recepcionista }]"
                 >
-                  <div class="text-caption text-weight-bold text-grey-8 q-mb-xs">
+                  <div class="text-caption text-weight-bold text-dg-texto-secundario q-mb-xs">
                     Firma de Recepción DCA (Entrega) *
                   </div>
                   <canvas
@@ -601,7 +607,7 @@
                     @pointerup="terminarRecepcionista"
                     @pointercancel="terminarRecepcionista"
                   ></canvas>
-                  <div class="text-caption text-grey-8 text-center q-mt-xs">
+                  <div class="text-caption text-dg-texto-secundario text-center q-mt-xs">
                     <q-icon name="gesture" aria-hidden="true" />
                     Dibuja la firma con el dedo o el ratón
                   </div>
@@ -622,7 +628,7 @@
                   bordered
                   :class="['q-pa-sm panel-firma', { 'borde-error': !!erroresCampo.contador }]"
                 >
-                  <div class="text-caption text-weight-bold text-grey-8 q-mb-xs">
+                  <div class="text-caption text-weight-bold text-dg-texto-secundario q-mb-xs">
                     Firma del Contador (Recibido) *
                   </div>
                   <canvas
@@ -637,7 +643,7 @@
                     @pointerup="terminarContador"
                     @pointercancel="terminarContador"
                   ></canvas>
-                  <div class="text-caption text-grey-8 text-center q-mt-xs">
+                  <div class="text-caption text-dg-texto-secundario text-center q-mt-xs">
                     <q-icon name="how_to_reg" aria-hidden="true" /> Confirma la recepción del
                     documento
                   </div>
@@ -698,8 +704,10 @@
           <q-card-section class="row items-center q-pb-none">
             <q-avatar icon="warning" color="warning" text-color="primary" class="q-mr-md" />
             <div>
-              <div class="text-subtitle1 text-weight-bold text-grey-8">¿Cerrar sin guardar?</div>
-              <div class="text-caption text-grey-8">
+              <div class="text-subtitle1 text-weight-bold text-dg-texto-secundario">
+                ¿Cerrar sin guardar?
+              </div>
+              <div class="text-caption text-dg-texto-secundario">
                 Las firmas y observaciones capturadas se descartarán; el documento seguirá pendiente
                 de entrega.
               </div>

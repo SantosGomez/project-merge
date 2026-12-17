@@ -29,7 +29,7 @@ export const CATALOGO = {
         usuarios_de_sistema: 'edicion',
       },
       directorio: { recepcionista: 'lectura' },
-      honorarios: { administrador: 'edicion', administrativo: 'edicion', contador: 'lectura' },
+      honorarios: { administrador: 'edicion', administrativo: 'edicion' },
       // Rebanada 75: editar los datos de todos los clientes en Ajustes. Por omisión solo quien ya los edita;
       // contador y administrativo la reciben por excepción (la única útil es «edicion»). Rebanada 77: a
       // administrador y sistemas nunca se les quita (no pueden recibir excepciones en esta sección).
@@ -39,6 +39,15 @@ export const CATALOGO = {
       cartera_clientes: {},
       // Rebanada 104a: tablero de cumplimientos fiscales por cliente y mes. El auxiliar la recibe por excepción.
       cumplimientos: { administrador: 'edicion', contador: 'edicion' },
+      // Rebanada 105: «Resumen del equipo» con todo el despacho para un contador de apoyo. Ningún rol la tiene por
+      // omisión; solo el contador la recibe por excepción (la útil es «edicion»).
+      resumen_despacho: {},
+      // Rebanada 121: cambiar el día límite de cada obligación de Cumplimientos en Ajustes. Administrador y sistemas por
+      // su rol; un contador la recibe por excepción (la útil es «edicion»).
+      obligaciones_ajustes: { administrador: 'edicion', usuarios_de_sistema: 'edicion' },
+      // Rebanada 128: catálogo de proyectos especiales. Por omisión solo el administrador; administrativo y contador la
+      // reciben por excepción. Una excepción «lectura» sí da acceso (consulta la lista sin crear ni editar).
+      proyectos: { administrador: 'edicion' },
     },
   },
   documentos: {
@@ -95,11 +104,25 @@ export const ROLES_QUE_PUEDEN_RECIBIR = {
     clientes_ajustes: ['contador', 'administrativo'],
     cartera_clientes: ['contador', 'auxiliar'],
     cumplimientos: ['administrador', 'contador', 'auxiliar'],
+    resumen_despacho: ['contador'],
+    obligaciones_ajustes: ['contador'],
+    proyectos: ['administrador', 'administrativo', 'contador'],
   },
   documentos: {
     resumen: ['administrador'],
   },
 }
+
+/**
+ * Secciones que solo admiten «sin acceso» o «edición» (rebanada 119): todas sus rutas exigen edición, así que
+ * «lectura» no daría ningún acceso. Copia de `SOLO_EDICION` del backend.
+ */
+export const SOLO_EDICION = {
+  seguimiento: ['honorarios'],
+}
+
+/** `false` si la sección no admite el nivel «lectura». */
+export const admiteLectura = (modulo, seccion) => !SOLO_EDICION[modulo]?.includes(seccion)
 
 const ROL_EN_PLURAL = {
   administrador: 'administradores',

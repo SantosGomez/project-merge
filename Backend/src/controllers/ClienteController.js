@@ -32,7 +32,8 @@ const LONGITUD_MAX_BUSQUEDA = 150;
 
 const ERROR_LIMITE = buildError('El límite no es válido', 'límite', `Envía un número entero de 1 a ${MAX_CLIENTES_POR_VINCULO}`);
 const LIMITE_ELEGIBLES_POR_OMISION = 50;
-const MAX_ELEGIBLES = 200;
+// El selector de cartera (rebanada 126) pide toda la lista de una vez; un administrador ya pasa de 200 clientes.
+const MAX_ELEGIBLES = 1000;
 const ERROR_LIMITE_ELEGIBLES = buildError('El límite no es válido', 'límite', `Envía un número entero de 1 a ${MAX_ELEGIBLES}`);
 const ERROR_BUSQUEDA = buildError(
   'El texto buscado es demasiado largo',

@@ -25,4 +25,25 @@ function usuarioTieneActividades(usuarioId, env = process.env) {
   return ids.includes('*') || ids.includes(String(usuarioId));
 }
 
-module.exports = { usuarioTieneActividades };
+/**
+ * Interruptor de «Proyectos especiales» (rebanadas 128-131): mientras esté apagado, nadie tiene la sección, ni siquiera
+ * el administrador, y no se pueden proponer proyectos.
+ *
+ * Variable de entorno PROYECTOS_ESPECIALES_HABILITADOS:
+ * - `true`: encendido;
+ * - cualquier otro valor, incluso vacío: apagado;
+ * - sin definir: encendido en desarrollo y pruebas, y apagado en producción (si se olvida, no se abre por accidente).
+ * Se lee en cada consulta, así que cambiarla solo exige reiniciar el backend.
+ *
+ * @param {Object} [env] - variables de entorno (por defecto process.env).
+ * @returns {boolean} true si la función está encendida.
+ */
+function proyectosEspecialesHabilitados(env = process.env) {
+  const valor = env.PROYECTOS_ESPECIALES_HABILITADOS;
+  if (valor === undefined) {
+    return env.NODE_ENV !== 'production';
+  }
+  return valor.trim().toLowerCase() === 'true';
+}
+
+module.exports = { usuarioTieneActividades, proyectosEspecialesHabilitados };

@@ -1,4 +1,7 @@
 <template>
+  <!-- Los proyectos especiales van arriba y solo se muestran si hay alguno activo (rebanada 129). -->
+  <ProyectosTiempo :mes="mes" />
+
   <q-card flat bordered class="lista-mes" aria-labelledby="lista-mes-titulo">
     <q-card-section class="lista-mes__cabecera">
       <div class="lista-mes__navegacion">
@@ -229,6 +232,7 @@ import { useQuasar } from 'quasar'
 
 import EmptyState from './EmptyState.vue'
 import ErrorState from './ErrorState.vue'
+import ProyectosTiempo from './ProyectosTiempo.vue'
 import RenglonActividad from './RenglonActividad.vue'
 import ScreenLoader from './ScreenLoader.vue'
 import { guardarEstado, listarActividades } from '../services/actividadService.js'

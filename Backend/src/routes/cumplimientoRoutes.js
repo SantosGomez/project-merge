@@ -9,6 +9,9 @@ const {
   guardarObligacionesDelCliente,
   tableroDelMes,
   guardarCelda,
+  guardarMasivo,
+  exportarTablero,
+  historialDeCelda,
 } = require('../controllers/cumplimientoController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
@@ -24,6 +27,15 @@ router.put(
   requierePermiso('seguimiento', 'cumplimientos', 'edicion'),
   asyncHandler(guardarCelda)
 );
+
+// POST /cumplimientos/masivo — Marca una obligación como presentada o pagada en varios clientes (edición; rebanada 123)
+router.post('/masivo', authenticateToken, requierePermiso('seguimiento', 'cumplimientos', 'edicion'), asyncHandler(guardarMasivo));
+
+// GET /cumplimientos/exportar?periodo=AAAA-MM — Descarga el tablero del mes como CSV (lectura; rebanada 124)
+router.get('/exportar', authenticateToken, requierePermiso('seguimiento', 'cumplimientos', 'lectura'), asyncHandler(exportarTablero));
+
+// GET /cumplimientos/historial?cliente_id=&obligacion_id=&periodo= — Últimos cambios de una celda (lectura; rebanada 124)
+router.get('/historial', authenticateToken, requierePermiso('seguimiento', 'cumplimientos', 'lectura'), asyncHandler(historialDeCelda));
 
 // GET /cumplimientos/contadores — Contadores con clientes, para el filtro del administrador (lectura; rebanada 104c)
 router.get('/contadores', authenticateToken, requierePermiso('seguimiento', 'cumplimientos', 'lectura'), asyncHandler(listarContadores));

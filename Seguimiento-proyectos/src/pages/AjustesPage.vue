@@ -11,6 +11,8 @@
     >
       <q-tab v-if="veClientes" name="clientes" icon="business" label="Clientes"> </q-tab>
       <q-tab v-if="veUsuarios" name="usuarios" icon="group" label="Usuarios"> </q-tab>
+      <q-tab v-if="veObligaciones" name="obligaciones" icon="event_available" label="Obligaciones">
+      </q-tab>
     </q-tabs>
 
     <!-- Sin animación: las pestañas se usan a menudo y el cambio debe ser inmediato. -->
@@ -21,6 +23,9 @@
       <q-tab-panel v-if="veUsuarios" name="usuarios" class="ajustes-page__panel">
         <CountersDirectoryPage />
       </q-tab-panel>
+      <q-tab-panel v-if="veObligaciones" name="obligaciones" class="ajustes-page__panel">
+        <AjustesObligaciones />
+      </q-tab-panel>
     </q-tab-panels>
   </q-page>
 </template>
@@ -30,16 +35,18 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import AjustesClientes from '../components/AjustesClientes.vue'
+import AjustesObligaciones from '../components/AjustesObligaciones.vue'
 import CountersDirectoryPage from './CountersDirectoryPage.vue'
 import { useSessionStore } from '../stores/session.js'
 import { pestanasDeAjustes } from '../utils/modulos.js'
 
 /*
  * Ajustes: «Usuarios» (el directorio de cuentas) y «Clientes» (catálogo: lista, alta, edición y contadores).
- * La pestaña viaja en la URL (?tab=clientes|usuarios); por omisión se abre «Usuarios» (también con el
+ * La pestaña viaja en la URL (?tab=clientes|usuarios|obligaciones); por omisión se abre «Usuarios» (también con el
  * antiguo ?tab=accesos: el acceso a módulos y los permisos se administran con «Permisos» en Usuarios).
  * «Clientes» la ven el administrador, el usuario de sistemas y la recepcionista (ella solo lista y da de alta), y
- * quien tiene «Modificar clientes (Ajustes)» (solo edita los datos).
+ * quien tiene «Modificar clientes (Ajustes)» (solo edita los datos). «Obligaciones» (121): quien tiene «Días límite
+ * de obligaciones (Ajustes)»; si es lo único que tiene, es la única pestaña que ve.
  */
 const route = useRoute()
 const router = useRouter()
@@ -50,12 +57,15 @@ const session = useSessionStore()
 const pestanas = computed(() => pestanasDeAjustes(session))
 const veClientes = computed(() => pestanas.value.clientes)
 const veUsuarios = computed(() => pestanas.value.usuarios)
+const veObligaciones = computed(() => pestanas.value.obligaciones)
 
 const pestana = computed({
   get: () => {
-    if (!veUsuarios.value) return 'clientes'
-    if (veClientes.value && route.query.tab === 'clientes') return 'clientes'
-    return 'usuarios'
+    const pedida = route.query.tab
+    if (pedida === 'obligaciones' && veObligaciones.value) return 'obligaciones'
+    if (pedida === 'clientes' && veClientes.value) return 'clientes'
+    if (veUsuarios.value) return 'usuarios'
+    return veClientes.value ? 'clientes' : 'obligaciones'
   },
   set: (valor) => router.replace({ query: { ...route.query, tab: valor } }),
 })

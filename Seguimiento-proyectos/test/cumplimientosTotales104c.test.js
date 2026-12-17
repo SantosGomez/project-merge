@@ -113,15 +113,14 @@ describe('CumplimientosTotales.vue', () => {
 describe('CumplimientosPage.vue: vista del administrador', () => {
   const archivo = '../src/pages/CumplimientosPage.vue'
 
-  it('el filtro «Contador» y las tarjetas solo salen con alcance total (administrador)', () => {
+  it('el filtro «Contador» solo sale con alcance total (administrador); las tarjetas salen para todos (117)', () => {
     const fuente = leer(archivo)
     const plantilla = plantillaDe(fuente)
     assert.match(fuente, /const veTodos = computed\(\(\) => session\.esAdministrador\)/)
     assert.match(plantilla, /v-if="veTodos"[\s\S]*?filtro-pildora/)
-    assert.match(
-      plantilla,
-      /<CumplimientosTotales[\s\S]*?v-if="veTodos"|v-if="veTodos"[\s\S]*?<CumplimientosTotales/,
-    )
+    // Las tarjetas ya no dependen de veTodos: cada quien ve los totales de su propio alcance.
+    assert.match(plantilla, /<CumplimientosTotales\s+:totales/)
+    assert.doesNotMatch(plantilla, /<CumplimientosTotales[^>]*v-if="veTodos"/)
     assert.match(plantilla, /for="cumplimientos-filtro-contador"/)
     assert.match(plantilla, /Todos/)
     assert.match(fuente, /obtenerContadores/)
@@ -130,7 +129,7 @@ describe('CumplimientosPage.vue: vista del administrador', () => {
   it('el contador y el filtro viajan al servidor y cualquier cambio vuelve a la primera página', () => {
     const fuente = leer(archivo)
     assert.match(fuente, /contadorId: contadorIdActivo\.value/)
-    assert.match(fuente, /semaforo: veTodos\.value \? filtroSemaforo\.value : null/)
+    assert.match(fuente, /semaforo: filtroSemaforo\.value,/)
     assert.match(fuente, /const alElegirContador/)
     assert.match(fuente, /const alSeleccionarTarjeta/)
     // Volver a pulsar la tarjeta activa quita el filtro.

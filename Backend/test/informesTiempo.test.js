@@ -10,6 +10,7 @@ const { iniciarServidor, peticion, iniciarSesion } = require('../soporte-pruebas
 const { query } = require('../src/config/db');
 const { seedDatabase } = require('../src/utils/seed');
 const ClienteModel = require('../src/models/ClienteModel');
+const ProyectoModel = require('../src/models/ProyectoModel');
 
 /**
  * Pruebas de integración de los informes de horas (rebanada 16): `GET /informes/tiempo`.
@@ -83,6 +84,32 @@ async function bloque(usuario, { cliente, tipo }, inicio, minutos, { cobrable = 
     `INSERT INTO registros_tiempo (usuario_id, cliente_id, tipo_id, mes, inicio, fin, minutos, cobrable, manual)
      VALUES (?, ?, ?, ?, ?, DATE_ADD(?, INTERVAL ? MINUTE), ?, ?, ?)`,
     [usuario.id, cliente.id, tipo.id, mes, inicio, inicio, minutos, minutos, cobrable ? 1 : 0, manual ? 1 : 0]
+  );
+}
+
+/** Crea un proyecto activo `zz_test_` con el contador de prueba como responsable. */
+async function nuevoProyecto(nombre) {
+  const id = await ProyectoModel.crear(
+    {
+      nombre,
+      descripcion: null,
+      cliente_id: null,
+      responsable_id: contador.id,
+      estado: 'activo',
+      fecha_inicio: '2026-04-01',
+      fecha_fin: null,
+    },
+    contador.id
+  );
+  return { id, nombre };
+}
+
+/** Inserta un bloque terminado de proyecto de una cuenta de prueba (cliente y tipo en NULL, no cobrable). */
+async function bloqueDeProyecto(usuario, proyecto, inicio, minutos, { manual = false } = {}) {
+  await query(
+    `INSERT INTO registros_tiempo (usuario_id, cliente_id, tipo_id, proyecto_id, mes, inicio, fin, minutos, cobrable, manual)
+     VALUES (?, NULL, NULL, ?, ?, ?, DATE_ADD(?, INTERVAL ? MINUTE), ?, 0, ?)`,
+    [usuario.id, proyecto.id, inicio.slice(0, 7), inicio, inicio, minutos, minutos, manual ? 1 : 0]
   );
 }
 
@@ -240,8 +267,10 @@ async function testBloquesMasRecientesPrimeroConSuFormato() {
   );
   const primero = body.bloques[0];
   assert.deepStrictEqual(Object.keys(primero).sort(), [
-    'cliente', 'cliente_id', 'cobrable', 'fecha', 'fin', 'id', 'inicio', 'manual', 'minutos', 'tipo', 'tipo_id',
+    'cliente', 'cliente_id', 'cobrable', 'fecha', 'fin', 'id', 'inicio', 'manual', 'minutos', 'proyecto', 'proyecto_id', 'tipo', 'tipo_id',
   ]);
+  assert.strictEqual(primero.proyecto_id, null, 'un bloque de renglón no trae proyecto');
+  assert.strictEqual(primero.proyecto, null);
   assert.strictEqual(primero.fecha, '2026-10-14');
   assert.match(primero.fin, FORMATO_FECHA);
   assert.strictEqual(primero.fin, '2026-10-14 16:35:00');
@@ -387,6 +416,93 @@ async function testCadaQuienVeSoloLoSuyoYUnIdAjenoNoRevelaDatos() {
   assert.strictEqual(propio.body.resumen.minutos_total, 90);
 }
 
+async function testBloquesDeProyectoEntranEnLosInformesYCuadranConSql() {
+  const desde = '2026-04-01';
+  const hasta = '2026-04-30';
+  const r = await nuevoRenglon(tokenContador, { nombreCliente: 'zz Cliente con proyectos', nombreTipo: 'zz Tipo con proyectos', cobrable: true });
+  const alfa = await nuevoProyecto('zz_test_ Proyecto informe Alfa');
+  const beta = await nuevoProyecto('zz_test_ Proyecto informe Beta');
+  await bloque(contador, r, '2026-04-03 09:00:00', 30, { cobrable: true });
+  await bloqueDeProyecto(contador, alfa, '2026-04-03 10:00:00', 60);
+  await bloqueDeProyecto(contador, alfa, '2026-04-06 10:00:00', 20, { manual: true });
+  await bloqueDeProyecto(contador, beta, '2026-04-06 12:00:00', 45);
+  await bloqueDeProyecto(contador, alfa, '2026-05-02 10:00:00', 999); // fuera del periodo
+  await query(
+    `INSERT INTO registros_tiempo (usuario_id, cliente_id, tipo_id, proyecto_id, mes, inicio) VALUES (?, NULL, NULL, ?, '2026-04', '2026-04-07 08:00:00')`,
+    [contador.id, beta.id]
+  ); // en marcha: no cuenta
+
+  const { statusCode, body } = await informe(tokenContador, { desde, hasta });
+  assert.strictEqual(statusCode, 200);
+
+  // Los totales cuadran con una suma independiente de la tabla
+  const [suma] = await query(
+    `SELECT SUM(minutos) AS total, SUM(IF(cobrable = 1, minutos, 0)) AS cobrables, COUNT(DISTINCT DATE(inicio)) AS dias
+       FROM registros_tiempo WHERE usuario_id = ? AND fin IS NOT NULL AND DATE(inicio) BETWEEN ? AND ?`,
+    [contador.id, desde, hasta]
+  );
+  assert.strictEqual(body.resumen.minutos_total, Number(suma.total));
+  assert.strictEqual(body.resumen.minutos_total, 30 + 60 + 20 + 45);
+  assert.strictEqual(body.resumen.minutos_cobrables, Number(suma.cobrables));
+  assert.strictEqual(body.resumen.minutos_cobrables, 30, 'el tiempo de un proyecto no es cobrable');
+  assert.strictEqual(body.resumen.dias_con_tiempo, Number(suma.dias));
+  assert.strictEqual(body.bloques.length, 4);
+
+  // Horas por cliente: los proyectos van juntos y sin cliente
+  assert.deepStrictEqual(
+    body.por_cliente.map((f) => [f.cliente_id, f.cliente, f.minutos]),
+    [
+      [null, 'Proyectos especiales (sin cliente)', 125],
+      [r.cliente.id, 'zz Cliente con proyectos', 30],
+    ]
+  );
+  // Horas por tipo: un renglón por proyecto
+  assert.deepStrictEqual(
+    body.por_tipo.map((f) => [f.tipo_id, f.proyecto_id ?? null, f.tipo, f.minutos]),
+    [
+      [null, alfa.id, 'Proyecto: zz_test_ Proyecto informe Alfa', 80],
+      [null, beta.id, 'Proyecto: zz_test_ Proyecto informe Beta', 45],
+      [r.tipo.id, null, 'zz Tipo con proyectos', 30],
+    ]
+  );
+  for (const lista of [body.por_cliente, body.por_tipo]) {
+    assert.strictEqual(lista.reduce((suma2, f) => suma2 + f.minutos, 0), 155, 'las filas suman el total');
+    assert.strictEqual(lista.reduce((suma2, f) => suma2 + f.porcentaje, 0), 100);
+  }
+
+  // Detalle: el proyecto va en su campo y cliente y tipo quedan vacíos
+  const deAlfa = body.bloques.filter((b) => b.proyecto_id === alfa.id);
+  assert.strictEqual(deAlfa.length, 2);
+  for (const b of deAlfa) {
+    assert.strictEqual(b.proyecto, alfa.nombre);
+    assert.strictEqual(b.cliente_id, null);
+    assert.strictEqual(b.cliente, null);
+    assert.strictEqual(b.tipo_id, null);
+    assert.strictEqual(b.tipo, null);
+    assert.strictEqual(b.cobrable, false);
+  }
+  assert.strictEqual(deAlfa.find((b) => b.minutos === 20).manual, true);
+  const delRenglon = body.bloques.find((b) => b.proyecto_id === null);
+  assert.strictEqual(delRenglon.cliente, 'zz Cliente con proyectos');
+  assert.strictEqual(delRenglon.proyecto, null);
+
+  // Con el filtro de cliente o de tipo solo queda lo de ese renglón; los proyectos no tienen cliente ni tipo
+  const porCliente = await informe(tokenContador, { desde, hasta, cliente_id: r.cliente.id });
+  assert.strictEqual(porCliente.body.resumen.minutos_total, 30);
+  assert.deepStrictEqual(porCliente.body.por_cliente.map((f) => f.cliente_id), [r.cliente.id]);
+  const porTipo = await informe(tokenContador, { desde, hasta, tipo_id: r.tipo.id });
+  assert.strictEqual(porTipo.body.resumen.minutos_total, 30);
+
+  // Los bloques de proyecto cuentan como tiempo asignado en la jornada (sin asignar = trabajado - asignado)
+  await jornada(tokenContador, '2026-04-03', '09:00', null, null, '12:00'); // 180 trabajados; 30 + 60 asignados
+  const conJornada = (await informe(tokenContador, { desde: '2026-04-03', hasta: '2026-04-03' })).body;
+  assert.strictEqual(conJornada.resumen.jornada.minutos_sin_asignar, 90);
+
+  // Otra cuenta no ve esos proyectos
+  const ajeno = (await informe(tokenOtroContador, { desde, hasta })).body;
+  assert.strictEqual(ajeno.resumen.minutos_total, 0);
+}
+
 async function testSoloContadorYAuxiliarYSinSesion() {
   for (const token of [tokenAdministrador, tokenSistema]) {
     const respuesta = await informe(token);
@@ -416,6 +532,9 @@ describe('GET /informes/tiempo: informes de horas', () => {
 
   after(async () => {
     await servidor.cerrar();
+    // Los proyectos de prueba no se borran en cascada: primero sus bloques y luego ellos.
+    await query("DELETE FROM registros_tiempo WHERE proyecto_id IN (SELECT id FROM proyectos WHERE nombre LIKE 'zz\\_test\\_%')");
+    await query("DELETE FROM proyectos WHERE nombre LIKE 'zz\\_test\\_%'");
     await limpiarDatosDePrueba();
     await cerrarBaseDeDatos();
   });
@@ -433,5 +552,6 @@ describe('GET /informes/tiempo: informes de horas', () => {
   test('sin jornadas en el periodo el resumen lo dice', testSinJornadasEnElPeriodoElResumenLoDice);
   test('fechas inválidas, rango invertido y más de 366 días: 400', testFechasInvalidasRangoInvertidoYMasDe366Dias);
   test('cada quien ve solo lo suyo y un id ajeno no revela datos', testCadaQuienVeSoloLoSuyoYUnIdAjenoNoRevelaDatos);
+  test('los bloques de proyecto entran en los informes y cuadran con SQL independiente', testBloquesDeProyectoEntranEnLosInformesYCuadranConSql);
   test('solo contador y auxiliar; administrador y sistema reciben 403', testSoloContadorYAuxiliarYSinSesion);
 });

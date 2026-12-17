@@ -82,6 +82,38 @@ export const crearHonorarioService = (opciones = {}) => {
     return data.mensaje
   }
 
+  /**
+   * POST /honorarios/:id/cobros: agrega un cobro (fecha y monto). La suma de los cobros no pasa del total.
+   * @param {number} id - honorario.
+   * @param {{ fecha: string, monto: string }} datos - fecha AAAA-MM-DD y monto con dos decimales.
+   * @returns {Promise<Object>} el honorario actualizado, con sus cobros.
+   */
+  const agregarCobro = async (id, datos) => {
+    const { data } = await api.post(`/honorarios/${id}/cobros`, datos)
+    if (!data?.honorario) throw crearErrorInesperado('el cobro del honorario')
+    return data.honorario
+  }
+
+  /**
+   * PATCH /honorarios/:id/cobros/:cobroId: cambia la fecha o el monto de un cobro.
+   * @returns {Promise<Object>} el honorario actualizado, con sus cobros.
+   */
+  const editarCobro = async (id, cobroId, cambios) => {
+    const { data } = await api.patch(`/honorarios/${id}/cobros/${cobroId}`, cambios)
+    if (!data?.honorario) throw crearErrorInesperado('los cambios del cobro')
+    return data.honorario
+  }
+
+  /**
+   * DELETE /honorarios/:id/cobros/:cobroId: quita un cobro.
+   * @returns {Promise<Object>} el honorario actualizado, con sus cobros.
+   */
+  const quitarCobro = async (id, cobroId) => {
+    const { data } = await api.delete(`/honorarios/${id}/cobros/${cobroId}`)
+    if (!data?.honorario) throw crearErrorInesperado('el cobro quitado')
+    return data.honorario
+  }
+
   /** GET /honorarios/opciones/encargados: cuentas con rol contador o administrador. */
   const listarEncargados = async () => {
     const { data } = await api.get('/honorarios/opciones/encargados')
@@ -115,6 +147,9 @@ export const crearHonorarioService = (opciones = {}) => {
     crear,
     editar,
     borrar,
+    agregarCobro,
+    editarCobro,
+    quitarCobro,
     listarEncargados,
     buscarClientes,
     listarCasos,
@@ -128,6 +163,9 @@ export const listarAnio = servicioPorDefecto.listarAnio
 export const crear = servicioPorDefecto.crear
 export const editar = servicioPorDefecto.editar
 export const borrar = servicioPorDefecto.borrar
+export const agregarCobro = servicioPorDefecto.agregarCobro
+export const editarCobro = servicioPorDefecto.editarCobro
+export const quitarCobro = servicioPorDefecto.quitarCobro
 export const listarEncargados = servicioPorDefecto.listarEncargados
 export const buscarClientes = servicioPorDefecto.buscarClientes
 export const listarCasos = servicioPorDefecto.listarCasos

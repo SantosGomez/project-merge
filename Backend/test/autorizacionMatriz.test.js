@@ -45,6 +45,8 @@ const MATRIZ = [
   // auth (el cierre de sesión y el cambio con contraseña asignada tienen pruebas aparte)
   ['PATCH', '/auth/mi-contrasena', TODOS, {}],
   ['GET', '/auth/perfil', TODOS],
+  ['GET', '/auth/novedades-vistas', TODOS],
+  ['PUT', '/auth/novedades-vistas', TODOS, { version: '2.1.0' }],
   // casos
   ['POST', '/casos', CONTADOR_O_AUXILIAR, {}],
   ['POST', '/casos/para-auxiliar', CONTADOR_O_AUXILIAR, {}],
@@ -108,6 +110,7 @@ const MATRIZ = [
   ['POST', '/tiempo/iniciar', CONTADOR_O_AUXILIAR, {}],
   ['POST', '/tiempo/detener', CONTADOR_O_AUXILIAR, {}],
   ['POST', '/tiempo/manual', CONTADOR_O_AUXILIAR, {}],
+  ['GET', '/tiempo/proyectos', CONTADOR_O_AUXILIAR],
   ['GET', '/tiempo', CONTADOR_O_AUXILIAR],
   ['DELETE', '/tiempo/:x', CONTADOR_O_AUXILIAR],
   ['GET', '/jornadas/hoy', CONTADOR_O_AUXILIAR],
@@ -139,6 +142,9 @@ const MATRIZ = [
   ['PATCH', '/ajustes/grupos/:x', [ADMIN, SISTEMA], {}],
   ['PUT', '/ajustes/grupos/:x/clientes', [ADMIN, SISTEMA], { clientes: [] }],
   // permisos por sección (rebanada 65a)
+  // rebanada 121: los días límite de las obligaciones (el contador solo entra con la excepción por persona)
+  ['GET', '/ajustes/obligaciones', [ADMIN, SISTEMA]],
+  ['PATCH', '/ajustes/obligaciones/:x', [ADMIN, SISTEMA], {}],
   ['GET', '/ajustes/usuarios/permisos', [ADMIN, SISTEMA]],
   ['GET', '/ajustes/usuarios/:x/permisos', [ADMIN, SISTEMA]],
   ['PUT', '/ajustes/usuarios/:x/permisos', [ADMIN, SISTEMA], { modulos: [] }],
@@ -176,15 +182,34 @@ const MATRIZ = [
   ['POST', '/doc/clientes/:x/requeridos', [ADMIN], {}],
   ['GET', '/doc/seguimiento', [ADMIN]],
   ['GET', '/doc/resumen', [ADMIN]],
-  // honorarios por mes (rebanada 66b): el contador solo entra si es encargado de alguna fila y solo cambia
-  // minutos en las suyas (lo prueba honorarios.test.js); aquí, sin filas, su GET da 403 y su PATCH vacío da 400
+  // honorarios por mes (rebanada 66b): desde la 107 solo administrador y administrativo por su rol (un contador
+  // entra por excepción «edicion», lo prueba honorarios.test.js)
   ['GET', '/honorarios', [ADMIN, ADMINISTRATIVO]],
   ['GET', '/honorarios/opciones/encargados', [ADMIN, ADMINISTRATIVO]],
   ['GET', '/honorarios/opciones/clientes', [ADMIN, ADMINISTRATIVO]],
   ['GET', '/honorarios/opciones/casos', [ADMIN, ADMINISTRATIVO]],
   ['POST', '/honorarios', [ADMIN, ADMINISTRATIVO], {}],
-  ['PATCH', '/honorarios/:x', [ADMIN, ADMINISTRATIVO, CONTADOR], {}],
+  ['PATCH', '/honorarios/:x', [ADMIN, ADMINISTRATIVO], {}],
   ['DELETE', '/honorarios/:x', [ADMIN, ADMINISTRATIVO]],
+  // cobros con monto (rebanada 113)
+  ['POST', '/honorarios/:x/cobros', [ADMIN, ADMINISTRATIVO], {}],
+  ['PATCH', '/honorarios/:x/cobros/:x', [ADMIN, ADMINISTRATIVO], {}],
+  ['DELETE', '/honorarios/:x/cobros/:x', [ADMIN, ADMINISTRATIVO]],
+  // proyectos especiales (rebanada 128): solo el administrador por su rol (administrativo y contador entran por
+  // excepción, lo prueba proyectos.test.js)
+  ['GET', '/proyectos', [ADMIN]],
+  ['GET', '/proyectos/opciones/responsables', [ADMIN]],
+  ['GET', '/proyectos/opciones/clientes', [ADMIN]],
+  ['GET', '/proyectos/:x', [ADMIN]],
+  ['POST', '/proyectos', [ADMIN], {}],
+  ['PATCH', '/proyectos/:x', [ADMIN], {}],
+  // propuestas (rebanada 131): contador y auxiliar proponen y consultan las suyas; aprobar y rechazar, como editar
+  ['POST', '/proyectos/propuestas', CONTADOR_O_AUXILIAR, {}],
+  ['GET', '/proyectos/mis-propuestas', CONTADOR_O_AUXILIAR],
+  ['POST', '/proyectos/:x/aprobar', [ADMIN], {}],
+  ['POST', '/proyectos/:x/rechazar', [ADMIN], {}],
+  // informe de horas por proyecto (rebanada 130): misma sección `proyectos`; por rol solo el administrador
+  ['GET', '/informes/proyectos', [ADMIN]],
   // cumplimientos fiscales (rebanada 104a): administrador y contador por su rol; el auxiliar solo por excepción
   // (lo prueba cumplimientosBase.test.js). Con ids inexistentes el GET da 404 y el PUT con cuerpo vacío da 400.
   ['GET', '/cumplimientos/obligaciones', [ADMIN, CONTADOR]],
@@ -200,6 +225,11 @@ const MATRIZ = [
   ['GET', '/sat/clientes/:x/pdf/:x', [ADMIN]],
   ['POST', '/sat/importar/revisiones', [ADMIN], {}],
   ['PUT', '/sat/importar/revisiones/:x/pdf/:x', [ADMIN], {}],
+  // 123: edición masiva; con cuerpo vacío el periodo no es válido y da 400
+  ['POST', '/cumplimientos/masivo', [ADMIN, CONTADOR], {}],
+  // 124: exportar CSV e historial por celda; sin parámetros ambos dan 400
+  ['GET', '/cumplimientos/exportar', [ADMIN, CONTADOR]],
+  ['GET', '/cumplimientos/historial', [ADMIN, CONTADOR]],
   // avisos push de cada equipo (cualquier sesión)
   ['GET', '/push/clave', TODOS],
   ['POST', '/push/suscripciones', TODOS, {}],

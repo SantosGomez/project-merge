@@ -8,6 +8,7 @@ import { fileURLToPath } from 'url'
 
 import { crearHonorarioService } from '../src/services/honorarioService.js'
 import {
+  chipDeCobro,
   detalleDeMes,
   etiquetaTrabajos,
   filtrarOpcionesPorTexto,
@@ -20,17 +21,19 @@ import {
 
 const leer = (relativa) => readFileSync(fileURLToPath(new URL(relativa, import.meta.url)), 'utf8')
 
+// `cobro` = fecha de un cobro por el total completo (cobrado del todo); sin fecha, ningún cobro.
 const fila = (total, cobro = null) => ({
   honorarios_total: total,
   participacion_encargado: '0.00',
   participacion_equipo: '0.00',
   participacion_alex: '0.00',
+  participacion_otros: '0.00',
   minutos_trabajo: null,
-  fecha_cobro: cobro,
+  cobros: cobro ? [{ id: 1, fecha: cobro, monto: total }] : [],
 })
 
 describe('porCobrarEnCentavos', () => {
-  it('suma en centavos solo las filas sin fecha de cobro, sin errores de flotante', () => {
+  it('suma en centavos el saldo de las filas sin cobrar, sin errores de flotante', () => {
     const filas = [fila('0.10'), fila('0.20'), fila('500.00', '2026-06-01')]
     assert.equal(porCobrarEnCentavos(filas), 30)
   })
@@ -244,10 +247,18 @@ describe('página por año y componente de mes: texto', () => {
     assert.match(mes, /emit\('editar'/)
     assert.match(mes, /emit\('cobrar'/)
     assert.match(mes, /emit\('borrar'/)
-    assert.match(mes, /Marcar cobrado/)
-    assert.match(mes, /Capturar tiempo/)
+    assert.match(mes, /etiquetaAccionDeCobro\(/)
+    assert.doesNotMatch(mes, /Capturar tiempo/)
     assert.match(mes, /encargadoDeFila\(/)
-    for (const titulo of ['Encargado', 'Cliente y concepto', 'Honorarios', 'Part. Alex', 'Cobro']) {
+    for (const titulo of [
+      'Encargado',
+      'Cliente',
+      'Concepto',
+      'Honorario total + IVA',
+      'Part. Alex',
+      'Part. otros',
+      'Cobro',
+    ]) {
       assert.ok(mes.includes(`'${titulo}'`), titulo)
     }
   })
@@ -282,7 +293,7 @@ describe('recarga sin parpadeo (rebanada 85)', () => {
       pagina,
       /alCambiarMes\(periodoGuardado, true\)\s*resaltarFila\(guardado\.id\)\s*cargar\(\{ enSilencio: true \}\)/,
     )
-    assert.match(pagina, /Marcado como cobrado\.' \}\)[\s\S]*?cargar\(\{ enSilencio: true \}\)/)
+    assert.match(pagina, /message: mensaje \}\)[\s\S]*?cargar\(\{ enSilencio: true \}\)/)
     assert.match(pagina, /Fila borrada\.' \}\)\s*cargar\(\{ enSilencio: true \}\)/)
     assert.match(
       pagina,
@@ -320,7 +331,7 @@ describe('recarga sin parpadeo (rebanada 85)', () => {
   })
 })
 
-describe('rebanada 86: montos sin huecos e icono de «Capturar tiempo»', () => {
+describe('rebanada 86: montos sin huecos y sin modo «Capturar tiempo» (107)', () => {
   const archivos = [
     '../src/pages/HonorariosPage.vue',
     '../src/components/HonorariosMes.vue',
@@ -338,11 +349,12 @@ describe('rebanada 86: montos sin huecos e icono de «Capturar tiempo»', () => 
     }
   })
 
-  it('«Capturar tiempo» usa el icono timer y schedule queda para «Por cobrar»', () => {
+  it('el modo «Capturar tiempo» se retiró y schedule queda para «Por cobrar»', () => {
     const mes = leer('../src/components/HonorariosMes.vue').replace(/\r\n/g, '\n')
-    assert.equal((mes.match(/'edit' : 'timer'/g) || []).length, 2)
-    assert.doesNotMatch(mes, /'edit' : 'schedule'/)
-    assert.equal((mes.match(/'check_circle' : 'schedule'/g) || []).length, 2)
+    assert.doesNotMatch(mes, /timer|accionDeFila/)
+    // Desde la 111 el chip sale de `chipDeCobro` (utils): «Por cobrar» conserva el icono schedule.
+    assert.equal((mes.match(/chipDeCobro\(/g) || []).length > 0, true)
+    assert.equal(chipDeCobro({}).icon, 'schedule')
   })
 })
 
@@ -382,20 +394,24 @@ describe('rebanada 88: filtro de encargado con búsqueda y tabla desde 1280 px',
     assert.match(pagina, /filtrarOpcionesPorTexto\(opcionesFiltroEncargado\.value, texto\)/)
   })
 
-  it('la tabla aparece desde 1280 px', () => {
+  it('la tabla aparece desde un ancho acotado (1240-1440 px)', () => {
     const pagina = leer('../src/pages/HonorariosPage.vue')
     const ancho = Number(pagina.match(/const ANCHO_MINIMO_TABLA = (\d+)/)[1])
-    assert.ok(ancho >= 1240 && ancho <= 1280, `ANCHO_MINIMO_TABLA vale ${ancho}`)
+    assert.ok(ancho >= 1240 && ancho <= 1440, `ANCHO_MINIMO_TABLA vale ${ancho}`)
   })
 
-  it('«Encargado» y «Cliente y concepto» se recortan con «…» y muestran el texto completo en tooltip', () => {
+  it('«Encargado», «Cliente» y «Concepto» se recortan con «…» y muestran el texto completo en tooltip', () => {
     const mes = leer('../src/components/HonorariosMes.vue').replace(/\r\n/g, '\n')
     const celdaEncargado = mes.match(/#body-cell-encargado[\s\S]*?<\/template>/)[0]
     const celdaCliente = mes.match(/#body-cell-cliente[\s\S]*?<\/template>/)[0]
+    const celdaConcepto = mes.match(/#body-cell-concepto[\s\S]*?<\/template>/)[0]
     assert.match(celdaEncargado, /honorarios-mes__recorte/)
     assert.match(celdaEncargado, /<q-tooltip/)
     assert.match(celdaCliente, /honorarios-mes__recorte/)
-    assert.match(celdaCliente, /<q-tooltip/)
+    assert.match(celdaCliente, /<(q-tooltip|tooltip-recortado)/)
+    assert.match(celdaConcepto, /honorarios-mes__recorte/)
+    assert.match(celdaConcepto, /<(q-tooltip|tooltip-recortado)/)
+    assert.match(celdaConcepto, /Caso: /)
     assert.match(mes, /\.honorarios-mes__recorte\s*\{[^}]*text-overflow: ellipsis/)
     // El límite de ancho también vive en el bloque que recorta, sin depender de la celda.
     assert.match(
@@ -407,5 +423,113 @@ describe('rebanada 88: filtro de encargado con búsqueda y tabla desde 1280 px',
       /\.honorarios-mes__celda-encargado \.honorarios-mes__recorte\s*\{[^}]*max-width: \d+px/,
     )
     assert.match(mes, /\.honorarios-mes__linea \.honorarios-mes__recorte\s*\{[^}]*min-width: 0/)
+  })
+})
+
+describe('rebanada 108: Cliente y Concepto separados y «Honorario total + IVA»', () => {
+  const mes = leer('../src/components/HonorariosMes.vue').replace(/\r\n/g, '\n')
+  const pagina = leer('../src/pages/HonorariosPage.vue').replace(/\r\n/g, '\n')
+
+  it('ya no existe la columna «Cliente y concepto» ni «Honorarios» a secas', () => {
+    assert.doesNotMatch(mes, /Cliente y concepto/)
+    assert.doesNotMatch(mes, /label: 'Honorarios'/)
+    assert.doesNotMatch(mes, /<dt>Honorarios<\/dt>/)
+  })
+
+  it('el resumen de totales en tarjetas y el del año usan «Honorario total + IVA»', () => {
+    assert.match(mes, /<dt>Honorario total \+ IVA<\/dt>/)
+    assert.match(pagina, /resumen-etiqueta">Honorario total \+ IVA</)
+  })
+
+  it('la fila de totales cubre todas las columnas', () => {
+    const fila = mes.match(/#bottom-row[\s\S]*?<\/q-tr>/)[0]
+    assert.match(fila, /<q-td colspan="3"/)
+    const celdas = fila.match(/<q-td/g).length
+    // título (colspan 3) + 6 cifras (total, 4 participaciones y tiempo) + 3 vacías (periodo, cobro y acciones)
+    // = 10 celdas que cubren 3 + 9 = 12 columnas (109 agrega «Part. otros»; 110 agrega «Periodo»)
+    assert.equal(celdas, 10)
+    assert.equal((mes.match(/\n  \{ name: '|\n    name: '/g) || []).length, 12)
+  })
+
+  it('el título largo de la columna de total parte en dos líneas para no desbordar la tabla', () => {
+    assert.match(mes, /headerClasses: 'honorarios-mes__encabezado-total'/)
+    assert.match(mes, /th\.honorarios-mes__encabezado-total\)\s*\{[^}]*white-space: normal/)
+  })
+})
+
+describe('rebanada 109: participaciones en porcentaje y «Part. otros»', () => {
+  const mes = leer('../src/components/HonorariosMes.vue').replace(/\r\n/g, '\n')
+
+  it('cada participación de la tabla muestra el porcentaje como cifra principal y debajo el monto', () => {
+    for (const campo of ['encargado', 'equipo', 'alex', 'otros']) {
+      assert.match(mes, new RegExp(`#body-cell-part_${campo}`), campo)
+      assert.match(
+        mes,
+        new RegExp(
+          `honorarios-mes__cifra">\\s*\\{\\{ formatearPorcentaje\\(props\\.row\\.pct_${campo}\\) \\}\\}\\s*</div>\\s*<div class="honorarios-mes__secundario">\\s*\\{\\{ formatearMonto\\(props\\.row\\.participacion_${campo}\\) \\}\\}`,
+        ),
+        campo,
+      )
+    }
+    assert.match(mes, /\.honorarios-mes__secundario\s*\{[^}]*font-size/)
+  })
+
+  it('las tarjetas muestran las cuatro participaciones con su porcentaje y «Participación de otros»', () => {
+    assert.match(mes, /<dt>Participación de otros<\/dt>/)
+    for (const campo of ['encargado', 'equipo', 'alex', 'otros']) {
+      assert.match(mes, new RegExp(`formatearPorcentaje\\(fila\\.pct_${campo}\\)`), campo)
+    }
+  })
+
+  it('los totales (tabla y tarjetas) suman pesos de «otros» y su porcentaje sale del total (120), no de la API', () => {
+    assert.equal((mes.match(/totales\?\.participacion_otros/g) || []).length, 2)
+    assert.doesNotMatch(mes, /totales\?\.pct_/)
+  })
+})
+
+describe('rebanada 120: porcentaje real en los totales del mes', () => {
+  const mes = leer('../src/components/HonorariosMes.vue').replace(/\r\n/g, '\n')
+
+  it('porcentajeDeTotal divide en centavos enteros y redondea a dos decimales (mitad hacia arriba)', async () => {
+    const { porcentajeDeTotal } = await import('../src/utils/honorarios.js')
+    assert.equal(porcentajeDeTotal('250.00', '1000.00'), '25.00')
+    assert.equal(porcentajeDeTotal('1.00', '3.00'), '33.33')
+    assert.equal(porcentajeDeTotal('2.00', '3.00'), '66.67')
+    assert.equal(porcentajeDeTotal('0.00', '1500.00'), '0.00')
+    assert.equal(porcentajeDeTotal('1500.00', '1500.00'), '100.00')
+    // 9 dígitos: sin pérdida por flotante
+    assert.equal(porcentajeDeTotal('987654321.00', '987654321.00'), '100.00')
+    assert.equal(porcentajeDeTotal('123456789.01', '987654321.00'), '12.50')
+  })
+
+  it('con total en 0 o datos inválidos devuelve null (la pantalla muestra un guion)', async () => {
+    const { porcentajeDeTotal, formatearPorcentaje } = await import('../src/utils/honorarios.js')
+    assert.equal(porcentajeDeTotal('0.00', '0.00'), null)
+    assert.equal(porcentajeDeTotal('10.00', '0.00'), null)
+    assert.equal(porcentajeDeTotal(undefined, '10.00'), null)
+    assert.equal(porcentajeDeTotal('10.00', undefined), null)
+    assert.equal(porcentajeDeTotal('abc', '10.00'), null)
+    assert.equal(formatearPorcentaje(porcentajeDeTotal('0.00', '0.00')), '—')
+  })
+
+  it('los totales de la tabla y de las tarjetas muestran el porcentaje real y debajo el monto', () => {
+    for (const campo of ['encargado', 'equipo', 'alex', 'otros']) {
+      const pct = `formatearPorcentaje\\(porcentajeTotal\\('${campo}'\\)\\)`
+      const tabla = new RegExp(
+        `honorarios-mes__cifra">\\s*\\{\\{\\s*${pct}\\s*\\}\\}\\s*<div class="honorarios-mes__secundario">\\s*\\{\\{\\s*formatearMonto\\(totales\\?\\.participacion_${campo}\\)\\s*\\}\\}`,
+      )
+      const tarjeta = new RegExp(
+        `<dd class="honorarios-mes__cifra">\\s*\\{\\{\\s*${pct}\\s*\\}\\}\\s*<span class="honorarios-mes__secundario">\\s*\\{\\{\\s*formatearMonto\\(totales\\?\\.participacion_${campo}\\)\\s*\\}\\}`,
+      )
+      const filaTotales = mes.match(/<q-tr v-if="filas\.length > 0"[\s\S]*?<\/q-tr>/)[0]
+      assert.match(filaTotales, tabla, `tabla ${campo}`)
+      const tarjetas = mes.match(/<dl class="honorarios-mes__reparto">[\s\S]*?<\/dl>/g).at(-1)
+      assert.match(tarjetas, tarjeta, `tarjeta ${campo}`)
+    }
+    // El helper calcula contra el total del mes: «porcentajeTotal» usa `totales`, no filas.
+    assert.match(
+      mes,
+      /porcentajeDeTotal\(\s*props\.totales\?\.\[`participacion_\$\{campo\}`\],\s*props\.totales\?\.honorarios_total,?\s*\)/,
+    )
   })
 })

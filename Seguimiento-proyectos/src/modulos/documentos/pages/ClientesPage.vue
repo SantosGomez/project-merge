@@ -1,15 +1,13 @@
 <template>
   <q-page class="q-pa-md fondo-pagina">
-    <SeccionAnimada>
+    <SeccionAnimada rapida>
       <!-- Encabezado -->
       <div class="row items-center justify-between q-mb-md">
         <div class="col-12 col-sm">
-          <div class="text-h5 text-weight-bold text-primary">
-            Directorio de Clientes y Semáforo Fiscal
-          </div>
-          <div class="text-subtitle2 text-grey-8">
+          <h1 class="titulo-pagina-doc">Directorio de Clientes y Semáforo Fiscal</h1>
+          <p class="ayuda-pagina-doc">
             Estado global de cumplimiento de entrega de documentos de clientes DCA
-          </div>
+          </p>
         </div>
         <div class="col-12 col-sm-auto row q-gutter-sm">
           <q-btn
@@ -60,7 +58,7 @@
                   <q-icon
                     :name="esMesActual(opt.value) ? 'today' : 'event'"
                     size="18px"
-                    :class="selected ? 'text-primary' : 'text-grey-8'"
+                    :class="selected ? 'text-primary' : 'text-dg-texto-secundario'"
                   />
                 </q-item-section>
                 <q-item-section>
@@ -112,15 +110,15 @@
       </q-banner>
 
       <!-- Tabla Principal de Clientes -->
-      <q-card class="shadow-2 rounded-borders bg-white">
+      <q-card flat class="tarjeta-doc">
         <q-card-section class="row items-center justify-between q-pb-none">
           <div>
-            <div class="text-h6 text-weight-bold text-grey-8">Clientes</div>
-            <div class="text-caption text-grey-8">
+            <div class="titulo-seccion">Clientes</div>
+            <div class="text-caption text-dg-texto-secundario">
               Semáforo calculado con los documentos de {{ periodoDocumentos }}
             </div>
           </div>
-          <div class="text-caption text-grey-8">{{ clientes.length }} clientes</div>
+          <div class="text-caption text-dg-texto-secundario">{{ clientes.length }} clientes</div>
         </q-card-section>
 
         <q-card-section>
@@ -174,7 +172,7 @@
             <!-- Documentos en el periodo -->
             <template #body-cell-pendientes="props">
               <q-td :props="props">
-                <div v-if="props.value === 0" class="text-grey-8">
+                <div v-if="props.value === 0" class="text-dg-texto-secundario">
                   <q-icon
                     name="remove_circle_outline"
                     size="18px"
@@ -285,14 +283,14 @@ const columns = [
     sortable: true,
     classes: 'celda-cliente',
   },
-  // En móvil se ocultan para que el semáforo y las acciones queden a la vista
+  // En pantallas chicas se ocultan para que el semáforo y las acciones queden a la vista
   {
     name: 'contador',
     label: 'Contador Asignado',
     field: 'contador',
     align: 'left',
-    classes: 'ocultar-en-xs',
-    headerClasses: 'ocultar-en-xs',
+    classes: 'ocultar-en-chico',
+    headerClasses: 'ocultar-en-chico',
   },
   {
     name: 'semaforo',
@@ -306,8 +304,8 @@ const columns = [
     label: 'Documentos en el Periodo',
     field: 'totalDocumentos',
     align: 'left',
-    classes: 'ocultar-en-xs',
-    headerClasses: 'ocultar-en-xs',
+    classes: 'ocultar-en-chico',
+    headerClasses: 'ocultar-en-chico',
   },
   { name: 'acciones', label: 'Acciones', field: 'acciones', align: 'center' },
 ]
@@ -437,17 +435,32 @@ const recordatorio = (cliente) => {
   max-width: 155px;
 }
 
-/* En móvil se ocultan Contador y Pendientes, y se recorta el nombre
-   del cliente para que semáforo y acciones quepan sin desplazar la tabla.
+/* Por debajo de 1024 px se ocultan Contador y Pendientes (a 768 px la tabla se salía 137 px y las
+   acciones quedaban fuera de la pantalla); en celular además se recorta más el nombre del
+   cliente, para que semáforo y acciones quepan sin desplazar la tabla.
    `:deep` es necesario porque las celdas las renderiza QTable, fuera del
    ámbito del template del componente. */
-@media (max-width: 599.98px) {
-  :deep(.ocultar-en-xs) {
+@media (max-width: 1023.98px) {
+  :deep(.ocultar-en-chico) {
     display: none;
   }
+}
 
+@media (max-width: 599.98px) {
   :deep(.celda-cliente) {
-    max-width: 140px;
+    max-width: 96px;
+  }
+
+  /* Celdas más compactas y encabezados en dos líneas: a 375 px las tres columnas que quedan
+     medían 406 px dentro de 307 px. */
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    padding: 8px;
+    white-space: normal;
+  }
+
+  :deep(.celda-texto) {
+    white-space: nowrap;
   }
 }
 </style>

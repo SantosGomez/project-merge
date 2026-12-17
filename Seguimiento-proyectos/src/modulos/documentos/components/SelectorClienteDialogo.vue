@@ -188,9 +188,36 @@
 
         <!-- Pestaña Clientes -->
         <template v-else>
+          <!-- Alta provisional (solo con `permitirAgregar`): el texto buscado como cliente nuevo -->
+          <q-card-section v-if="propuestaAlta" class="q-pt-none">
+            <q-item
+              clickable
+              :disable="agregando"
+              :aria-busy="agregando"
+              class="alta-provisional control-touch boton-presionable"
+              @click="agregar"
+            >
+              <q-item-section avatar>
+                <q-icon name="add_business" color="primary" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>Agregar «{{ propuestaAlta }}» como cliente nuevo</q-item-label>
+                <q-item-label caption>
+                  Úsalo si no aparece en la lista; administración lo completará después.
+                </q-item-label>
+              </q-item-section>
+            </q-item>
+          </q-card-section>
+
           <q-card-section class="col scroll q-pt-none">
             <div v-if="filtradas.length === 0" class="text-body2 text-grey-8 q-pa-md text-center">
-              Ningún cliente coincide con esa clave, razón social o RFC.
+              <slot name="sin-resultados" :termino="termino">
+                {{
+                  ocultarRfc
+                    ? 'Ningún cliente coincide con esa clave o razón social.'
+                    : 'Ningún cliente coincide con esa clave, razón social o RFC.'
+                }}
+              </slot>
             </div>
 
             <div v-else class="row q-col-gutter-sm">
@@ -214,7 +241,9 @@
                     </span>
                   </div>
                   <div class="razon-social text-body2 text-grey-9">{{ cliente.razonSocial }}</div>
-                  <div class="text-caption text-grey-8">RFC: {{ textoRfc(cliente.rfc) }}</div>
+                  <div v-if="!ocultarRfc" class="text-caption text-grey-8">
+                    RFC: {{ textoRfc(cliente.rfc) }}
+                  </div>
                   <q-tooltip :delay="600">{{ cliente.razonSocial }}</q-tooltip>
                 </button>
               </div>
@@ -248,6 +277,7 @@ import {
   CLIENTES_POR_PAGINA,
 } from '@/modulos/documentos/composables/clientesVista.js'
 import { normalizarParaBuscar } from '@/modulos/documentos/logica/normalizar.js'
+import { nombreParaAgregar } from '@/utils/selectorClienteCartera.js'
 
 const props = defineProps({
   // Si el modal está abierto (v-model).
@@ -260,6 +290,13 @@ const props = defineProps({
   grupos: { type: Array, default: () => [] },
   // Grupo ya elegido en el formulario: { grupoId, modoGrupo, clientesGrupo, cliente }.
   grupoActual: { type: Object, default: null },
+  // Alta provisional (casos, auditorías, juntas): ofrece el texto buscado como cliente nuevo. Apagado por omisión.
+  permitirAgregar: { type: Boolean, default: false },
+  // Con `permitirAgregar`: async (nombre) => cliente `{ id, … }` ya agregado a `clientes`, o null si falló
+  // (quien la pasa avisa del error).
+  agregarCliente: { type: Function, default: null },
+  // Oculta la línea del RFC de las tarjetas cuando quien la usa no tiene el RFC (cartera por rol). Apagado por omisión.
+  ocultarRfc: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update:modelValue', 'elegir', 'elegir-grupo'])
@@ -275,6 +312,8 @@ const subtitulo = computed(() => {
   if (grupoAbierto.value) return 'Indica cómo se registra la entrega del grupo.'
   if (pestana.value === 'grupos')
     return 'Elige el grupo cuando el patrón entrega varias empresas juntas.'
+  if (props.ocultarRfc)
+    return 'Busca por clave o razón social y haz clic en la tarjeta del cliente.'
   return 'Busca por clave, razón social o RFC y haz clic en la tarjeta del cliente.'
 })
 
@@ -374,6 +413,26 @@ const elegir = (id) => {
   emit('update:modelValue', false)
 }
 
+// --- Alta provisional ---
+const agregando = ref(false)
+const propuestaAlta = computed(() =>
+  props.permitirAgregar && props.agregarCliente && pestana.value === 'clientes'
+    ? nombreParaAgregar(props.clientes, termino.value)
+    : null,
+)
+
+const agregar = async () => {
+  if (agregando.value || !propuestaAlta.value) return
+  agregando.value = true
+  try {
+    const cliente = await props.agregarCliente(propuestaAlta.value)
+    if (!cliente) return
+    elegir(cliente.id)
+  } finally {
+    agregando.value = false
+  }
+}
+
 // Enter en la búsqueda elige si solo queda una opción: «0031» + Enter.
 const elegirUnico = () => {
   if (pestana.value === 'grupos') {
@@ -417,6 +476,17 @@ const elegirUnico = () => {
   &:hover {
     background-color: $secondary-white-alternative;
   }
+
+  &:focus-visible {
+    outline: 2px solid $primary;
+    outline-offset: 2px;
+  }
+}
+
+.alta-provisional {
+  background: var(--dg-superficie);
+  border: 1px dashed $primary;
+  border-radius: 8px;
 
   &:focus-visible {
     outline: 2px solid $primary;

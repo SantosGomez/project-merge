@@ -21,6 +21,7 @@ const {
   reemplazarClientesDelGrupo,
 } = require('../controllers/GruposClientesController');
 const { resumenPermisos, obtenerPermisos, guardarPermisos } = require('../controllers/PermisosController');
+const { listarObligacionesConDia, cambiarDiaLimite } = require('../controllers/cumplimientoController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 // GET /ajustes/clientes — Catálogo de clientes (administrador, usuarios_de_sistema y recepcionista, o quien
@@ -70,6 +71,21 @@ router.put(
   authenticateToken,
   requierePermiso('seguimiento', 'clientes_ajustes', 'edicion'),
   asyncHandler(reemplazarClientesDelGrupo)
+);
+
+// Días límite de las obligaciones de Cumplimientos (rebanada 121): administrador y sistemas por su rol; un contador
+// con la excepción «Días límite de obligaciones (Ajustes)». Solo se edita el día, no se crean ni borran obligaciones.
+router.get(
+  '/obligaciones',
+  authenticateToken,
+  requierePermiso('seguimiento', 'obligaciones_ajustes', 'lectura'),
+  asyncHandler(listarObligacionesConDia)
+);
+router.patch(
+  '/obligaciones/:id',
+  authenticateToken,
+  requierePermiso('seguimiento', 'obligaciones_ajustes', 'edicion'),
+  asyncHandler(cambiarDiaLimite)
 );
 
 // GET /ajustes/usuarios/permisos — Resumen de módulos y excepciones de todas las cuentas (directorio de Usuarios)

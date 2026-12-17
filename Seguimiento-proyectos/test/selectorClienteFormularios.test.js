@@ -1,5 +1,5 @@
 // Rebanada 63b-2: el cliente de casos, asignación de casos, auditorías y juntas se elige del catálogo
-// con un solo componente (SelectorCliente) y los formularios mandan siempre `cliente_id`.
+// con un solo componente (SelectorCliente; desde la 127, SelectorClienteCartera) y los formularios mandan siempre `cliente_id`.
 // Pruebas de estructura (el código de los .vue) y de los servicios con api inyectada; sin red.
 
 import assert from 'node:assert/strict'
@@ -16,31 +16,27 @@ const leer = (relativa) =>
   readFileSync(fileURLToPath(new URL(relativa, import.meta.url)), 'utf8').replace(/\r\n/g, '\n')
 const plantillaDe = (fuente) => fuente.split('<script')[0]
 
-const selector = leer('../src/components/SelectorCliente.vue')
+const selector = leer('../src/components/SelectorClienteCartera.vue')
 const casos = leer('../src/components/CaseFormDialog.vue')
 const auditorias = leer('../src/components/AuditoriaFormDialog.vue')
 const juntas = leer('../src/components/JuntaFormDialog.vue')
+const ligar = leer('../src/components/LigarClientesDialog.vue')
 
-describe('SelectorCliente: un componente para los cuatro formularios', () => {
+describe('SelectorClienteCartera: un componente para los cuatro formularios (127)', () => {
   const plantilla = plantillaDe(selector)
 
-  it('es un q-select con búsqueda, emit-value y map-options, y la transición de los demás selectores', () => {
-    assert.match(plantilla, /<q-select/)
-    for (const atributo of ['use-input', 'emit-value', 'map-options', 'options-dense']) {
-      assert.ok(plantilla.includes(atributo), `falta ${atributo}`)
+  it('los formularios ya no importan el selector anterior (q-select): usan el de Recepción con la cartera', () => {
+    for (const fuente of [casos, auditorias, juntas, ligar]) {
+      assert.match(fuente, /import SelectorClienteCartera from '\.\/SelectorClienteCartera\.vue'/)
+      assert.doesNotMatch(fuente, /from '\.\/SelectorCliente\.vue'/)
+      assert.doesNotMatch(plantillaDe(fuente), /<SelectorCliente(?!Cartera)/)
     }
-    assert.match(plantilla, /transition-show="jump-down"/)
-    assert.match(plantilla, /transition-hide="jump-up"/)
-    assert.match(plantilla, /:transition-duration="180"/)
-    assert.doesNotMatch(plantilla, /\bcover\b/)
-    assert.match(plantilla, /@filter="filtrar"/)
   })
 
-  it('busca en el servidor con textoDeBusqueda (sin consultar con un solo carácter) y descarta respuestas viejas', () => {
-    assert.match(selector, /import \{ textoDeBusqueda \} from '..\/utils\/carteraClientes\.js'/)
-    assert.match(selector, /buscarClientesElegibles/)
-    assert.match(selector, /if \(texto === null\) \{\s*abort\(\)/)
-    assert.match(selector, /turno !== turnoDeBusqueda/)
+  it('el campo se abre en el diálogo de Recepción (SelectorClienteDialogo), no en un q-select', () => {
+    assert.doesNotMatch(plantilla, /<q-select/)
+    assert.match(plantilla, /<SelectorClienteDialogo/)
+    assert.match(plantilla, /readonly/)
   })
 
   it('la etiqueta se asocia con for/id, el asterisco lo pone el formulario y el error sale bajo el campo', () => {
@@ -52,11 +48,11 @@ describe('SelectorCliente: un componente para los cuatro formularios', () => {
 
   it('muestra siempre la opción actual del registro aunque ya no sea elegible', () => {
     assert.match(selector, /actual: \{\s*type: Object/)
-    assert.match(selector, /return \[\.\.\.encontrados\.value, actual\]/)
+    assert.match(selector, /opcionesDeCartera\(elegibles\.value, opcionActual\.value\)/)
   })
 
   it('el estado vacío explica cómo conseguir el cliente', () => {
-    assert.match(plantilla, /#no-option/)
+    assert.match(plantilla, /#sin-resultados/)
     assert.ok(plantilla.includes('Pídele a administración que lo dé de alta en Ajustes'))
     assert.match(plantilla, /<router-link :to="\{ name: 'mi-perfil' \}"/)
     assert.ok(plantilla.includes('«Vincular clientes»'))
@@ -78,7 +74,7 @@ describe('los cuatro formularios usan el selector y mandan cliente_id', () => {
   it('casos (también la asignación del administrador y los casos para auxiliares): selector obligatorio con su id', () => {
     assert.match(
       plantillaDe(casos),
-      /<SelectorCliente[\s\S]*?v-model="clienteId"[\s\S]*?input-id="client-field"/,
+      /<SelectorClienteCartera[\s\S]*?v-model="clienteId"[\s\S]*?input-id="client-field"/,
     )
     assert.match(plantillaDe(casos), /<label for="client-field"[\s\S]*?aria-hidden="true"/)
     assert.doesNotMatch(plantillaDe(casos), /v-model="client"/)
@@ -109,7 +105,7 @@ describe('los cuatro formularios usan el selector y mandan cliente_id', () => {
   it('auditorías: selector obligatorio, el cliente entra en la foto y se envía clienteId', () => {
     assert.match(
       plantillaDe(auditorias),
-      /<SelectorCliente[\s\S]*?v-model="clienteId"[\s\S]*?input-id="aud-cliente"/,
+      /<SelectorClienteCartera[\s\S]*?v-model="clienteId"[\s\S]*?input-id="aud-cliente"/,
     )
     assert.match(plantillaDe(auditorias), /<label for="aud-cliente"[\s\S]*?aria-hidden="true"/)
     assert.match(
@@ -125,7 +121,7 @@ describe('los cuatro formularios usan el selector y mandan cliente_id', () => {
   it('juntas: selector opcional y limpiable que sustituye al botón «Elegir de mis clientes»', () => {
     assert.match(
       plantillaDe(juntas),
-      /<SelectorCliente[\s\S]*?v-model="clienteId"[\s\S]*?limpiable/,
+      /<SelectorClienteCartera[\s\S]*?v-model="clienteId"[\s\S]*?limpiable/,
     )
     assert.match(plantillaDe(juntas), /<label for="junta-cliente"/)
     assert.doesNotMatch(plantillaDe(juntas), /Elegir de mis clientes/)
@@ -148,7 +144,7 @@ describe('los cuatro formularios usan el selector y mandan cliente_id', () => {
     for (const fuente of [casos, auditorias, juntas]) {
       assert.match(
         plantillaDe(fuente),
-        /<SelectorCliente[\s\S]*?:error="errorDeCampo\('(client_required|cliente)'\)"/,
+        /<SelectorClienteCartera[\s\S]*?:error="errorDeCampo\('(client_required|cliente)'\)"/,
       )
     }
   })

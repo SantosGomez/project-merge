@@ -22,6 +22,7 @@ const juntaRoutes = require('./routes/juntaRoutes');
 const ajustesRoutes = require('./routes/ajustesRoutes');
 const documentoRoutes = require('./routes/documentoRoutes');
 const honorarioRoutes = require('./routes/honorarioRoutes');
+const proyectoRoutes = require('./routes/proyectoRoutes');
 const cumplimientoRoutes = require('./routes/cumplimientoRoutes');
 const satRoutes = require('./routes/satRoutes');
 const pushRoutes = require('./routes/pushRoutes');
@@ -142,6 +143,7 @@ function crearApp(opciones) {
   app.use('/informes', informeRoutes);
   app.use('/juntas', juntaRoutes);
   app.use('/honorarios', honorarioRoutes);
+  app.use('/proyectos', proyectoRoutes);
   app.use('/cumplimientos', cumplimientoRoutes);
   app.use('/ajustes', ajustesRoutes);
   app.use('/push', pushRoutes);

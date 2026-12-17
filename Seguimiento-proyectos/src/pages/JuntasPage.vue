@@ -619,7 +619,7 @@ const cargarVencimientos = async ({ silencioso = false } = {}) => {
       session.rol === 'administrador' && veDespacho.value
         ? getCasosImportantesCalendario()
         : getMisCasos(),
-      session.rol === 'contador' && veAuditorias.value ? listarAuditorias() : [],
+      session.rol === 'contador' && veAuditorias.value ? listarAuditorias({ propias: true }) : [],
     ])
     if (numero !== peticionDeVencimientos) return
     casosParaVencimientos.value = casos

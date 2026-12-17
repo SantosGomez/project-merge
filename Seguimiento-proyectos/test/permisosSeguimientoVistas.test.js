@@ -209,7 +209,7 @@ describe('router y guardia', () => {
     )
     assert.match(
       router,
-      /if \(to\.meta\.seccion && nivelEn\(sesion, to\.meta\.modulo, to\.meta\.seccion\) === 'sin_acceso'\) \{\s*accessDenied\.value = true/,
+      /if \(to\.meta\.seccion\) \{[^}]*nivelDeSeccionSeguimiento\(sesion, to\.meta\.seccion\)\s*: nivelEn\(sesion, to\.meta\.modulo, to\.meta\.seccion\)\s*if \(nivel === 'sin_acceso'\) accessDenied\.value = true/,
     )
   })
 
@@ -273,6 +273,16 @@ describe('menú lateral y dock', () => {
     )
   })
 
+  it('Honorarios no se repite en «Otras secciones» cuando el menú del rol ya lo trae (contador con excepción)', () => {
+    assert.match(
+      layout,
+      /const yaEstaEnElMenuDelRol = \(opcion\) =>\s+opcion\.seccion === 'honorarios' && \(session\.trabajaCasos \|\| session\.esAdministrativo\)/,
+    )
+    assert.match(layout, /!yaEstaEnElMenuDelRol\(opcion\)/)
+    // El dock agrega Honorarios en la rama de quien trabaja casos y en la del administrativo.
+    assert.match(layout, /lista\.push\(calendario, honorarios\)/)
+  })
+
   it('el dock oculta lo que está en sin_acceso y agrega lo subido (mismas opciones que el menú lateral)', () => {
     assert.match(
       layout,
@@ -280,7 +290,7 @@ describe('menú lateral y dock', () => {
     )
     assert.match(
       layout,
-      /const veSeccion = \(seccion\) =>\s+seccion === 'honorarios'\s+\? puedeVerHonorarios\(session\)\s+: nivelEn\(session, MODULOS\.seguimiento, seccion\) !== 'sin_acceso'/,
+      /const veSeccion = \(seccion\) =>\s+seccion === 'honorarios'\s+\? puedeVerHonorarios\(session\)\s+: nivelDeSeccionSeguimiento\(session, seccion\) !== 'sin_acceso'/,
     )
   })
 })
@@ -343,7 +353,8 @@ describe('acciones de escritura según el nivel', () => {
       2,
       'las dos vistas del detalle',
     )
-    assert.match(pagina, /v-show="puedeEditar"/)
+    // 105: asignar un caso nuevo sigue siendo solo de «Resumen del equipo» en edición, no del despacho.
+    assert.match(pagina, /v-show="puedeAsignarCaso"/)
     assert.match(pagina, /v-show="puedeAsignarAuditoria"/)
     assert.match(pagina, /v-show="veAuditorias"/)
     assert.match(pagina, /veAuditorias\.value \? listarAuditorias\(\) : Promise\.resolve\(\[\]\)/)
@@ -357,16 +368,21 @@ describe('acciones de escritura según el nivel', () => {
     assert.match(lista, /<AvisoSoloLectura\s+v-if="!puedeEditar"/)
     assert.match(lista, /v-if="puedeEditar"\s+class="auditorias-page__register-btn/)
     assert.match(lista, /auditoriasSinCliente\.length > 0 && puedeEditar/)
-    assert.match(lista, /:solo-lectura="!puedeEditar"/)
+    assert.match(lista, /:solo-lectura="soloConsultaDe\(chatAbierto\)"/) // 105: por auditoría
     assert.match(lista, /session\.esAdministrador && puedeEditar\.value \? listCounters\(\)/)
     assert.match(leer('../src/components/AuditoriaItem.vue'), /v-if="!soloConsulta"\s+flat/)
-    assert.match(leer('../src/components/AuditoriasTabla.vue'), /v-if="!soloConsulta"\s+flat/)
+    assert.match(
+      leer('../src/components/AuditoriasTabla.vue'),
+      /v-if="!soloConsulta && !consultaPorFila\?\.\(props\.row\)"\s+flat/,
+    )
 
     const ficha = leer('../src/pages/AuditoriaFichaPage.vue')
     assert.match(ficha, NIVEL('auditorias'))
-    assert.match(ficha, /<AvisoSoloLectura\s+v-if="!puedeEditar"/)
-    assert.match(ficha, /v-if="puedeEditar"\s+flat/)
-    assert.match(ficha, /:solo-lectura="!puedeEditar"/)
+    // 105: en la ficha, `puedeEditarEsta` suma «puedeEditar» y no ser una auditoría ajena del despacho.
+    assert.match(ficha, /<AvisoSoloLectura\s+v-if="!puedeEditarEsta"/)
+    assert.match(ficha, /v-if="puedeEditarEsta"\s+flat/)
+    assert.match(ficha, /:solo-lectura="!puedeEditarEsta"/)
+    assert.match(ficha, /puedeEditar\.value && !soloConsultaPorDespacho/)
 
     const bitacora = leer('../src/components/BitacoraAuditoria.vue')
     assert.match(bitacora, /v-if="!formularioAbierto && !soloLectura"/)
@@ -393,7 +409,7 @@ describe('acciones de escritura según el nivel', () => {
     )
     assert.match(
       pagina,
-      /session\.rol === 'contador' && veAuditorias\.value \? listarAuditorias\(\) : \[\]/,
+      /session\.rol === 'contador' && veAuditorias\.value \? listarAuditorias\(\{ propias: true \}\) : \[\]/,
     )
     const ficha = leer('../src/components/JuntaDetalleDialog.vue')
     assert.match(ficha, /props\.junta\.puede_editar === true && !props\.soloLectura/)

@@ -168,7 +168,7 @@ describe('formulario de captura', () => {
 })
 
 describe('desplazarPeriodo: límites del año', () => {
-  test('no deja el año fuera de 4 dígitos (el backend rechazaría el periodo)', () => {
+  it('no deja el año fuera de 4 dígitos (el backend rechazaría el periodo)', () => {
     assert.equal(desplazarPeriodo('1000-01', -1), '1000-01')
     assert.equal(desplazarPeriodo('9999-12', 1), '9999-12')
     assert.equal(desplazarPeriodo('1000-02', -1), '1000-01')

@@ -111,6 +111,64 @@ export const tarjetasDeTotales = (totales) => {
 }
 
 /**
+ * Aviso de obligaciones vencidas o por vencer (118; con mes anterior y despacho en la 119).
+ * @param {{ vencidos: number, porVencer: number }|null|undefined} totales - los del mes actual (API).
+ * @param {{ vencidos: number }|null|undefined} [anterior] - los del mes anterior; solo cuentan sus vencidas.
+ * @param {{ despacho?: boolean }} [opciones] - `despacho` habla de todo el despacho («Hay») y no de quien lo lee («Tienes»).
+ * @returns {{
+ *   tono: 'vencido'|'vence-pronto',
+ *   semaforo: 'vencido'|'vence-pronto',
+ *   texto: string,
+ *   enlaces: Array<{ etiqueta: string, semaforo: 'vencido'|'vence-pronto', desplazamiento: 0|-1 }>,
+ * }|null} `enlaces` abren «Cumplimientos» filtrado (`desplazamiento` en meses respecto al actual); null si no hay nada.
+ */
+export const avisoDeCumplimientos = (totales, anterior = null, { despacho = false } = {}) => {
+  const vencidos = totales?.vencidos ?? 0
+  const porVencer = totales?.porVencer ?? 0
+  const vencidosAntes = anterior?.vencidos ?? 0
+  const quien = despacho ? 'Hay' : 'Tienes'
+  const obligaciones = (cantidad) =>
+    cantidad === 1 ? '1 obligación fiscal' : `${cantidad} obligaciones fiscales`
+  const pronto =
+    porVencer > 0
+      ? ` Además, ${porVencer} ${porVencer === 1 ? 'vence' : 'vencen'} hoy o en los próximos ${DIAS_PARA_VENCER_PRONTO} días.`
+      : ''
+  if (vencidos > 0 || vencidosAntes > 0) {
+    const conteo = vencidos > 0 ? vencidos : vencidosAntes
+    const vencidas = conteo === 1 ? 'vencida' : 'vencidas'
+    let base
+    if (vencidos > 0 && vencidosAntes > 0) {
+      base = `${quien} ${obligaciones(vencidos)} ${vencidas} este mes y ${vencidosAntes} del mes anterior.`
+    } else if (vencidos > 0) {
+      base = `${quien} ${obligaciones(vencidos)} ${vencidas} este mes.`
+    } else {
+      base = `${quien} ${obligaciones(vencidosAntes)} ${vencidas} del mes anterior.`
+    }
+    const enlaces = []
+    if (vencidos > 0) {
+      enlaces.push({
+        etiqueta: vencidosAntes > 0 ? 'Ver este mes' : 'Ver cumplimientos',
+        semaforo: 'vencido',
+        desplazamiento: 0,
+      })
+    }
+    if (vencidosAntes > 0) {
+      enlaces.push({ etiqueta: 'Ver mes anterior', semaforo: 'vencido', desplazamiento: -1 })
+    }
+    return { tono: 'vencido', semaforo: 'vencido', texto: base + pronto, enlaces }
+  }
+  if (porVencer > 0) {
+    return {
+      tono: 'vence-pronto',
+      semaforo: 'vence-pronto',
+      texto: `${quien} ${obligaciones(porVencer)} que ${porVencer === 1 ? 'vence' : 'vencen'} hoy o en los próximos ${DIAS_PARA_VENCER_PRONTO} días.`,
+      enlaces: [{ etiqueta: 'Ver cumplimientos', semaforo: 'vence-pronto', desplazamiento: 0 }],
+    }
+  }
+  return null
+}
+
+/**
  * Mes anterior o siguiente.
  * @param {string} periodo - AAAA-MM.
  * @param {number} meses - desplazamiento (negativo para retroceder).

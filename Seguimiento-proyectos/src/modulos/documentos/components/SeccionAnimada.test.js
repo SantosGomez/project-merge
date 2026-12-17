@@ -42,6 +42,20 @@ describe('animación de entrada de las secciones', () => {
     }
   })
 
+  test('la variante rápida dura menos de 0.3 s, sin barrido ni orden aleatorio', () => {
+    const fuente = leer('./SeccionAnimada.vue')
+    const rapida = fuente.slice(fuente.indexOf('v-if="rapida"'), fuente.indexOf('v-else'))
+    assert.match(rapida, /:duration="0\.22"/)
+    assert.match(rapida, /:distance="12"/)
+    assert.doesNotMatch(rapida, /wipe=|stagger-from=|:blur=/)
+  })
+
+  for (const vista of ['IndexPage.vue', 'SeguimientoPage.vue']) {
+    test(`${vista} usa la entrada rápida`, () => {
+      assert.match(leer(`../pages/${vista}`), /<SeccionAnimada rapida>/)
+    })
+  }
+
   for (const vista of VISTAS) {
     test(`${vista} envuelve sus secciones en SeccionAnimada`, () => {
       const fuente = leer(`../pages/${vista}`)

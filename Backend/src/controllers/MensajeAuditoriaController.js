@@ -83,7 +83,7 @@ function mensajeParaApi(fila) {
  * GET /auditorias/:id/mensajes — Chat de la auditoría en orden de envío.
  */
 async function listMensajes(req, res) {
-  const auditoria = await auditoriaPermitida(req, res);
+  const auditoria = await auditoriaPermitida(req, res, { soloConsulta: true });
   if (!auditoria) return;
 
   const mensajes = await MensajeAuditoriaModel.findByAuditoria(auditoria.IdAuditoria);

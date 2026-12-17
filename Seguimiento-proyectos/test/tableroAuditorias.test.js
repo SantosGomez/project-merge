@@ -115,7 +115,7 @@ describe('Tablero de auditorías: sub-pestañas Resumen y Avance', () => {
       tablero,
       /onActivated\(\(\) => \(fases\.value\.length > 0 \? refrescarEnSilencio\(\) : cargar\(\)\)\)/,
     )
-    assert.match(tablero, /listarAuditorias\(\)/)
+    assert.match(tablero, /listarAuditorias\(\{ propias: props\.propias \}\)/)
   })
 
   it('el avance lleva las columnas del boceto y abre la ficha al hacer clic', () => {
@@ -303,7 +303,7 @@ describe('Dashboard: tiempo real y encabezado por pestaña', () => {
       tablero.indexOf('const refrescarEnSilencio'),
       tablero.indexOf('onActivated('),
     )
-    assert.match(silencioso, /listarAuditorias\(\)/)
+    assert.match(silencioso, /listarAuditorias\(\{ propias: props\.propias \}\)/)
     assert.doesNotMatch(silencioso, /cargando\.value = true/, 'sin loader: la vista no parpadea')
   })
 

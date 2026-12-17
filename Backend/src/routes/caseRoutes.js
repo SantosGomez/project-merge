@@ -21,7 +21,9 @@ const { asyncHandler } = require('../utils/asyncHandler');
 // y el calendario, que también muestra los vencimientos de los casos propios.
 const verMiTrabajo = requierePermiso('seguimiento', 'mi_trabajo', 'lectura');
 const editarMiTrabajo = requierePermiso('seguimiento', 'mi_trabajo', 'edicion');
-const editarResumenEquipo = requierePermiso('seguimiento', 'resumen_equipo', 'edicion');
+const editarResumenEquipo = requierePermiso('seguimiento', 'resumen_equipo', 'edicion', undefined, {
+  seccionesExtraPorRol: { contador: ['resumen_despacho'] },
+});
 const verMisCasos = requierePermiso('seguimiento', ['mi_trabajo', 'mi_resumen', 'calendario'], 'lectura');
 
 // POST /casos — Registrar un nuevo caso (contador o auxiliar autenticado) (RF-09, RF-17 a RF-21)

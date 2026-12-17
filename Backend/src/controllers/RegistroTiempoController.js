@@ -5,10 +5,12 @@ const TipoActividadModel = require('../models/TipoActividadModel');
 const { formatLocalDate, nowLocal } = require('../utils/dateUtils');
 const { buildError } = require('../utils/errorUtils');
 const { esMesValido, parseCounterId } = require('../utils/validationUtils');
+const { proyectosEspecialesHabilitados } = require('../config/modulos');
 
 /**
  * Controladores de /tiempo (rebanada 14): cronómetro y bloques de tiempo de cada renglón de la lista del mes.
- * Cada usuario solo ve y modifica lo suyo; lo ajeno responde 404.
+ * Desde la rebanada 129 el tiempo también se registra contra un proyecto especial (`proyecto_id`, sin cliente
+ * ni tipo). Cada usuario solo ve y modifica lo suyo; lo ajeno responde 404.
  */
 
 const MINUTOS_MAX = 1440;
@@ -23,6 +25,26 @@ const ERROR_TIPO_INVALIDO = buildError(
   'El identificador del tipo de actividad no es válido',
   'tipo de actividad',
   'Elige uno de tus tipos de la lista'
+);
+const ERROR_PROYECTO_INVALIDO = buildError(
+  'El identificador del proyecto no es válido',
+  'proyecto',
+  'Elige uno de los proyectos activos de la lista'
+);
+const ERROR_PROYECTO_NO_ENCONTRADO = buildError(
+  'No se encontró el proyecto',
+  'proyecto',
+  'Actualiza la lista y elige uno de los proyectos activos'
+);
+const ERROR_PROYECTO_NO_ACTIVO = buildError(
+  'El proyecto no está activo',
+  'proyecto',
+  'Elige un proyecto activo; si ya lo necesitas, pide que lo reactiven en «Proyectos especiales»'
+);
+const ERROR_RENGLON_Y_PROYECTO = buildError(
+  'Un bloque de tiempo es de un renglón o de un proyecto, no de los dos',
+  'renglón o proyecto',
+  'Envía el proyecto solo, o el cliente y el tipo de actividad sin proyecto'
 );
 const ERROR_MINUTOS = buildError(
   `Los minutos no son válidos (de 1 a ${MINUTOS_MAX})`,
@@ -74,6 +96,30 @@ async function resolverRenglon(origen, usuarioId) {
 }
 
 /**
+ * Valida el destino del tiempo: un proyecto activo (`proyecto_id` y `mes`) o un renglón del usuario.
+ * Con `proyecto_id` no puede venir cliente ni tipo.
+ * @param {Object} origen - Cuerpo o consulta de la petición.
+ * @param {number} usuarioId - Usuario autenticado.
+ * @param {{ soloActivos?: boolean }} [opciones] - Con `soloActivos: false` basta con que el proyecto exista.
+ * @returns {Promise<{ error?: Object, estado?: number, renglon?: Object, tipo?: Object, cobrable?: boolean }>}
+ *   `renglon` lleva solo `proyecto_id` y `mes` si es de un proyecto.
+ */
+async function resolverDestino(origen, usuarioId, { soloActivos = true } = {}) {
+  const conProyecto = origen.proyecto_id !== undefined && origen.proyecto_id !== null;
+  if (!conProyecto) return resolverRenglon(origen, usuarioId);
+  if ((origen.cliente_id ?? null) !== null || (origen.tipo_id ?? null) !== null) {
+    return { estado: 400, error: ERROR_RENGLON_Y_PROYECTO };
+  }
+  const proyectoId = parseCounterId(origen.proyecto_id);
+  if (proyectoId === null) return { estado: 400, error: ERROR_PROYECTO_INVALIDO };
+  if (!esMesValido(origen.mes)) return { estado: 400, error: ERROR_MES };
+  const proyecto = await RegistroTiempoModel.buscarProyecto(proyectoId);
+  if (!proyecto) return { estado: 404, error: ERROR_PROYECTO_NO_ENCONTRADO };
+  if (soloActivos && proyecto.estado !== 'activo') return { estado: 400, error: ERROR_PROYECTO_NO_ACTIVO };
+  return { renglon: { proyecto_id: proyectoId, mes: origen.mes }, tipo: { cobrable: false } };
+}
+
+/**
  * GET /tiempo/activo — Cronómetro en marcha del usuario (o null) y la hora actual del servidor.
  * @param {Object} req - Petición Express.
  * @param {Object} res - Respuesta Express.
@@ -84,15 +130,15 @@ async function obtenerActivo(req, res) {
 }
 
 /**
- * POST /tiempo/iniciar — Inicia el cronómetro de un renglón y detiene el que estuviera en marcha.
+ * POST /tiempo/iniciar — Inicia el cronómetro de un renglón o de un proyecto y detiene el que estuviera en marcha.
  * @param {Object} req - Petición Express.
  * @param {Object} res - Respuesta Express.
  */
 async function iniciarCronometro(req, res) {
   const usuarioId = Number(req.user.id);
-  const { error, estado, renglon, tipo } = await resolverRenglon(req.body || {}, usuarioId);
+  const { error, estado, renglon, tipo } = await resolverDestino(req.body || {}, usuarioId);
   if (error) return res.status(estado).json(error);
-  if (!(await ActividadMesModel.estaEnCarteraActiva(renglon.cliente_id, renglon.tipo_id))) {
+  if (renglon.proyecto_id === undefined && !(await ActividadMesModel.estaEnCarteraActiva(renglon.cliente_id, renglon.tipo_id))) {
     return res.status(400).json(ERROR_FUERA_DE_CARTERA);
   }
   const { activo, detenido } = await RegistroTiempoModel.iniciar(usuarioId, { ...renglon, cobrable: tipo.cobrable });
@@ -111,33 +157,51 @@ async function detenerCronometro(req, res) {
 }
 
 /**
- * GET /tiempo?cliente_id=&tipo_id=&mes= — Bloques terminados de un renglón.
+ * GET /tiempo?cliente_id=&tipo_id=&mes= o GET /tiempo?proyecto_id=&mes= — Bloques terminados propios de un
+ * renglón o de un proyecto (aunque ya no esté activo).
  * @param {Object} req - Petición Express.
  * @param {Object} res - Respuesta Express.
  */
 async function listarBloques(req, res) {
   const usuarioId = Number(req.user.id);
-  const { error, estado, renglon } = await resolverRenglon(req.query, usuarioId);
+  const { error, estado, renglon } = await resolverDestino(req.query, usuarioId, { soloActivos: false });
   if (error) return res.status(estado).json(error);
-  const bloques = await RegistroTiempoModel.listarDeRenglon(usuarioId, renglon);
+  const bloques =
+    renglon.proyecto_id === undefined
+      ? await RegistroTiempoModel.listarDeRenglon(usuarioId, renglon)
+      : await RegistroTiempoModel.listarDeProyecto(usuarioId, renglon);
   return res.status(200).json({ bloques });
 }
 
 /**
- * POST /tiempo/manual — Agrega un bloque de tiempo escrito a mano (de 1 a 1440 minutos).
+ * GET /tiempo/proyectos?mes= — Proyectos activos con los minutos propios del mes, para elegir dónde
+ * registrar tiempo. Lo ve cualquier contador o auxiliar (no depende de la sección «proyectos»).
+ * @param {Object} req - Petición Express.
+ * @param {Object} res - Respuesta Express.
+ */
+async function listarProyectosConTiempo(req, res) {
+  if (!esMesValido(req.query.mes)) return res.status(400).json(ERROR_MES);
+  // Apagado (`PROYECTOS_ESPECIALES_HABILITADOS`): lista vacía y `habilitado: false`, para que la pantalla oculte la tarjeta.
+  if (!proyectosEspecialesHabilitados()) return res.status(200).json({ proyectos: [], habilitado: false });
+  const proyectos = await RegistroTiempoModel.listarProyectosActivos(Number(req.user.id), req.query.mes);
+  return res.status(200).json({ proyectos, habilitado: true });
+}
+
+/**
+ * POST /tiempo/manual — Agrega un bloque de tiempo escrito a mano (de 1 a 1440 minutos) a un renglón o a un proyecto.
  * @param {Object} req - Petición Express.
  * @param {Object} res - Respuesta Express.
  */
 async function agregarTiempoManual(req, res) {
   const usuarioId = Number(req.user.id);
   const cuerpo = req.body || {};
-  const { error, estado, renglon, tipo } = await resolverRenglon(cuerpo, usuarioId);
+  const { error, estado, renglon, tipo } = await resolverDestino(cuerpo, usuarioId);
   if (error) return res.status(estado).json(error);
   const { minutos } = cuerpo;
   if (!Number.isInteger(minutos) || minutos < 1 || minutos > MINUTOS_MAX) {
     return res.status(400).json(ERROR_MINUTOS);
   }
-  if (!(await ActividadMesModel.estaEnCarteraActiva(renglon.cliente_id, renglon.tipo_id))) {
+  if (renglon.proyecto_id === undefined && !(await ActividadMesModel.estaEnCarteraActiva(renglon.cliente_id, renglon.tipo_id))) {
     return res.status(400).json(ERROR_FUERA_DE_CARTERA);
   }
   const bloque = await RegistroTiempoModel.crearManual(usuarioId, { ...renglon, minutos, cobrable: tipo.cobrable });
@@ -162,6 +226,7 @@ module.exports = {
   iniciarCronometro,
   detenerCronometro,
   listarBloques,
+  listarProyectosConTiempo,
   agregarTiempoManual,
   borrarBloque,
 };

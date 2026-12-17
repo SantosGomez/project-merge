@@ -14,11 +14,16 @@
       <q-card-section>
         <h2 id="tiempo-titulo" class="tiempo-dialogo__titulo">Tiempo registrado</h2>
         <p class="tiempo-dialogo__subtitulo">
-          {{ renglon.cliente }} · {{ renglon.tipo }} · {{ etiquetaDeMes(mes) }}
+          <template v-if="deProyecto">Proyecto: {{ renglon.proyecto_nombre }}</template>
+          <template v-else>{{ renglon.cliente }} · {{ renglon.tipo }}</template>
+          · {{ etiquetaDeMes(mes) }}
         </p>
         <p class="tiempo-dialogo__total">
           Total: <strong>{{ formatearDuracion(totalMinutos) }}</strong>
-          <q-tooltip>Suma de todos los bloques terminados de este renglón en este mes.</q-tooltip>
+          <q-tooltip
+            >Suma de todos tus bloques terminados de
+            {{ deProyecto ? 'este proyecto' : 'este renglón' }} en este mes.</q-tooltip
+          >
         </p>
       </q-card-section>
 
@@ -30,8 +35,8 @@
         <ErrorState v-else-if="errorCarga" :detail="errorCarga.mensaje" @retry="cargar()" />
 
         <p v-else-if="bloques.length === 0" class="tiempo-dialogo__vacio">
-          Todavía no hay tiempo registrado en este renglón. Inicia el cronómetro o agrega minutos a
-          mano aquí abajo.
+          Todavía no hay tiempo registrado en {{ deProyecto ? 'este proyecto' : 'este renglón' }}.
+          Inicia el cronómetro o agrega minutos a mano aquí abajo.
         </p>
 
         <q-list v-else separator class="tiempo-dialogo__lista" aria-label="Bloques de tiempo">
@@ -113,7 +118,8 @@
                 <template #prepend><q-icon name="timer" aria-hidden="true" /></template>
                 <!-- Arriba del campo y sin error a la vista: abajo taparía el mensaje de error y la ayuda. -->
                 <q-tooltip v-if="!erroresCampo.minutos" anchor="top middle" self="bottom middle">
-                  Minutos de trabajo que quieres sumar a este renglón.
+                  Minutos de trabajo que quieres sumar a
+                  {{ deProyecto ? 'este proyecto' : 'este renglón' }}.
                 </q-tooltip>
               </q-input>
               <q-btn
@@ -162,18 +168,26 @@ import ErrorState from './ErrorState.vue'
 import ScreenLoader from './ScreenLoader.vue'
 import { agregarManual, borrarBloque, listarBloques } from '../services/tiempoService.js'
 import { useCronometroStore } from '../stores/cronometro.js'
-import { etiquetaDeMes, formatearDuracion, validarMinutosManual } from '../utils/actividades.js'
+import {
+  descripcionDeBloque,
+  destinoDeTiempo,
+  esDeProyecto,
+  etiquetaDeMes,
+  formatearDuracion,
+  validarMinutosManual,
+} from '../utils/actividades.js'
 import { fechaParaFormulario } from '../utils/fechasCaso.js'
 
 /*
  * «Tiempo registrado» de un renglón: sus bloques de tiempo del mes (fecha, inicio, fin y minutos), con
  * agregar tiempo a mano (1 a 1440 minutos) y borrar un bloque con confirmación. Cada cambio avisa al
- * store del cronómetro para que la lista y el calendario se actualicen.
+ * store del cronómetro para que la lista y el calendario se actualicen. Sirve también para un proyecto
+ * especial (`renglon` con `proyecto_id` y `proyecto_nombre`, sin cliente ni tipo).
  */
 const dialogoAbierto = defineModel({ type: Boolean, default: false })
 
 const props = defineProps({
-  /** Renglón (`cliente_id`, `tipo_id`, `cliente`, `tipo`). */
+  /** Renglón (`cliente_id`, `tipo_id`, `cliente`, `tipo`) o proyecto (`proyecto_id`, `proyecto_nombre`). */
   renglon: { type: Object, required: true },
   /** Mes del renglón (AAAA-MM). */
   mes: { type: String, required: true },
@@ -194,6 +208,16 @@ const errorGeneral = ref('')
 const guardando = ref(false)
 const borrandoId = ref(null)
 
+const deProyecto = computed(() => esDeProyecto(props.renglon))
+// A qué se registró el tiempo, para los avisos: «Cliente», Tipo o el proyecto «X».
+const descripcionDelDestino = computed(() =>
+  descripcionDeBloque(
+    deProyecto.value
+      ? { proyecto_id: props.renglon.proyecto_id, proyecto_nombre: props.renglon.proyecto_nombre }
+      : props.renglon,
+  ),
+)
+
 const hayDatosSinGuardar = computed(() => String(minutos.value ?? '').trim() !== '')
 const totalMinutos = computed(() => bloques.value.reduce((suma, b) => suma + b.minutos, 0))
 
@@ -203,11 +227,7 @@ const DIALOGO = {
   transitionDuration: 220,
 }
 
-const renglonActual = () => ({
-  cliente_id: props.renglon.cliente_id,
-  tipo_id: props.renglon.tipo_id,
-  mes: props.mes,
-})
+const renglonActual = () => destinoDeTiempo(props.renglon, props.mes)
 
 const cargar = async () => {
   cargando.value = true
@@ -286,7 +306,7 @@ const agregar = async () => {
     cronometro.registrarCambio()
     $q.notify({
       type: 'positive',
-      message: `Se agregaron ${formatearDuracion(validacion.minutos)} a «${props.renglon.cliente}», ${props.renglon.tipo}.`,
+      message: `Se agregaron ${formatearDuracion(validacion.minutos)} a ${descripcionDelDestino.value}.`,
       timeout: 4000,
     })
   } catch (error) {
@@ -318,7 +338,7 @@ const confirmarBorrado = (bloque) => {
   $q.dialog({
     ...DIALOGO,
     title: '¿Borrar este bloque de tiempo?',
-    message: `Se borrarán ${formatearDuracion(bloque.minutos)} del ${fechaParaFormulario(bloque.fin.slice(0, 10))} de «${props.renglon.cliente}», ${props.renglon.tipo}. No se puede deshacer.`,
+    message: `Se borrarán ${formatearDuracion(bloque.minutos)} del ${fechaParaFormulario(bloque.fin.slice(0, 10))} de ${descripcionDelDestino.value}. No se puede deshacer.`,
     cancel: {
       label: 'Cancelar',
       flat: true,

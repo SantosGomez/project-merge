@@ -25,32 +25,26 @@ import { opcionesSeguimiento } from '../src/utils/modulos.js'
 
 const leer = (relativa) => readFileSync(fileURLToPath(new URL(relativa, import.meta.url)), 'utf8')
 
-const sesion = (nivel, propios, extra = {}) => ({
+const sesion = (nivel, extra = {}) => ({
   rol: 'contador',
   id: '5',
-  honorariosPropios: propios,
   permisos: { seguimiento: { honorarios: nivel, calendario: 'edicion' } },
   ...extra,
 })
 
-describe('puedeVerHonorarios (regla de acceso)', () => {
-  it('con nivel edicion entra aunque no sea encargado de ninguna fila', () => {
-    assert.equal(puedeVerHonorarios(sesion('edicion', false)), true)
+describe('puedeVerHonorarios (regla de acceso, rebanada 107)', () => {
+  it('con nivel edicion entra (administrador, administrativo o contador con excepción)', () => {
+    assert.equal(puedeVerHonorarios(sesion('edicion')), true)
   })
 
-  it('con nivel lectura entra solo si es encargado de al menos una fila', () => {
-    assert.equal(puedeVerHonorarios(sesion('lectura', true)), true)
-    assert.equal(puedeVerHonorarios(sesion('lectura', false)), false)
+  it('con nivel lectura no entra, aunque sea encargado de filas (el modo «solo tiempo» se retiró)', () => {
+    assert.equal(puedeVerHonorarios(sesion('lectura', { honorariosPropios: true })), false)
   })
 
   it('sin acceso o sin sesión no entra', () => {
-    assert.equal(puedeVerHonorarios(sesion('sin_acceso', true)), false)
+    assert.equal(puedeVerHonorarios(sesion('sin_acceso')), false)
     assert.equal(puedeVerHonorarios(null), false)
     assert.equal(puedeVerHonorarios({}), false)
-  })
-
-  it('honorarios_propios debe ser exactamente true (un texto no cuenta)', () => {
-    assert.equal(puedeVerHonorarios(sesion('lectura', 'true')), false)
   })
 })
 
@@ -79,10 +73,19 @@ describe('formatos de la tabla', () => {
     assert.equal(formatearTiempo(undefined), '—')
   })
 
-  it('el cobro dice la fecha en DD-MM-AAAA o «Por cobrar»', () => {
-    assert.equal(etiquetaCobro('2026-06-12'), 'Cobrado el 12-06-2026')
-    assert.equal(etiquetaCobro(null), 'Por cobrar')
-    assert.equal(etiquetaCobro(''), 'Por cobrar')
+  it('el cobro dice «Por cobrar», «Cobro parcial» o «Cobrado» según lo cobrado frente al total', () => {
+    const cobros = (...montos) =>
+      montos.map((monto, i) => ({ id: i + 1, fecha: '2026-06-12', monto }))
+    assert.equal(etiquetaCobro({ honorarios_total: '100.00', cobros: [] }), 'Por cobrar')
+    assert.equal(etiquetaCobro({ honorarios_total: '100.00' }), 'Por cobrar')
+    assert.equal(
+      etiquetaCobro({ honorarios_total: '100.00', cobros: cobros('40.00') }),
+      'Cobro parcial',
+    )
+    assert.equal(
+      etiquetaCobro({ honorarios_total: '100.00', cobros: cobros('40.00', '60.00') }),
+      'Cobrado',
+    )
   })
 
   it('el mes se muestra como «Junio 2026»', () => {
@@ -155,88 +158,52 @@ describe('servicio de honorarios', () => {
   })
 })
 
-describe('sesión: honorarios_propios', () => {
-  const almacen = () => {
-    const datos = new Map()
-    return {
-      getItem: (c) => (datos.has(c) ? datos.get(c) : null),
-      setItem: (c, v) => datos.set(c, String(v)),
-      removeItem: (c) => datos.delete(c),
-    }
-  }
+describe('sesión: honorarios_propios se retiró (107)', () => {
+  it('ya no existe la clave de sesión, ni el store ni el servicio la usan', () => {
+    assert.equal('honorariosPropios' in CLAVES_SESION, false)
+    const store = leer('../src/stores/session.js')
+    assert.doesNotMatch(store, /honorariosPropios|honorarios_propios/)
+    const servicio = leer('../src/services/authService.js')
+    assert.doesNotMatch(servicio, /HonorariosPropios|honorarios_propios/)
+  })
 
-  it('el login guarda honorarios_propios y la sesión lo devuelve', async () => {
+  it('el login ignora honorarios_propios aunque el backend lo mande', async () => {
     const servicio = crearAuthService({
-      almacen: almacen(),
+      almacen: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
       api: {
         post: async () => ({
-          data: {
-            rol: 'contador',
-            id: 5,
-            nombre: 'Ana',
-            honorarios_propios: true,
-            modulos: [],
-            permisos: {},
-          },
+          data: { rol: 'contador', id: 5, nombre: 'Ana', honorarios_propios: true },
         }),
       },
     })
     const entrada = await servicio.login('a@b.mx', 'x')
-    assert.equal(entrada.honorariosPropios, true)
-    assert.equal(servicio.getHonorariosPropios(), true)
-  })
-
-  it('sin la marca queda en false y limpiar la sesión la borra', async () => {
-    const servicio = crearAuthService({
-      almacen: almacen(),
-      api: { post: async () => ({ data: { rol: 'contador', id: 5, nombre: 'Ana' } }) },
-    })
-    await servicio.login('a@b.mx', 'x')
-    assert.equal(servicio.getHonorariosPropios(), false)
-    servicio.setHonorariosPropios(true)
-    assert.equal(servicio.getHonorariosPropios(), true)
-    servicio.limpiarSesion()
-    assert.equal(servicio.getHonorariosPropios(), false)
-  })
-
-  it('la clave de sesión existe y el store la expone y la refresca desde el perfil', () => {
-    assert.equal(typeof CLAVES_SESION.honorariosPropios, 'string')
-    const store = leer('../src/stores/session.js')
-    assert.match(store, /honorariosPropios: authService\.getHonorariosPropios/)
-    assert.match(store, /perfil\?\.honorarios_propios === true/)
+    assert.equal('honorariosPropios' in entrada, false)
   })
 })
 
 describe('menú y ruta de «Honorarios»', () => {
   const permisosDe = (nivel) => ({ seguimiento: { honorarios: nivel } })
 
-  it('opcionesSeguimiento la ofrece al administrador y al contador encargado, y no al contador sin filas', () => {
+  it('opcionesSeguimiento la ofrece con edicion y no al contador sin excepción ni con lectura', () => {
     const rutas = (s) => opcionesSeguimiento(s).map((o) => o.ruta)
     assert.ok(
-      rutas({
-        rol: 'administrador',
-        honorariosPropios: false,
-        permisos: permisosDe('edicion'),
-      }).includes('honorarios'),
+      rutas({ rol: 'administrador', permisos: permisosDe('edicion') }).includes('honorarios'),
     )
+    // Contador con la excepción «edicion» desde Permisos.
+    assert.ok(rutas({ rol: 'contador', permisos: permisosDe('edicion') }).includes('honorarios'))
+    // Contador por omisión (sin acceso) o con una lectura heredada: no aparece, aunque tenga filas propias.
     assert.ok(
-      rutas({ rol: 'contador', honorariosPropios: true, permisos: permisosDe('lectura') }).includes(
-        'honorarios',
-      ),
+      !rutas({ rol: 'contador', permisos: permisosDe('sin_acceso') }).includes('honorarios'),
     )
     assert.ok(
       !rutas({
         rol: 'contador',
-        honorariosPropios: false,
+        honorariosPropios: true,
         permisos: permisosDe('lectura'),
       }).includes('honorarios'),
     )
     assert.ok(
-      !rutas({
-        rol: 'auxiliar',
-        honorariosPropios: false,
-        permisos: permisosDe('sin_acceso'),
-      }).includes('honorarios'),
+      !rutas({ rol: 'auxiliar', permisos: permisosDe('sin_acceso') }).includes('honorarios'),
     )
   })
 
@@ -259,7 +226,7 @@ describe('menú y ruta de «Honorarios»', () => {
     assert.match(bloque.slice(0, 400), /modulo: MODULOS\.seguimiento/)
   })
 
-  it('la guardia de la ruta usa puedeVerHonorarios (lectura sin filas propias = acceso denegado)', () => {
+  it('la guardia de la ruta usa puedeVerHonorarios (sin edicion = acceso denegado)', () => {
     const router = leer('../src/router/index.js')
     assert.match(router, /to\.meta\.seccion === 'honorarios' && !puedeVerHonorarios\(sesion\)/)
   })
@@ -313,11 +280,13 @@ describe('página «Honorarios»', () => {
   it('las columnas son las acordadas', () => {
     for (const titulo of [
       'Encargado',
-      'Cliente y concepto',
-      'Honorarios',
+      'Cliente',
+      'Concepto',
+      'Honorario total + IVA',
       'Part. encargado',
       'Part. equipo',
       'Part. Alex',
+      'Part. otros',
       'Tiempo',
       'Cobro',
     ]) {

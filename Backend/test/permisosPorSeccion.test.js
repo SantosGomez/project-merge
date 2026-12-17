@@ -331,6 +331,41 @@ describe('PUT /ajustes/usuarios/:id/permisos', () => {
     assert.strictEqual((await filasDePermisos(id)).length, 0);
   });
 
+  test('«Honorarios» solo admite sin_acceso o edicion: lectura da 400 en tres partes y no guarda nada (119)', async () => {
+    const id = cuentas.objetivo.id;
+    const r = await pedir('administrador', 'PUT', permisosDe(id), {
+      modulos: [{ modulo: 'seguimiento', secciones: [{ seccion: 'honorarios', nivel: 'lectura' }] }],
+    });
+    assert.strictEqual(r.statusCode, 400);
+    assert.match(r.body.mensaje, /Honorarios/);
+    assert.match(r.body.mensaje, / sobre .+: .+/);
+    assert.strictEqual((await filasDePermisos(id)).length, 0);
+    for (const nivel of ['edicion', 'sin_acceso']) {
+      const ok = await pedir('administrador', 'PUT', permisosDe(id), {
+        modulos: [{ modulo: 'seguimiento', secciones: [{ seccion: 'honorarios', nivel }] }],
+      });
+      assert.strictEqual(ok.statusCode, 200, nivel);
+    }
+    await query('DELETE FROM usuario_permisos WHERE usuario_id = ?', [id]);
+  });
+
+  test('«Honorarios» con lectura es atómico: no se guarda tampoco el resto del cuerpo (119)', async () => {
+    const id = cuentas.objetivo.id;
+    const r = await pedir('administrador', 'PUT', permisosDe(id), {
+      modulos: [
+        {
+          modulo: 'seguimiento',
+          secciones: [
+            { seccion: 'mi_trabajo', nivel: 'lectura' },
+            { seccion: 'honorarios', nivel: 'lectura' },
+          ],
+        },
+      ],
+    });
+    assert.strictEqual(r.statusCode, 400);
+    assert.strictEqual((await filasDePermisos(id)).length, 0);
+  });
+
   test('404 si la cuenta no existe', async () => {
     const r = await pedir('administrador', 'PUT', permisosDe(99999999), { modulos: [] });
     assert.strictEqual(r.statusCode, 404);

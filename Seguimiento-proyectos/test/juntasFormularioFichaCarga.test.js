@@ -228,13 +228,16 @@ describe('cliente, modalidad y lugar (rebanada 43)', () => {
       plantillaForm,
       /for="junta-(cliente|modalidad|lugar)"[^>]*>[^<]*<span[^>]*required-mark/,
     )
-    // El cliente ya no se escribe: lo elige SelectorCliente (con el mismo `for` que su etiqueta).
-    assert.match(plantillaForm, /<SelectorCliente[^>]*input-id="junta-cliente"/)
+    // El cliente ya no se escribe: lo elige SelectorClienteCartera (con el mismo `for` que su etiqueta).
+    assert.match(plantillaForm, /<SelectorClienteCartera[^>]*input-id="junta-cliente"/)
     assert.match(plantillaForm, /:maxlength="MAX_LUGAR"/)
   })
 
   it('el cliente de la junta se elige del catálogo con el selector (opcional, se puede quitar) y ya no hay «Elegir de mis clientes»', () => {
-    assert.match(plantillaForm, /<SelectorCliente[\s\S]*?v-model="clienteId"[\s\S]*?limpiable/)
+    assert.match(
+      plantillaForm,
+      /<SelectorClienteCartera[\s\S]*?v-model="clienteId"[\s\S]*?limpiable/,
+    )
     assert.doesNotMatch(plantillaForm, /Elegir de mis clientes|puedeElegirClientes/)
     assert.doesNotMatch(formulario, /listarClientes|session\.actividadesHabilitadas/)
     assert.match(plantillaForm, /Opcional\./)

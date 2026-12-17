@@ -212,6 +212,8 @@ async function seedDatabase({ cuentasDemo = debeSembrarCuentasDemo(process.env) 
   await migrarHonorarios();
   await migrarCumplimientos();
   await migrarSat();
+  await migrarProyectos();
+  await migrarProyectoEnRegistrosTiempo();
 
   if (!cuentasDemo) return;
 
@@ -674,6 +676,8 @@ async function migrarAvisosDeJuntas() {
 async function migrarUnificacion() {
   await query('ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS alias VARCHAR(50) NULL AFTER correo');
   await query('CREATE UNIQUE INDEX IF NOT EXISTS uq_usuarios_alias ON usuarios (alias)');
+  // Última versión de «Novedades» que la persona ya vio (popup al entrar); NULL = ninguna.
+  await query('ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS ultima_version_vista VARCHAR(20) NULL');
 
   await query(`
     CREATE TABLE IF NOT EXISTS usuario_modulos (
@@ -747,8 +751,92 @@ async function migrarUnificacion() {
 }
 
 /**
+ * Rebanada 128: catálogo de proyectos especiales. Solo CREATE (idempotente, no toca otras tablas).
+ * El nombre es único sin importar mayúsculas (la colación `_general_ci` lo da). Si se borra el cliente, el proyecto
+ * se conserva sin cliente. No hay borrado de proyectos: se cierran con el estado `terminado`.
+ */
+async function migrarProyectos() {
+  await query(`
+    CREATE TABLE IF NOT EXISTS proyectos (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      nombre VARCHAR(150) NOT NULL,
+      descripcion TEXT NULL,
+      cliente_id INT NULL,
+      responsable_id INT NOT NULL,
+      estado ENUM('activo', 'en_pausa', 'terminado') NOT NULL DEFAULT 'activo',
+      fecha_inicio DATE NOT NULL,
+      fecha_fin DATE NULL,
+      creado_por INT NOT NULL,
+      creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_proyectos_nombre (nombre),
+      KEY idx_proyectos_responsable (responsable_id),
+      KEY idx_proyectos_estado (estado),
+      CONSTRAINT fk_proyectos_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL,
+      CONSTRAINT fk_proyectos_responsable FOREIGN KEY (responsable_id) REFERENCES usuarios(id),
+      CONSTRAINT fk_proyectos_creado_por FOREIGN KEY (creado_por) REFERENCES usuarios(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
+
+  // Rebanada 131: un contador o auxiliar propone y gerencia aprueba o rechaza. Repetible y no destructivo: el ENUM
+  // solo se amplía (conserva los valores y las filas) y las columnas nuevas aceptan NULL (NULL = lo creó gerencia).
+  const [{ tipo }] = await query(
+    `SELECT COLUMN_TYPE AS tipo FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'proyectos' AND COLUMN_NAME = 'estado'`
+  );
+  if (!tipo.includes("'propuesto'")) {
+    await query(
+      `ALTER TABLE proyectos MODIFY estado
+         ENUM('activo', 'en_pausa', 'terminado', 'propuesto', 'rechazado') NOT NULL DEFAULT 'activo'`
+    );
+  }
+  await query(
+    `ALTER TABLE proyectos
+       ADD COLUMN IF NOT EXISTS propuesto_por INT NULL,
+       ADD COLUMN IF NOT EXISTS resuelto_por INT NULL,
+       ADD COLUMN IF NOT EXISTS resuelto_en DATETIME NULL,
+       ADD COLUMN IF NOT EXISTS motivo_rechazo TEXT NULL`
+  );
+  await query(
+    `ALTER TABLE proyectos
+       ADD KEY IF NOT EXISTS idx_proyectos_propuesto_por (propuesto_por, estado),
+       ADD FOREIGN KEY IF NOT EXISTS fk_proyectos_propuesto_por (propuesto_por) REFERENCES usuarios(id),
+       ADD FOREIGN KEY IF NOT EXISTS fk_proyectos_resuelto_por (resuelto_por) REFERENCES usuarios(id)`
+  );
+}
+
+/**
+ * Rebanada 129: horas por proyecto especial en `registros_tiempo`. Repetible y no destructivo (no borra ni
+ * reescribe filas): `proyecto_id` (llave a `proyectos` con RESTRICT, para no perder horas) e índice por
+ * `(proyecto_id, mes)`; `cliente_id` y `tipo_id` pasan a aceptar NULL. Un bloque es de un renglón (cliente y
+ * tipo, sin proyecto) o de un proyecto (solo proyecto): la restricción CHECK impide mezclarlos. Va después de
+ * `migrarProyectos` porque la llave necesita esa tabla.
+ */
+async function migrarProyectoEnRegistrosTiempo() {
+  const obligatorias = await query(
+    `SELECT COLUMN_NAME AS nombre FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'registros_tiempo'
+        AND COLUMN_NAME IN ('cliente_id', 'tipo_id') AND IS_NULLABLE = 'NO'`
+  );
+  for (const { nombre } of obligatorias) {
+    await query(`ALTER TABLE registros_tiempo MODIFY ${nombre} INT NULL`);
+  }
+  await query('ALTER TABLE registros_tiempo ADD COLUMN IF NOT EXISTS proyecto_id INT NULL');
+  await query('ALTER TABLE registros_tiempo ADD KEY IF NOT EXISTS idx_registros_proyecto (proyecto_id, mes)');
+  await query(
+    `ALTER TABLE registros_tiempo ADD FOREIGN KEY IF NOT EXISTS fk_registros_proyecto (proyecto_id)
+       REFERENCES proyectos(id) ON DELETE RESTRICT`
+  );
+  await query(
+    `ALTER TABLE registros_tiempo ADD CONSTRAINT IF NOT EXISTS chk_registros_destino CHECK (
+       (proyecto_id IS NULL AND cliente_id IS NOT NULL AND tipo_id IS NOT NULL)
+       OR (proyecto_id IS NOT NULL AND cliente_id IS NULL AND tipo_id IS NULL))`
+  );
+}
+
+/**
  * Rebanada 66b: honorarios por mes. Idempotente y sin tocar las tablas existentes.
- * Los montos son DECIMAL (nunca FLOAT); el tiempo de trabajo se guarda en minutos; «cobrado» = tiene `fecha_cobro`.
+ * Los montos son DECIMAL (nunca FLOAT); el tiempo de trabajo se guarda en minutos; los cobros son filas de `honorario_cobros` con fecha y monto (rebanada 113; `fecha_cobro*` quedan sin uso).
  * Si se borra el caso ligado, la fila se conserva con `caso_id` en NULL.
  */
 async function migrarHonorarios() {
@@ -764,8 +852,18 @@ async function migrarHonorarios() {
       participacion_encargado DECIMAL(12,2) NOT NULL DEFAULT 0,
       participacion_equipo DECIMAL(12,2) NOT NULL DEFAULT 0,
       participacion_alex DECIMAL(12,2) NOT NULL DEFAULT 0,
+      pct_encargado DECIMAL(5,2) NOT NULL DEFAULT 0,
+      pct_equipo DECIMAL(5,2) NOT NULL DEFAULT 0,
+      pct_alex DECIMAL(5,2) NOT NULL DEFAULT 0,
+      pct_otros DECIMAL(5,2) NOT NULL DEFAULT 0,
       minutos_trabajo INT NULL,
       fecha_cobro DATE NULL,
+      fecha_cobro_1 DATE NULL,
+      fecha_cobro_2 DATE NULL,
+      fecha_inicio DATE NULL,
+      fecha_fin DATE NULL,
+      factura TINYINT(1) NOT NULL DEFAULT 0,
+      comentarios TEXT NULL,
       creado_por INT NOT NULL,
       creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -776,6 +874,159 @@ async function migrarHonorarios() {
       CONSTRAINT fk_honorarios_caso FOREIGN KEY (caso_id) REFERENCES casos(id) ON DELETE SET NULL,
       CONSTRAINT fk_honorarios_creado_por FOREIGN KEY (creado_por) REFERENCES usuarios(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
+  // Rebanada 109: las participaciones pasan de pesos a porcentaje del total (con IVA). Las columnas `participacion_*`
+  // quedan sin uso y no se tocan. La conversión de las filas viejas corre solo en el arranque que agrega las columnas.
+  if (!(await columnaExiste('honorarios', 'pct_encargado'))) {
+    await query(`
+      ALTER TABLE honorarios
+        ADD COLUMN pct_encargado DECIMAL(5,2) NOT NULL DEFAULT 0 AFTER participacion_alex,
+        ADD COLUMN pct_equipo DECIMAL(5,2) NOT NULL DEFAULT 0 AFTER pct_encargado,
+        ADD COLUMN pct_alex DECIMAL(5,2) NOT NULL DEFAULT 0 AFTER pct_equipo,
+        ADD COLUMN pct_otros DECIMAL(5,2) NOT NULL DEFAULT 0 AFTER pct_alex
+    `);
+    await convertirParticipacionesAPorcentaje();
+  }
+  // Rebanada 110: fechas de inicio y fin del trabajo, si se factura y comentarios. Solo ADD COLUMN, una por una.
+  const columnasNuevas = [
+    ['fecha_inicio', 'DATE NULL'],
+    ['fecha_fin', 'DATE NULL'],
+    ['factura', 'TINYINT(1) NOT NULL DEFAULT 0'],
+    ['comentarios', 'TEXT NULL'],
+  ];
+  for (const [columna, definicion] of columnasNuevas) {
+    if (!(await columnaExiste('honorarios', columna))) {
+      await query(`ALTER TABLE honorarios ADD COLUMN ${columna} ${definicion}`);
+    }
+  }
+  // Rebanada 111: el cobro se divide en dos fechas. `fecha_cobro` queda sin uso y no se toca; su valor pasa a
+  // `fecha_cobro_1` una sola vez, en el arranque que crea la columna (después, un cobro 1 vacío es un cobro quitado).
+  const faltaCobro1 = !(await columnaExiste('honorarios', 'fecha_cobro_1'));
+  if (faltaCobro1) {
+    await query('ALTER TABLE honorarios ADD COLUMN fecha_cobro_1 DATE NULL');
+    await copiarFechaCobroAlCobro1();
+  }
+  if (!(await columnaExiste('honorarios', 'fecha_cobro_2'))) {
+    await query('ALTER TABLE honorarios ADD COLUMN fecha_cobro_2 DATE NULL');
+  }
+  // Rebanada 113: cada cobro lleva fecha y monto, en cantidad libre. `fecha_cobro_1` y `fecha_cobro_2` quedan sin uso
+  // (nunca DROP). Las fechas viejas pasan a cobros una sola vez, en el arranque que crea la tabla.
+  await query(`
+    CREATE TABLE IF NOT EXISTS honorario_cobros (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      honorario_id INT NOT NULL,
+      fecha DATE NOT NULL,
+      monto DECIMAL(12,2) NOT NULL,
+      creado_por INT NOT NULL,
+      creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_honorario_cobros_honorario (honorario_id),
+      CONSTRAINT fk_honorario_cobros_honorario FOREIGN KEY (honorario_id) REFERENCES honorarios(id) ON DELETE CASCADE,
+      CONSTRAINT fk_honorario_cobros_creado_por FOREIGN KEY (creado_por) REFERENCES usuarios(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
+  // Rebanada 114: el honorario se divide en N cobros (partes iguales). Las dos migraciones (fechas → cobros y cantidad)
+  // se marcan con el defecto de `cantidad_cobros`: la columna nace con defecto 0 («migración pendiente») y solo al
+  // terminar ambas pasa a 1. Si el proceso muere a medias, el defecto sigue en 0 y el siguiente arranque las repite;
+  // ambas son seguras de repetir. Un arranque normal (defecto 1) no migra, así que no revive cobros quitados.
+  if (!(await columnaExiste('honorarios', 'cantidad_cobros'))) {
+    await query('ALTER TABLE honorarios ADD COLUMN cantidad_cobros TINYINT UNSIGNED NOT NULL DEFAULT 0');
+  }
+  const [{ defecto }] = await query(
+    `SELECT COLUMN_DEFAULT AS defecto FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'honorarios' AND COLUMN_NAME = 'cantidad_cobros'`,
+  );
+  if (String(defecto) === '0') {
+    await migrarCobrosDeFechas();
+    await asignarCantidadDeCobros();
+    await query('UPDATE honorarios SET cantidad_cobros = 1 WHERE cantidad_cobros = 0');
+    await query('ALTER TABLE honorarios ALTER COLUMN cantidad_cobros SET DEFAULT 1');
+  }
+}
+
+/**
+ * Rebanada 114: fija `cantidad_cobros` de los honorarios que ya tienen cobros, sin tocar ningún monto. Si lo cobrado ya
+ * es igual al total, N es la cantidad de cobros; si es menos, N es esa cantidad más uno (queda un cobro por registrar,
+ * mínimo 2 en total). Sin cobros se queda en 1. Calcula siempre desde los cobros, así que repetirla da lo mismo. Corre
+ * solo al crear la columna; `ids` (opcional) limita el cambio a esas filas.
+ * @param {number[]|null} [ids]
+ */
+async function asignarCantidadDeCobros(ids = null) {
+  const filtro = ids ? `WHERE h.id IN (${ids.map(() => '?').join(', ')})` : '';
+  await query(
+    `UPDATE honorarios h
+       JOIN (SELECT honorario_id, COUNT(*) AS cobros, SUM(monto) AS cobrado FROM honorario_cobros GROUP BY honorario_id) c
+         ON c.honorario_id = h.id
+        SET h.cantidad_cobros = LEAST(12, IF(c.cobrado >= h.honorarios_total, c.cobros, c.cobros + 1)) ${filtro}`,
+    ids ?? [],
+  );
+}
+
+/**
+ * Rebanada 113: convierte `fecha_cobro_1` y `fecha_cobro_2` en cobros con monto, en las filas que aún no tienen
+ * ningún cobro (por eso repetirla no duplica). Con las dos fechas, el total se reparte en dos mitades en centavos:
+ * el primero toma el redondeo hacia abajo y el segundo el resto, de modo que sumen exactamente el total; con solo la
+ * primera, un cobro por el total completo. Nunca crea un cobro de 0.00. Corre solo al crear la tabla; `ids`
+ * (opcional) limita la migración a esas filas.
+ * @param {number[]|null} [ids]
+ */
+async function migrarCobrosDeFechas(ids = null) {
+  const filtro = ids ? `AND h.id IN (${ids.map(() => '?').join(', ')})` : '';
+  const filas = await query(
+    `SELECT h.id, h.creado_por, h.honorarios_total,
+            DATE_FORMAT(h.fecha_cobro_1, '%Y-%m-%d') AS fecha_cobro_1,
+            DATE_FORMAT(h.fecha_cobro_2, '%Y-%m-%d') AS fecha_cobro_2
+       FROM honorarios h
+      WHERE h.fecha_cobro_1 IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM honorario_cobros c WHERE c.honorario_id = h.id) ${filtro}`,
+    ids ?? [],
+  );
+  const aTexto = (centavos) => `${centavos / 100n}.${String(centavos % 100n).padStart(2, '0')}`;
+  for (const fila of filas) {
+    const [enteros, decimales = ''] = String(fila.honorarios_total).split('.');
+    const total = BigInt(enteros) * 100n + BigInt(decimales.padEnd(2, '0').slice(0, 2));
+    const partes = fila.fecha_cobro_2
+      ? [
+          [fila.fecha_cobro_1, total / 2n],
+          [fila.fecha_cobro_2, total - total / 2n],
+        ]
+      : [[fila.fecha_cobro_1, total]];
+    for (const [fecha, centavos] of partes) {
+      if (centavos <= 0n) continue;
+      await query('INSERT INTO honorario_cobros (honorario_id, fecha, monto, creado_por) VALUES (?, ?, ?, ?)', [
+        fila.id,
+        fecha,
+        aTexto(centavos),
+        fila.creado_por,
+      ]);
+    }
+  }
+}
+
+/**
+ * Rebanada 111: copia `fecha_cobro` a `fecha_cobro_1` en las filas que aún no tienen cobro 1. Corre solo al crear la
+ * columna; `ids` (opcional) limita la copia a esas filas.
+ * @param {number[]|null} [ids]
+ */
+async function copiarFechaCobroAlCobro1(ids = null) {
+  const filtro = ids ? `AND id IN (${ids.map(() => '?').join(', ')})` : '';
+  await query(
+    `UPDATE honorarios SET fecha_cobro_1 = fecha_cobro WHERE fecha_cobro IS NOT NULL AND fecha_cobro_1 IS NULL ${filtro}`,
+    ids ?? [],
+  );
+}
+
+/**
+ * Rebanada 109: `pct = ROUND(participacion / honorarios_total * 100, 2)` (0 si el total es 0). Solo toca filas
+ * con los cuatro porcentajes en 0, así que nunca pisa un porcentaje ya capturado.
+ */
+async function convertirParticipacionesAPorcentaje() {
+  const aPorcentaje = (columna) => `IF(honorarios_total > 0, ROUND(${columna} / honorarios_total * 100, 2), 0)`;
+  await query(`
+    UPDATE honorarios
+       SET pct_encargado = ${aPorcentaje('participacion_encargado')},
+           pct_equipo = ${aPorcentaje('participacion_equipo')},
+           pct_alex = ${aPorcentaje('participacion_alex')}
+     WHERE pct_encargado = 0 AND pct_equipo = 0 AND pct_alex = 0 AND pct_otros = 0
   `);
 }
 
@@ -862,10 +1113,54 @@ async function migrarCumplimientos() {
       CONSTRAINT fk_cumplimientos_actualizado_por FOREIGN KEY (actualizado_por) REFERENCES usuarios(id) ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
   `);
+  // Rebanada 124: bitácora de cambios de cada celda. Una fila por guardado que cambió algo, con el valor anterior y el
+  // nuevo; de las observaciones solo se marca que cambiaron (`cambio_observaciones`) para no duplicar texto largo.
+  // Se borra en cascada con el cliente o la obligación; si la cuenta se borra, `usuario_id` queda en NULL.
+  await query(`
+    CREATE TABLE IF NOT EXISTS cumplimientos_historial (
+      id BIGINT AUTO_INCREMENT PRIMARY KEY,
+      cliente_id INT NOT NULL,
+      obligacion_id INT NOT NULL,
+      periodo CHAR(7) NOT NULL,
+      usuario_id INT NULL,
+      origen ENUM('celda','masivo') NOT NULL,
+      estado_anterior ENUM('pendiente','en_proceso','presentado','pagado','no_aplica') NULL,
+      estado_nuevo ENUM('pendiente','en_proceso','presentado','pagado','no_aplica') NOT NULL,
+      fecha_limite_anterior DATE NULL,
+      fecha_limite_nueva DATE NULL,
+      fecha_cumplimiento_anterior DATE NULL,
+      fecha_cumplimiento_nueva DATE NULL,
+      cambio_observaciones TINYINT(1) NOT NULL DEFAULT 0,
+      creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_cumplimientos_historial_celda (cliente_id, obligacion_id, periodo, id),
+      KEY idx_cumplimientos_historial_usuario (usuario_id),
+      CONSTRAINT fk_cumplimientos_historial_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE,
+      CONSTRAINT fk_cumplimientos_historial_obligacion FOREIGN KEY (obligacion_id) REFERENCES cumplimiento_obligaciones(id) ON DELETE CASCADE,
+      CONSTRAINT fk_cumplimientos_historial_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
   for (const nombre of OBLIGACIONES_INICIALES) {
     await query('INSERT IGNORE INTO cumplimiento_obligaciones (nombre) VALUES (?)', [nombre]);
   }
+  // Rebanada 120: día del mes siguiente en que vence cada obligación. Los días iniciales se escriben solo al crear la
+  // columna: después el despacho los ajusta en la base y el seed no los pisa.
+  if (!(await columnaExiste('cumplimiento_obligaciones', 'dia_limite'))) {
+    await query('ALTER TABLE cumplimiento_obligaciones ADD COLUMN dia_limite TINYINT NULL');
+    for (const [nombre, dia] of Object.entries(DIAS_LIMITE_INICIALES)) {
+      await query('UPDATE cumplimiento_obligaciones SET dia_limite = ? WHERE nombre = ?', [dia, nombre]);
+    }
+  }
 }
+
+// Día 17 del mes siguiente (pagos provisionales, DIOT, retenciones y cuotas del IMSS). Las demás obligaciones quedan
+// sin día porque su fecha depende del caso (estado, régimen, RFC) y el despacho las captura a mano.
+const DIAS_LIMITE_INICIALES = {
+  'Pago provisional de ISR': 17,
+  'IVA mensual': 17,
+  DIOT: 17,
+  'Retenciones de ISR/IVA enteradas': 17,
+  'Cuotas IMSS (SUA)': 17,
+};
 
 // Catálogo inicial de obligaciones mensuales (el despacho valida fechas y reglas fiscales antes de usarlo en serio).
 const OBLIGACIONES_INICIALES = [
@@ -1205,4 +1500,10 @@ module.exports = {
   verificarSeedDemoEnProduccion,
   asegurarIndiceUnicoNombre,
   rellenarClienteId,
+  migrarHonorarios,
+  migrarProyectos,
+  convertirParticipacionesAPorcentaje,
+  copiarFechaCobroAlCobro1,
+  migrarCobrosDeFechas,
+  asignarCantidadDeCobros,
 };

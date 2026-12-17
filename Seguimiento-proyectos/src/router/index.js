@@ -15,6 +15,7 @@ import ContadorDashboardPage from '../pages/ContadorDashboardPage.vue'
 import AjustesPage from '../pages/AjustesPage.vue'
 import CountersDirectoryPage from '../pages/CountersDirectoryPage.vue'
 import HonorariosPage from '../pages/HonorariosPage.vue'
+import ProyectosPage from '../pages/ProyectosPage.vue'
 import JuntasPage from '../pages/JuntasPage.vue'
 import LoginPage from '../pages/LoginPage.vue'
 import MyCasesPage from '../pages/MyCasesPage.vue'
@@ -29,7 +30,12 @@ import { decidirAcceso } from '../utils/accessRules.js'
 import { PROFILES } from '../utils/constants.js'
 import { accessDenied, arranqueFallido } from './accessState.js'
 import ModulosPage from '../pages/ModulosPage.vue'
-import { MODULOS, puedeAbrirAjustes, vistaInicialDocumentos } from '../utils/modulos.js'
+import {
+  MODULOS,
+  nivelDeSeccionSeguimiento,
+  puedeAbrirAjustes,
+  vistaInicialDocumentos,
+} from '../utils/modulos.js'
 import { puedeVerHonorarios } from '../utils/honorarios.js'
 import { nivelEn } from '../utils/permisos.js'
 
@@ -222,7 +228,7 @@ const routes = [
         },
       },
       {
-        // Honorarios por mes (66c). Con `lectura`, solo entra quien es encargado de alguna fila (lo decide la guardia).
+        // Honorarios por mes (66c). Desde la 107 solo entra quien tiene nivel `edicion` (lo decide la guardia).
         path: 'honorarios',
         name: 'honorarios',
         component: HonorariosPage,
@@ -232,6 +238,19 @@ const routes = [
           modulo: MODULOS.seguimiento,
           seccion: 'honorarios',
           titulo: 'Honorarios',
+        },
+      },
+      {
+        // Proyectos especiales (128). El nivel de la sección decide: `lectura` consulta y `edicion` crea y edita.
+        path: 'proyectos',
+        name: 'proyectos',
+        component: ProyectosPage,
+        meta: {
+          requiereSesion: true,
+          perfil: [PROFILES.administrador, PROFILES.administrativo, PROFILES.contador],
+          modulo: MODULOS.seguimiento,
+          seccion: 'proyectos',
+          titulo: 'Proyectos especiales',
         },
       },
       {
@@ -500,10 +519,15 @@ export default defineRouter((/* { store, ssrContext } */) => {
       ) {
         return { name: 'documentos', replace: true }
       }
-      if (to.meta.seccion && nivelEn(sesion, to.meta.modulo, to.meta.seccion) === 'sin_acceso') {
-        accessDenied.value = true
+      if (to.meta.seccion) {
+        // En Seguimiento, «Resumen del despacho» (105) también abre «Resumen del equipo».
+        const nivel =
+          to.meta.modulo === MODULOS.seguimiento
+            ? nivelDeSeccionSeguimiento(sesion, to.meta.seccion)
+            : nivelEn(sesion, to.meta.modulo, to.meta.seccion)
+        if (nivel === 'sin_acceso') accessDenied.value = true
       }
-      // «Honorarios» con `lectura`: solo para quien es encargado de alguna fila (el backend responde 403 al resto).
+      // «Honorarios» solo con nivel `edicion` (el backend responde 403 al resto).
       if (to.meta.seccion === 'honorarios' && !puedeVerHonorarios(sesion)) {
         accessDenied.value = true
       }

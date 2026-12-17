@@ -1,6 +1,8 @@
 const { query, conTransaccion } = require('../config/db');
 const { condicionDeElegibles } = require('./ClienteModel');
 const { fechasDeCorte } = require('../utils/semaforoCumplimiento');
+const { calcularFechaLimite } = require('../utils/fechaLimiteCumplimiento');
+const { formatearFechaISO } = require('../utils/dateUtils');
 
 /**
  * Cumplimientos fiscales (rebanada 104a): catálogo de obligaciones y obligaciones que aplican a cada cliente.
@@ -14,6 +16,28 @@ const { fechasDeCorte } = require('../utils/semaforoCumplimiento');
 async function listarObligaciones() {
   const filas = await query('SELECT id, nombre FROM cumplimiento_obligaciones WHERE activo = 1 ORDER BY id ASC');
   return filas.map((fila) => ({ id: fila.id, nombre: fila.nombre }));
+}
+
+/**
+ * Rebanada 121: obligaciones activas con su día límite (día del mes siguiente; null = captura manual), para Ajustes.
+ * @returns {Promise<Array<{ id: number, nombre: string, dia_limite: number|null }>>}
+ */
+async function listarObligacionesConDia() {
+  const filas = await query('SELECT id, nombre, dia_limite FROM cumplimiento_obligaciones WHERE activo = 1 ORDER BY id ASC');
+  return filas.map((fila) => ({ id: fila.id, nombre: fila.nombre, dia_limite: fila.dia_limite }));
+}
+
+/**
+ * Rebanada 121: cambia solo el día límite de una obligación activa.
+ * @param {number} id - Id de la obligación.
+ * @param {number|null} dia - Entero 1–31 o null.
+ * @returns {Promise<{ id: number, nombre: string, dia_limite: number|null }|null>} La obligación ya actualizada, o null si no existe o está inactiva.
+ */
+async function actualizarDiaLimite(id, dia) {
+  const resultado = await query('UPDATE cumplimiento_obligaciones SET dia_limite = ? WHERE id = ? AND activo = 1', [dia, id]);
+  if (!resultado.affectedRows) return null;
+  const [fila] = await query('SELECT id, nombre, dia_limite FROM cumplimiento_obligaciones WHERE id = ?', [id]);
+  return { id: fila.id, nombre: fila.nombre, dia_limite: fila.dia_limite };
 }
 
 /**
@@ -153,16 +177,41 @@ async function listarContadoresConClientes() {
 }
 
 /**
+ * Rebanada 120: crea las celdas que faltan del mes en curso con la fecha límite propuesta, para que los totales y los
+ * avisos cuenten lo vencido sin esperar a que alguien capture cada celda. Solo toca las obligaciones con `dia_limite`,
+ * los clientes activos y las parejas cliente-obligación sin fila (`INSERT IGNORE` sobre la llave única: repetible y
+ * sin pisar nada capturado). En otros meses no hace nada, para no llenar de pendientes los meses anteriores a Cumplimientos.
+ * @param {string} periodo - AAAA-MM del tablero.
+ * @param {Date} hoy - Fecha local de hoy.
+ */
+async function generarCeldasDelMes(periodo, hoy) {
+  if (periodo !== formatearFechaISO(hoy).slice(0, 7)) return;
+  const conDia = await query('SELECT id, dia_limite FROM cumplimiento_obligaciones WHERE activo = 1 AND dia_limite IS NOT NULL');
+  for (const obligacion of conDia) {
+    const fecha = calcularFechaLimite(periodo, obligacion.dia_limite);
+    if (!fecha) continue;
+    await query(
+      `INSERT IGNORE INTO cumplimientos (cliente_id, obligacion_id, periodo, estado, fecha_limite)
+       SELECT co.cliente_id, co.obligacion_id, ?, 'pendiente', ?
+       FROM cliente_obligaciones co JOIN clientes c ON c.id = co.cliente_id AND c.activo = 1
+       WHERE co.obligacion_id = ?`,
+      [periodo, fecha, obligacion.id]
+    );
+  }
+}
+
+/**
  * Tablero del mes: clientes activos del alcance (con búsqueda, filtros y paginación) y, por cada uno, sus obligaciones
  * activas con la fila del periodo si existe (si no, `pendiente` sin fechas). Un cliente sin obligaciones sale con lista vacía.
  * @param {string} periodo - AAAA-MM ya validado.
  * @param {{ id: number|string, rol: string }} usuario - `req.user`.
- * @param {{ q: string, pagina: number, limite: number, contadorId?: number|null, semaforo?: string|null, conTotales?: boolean }} opciones
+ * @param {{ q: string, pagina: number, limite: number, contadorId?: number|null, semaforo?: string|null, conTotales?: boolean, orden?: 'nombre'|'fecha_limite' }} opciones
  *   Ya acotadas y validadas por el controlador (`contadorId` y `conTotales` solo con alcance total).
  * @param {Date} [hoy] - Fecha local de hoy (se inyecta en pruebas).
  * @returns {Promise<{ total: number, clientes: Array<Object>, totales?: Object }>}
  */
-async function listarTablero(periodo, usuario, { q, pagina, limite, contadorId = null, semaforo = null, conTotales = false }, hoy = new Date()) {
+async function listarTablero(periodo, usuario, { q, pagina, limite, contadorId = null, semaforo = null, conTotales = false, orden = 'nombre' }, hoy = new Date()) {
+  await generarCeldasDelMes(periodo, hoy);
   const condicion = condicionDeElegibles(usuario);
   const corte = fechasDeCorte(hoy);
   let donde = `clientes.activo = 1 AND ${condicion.sql}`;
@@ -184,9 +233,19 @@ async function listarTablero(periodo, usuario, { q, pagina, limite, contadorId =
   const totales = conTotales ? await totalesDelTablero(periodo, { condicion, contadorId, corte }) : null;
   const incluirTotales = (resultado) => (totales ? { ...resultado, totales } : resultado);
   const [{ total }] = await query(`SELECT COUNT(*) AS total FROM clientes WHERE ${donde}`, params);
+  // Rebanada 122: con `fecha_limite`, primero la fecha abierta más cercana del mes; sin ninguna, al final; empate por nombre.
+  const fechaMasCercana = `(SELECT MIN(cu.fecha_limite) FROM cliente_obligaciones co
+      JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1
+      JOIN cumplimientos cu ON cu.cliente_id = co.cliente_id AND cu.obligacion_id = co.obligacion_id AND cu.periodo = ?
+      WHERE co.cliente_id = clientes.id AND cu.estado IN ('pendiente', 'en_proceso') AND cu.fecha_limite IS NOT NULL)`;
+  const ordenSql =
+    orden === 'fecha_limite'
+      ? `${fechaMasCercana} IS NULL ASC, ${fechaMasCercana} ASC, nombre ASC, id ASC`
+      : 'nombre ASC, id ASC';
+  const paramsOrden = orden === 'fecha_limite' ? [periodo, periodo] : [];
   const clientes = await query(
-    `SELECT id, clave, nombre FROM clientes WHERE ${donde} ORDER BY nombre ASC, id ASC LIMIT ? OFFSET ?`,
-    [...params, limite, (pagina - 1) * limite]
+    `SELECT id, clave, nombre FROM clientes WHERE ${donde} ORDER BY ${ordenSql} LIMIT ? OFFSET ?`,
+    [...params, ...paramsOrden, limite, (pagina - 1) * limite]
   );
   if (clientes.length === 0) return incluirTotales({ total: Number(total), clientes: [] });
 
@@ -216,6 +275,128 @@ async function listarTablero(periodo, usuario, { q, pagina, limite, contadorId =
 }
 
 /**
+ * Rebanada 124: lee la celda guardada y la bloquea hasta el final de la transacción, para compararla con lo que se va a escribir.
+ * @param {Function} ejecutar - Función de la transacción.
+ * @returns {Promise<{ estado: string, fecha_limite: string|null, fecha_cumplimiento: string|null, observaciones: string|null }|null>}
+ *   null si la celda todavía no existe.
+ */
+async function leerCeldaGuardada(ejecutar, clienteId, obligacionId, periodo) {
+  const [fila] = await ejecutar(
+    `SELECT estado, observaciones, DATE_FORMAT(fecha_limite, '%Y-%m-%d') AS fecha_limite,
+            DATE_FORMAT(fecha_cumplimiento, '%Y-%m-%d') AS fecha_cumplimiento
+     FROM cumplimientos WHERE cliente_id = ? AND obligacion_id = ? AND periodo = ? FOR UPDATE`,
+    [clienteId, obligacionId, periodo]
+  );
+  return fila ? { ...fila, observaciones: fila.observaciones || null } : null;
+}
+
+// Una celda que no existe se ve como «Pendiente» sin datos: guardarla así no es un cambio.
+const CELDA_VACIA = { estado: 'pendiente', fecha_limite: null, fecha_cumplimiento: null, observaciones: null };
+
+/**
+ * Rebanada 124: escribe en `cumplimientos_historial` una fila con lo que cambió, solo si algo cambió de verdad. Usa la
+ * función de la transacción de quien guarda, así el historial y la celda se confirman o se revierten juntos.
+ * @param {Function} ejecutar - Función de la transacción.
+ * @param {{ clienteId: number, obligacionId: number, periodo: string, usuarioId: number, origen: 'celda'|'masivo',
+ *   antes: Object|null, despues: Object }} datos - `antes` es la celda guardada (null si no existía) y `despues`, lo que queda.
+ * @returns {Promise<boolean>} true si se escribió una fila.
+ */
+async function registrarCambioDeCelda(ejecutar, { clienteId, obligacionId, periodo, usuarioId, origen, antes, despues }) {
+  const base = antes || CELDA_VACIA;
+  const cambioObservaciones = (base.observaciones || null) !== (despues.observaciones || null);
+  const cambio =
+    base.estado !== despues.estado ||
+    (base.fecha_limite || null) !== (despues.fecha_limite || null) ||
+    (base.fecha_cumplimiento || null) !== (despues.fecha_cumplimiento || null) ||
+    cambioObservaciones;
+  if (!cambio) return false;
+  await ejecutar(
+    `INSERT INTO cumplimientos_historial
+       (cliente_id, obligacion_id, periodo, usuario_id, origen, estado_anterior, estado_nuevo,
+        fecha_limite_anterior, fecha_limite_nueva, fecha_cumplimiento_anterior, fecha_cumplimiento_nueva, cambio_observaciones)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      clienteId,
+      obligacionId,
+      periodo,
+      usuarioId,
+      origen,
+      antes ? antes.estado : null,
+      despues.estado,
+      antes ? antes.fecha_limite || null : null,
+      despues.fecha_limite || null,
+      antes ? antes.fecha_cumplimiento || null : null,
+      despues.fecha_cumplimiento || null,
+      cambioObservaciones ? 1 : 0,
+    ]
+  );
+  return true;
+}
+
+const LIMITE_HISTORIAL = 50;
+
+/**
+ * Rebanada 124: últimos cambios de una celda, el más reciente primero. Si la cuenta de quien cambió ya no existe,
+ * su nombre sale como «Usuario eliminado». Las observaciones solo traen el indicador `cambio_observaciones`.
+ * @param {number} clienteId - Id del cliente (ya verificado en el alcance).
+ * @param {number} obligacionId - Id de la obligación.
+ * @param {string} periodo - AAAA-MM.
+ * @returns {Promise<Object[]>} Hasta 50 entradas; fechas en AAAA-MM-DD y `creado_en` en hora local AAAA-MM-DD HH:mm:ss.
+ */
+async function listarHistorial(clienteId, obligacionId, periodo) {
+  const filas = await query(
+    `SELECT h.id, h.origen, h.estado_anterior, h.estado_nuevo, h.cambio_observaciones,
+            DATE_FORMAT(h.fecha_limite_anterior, '%Y-%m-%d') AS fecha_limite_anterior,
+            DATE_FORMAT(h.fecha_limite_nueva, '%Y-%m-%d') AS fecha_limite_nueva,
+            DATE_FORMAT(h.fecha_cumplimiento_anterior, '%Y-%m-%d') AS fecha_cumplimiento_anterior,
+            DATE_FORMAT(h.fecha_cumplimiento_nueva, '%Y-%m-%d') AS fecha_cumplimiento_nueva,
+            DATE_FORMAT(h.creado_en, '%Y-%m-%d %H:%i:%s') AS creado_en,
+            COALESCE(u.nombre, 'Usuario eliminado') AS usuario_nombre
+     FROM cumplimientos_historial h LEFT JOIN usuarios u ON u.id = h.usuario_id
+     WHERE h.cliente_id = ? AND h.obligacion_id = ? AND h.periodo = ?
+     ORDER BY h.id DESC LIMIT ${LIMITE_HISTORIAL}`,
+    [clienteId, obligacionId, periodo]
+  );
+  return filas.map((fila) => ({ ...fila, id: Number(fila.id), cambio_observaciones: fila.cambio_observaciones === 1 }));
+}
+
+const TOPE_EXPORTACION = 5000;
+
+/**
+ * Rebanada 124: el tablero del mes completo (sin página) con RFC y contadores de cada cliente, para el CSV. Usa las mismas
+ * reglas de alcance, búsqueda y filtros del listado.
+ * @param {string} periodo - AAAA-MM.
+ * @param {{ id: number|string, rol: string }} usuario - `req.user`.
+ * @param {{ q: string, contadorId?: number|null, semaforo?: string|null, orden?: string }} opciones - Ya validadas.
+ * @returns {Promise<{ demasiados: true }|{ obligaciones: Array<{ id: number, nombre: string }>, clientes: Object[] }>}
+ *   `demasiados` si el filtro trae más de 5000 clientes.
+ */
+async function exportarTablero(periodo, usuario, opciones) {
+  const { total, clientes } = await listarTablero(periodo, usuario, { ...opciones, pagina: 1, limite: TOPE_EXPORTACION, conTotales: false });
+  if (total > TOPE_EXPORTACION) return { demasiados: true };
+  const obligaciones = await listarObligaciones();
+  if (clientes.length === 0) return { obligaciones, clientes: [] };
+  const marcas = clientes.map(() => '?').join(', ');
+  const ids = clientes.map((cliente) => cliente.id);
+  const rfcs = new Map((await query(`SELECT id, rfc FROM clientes WHERE id IN (${marcas})`, ids)).map((fila) => [Number(fila.id), fila.rfc]));
+  const contadores = new Map();
+  const filas = await query(
+    `SELECT cc.cliente_id, u.nombre FROM cliente_contador cc JOIN usuarios u ON u.id = cc.usuario_id
+     WHERE cc.cliente_id IN (${marcas}) ORDER BY u.nombre ASC, u.id ASC`,
+    ids
+  );
+  for (const fila of filas) {
+    const lista = contadores.get(Number(fila.cliente_id)) || [];
+    lista.push(fila.nombre);
+    contadores.set(Number(fila.cliente_id), lista);
+  }
+  return {
+    obligaciones,
+    clientes: clientes.map((cliente) => ({ ...cliente, rfc: rfcs.get(Number(cliente.id)) || null, contadores: contadores.get(Number(cliente.id)) || [] })),
+  };
+}
+
+/**
  * Guarda (inserta o actualiza) la celda de un cliente, obligación y mes. Una sola fila por combinación.
  * @param {number} clienteId - Id del cliente.
  * @param {number} obligacionId - Id de la obligación.
@@ -233,6 +414,7 @@ async function guardarCelda(clienteId, obligacionId, periodo, datos, usuario) {
       [clienteId, obligacionId]
     );
     if (asignada.length === 0) return { noAsignada: true };
+    const antes = await leerCeldaGuardada(ejecutar, clienteId, obligacionId, periodo);
     await ejecutar(
       `INSERT INTO cumplimientos (cliente_id, obligacion_id, periodo, estado, fecha_limite, fecha_cumplimiento, observaciones, actualizado_por)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -240,6 +422,15 @@ async function guardarCelda(clienteId, obligacionId, periodo, datos, usuario) {
          fecha_cumplimiento = VALUES(fecha_cumplimiento), observaciones = VALUES(observaciones), actualizado_por = VALUES(actualizado_por)`,
       [clienteId, obligacionId, periodo, datos.estado, datos.fecha_limite, datos.fecha_cumplimiento, datos.observaciones, Number(usuario.id)]
     );
+    await registrarCambioDeCelda(ejecutar, {
+      clienteId,
+      obligacionId,
+      periodo,
+      usuarioId: Number(usuario.id),
+      origen: 'celda',
+      antes,
+      despues: datos,
+    });
     const [fila] = await ejecutar(
       `SELECT obligacion_id, periodo, estado, observaciones,
               DATE_FORMAT(fecha_limite, '%Y-%m-%d') AS fecha_limite,
@@ -252,4 +443,93 @@ async function guardarCelda(clienteId, obligacionId, periodo, datos, usuario) {
   });
 }
 
-module.exports = { listarContadoresConClientes, listarObligaciones, clienteEnAlcance, obligacionesDeCliente, reemplazarObligaciones, listarTablero, guardarCelda };
+/**
+ * Rebanada 123: marca una obligación como presentada o pagada en varios clientes del mes (todo o nada por transacción).
+ * Solo aplica a clientes activos del alcance con la obligación asignada; a los demás los omite con su motivo
+ * (`fuera_de_alcance` incluye ids inexistentes e inactivos, para no revelar cuáles existen). Escribe solo estado,
+ * fecha de cumplimiento y `actualizado_por`: no toca observaciones ni la fecha límite de una celda que ya existe; si la
+ * celda no existe nace con la fecha límite propuesta del catálogo (o sin ella).
+ * @param {{ periodo: string, obligacionId: number, estado: 'presentado'|'pagado', fechaCumplimiento: string, clienteIds: number[] }} datos
+ * @param {{ id: number|string, rol: string }} usuario - `req.user`.
+ * @returns {Promise<{ obligacionInvalida: true }|{ actualizados: number, omitidos: Array<{ cliente_id: number, motivo: string }> }>}
+ */
+async function guardarMasivo({ periodo, obligacionId, estado, fechaCumplimiento, clienteIds }, usuario) {
+  return conTransaccion(async (ejecutar) => {
+    const [obligacion] = await ejecutar('SELECT dia_limite FROM cumplimiento_obligaciones WHERE id = ? AND activo = 1', [obligacionId]);
+    if (!obligacion) return { obligacionInvalida: true };
+    const marcas = clienteIds.map(() => '?').join(', ');
+    const condicion = condicionDeElegibles(usuario);
+    const enAlcance = await ejecutar(`SELECT id FROM clientes WHERE activo = 1 AND id IN (${marcas}) AND ${condicion.sql}`, [
+      ...clienteIds,
+      ...condicion.params,
+    ]);
+    const idsEnAlcance = new Set(enAlcance.map((fila) => Number(fila.id)));
+    const asignados = new Set(
+      (await ejecutar(`SELECT cliente_id FROM cliente_obligaciones WHERE obligacion_id = ? AND cliente_id IN (${marcas})`, [obligacionId, ...clienteIds])).map(
+        (fila) => Number(fila.cliente_id)
+      )
+    );
+    const fechaLimite = calcularFechaLimite(periodo, obligacion.dia_limite);
+    // Rebanada 124: lo guardado antes, para escribir en el historial solo lo que cambia.
+    const previas = new Map(
+      (
+        await ejecutar(
+          `SELECT cliente_id, estado, observaciones, DATE_FORMAT(fecha_limite, '%Y-%m-%d') AS fecha_limite,
+                  DATE_FORMAT(fecha_cumplimiento, '%Y-%m-%d') AS fecha_cumplimiento
+           FROM cumplimientos WHERE obligacion_id = ? AND periodo = ? AND cliente_id IN (${marcas}) FOR UPDATE`,
+          [obligacionId, periodo, ...clienteIds]
+        )
+      ).map((fila) => [Number(fila.cliente_id), { ...fila, observaciones: fila.observaciones || null }])
+    );
+    const omitidos = [];
+    let actualizados = 0;
+    for (const clienteId of clienteIds) {
+      if (!idsEnAlcance.has(clienteId)) {
+        omitidos.push({ cliente_id: clienteId, motivo: 'fuera_de_alcance' });
+      } else if (!asignados.has(clienteId)) {
+        omitidos.push({ cliente_id: clienteId, motivo: 'sin_obligacion' });
+      } else {
+        await ejecutar(
+          `INSERT INTO cumplimientos (cliente_id, obligacion_id, periodo, estado, fecha_limite, fecha_cumplimiento, actualizado_por)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE estado = VALUES(estado), fecha_cumplimiento = VALUES(fecha_cumplimiento), actualizado_por = VALUES(actualizado_por)`,
+          [clienteId, obligacionId, periodo, estado, fechaLimite, fechaCumplimiento, Number(usuario.id)]
+        );
+        const antes = previas.get(clienteId) || null;
+        await registrarCambioDeCelda(ejecutar, {
+          clienteId,
+          obligacionId,
+          periodo,
+          usuarioId: Number(usuario.id),
+          origen: 'masivo',
+          antes,
+          despues: {
+            estado,
+            fecha_limite: antes ? antes.fecha_limite : fechaLimite,
+            fecha_cumplimiento: fechaCumplimiento,
+            observaciones: antes ? antes.observaciones : null,
+          },
+        });
+        actualizados += 1;
+      }
+    }
+    return { actualizados, omitidos };
+  });
+}
+
+module.exports = {
+  listarContadoresConClientes,
+  listarObligaciones,
+  listarObligacionesConDia,
+  actualizarDiaLimite,
+  clienteEnAlcance,
+  obligacionesDeCliente,
+  reemplazarObligaciones,
+  listarTablero,
+  guardarCelda,
+  guardarMasivo,
+  registrarCambioDeCelda,
+  listarHistorial,
+  exportarTablero,
+  TOPE_EXPORTACION,
+};

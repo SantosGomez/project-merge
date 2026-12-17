@@ -91,9 +91,18 @@ describe('Honorarios usa las clases nuevas (90)', () => {
 })
 
 describe('campos del formulario de honorarios (90)', () => {
-  it('los montos llevan prefijo $ y Año, Concepto y los montos llevan icono', () => {
-    assert.equal((formulario.match(/prefix="\$"/g) || []).length, 4)
-    for (const id of ['anio', 'concepto', 'total', 'part-encargado', 'part-equipo', 'part-alex']) {
+  it('el total lleva prefijo $, las participaciones sufijo % (109) y todos llevan icono', () => {
+    assert.equal((formulario.match(/prefix="\$"/g) || []).length, 1)
+    assert.equal((formulario.match(/suffix="%"/g) || []).length, 4)
+    for (const id of [
+      'anio',
+      'concepto',
+      'total',
+      'part-encargado',
+      'part-equipo',
+      'part-alex',
+      'part-otros',
+    ]) {
       const campo = formulario.match(
         new RegExp(
           `for="honorario-${id}"[\\s\\S]*?</q-input\\s*>|for="honorario-${id}"[\\s\\S]*?/>`,
@@ -101,7 +110,7 @@ describe('campos del formulario de honorarios (90)', () => {
       )?.[0]
       assert.match(campo ?? '', /#prepend><q-icon name="/, id)
     }
-    for (const id of ['horas', 'minutos', 'fecha-cobro']) {
+    for (const id of ['horas', 'minutos']) {
       const campo = formulario.match(new RegExp(`for="honorario-${id}"[\\s\\S]*?</q-input\\s*>`))
       assert.match(campo?.[0] ?? '', /#prepend><q-icon name="/, id)
     }

@@ -1,0 +1,107 @@
+// Novedades del sistema: lo que cambió en cada versión, para el popup que sale al entrar.
+// Es la única fuente: para anunciar una versión nueva se agrega un bloque ARRIBA de NOVEDADES.
+// Cada novedad dice a qué módulo pertenece y, si aplica, a qué sección: la persona solo ve las
+// de los módulos y secciones a los que tiene acceso (mismo nivel que usa el menú).
+// Funciones puras, sin Vue; el backend solo guarda qué versión vio cada persona.
+
+import { tieneNivel } from './permisos.js'
+
+/** Orden y nombre visible de los grupos del popup (también los usa el correo de novedades). */
+export const GRUPOS = [
+  { modulo: 'general', etiqueta: 'Para todos' },
+  { modulo: 'seguimiento', etiqueta: 'Seguimiento contable' },
+  { modulo: 'documentos', etiqueta: 'Recepción de documentos' },
+]
+
+/**
+ * Versiones del sistema, de la más nueva a la más vieja.
+ * `modulo`: 'general' (todos), 'seguimiento' o 'documentos'. `seccion` (opcional): sección del módulo
+ * (ver permisosCatalogo.js); si va, se necesita al menos nivel de lectura en ella.
+ * `imagenes` (opcional): capturas que solo usa el correo de novedades (Backend/src/utils/enviarNovedades.js); son archivos de
+ * Backend/src/assets/novedades/<versión>/. El popup las ignora.
+ */
+export const NOVEDADES = [
+  {
+    version: '2.1.0',
+    fecha: '2026-12-16',
+    titulo: 'Avisos de novedades y mejoras en Clientes',
+    items: [
+      {
+        modulo: 'general',
+        titulo: 'Aviso de novedades',
+        descripcion:
+          'Cuando haya una versión nueva verás un aviso como este con lo que cambió en los módulos que usas. Puedes volver a leerlo desde «Mi perfil».',
+        imagenes: ['popup-escritorio.png', 'popup-celular.png'],
+      },
+      {
+        modulo: 'seguimiento',
+        seccion: 'proyectos',
+        titulo: 'Proyectos especiales',
+        descripcion:
+          'Lleva el catálogo de proyectos especiales, registra las horas de cada proyecto y consulta el informe de gerencia.',
+        imagenes: ['proyectos-especiales.png'],
+      },
+      {
+        modulo: 'documentos',
+        seccion: 'clientes',
+        titulo: 'Tabla de Clientes más cómoda',
+        descripcion:
+          'La tabla de Clientes ya no se sale de la pantalla en tableta y en celular, y los botones de Direccionamiento tienen más aire.',
+      },
+    ],
+  },
+]
+
+/** Versión más reciente del sistema (la del primer bloque de NOVEDADES). */
+export const VERSION_ACTUAL = NOVEDADES[0].version
+
+/**
+ * Compara dos versiones 'X.Y.Z' número por número.
+ * @param {string} a
+ * @param {string} b
+ * @returns {number} Positivo si a es más nueva, negativo si es más vieja, 0 si son iguales.
+ */
+export const compararVersiones = (a, b) => {
+  const pa = String(a).split('.').map(Number)
+  const pb = String(b).split('.').map(Number)
+  for (let i = 0; i < 3; i += 1) {
+    const diferencia = (pa[i] || 0) - (pb[i] || 0)
+    if (diferencia !== 0) return diferencia
+  }
+  return 0
+}
+
+/** ¿Esta novedad le toca a la persona? Módulo y, si lo declara, al menos lectura en la sección. */
+const leToca = (sesion, item) => {
+  if (item.modulo === 'general') return true
+  if (!(sesion?.modulos ?? []).some((m) => m.modulo === item.modulo)) return false
+  return item.seccion ? tieneNivel(sesion, item.modulo, item.seccion, 'lectura') : true
+}
+
+/**
+ * Novedades que debe ver la persona: las versiones posteriores a la última que vio (sin historial,
+ * solo la más reciente), con las novedades de sus módulos y secciones, agrupadas por módulo.
+ * Una versión sin nada visible para ella se omite.
+ * @param {{ modulos?: Array, permisos?: Object }|null} sesion - store de sesión.
+ * @param {string|null} ultimaVista - última versión que vio, o null si ninguna.
+ * @param {Array} [lista] - catálogo (inyectable en pruebas).
+ * @returns {Array<{ version: string, fecha: string, titulo: string,
+ *   grupos: Array<{ modulo: string, etiqueta: string, items: Array }> }>}
+ */
+export const novedadesParaMostrar = (sesion, ultimaVista, lista = NOVEDADES) => {
+  const pendientes = ultimaVista
+    ? lista.filter((v) => compararVersiones(v.version, ultimaVista) > 0)
+    : lista.slice(0, 1)
+
+  return pendientes
+    .map((v) => ({
+      version: v.version,
+      fecha: v.fecha,
+      titulo: v.titulo,
+      grupos: GRUPOS.map((g) => ({
+        ...g,
+        items: v.items.filter((item) => item.modulo === g.modulo && leToca(sesion, item)),
+      })).filter((g) => g.items.length > 0),
+    }))
+    .filter((v) => v.grupos.length > 0)
+}

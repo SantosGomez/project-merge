@@ -31,13 +31,18 @@ const ESPERADO_SEGUIMIENTO = {
     usuarios_de_sistema: 'edicion',
   },
   directorio: { recepcionista: 'lectura' },
-  honorarios: { administrador: 'edicion', administrativo: 'edicion', contador: 'lectura' },
+  honorarios: { administrador: 'edicion', administrativo: 'edicion' },
   // Rebanada 75: por omisión solo quien ya edita clientes hoy; contador y administrativo la reciben por excepción.
   clientes_ajustes: { administrador: 'edicion', usuarios_de_sistema: 'edicion' },
   // Rebanada 100: ningún rol la tiene por omisión; contador y auxiliar la reciben por excepción.
   cartera_clientes: {},
   // Rebanada 104a: administrador y contador la editan por su rol; el auxiliar la recibe por excepción.
   cumplimientos: { administrador: 'edicion', contador: 'edicion' },
+  // Rebanada 105: ningún rol la tiene por omisión; solo el contador la recibe por excepción.
+  resumen_despacho: {},
+  // Rebanada 121: administrador y sistemas por su rol; un contador la recibe por excepción.
+  obligaciones_ajustes: { administrador: 'edicion', usuarios_de_sistema: 'edicion' },
+  proyectos: { administrador: 'edicion' },
 };
 const ROLES_SEGUIMIENTO = ['administrador', 'contador', 'auxiliar', 'recepcionista', 'administrativo', 'usuarios_de_sistema'];
 
@@ -73,6 +78,15 @@ describe('catálogo de permisos por sección', () => {
     );
   });
 
+  test('«Días límite de obligaciones (Ajustes)» solo la puede recibir el contador (121)', () => {
+    assert.strictEqual(puedeRecibirSeccion('seguimiento', 'contador', 'obligaciones_ajustes'), true);
+    for (const rol of ['administrador', 'usuarios_de_sistema', 'auxiliar', 'recepcionista', 'administrativo']) {
+      assert.strictEqual(puedeRecibirSeccion('seguimiento', rol, 'obligaciones_ajustes'), false, rol);
+    }
+    assert.strictEqual(nombreSeccionRestringida('obligaciones_ajustes'), 'Días límite de obligaciones (Ajustes)');
+    assert.strictEqual(quienesPuedenRecibir('seguimiento', 'obligaciones_ajustes'), 'contadores');
+  });
+
   test('«Modificar mi cartera de clientes» solo la pueden recibir contador y auxiliar (100)', () => {
     for (const rol of ['contador', 'auxiliar']) {
       assert.strictEqual(puedeRecibirSeccion('seguimiento', rol, 'cartera_clientes'), true, rol);
@@ -93,6 +107,15 @@ describe('catálogo de permisos por sección', () => {
     }
     assert.strictEqual(nombreSeccionRestringida('cumplimientos'), 'Cumplimientos');
     assert.strictEqual(quienesPuedenRecibir('seguimiento', 'cumplimientos'), 'administradores, contadores y auxiliares');
+  });
+
+  test('«Resumen del despacho» solo la puede recibir el contador y ningún rol la tiene por omisión (105)', () => {
+    assert.strictEqual(puedeRecibirSeccion('seguimiento', 'contador', 'resumen_despacho'), true);
+    for (const rol of ['administrador', 'auxiliar', 'usuarios_de_sistema', 'recepcionista', 'administrativo']) {
+      assert.strictEqual(puedeRecibirSeccion('seguimiento', rol, 'resumen_despacho'), false, rol);
+    }
+    assert.strictEqual(nombreSeccionRestringida('resumen_despacho'), 'Resumen del despacho');
+    assert.strictEqual(quienesPuedenRecibir('seguimiento', 'resumen_despacho'), 'contadores');
   });
 
   test('«Resumen» de Documentos solo lo puede recibir el administrador (97)', () => {
@@ -158,5 +181,19 @@ describe('catálogo de permisos por sección', () => {
     assert.strictEqual(nivelPorOmision('documentos', null, 'dashboard'), 'sin_acceso');
     assert.strictEqual(nivelPorOmision('nada', 'administrador', 'dashboard'), 'sin_acceso');
     assert.strictEqual(nivelPorOmision('documentos', 'administrador', 'nada'), 'sin_acceso');
+  });
+});
+
+describe('secciones que solo admiten sin acceso o edición (119)', () => {
+  test('solo «Honorarios» no admite lectura; el resto sí', () => {
+    const { SOLO_EDICION, admiteLectura } = require('../src/config/permisos');
+    assert.deepStrictEqual(SOLO_EDICION, { seguimiento: ['honorarios'] });
+    assert.strictEqual(admiteLectura('seguimiento', 'honorarios'), false);
+    for (const modulo of Object.keys(CATALOGO)) {
+      for (const seccion of seccionesDe(modulo)) {
+        if (modulo === 'seguimiento' && seccion === 'honorarios') continue;
+        assert.strictEqual(admiteLectura(modulo, seccion), true, `${modulo}/${seccion}`);
+      }
+    }
   });
 });

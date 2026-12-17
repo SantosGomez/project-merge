@@ -222,7 +222,16 @@ async function equipoDe(cuenta) {
   return { contadores, miembros: [...miembros] };
 }
 
+/**
+ * Todas las cuentas con rol auxiliar (modo despacho completo, 105), para listarlas como filas del resumen.
+ * @returns {Promise<Array<{id: number, nombre: string, rol: string}>>}
+ */
+async function listarTodosLosAuxiliares() {
+  return query("SELECT id, nombre, rol FROM usuarios WHERE rol = 'auxiliar' ORDER BY id");
+}
+
 module.exports = {
+  listarTodosLosAuxiliares,
   equipoDe,
   ajustarContadoresDeAuxiliar,
   idsDeContadoresDe,

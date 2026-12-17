@@ -122,7 +122,7 @@ describe('vencimientos de auditorías (rebanada 26)', () => {
       pagina,
       /import \{ listarAuditorias \} from '\.\.\/services\/auditoriaService\.js'/,
     )
-    assert.match(pagina, /listarAuditorias\(\)/)
+    assert.match(pagina, /listarAuditorias\(\{ propias: true \}\)/)
     assert.match(pagina, /vencimientosDeAuditorias\(/)
     assert.match(pagina, /session\.rol === 'contador'/)
   })

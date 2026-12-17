@@ -3,6 +3,7 @@
 
 import {
   CATALOGO,
+  admiteLectura,
   nivelPorOmision,
   puedeRecibirSeccion,
   quienesPuedenRecibir,
@@ -54,6 +55,21 @@ const SECCIONES = Object.freeze({
       nombre: 'Cumplimientos',
       ayuda: 'Seguimiento mensual de las obligaciones fiscales de cada cliente de su cartera.',
     },
+    obligaciones_ajustes: {
+      nombre: 'Días límite de obligaciones (Ajustes)',
+      ayuda:
+        'Cambiar en Ajustes el día del mes siguiente en que vence cada obligación de Cumplimientos. No crea ni borra obligaciones.',
+    },
+    proyectos: {
+      nombre: 'Proyectos especiales',
+      ayuda:
+        'Ver la lista de proyectos especiales (solo lectura) o también crearlos y editarlos, con su responsable y sus fechas.',
+    },
+    resumen_despacho: {
+      nombre: 'Resumen del despacho',
+      ayuda:
+        'Ver en «Resumen del equipo» todo el despacho: todos los contadores, auxiliares y casos. Con «Puede editar» también cambia la prioridad y pasa casos de cualquier persona. Ve las auditorías de todos, sin editar las ajenas.',
+    },
   },
   documentos: {
     recepcion: { nombre: 'Nueva recepción', ayuda: 'Recibir documentos de los clientes.' },
@@ -91,13 +107,20 @@ export const OPCIONES_NIVEL = Object.freeze([
  * @param {string|null} rol - Rol de la cuenta en el módulo.
  * @param {string} seccion
  */
-export const opcionesDeNivel = (modulo, rol, seccion) =>
-  puedeRecibirSeccion(modulo, rol, seccion)
+export const opcionesDeNivel = (modulo, rol, seccion, nivelActual) => {
+  // 119: una sección que no admite «Solo lectura» no la ofrece; si ya hay una excepción «lectura» guardada,
+  // se sigue mostrando (desactivada) para que el selector no enseñe el valor crudo.
+  const opciones = admiteLectura(modulo, seccion)
     ? OPCIONES_NIVEL
-    : OPCIONES_NIVEL.map((opcion) => ({
-        ...opcion,
-        disable: opcion.value !== nivelPorOmision(modulo, rol, seccion),
-      }))
+    : OPCIONES_NIVEL.filter((o) => o.value !== 'lectura' || nivelActual === 'lectura').map((o) =>
+        o.value === 'lectura' ? { ...o, disable: true } : o,
+      )
+  if (puedeRecibirSeccion(modulo, rol, seccion)) return opciones
+  return opciones.map((opcion) => ({
+    ...opcion,
+    disable: opcion.value !== nivelPorOmision(modulo, rol, seccion),
+  }))
+}
 
 /**
  * Nota corta bajo una sección del diálogo: por qué no se puede subir (65e) o qué no cambia «Puede editar».

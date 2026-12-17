@@ -151,13 +151,13 @@ describe('Rebanada 5: formularios', () => {
     const componente = leer('components/CaseFormDialog.vue')
     const plantilla = componente.split('<script')[0]
     assert.doesNotMatch(plantilla, /class="form-error"/)
-    // El cliente lo pinta SelectorCliente: el formulario le pasa su error y el selector lo muestra bajo el campo.
+    // El cliente lo pinta SelectorClienteCartera: el formulario le pasa su error y el selector lo muestra bajo el campo.
     assert.ok(
       plantilla.includes(`:error="errorDeCampo('client_required')"`),
       'error del selector de cliente',
     )
     assert.match(
-      leer('components/SelectorCliente.vue').split('<script')[0],
+      leer('components/SelectorClienteCartera.vue').split('<script')[0],
       /:error-message="error"/,
     )
     for (const codigos of [
