@@ -88,6 +88,75 @@
           <q-card flat class="tarjeta-doc q-mt-md">
             <q-card-section class="q-pt-lg">
               <q-form ref="formulario" @submit="onSubmit" class="q-gutter-y-md">
+                <!-- Borradores: arriba del formulario, para guardarlos o traerlos sin bajar hasta el final -->
+                <div class="row justify-end q-gutter-sm">
+                  <q-btn
+                    label="Borradores"
+                    icon="folder_open"
+                    no-caps
+                    flat
+                    :disable="formularioBloqueado || guardando"
+                    class="boton-tonal control-touch boton-presionable"
+                  >
+                    <q-badge v-if="borradores.length" color="primary" floating rounded>
+                      {{ borradores.length }}
+                    </q-badge>
+                    <q-menu transition-show="jump-down" transition-hide="jump-up" auto-close>
+                      <q-list style="min-width: 280px; max-width: 360px">
+                        <q-item v-if="!borradores.length">
+                          <q-item-section class="text-dg-texto-secundario">
+                            Aún no tienes borradores. Usa «Guardar borrador» para dejar una
+                            recepción a medias.
+                          </q-item-section>
+                        </q-item>
+                        <q-item
+                          v-for="b in borradores"
+                          :key="b.id"
+                          clickable
+                          @click="traerBorrador(b)"
+                        >
+                          <q-item-section>
+                            <q-item-label class="ellipsis text-weight-medium">
+                              {{ etiquetaDeBorrador(b, catalogos) }}
+                            </q-item-label>
+                            <q-item-label caption class="ellipsis">
+                              {{ b.datos.asunto || 'Sin asunto' }} ·
+                              {{ formatearFechaHora(b.actualizadoEn) }} · {{ b.autor }}
+                            </q-item-label>
+                          </q-item-section>
+                          <q-item-section side>
+                            <q-btn
+                              flat
+                              round
+                              dense
+                              icon="delete_outline"
+                              aria-label="Eliminar borrador"
+                              class="control-touch boton-presionable"
+                              @click.stop="confirmarEliminarBorrador(b)"
+                            >
+                              <q-tooltip>Eliminar borrador (no se puede deshacer)</q-tooltip>
+                            </q-btn>
+                          </q-item-section>
+                        </q-item>
+                      </q-list>
+                    </q-menu>
+                  </q-btn>
+                  <q-btn
+                    label="Guardar borrador"
+                    icon="save"
+                    no-caps
+                    flat
+                    :disable="formularioBloqueado || guardando || !claveDelFormulario(form)"
+                    :loading="guardandoBorrador"
+                    class="boton-tonal control-touch boton-presionable"
+                    @click="guardarBorrador"
+                  >
+                    <q-tooltip v-if="!claveDelFormulario(form)">
+                      Elige primero quién entrega
+                    </q-tooltip>
+                  </q-btn>
+                </div>
+
                 <!-- Sección 1: empieza por quién entrega (cliente o grupo, ambos en el mismo
                    modal) y, al elegirlo, se propone repetir su última recepción. -->
                 <div class="titulo-seccion row items-center">
@@ -832,71 +901,6 @@
                   </div>
                   <div class="col-12 col-sm-auto">
                     <div class="row justify-end q-gutter-sm">
-                      <q-btn
-                        label="Borradores"
-                        icon="folder_open"
-                        no-caps
-                        flat
-                        :disable="formularioBloqueado || guardando"
-                        class="boton-tonal control-touch boton-presionable"
-                      >
-                        <q-badge v-if="borradores.length" color="primary" floating rounded>
-                          {{ borradores.length }}
-                        </q-badge>
-                        <q-menu transition-show="jump-down" transition-hide="jump-up" auto-close>
-                          <q-list style="min-width: 280px; max-width: 360px">
-                            <q-item v-if="!borradores.length">
-                              <q-item-section class="text-dg-texto-secundario">
-                                Aún no tienes borradores. Usa «Guardar borrador» para dejar una
-                                recepción a medias.
-                              </q-item-section>
-                            </q-item>
-                            <q-item
-                              v-for="b in borradores"
-                              :key="b.id"
-                              clickable
-                              @click="traerBorrador(b)"
-                            >
-                              <q-item-section>
-                                <q-item-label class="ellipsis text-weight-medium">
-                                  {{ etiquetaDeBorrador(b, catalogos) }}
-                                </q-item-label>
-                                <q-item-label caption class="ellipsis">
-                                  {{ b.datos.asunto || 'Sin asunto' }} ·
-                                  {{ formatearFechaHora(b.actualizadoEn) }} · {{ b.autor }}
-                                </q-item-label>
-                              </q-item-section>
-                              <q-item-section side>
-                                <q-btn
-                                  flat
-                                  round
-                                  dense
-                                  icon="delete_outline"
-                                  aria-label="Eliminar borrador"
-                                  class="control-touch boton-presionable"
-                                  @click.stop="confirmarEliminarBorrador(b)"
-                                >
-                                  <q-tooltip>Eliminar borrador (no se puede deshacer)</q-tooltip>
-                                </q-btn>
-                              </q-item-section>
-                            </q-item>
-                          </q-list>
-                        </q-menu>
-                      </q-btn>
-                      <q-btn
-                        label="Guardar borrador"
-                        icon="save"
-                        no-caps
-                        flat
-                        :disable="formularioBloqueado || guardando || !claveDelFormulario(form)"
-                        :loading="guardandoBorrador"
-                        class="boton-tonal control-touch boton-presionable"
-                        @click="guardarBorrador"
-                      >
-                        <q-tooltip v-if="!claveDelFormulario(form)">
-                          Elige primero quién entrega
-                        </q-tooltip>
-                      </q-btn>
                       <q-btn
                         label="Limpiar"
                         no-caps
