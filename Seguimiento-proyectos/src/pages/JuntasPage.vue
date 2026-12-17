@@ -907,6 +907,8 @@ watch(
 
   .juntas-page__selector {
     min-width: 100%;
+    /* En columna, el flex-basis de 320 px sería el alto: se deja al contenido. */
+    flex: 0 0 auto;
   }
 }
 
