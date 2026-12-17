@@ -24,7 +24,7 @@ export const NOVEDADES = [
   {
     version: '2.1.0',
     fecha: '2026-12-16',
-    titulo: 'Proyectos especiales y avisos de novedades',
+    titulo: 'Avisos de novedades y mejoras en Clientes',
     items: [
       {
         modulo: 'general',

@@ -2,12 +2,20 @@
  * Correo de novedades de una versión. Usa el mismo catálogo que el popup de la app
  * (`Seguimiento-proyectos/src/utils/novedades.js`), así que anunciar una versión nueva no se escribe dos veces.
  *
- * Solo se envía a los destinatarios que se indican con `--para`: no existe lista por omisión ni «todos los usuarios».
- * Sin `--enviar` no se manda nada: muestra a quién iría y, con `--vista-previa`, guarda el cuerpo en un HTML.
+ * Dos formas de elegir a quién se envía (nunca hay lista por omisión):
+ * - `--para=a@x.com,b@x.com`: solo a esas direcciones, con todas las novedades de la versión.
+ * - `--todos`: a todas las cuentas de la base de datos a la que apunte `Backend/.env`, un correo por persona y solo con
+ *   las novedades de sus módulos y secciones (los mismos permisos que usa la app). Se omiten las cuentas `zz_test_`,
+ *   los correos con formato inválido, los de `--excluir=a@x.com,b@x.com`, los roles de `--excluir-roles=usuarios_de_sistema`
+ *   y a quien no le toque nada.
+ * Sin `--enviar` no se manda nada: muestra a quién iría y, con `--vista-previa`, guarda el cuerpo en un HTML. Con
+ * `--todos`, enviar exige `--confirmar=N` con el número de correos que dio la vista previa.
  *
  * Uso (desde `Backend/`):
  *   node src/utils/enviarNovedades.js 2.1.0 --para=a@ejemplo.com,b@ejemplo.com --vista-previa=vista.html
  *   node src/utils/enviarNovedades.js 2.1.0 --para=a@ejemplo.com,b@ejemplo.com --enviar
+ *   node src/utils/enviarNovedades.js 2.1.0 --todos --excluir=a@ejemplo.com --vista-previa=vista.html
+ *   node src/utils/enviarNovedades.js 2.1.0 --todos --excluir=a@ejemplo.com --excluir-roles=usuarios_de_sistema --enviar --confirmar=37
  *
  * Las capturas viven en `src/assets/novedades/<versión>/` y se incrustan en el correo (cid).
  * Para enviar se necesitan las variables `SMTP_*` en `Backend/.env`.
@@ -17,6 +25,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const nodemailer = require('nodemailer');
 const { armarUrlEnlace, escaparHtml, leerConfiguracionSmtp } = require('./correo');
+const { proyectosEspecialesHabilitados } = require('../config/modulos');
 
 const RUTA_IMAGENES = path.join(__dirname, '..', 'assets', 'novedades');
 const RUTA_ISOTIPO = path.join(__dirname, '..', 'assets', 'delgrow-isotipo.png');
@@ -126,27 +135,38 @@ function fechaLegible(iso) {
 
 /**
  * Arma asunto, HTML, texto plano y adjuntos (capturas incrustadas) del correo de una versión.
- * @param {{ version: string, novedades?: Array, sinImagenes?: boolean, enlace?: string }} opciones
- *   `novedades` y `sinImagenes` existen para las pruebas; `enlace` agrega el botón «Abrir Delgrow Flow».
- * @returns {Promise<{ asunto: string, html: string, texto: string, adjuntos: Array<{ filename: string, path: string, cid: string }> }>}
+ * @param {{ version: string, novedades?: Array, sinImagenes?: boolean, enlace?: string,
+ *   sesion?: { modulos: Array, permisos: Object } }} opciones
+ *   `novedades` y `sinImagenes` existen para las pruebas; `enlace` agrega el botón «Abrir Delgrow Flow». Con `sesion`
+ *   solo entran las novedades que le tocan a esa persona (igual que el popup de la app); sin ella, todas.
+ * @returns {Promise<null|{ asunto: string, html: string, texto: string, adjuntos: Array<{ filename: string, path: string, cid: string }> }>}
+ *   `null` si se pasó `sesion` y a esa persona no le toca nada de la versión.
  */
-async function armarCorreoNovedades({ version, novedades, sinImagenes = false, enlace }) {
-  const { NOVEDADES, GRUPOS } = await cargarNovedades();
+async function armarCorreoNovedades({ version, novedades, sinImagenes = false, enlace, sesion }) {
+  const { NOVEDADES, GRUPOS, novedadesParaMostrar } = await cargarNovedades();
   const lista = novedades ?? NOVEDADES;
   const encontrada = lista.find((v) => v.version === version);
   if (!encontrada) {
     throw new Error(`La versión ${version} no está en el catálogo de novedades`);
   }
 
-  const grupos = GRUPOS.map((g) => ({ ...g, items: encontrada.items.filter((item) => item.modulo === g.modulo) })).filter(
-    (g) => g.items.length > 0
-  );
+  let grupos;
+  if (sesion === undefined) {
+    grupos = GRUPOS.map((g) => ({ ...g, items: encontrada.items.filter((item) => item.modulo === g.modulo) })).filter(
+      (g) => g.items.length > 0
+    );
+  } else {
+    // Sin «última versión vista» el catálogo da solo el primer bloque, así que se le pasa únicamente esta versión.
+    const visibles = novedadesParaMostrar(sesion, null, [encontrada]);
+    if (visibles.length === 0) return null;
+    grupos = visibles[0].grupos;
+  }
 
   const adjuntos = [];
   const cidsPorImagen = new Map();
   if (!sinImagenes) {
     let n = 0;
-    for (const item of encontrada.items) {
+    for (const item of grupos.flatMap((g) => g.items)) {
       for (const imagen of item.imagenes ?? []) {
         const ruta = path.join(RUTA_IMAGENES, encontrada.version, imagen);
         if (!fs.existsSync(ruta)) {
@@ -246,9 +266,157 @@ async function enviarNovedades({ version, para, transportador, remitente, enlace
   return { enviados, fallidos };
 }
 
+/**
+ * Convierte el detalle de permisos de una cuenta (`detalleDeCuenta`) en lo mismo que guarda la sesión de la app:
+ * los módulos a los que entra y el nivel de cada sección.
+ * @param {Array<{ modulo: string, rol: string|null, tieneAcceso: boolean, secciones: Array<{ seccion: string, nivel: string }> }>} detalle
+ * @returns {{ modulos: Array<{ modulo: string, rol: string|null }>, permisos: Object }}
+ */
+function sesionDeDetalle(detalle) {
+  return {
+    modulos: detalle.filter((m) => m.tieneAcceso).map(({ modulo, rol }) => ({ modulo, rol })),
+    permisos: Object.fromEntries(
+      detalle.map((m) => [m.modulo, Object.fromEntries(m.secciones.map((s) => [s.seccion, s.nivel]))])
+    ),
+  };
+}
+
+/**
+ * Lee todas las cuentas de la base de datos a la que apunta `Backend/.env` (solo lectura) con su sesión calculada.
+ * @param {{ incluirPruebas?: boolean }} [opciones] - Con `incluirPruebas` también entran las cuentas `zz_test_`.
+ * @returns {Promise<{ destinatarios: Array<{ id: number, nombre: string, correo: string, rol: string, sesion: Object }>, pruebasOmitidas: number }>}
+ */
+async function cargarDestinatarios({ incluirPruebas = false } = {}) {
+  // Se cargan aquí para que enviar con `--para` no abra la base de datos.
+  const { query } = require('../config/db');
+  const { detalleDeCuenta } = require('../models/PermisoModel');
+  const cuentas = await query('SELECT id, nombre, correo, rol FROM usuarios ORDER BY id');
+  const destinatarios = [];
+  let pruebasOmitidas = 0;
+  for (const cuenta of cuentas) {
+    if (!incluirPruebas && (String(cuenta.nombre).startsWith('zz_test_') || String(cuenta.correo).startsWith('zz_test_'))) {
+      pruebasOmitidas += 1;
+      continue;
+    }
+    const { modulos } = await detalleDeCuenta({ id: cuenta.id, rol: cuenta.rol });
+    destinatarios.push({ id: cuenta.id, nombre: cuenta.nombre, correo: cuenta.correo, rol: cuenta.rol, sesion: sesionDeDetalle(modulos) });
+  }
+  return { destinatarios, pruebasOmitidas };
+}
+
+/** Quita espacios y pasa a minúsculas una lista de correos separados por coma o arreglo. */
+function listaDeCorreos(valor) {
+  return (Array.isArray(valor) ? valor : typeof valor === 'string' ? valor.split(',') : [])
+    .map((c) => String(c ?? '').trim().toLowerCase())
+    .filter((c) => c !== '');
+}
+
+/**
+ * Decide qué correo recibe cada cuenta sin enviar nada: aparta correos inválidos, repetidos y excluidos, y a quien no
+ * le toca nada de la versión. Cada contenido distinto se arma una sola vez.
+ * @param {{ version: string, destinatarios: Array, excluir?: string[]|string, excluirRoles?: string[]|string,
+ *   enlace?: string, novedades?: Array, sinImagenes?: boolean }} opciones
+ * @returns {Promise<{ envios: Array<{ destinatario: Object, firma: string }>, correos: Map<string, Object>,
+ *   porRol: Object<string, number>, porContenido: Array<{ firma: string, titulos: string[], cantidad: number }>,
+ *   sinNovedades: string[], invalidos: Array<{ correo: string, rol: string }>, excluidos: string[],
+ *   rolesExcluidos: Object<string, number> }>}
+ */
+async function planDeEnvio({ version, destinatarios, excluir = [], excluirRoles = [], enlace, novedades, sinImagenes }) {
+  const { NOVEDADES, novedadesParaMostrar } = await cargarNovedades();
+  const lista = novedades ?? NOVEDADES;
+  const encontrada = lista.find((v) => v.version === version);
+  if (!encontrada) throw new Error(`La versión ${version} no está en el catálogo de novedades`);
+
+  const noEnviar = new Set(listaDeCorreos(excluir));
+  const rolesFuera = new Set(listaDeCorreos(excluirRoles));
+  const rolesExcluidos = {};
+  const vistos = new Set();
+  const envios = [];
+  const correos = new Map();
+  const porRol = {};
+  const porContenido = new Map();
+  const sinNovedades = [];
+  const invalidos = [];
+  const excluidos = [];
+
+  for (const destinatario of destinatarios) {
+    const correo = String(destinatario.correo ?? '').trim().toLowerCase();
+    if (rolesFuera.has(String(destinatario.rol).toLowerCase())) {
+      rolesExcluidos[destinatario.rol] = (rolesExcluidos[destinatario.rol] ?? 0) + 1;
+      continue;
+    }
+    if (!FORMATO_CORREO.test(correo)) {
+      invalidos.push({ correo, rol: destinatario.rol });
+      continue;
+    }
+    if (noEnviar.has(correo)) {
+      if (!excluidos.includes(correo)) excluidos.push(correo);
+      continue;
+    }
+    if (vistos.has(correo)) continue;
+    vistos.add(correo);
+
+    const visibles = novedadesParaMostrar(destinatario.sesion, null, [encontrada]);
+    if (visibles.length === 0) {
+      sinNovedades.push(correo);
+      continue;
+    }
+    const titulos = visibles[0].grupos.flatMap((g) => g.items.map((i) => i.titulo));
+    const firma = JSON.stringify(titulos);
+    if (!correos.has(firma)) {
+      correos.set(firma, await armarCorreoNovedades({ version, novedades: lista, sinImagenes, enlace, sesion: destinatario.sesion }));
+      porContenido.set(firma, { firma, titulos, cantidad: 0 });
+    }
+    porContenido.get(firma).cantidad += 1;
+    porRol[destinatario.rol] = (porRol[destinatario.rol] ?? 0) + 1;
+    envios.push({ destinatario: { ...destinatario, correo }, firma });
+  }
+  return { envios, correos, porRol, porContenido: [...porContenido.values()], sinNovedades, invalidos, excluidos, rolesExcluidos };
+}
+
+/**
+ * Envía un correo por persona, con las novedades que le tocan (ver `planDeEnvio`). Cada mensaje va a una sola
+ * dirección. Un fallo con una persona no detiene a las demás; entre envíos se espera `pausaMs` para no saturar el SMTP.
+ * @param {{ version: string, destinatarios: Array, transportador: { sendMail: Function }, remitente?: string,
+ *   excluir?: string[]|string, excluirRoles?: string[]|string, enlace?: string, novedades?: Array, sinImagenes?: boolean,
+ *   pausaMs?: number }} opciones
+ * @returns {Promise<{ enviados: number, fallidos: Array<{ correo: string, motivo: string }>, plan: Object }>}
+ */
+async function enviarNovedadesPorPermisos({ version, destinatarios, transportador, remitente, excluir, excluirRoles, enlace, novedades, sinImagenes, pausaMs = 1000 }) {
+  const plan = await planDeEnvio({
+    version,
+    destinatarios,
+    excluir,
+    excluirRoles,
+    enlace: enlace ?? armarUrlEnlace('/modulos'),
+    novedades,
+    sinImagenes,
+  });
+  let enviados = 0;
+  const fallidos = [];
+  for (const [i, { destinatario, firma }] of plan.envios.entries()) {
+    const correo = plan.correos.get(firma);
+    try {
+      await transportador.sendMail({
+        from: remitente,
+        to: destinatario.correo,
+        subject: correo.asunto,
+        text: correo.texto,
+        html: correo.html,
+        attachments: correo.adjuntos,
+      });
+      enviados += 1;
+    } catch (error) {
+      fallidos.push({ correo: destinatario.correo, motivo: error?.message || 'error desconocido' });
+    }
+    if (pausaMs > 0 && i < plan.envios.length - 1) await new Promise((resolver) => setTimeout(resolver, pausaMs));
+  }
+  return { enviados, fallidos, plan };
+}
+
 /** Lee `--clave=valor` y `--clave valor` de los argumentos de la línea de comandos. */
 function leerArgumentos(argv) {
-  const salida = { version: null, para: null, enviar: false, vistaPrevia: null };
+  const salida = { version: null, para: null, enviar: false, vistaPrevia: null, todos: false, excluir: null, excluirRoles: null, confirmar: null, pausa: null };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const [clave, valorEnLinea] = arg.split(/=(.*)/s);
@@ -256,14 +424,95 @@ function leerArgumentos(argv) {
     if (clave === '--para') salida.para = siguiente();
     else if (clave === '--vista-previa') salida.vistaPrevia = siguiente();
     else if (clave === '--enviar') salida.enviar = true;
+    else if (clave === '--todos') salida.todos = true;
+    else if (clave === '--excluir') salida.excluir = siguiente();
+    else if (clave === '--excluir-roles') salida.excluirRoles = siguiente();
+    else if (clave === '--confirmar') salida.confirmar = siguiente();
+    else if (clave === '--pausa') salida.pausa = siguiente();
     else if (!arg.startsWith('--') && !salida.version) salida.version = arg;
   }
   return salida;
 }
 
+/** Crea el transportador SMTP con las variables de `Backend/.env`. */
+function crearTransportador() {
+  const config = leerConfiguracionSmtp();
+  if (!config) {
+    throw new Error('No hay SMTP configurado: define SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS y SMTP_FROM en Backend/.env');
+  }
+  const transportador = nodemailer.createTransport({
+    host: config.host,
+    port: config.port,
+    secure: config.secure,
+    ...(config.auth ? { auth: config.auth } : {}),
+  });
+  return { transportador, remitente: config.from };
+}
+
+/** `--todos`: un correo por cuenta, con lo que le toca a su rol y permisos. */
+async function principalTodos({ version, enviar, vistaPrevia, excluir, excluirRoles, confirmar, pausa }) {
+  // Un correo masivo no debe anunciar una función apagada por olvidar la variable en este equipo: sin definir, apagada.
+  if (process.env.PROYECTOS_ESPECIALES_HABILITADOS === undefined) process.env.PROYECTOS_ESPECIALES_HABILITADOS = 'false';
+  console.log(`«Proyectos especiales»: ${proyectosEspecialesHabilitados() ? 'ENCENDIDO (se anunciará)' : 'apagado (no se anuncia)'}`);
+  const { destinatarios, pruebasOmitidas } = await cargarDestinatarios();
+  const plan = await planDeEnvio({ version, destinatarios, excluir, excluirRoles, enlace: armarUrlEnlace('/modulos') });
+
+  console.log(`Cuentas leídas: ${destinatarios.length} (más ${pruebasOmitidas} de prueba omitidas)`);
+  console.log(`Correos que saldrían: ${plan.envios.length}`);
+  console.log('Por rol:', Object.entries(plan.porRol).map(([rol, n]) => `${rol} ${n}`).join(', ') || 'ninguno');
+  plan.porContenido.forEach((c, i) => {
+    console.log(`Contenido ${i + 1} (${c.cantidad} correos): ${c.titulos.join(' | ')}`);
+  });
+  console.log(`Sin nada que anunciarles (no se les envía): ${plan.sinNovedades.length}`);
+  console.log(`Con correo inválido (no se les envía): ${plan.invalidos.length}`);
+  console.log(`Excluidos con --excluir: ${plan.excluidos.length}`);
+  console.log(`Excluidos con --excluir-roles: ${Object.entries(plan.rolesExcluidos).map(([rol, n]) => `${rol} ${n}`).join(', ') || 'ninguno'}`);
+
+  if (vistaPrevia) {
+    const base = path.resolve(vistaPrevia).replace(/\.html?$/i, '');
+    plan.porContenido.forEach((c, i) => {
+      const correo = plan.correos.get(c.firma);
+      const archivo = `${base}-${i + 1}.html`;
+      fs.writeFileSync(archivo, htmlParaVistaPrevia(correo.html, correo.adjuntos));
+      console.log(`Vista previa del contenido ${i + 1}: ${archivo}`);
+    });
+  }
+
+  if (!enviar) {
+    console.log('No se envió nada (falta --enviar).');
+    return;
+  }
+  if (Number(confirmar) !== plan.envios.length) {
+    throw new Error(`Para enviar a ${plan.envios.length} personas agrega --confirmar=${plan.envios.length}`);
+  }
+  const { transportador, remitente } = crearTransportador();
+  const resultado = await enviarNovedadesPorPermisos({
+    version,
+    destinatarios,
+    excluir,
+    excluirRoles,
+    transportador,
+    remitente,
+    pausaMs: pausa === null ? 1000 : Number(pausa),
+  });
+  console.log(`Enviados: ${resultado.enviados} de ${plan.envios.length}`);
+  for (const f of resultado.fallidos) console.error(`No se pudo enviar a ${f.correo}: ${f.motivo}`);
+  if (resultado.fallidos.length > 0) process.exitCode = 1;
+}
+
 async function principal() {
-  const { version, para, enviar, vistaPrevia } = leerArgumentos(process.argv.slice(2));
+  const argumentos = leerArgumentos(process.argv.slice(2));
+  const { version, para, enviar, vistaPrevia, todos } = argumentos;
   if (!version) throw new Error('Indica la versión: node src/utils/enviarNovedades.js 2.1.0 --para=correo@ejemplo.com');
+  if (todos && para) throw new Error('Usa --para o --todos, no los dos a la vez');
+  if (todos) {
+    try {
+      await principalTodos(argumentos);
+    } finally {
+      process.exit(process.exitCode ?? 0); // cierra la conexión a la base de datos
+    }
+    return;
+  }
   const destinatarios = normalizarDestinatarios(para);
 
   const correo = await armarCorreoNovedades({ version, enlace: armarUrlEnlace('/modulos') });
@@ -281,17 +530,8 @@ async function principal() {
     return;
   }
 
-  const config = leerConfiguracionSmtp();
-  if (!config) {
-    throw new Error('No hay SMTP configurado: define SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS y SMTP_FROM en Backend/.env');
-  }
-  const transportador = nodemailer.createTransport({
-    host: config.host,
-    port: config.port,
-    secure: config.secure,
-    ...(config.auth ? { auth: config.auth } : {}),
-  });
-  const resultado = await enviarNovedades({ version, para: destinatarios, transportador, remitente: config.from });
+  const { transportador, remitente } = crearTransportador();
+  const resultado = await enviarNovedades({ version, para: destinatarios, transportador, remitente });
   console.log(`Enviados: ${resultado.enviados} de ${destinatarios.length}`);
   for (const f of resultado.fallidos) console.error(`No se pudo enviar a ${f.correo}: ${f.motivo}`);
   if (resultado.fallidos.length > 0) process.exitCode = 1;
@@ -307,8 +547,12 @@ if (require.main === module) {
 module.exports = {
   RUTA_IMAGENES,
   armarCorreoNovedades,
+  cargarDestinatarios,
   cargarNovedades,
   enviarNovedades,
+  enviarNovedadesPorPermisos,
   htmlParaVistaPrevia,
   normalizarDestinatarios,
+  planDeEnvio,
+  sesionDeDetalle,
 };
