@@ -108,7 +108,7 @@ describe('Ajustes: layout propio', () => {
   })
 })
 
-describe('Ajustes: menú de Seguimiento (dock y menú lateral)', () => {
+describe('Ajustes: menú de Seguimiento (dock)', () => {
   const layout = leer('../src/layouts/MaquetaLayout.vue')
 
   it('«Ajustes» ya no está en el menú de Seguimiento: se abre desde el selector de módulos', () => {
@@ -117,10 +117,15 @@ describe('Ajustes: menú de Seguimiento (dock y menú lateral)', () => {
     assert.doesNotMatch(layout, /<q-item-label>Ajustes<\/q-item-label>/)
   })
 
-  it('«Directorio» queda solo para la recepcionista, igual en el dock y en el menú lateral', () => {
-    assert.equal((layout.match(/<q-item-label>Directorio<\/q-item-label>/g) ?? []).length, 1)
-    assert.equal((layout.match(/:to="\{ name: 'admin-directorio' \}"/g) ?? []).length, 1)
-    assert.equal((layout.match(/aria-label="Ir al directorio de usuarios"/g) ?? []).length, 1)
+  const bloqueDelDock = (condicion) => {
+    const inicio = layout.indexOf(`if (session.${condicion}) {`)
+    assert.ok(inicio >= 0, `falta el bloque ${condicion} del dock`)
+    return layout.slice(inicio, layout.indexOf('\n  }', inicio))
+  }
+
+  it('«Directorio» queda solo para la recepcionista, en el dock (el menú lateral ya solo lista módulos)', () => {
+    assert.equal((layout.match(/<q-item-label>Directorio<\/q-item-label>/g) ?? []).length, 0)
+    assert.equal((layout.match(/aria-label="Ir al directorio de usuarios"/g) ?? []).length, 0)
     assert.equal(
       (
         layout.match(
@@ -129,20 +134,12 @@ describe('Ajustes: menú de Seguimiento (dock y menú lateral)', () => {
       ).length,
       1,
     )
-    const inicio = layout.indexOf('<template v-if="session.esRecepcionista">')
-    const seccion = layout.slice(inicio, layout.indexOf('</template>', inicio))
-    assert.match(seccion, /name: 'admin-directorio'/)
-    assert.match(seccion, /Consultar cuentas del equipo/)
-    assert.match(seccion, /<q-icon name="group" \/>/)
-    assert.doesNotMatch(seccion, /q-tooltip/)
+    assert.match(bloqueDelDock('esRecepcionista'), /'admin-directorio'/)
   })
 
-  it('sistemas tiene su sección en el menú de Seguimiento con Mi Calendario (73)', () => {
-    const inicio = layout.indexOf('<template v-if="session.esUsuarioSistema">')
-    assert.ok(inicio >= 0, 'falta la sección del usuario de sistema')
-    const seccion = layout.slice(inicio, layout.indexOf('\n              </template>', inicio))
-    assert.match(seccion, /name: 'juntas'/)
-    assert.match(seccion, /Mi Calendario/)
+  it('sistemas tiene Mi Calendario en el dock de Seguimiento (73), sin directorio', () => {
+    const seccion = bloqueDelDock('esUsuarioSistema')
+    assert.match(seccion, /lista\.push\(calendario\)/)
     assert.doesNotMatch(seccion, /admin-directorio|Usuarios/)
   })
 })

@@ -51,23 +51,20 @@ describe('Menú lateral: «Auditorías» activo en la ficha', () => {
     )
   })
 
-  it('las dos opciones de «Auditorías» usan enAuditorias para el activo y aria-current', () => {
-    const opciones = itemsDelMenu().filter((item) =>
-      item.includes(':to="{ name: \'auditorias\' }"'),
-    )
-    assert.equal(opciones.length, 2, 'una para el administrador y otra para el contador')
-    for (const opcion of opciones) {
-      assert.match(opcion, /:active="enAuditorias"/)
-      assert.match(opcion, /:aria-current="enAuditorias \? 'page' : undefined"/)
-    }
+  it('«Auditorías» del dock y de la barra usa enAuditorias para el activo', () => {
+    assert.match(script, /'Ir a auditorías',\s*enAuditorias\.value/)
+    assert.match(script, /opcion\.ruta === 'auditorias' \? enAuditorias\.value/)
   })
 })
 
 describe('Menú lateral: sin tooltips en los ítems', () => {
   it('ningún ítem del menú lleva q-tooltip', () => {
     const items = itemsDelMenu()
-    assert.ok(items.length >= 8, `se esperan los 8 ítems del menú, hay ${items.length}`)
+    assert.equal(items.length, 2, 'el selector de módulos (v-for) y «Cerrar sesión»')
     for (const item of items) assert.doesNotMatch(item, /<q-tooltip/)
+    // La hoja de «Más» sigue la misma regla: la etiqueta y el subtítulo dan el contexto.
+    const hoja = plantilla.slice(plantilla.indexOf('<q-dialog v-model="hojaMasAbierta"'))
+    assert.doesNotMatch(hoja.slice(0, hoja.indexOf('</q-dialog>')), /<q-tooltip/)
   })
 
   it('el logo conserva su tooltip: es la única pista de que fija el menú', () => {

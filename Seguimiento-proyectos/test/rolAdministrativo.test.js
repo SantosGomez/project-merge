@@ -115,14 +115,8 @@ describe('rol administrativo: pantallas', () => {
     assert.doesNotMatch(sesion, /trabajaCasos: [^\n]*administrativo/)
   })
 
-  it('el menú lateral tiene solo «Mi Calendario» y «Honorarios» para el administrativo', () => {
-    const inicio = layout.indexOf('<template v-if="session.esAdministrativo">')
-    assert.ok(inicio >= 0, 'falta la sección del administrativo')
-    const seccion = layout.slice(inicio, layout.indexOf('</template>', inicio))
-    assert.match(seccion, /name: 'juntas'/)
-    assert.match(seccion, /Mi Calendario/)
-    assert.match(seccion, /name: 'honorarios'/)
-    assert.doesNotMatch(seccion, /admin-directorio|contador-casos|auditorias/)
+  it('el menú lateral ya no tiene sección propia del administrativo: sus pantallas van en el dock y la barra', () => {
+    assert.doesNotMatch(layout, /<template v-if="session\.esAdministrativo">/)
   })
 
   it('el dock del administrativo solo lleva «Mi Calendario» y «Honorarios»', () => {

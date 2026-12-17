@@ -91,37 +91,33 @@ describe('ruta /juntas', () => {
   })
 })
 
-describe('menú lateral: ítem «Mi Calendario»', () => {
-  // Cada sección empieza en su <template v-if> y termina en el </template> que la cierra.
-  const seccion = (condicion) => {
-    const inicio = layout.indexOf(`<template v-if="${condicion}">`)
-    assert.ok(inicio >= 0, `falta la sección ${condicion}`)
-    // La etiqueta de cierre tiene la misma sangría que la de apertura.
-    const sangria = layout.slice(layout.lastIndexOf('\n', inicio) + 1, inicio)
-    return layout.slice(inicio, layout.indexOf(`\n${sangria}</template>`, inicio))
+describe('dock y barra inferior: opción «Mi Calendario»', () => {
+  // El menú lateral del celular solo lista módulos: «Mi Calendario» se define una vez y entra en la lista de cada rol.
+  const bloqueDelDock = (condicion) => {
+    const inicio = layout.indexOf(`if (session.${condicion}) {`)
+    assert.ok(inicio >= 0, `falta el bloque ${condicion} del dock`)
+    return layout.slice(inicio, layout.indexOf('\n  }', inicio))
   }
 
-  for (const [nombre, condicion] of [
-    ['Administración', 'session.esAdministrador'],
-    ['Mi trabajo', 'session.trabajaCasos'],
-    ['Recepción', 'session.esRecepcionista'],
-    ['Sistema', 'session.esUsuarioSistema'],
+  it('se define una vez, con su subtítulo', () => {
+    assert.match(
+      layout,
+      /const calendario = opcion\(\s*'juntas',\s*'Mi Calendario',\s*'Juntas y vencimientos',\s*'event',\s*'juntas',\s*'Ir a Mi Calendario',?\s*\)/,
+    )
+    assert.equal((layout.match(/name: 'juntas'/g) ?? []).length, 0)
+  })
+
+  for (const condicion of [
+    'esAdministrador',
+    'trabajaCasos',
+    'esRecepcionista',
+    'esAdministrativo',
+    'esUsuarioSistema',
   ]) {
-    it(`la sección «${nombre}» tiene «Mi Calendario» con su subtítulo y sin tooltip`, () => {
-      const cuerpo = seccion(condicion)
-      assert.match(cuerpo, /:to="\{ name: 'juntas' \}"/)
-      assert.match(cuerpo, /<q-item-label>Mi Calendario<\/q-item-label>/)
-      assert.match(cuerpo, /<q-item-label caption>Juntas y vencimientos<\/q-item-label>/)
-      assert.equal((cuerpo.match(/name: 'juntas'/g) ?? []).length, 1)
-      assert.doesNotMatch(cuerpo, /q-tooltip/)
+    it(`la lista de ${condicion} incluye «Mi Calendario»`, () => {
+      assert.match(bloqueDelDock(condicion), /\bcalendario\b/)
     })
   }
-
-  it('el usuario de sistema ve «Mi Calendario» en su sección del menú (73)', () => {
-    const cuerpo = seccion('session.esUsuarioSistema')
-    assert.match(cuerpo, /<q-item-label>Mi Calendario<\/q-item-label>/)
-    assert.equal((cuerpo.match(/name: 'juntas'/g) ?? []).length, 1)
-  })
 })
 
 describe('archivos nuevos: estilo del proyecto', () => {

@@ -11,9 +11,15 @@ const read = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'ut
 
 const src = read('../src/layouts/MaquetaLayout.vue')
 
-// Sección «Recepción» de la recepcionista: también lleva al directorio (rebanada 20).
-const inicioRecepcion = src.indexOf('<template v-if="session.esRecepcionista">')
-const bloqueRecepcion = src.slice(inicioRecepcion, src.indexOf('</template>', inicioRecepcion))
+const plantilla = src.split('<script')[0]
+
+// Desde la barra inferior, el menú lateral del celular solo lista módulos: las pantallas de cada rol
+// viven como datos en `opcionesDock` (dock de escritorio y barra inferior del celular).
+const bloqueDelDock = (condicion) => {
+  const inicio = src.indexOf(`if (session.${condicion}) {`)
+  assert.ok(inicio >= 0, `falta el bloque ${condicion} del dock`)
+  return src.slice(inicio, src.indexOf('\n  }', inicio))
+}
 
 const cssRule = (selector) => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -42,7 +48,10 @@ describe('Drawer sidebar — verificación estática', () => {
     assert.ok(drawerTag.includes(':width="250"'), 'falta width 250')
     assert.ok(drawerTag.includes('bg-primary'), 'falta el azul marino de la marca')
     assert.ok(!drawerTag.includes('bg-blue-1'), 'el drawer ya no usa bg-blue-1')
-    assert.ok(src.includes('aria-label="Navegación principal"'), 'falta aria-label navegación')
+    assert.ok(
+      src.includes('<nav aria-label="Módulos">'),
+      'falta aria-label del selector de módulos',
+    )
     assert.ok(!src.includes('bordered'), 'no debe llevar bordered')
   })
 
@@ -101,116 +110,41 @@ describe('Drawer sidebar — verificación estática', () => {
     assert.ok(!src.includes('calc(100vh'), 'no debe llevar altura fija calc(100vh)')
     assert.ok(src.includes('<q-list'), 'falta q-list')
     assert.ok(
-      src.includes('>Administración</q-item-label>'),
-      'falta la etiqueta de la sección Administración',
+      src.includes('>Cambiar de módulo</q-item-label>'),
+      'falta la etiqueta de la sección Cambiar de módulo',
     )
     assert.ok(src.includes('<q-item-label header'), 'falta header de lista')
   })
 
-  it('el administrador ve solo la sección «Administración» con Resumen del equipo (Ajustes se abre desde el selector de módulos), y no las opciones del contador', () => {
-    const inicioAdmin = src.indexOf('<template v-if="session.esAdministrador">')
-    const finAdmin = src.indexOf('</template>', inicioAdmin)
-    assert.ok(inicioAdmin >= 0, 'falta el bloque <template v-if="session.esAdministrador">')
-    assert.ok(finAdmin > inicioAdmin, 'falta el cierre del bloque del administrador')
-
-    const bloqueAdmin = src.slice(inicioAdmin, finAdmin)
-    assert.match(bloqueAdmin, />Administración</, 'falta el título Administración')
-    assert.ok(bloqueAdmin.includes("name: 'admin-dashboard'"), 'falta Resumen del equipo')
-    assert.ok(!bloqueAdmin.includes("name: 'ajustes'"), 'Ajustes ya no está en el menú')
-    assert.ok(
-      !bloqueAdmin.includes("name: 'admin-directorio'"),
-      'el directorio es solo de la recepcionista',
-    )
-    assert.ok(
-      !bloqueAdmin.includes("name: 'contador-registro'"),
-      'el administrador no ve Registro de caso',
-    )
-    assert.ok(!bloqueAdmin.includes("name: 'contador-casos'"), 'el administrador no ve Mis casos')
-
-    const inicioContador = src.indexOf('<template v-if="session.trabajaCasos">')
-    const finContador = src.indexOf('</template>', inicioContador)
-    assert.ok(inicioContador >= 0, 'falta el bloque <template v-if="session.trabajaCasos">')
-    assert.ok(finContador > inicioContador, 'falta el cierre del bloque del contador')
-
-    const bloqueContador = src.slice(inicioContador, finContador)
-    const sinBloques = src
-      .replace(bloqueAdmin, '')
-      .replace(bloqueContador, '')
-      .replace(bloqueRecepcion, '')
+  it('el administrador ve en el dock Resumen del equipo (Ajustes se abre desde el selector de módulos), y no las opciones del contador', () => {
+    const admin = bloqueDelDock('esAdministrador')
+    assert.ok(admin.includes("'admin-dashboard'"), 'falta Resumen del equipo')
+    assert.ok(!admin.includes("'ajustes'"), 'Ajustes ya no está en el menú')
+    assert.ok(!admin.includes("'admin-directorio'"), 'el directorio es solo de la recepcionista')
+    assert.ok(!admin.includes("'contador-registro'"), 'el administrador no ve Registro de caso')
+    assert.ok(!admin.includes("'contador-casos'"), 'el administrador no ve Mis casos')
+    // El menú lateral del celular ya no lleva pantallas sueltas de ningún rol.
     for (const ruta of ['admin-dashboard', 'ajustes', 'contador-registro', 'contador-casos']) {
-      assert.ok(
-        !sinBloques.includes(`name: '${ruta}'`),
-        `la opción ${ruta} quedó fuera de su bloque de rol`,
-      )
+      assert.ok(!plantilla.includes(`name: '${ruta}'`), `${ruta} no va en el menú lateral`)
     }
-
     assert.ok(
       !/q-item[^>]*v-if="session\.esAdministrador"/.test(src),
-      'el v-if del administrador debe estar solo en el <template>',
-    )
-    // Rol auxiliar (2026-11-10): dentro de «Mi trabajo» solo «Auditorías» y «Cumplimientos» (104b; el auxiliar
-    // la recibe solo por excepción, en «Otras secciones») son exclusivas del contador; el resto lo ven contador y
-    // auxiliar («Mis auxiliares» pasó a «Mi perfil», rebanada 06).
-    assert.deepEqual(
-      [...src.matchAll(/<q-item\s+v-if="session\.esContador"[\s\S]*?name: '([\w-]+)'/g)].map(
-        (m) => m[1],
-      ),
-      ['auditorias', 'cumplimientos'],
-      'solo Auditorías y Cumplimientos llevan v-if del contador',
+      'el v-if del administrador no va en ningún ítem',
     )
   })
 
-  it('el contador ve solo la sección «Mi trabajo» con la opción Mis casos y no las opciones del administrador', () => {
-    const inicioContador = src.indexOf('<template v-if="session.trabajaCasos">')
-    const finContador = src.indexOf('</template>', inicioContador)
-    assert.ok(inicioContador >= 0, 'falta el bloque <template v-if="session.trabajaCasos">')
-    assert.ok(finContador > inicioContador, 'falta el cierre del bloque del contador')
-
-    const bloqueContador = src.slice(inicioContador, finContador)
-    assert.match(bloqueContador, /header>Mi trabajo<\/q-item-label>/, 'falta el título Mi trabajo')
-    assert.ok(bloqueContador.includes("name: 'contador-casos'"), 'falta Mis casos')
-    assert.ok(
-      !src.includes("name: 'contador-registro'"),
-      'el registro ya no es una pantalla aparte del menú',
-    )
-    assert.ok(
-      !bloqueContador.includes("name: 'admin-dashboard'"),
-      'el contador no ve Resumen del equipo',
-    )
-    assert.ok(!bloqueContador.includes("name: 'ajustes'"), 'el contador no ve Ajustes')
-    assert.ok(!bloqueContador.includes("name: 'admin-directorio'"), 'el contador no ve Directorio')
-
-    const inicioAdmin = src.indexOf('<template v-if="session.esAdministrador">')
-    const finAdmin = src.indexOf('</template>', inicioAdmin)
-    assert.ok(inicioAdmin >= 0, 'falta el bloque <template v-if="session.esAdministrador">')
-    assert.ok(finAdmin > inicioAdmin, 'falta el cierre del bloque del administrador')
-
-    const bloqueAdmin = src.slice(inicioAdmin, finAdmin)
-    const sinBloques = src
-      .replace(bloqueContador, '')
-      .replace(bloqueAdmin, '')
-      .replace(bloqueRecepcion, '')
-    for (const ruta of ['admin-dashboard', 'ajustes', 'admin-directorio', 'contador-casos']) {
-      assert.ok(
-        !sinBloques.includes(`name: '${ruta}'`),
-        `la opción ${ruta} quedó fuera de su bloque de rol`,
-      )
-    }
-
+  it('el contador ve en el dock «Mi trabajo» y no las opciones del administrador; auditorías y cumplimientos solo si es contador', () => {
+    const contador = bloqueDelDock('trabajaCasos')
+    assert.ok(contador.includes("'contador-casos'"), 'falta Mis casos')
+    assert.ok(!src.includes("name: 'contador-registro'"), 'el registro no es una pantalla aparte')
+    assert.ok(!contador.includes("'admin-dashboard'"), 'el contador no ve Resumen del equipo')
+    assert.ok(!contador.includes("'ajustes'"), 'el contador no ve Ajustes')
+    assert.ok(!contador.includes("'admin-directorio'"), 'el contador no ve Directorio')
     // Rol auxiliar (2026-11-10): dentro de «Mi trabajo» solo «Auditorías» y «Cumplimientos» (104b; el auxiliar
     // la recibe solo por excepción, en «Otras secciones») son exclusivas del contador; el resto lo ven contador y
     // auxiliar («Mis auxiliares» pasó a «Mi perfil», rebanada 06).
-    assert.deepEqual(
-      [...src.matchAll(/<q-item\s+v-if="session\.esContador"[\s\S]*?name: '([\w-]+)'/g)].map(
-        (m) => m[1],
-      ),
-      ['auditorias', 'cumplimientos'],
-      'solo Auditorías y Cumplimientos llevan v-if del contador',
-    )
-    assert.ok(
-      !/q-item[^>]*v-if="session\.esAdministrador"/.test(src),
-      'el v-if del administrador debe estar solo en el <template>',
-    )
+    assert.match(contador, /if \(session\.esContador\) lista\.push\(auditorias, cumplimientos\)/)
+    assert.equal((contador.match(/session\.esContador/g) ?? []).length, 1)
   })
 
   it('el título de la sección usa el azul claro de la marca y tiene contraste suficiente', () => {
@@ -403,16 +337,9 @@ describe('Drawer sidebar — verificación estática', () => {
   })
 
   it('el contador ve «Mi resumen» en su sección y el administrador no', () => {
-    const bloqueDe = (condicion) => {
-      const inicio = src.indexOf(`<template v-if="${condicion}">`)
-      return src.slice(inicio, src.indexOf('</template>', inicio))
-    }
+    assert.ok(bloqueDelDock('trabajaCasos').includes("'contador-dashboard'"), 'falta Mi resumen')
     assert.ok(
-      bloqueDe('session.trabajaCasos').includes("name: 'contador-dashboard'"),
-      'falta Mi resumen',
-    )
-    assert.ok(
-      !bloqueDe('session.esAdministrador').includes("name: 'contador-dashboard'"),
+      !bloqueDelDock('esAdministrador').includes("'contador-dashboard'"),
       'el administrador no ve Mi resumen',
     )
     const router = read('../src/router/index.js')
@@ -426,16 +353,15 @@ describe('Drawer sidebar — verificación estática', () => {
   it('tiene los links internos con rutas aprobadas', () => {
     const routes = ['admin-dashboard', 'admin-directorio', 'contador-casos']
     for (const r of routes) {
-      assert.ok(src.includes(r), `falta ruta ${r}`)
-      assert.ok(src.includes(`name: '${r}'`), `falta name '${r}'`)
+      assert.ok(src.includes(`'${r}'`), `falta ruta ${r} en las opciones del dock y la barra`)
     }
   })
 
   it('cada item es clickable con ripple, iconos y aria-label', () => {
     const clickable = (src.match(/clickable/g) || []).length
     const ripple = (src.match(/v-ripple/g) || []).length
-    assert.ok(clickable >= 4, `se esperan al menos 4 clickable, hay ${clickable}`)
-    assert.ok(ripple >= 4, `se esperan al menos 4 v-ripple, hay ${ripple}`)
+    assert.ok(clickable >= 3, `se esperan al menos 3 clickable, hay ${clickable}`)
+    assert.ok(ripple >= 3, `se esperan al menos 3 v-ripple, hay ${ripple}`)
     assert.ok(src.includes('dashboard'), 'falta icono dashboard')
     assert.ok(src.includes('group'), 'falta icono group')
     assert.ok(src.includes('list_alt'), 'falta icono list_alt')
@@ -482,8 +408,8 @@ describe('Drawer sidebar — verificación estática', () => {
 
     const activeClass = (src.match(/active-class="q-item--nav-activo"/g) || []).length
     const navClass = (src.match(/class="q-item--nav"/g) || []).length
-    assert.ok(activeClass >= 4, `se esperan 4 active-class, hay ${activeClass}`)
-    assert.ok(navClass >= 4, `se esperan 4 class q-item--nav, hay ${navClass}`)
+    assert.ok(activeClass >= 2, `se esperan 2 active-class (módulos y hoja), hay ${activeClass}`)
+    assert.ok(navClass >= 3, `se esperan 3 class q-item--nav, hay ${navClass}`)
 
     const drawerBlock = src.slice(src.indexOf('<q-drawer'), src.indexOf('</q-drawer>'))
     assert.ok(!drawerBlock.includes('color="primary"'), 'los iconos ya no usan color primary')
@@ -511,7 +437,7 @@ describe('Drawer sidebar — verificación estática', () => {
 
   it('tiene botón de menú en cabecera, visible mientras se vea la barra', () => {
     assert.ok(src.includes('icon="menu"'), 'falta icon menu')
-    assert.ok(src.includes('aria-label="Abrir menú de navegación"'), 'falta aria-label menú')
+    assert.ok(src.includes('aria-label="Abrir menú de módulos y cuenta"'), 'falta aria-label menú')
     // La barra solo existe por debajo de 1024 px; el botón no necesita reglas propias para ocultarse.
     assert.ok(!src.includes('lt-lg'), 'sobra la clase lt-lg')
     assert.doesNotMatch(
@@ -697,10 +623,8 @@ describe('Sección «Usuarios» y aviso de acceso (historia 9a) — verificació
   const aviso = read('../src/components/AccessDenied.vue')
 
   it('el menú de Seguimiento del usuario de sistema solo lleva a Mi Calendario (73)', () => {
-    const inicio = src.indexOf('<template v-if="session.esUsuarioSistema">')
-    assert.ok(inicio >= 0, 'falta la sección del usuario de sistema')
-    const seccion = src.slice(inicio, src.indexOf('\n          </template>', inicio))
-    assert.match(seccion, /name: 'juntas'/)
+    const seccion = bloqueDelDock('esUsuarioSistema')
+    assert.match(seccion, /lista\.push\(calendario\)/)
     assert.doesNotMatch(src, /<q-item-label header>Usuarios<\/q-item-label>/)
   })
 
@@ -760,18 +684,12 @@ describe('Directorio de usuarios (rebanada 2: el usuario de sistema entra) — v
     )
   })
 
-  it('la sección «Recepción» del menú tiene la opción «Directorio»', () => {
-    const inicio = src.indexOf('<template v-if="session.esRecepcionista">')
-    const seccion = src.slice(inicio, src.indexOf('</template>', inicio))
+  it('la opción «Directorio» de la recepcionista está en el dock y la barra', () => {
+    const seccion = bloqueDelDock('esRecepcionista')
 
-    assert.match(seccion, /:to="\{ name: 'admin-directorio' \}"/, 'lleva al directorio')
-    assert.match(seccion, /<q-item-label>Directorio<\/q-item-label>/, 'nombre de la opción')
-    assert.doesNotMatch(
-      seccion,
-      /<q-tooltip/,
-      'sin tooltip: la etiqueta y el subtítulo dan el contexto',
-    )
-    assert.match(seccion, /aria-label="Ir al directorio de usuarios"/, 'nombre accesible')
+    assert.match(seccion, /'admin-directorio'/, 'lleva al directorio')
+    assert.match(seccion, /'Directorio',\s*'Consultar cuentas del equipo'/, 'nombre de la opción')
+    assert.match(seccion, /'Ir al directorio de usuarios'/, 'nombre accesible')
   })
 
   it('«Ver casos» solo se muestra al administrador', () => {

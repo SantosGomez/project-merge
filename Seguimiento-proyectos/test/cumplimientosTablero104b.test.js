@@ -126,13 +126,12 @@ describe('menú y ruta de «Cumplimientos»', () => {
     assert.match(router, /import CumplimientosPage from '..\/pages\/CumplimientosPage\.vue'/)
   })
 
-  it('la opción está en el menú lateral y en el dock, con la misma etiqueta', () => {
+  it('la opción está en el dock (y en la barra inferior), no en el menú lateral', () => {
     const layout = leer('../src/layouts/MaquetaLayout.vue')
     const plantilla = plantillaDe(layout)
-    // Menú lateral: administrador y contador (dos bloques), cada uno con su condición de sección.
-    assert.equal((plantilla.match(/:to="\{ name: 'cumplimientos' \}"/g) ?? []).length, 2)
-    assert.equal((plantilla.match(/aria-label="Ir a Cumplimientos"/g) ?? []).length, 2)
-    assert.match(plantilla, /Obligaciones fiscales por mes/)
+    // El menú lateral del celular solo lista módulos: ninguna pantalla se repite ahí.
+    assert.doesNotMatch(plantilla, /:to="\{ name: 'cumplimientos' \}"/)
+    assert.doesNotMatch(plantilla, /aria-label="Ir a Cumplimientos"/)
     // Dock (opcionesDock): una opción compartida por administrador y contador.
     const dock = layout.slice(layout.indexOf('const opcionesDock'))
     assert.match(dock, /'cumplimientos',\s*'Cumplimientos',\s*'Obligaciones fiscales por mes'/)

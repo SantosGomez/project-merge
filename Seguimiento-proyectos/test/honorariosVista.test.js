@@ -231,19 +231,10 @@ describe('menú y ruta de «Honorarios»', () => {
     assert.match(router, /to\.meta\.seccion === 'honorarios' && !puedeVerHonorarios\(sesion\)/)
   })
 
-  it('el menú lateral del celular y el dock tienen la opción, el dock con tooltip y aria-label', () => {
+  it('el dock y la barra tienen la opción; el menú lateral del celular ya no la repite', () => {
     const layout = leer('../src/layouts/MaquetaLayout.vue')
     const lateral = layout.slice(0, layout.indexOf('<script'))
-    // Una por cada rol que la puede ver en el menú lateral: administrador, contador y administrativo.
-    assert.equal((lateral.match(/name: 'honorarios'/g) ?? []).length, 3)
-    assert.match(lateral, /aria-label="Ir a Honorarios"/)
-    assert.match(lateral, /<q-icon name="payments" \/>/)
-    // El menú lateral no lleva tooltip en sus ítems.
-    const bloqueLateral = lateral.slice(
-      lateral.indexOf("name: 'honorarios'") - 400,
-      lateral.indexOf("name: 'honorarios'") + 600,
-    )
-    assert.doesNotMatch(bloqueLateral, /q-tooltip/)
+    assert.doesNotMatch(lateral, /name: 'honorarios'|Ir a Honorarios/)
     // El dock: la opción con el texto acordado y el rol que la ve.
     assert.match(
       layout,

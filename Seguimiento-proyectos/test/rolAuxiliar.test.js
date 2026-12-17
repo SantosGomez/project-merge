@@ -68,12 +68,14 @@ describe('rol auxiliar: pantallas', () => {
   const alta = leer('../src/components/NewUserDialog.vue')
   const directorio = leer('../src/pages/CountersDirectoryPage.vue')
 
-  it('el menú muestra «Mi trabajo» y la campana a quien trabaja casos; auditorías solo al contador', () => {
-    assert.match(layout, /<template v-if="session\.trabajaCasos">/)
+  it('el dock da «Mi trabajo» y la campana a quien trabaja casos; auditorías solo al contador', () => {
     assert.equal((layout.match(/<CampanaAvisos v-if="session\.veCampana"/g) ?? []).length, 2)
-    const miTrabajo = layout.slice(layout.indexOf('<template v-if="session.trabajaCasos">'))
+    const inicio = layout.indexOf('if (session.trabajaCasos) {')
+    assert.ok(inicio >= 0, 'falta el bloque de quien trabaja casos')
+    const miTrabajo = layout.slice(inicio, layout.indexOf('\n  }', inicio))
     assert.doesNotMatch(miTrabajo, /contador-auxiliares/)
-    assert.match(miTrabajo, /v-if="session\.esContador"[\s\S]*?name: 'auditorias'/)
+    assert.match(miTrabajo, /'contador-casos'/)
+    assert.match(miTrabajo, /if \(session\.esContador\) lista\.push\(auditorias, cumplimientos\)/)
   })
 
   it('«Mi resumen» oculta la pestaña de auditorías al auxiliar', () => {

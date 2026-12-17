@@ -240,33 +240,25 @@ describe('menú lateral y dock', () => {
   const layout = leer('../src/layouts/MaquetaLayout.vue').replace(/\r\n/g, '\n')
   const plantilla = plantillaDe(layout)
 
-  it('cada opción del menú lateral solo sale si la sección tiene acceso', () => {
+  it('cada opción del dock y de la barra solo sale si la sección de su ruta tiene acceso', () => {
     for (const [ruta, seccion] of [
       ['admin-dashboard', 'resumen_equipo'],
       ['contador-dashboard', 'mi_resumen'],
       ['contador-casos', 'mi_trabajo'],
       ['admin-directorio', 'directorio'],
+      ['auditorias', 'auditorias'],
+      ['juntas', 'calendario'],
     ]) {
-      assert.match(
-        plantilla,
-        new RegExp(`:to="\\{ name: '${ruta}' \\}"\\s*v-if="veSeccion\\('${seccion}'\\)"`),
-        ruta,
-      )
+      assert.equal(seccionDeRuta(ruta), seccion, ruta)
     }
-    // Auditorías y calendario salen en dos o tres bloques de rol: todas llevan la condición.
-    assert.equal((plantilla.match(/v-if="veSeccion\('calendario'\)"/g) ?? []).length, 5)
-    assert.equal((plantilla.match(/v-if="veSeccion\('auditorias'\)"/g) ?? []).length, 1)
-    assert.match(plantilla, /v-if="session\.esContador"\s*v-show="veSeccion\('auditorias'\)"/)
+    assert.match(layout, /lista\.filter\(\(o\) => veSeccion\(seccionDeRuta\(o\.clave\)\)\)/)
+    // El menú lateral del celular solo lista módulos: ya no repite las pantallas con su condición.
+    assert.doesNotMatch(plantilla, /veSeccion\('calendario'\)/)
   })
 
-  it('las secciones subidas con una excepción salen en «Otras secciones», sin tooltip', () => {
-    assert.match(plantilla, /<template v-if="opcionesExtraSeguimiento\.length > 0">/)
-    const bloque = plantilla.slice(
-      plantilla.indexOf('opcionesExtraSeguimiento.length > 0'),
-      plantilla.indexOf('Unión con documentos: menú'),
-    )
-    assert.match(bloque, /Otras secciones/)
-    assert.doesNotMatch(bloque, /<q-tooltip/)
+  it('las secciones subidas con una excepción se agregan al final del dock y de la barra, no al menú lateral', () => {
+    assert.doesNotMatch(plantilla, /Otras secciones/)
+    assert.match(layout, /\.\.\.opcionesExtraSeguimiento\.value/)
     assert.match(
       layout,
       /nivelPorOmision\(MODULOS\.seguimiento, session\.rol, opcion\.seccion\) === 'sin_acceso'/,

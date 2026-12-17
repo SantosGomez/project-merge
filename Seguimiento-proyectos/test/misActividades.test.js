@@ -160,10 +160,10 @@ describe('menú y pestañas de «Mi trabajo»', () => {
   const pagina = leer('../src/pages/MyCasesPage.vue')
   const rutas = leer('../src/router/index.js')
 
-  it('el ítem del menú de contador y auxiliar dice «Mi trabajo» y sigue yendo a la misma ruta', () => {
-    assert.match(menu, /<q-item-label>Mi trabajo<\/q-item-label>/)
-    assert.doesNotMatch(menu, /<q-item-label>Mis casos<\/q-item-label>/)
-    assert.match(menu, /:to="\{ name: 'contador-casos' \}"/)
+  it('la opción del menú de contador y auxiliar dice «Mi trabajo» y sigue yendo a la misma ruta', () => {
+    assert.match(menu, /'Mi trabajo',\s*'Registrar, revisar y editar'/)
+    assert.doesNotMatch(menu, /'Mis casos',\s*'Registrar/)
+    assert.match(menu, /'contador-casos',\s*'Ir a mi trabajo'/)
     assert.match(rutas, /path: 'contador\/casos',\s+name: 'contador-casos'/, 'la ruta no cambia')
     assert.match(rutas, /titulo: 'Mis casos'/, 'el título de ruta no cambia')
   })

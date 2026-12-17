@@ -46,28 +46,24 @@ describe('Errores de carga en lenguaje llano', () => {
   })
 })
 
-describe('El menú lateral es la navegación principal', () => {
+describe('El menú lateral del celular es el selector de módulos', () => {
   it('la lista del menú está dentro de un <nav> con nombre, y el panel ya no se anuncia como complementario', () => {
     const drawer = plantillaLayout.slice(
       plantillaLayout.indexOf('<q-drawer'),
       plantillaLayout.indexOf('>', plantillaLayout.indexOf('<q-drawer')),
     )
     assert.doesNotMatch(drawer, /aria-label=/)
-    assert.match(plantillaLayout, /<nav aria-label="Navegación principal">\s*<q-list padding>/)
+    assert.match(plantillaLayout, /<nav aria-label="Módulos">\s*<q-list padding>/)
     assert.match(plantillaLayout, /<\/q-list>\s*<\/nav>/)
   })
 
-  it('cada opción marca la página actual con aria-current', () => {
-    const opciones = [...plantillaLayout.matchAll(/:to="\{ name: '([\w-]+)' \}"/g)]
-    assert.ok(opciones.length >= 7, 'opciones del menú')
-    for (const [, nombre] of opciones) {
-      // «Auditorías» también es la página actual en la ficha de una auditoría (enAuditorias).
-      const marca =
-        nombre === 'auditorias'
-          ? `:aria-current="enAuditorias ? 'page' : undefined"`
-          : `:aria-current="paginaActual('${nombre}')"`
-      assert.ok(plantillaLayout.includes(marca), `${nombre}: marca la página actual`)
-    }
+  it('cada módulo, cada casilla de la barra y cada fila de la hoja marcan la actual con aria-current', () => {
+    assert.match(plantillaLayout, /:aria-current="modulo\.activo \? 'true' : undefined"/)
+    const deOpciones = plantillaLayout.match(
+      /:aria-current="opcion\.activa \? 'page' : undefined"/g,
+    )
+    assert.equal(deOpciones?.length, 2, 'barra inferior y hoja de «Más»')
+    assert.match(plantillaLayout, /:aria-current="paginaActual\('mi-perfil'\)"/)
     assert.match(
       layout,
       /const paginaActual = \(nombre\) => \(route\.name === nombre \? 'page' : undefined\)/,
@@ -171,7 +167,7 @@ describe('Menú del celular', () => {
     const boton = plantillaLayout.slice(
       plantillaLayout.lastIndexOf(
         '<q-btn',
-        plantillaLayout.indexOf('aria-label="Abrir menú de navegación"'),
+        plantillaLayout.indexOf('aria-label="Abrir menú de módulos y cuenta"'),
       ),
     )
     const apertura = boton.slice(0, boton.indexOf('/>'))
@@ -217,27 +213,15 @@ describe('Títulos de estados y nombres accesibles', () => {
   })
 
   it('el nombre accesible de cada opción del menú contiene su texto visible', () => {
-    // Cada opción del menú es un <q-item class="q-item--nav"> con su aria-label y su etiqueta visible.
-    const opciones = plantillaLayout
-      .split(/<q-item\r?\n/)
-      .slice(1)
-      .map((bloque) => bloque.slice(0, bloque.indexOf('</q-item>')))
-      .filter((bloque) => bloque.includes('class="q-item--nav"'))
-      // Las opciones generadas con v-for (menú de documentos) se revisan en sus datos: «Ir a {nombre}».
-      .filter((bloque) => !bloque.includes('v-for='))
-      .map((bloque) => [
-        bloque,
-        bloque.match(/aria-label="([^"]+)"/)?.[1] ?? '',
-        bloque.match(/<q-item-label>([^<]+)<\/q-item-label>/)?.[1] ?? '',
-      ])
-    assert.ok(opciones.length >= 7, 'opciones revisadas')
-    for (const [, nombre, visible] of opciones) {
-      assert.ok(nombre && visible, 'cada opción tiene nombre accesible y texto visible')
-      assert.ok(
-        nombre.toLowerCase().includes(visible.trim().toLowerCase()),
-        `«${nombre}» contiene «${visible.trim()}»`,
-      )
-    }
+    // Módulos del menú lateral: «Ir a {nombre}» con el mismo {nombre} como texto visible.
+    assert.match(plantillaLayout, /:aria-label="`Ir a \$\{modulo\.nombre\}`"/)
+    assert.match(plantillaLayout, /<q-item-label>\{\{ modulo\.nombre \}\}<\/q-item-label>/)
+    // «Cerrar sesión»: nombre y texto iguales.
+    assert.match(plantillaLayout, /aria-label="Cerrar sesión"/)
+    assert.match(plantillaLayout, /<q-item-label>Cerrar sesión<\/q-item-label>/)
+    // Pantallas del dock, de la barra y de la hoja: «Ir a {nombre}» (o su variante) en los datos.
+    assert.match(plantillaLayout, /:aria-label="opcion\.ariaLabel"/)
+    assert.match(plantillaLayout, /<q-item-label>\{\{ opcion\.nombre \}\}<\/q-item-label>/)
   })
 })
 
@@ -262,16 +246,16 @@ describe('Grupo C: textos del menú en tú y sin ambigüedad', () => {
 
   it('el menú del administrador dice «Resumen del equipo» y la pantalla se titula igual', () => {
     assert.doesNotMatch(plantillaC, /Dashboard admin|dashboard admin/)
-    assert.match(plantillaC, /<q-item-label>Resumen del equipo<\/q-item-label>/)
-    assert.match(plantillaC, /aria-label="Ir al resumen del equipo"/)
+    assert.match(layoutC, /'Resumen del equipo',\s*'Ver conteos y casos'/)
+    assert.match(layoutC, /'Ir al resumen del equipo'/)
     const router = leerC('../src/router/index.js')
     assert.match(router, /titulo: 'Resumen del equipo'/)
     assert.doesNotMatch(router, /titulo: 'Dashboard del administrador'/)
   })
 
-  it('la sección del contador se llama «Mi trabajo» (ya no repite «Mis casos»)', () => {
-    assert.match(plantillaC, /<q-item-label header>Mi trabajo<\/q-item-label>/)
-    assert.doesNotMatch(plantillaC, /<q-item-label header>Mis casos<\/q-item-label>/)
+  it('la opción del contador se llama «Mi trabajo» (ya no repite «Mis casos»)', () => {
+    assert.match(layoutC, /'Mi trabajo',\s*'Registrar, revisar y editar'/)
+    assert.doesNotMatch(layoutC, /'Mis casos',\s*'Registrar/)
   })
 
   // Rebanada 3: el contador ve los casos que registra y los que le asigna el administrador.

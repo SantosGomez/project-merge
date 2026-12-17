@@ -76,16 +76,13 @@ describe('rol recepcionista: pantallas', () => {
     assert.doesNotMatch(sesion, /trabajaCasos: [^\n]*recepcionista/)
   })
 
-  it('el menú tiene la sección «Recepción» con los ítems «Mi Calendario» y «Directorio», sin tooltip', () => {
-    const inicio = layout.indexOf('<template v-if="session.esRecepcionista">')
-    assert.ok(inicio >= 0, 'falta la sección de la recepcionista')
-    const seccion = layout.slice(inicio, layout.indexOf('</template>', inicio))
-    assert.match(seccion, /<q-item-label header>Recepción<\/q-item-label>/)
-    assert.match(seccion, /name: 'juntas'/)
-    assert.match(seccion, /name: 'admin-directorio'/)
-    assert.match(seccion, /Consultar cuentas del equipo/)
-    assert.equal((seccion.match(/<q-item\s/g) ?? []).length, 2)
-    assert.doesNotMatch(seccion, /q-tooltip/)
+  it('el dock de la recepcionista lleva «Mi Calendario» y «Directorio»', () => {
+    const inicio = layout.indexOf('if (session.esRecepcionista) {')
+    assert.ok(inicio >= 0, 'falta el bloque de la recepcionista')
+    const bloque = layout.slice(inicio, layout.indexOf('\n  }', inicio))
+    assert.match(bloque, /calendario,/)
+    assert.match(bloque, /'admin-directorio'/)
+    assert.match(bloque, /Consultar cuentas del equipo/)
   })
 
   it('el directorio no le deja ningún botón de acción ni los textos de ayuda de otros roles', () => {

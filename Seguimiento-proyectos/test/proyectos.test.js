@@ -116,9 +116,8 @@ describe('128: ruta y menú', () => {
     assert.match(bloque.slice(0, 600), /titulo: 'Proyectos especiales'/)
   })
 
-  it('el menú lateral y el dock ofrecen «Proyectos» solo con acceso a la sección', () => {
-    assert.match(layout, /v-if="!enDocumentos && veSeccion\('proyectos'\)"/)
-    assert.match(layout, /aria-label="Ir a Proyectos especiales"/)
+  it('el dock y la barra ofrecen «Proyectos» solo con acceso a la sección', () => {
+    assert.match(layout, /'Ir a Proyectos especiales'/)
     assert.match(layout, /\.\.\.\(veSeccion\('proyectos'\) \? \[proyectos\] : \[\]\)/)
   })
 })

@@ -263,13 +263,14 @@ describe('router y menú de la app unida', () => {
 
   it('el menú cambia con el módulo y el logo lleva a inicio cuando hay varios módulos', () => {
     const dock = leer('../src/components/MenuDock.vue')
-    assert.match(layout, /<template v-if="!enDocumentos && !enSat">/)
-    assert.match(layout, /<template v-if="enDocumentos">/)
-    assert.match(layout, /<template v-if="enSat">/)
+    assert.match(layout, /if \(enDocumentos\.value\) \{\s*return opcionesDocumentos\.value/)
+    assert.match(layout, /if \(enSat\.value\) \{\s*return opcionesSat\.value/)
     assert.match(layout, /:logo-to="\{ name: 'modulos' \}"/, 'con uno o varios módulos')
     assert.doesNotMatch(layout, /variosModulos/)
     assert.match(dock, /<router-link v-if="logoTo"[\s\S]*?aria-label="Inicio · Cambiar de módulo"/)
-    assert.doesNotMatch(layout, /Cambiar de módulo/)
+    // En celular, el menú lateral es el selector de módulos (las pantallas van en la barra inferior).
+    assert.match(layout, /<q-item-label header>Cambiar de módulo<\/q-item-label>/)
+    assert.match(layout, /v-for="modulo in modulosDelMenu"/)
     assert.match(
       layout,
       /const enDocumentos = computed\(\s+\(\) =>[\s\S]{0,160}?MODULOS\.documentos \|\| desdeDocumentos\.value/,

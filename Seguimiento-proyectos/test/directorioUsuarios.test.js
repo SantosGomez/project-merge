@@ -198,18 +198,15 @@ describe('Directorio de usuarios (rebanada 5: se retiran las pantallas viejas de
     }
   })
 
-  it('el menú de Seguimiento solo lleva al directorio desde la sección de la recepcionista', () => {
-    const inicioSistema = menu.indexOf('<template v-if="session.esUsuarioSistema">')
-    assert.ok(inicioSistema >= 0, 'falta la sección del usuario de sistema')
-    const seccionSistema = menu.slice(
-      inicioSistema,
-      menu.indexOf('\n              </template>', inicioSistema),
-    )
-    assert.doesNotMatch(seccionSistema, /admin-directorio/)
-    const inicio = menu.indexOf('<template v-if="session.esRecepcionista">')
-    const seccion = menu.slice(inicio, menu.indexOf('</template>', inicio))
-    const destinos = [...seccion.matchAll(/:to="\{ name: '([^']+)' \}"/g)].map((m) => m[1])
-    assert.deepEqual(destinos, ['juntas', 'admin-directorio'])
+  it('el menú de Seguimiento solo lleva al directorio desde la opción de la recepcionista', () => {
+    const bloque = (condicion) => {
+      const inicio = menu.indexOf(`if (session.${condicion}) {`)
+      assert.ok(inicio >= 0, `falta el bloque ${condicion} del dock`)
+      return menu.slice(inicio, menu.indexOf('\n  }', inicio))
+    }
+    assert.doesNotMatch(bloque('esUsuarioSistema'), /admin-directorio/)
+    assert.match(bloque('esRecepcionista'), /calendario,[\s\S]*'admin-directorio'/)
+    assert.equal((menu.match(/'admin-directorio',\s*'Directorio'/g) ?? []).length, 1)
   })
 })
 
@@ -232,12 +229,12 @@ describe('Directorio de usuarios (revisión): diálogos accesibles y texto del m
     })
   }
 
-  it('las dos opciones «Directorio» de la recepcionista (menú lateral y dock) se llaman igual', () => {
+  it('la opción «Directorio» de la recepcionista (dock) tiene su nombre accesible', () => {
     assert.doesNotMatch(menu, /directorio de contadores|Elegir contador/)
     const opciones = [
       ...menu.matchAll(/aria-label="Ir al directorio de usuarios"|'Ir al directorio de usuarios'/g),
     ]
-    assert.equal(opciones.length, 2, 'menú lateral y dock, solo de la recepcionista')
+    assert.equal(opciones.length, 1, 'solo el dock, y solo de la recepcionista')
   })
 })
 
