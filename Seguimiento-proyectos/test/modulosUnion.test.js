@@ -284,8 +284,14 @@ describe('router y menú de la app unida', () => {
   it('«Mi perfil» es compartido y, abierto desde documentos, conserva ese módulo', () => {
     assert.match(router, /path: 'perfil',\s+name: 'mi-perfil',[\s\S]{0,200}?comun: true/)
     assert.match(layout, /route\.name === 'mi-perfil' && route\.query\.desde === 'documentos'/)
-    assert.match(layout, /query: enDocumentos\.value \? \{ desde: 'documentos' \} : undefined/)
+    assert.match(layout, /query: enDocumentos\.value \? \{ desde: 'documentos' \} : /)
     assert.match(layout, /:perfil-to="session\.tienePerfil \? rutaPerfil : null"/)
+  })
+
+  it('«Mi perfil» abierto desde Monitoreo SAT conserva ese módulo y su dock', () => {
+    assert.match(layout, /route\.name === 'mi-perfil' && route\.query\.desde === 'sat'/)
+    assert.match(layout, /enSat\.value \? \{ desde: 'sat' \} : undefined/)
+    assert.match(layout, /route\.meta\?\.modulo === MODULOS\.sat \|\| desdeSat\.value/)
   })
 
   it('el cliente HTTP de documentos manda la cabecera anti-CSRF y avisa la sesión caducada', () => {
@@ -349,7 +355,10 @@ describe('Monitoreo SAT (rebanada 105): acceso desde el selector y la ruta', () 
     assert.match(selector, /clave: MODULOS\.sat,[\s\S]{0,200}?tieneAccesoSat\(session\)/)
     assert.match(selector, /destino: RUTA_SAT/)
     const layout = leer('../src/layouts/MaquetaLayout.vue')
-    assert.match(layout, /const enSat = computed\(\(\) => route\.meta\?\.modulo === MODULOS\.sat\)/)
+    assert.match(
+      layout,
+      /const enSat = computed\(\(\) => route\.meta\?\.modulo === MODULOS\.sat \|\| desdeSat\.value\)/,
+    )
     assert.match(layout, /if \(enSat\.value\) \{\s+return opcionesSat\.value/)
   })
 })

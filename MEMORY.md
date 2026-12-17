@@ -161,4 +161,6 @@ espaldos-delgrow`. Falta que el despacho confirme nombres y complete clave y RFC
 
 - **Selector «Ver agenda de» por rol (2026-12-17):** en «Mi Calendario» las personas salen en categorías (Administradores primero, con estrella; luego Contadores, Auxiliares, Recepción y Otros) con `agruparPersonasPorRol` (`utils/juntas.js`); los encabezados son opciones `disable` con `:key` propio (sin llave, Quasar duplicaba la primera fila al filtrar). Búsqueda dentro del select solo en escritorio y con más de 10 personas: con `use-input` el menú no abría al tocar en celular. Pendiente aparte: en celular el select mide 320 px de alto (`flex: 0 1 320px` dentro de una columna), ya estaba en `main`. `py-prueba` ya trae `main` (merge b607b17, conflictos resueltos conservando SAT y Proyectos).
 
+- **Dock en «Mi perfil» desde Monitoreo SAT (2026-12-17):** el enlace al perfil lleva `?desde=sat` y `MaquetaLayout.vue` (`desdeSat`, `enSat`) conserva el menú y el dock de SAT, igual que `?desde=documentos`. Antes el perfil volvía al dock de Seguimiento.
+
 Nada sensible en esta memoria.

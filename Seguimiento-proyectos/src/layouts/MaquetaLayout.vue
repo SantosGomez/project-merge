@@ -902,7 +902,9 @@ const desdeDocumentos = computed(
 const enDocumentos = computed(
   () => route.meta?.modulo === MODULOS.documentos || desdeDocumentos.value,
 )
-const enSat = computed(() => route.meta?.modulo === MODULOS.sat)
+// «Mi perfil» abierto desde Monitoreo SAT conserva ese módulo (menú y dock), igual que en documentos.
+const desdeSat = computed(() => route.name === 'mi-perfil' && route.query.desde === 'sat')
+const enSat = computed(() => route.meta?.modulo === MODULOS.sat || desdeSat.value)
 const nombreDelModulo = computed(() =>
   enDocumentos.value
     ? 'Recepción de documentos'
@@ -924,7 +926,7 @@ const opcionesSat = computed(() => [
 ])
 const rutaPerfil = computed(() => ({
   name: 'mi-perfil',
-  query: enDocumentos.value ? { desde: 'documentos' } : undefined,
+  query: enDocumentos.value ? { desde: 'documentos' } : enSat.value ? { desde: 'sat' } : undefined,
 }))
 const opcionesDocumentos = computed(() => {
   const opcion = (clave, nombre, descripcion, icono, seccion) => ({
