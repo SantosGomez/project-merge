@@ -303,6 +303,36 @@ export const administraAAdministrador = (persona, atendidos) =>
   persona?.rol === 'administrador' &&
   (atendidos ?? []).some((administrador) => administrador.id === persona.id)
 
+/** Categorías del selector «Ver agenda de»: una por rol y en este orden (el administrador va primero). */
+const GRUPOS_DE_AGENDA = [
+  { rol: 'administrador', titulo: 'Administradores' },
+  { rol: 'contador', titulo: 'Contadores' },
+  { rol: 'auxiliar', titulo: 'Auxiliares' },
+  { rol: 'recepcionista', titulo: 'Recepción' },
+]
+
+/**
+ * Agrupa a las personas por rol para el selector de agendas. Los grupos vacíos no salen y los roles que no
+ * están en la lista van al final como «Otros». Dentro de cada grupo, por nombre.
+ * @param {Array<{ id: number, nombre: string, rol: string }>|undefined} personas
+ * @returns {Array<{ rol: string, titulo: string, personas: Array<{ id: number, nombre: string, rol: string }> }>}
+ */
+export const agruparPersonasPorRol = (personas) => {
+  const conocidos = GRUPOS_DE_AGENDA.map((g) => g.rol)
+  const porNombre = (a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es')
+  const lista = personas ?? []
+  const grupos = GRUPOS_DE_AGENDA.map((g) => ({
+    ...g,
+    personas: lista.filter((p) => p.rol === g.rol).sort(porNombre),
+  }))
+  grupos.push({
+    rol: 'otros',
+    titulo: 'Otros',
+    personas: lista.filter((p) => !conocidos.includes(p.rol)).sort(porNombre),
+  })
+  return grupos.filter((g) => g.personas.length > 0)
+}
+
 /**
  * La recepcionista que ve la agenda de un administrador que atiende actúa como su secretaria: la junta nueva
  * se agenda a nombre de él. Con cualquier otra persona o rol, no hay organizador distinto de quien llama.

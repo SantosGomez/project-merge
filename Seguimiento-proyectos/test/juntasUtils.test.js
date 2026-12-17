@@ -7,6 +7,7 @@ import { describe, it } from 'node:test'
 
 import {
   administraAAdministrador,
+  agruparPersonasPorRol,
   altaDesdeDirectorio,
   agendaInicialDeRecepcion,
   armarFechaHora,
@@ -1111,5 +1112,46 @@ describe('modalidad y lugar de la ficha', () => {
     assert.equal(enlaceDeLugar(virtual(null)), null)
     assert.equal(enlaceDeLugar({ modalidad: 'presencial', lugar: 'https://x.example' }), null)
     assert.equal(enlaceDeLugar({ modalidad: null, lugar: 'https://x.example' }), null)
+  })
+})
+
+describe('agruparPersonasPorRol: categorías del selector «Ver agenda de»', () => {
+  const personas = [
+    { id: 3, nombre: 'Zoe Contadora', rol: 'contador' },
+    { id: 1, nombre: 'Ana Auxiliar', rol: 'auxiliar' },
+    { id: 7, nombre: 'Mario Admin', rol: 'administrador' },
+    { id: 4, nombre: 'Beto Contador', rol: 'contador' },
+    { id: 5, nombre: 'Rita Recepción', rol: 'recepcionista' },
+    { id: 8, nombre: 'Alejandro Admin', rol: 'administrador' },
+  ]
+
+  it('pone primero a los administradores y luego contadores, auxiliares y recepción', () => {
+    const grupos = agruparPersonasPorRol(personas)
+    assert.deepEqual(
+      grupos.map((g) => g.titulo),
+      ['Administradores', 'Contadores', 'Auxiliares', 'Recepción'],
+    )
+  })
+
+  it('ordena por nombre dentro de cada grupo', () => {
+    const [administradores, contadores] = agruparPersonasPorRol(personas)
+    assert.deepEqual(
+      administradores.personas.map((p) => p.id),
+      [8, 7],
+    )
+    assert.deepEqual(
+      contadores.personas.map((p) => p.id),
+      [4, 3],
+    )
+  })
+
+  it('omite los grupos vacíos y manda al final a los roles que no conoce', () => {
+    const grupos = agruparPersonasPorRol([{ id: 9, nombre: 'Sol', rol: 'sistemas' }, personas[2]])
+    assert.deepEqual(
+      grupos.map((g) => g.titulo),
+      ['Administradores', 'Otros'],
+    )
+    assert.deepEqual(agruparPersonasPorRol([]), [])
+    assert.deepEqual(agruparPersonasPorRol(undefined), [])
   })
 })

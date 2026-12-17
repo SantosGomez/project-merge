@@ -842,3 +842,16 @@ $curva-salida: cubic-bezier(0.23, 1, 0.32, 1);
 
 // Unión con documentos: estilos de las pantallas del módulo de documentos (con alcance propio).
 @import '../modulos/documentos/css/documentos.scss';
+
+/* Encabezado de cada categoría del selector «Ver agenda de» (Mi Calendario). El menú se monta en <body>. */
+.menu-seleccion-custom .juntas-page__grupo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dg-texto-secundario);
+}

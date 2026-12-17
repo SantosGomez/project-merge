@@ -122,6 +122,9 @@
             class="filtro-pildora juntas-page__selector"
             :class="{ 'filtro-pildora--activo': agendaId }"
             :loading="cargandoPersonas"
+            :use-input="muchasPersonas && !$q.platform.is.mobile"
+            input-debounce="0"
+            @filter="filtrarAgenda"
             @popup-show="selectorAbierto = true"
             @popup-hide="selectorAbierto = false"
             @update:model-value="cambiarAgenda"
@@ -133,7 +136,18 @@
               <span class="juntas-page__seleccionado">{{ opt.label }}</span>
             </template>
             <template #option="{ itemProps, opt, selected }">
+              <q-item-label
+                v-if="opt.encabezado"
+                :key="`grupo-${opt.label}`"
+                header
+                class="juntas-page__grupo"
+              >
+                <q-icon v-if="opt.icono" :name="opt.icono" size="16px" aria-hidden="true" />
+                {{ opt.label }}
+              </q-item-label>
               <q-item
+                v-else
+                :key="`persona-${opt.value}`"
                 v-bind="itemProps"
                 class="item-opcion-custom"
                 :class="{ 'opcion-seleccionada': selected }"
@@ -350,12 +364,12 @@ import { getMisCasos } from '../services/caseService.js'
 import { getCasosImportantesCalendario } from '../services/counterService.js'
 import { agendaDe, listar, obtener, participantesDisponibles } from '../services/juntaService.js'
 import { useSessionStore } from '../stores/session.js'
-import { formatearRol } from '../utils/formateadores.js'
 import { nivelEn } from '../utils/permisos.js'
 import {
   accionesDeAtendidos,
   administraAAdministrador,
   agendaInicialDeRecepcion,
+  agruparPersonasPorRol,
   conJuntaGuardada,
   esJuntaOcupada,
   hoyISO,
@@ -475,17 +489,40 @@ const atendidos = computed(() => session.administradoresAtendidos)
 const textoAviso = computed(() => textoAdministradoresAtendidos(atendidos.value))
 const accionesDeRecepcion = computed(() => accionesDeAtendidos(atendidos.value, agendaId.value))
 
-// Cada opción lleva el nombre y, debajo, el rol (y «Tú la administras» si es un administrador que atiendes).
-const opcionesDeAgenda = computed(() => [
-  { label: 'Mi agenda', value: null, detalle: '' },
-  ...personas.value.map((p) => ({
-    label: p.nombre,
-    detalle: administraAAdministrador(p, atendidos.value)
-      ? `${formatearRol(p.rol)} · Tú la administras`
-      : formatearRol(p.rol),
-    value: String(p.id),
-  })),
-])
+// Las personas van en categorías, una por rol, con los administradores primero. Los encabezados son opciones
+// deshabilitadas (no se pueden elegir). «Tú la administras» sale debajo del nombre del administrador que atiendes.
+const textoBusquedaAgenda = ref('')
+const muchasPersonas = computed(() => personas.value.length > 10)
+const ICONO_DE_GRUPO = { administrador: 'star' }
+const opcionesDeAgenda = computed(() => {
+  const texto = textoBusquedaAgenda.value.trim().toLocaleLowerCase('es')
+  const visibles = texto
+    ? personas.value.filter((p) => String(p.nombre).toLocaleLowerCase('es').includes(texto))
+    : personas.value
+  const opciones = texto ? [] : [{ label: 'Mi agenda', value: null, detalle: '' }]
+  for (const grupo of agruparPersonasPorRol(visibles)) {
+    opciones.push({
+      label: grupo.titulo,
+      encabezado: true,
+      icono: ICONO_DE_GRUPO[grupo.rol] ?? '',
+      disable: true,
+    })
+    for (const p of grupo.personas) {
+      opciones.push({
+        label: p.nombre,
+        detalle: administraAAdministrador(p, atendidos.value) ? 'Tú la administras' : '',
+        value: String(p.id),
+      })
+    }
+  }
+  return opciones
+})
+
+const filtrarAgenda = (texto, actualizar) => {
+  actualizar(() => {
+    textoBusquedaAgenda.value = texto
+  })
+}
 
 const nombreDeLaAgenda = computed(
   () =>

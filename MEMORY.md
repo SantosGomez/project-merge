@@ -159,4 +159,6 @@ espaldos-delgrow`. Falta que el despacho confirme nombres y complete clave y RFC
 
 - **Revisión de UI de todo el módulo de documentos (2026-12-16):** las 6 vistas (Recepción, Seguimiento, Dashboard, Clientes, Direccionamiento, Resumen) comparten encabezado (`titulo-pagina-doc`/`ayuda-pagina-doc`; no llamarlos «encabezado…»: una prueba de Dashboard prohíbe esa palabra), `titulo-seccion`, `tarjeta-doc` y `text-dg-*`, y entran con `<SeccionAnimada rapida>` (0.22 s). Las tarjetas de cifras con franja izquierda (`border-left-*`) no se tocaron. Falta verlas en navegador con cada rol.
 
+- **Selector «Ver agenda de» por rol (2026-12-17):** en «Mi Calendario» las personas salen en categorías (Administradores primero, con estrella; luego Contadores, Auxiliares, Recepción y Otros) con `agruparPersonasPorRol` (`utils/juntas.js`); los encabezados son opciones `disable` con `:key` propio (sin llave, Quasar duplicaba la primera fila al filtrar). Búsqueda dentro del select solo en escritorio y con más de 10 personas: con `use-input` el menú no abría al tocar en celular. Pendiente aparte: en celular el select mide 320 px de alto (`flex: 0 1 320px` dentro de una columna), ya estaba en `main`. `py-prueba` ya trae `main` (merge b607b17, conflictos resueltos conservando SAT y Proyectos).
+
 Nada sensible en esta memoria.
