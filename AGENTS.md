@@ -192,6 +192,7 @@ Los agentes (implementer y reviewer, en Claude Code y en opencode) corren estas 
 - Unión en producción (fase 5 de `PLAN.md`): respaldar `db_datos` **y** el volumen `adjuntos`; arrancar el backend nuevo (el seed migra) y correr una sola vez `node src/utils/importarDocumentos.js` con `DOCS_DB_*` apuntando a `dca_documentos` (`--deshacer` revierte; `unificacion_mapa` evita duplicados).
 - Respaldo dentro del contenedor (`mariadb-dump --single-transaction --routines --triggers --events > /tmp/...` + `docker compose cp`); la tubería de PowerShell daña acentos; los `.sql` nunca se versionan. Etiquetar las imágenes anteriores antes de reconstruir.
 - `docker compose build` desde PowerShell (en Git Bash `API_URL=/api` se rompe) y `up -d --no-deps backend frontend` para que el túnel conserve su URL.
+- Monitoreo SAT en producción: el motor (`herramientas/sat/`) corre en la PC del Docker con las tareas de Windows «DelGrow - Monitoreo SAT diario/reintentos» y envía a `http://localhost:8080/api` con `SAT_API_KEY` (la misma en el `.env` de la raíz y en `herramientas/sat/envio.local.cmd`, que no se versiona). Dentro de Docker no hay motor: producción muestra «Elegir carpeta» y no «Ejecutar descarga». Cambiar la clave en los dos lugares y `up -d --no-deps backend`; cambiar horarios con `motor/6_actualizar_tareas.bat`.
 - Túnel cloudflared: la URL cambia al reiniciarlo o recrearlo (`docker compose logs tunnel`). Agregarla a `CORS_ORIGENES` y hacer `up -d backend`; si no, el login da 403.
 
 ## Forma de trabajar
