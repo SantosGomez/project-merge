@@ -3,7 +3,7 @@
 - **Riesgo:** alto (e.firma de clientes, permisos nuevos, esquema nuevo, datos de producción)
 - **Implementa:** Claude (`implementer`, Sonnet), en micro-pasos 133a → 133d
 - **Revisa:** Claude (`reviewer` con Opus; sin Fable)
-- **Estado:** 133a terminada (commit b7c3027); 133b terminada y aprobada por Opus; 133c terminada y aprobada por Opus en la vuelta 2 (tarea de Windows sin crear); 133d terminada y aprobada (Opus y, en la vuelta 2, revisión ligera). Rebanada completa en código; falta desplegar, conectar la PC y crear la tarea de Windows. Rebanada aprobada por el usuario el 2026-12-18, incluida la decisión de que la e.firma pase cifrada por producción.
+- **Estado:** 133a terminada (commit b7c3027); 133b terminada y aprobada por Opus; 133c terminada y aprobada por Opus en la vuelta 2 (tarea de Windows sin crear); 133d terminada y aprobada (Opus y, en la vuelta 2, revisión ligera). Rebanada completa y en producción desde el 2026-12-18 (versión 2.3.0, llave subida y tarea creada). Rebanada aprobada por el usuario el 2026-12-18, incluida la decisión de que la e.firma pase cifrada por producción.
 
 ## Historia
 
