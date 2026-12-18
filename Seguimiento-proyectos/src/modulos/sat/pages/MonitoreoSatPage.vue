@@ -151,7 +151,7 @@
       :rows="filasVisibles"
       :columns="columnas"
       row-key="rfc"
-      :grid="$q.screen.lt.md"
+      :grid="$q.screen.width < ANCHO_MINIMO_TABLA"
       hide-pagination
       :rows-per-page-options="[0]"
       no-data-label="Todavía no hay revisiones. Aparecerán cuando el programa de descarga envíe su primera corrida."
@@ -168,9 +168,19 @@
       </template>
       <template #body-cell-opinion="props">
         <q-td :props="props">
-          <q-chip dense square :class="claseOpinion(props.row.opinion)">
-            {{ etiquetaOpinion(props.row.opinion) }}
+          <q-chip dense square :class="claseOpinion(opinionMostrada(props.row))">
+            <q-icon v-if="fechaOpinionAnterior(props.row)" name="history" size="14px" />
+            {{ etiquetaOpinion(opinionMostrada(props.row)) }}
+            <q-tooltip v-if="fechaOpinionAnterior(props.row)">
+              Resultado de la revisión del {{ fechaOpinionAnterior(props.row) }}; falta la de hoy
+            </q-tooltip>
           </q-chip>
+          <div
+            v-if="fechaOpinionAnterior(props.row)"
+            class="text-caption text-dg-texto-secundario tabular-nums"
+          >
+            del {{ fechaOpinionAnterior(props.row) }}
+          </div>
         </q-td>
       </template>
       <template #body-cell-efirma="props">
@@ -182,10 +192,20 @@
       </template>
       <template #body-cell-observaciones="props">
         <q-td :props="props" class="monitoreo-sat__observaciones">
-          <span class="ellipsis">{{ props.row.observaciones }}</span>
-          <q-tooltip v-if="props.row.observaciones.length > 32">{{
-            props.row.observaciones
-          }}</q-tooltip>
+          {{ props.row.observaciones }}
+          <TooltipRecortado>{{ props.row.observaciones }}</TooltipRecortado>
+        </q-td>
+      </template>
+      <template #body-cell-rfc="props">
+        <q-td :props="props">
+          {{ props.row.rfc }}
+          <TooltipRecortado>{{ props.row.rfc }}</TooltipRecortado>
+        </q-td>
+      </template>
+      <template #body-cell-nombre="props">
+        <q-td :props="props">
+          {{ props.row.nombre }}
+          <TooltipRecortado>{{ props.row.nombre }}</TooltipRecortado>
         </q-td>
       </template>
       <template #body-cell-acciones="props">
@@ -219,7 +239,7 @@
         </q-td>
       </template>
 
-      <!-- Celular y tableta: una tarjeta por cliente, para que nada se salga de la pantalla. -->
+      <!-- Menos de 1280 px: una tarjeta por cliente; las 8 columnas ya no caben sin recortar los datos. -->
       <template #item="props">
         <div class="col-12 col-sm-6">
           <q-card flat bordered class="monitoreo-sat__cliente">
@@ -230,8 +250,8 @@
                 <q-chip dense square :class="claseConstancia(props.row.constancia)">
                   Constancia: {{ props.row.constancia === 'hoy' ? 'hoy' : 'pendiente' }}
                 </q-chip>
-                <q-chip dense square :class="claseOpinion(props.row.opinion)">
-                  32-D: {{ etiquetaOpinion(props.row.opinion) }}
+                <q-chip dense square :class="claseOpinion(opinionMostrada(props.row))">
+                  32-D: {{ textoOpinion(props.row) }}
                 </q-chip>
               </div>
               <div class="text-body2">Estatus: {{ props.row.estatus }}</div>
@@ -301,6 +321,14 @@ import {
   revisionesDelHistorial,
   ubicarArchivos,
 } from '../logica/leerCarpeta.js'
+import {
+  efirmaEnRiesgo,
+  opinionMostrada,
+  ordenarOpinion,
+  ordenarPorUrgencia,
+  tieneAlerta,
+} from '../logica/urgenciaSat.js'
+import TooltipRecortado from '../../../components/TooltipRecortado.vue'
 
 /*
  * «Monitoreo SAT»: última revisión de cada cliente (constancia, opinión 32-D y e.firma). Los datos y los PDFs
@@ -351,8 +379,6 @@ const tiempoTranscurrido = computed(() => {
   return minutos ? `${minutos} min ${resto} s` : `${segundos} s`
 })
 
-const DIAS_AVISO_EFIRMA = 30
-
 const filas = ref([])
 const ultimaRevision = ref(null)
 const cargando = ref(false)
@@ -360,8 +386,21 @@ const errorCarga = ref(null)
 const busqueda = ref('')
 const soloConAlerta = ref(false)
 
-const efirmaEnRiesgo = (dias) => dias !== null && dias <= DIAS_AVISO_EFIRMA
-const tieneAlerta = (fila) => fila.opinion === 'negativo' || efirmaEnRiesgo(fila.efirmaDias)
+/** Fecha DD-MM-AAAA de la revisión cuando la opinión que se muestra no es de hoy; si es de hoy, null. */
+const fechaOpinionAnterior = (fila) => {
+  if (fila.opinion !== 'pendiente' || !fila.opinionResultado) return null
+  // Llega como ISO en UTC (o `AAAA-MM-DD HH:mm:ss` local): se lee completa para no cambiar de día por la zona.
+  const f = new Date(String(fila.fechaRevision ?? '').replace(' ', 'T'))
+  if (Number.isNaN(f.getTime())) return null
+  const dos = (n) => String(n).padStart(2, '0')
+  return `${dos(f.getDate())}-${dos(f.getMonth() + 1)}-${f.getFullYear()}`
+}
+
+const textoOpinion = (fila) => {
+  const fecha = fechaOpinionAnterior(fila)
+  const etiqueta = etiquetaOpinion(opinionMostrada(fila))
+  return fecha ? `${etiqueta} · ${fecha}` : etiqueta
+}
 
 const textoUltimaRevision = computed(() => {
   if (!ultimaRevision.value) return 'sin revisiones todavía'
@@ -402,22 +441,67 @@ const tarjetas = computed(() => {
 
 const filasVisibles = computed(() => {
   const texto = (busqueda.value ?? '').trim().toLowerCase()
-  return filas.value.filter(
-    (f) =>
-      (!soloConAlerta.value || tieneAlerta(f)) &&
-      (!texto || f.rfc.toLowerCase().includes(texto) || f.nombre.toLowerCase().includes(texto)),
+  // Lo urgente primero; al pulsar el encabezado de una columna, la tabla reordena por esa columna.
+  return ordenarPorUrgencia(
+    filas.value.filter(
+      (f) =>
+        (!soloConAlerta.value || tieneAlerta(f)) &&
+        (!texto || f.rfc.toLowerCase().includes(texto) || f.nombre.toLowerCase().includes(texto)),
+    ),
   )
 })
 
+// Días de e.firma de menos a más; «Sin dato» al final (`rawSort`: Quasar pondría los vacíos primero).
+const ordenarDiasEfirma = (a, b) => {
+  if (a === null || a === undefined) return b === null || b === undefined ? 0 : 1
+  if (b === null || b === undefined) return -1
+  return a - b
+}
+
+// Debajo de este ancho de ventana la tabla se muestra como tarjetas.
+const ANCHO_MINIMO_TABLA = 1280
+
+// Ancho por columna (la tabla usa `table-layout: fixed`); «Cliente» se queda con el resto.
+const ancho = (valor) => ({ style: `width: ${valor}`, headerStyle: `width: ${valor}` })
+
 const columnas = [
-  { name: 'rfc', label: 'RFC', field: 'rfc', align: 'left', sortable: true },
+  { name: 'rfc', label: 'RFC', field: 'rfc', align: 'left', sortable: true, ...ancho('12%') },
   { name: 'nombre', label: 'Cliente', field: 'nombre', align: 'left', sortable: true },
-  { name: 'constancia', label: 'Constancia', field: 'constancia', align: 'center' },
-  { name: 'estatus', label: 'Estatus', field: 'estatus', align: 'center' },
-  { name: 'opinion', label: 'Opinión 32-D', field: 'opinion', align: 'center' },
-  { name: 'efirma', label: 'e.firma vence', field: 'efirmaDias', align: 'center' },
-  { name: 'observaciones', label: 'Observaciones', field: 'observaciones', align: 'left' },
-  { name: 'acciones', label: 'Acciones', field: 'rfc', align: 'right' },
+  {
+    name: 'constancia',
+    label: 'Constancia',
+    field: 'constancia',
+    align: 'center',
+    ...ancho('12%'),
+  },
+  { name: 'estatus', label: 'Estatus', field: 'estatus', align: 'center', ...ancho('10%') },
+  {
+    name: 'opinion',
+    label: 'Opinión 32-D',
+    field: 'opinion',
+    align: 'center',
+    sortable: true,
+    sort: (_a, _b, filaA, filaB) => ordenarOpinion(filaA, filaB),
+    ...ancho('11%'),
+  },
+  {
+    name: 'efirma',
+    label: 'e.firma vence',
+    field: 'efirmaDias',
+    align: 'center',
+    sortable: true,
+    rawSort: ordenarDiasEfirma,
+    classes: 'monitoreo-sat__celda-ajustable',
+    ...ancho('12%'),
+  },
+  {
+    name: 'observaciones',
+    label: 'Observaciones',
+    field: 'observaciones',
+    align: 'left',
+    ...ancho('12%'),
+  },
+  { name: 'acciones', label: 'Acciones', field: 'rfc', align: 'right', ...ancho('112px') },
 ]
 
 const claseConstancia = (valor) =>
@@ -813,6 +897,10 @@ onBeforeUnmount(() => {
 .monitoreo-sat__tabla :deep(th) {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.monitoreo-sat__tabla :deep(td.monitoreo-sat__celda-ajustable) {
+  white-space: normal;
 }
 
 .monitoreo-sat__observaciones {

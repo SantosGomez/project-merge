@@ -282,7 +282,7 @@ describe('SAT: PDFs', () => {
 describe('SAT: consulta y permisos', () => {
   test('el resumen trae la última revisión de cada RFC con lo que pinta la pantalla', async () => {
     await enviar([
-      revision({ rfc: RFC_B, fecha_revision: ahora(), opinion: 'negativo', alertas: ['Opinión 32-D NEGATIVA'], efirma_dias: 20 }),
+      revision({ rfc: RFC_B, fecha_revision: ahora(), opinion: 'negativo', alertas: ['Opinión 32-D NEGATIVA'], efirma_vence: null, efirma_dias: 20 }),
       revision({ rfc: RFC_B, fecha_revision: haceDias(2), opinion: 'positivo' }),
     ]);
     const r = await peticion(servidor.puerto, 'GET', '/sat/resumen', undefined, tokenAdmin);
@@ -307,6 +307,42 @@ describe('SAT: consulta y permisos', () => {
     const r = await peticion(servidor.puerto, 'GET', '/sat/resumen', undefined, tokenAdmin);
     const c = r.body.revisiones.find((x) => x.rfc === rfc);
     assert.deepStrictEqual([c.constancia, c.opinion], ['pendiente', 'pendiente']);
+  });
+
+  test('una opinión de otro día conserva su último resultado conocido en «opinionResultado»', async () => {
+    const rfc = 'ZZT080808HH8';
+    await enviar([revision({ rfc, fecha_revision: haceDias(3), opinion: 'negativo' })]);
+    const r = await peticion(servidor.puerto, 'GET', '/sat/resumen', undefined, tokenAdmin);
+    const c = r.body.revisiones.find((x) => x.rfc === rfc);
+    assert.strictEqual(c.opinion, 'pendiente', 'la frescura sigue diciendo que falta la de hoy');
+    assert.strictEqual(c.opinionResultado, 'negativo');
+  });
+
+  test('sin opinión descargada, «opinionResultado» es null', async () => {
+    const rfc = 'ZZT050505EE5';
+    await enviar([revision({ rfc, opinion_ok: false, opinion: null })]);
+    const r = await peticion(servidor.puerto, 'GET', '/sat/resumen', undefined, tokenAdmin);
+    const c = r.body.revisiones.find((x) => x.rfc === rfc);
+    assert.strictEqual(c.opinionResultado, null);
+  });
+
+  test('los días de la e.firma se cuentan desde su vencimiento contra la fecha de hoy', async () => {
+    const rfc = 'ZZT060606FF6';
+    const en10 = new Date();
+    en10.setDate(en10.getDate() + 10);
+    const vence = `${en10.getFullYear()}-${dos(en10.getMonth() + 1)}-${dos(en10.getDate())}`;
+    await enviar([revision({ rfc, fecha_revision: haceDias(4), efirma_vence: vence, efirma_dias: 400 })]);
+    const r = await peticion(servidor.puerto, 'GET', '/sat/resumen', undefined, tokenAdmin);
+    const c = r.body.revisiones.find((x) => x.rfc === rfc);
+    assert.strictEqual(c.efirmaDias, 10);
+  });
+
+  test('sin vencimiento, los días guardados de la e.firma descuentan los días desde la revisión', async () => {
+    const rfc = 'ZZT070707GG7';
+    await enviar([revision({ rfc, fecha_revision: haceDias(4), efirma_vence: null, efirma_dias: 20 })]);
+    const r = await peticion(servidor.puerto, 'GET', '/sat/resumen', undefined, tokenAdmin);
+    const c = r.body.revisiones.find((x) => x.rfc === rfc);
+    assert.strictEqual(c.efirmaDias, 16);
   });
 
   test('un contador sin la fila del módulo recibe 403; con ella solo ve los clientes de su cartera', async () => {

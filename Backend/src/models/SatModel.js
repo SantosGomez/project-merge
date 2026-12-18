@@ -101,6 +101,29 @@ async function ultimasRevisiones(usuario = null) {
   );
 }
 
+/** Fecha local (sin hora) de un DATE/DATETIME de la BD, que llega como Date o como `AAAA-MM-DD…`. */
+function diaLocal(valor) {
+  if (valor instanceof Date) return Number.isNaN(valor.getTime()) ? null : [valor.getFullYear(), valor.getMonth(), valor.getDate()];
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(valor ?? ''));
+  return m ? [Number(m[1]), Number(m[2]) - 1, Number(m[3])] : null;
+}
+
+/** Días de calendario de `desde` a `hasta` (negativo si `hasta` ya pasó). */
+const diasEntre = (desde, hasta) => Math.round((Date.UTC(...hasta) - Date.UTC(...desde)) / 86400000);
+
+/**
+ * Días que le quedan a la e.firma contados hoy: desde `efirma_vence` si existe; si no, los días que envió el programa
+ * menos los que pasaron desde esa revisión. Así la cuenta avanza aunque el programa no corra.
+ */
+function diasEfirma(fila, hoy) {
+  const diaHoy = diaLocal(hoy);
+  const vence = diaLocal(fila.efirma_vence);
+  if (vence) return diasEntre(diaHoy, vence);
+  if (fila.efirma_dias === null || fila.efirma_dias === undefined) return null;
+  const revisado = diaLocal(fila.fecha_revision);
+  return revisado ? fila.efirma_dias - diasEntre(revisado, diaHoy) : fila.efirma_dias;
+}
+
 /** Convierte una fila de `sat_revisiones` en lo que ve el frontend. */
 function aRevision(fila, hoy) {
   const alertas = lista(fila.alertas);
@@ -118,11 +141,13 @@ function aRevision(fila, hoy) {
     constancia: fila.csf_ok && esHoy ? 'hoy' : 'pendiente',
     estatus: fila.estatus || '—',
     opinion: fila.opinion_ok && esHoy && fila.opinion ? fila.opinion : 'pendiente',
+    // Último resultado conocido aunque no sea de hoy: un negativo no deja de ser alerta porque el programa no corrió.
+    opinionResultado: fila.opinion_ok && fila.opinion ? fila.opinion : null,
     folio32d: fila.folio_32d,
     regimenes: lista(fila.regimenes),
     codigoPostal: fila.codigo_postal,
     efirmaVence: fila.efirma_vence,
-    efirmaDias: fila.efirma_dias,
+    efirmaDias: diasEfirma(fila, hoy),
     observaciones: observaciones.length ? observaciones.join(' · ') : 'Sin novedades',
     tieneConstancia: Boolean(fila.csf_archivo),
     tieneOpinion: Boolean(fila.opinion_archivo),
