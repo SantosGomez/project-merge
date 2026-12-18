@@ -90,6 +90,7 @@ const ICONO_DE_GRUPO = {
   general: 'groups',
   seguimiento: 'assignment',
   documentos: 'description',
+  sat: 'verified_user',
 }
 
 const MESES = [

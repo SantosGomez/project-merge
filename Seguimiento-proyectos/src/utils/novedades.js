@@ -11,16 +11,57 @@ export const GRUPOS = [
   { modulo: 'general', etiqueta: 'Para todos' },
   { modulo: 'seguimiento', etiqueta: 'Seguimiento contable' },
   { modulo: 'documentos', etiqueta: 'Recepción de documentos' },
+  { modulo: 'sat', etiqueta: 'Monitoreo SAT' },
 ]
 
 /**
  * Versiones del sistema, de la más nueva a la más vieja.
- * `modulo`: 'general' (todos), 'seguimiento' o 'documentos'. `seccion` (opcional): sección del módulo
+ * `modulo`: 'general' (todos), 'seguimiento', 'documentos' o 'sat'. `seccion` (opcional): sección del módulo
  * (ver permisosCatalogo.js); si va, se necesita al menos nivel de lectura en ella.
  * `imagenes` (opcional): capturas que solo usa el correo de novedades (Backend/src/utils/enviarNovedades.js); son archivos de
  * Backend/src/assets/novedades/<versión>/. El popup las ignora.
  */
 export const NOVEDADES = [
+  {
+    version: '2.2.1',
+    fecha: '2026-12-18',
+    titulo: 'Monitoreo SAT y menú más cómodo en celular',
+    items: [
+      {
+        modulo: 'general',
+        titulo: 'Menú más cómodo en celular',
+        descripcion:
+          'En el celular, las pantallas que más usas están en una barra abajo y el resto en «Más». El menú de la izquierda ahora sirve para cambiar de módulo.',
+      },
+      {
+        modulo: 'seguimiento',
+        titulo: '«Ver agenda de» ordenado por rol',
+        descripcion:
+          'En «Mi Calendario», la lista «Ver agenda de» agrupa a las personas por rol, con los administradores primero.',
+      },
+      {
+        modulo: 'documentos',
+        seccion: 'recepcion',
+        titulo: 'Borradores de la recepción',
+        descripcion:
+          'En «Nueva recepción» puedes guardar un borrador del cliente o grupo (sin firmas ni archivos) y retomarlo después con «Traer borrador». Se borra solo al registrar la recepción.',
+      },
+      {
+        modulo: 'documentos',
+        seccion: 'borradores',
+        titulo: 'Preparar recepciones',
+        descripcion:
+          'Tienes «Borradores» en el menú: llena los datos de la recepción de un cliente y recepción los encuentra listos al elegirlo.',
+      },
+      {
+        modulo: 'sat',
+        seccion: 'monitoreo',
+        titulo: 'Nuevo módulo Monitoreo SAT',
+        descripcion:
+          'Revisa por cliente la constancia de situación fiscal y la opinión de cumplimiento 32-D. Avisa si la opinión es negativa o si la e.firma vence en 30 días o menos, y guarda los PDF de cada revisión para consultarlos en el visor.',
+      },
+    ],
+  },
   {
     version: '2.1.0',
     fecha: '2026-12-16',

@@ -69,7 +69,10 @@ describe('catálogo real de novedades', () => {
       assert.match(version.version, /^\d+\.\d+\.\d+$/)
       assert.ok(version.items.length > 0)
       for (const item of version.items) {
-        assert.ok(['general', 'seguimiento', 'documentos'].includes(item.modulo), item.titulo)
+        assert.ok(
+          ['general', 'seguimiento', 'documentos', 'sat'].includes(item.modulo),
+          item.titulo,
+        )
         assert.ok(item.titulo && item.descripcion)
       }
     }

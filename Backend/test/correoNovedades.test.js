@@ -260,7 +260,8 @@ describe('contenido según la sesión de cada persona', () => {
     const conImagen = [
       { ...LISTA_ROLES[0], items: [{ modulo: 'general', titulo: 'A', descripcion: 'd', imagenes: ['popup-escritorio.png'] }, { modulo: 'documentos', titulo: 'B', descripcion: 'd', imagenes: ['popup-celular.png'] }] },
     ];
-    const real = (await cargarNovedades()).NOVEDADES[0].version;
+    // La 2.1.0 es la versión con capturas en assets/novedades/.
+    const real = '2.1.0';
     const lista = [{ ...conImagen[0], version: real }];
     const correo = await armarCorreoNovedades({ version: real, novedades: lista, sesion: SESION_SIN_MODULOS });
     const nombres = correo.adjuntos.map((a) => a.filename);
@@ -407,9 +408,9 @@ describe('cargarDestinatarios (base de datos)', () => {
     process.env[VARIABLE] = 'false';
     const { destinatarios } = await cargarDestinatarios({ incluirPruebas: true });
     const propios = destinatarios.filter((d) => Object.values(cuentas).some((c) => c.id === d.id));
-    const { NOVEDADES } = await cargarNovedades();
+    // La 2.1.0 es la versión que trae «Proyectos especiales» en el catálogo.
     const transportador = transportadorFalso();
-    const r = await enviarNovedadesPorPermisos({ version: NOVEDADES[0].version, destinatarios: propios, transportador, pausaMs: 0 });
+    const r = await enviarNovedadesPorPermisos({ version: '2.1.0', destinatarios: propios, transportador, pausaMs: 0 });
     assert.ok(r.enviados >= 1);
     for (const m of transportador.enviados) {
       assert.ok(m.html.includes('Aviso de novedades'), 'todos reciben la novedad general');
