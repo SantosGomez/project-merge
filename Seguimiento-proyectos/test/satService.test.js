@@ -79,3 +79,26 @@ test('importar usa las rutas de importación y valida la respuesta', async () =>
     (e) => e.estado === 'respuesta_inesperada',
   )
 })
+
+test('detenerMotor pide POST /sat/motor/detener y devuelve el estado', async () => {
+  const llamadas = []
+  const api = {
+    post: async (ruta, cuerpo) => {
+      llamadas.push([ruta, cuerpo])
+      return { data: { enCurso: true, ultimoMensaje: 'Deteniendo la descarga…' } }
+    },
+  }
+  const estado = await crearSatService({ api }).detenerMotor()
+  assert.deepStrictEqual(llamadas, [['/sat/motor/detener', {}]])
+  assert.strictEqual(estado.ultimoMensaje, 'Deteniendo la descarga…')
+})
+
+test('Monitoreo SAT ofrece «Detener» con confirmación mientras corre la descarga', () => {
+  const pagina = readFileSync(
+    new URL('../src/modulos/sat/pages/MonitoreoSatPage.vue', import.meta.url),
+    'utf8',
+  )
+  assert.match(pagina, /label="Detener"/)
+  assert.match(pagina, /confirmarDetener/)
+  assert.match(pagina, /¿Detener la descarga\?/)
+})

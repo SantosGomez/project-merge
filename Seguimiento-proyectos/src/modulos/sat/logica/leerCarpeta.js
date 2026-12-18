@@ -1,5 +1,5 @@
 // Lectura de la carpeta de resultados del programa de descarga del SAT, hecha en el navegador (sin Vue ni red).
-// La persona elige la carpeta; aquí se interpreta su `_Resumen/historial.csv` y se ubican los PDFs por nombre.
+// La persona elige la carpeta; aquí se interpreta su historial (motor v1.2 o v2.0+) y se ubican los PDFs por nombre.
 
 export const DIAS_POR_OMISION = 7
 export const MAX_PDF = 10 * 1024 * 1024
@@ -105,33 +105,59 @@ export const revisionesDelHistorial = (texto, dias = DIAS_POR_OMISION, ahora = n
  * @param {Array<{ webkitRelativePath: string, name: string, size: number }>} archivos
  * @returns {{ historial: Object|null, pdfs: Map<string, Object> }} `pdfs` por `RFC|CSF|AAAAMMDD`.
  */
+// Historial según la versión del motor: v1.2 «_Resumen/historial.csv», v2.0+ «Resúmenes/Historial de revisiones.csv».
+const HISTORIALES = ['_Resumen/historial.csv', 'Resúmenes/Historial de revisiones.csv']
+
+// Windows o el navegador pueden entregar los acentos descompuestos (NFD): se comparan en NFC.
+const rutaDe = (a) => String(a.webkitRelativePath || a.name).normalize('NFC')
+
+const esCarpetaDelRfc = (carpeta, rfc) => carpeta === rfc || carpeta.startsWith(`${rfc} - `)
+
+/** Clave `RFC|CSF|AAAAMMDD` (o `RFC|CSF|VIGENTE`) de un PDF, con la ruta relativa a la carpeta de salida. */
+const claveDePdf = (relativa) => {
+  // v1.2: «<RFC> - <Nombre>/AAAA/MM/<RFC>_CSF_AAAAMMDD.pdf»
+  let m = /^([^/]+)\/\d{4}\/\d{2}\/([A-Z0-9&Ñ]+)_(CSF|32D)_(\d{8})\.pdf$/.exec(relativa)
+  if (m) return esCarpetaDelRfc(m[1], m[2]) ? `${m[2]}|${m[3]}|${m[4]}` : null
+  // v2.0+: «Clientes/<RFC> - <Nombre>/<documento>/AAAA/MM Mes/CSF <RFC> DD-MM-AAAA.pdf»
+  m =
+    /^Clientes\/([^/]+)\/(?:Constancia de Situación Fiscal|Opinión 32-D)\/\d{4}\/\d{2} [^/]+\/(CSF|32D) ([A-Z0-9&Ñ]+) (\d{2})-(\d{2})-(\d{4})\.pdf$/.exec(
+      relativa,
+    )
+  if (m) return esCarpetaDelRfc(m[1], m[3]) ? `${m[3]}|${m[2]}|${m[6]}${m[5]}${m[4]}` : null
+  // v2.0+: copia vigente «Clientes/<RFC> - <Nombre>/CSF VIGENTE - <RFC>.pdf»
+  m = /^Clientes\/([^/]+)\/(CSF|32D) VIGENTE - ([A-Z0-9&Ñ]+)\.pdf$/.exec(relativa)
+  if (m) return esCarpetaDelRfc(m[1], m[3]) ? `${m[3]}|${m[2]}|VIGENTE` : null
+  return null
+}
+
 export const ubicarArchivos = (archivos) => {
   let historial = null
   let raiz = ''
   for (const a of archivos) {
-    const ruta = a.webkitRelativePath || a.name
-    if (/(^|\/)_Resumen\/historial\.csv$/.test(ruta)) {
+    const ruta = rutaDe(a)
+    const nombre = HISTORIALES.find((h) => ruta === h || ruta.endsWith(`/${h}`))
+    if (nombre) {
       historial = a
-      raiz = ruta.slice(0, ruta.length - '_Resumen/historial.csv'.length)
+      raiz = ruta.slice(0, ruta.length - nombre.length)
       break
     }
   }
   const pdfs = new Map()
   if (!historial) return { historial, pdfs }
   for (const a of archivos) {
-    const ruta = a.webkitRelativePath || a.name
+    const ruta = rutaDe(a)
     if (!ruta.startsWith(raiz) || a.size > MAX_PDF) continue
-    const m = /^([^/]+)\/(\d{4})\/(\d{2})\/([A-Z0-9&Ñ]+)_(CSF|32D)_(\d{8})\.pdf$/.exec(
-      ruta.slice(raiz.length),
-    )
-    if (m && (m[1] === m[4] || m[1].startsWith(`${m[4]} - `)))
-      pdfs.set(`${m[4]}|${m[5]}|${m[6]}`, a)
+    const clave = claveDePdf(ruta.slice(raiz.length))
+    if (clave) pdfs.set(clave, a)
   }
   return { historial, pdfs }
 }
 
-/** PDF de una corrida entre los ubicados, o undefined. */
-export const buscarPdf = (pdfs, rfc, marca, momento) =>
+/**
+ * PDF de una corrida entre los ubicados, o undefined. Si no hay PDF fechado (el motor v2 no lo guarda
+ * cuando el documento no cambió), la revisión más reciente del RFC usa la copia VIGENTE.
+ */
+export const buscarPdf = (pdfs, rfc, marca, momento, { esLaMasReciente = false } = {}) =>
   pdfs.get(
     `${rfc}|${marca}|${momento.getFullYear()}${dos(momento.getMonth() + 1)}${dos(momento.getDate())}`,
-  )
+  ) ?? (esLaMasReciente ? pdfs.get(`${rfc}|${marca}|VIGENTE`) : undefined)

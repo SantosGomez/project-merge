@@ -236,6 +236,7 @@ const MATRIZ = [
   ['PATCH', '/sat/motor/clientes/:x', [ADMIN], {}],
   ['DELETE', '/sat/motor/clientes/:x', [ADMIN]],
   ['POST', '/sat/motor/ejecutar', [ADMIN], {}],
+  ['POST', '/sat/motor/detener', [ADMIN], {}],
   // 123: edición masiva; con cuerpo vacío el periodo no es válido y da 400
   ['POST', '/cumplimientos/masivo', [ADMIN, CONTADOR], {}],
   // 124: exportar CSV e historial por celda; sin parámetros ambos dan 400

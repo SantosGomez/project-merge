@@ -25,6 +25,17 @@ let tokenAdmin;
 let clienteDelContador;
 let clienteDelOtroContador;
 
+// Vencimiento a un año de hoy: con una fecha fija, al acercarse (≤60 días) el semáforo pasa a «Atención».
+const UN_ANIO = (() => {
+  const f = new Date();
+  f.setFullYear(f.getFullYear() + 1);
+  const dos = (n) => String(n).padStart(2, '0');
+  return {
+    formulario: `${dos(f.getDate())}-${dos(f.getMonth() + 1)}-${f.getFullYear()}`,
+    api: `${f.getFullYear()}-${dos(f.getMonth() + 1)}-${dos(f.getDate())}`,
+  };
+})();
+
 // Datos mínimos de una auditoría válida, en el formato del formulario (DD-MM-AAAA).
 function auditoriaValida(cambios = {}) {
   return {
@@ -36,7 +47,7 @@ function auditoriaValida(cambios = {}) {
     periodo_inicio: '01-01-2023',
     periodo_final: '31-12-2023',
     fecha_inicio: '15-02-2026',
-    fecha_vencimiento: '15-02-2027',
+    fecha_vencimiento: UN_ANIO.formulario,
     ...cambios,
   };
 }
@@ -61,7 +72,7 @@ async function testContadorRegistraYQuedaAsignado() {
   assert.strictEqual(auditoria.periodo_inicio, '2023-01-01');
   assert.strictEqual(auditoria.periodo_final, '2023-12-31');
   assert.strictEqual(auditoria.fecha_inicio, '2026-02-15');
-  assert.strictEqual(auditoria.fecha_vencimiento, '2027-02-15');
+  assert.strictEqual(auditoria.fecha_vencimiento, UN_ANIO.api);
   assert.deepStrictEqual(
     auditoria.contadores,
     [{ id: contador.id, nombre: contador.nombre }],

@@ -5,4 +5,11 @@ set PYTHONUTF8=1
 cd /d "%~dp0"
 title DelGrow - Monitoreo SAT - Reintento (no cierres esta ventana)
 ".venv\Scripts\python.exe" app\sat_diario.py --pendientes --sin-segunda-vuelta
-exit /b %errorlevel%
+set "CODIGO=%errorlevel%"
+rem Delgrow Flow: si existen ..\envio.local.cmd y ..\enviar_resultados.py, envia lo de hoy al servidor.
+rem Si el envio falla, la siguiente corrida vuelve a mandar lo del dia (no duplica).
+if exist "%~dp0..\envio.local.cmd" if exist "%~dp0..\enviar_resultados.py" (
+  call "%~dp0..\envio.local.cmd"
+  ".venv\Scripts\python.exe" "%~dp0..\enviar_resultados.py"
+)
+exit /b %CODIGO%

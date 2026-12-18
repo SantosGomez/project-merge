@@ -685,6 +685,8 @@ def _corrida(args, cfg, salida, log, fecha, visible, R):
             marcar_bloqueo(cfg, log, "al iniciar, el servidor de acceso no contesta.")
     for cli in clientes:
         resultados[cli["rfc"]] = _procesar(cli, args.pendientes)
+        resumen.anexar_historial(salida, [resultados[cli["rfc"]]])
+        log.info(f"  Guardado en historial: {cli['rfc']}")
 
     # Segunda vuelta: lo que falló por el portal (no por e.firma vencida o sin contraseña)
     def _reintentable(r):

@@ -18,7 +18,7 @@
         <q-icon name="folder_open" size="24px" color="primary" aria-hidden="true" />
         <div class="monitoreo-sat__origen-texto">
           <div class="text-weight-bold">Cargar resultados del SAT</div>
-          <div class="text-dg-texto-secundario">
+          <div class="text-dg-texto-secundario" role="status" aria-live="polite">
             {{ textoEstadoCarga }}
           </div>
         </div>
@@ -38,12 +38,34 @@
             unelevated
             no-caps
             color="dg-acento"
-            icon="play_arrow"
-            label="Ejecutar descarga ahora"
+            :icon="motorEstado.enCurso ? undefined : 'play_arrow'"
+            :label="motorEstado.enCurso ? undefined : 'Ejecutar descarga ahora'"
             class="control-touch boton-presionable"
-            :loading="motorEstado.enCurso"
+            :class="{ 'monitoreo-sat__boton-en-curso': motorEstado.enCurso }"
+            :aria-disabled="motorEstado.enCurso"
             :disable="importando"
-            @click="iniciarDescarga()"
+            @click="!motorEstado.enCurso && iniciarDescarga()"
+          >
+            <!-- Sin :loading: el spinner solo tapaba el texto; aquí se ve qué pasa y cuánto lleva -->
+            <template v-if="motorEstado.enCurso">
+              <q-spinner size="18px" class="q-mr-sm" aria-hidden="true" />
+              <span>
+                Descargando<span v-if="tiempoTranscurrido">
+                  · <span class="monitoreo-sat__tiempo">{{ tiempoTranscurrido }}</span></span
+                >
+              </span>
+            </template>
+          </q-btn>
+          <q-btn
+            v-if="motorEstado.disponible && motorEstado.enCurso"
+            outline
+            no-caps
+            color="dg-error"
+            icon="stop"
+            label="Detener"
+            class="control-touch boton-presionable"
+            :loading="deteniendo"
+            @click="confirmarDetener"
           />
           <q-btn
             v-if="motorEstado.disponible"
@@ -64,9 +86,9 @@
             class="control-touch boton-presionable"
             :to="{ name: 'sat-visor' }"
           />
-          <!-- Oculto temporalmente para pruebas con el motor integrado -->
+          <!-- Sin motor en este servidor (producción en Docker), los resultados se cargan desde la carpeta -->
           <q-btn
-            v-if="false"
+            v-if="!motorEstado.disponible"
             :unelevated="!motorEstado.disponible"
             :outline="motorEstado.disponible"
             no-caps
@@ -258,7 +280,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 import ErrorState from '../../../components/ErrorState.vue'
@@ -267,6 +289,7 @@ import { useSessionStore } from '../../../stores/session.js'
 import { nivelEn } from '../../../utils/permisos.js'
 import {
   ejecutarMotor,
+  detenerMotor,
   importarPdf,
   importarRevisiones,
   obtenerEstadoMotor,
@@ -301,6 +324,32 @@ const motorEstado = ref({
 })
 let temporizadorMotor = null
 const LOTE = 100
+
+// Reloj de un segundo solo mientras corre la descarga, para el tiempo transcurrido del botón.
+const ahora = ref(Date.now())
+let temporizadorReloj = null
+watch(
+  () => motorEstado.value.enCurso,
+  (enCurso) => {
+    clearInterval(temporizadorReloj)
+    temporizadorReloj = null
+    if (enCurso) {
+      ahora.value = Date.now()
+      temporizadorReloj = setInterval(() => {
+        ahora.value = Date.now()
+      }, 1000)
+    }
+  },
+)
+
+const tiempoTranscurrido = computed(() => {
+  const inicio = Date.parse(motorEstado.value.iniciadoEn || '')
+  if (!motorEstado.value.enCurso || Number.isNaN(inicio)) return ''
+  const segundos = Math.max(0, Math.floor((ahora.value - inicio) / 1000))
+  const minutos = Math.floor(segundos / 60)
+  const resto = String(segundos % 60).padStart(2, '0')
+  return minutos ? `${minutos} min ${resto} s` : `${segundos} s`
+})
 
 const DIAS_AVISO_EFIRMA = 30
 
@@ -421,7 +470,7 @@ const textoEstadoCarga = computed(() => {
       'Ejecuta la descarga automática del SAT para actualizar constancias y opiniones 32-D.'
     )
   }
-  return `Elige la carpeta donde el programa de descarga deja sus resultados (la que contiene «_Resumen»). Se cargan los últimos ${DIAS_POR_OMISION} días.`
+  return `Elige la carpeta donde el programa de descarga deja sus resultados (la que contiene «Clientes» y «Resúmenes»). Se cargan los últimos ${DIAS_POR_OMISION} días.`
 })
 
 // Antes de subir nada, la persona ve cuánto se va a cargar y confirma (el navegador pide además su propio permiso).
@@ -462,7 +511,7 @@ const alElegirCarpeta = async (evento) => {
   if (!historial) {
     const nombre = (archivos[0].webkitRelativePath || '').split('/')[0] || 'la carpeta elegida'
     avisarCarpeta(
-      `«${nombre}» tiene ${archivos.length} ${archivos.length === 1 ? 'archivo' : 'archivos'}, pero ninguno es «_Resumen\\historial.csv». Elige la carpeta donde el programa de descarga deja sus resultados (normalmente «SAT Diario», la que contiene la carpeta «_Resumen»).`,
+      `«${nombre}» tiene ${archivos.length} ${archivos.length === 1 ? 'archivo' : 'archivos'}, pero no está el historial del programa («Resúmenes\\Historial de revisiones.csv»). Elige la carpeta donde el programa de descarga deja sus resultados: la que contiene «Clientes» y «Resúmenes».`,
     )
     return
   }
@@ -478,12 +527,20 @@ const alElegirCarpeta = async (evento) => {
       return
     }
     const tareas = []
+    // La copia VIGENTE del motor v2 solo corresponde a la revisión más reciente de cada RFC.
+    const ultimaPorRfc = new Map()
+    for (const { revision, momento } of filas) {
+      if (!(ultimaPorRfc.get(revision.rfc) >= momento)) ultimaPorRfc.set(revision.rfc, momento)
+    }
     filas.forEach(({ revision, momento }, indice) => {
+      const esLaMasReciente = ultimaPorRfc.get(revision.rfc) === momento
       for (const [tipo, marca, ok] of [
         ['csf', 'CSF', revision.csf_ok],
         ['32d', '32D', revision.opinion_ok],
       ]) {
-        const archivo = ok ? buscarPdf(pdfs, revision.rfc, marca, momento) : undefined
+        const archivo = ok
+          ? buscarPdf(pdfs, revision.rfc, marca, momento, { esLaMasReciente })
+          : undefined
         if (archivo) tareas.push({ indice, tipo, archivo })
       }
     })
@@ -532,10 +589,16 @@ const consultarEstadoMotor = async () => {
   if (!puedeEditar.value) return
   try {
     const estabaEnCurso = motorEstado.value.enCurso
+    const mensajeAnterior = motorEstado.value.ultimoMensaje
     const estado = await obtenerEstadoMotor()
     motorEstado.value = estado
-    if (estado.enCurso && !temporizadorMotor) {
-      temporizadorMotor = setInterval(consultarEstadoMotor, 2500)
+    if (estado.enCurso) {
+      if (!temporizadorMotor) {
+        temporizadorMotor = setInterval(consultarEstadoMotor, 2500)
+      }
+      if (estado.ultimoMensaje !== mensajeAnterior) {
+        cargar({ silencioso: true })
+      }
     } else if (!estado.enCurso && estabaEnCurso) {
       detenerPollingMotor()
       await cargar({ silencioso: true })
@@ -572,6 +635,39 @@ const iniciarDescarga = async (opciones = {}) => {
   }
 }
 
+const deteniendo = ref(false)
+
+const detener = async () => {
+  if (deteniendo.value) return
+  deteniendo.value = true
+  try {
+    motorEstado.value = await detenerMotor()
+  } catch (error) {
+    $q.notify({
+      type: 'negative',
+      message: error.message || 'No se pudo detener la descarga del SAT.',
+    })
+  } finally {
+    deteniendo.value = false
+    consultarEstadoMotor()
+  }
+}
+
+const confirmarDetener = () =>
+  $q
+    .dialog({
+      title: '¿Detener la descarga?',
+      message:
+        'Los clientes que ya terminaron se conservan. El que se está descargando ahora queda sin descargar y tendrás que volver a ejecutarlo.',
+      persistent: true,
+      transitionShow: 'dialogo-entra',
+      transitionHide: 'dialogo-sale',
+      transitionDuration: 220,
+      ok: { label: 'Detener', color: 'dg-error', unelevated: true, noCaps: true },
+      cancel: { label: 'Seguir descargando', color: 'dg-acento', flat: true, noCaps: true },
+    })
+    .onOk(detener)
+
 const alVolverALaPestana = () => {
   if (document.visibilityState === 'visible') {
     cargar({ silencioso: true })
@@ -586,6 +682,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   detenerPollingMotor()
+  clearInterval(temporizadorReloj)
   document.removeEventListener('visibilitychange', alVolverALaPestana)
 })
 </script>
@@ -645,6 +742,14 @@ onBeforeUnmount(() => {
 
 .monitoreo-sat__ruta {
   overflow-wrap: anywhere;
+}
+
+.monitoreo-sat__boton-en-curso {
+  cursor: progress;
+}
+
+.monitoreo-sat__tiempo {
+  font-variant-numeric: tabular-nums;
 }
 
 .monitoreo-sat__origen-acciones {

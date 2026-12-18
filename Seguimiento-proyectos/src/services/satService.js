@@ -126,6 +126,12 @@ export const crearSatService = (opciones = {}) => {
     return data
   }
 
+  /** POST /sat/motor/detener: detiene la descarga en curso iniciada desde la web. */
+  const detenerMotor = async () => {
+    const { data } = await api.post('/sat/motor/detener', {})
+    return data
+  }
+
   return {
     obtenerResumen,
     obtenerPdf,
@@ -139,6 +145,7 @@ export const crearSatService = (opciones = {}) => {
     actualizarClienteMotor,
     eliminarClienteMotor,
     ejecutarMotor,
+    detenerMotor,
   }
 }
 
@@ -156,3 +163,4 @@ export const registrarClienteMotor = servicioPorDefecto.registrarClienteMotor
 export const actualizarClienteMotor = servicioPorDefecto.actualizarClienteMotor
 export const eliminarClienteMotor = servicioPorDefecto.eliminarClienteMotor
 export const ejecutarMotor = servicioPorDefecto.ejecutarMotor
+export const detenerMotor = servicioPorDefecto.detenerMotor

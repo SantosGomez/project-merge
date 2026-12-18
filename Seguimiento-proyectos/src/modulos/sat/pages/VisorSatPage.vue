@@ -14,7 +14,7 @@
         color="dg-acento"
         icon="arrow_back"
         label="Volver al monitoreo"
-        class="control-touch boton-presionable"
+        class="control-touch boton-presionable gt-sm"
         :to="{ name: 'sat-monitoreo' }"
       />
     </header>
@@ -89,7 +89,10 @@
               outlined
               dense
               use-input
+              hide-selected
+              fill-input
               input-debounce="0"
+              :placeholder="rfcSeleccionado ? '' : 'Elige un cliente'"
               transition-show="jump-down"
               transition-hide="jump-up"
               @filter="filtrarMovil"
@@ -127,7 +130,7 @@
               transition-hide="jump-up"
             />
 
-            <div class="visor-sat__acciones">
+            <div v-if="!esMovil" class="visor-sat__acciones">
               <q-btn
                 outline
                 no-caps
@@ -165,7 +168,55 @@
             </p>
           </div>
 
+          <!-- Que un cliente no tenga aún ese documento no es un error de carga -->
+          <div v-else-if="sinDocumento" class="visor-sat__vacio">
+            <q-icon name="description" size="48px" color="dg-texto-secundario" aria-hidden="true" />
+            <p class="text-weight-medium q-mt-sm q-mb-xs">Todavía no hay {{ nombreTipo }}</p>
+            <p class="text-dg-texto-secundario q-mt-none q-mb-md">
+              El motor aún no ha descargado {{ nombreTipo }} de
+              {{ clienteActual?.nombre || rfcSeleccionado }}
+            </p>
+            <q-btn
+              v-if="hayOtroTipo"
+              outline
+              no-caps
+              color="dg-acento"
+              :label="`Ver ${nombreOtroTipo}`"
+              class="control-touch boton-presionable"
+              @click="tipoSeleccionado = otroTipo"
+            />
+          </div>
+
           <ErrorState v-else-if="errorPdf" :detail="errorPdf" @retry="cargarPdf" />
+
+          <!-- En celular y tableta el navegador no muestra un PDF dentro de un iframe -->
+          <div v-else-if="pdfUrl && esMovil" class="visor-sat__movil">
+            <q-icon name="picture_as_pdf" size="56px" color="dg-acento" aria-hidden="true" />
+            <p class="text-weight-bold q-mt-sm q-mb-xs">{{ tituloDocumento }}</p>
+            <p class="text-dg-texto-secundario q-mt-none q-mb-md">
+              {{ clienteActual?.nombre || rfcSeleccionado }} · {{ textoRevision }}
+            </p>
+            <div class="visor-sat__movil-acciones">
+              <q-btn
+                unelevated
+                no-caps
+                color="dg-acento"
+                icon="open_in_new"
+                label="Abrir PDF"
+                class="control-touch boton-presionable"
+                @click="abrirEnPestana"
+              />
+              <q-btn
+                outline
+                no-caps
+                color="dg-acento"
+                icon="download"
+                label="Descargar"
+                class="control-touch boton-presionable"
+                @click="descargarActual"
+              />
+            </div>
+          </div>
 
           <iframe
             v-else-if="pdfUrl"
@@ -182,6 +233,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useQuasar } from 'quasar'
 
 import ErrorState from '../../../components/ErrorState.vue'
 import {
@@ -194,6 +246,10 @@ import {
 
 const route = useRoute()
 const router = useRouter()
+const $q = useQuasar()
+
+// Celulares y tabletas: abren el PDF en su propio visor en lugar del iframe.
+const esMovil = computed(() => Boolean($q.platform.is.mobile))
 
 const clientes = ref([])
 const cargandoClientes = ref(true)
@@ -274,6 +330,36 @@ const clienteActual = computed(
   () => clientes.value.find((c) => c.rfc === rfcSeleccionado.value) ?? null,
 )
 
+const NOMBRE_TIPO = { constancia: 'la constancia (CSF)', opinion: 'la opinión 32-D' }
+const CLAVE_TIENE = { constancia: 'tieneConstancia', opinion: 'tieneOpinion' }
+
+const otroTipo = computed(() =>
+  tipoSeleccionado.value === 'constancia' ? 'opinion' : 'constancia',
+)
+const nombreTipo = computed(() => NOMBRE_TIPO[tipoSeleccionado.value])
+const nombreOtroTipo = computed(() => NOMBRE_TIPO[otroTipo.value])
+const hayOtroTipo = computed(() => Boolean(clienteActual.value?.[CLAVE_TIENE[otroTipo.value]]))
+
+// Solo la vigente se sabe de antemano por el resumen; una fecha del historial ya trae su documento.
+const sinDocumento = computed(
+  () =>
+    revisionSeleccionada.value === 'vigente' &&
+    Boolean(clienteActual.value) &&
+    !clienteActual.value[CLAVE_TIENE[tipoSeleccionado.value]],
+)
+
+const tituloDocumento = computed(() =>
+  tipoSeleccionado.value === 'constancia'
+    ? 'Constancia de Situación Fiscal'
+    : 'Opinión del cumplimiento 32-D',
+)
+
+const textoRevision = computed(
+  () =>
+    opcionesHistorial.value.find((o) => o.value === revisionSeleccionada.value)?.label ??
+    'Más reciente (vigente)',
+)
+
 const sincronizarUrl = () => {
   if (!rfcSeleccionado.value) return
   router.replace({
@@ -302,7 +388,7 @@ const cargarHistorial = async (rfc) => {
 const cargarPdf = async () => {
   liberarPdfUrl()
   errorPdf.value = ''
-  if (!rfcSeleccionado.value) return
+  if (!rfcSeleccionado.value || sinDocumento.value) return
 
   const claveTipo = TIPOS_PDF[tipoSeleccionado.value]
   if (!claveTipo) return
@@ -514,13 +600,35 @@ onBeforeUnmount(liberarPdfUrl)
   text-align: center;
 }
 
+.visor-sat__movil {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  text-align: center;
+}
+
+.visor-sat__movil-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
 @media (max-width: 1023px) {
+  .visor-sat__marco-contenedor {
+    min-height: 40vh;
+  }
+
   .visor-sat {
     padding: 14px;
   }
 
   .visor-sat__layout {
-    grid-template-columns: 1fr;
+    /* minmax(0, …): un nombre de cliente largo no ensancha la página */
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .visor-sat__acciones {

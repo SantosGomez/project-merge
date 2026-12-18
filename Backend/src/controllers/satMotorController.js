@@ -107,21 +107,96 @@ function ejecutarGestion(accion, carga = null) {
   });
 }
 
-function correrScript(python, args, envExtra, cwd) {
+function correrScript(python, args, envExtra, cwd, onLinea, alIniciar) {
   return new Promise((resolve) => {
     const hijo = spawn(python, args, {
       cwd,
       windowsHide: true,
       env: { ...process.env, ...envExtra, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
     });
+    if (alIniciar) alIniciar(hijo);
     let salida = '';
+    let bufferLinea = '';
+    const procesarLineas = (texto) => {
+      if (!onLinea) return;
+      bufferLinea += texto;
+      const partes = bufferLinea.split(/\r?\n/);
+      bufferLinea = partes.pop() ?? '';
+      for (const linea of partes) {
+        const limpia = linea.trim();
+        if (limpia) onLinea(limpia);
+      }
+    };
     const agregar = (chunk) => {
-      salida = (salida + chunk.toString('utf8')).slice(-MAX_SALIDA);
+      const texto = chunk.toString('utf8');
+      salida = (salida + texto).slice(-MAX_SALIDA);
+      procesarLineas(texto);
     };
     hijo.stdout.on('data', agregar);
     hijo.stderr.on('data', agregar);
     hijo.on('error', (err) => resolve({ code: -1, salida: err.message }));
-    hijo.on('close', (code) => resolve({ code, salida }));
+    hijo.on('close', (code) => {
+      if (onLinea && bufferLinea.trim()) onLinea(bufferLinea.trim());
+      resolve({ code, salida });
+    });
+  });
+}
+
+// Proceso de sat_diario.py de la corrida lanzada desde la web (para poder detenerlo).
+let procesoDescarga = null;
+let detencionSolicitada = false;
+
+function procesoVivo(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === 'EPERM';
+  }
+}
+
+/**
+ * Borra el candado del motor (`corrida_en_curso.json`) solo si el proceso que lo tomó ya no existe.
+ * Al terminar el motor a la fuerza no alcanza a soltarlo y bloquearía las corridas durante 60 min.
+ */
+function soltarCandadoHuerfano(rutaCandado) {
+  let datos;
+  try {
+    datos = JSON.parse(fs.readFileSync(rutaCandado, 'utf8'));
+  } catch {
+    return false;
+  }
+  const pid = Number(datos?.pid);
+  if (Number.isInteger(pid) && pid > 0 && procesoVivo(pid)) return false;
+  try {
+    fs.unlinkSync(rutaCandado);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Ruta del candado según la carpeta de salida de `motor/app/config.json` (null si no se puede saber). */
+function rutaCandadoMotor(rutas) {
+  try {
+    const config = JSON.parse(fs.readFileSync(path.join(rutas.raiz, 'motor', 'app', 'config.json'), 'utf8'));
+    const salida = String(config.carpeta_salida || '').replace(/%([^%]+)%/g, (_, v) => process.env[v] || '');
+    return salida ? path.join(salida, '_Sistema', 'Estado', 'corrida_en_curso.json') : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Termina el proceso y todos sus hijos (los intentos del motor y su navegador). */
+function terminarArbol(hijo) {
+  return new Promise((resolve) => {
+    if (process.platform !== 'win32') {
+      hijo.kill('SIGKILL');
+      return resolve();
+    }
+    const taskkill = spawn('taskkill', ['/PID', String(hijo.pid), '/T', '/F'], { windowsHide: true });
+    taskkill.on('error', () => resolve());
+    taskkill.on('close', () => resolve());
   });
 }
 
@@ -261,17 +336,47 @@ async function ejecutarMotor(req, res) {
 
   const argsDescarga = [rutas.satDiario, '--sin-ventana'];
   if (visible) argsDescarga.push('--visible');
-  if (solo) argsDescarga.push('--solo', solo);
+  if (solo) argsDescarga.push('--solo', solo, '--sin-segunda-vuelta');
 
   const puerto = process.env.PORT || '3000';
   const envEnvio = {
-    DELGROWFLOW_URL: `http://127.0.0.1:${puerto}/api`,
+    DELGROWFLOW_URL: `http://127.0.0.1:${puerto}`,
     SAT_API_KEY: clave,
   };
 
   setImmediate(async () => {
+    let envioParcial = Promise.resolve();
+    const enviarAhora = () => {
+      envioParcial = envioParcial
+        .then(() => correrScript(rutas.python, [rutas.enviar], envEnvio, rutas.raiz))
+        .catch(() => {});
+      return envioParcial;
+    };
+
     try {
-      const descarga = await correrScript(rutas.python, argsDescarga, {}, rutas.raiz);
+      const descarga = await correrScript(rutas.python, argsDescarga, {}, rutas.raiz, (linea) => {
+        // La consola del motor escribe «HH:MM:SS  mensaje» (sin nivel).
+        const msg = linea.replace(/^\d{2}:\d{2}:\d{2}\s+(?:\[\w+\]\s+)?/, '').trim();
+        if (msg.startsWith('» ')) {
+          estadoEjecucion.ultimoMensaje = `Procesando ${msg.slice(2).trim()}…`;
+        } else if (msg.startsWith('Segunda vuelta para ')) {
+          estadoEjecucion.ultimoMensaje = msg;
+        } else if (msg.startsWith('Guardado en historial:')) {
+          enviarAhora();
+        }
+      }, (hijo) => {
+        procesoDescarga = hijo;
+      });
+      procesoDescarga = null;
+      await envioParcial;
+      if (detencionSolicitada) {
+        // Lo que ya terminó quedó en el historial: se envía para no perderlo.
+        await correrScript(rutas.python, [rutas.enviar], envEnvio, rutas.raiz);
+        estadoEjecucion.ultimoCodigo = 'detenida';
+        estadoEjecucion.ultimoMensaje =
+          'Descarga detenida. Los clientes que ya habían terminado se guardaron; el que estaba en curso quedó sin descargar.';
+        return;
+      }
       if (descarga.code === 2) {
         estadoEjecucion.ultimoCodigo = 2;
         estadoEjecucion.ultimoMensaje = 'No hay clientes activos registrados en el motor.';
@@ -305,6 +410,8 @@ async function ejecutarMotor(req, res) {
       estadoEjecucion.ultimoCodigo = -1;
       estadoEjecucion.ultimoMensaje = err.message || 'Error inesperado al ejecutar el motor.';
     } finally {
+      procesoDescarga = null;
+      detencionSolicitada = false;
       estadoEjecucion.enCurso = false;
       estadoEjecucion.terminadoEn = new Date().toISOString();
     }
@@ -313,7 +420,26 @@ async function ejecutarMotor(req, res) {
   return res.status(202).json(estadoPublico());
 }
 
+/** POST /sat/motor/detener */
+async function detenerMotor(req, res) {
+  if (!estadoEjecucion.enCurso || !procesoDescarga) {
+    return res
+      .status(409)
+      .json(buildError('No hay una descarga en curso', 'la descarga del SAT', 'Solo se puede detener una descarga iniciada desde aquí'));
+  }
+  const hijo = procesoDescarga;
+  detencionSolicitada = true;
+  estadoEjecucion.ultimoMensaje = 'Deteniendo la descarga…';
+  await terminarArbol(hijo);
+  const rutaCandado = rutaCandadoMotor(rutasMotor());
+  if (rutaCandado) soltarCandadoHuerfano(rutaCandado);
+  bitacora.registrar('sat_motor_ejecucion_detenida', req, { solo: estadoEjecucion.soloRfc || 'todos' });
+  return res.status(202).json(estadoPublico());
+}
+
 module.exports = {
+  detenerMotor,
+  soltarCandadoHuerfano,
   obtenerEstado,
   listarClientes,
   registrarCliente,

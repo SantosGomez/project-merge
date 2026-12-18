@@ -383,6 +383,33 @@ describe('SAT: administración y ejecución del motor', () => {
     assert.strictEqual((await peticion(servidor.puerto, 'GET', '/sat/motor/estado')).statusCode, 401);
     assert.strictEqual((await peticion(servidor.puerto, 'GET', '/sat/motor/estado', undefined, tokenContador)).statusCode, 403);
     assert.strictEqual((await peticion(servidor.puerto, 'POST', '/sat/motor/ejecutar', {}, tokenContador)).statusCode, 403);
+    assert.strictEqual((await peticion(servidor.puerto, 'POST', '/sat/motor/detener', {})).statusCode, 401);
+    assert.strictEqual((await peticion(servidor.puerto, 'POST', '/sat/motor/detener', {}, tokenContador)).statusCode, 403);
+  });
+
+  test('detener sin una descarga en curso responde 409', async () => {
+    const respuesta = await peticion(servidor.puerto, 'POST', '/sat/motor/detener', {}, tokenAdmin);
+    assert.strictEqual(respuesta.statusCode, 409);
+    assert.match(respuesta.body.mensaje, /no hay una descarga en curso/i);
+  });
+
+  test('al detener, el candado del motor se borra solo si su proceso ya no existe', () => {
+    const { soltarCandadoHuerfano } = require('../src/controllers/satMotorController');
+    const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'zz_test_sat_candado_'));
+    const candado = path.join(carpeta, 'corrida_en_curso.json');
+    try {
+      fs.writeFileSync(candado, JSON.stringify({ pid: process.pid }));
+      assert.strictEqual(soltarCandadoHuerfano(candado), false, 'un proceso vivo conserva su candado');
+      assert.ok(fs.existsSync(candado));
+
+      fs.writeFileSync(candado, JSON.stringify({ pid: 2147483646 }));
+      assert.strictEqual(soltarCandadoHuerfano(candado), true, 'el candado de un proceso terminado se borra');
+      assert.ok(!fs.existsSync(candado));
+
+      assert.strictEqual(soltarCandadoHuerfano(candado), false, 'sin candado no hay nada que borrar');
+    } finally {
+      fs.rmSync(carpeta, { recursive: true, force: true });
+    }
   });
 
   test('reporta disponibilidad y valida datos de registro y ejecución', async () => {

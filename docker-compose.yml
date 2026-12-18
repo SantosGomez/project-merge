@@ -54,6 +54,9 @@ services:
       PROYECTOS_ESPECIALES_HABILITADOS: ${PROYECTOS_ESPECIALES_HABILITADOS-}
       # Ids de los administradores que atiende la recepcionista (vacío = ninguno)
       ADMINISTRADORES_DE_RECEPCION: ${ADMINISTRADORES_DE_RECEPCION-}
+      # Monitoreo SAT: clave con la que la PC del motor envía resultados (mín. 32 caracteres;
+      # vacía = el servidor rechaza los envíos con 503). Los PDFs quedan en el volumen `adjuntos` (/app/storage/sat).
+      SAT_API_KEY: ${SAT_API_KEY-}
       # Módulo de documentos: los archivos se guardan en el volumen `adjuntos`. Con la cuenta SMB,
       # docker-compose.compartida.yml los manda a la carpeta compartida del despacho.
       CARPETA_ADJUNTOS: /app/storage

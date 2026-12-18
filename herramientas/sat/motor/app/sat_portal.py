@@ -23,6 +23,17 @@ TXT_GENERAR_CSF = re.compile(r"generar\s+constancia", re.I)
 TXT_BOTONES_32D = re.compile(r"descargar|generar|obtener|consultar|imprimir|ver\s+opini", re.I)
 TXT_CERRAR_AVISOS = re.compile(r"^\s*(cerrar|continuar|omitir|m[aá]s tarde|×|x)\s*$", re.I)
 JVBERI = re.compile(rb"JVBERi0[A-Za-z0-9+/=\\\r\n]{800,}")
+
+# fetch() dentro de la página con las cookies del navegador; devuelve el cuerpo en base64 (tope de 60 s).
+JS_PEDIR_BASE64 = """async (u) => {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 60000);
+    try {
+        const r = await fetch(u, { credentials: 'include', signal: ctl.signal });
+        const a = new Uint8Array(await r.arrayBuffer());
+        let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
+        return btoa(s);
+    } finally { clearTimeout(t); }
+}"""
 RUTAS_PDF = re.compile(r"IdcGeneraConstancia|/IdcSiat/|ObtenerRespuestaCompletaPdf", re.I)
 
 
@@ -200,8 +211,38 @@ class CapturaPDF:
                 pdf = self._extraer(r.body())
                 if pdf:
                     yield pdf, f"ventana {req.method} {_sin_query(req.url)}"
+                    continue
             except Exception:
+                # El servidor de la constancia usa una llave DH que el OpenSSL de Playwright rechaza
+                # («dh key too small»); el navegador sí la acepta, así que se pide desde una página.
+                pass
+            if req.method == "GET":
+                pdf = self._pedir_desde_navegador(req.url)
+                if pdf:
+                    yield pdf, f"ventana GET desde el navegador {_sin_query(req.url)}"
+
+    def _pedir_desde_navegador(self, url: str):
+        """Pide `url` con fetch() dentro de una página del mismo origen (usa el TLS y las cookies del navegador)."""
+        partes = urlsplit(url)
+        origen = f"{partes.scheme}://{partes.netloc}"
+        for page in reversed(self.context.pages):
+            # El visor de PDF no responde a evaluate(): solo se usan las páginas normales del portal.
+            if page.url in self.urls_pdf:
                 continue
+            for fr in page.frames:
+                if not fr.url.startswith(origen):
+                    continue
+                try:
+                    b64 = fr.evaluate(JS_PEDIR_BASE64, url)
+                    pdf = self._extraer(base64.b64decode(b64 or ""))
+                    if pdf:
+                        return pdf
+                    self.log.info(f"   La constancia pedida desde el navegador no trajo un PDF ({_sin_query(fr.url)}).")
+                except Exception as e:
+                    self.log.warning(f"   No se pudo pedir la constancia desde el navegador: {str(e).splitlines()[0][:200]}")
+                return None
+        self.log.info(f"   No hay una página abierta de {origen} para pedir la constancia desde el navegador.")
+        return None
 
     def _de_paginas(self):
         js = """() => Array.from(document.querySelectorAll('embed,iframe,object,a[href^="blob:"],a[href^="data:application/pdf"]'))

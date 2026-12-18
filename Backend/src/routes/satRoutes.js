@@ -18,6 +18,7 @@ const {
   actualizarCliente,
   eliminarCliente,
   ejecutarMotor,
+  detenerMotor,
 } = require('../controllers/satMotorController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
@@ -66,5 +67,6 @@ router.post('/motor/clientes', authenticateToken, editarMonitoreo, express.json(
 router.patch('/motor/clientes/:rfc', authenticateToken, editarMonitoreo, express.json({ limit: '16kb' }), asyncHandler(actualizarCliente));
 router.delete('/motor/clientes/:rfc', authenticateToken, editarMonitoreo, asyncHandler(eliminarCliente));
 router.post('/motor/ejecutar', authenticateToken, editarMonitoreo, express.json({ limit: '16kb' }), asyncHandler(ejecutarMotor));
+router.post('/motor/detener', authenticateToken, editarMonitoreo, asyncHandler(detenerMotor));
 
 module.exports = router;

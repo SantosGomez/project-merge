@@ -91,3 +91,45 @@ test('sin historial no hay nada que importar y los PDFs enormes se ignoran', () 
   ])
   assert.equal(pdfs.size, 0)
 })
+
+// Motor v2.0.1: «Resúmenes/Historial de revisiones.csv» y PDFs en «Clientes/<RFC> - <Nombre>/…».
+const RAIZ_V2 = 'sat_diario/'
+const CLIENTE_V2 = `${RAIZ_V2}Clientes/AAA010101AAA - Prueba, S.A. de C.V`
+
+test('ubicarArchivos entiende la estructura del motor v2.0.1', () => {
+  const archivos = [
+    archivo(`${RAIZ_V2}Resúmenes/Historial de revisiones.csv`),
+    archivo(
+      `${CLIENTE_V2}/Constancia de Situación Fiscal/2026/12 Diciembre/CSF AAA010101AAA 18-12-2026.pdf`,
+    ),
+    archivo(`${CLIENTE_V2}/Opinión 32-D/2026/12 Diciembre/32D AAA010101AAA 17-12-2026.pdf`),
+    archivo(`${CLIENTE_V2}/CSF VIGENTE - AAA010101AAA.pdf`),
+    archivo(`${CLIENTE_V2}/32D VIGENTE - AAA010101AAA.pdf`),
+    // Un PDF de otro RFC dentro de la carpeta de este cliente no cuenta
+    archivo(`${CLIENTE_V2}/Opinión 32-D/2026/12 Diciembre/32D BBB020202BBB 17-12-2026.pdf`),
+    archivo(`otra/Clientes/AAA010101AAA - Prueba/CSF VIGENTE - AAA010101AAA.pdf`),
+  ]
+  const { historial, pdfs } = ubicarArchivos(archivos)
+  assert.equal(historial.name, 'Historial de revisiones.csv')
+  assert.deepEqual([...pdfs.keys()].sort(), [
+    'AAA010101AAA|32D|20261217',
+    'AAA010101AAA|32D|VIGENTE',
+    'AAA010101AAA|CSF|20261218',
+    'AAA010101AAA|CSF|VIGENTE',
+  ])
+})
+
+test('el nombre «Resúmenes» se reconoce aunque el sistema lo entregue descompuesto (NFD)', () => {
+  const { historial } = ubicarArchivos([
+    archivo(`${RAIZ_V2}${'Resúmenes'.normalize('NFD')}/Historial de revisiones.csv`),
+  ])
+  assert.ok(historial)
+})
+
+test('buscarPdf usa la copia VIGENTE solo para la revisión más reciente cuando no hay PDF fechado', () => {
+  const vigente = archivo(`${CLIENTE_V2}/32D VIGENTE - AAA010101AAA.pdf`)
+  const pdfs = new Map([['AAA010101AAA|32D|VIGENTE', vigente]])
+  const hoy = new Date(2026, 11, 18, 9, 38)
+  assert.equal(buscarPdf(pdfs, 'AAA010101AAA', '32D', hoy, { esLaMasReciente: true }), vigente)
+  assert.equal(buscarPdf(pdfs, 'AAA010101AAA', '32D', hoy), undefined)
+})
