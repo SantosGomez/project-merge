@@ -37,6 +37,7 @@
             clearable
             placeholder="Buscar por cliente o RFC…"
             aria-label="Buscar cliente o RFC"
+            class="input-moderno"
           >
             <template #prepend><q-icon name="search" aria-hidden="true" /></template>
           </q-input>
@@ -389,12 +390,12 @@ const cargarHistorial = async (rfc) => {
 }
 
 const cargarPdf = async () => {
-  liberarPdfUrl()
   errorPdf.value = ''
-  if (!rfcSeleccionado.value || sinDocumento.value) return
-
   const claveTipo = TIPOS_PDF[tipoSeleccionado.value]
-  if (!claveTipo) return
+  if (!rfcSeleccionado.value || sinDocumento.value || !claveTipo) {
+    liberarPdfUrl()
+    return
+  }
 
   cargandoPdf.value = true
   try {
@@ -402,8 +403,12 @@ const cargarPdf = async () => {
       revisionSeleccionada.value === 'vigente'
         ? await obtenerPdf(rfcSeleccionado.value, claveTipo)
         : await obtenerPdfDeRevision(revisionSeleccionada.value, claveTipo)
+    // El PDF anterior sigue a la vista hasta que llega el nuevo: así no parpadea en blanco al cambiar.
+    const anterior = pdfUrl.value
     pdfUrl.value = URL.createObjectURL(blob)
+    if (anterior) URL.revokeObjectURL(anterior)
   } catch (error) {
+    liberarPdfUrl()
     // Solo un 404 significa que no hay documento; lo demás (red, permisos, servidor) se dice tal cual.
     errorPdf.value =
       error?.codigoHttp === 404
@@ -456,7 +461,17 @@ const descargarActual = () => {
   const marca = TIPOS_PDF[tipoSeleccionado.value].toUpperCase()
   const enlace = document.createElement('a')
   enlace.href = pdfUrl.value
-  enlace.download = `${rfcSeleccionado.value}_${marca}.pdf`
+  // Con la fecha de la revisión, para que dos revisiones del mismo cliente no se sobrescriban al bajarlas.
+  const revision =
+    revisionSeleccionada.value === 'vigente'
+      ? clienteActual.value
+      : historial.value.find((r) => r.id === revisionSeleccionada.value)
+  const f = new Date(String(revision?.fechaRevision ?? '').replace(' ', 'T'))
+  const dos = (n) => String(n).padStart(2, '0')
+  const fecha = Number.isNaN(f.getTime())
+    ? ''
+    : `_${f.getFullYear()}${dos(f.getMonth() + 1)}${dos(f.getDate())}`
+  enlace.download = `${rfcSeleccionado.value}_${marca}${fecha}.pdf`
   enlace.click()
 }
 

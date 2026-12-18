@@ -58,7 +58,8 @@
                 outlined
                 dense
                 accept=".cer"
-                placeholder="Selecciona el archivo .cer"
+                :display-value="archivoCer ? undefined : 'Selecciona el archivo .cer'"
+                :input-class="archivoCer ? '' : 'text-dg-texto-secundario'"
                 :error="Boolean(erroresCampo.cer)"
                 :error-message="erroresCampo.cer"
                 @update:model-value="erroresCampo.cer = ''"
@@ -79,7 +80,8 @@
                 outlined
                 dense
                 accept=".key"
-                placeholder="Selecciona el archivo .key"
+                :display-value="archivoKey ? undefined : 'Selecciona el archivo .key'"
+                :input-class="archivoKey ? '' : 'text-dg-texto-secundario'"
                 :error="Boolean(erroresCampo.key)"
                 :error-message="erroresCampo.key"
                 @update:model-value="erroresCampo.key = ''"

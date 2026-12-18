@@ -9,7 +9,9 @@
       </div>
       <p class="monitoreo-sat__revision">
         <span class="text-weight-bold">Última revisión: {{ textoUltimaRevision }}</span>
-        <span>{{ completos }} de {{ filas.length }} clientes completos hoy</span>
+        <span
+          >{{ completos }} de {{ filas.length }} clientes con constancia y opinión 32-D de hoy</span
+        >
       </p>
     </header>
 
@@ -41,7 +43,7 @@
             color="dg-acento"
             :icon="motorEstado.enCurso ? undefined : 'play_arrow'"
             :label="motorEstado.enCurso ? undefined : 'Ejecutar descarga ahora'"
-            class="control-touch boton-presionable"
+            class="control-touch boton-presionable monitoreo-sat__boton-descarga"
             :class="{ 'monitoreo-sat__boton-en-curso': motorEstado.enCurso }"
             :aria-disabled="motorEstado.enCurso"
             :disable="importando"
@@ -143,6 +145,9 @@
         <template #prepend><q-icon name="search" aria-hidden="true" /></template>
       </q-input>
       <q-toggle v-model="soloConAlerta" label="Solo clientes con alerta" />
+      <span class="text-caption text-dg-texto-secundario">
+        Alerta: opinión 32-D negativa o e.firma que vence en {{ DIAS_AVISO_EFIRMA }} días o menos.
+      </span>
     </div>
 
     <q-table
@@ -155,7 +160,7 @@
       :grid="$q.screen.width < ANCHO_MINIMO_TABLA"
       hide-pagination
       :rows-per-page-options="[0]"
-      no-data-label="Todavía no hay revisiones. Aparecerán cuando el programa de descarga envíe su primera corrida."
+      no-data-label="Todavía no hay revisiones. Aparecerán después de la primera descarga del SAT."
       no-results-label="Ningún cliente coincide con la búsqueda."
       class="monitoreo-sat__tabla"
     >
@@ -253,7 +258,7 @@
                   32-D: {{ textoOpinion(props.row) }}
                 </q-chip>
               </div>
-              <div class="text-body2">Estatus: {{ props.row.estatus }}</div>
+              <div class="text-body2">Estatus: {{ etiquetaEstatus(props.row.estatus) }}</div>
               <div class="text-body2">
                 e.firma:
                 <span :class="claseEfirma(props.row.efirmaDias)" class="tabular-nums">{{
@@ -322,6 +327,7 @@ import {
   ubicarArchivos,
 } from '../logica/leerCarpeta.js'
 import {
+  DIAS_AVISO_EFIRMA,
   efirmaEnRiesgo,
   opinionMostrada,
   ordenarOpinion,
@@ -465,6 +471,12 @@ const ANCHO_MINIMO_TABLA = 1280
 // Ancho por columna (la tabla usa `table-layout: fixed`); «Cliente» se queda con el resto.
 const ancho = (valor) => ({ style: `width: ${valor}`, headerStyle: `width: ${valor}` })
 
+// El SAT manda el estatus en mayúsculas («REACTIVADO»); se muestra con mayúscula inicial como los chips.
+const etiquetaEstatus = (valor) => {
+  const texto = String(valor ?? '').trim()
+  return texto ? texto.charAt(0) + texto.slice(1).toLowerCase() : '—'
+}
+
 const columnas = [
   { name: 'rfc', label: 'RFC', field: 'rfc', align: 'left', sortable: true, ...ancho('12%') },
   { name: 'nombre', label: 'Cliente', field: 'nombre', align: 'left', sortable: true },
@@ -475,7 +487,14 @@ const columnas = [
     align: 'center',
     ...ancho('12%'),
   },
-  { name: 'estatus', label: 'Estatus', field: 'estatus', align: 'center', ...ancho('10%') },
+  {
+    name: 'estatus',
+    label: 'Estatus',
+    field: 'estatus',
+    align: 'center',
+    format: (valor) => etiquetaEstatus(valor),
+    ...ancho('10%'),
+  },
   {
     name: 'opinion',
     label: 'Opinión 32-D',
@@ -880,6 +899,11 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
 }
 
+.monitoreo-sat__boton-descarga {
+  /* El tiempo crece de «59 s» a «1 min 00 s»: con el mismo ancho mínimo en reposo y en curso, no empuja a los de al lado. */
+  min-width: 15rem;
+}
+
 .monitoreo-sat__boton-en-curso {
   cursor: progress;
 }
@@ -957,6 +981,12 @@ onBeforeUnmount(() => {
 
 .monitoreo-sat__observaciones {
   max-width: 220px;
+}
+
+/* En tarjetas, cada cliente ya lleva su borde: el contenedor de la tabla no pinta otra superficie. */
+.monitoreo-sat__tabla.q-table--grid {
+  background: transparent;
+  border: none;
 }
 
 .monitoreo-sat__cliente {
