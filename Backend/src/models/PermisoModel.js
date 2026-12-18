@@ -3,6 +3,7 @@ const { modulosDeUsuario, fijarRolDeModulo, MODULOS_POR_ROL } = require('./Usuar
 const {
   CATALOGO,
   MODULOS_CON_ROL_GENERAL,
+  DEPENDE_DE,
   modulosDelCatalogo,
   seccionesDe,
   nivelPorOmision,
@@ -71,6 +72,12 @@ function construirDetalle(cuenta, modulosCuenta, excepciones) {
         personalizado: excepcion !== undefined && excepcion !== nivelDelRol,
       };
     });
+    // Rebanada 133: una sección que depende de otra (e.firma de Monitoreo SAT) queda sin acceso si la otra lo está.
+    for (const [seccion, deQuien] of Object.entries(DEPENDE_DE[modulo] || {})) {
+      const propia = secciones.find((s) => s.seccion === seccion);
+      const base = secciones.find((s) => s.seccion === deQuien);
+      if (propia && base && base.nivel === 'sin_acceso') propia.nivel = 'sin_acceso';
+    }
     // Rebanada 101: Seguimiento se apaga dejando todas sus secciones en sin_acceso (el rol general no cambia).
     const conSeccionAbierta = secciones.some((s) => s.nivel !== 'sin_acceso');
     const tieneAcceso = Boolean(fila) && (!MODULOS_CON_ROL_GENERAL.includes(modulo) || conSeccionAbierta);

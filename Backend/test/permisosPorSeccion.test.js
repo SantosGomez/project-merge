@@ -160,7 +160,16 @@ describe('Monitoreo SAT: acceso por cuenta (105)', () => {
     assert.strictEqual(encendido.secciones[0].nivel, 'lectura');
 
     const apaga = await pedir('administrador', 'PUT', permisosDe(id), {
-      modulos: [{ modulo: 'sat', secciones: [{ seccion: 'monitoreo', nivel: 'sin_acceso' }] }],
+      // 133a: «efirma» también se abre por omisión para el contador, así que se apagan las dos secciones
+      modulos: [
+        {
+          modulo: 'sat',
+          secciones: [
+            { seccion: 'monitoreo', nivel: 'sin_acceso' },
+            { seccion: 'efirma', nivel: 'sin_acceso' },
+          ],
+        },
+      ],
     });
     assert.strictEqual(apaga.statusCode, 200);
     const apagado = (await pedir('administrador', 'GET', permisosDe(id))).body.modulos.find((m) => m.modulo === 'sat');

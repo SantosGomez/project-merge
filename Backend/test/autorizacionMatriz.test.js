@@ -237,6 +237,8 @@ const MATRIZ = [
   ['DELETE', '/sat/motor/clientes/:x', [ADMIN]],
   ['POST', '/sat/motor/ejecutar', [ADMIN], {}],
   ['POST', '/sat/motor/detener', [ADMIN], {}],
+  // 133a: llave pública del buzón de e.firma (administrador y contador por su rol; el contador necesita el módulo)
+  ['GET', '/sat/efirma/llave-publica', [ADMIN]],
   // 123: edición masiva; con cuerpo vacío el periodo no es válido y da 400
   ['POST', '/cumplimientos/masivo', [ADMIN, CONTADOR], {}],
   // 124: exportar CSV e historial por celda; sin parámetros ambos dan 400
@@ -255,6 +257,7 @@ const SIN_TOKEN = [
   // la recepción del SAT la autentica la clave del programa de descarga, no una sesión (sat.test.js)
   ['POST', '/sat/revisiones'],
   ['PUT', '/sat/revisiones/:id/pdf/:tipo'],
+  ['PUT', '/sat/buzon/llave-publica'],
 ];
 // Endpoints que dejan pasar a quien aún debe crear su contraseña.
 const PERMITEN_CAMBIO_PENDIENTE = [

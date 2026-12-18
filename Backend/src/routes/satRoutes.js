@@ -20,6 +20,7 @@ const {
   ejecutarMotor,
   detenerMotor,
 } = require('../controllers/satMotorController');
+const { subirLlavePublica, obtenerLlavePublica } = require('../controllers/satBuzonController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 // Monitoreo SAT (rebanada 105). Va montado antes del parser global de 100 kb: lleva sus propios parsers
@@ -59,6 +60,13 @@ router.put(
   express.raw({ type: () => true, limit: '10mb' }),
   asyncHandler(recibirPdf)
 );
+
+// Buzón de e.firma (rebanada 133a): la PC del motor sube su llave pública (solo con la clave, sin sesión) y el
+// navegador la consulta para cifrar (sesión + sección «efirma»).
+const MENSAJE_SIN_PERMISO_EFIRMA = 'Sin permiso para registrar e.firma: pide a un administrador que te dé acceso a esta sección';
+const verEfirma = requierePermiso('sat', 'efirma', 'lectura', MENSAJE_SIN_PERMISO_EFIRMA);
+router.put('/buzon/llave-publica', requiereClaveSat, express.json({ limit: '16kb' }), asyncHandler(subirLlavePublica));
+router.get('/efirma/llave-publica', authenticateToken, verEfirma, asyncHandler(obtenerLlavePublica));
 
 // Administración y ejecución del motor local de Python desde la app web (edición)
 router.get('/motor/estado', authenticateToken, editarMonitoreo, asyncHandler(obtenerEstado));

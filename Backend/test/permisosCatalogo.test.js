@@ -171,7 +171,7 @@ describe('catálogo de permisos por sección', () => {
   });
 
   test('Monitoreo SAT: el administrador edita, contador y administrativo consultan, los demás sin acceso (105)', () => {
-    assert.deepStrictEqual(seccionesDe('sat'), ['monitoreo']);
+    assert.deepStrictEqual(seccionesDe('sat'), ['monitoreo', 'efirma']);
     const esperado = {
       administrador: 'edicion',
       contador: 'lectura',

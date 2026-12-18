@@ -1065,6 +1065,39 @@ async function migrarSat() {
       CONSTRAINT fk_sat_revisiones_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
   `);
+  // Rebanada 133: buzón cifrado de e.firma. `sat_solicitudes_efirma` guarda lo que sube el contador (el `.cer` en claro y
+  // la llave y contraseña ya cifradas en el navegador); la PC del motor la recoge y se borran los campos cifrados.
+  // `sat_ajustes` guarda valores sueltos, p. ej. la llave pública de la PC (`llave_publica_buzon`, PEM SPKI).
+  await query(`
+    CREATE TABLE IF NOT EXISTS sat_solicitudes_efirma (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      rfc VARCHAR(13) NOT NULL,
+      cliente_id INT NULL,
+      usuario_id INT NULL,
+      nombre_cliente VARCHAR(255) NOT NULL DEFAULT '',
+      vence_efirma DATE NULL,
+      cer MEDIUMBLOB NULL,
+      llave_cifrada BLOB NULL,
+      iv VARBINARY(32) NULL,
+      paquete_cifrado MEDIUMBLOB NULL,
+      estado ENUM('pendiente','registrado','error','vencida') NOT NULL DEFAULT 'pendiente',
+      mensaje TEXT NULL,
+      creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      procesado_en DATETIME NULL,
+      KEY idx_sat_solicitudes_estado (estado, creado_en),
+      KEY idx_sat_solicitudes_rfc (rfc),
+      KEY idx_sat_solicitudes_usuario (usuario_id),
+      CONSTRAINT fk_sat_solicitudes_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL,
+      CONSTRAINT fk_sat_solicitudes_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
+  await query(`
+    CREATE TABLE IF NOT EXISTS sat_ajustes (
+      clave VARCHAR(60) NOT NULL PRIMARY KEY,
+      valor TEXT NOT NULL,
+      actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
 }
 
 /**

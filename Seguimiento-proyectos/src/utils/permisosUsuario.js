@@ -95,6 +95,11 @@ const SECCIONES = Object.freeze({
       nombre: 'Monitoreo SAT',
       ayuda: 'Constancia, opinión 32-D y e.firma de cada cliente.',
     },
+    efirma: {
+      nombre: 'Registrar e.firma',
+      ayuda:
+        'Subir la e.firma de un cliente para que el equipo del motor la registre. Con «Puede editar» sube y cancela solicitudes. Requiere tener también acceso a Monitoreo SAT.',
+    },
   },
 })
 
