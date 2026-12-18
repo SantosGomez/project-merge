@@ -53,3 +53,5 @@ graphify-out/
 herramientas/sat/motor/.venv/
 herramientas/sat/envio.local.cmd
 __pycache__/
+# Paquete original del motor v2.0.1 (ya integrado en herramientas/sat/motor)
+DelGrow_Monitoreo_SAT_v2.0.1.zip

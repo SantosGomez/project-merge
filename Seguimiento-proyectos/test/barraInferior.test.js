@@ -93,7 +93,8 @@ describe('Barra inferior en el layout', () => {
       plantilla,
       /:aria-expanded="hojaMasAbierta \? 'true' : 'false'"[\s\S]*?label="Más"/,
     )
-    assert.match(plantilla, /@click="hojaMasAbierta = true"/)
+    assert.match(plantilla, /@click="abrirHojaMas"/)
+    assert.match(layout, /const abrirHojaMas = \(\) => \{\s*hojaMasAbierta\.value = true/)
   })
 
   it('la hoja sube desde abajo, tiene nombre accesible y lista solo lo que no cabe en la barra', () => {
@@ -125,6 +126,24 @@ describe('Barra inferior en el layout', () => {
     )
     assert.match(layout, /tieneAccesoDocumentos\(session\)/)
     assert.match(layout, /tieneAccesoSat\(session\)/)
+  })
+
+  it('las casillas tienen las animaciones del dock: salto al pulsar, contorno al pasar el puntero y sin movimiento si se pide', () => {
+    assert.match(plantilla, /@click="saltarBoton\(opcion\.clave\)"/)
+    assert.match(
+      layout,
+      /barra-inferior__boton--saltando[\s\S]*?animation: barra-inferior-salto 450ms/,
+    )
+    assert.match(layout, /@keyframes barra-inferior-salto/)
+    assert.match(
+      layout,
+      /\(hover: hover\) and \(pointer: fine\)[\s\S]*?barra-inferior__boton[\s\S]*?:hover/,
+    )
+    assert.match(
+      layout,
+      /prefers-reduced-motion: reduce[\s\S]*?barra-inferior__boton--saltando[\s\S]*?animation: none/,
+    )
+    assert.match(layout, /\(prefers-reduced-motion: reduce\)'\)\.matches\) return/)
   })
 
   it('queda inerte con el menú abierto, igual que la barra superior', () => {
