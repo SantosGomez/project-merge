@@ -107,6 +107,104 @@
       </q-card-section>
     </q-card>
 
+    <q-card
+      v-if="puedeVerSolicitudes"
+      flat
+      bordered
+      class="monitoreo-sat__solicitudes"
+      aria-labelledby="sat-solicitudes-titulo"
+    >
+      <q-card-section class="monitoreo-sat__solicitudes-encabezado">
+        <div class="monitoreo-sat__origen-texto">
+          <h3 id="sat-solicitudes-titulo" class="monitoreo-sat__solicitudes-titulo">
+            {{ session.esAdministrador ? 'Solicitudes de e.firma' : 'Mis solicitudes de e.firma' }}
+          </h3>
+          <p class="text-dg-texto-secundario q-ma-none">
+            La e.firma que subes se cifra en tu navegador y la registra el equipo que descarga del
+            SAT en unos minutos.
+          </p>
+        </div>
+        <q-btn
+          v-if="puedeRegistrarEfirma"
+          unelevated
+          no-caps
+          color="dg-acento"
+          icon="vpn_key"
+          label="Registrar e.firma"
+          class="control-touch boton-presionable"
+          :disable="!cifradoDisponible"
+          @click="mostrarSolicitudDialog = true"
+        />
+      </q-card-section>
+
+      <q-card-section v-if="puedeRegistrarEfirma && !cifradoDisponible" class="q-pt-none">
+        <q-banner dense rounded role="status" class="bg-dg-aviso-fondo text-dg-aviso-texto">
+          <template #avatar><q-icon name="lock" aria-hidden="true" /></template>
+          Para registrar una e.firma abre Delgrow Flow con https
+        </q-banner>
+      </q-card-section>
+
+      <q-separator />
+
+      <q-card-section v-if="solicitudes.length === 0" class="text-dg-texto-secundario">
+        {{
+          cargandoSolicitudes
+            ? 'Cargando tus solicitudes…'
+            : errorSolicitudes ||
+              'Todavía no has subido ninguna e.firma. Cuando subas una, aquí verás si ya se registró.'
+        }}
+      </q-card-section>
+      <q-list v-else separator>
+        <q-item
+          v-for="solicitud in solicitudes"
+          :key="solicitud.id"
+          class="monitoreo-sat__solicitud"
+        >
+          <q-item-section>
+            <q-item-label class="text-weight-bold monitoreo-sat__solicitud-cliente">
+              {{ solicitud.rfc }}
+              <span v-if="solicitud.nombre_cliente" class="text-weight-regular">
+                · {{ solicitud.nombre_cliente }}
+              </span>
+            </q-item-label>
+            <q-item-label caption class="tabular-nums">
+              Subida el {{ fechaSolicitud(solicitud.creado_en) }}
+              <span v-if="session.esAdministrador && solicitud.subido_por">
+                por {{ solicitud.subido_por }}
+              </span>
+            </q-item-label>
+            <div class="monitoreo-sat__solicitud-estado">
+              <q-chip
+                dense
+                square
+                :class="claseEtiquetaSolicitud(solicitud)"
+                class="monitoreo-sat__solicitud-chip"
+              >
+                <q-icon
+                  :name="etiquetaSolicitud(solicitud).icono"
+                  size="14px"
+                  class="q-mr-xs"
+                  aria-hidden="true"
+                />
+                {{ etiquetaSolicitud(solicitud).texto }}
+              </q-chip>
+            </div>
+          </q-item-section>
+          <q-item-section v-if="esPendiente(solicitud) && puedeRegistrarEfirma" side>
+            <q-btn
+              flat
+              no-caps
+              color="dg-error"
+              icon="cancel"
+              label="Cancelar solicitud"
+              class="control-touch boton-presionable"
+              @click="confirmarCancelarSolicitud(solicitud)"
+            />
+          </q-item-section>
+        </q-item>
+      </q-list>
+    </q-card>
+
     <ErrorState
       v-if="errorCarga"
       :detail="errorCarga.mensaje ?? 'el resumen del SAT.'"
@@ -294,6 +392,12 @@
       </template>
     </q-table>
 
+    <SolicitudEfirmaDialog
+      v-if="puedeRegistrarEfirma"
+      v-model="mostrarSolicitudDialog"
+      @creada="cargarSolicitudes({ silencioso: true })"
+    />
+
     <MotorSatDialog
       v-if="puedeEditar"
       v-model="mostrarMotorDialog"
@@ -309,14 +413,17 @@ import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 import ErrorState from '../../../components/ErrorState.vue'
 import MotorSatDialog from '../components/MotorSatDialog.vue'
+import SolicitudEfirmaDialog from '../components/SolicitudEfirmaDialog.vue'
 import { useSessionStore } from '../../../stores/session.js'
-import { nivelEn } from '../../../utils/permisos.js'
+import { nivelEn, tieneNivel } from '../../../utils/permisos.js'
 import {
+  cancelarSolicitudEfirma,
   ejecutarMotor,
   detenerMotor,
   importarPdf,
   importarRevisiones,
   listarClientesMotor,
+  listarSolicitudesEfirma,
   obtenerEstadoMotor,
   obtenerResumen,
 } from '../../../services/satService.js'
@@ -334,6 +441,13 @@ import {
   ordenarPorUrgencia,
   tieneAlerta,
 } from '../logica/urgenciaSat.js'
+import { hayCifradoDisponible } from '../logica/cifrarEfirma.js'
+import {
+  esPendiente,
+  etiquetaSolicitud,
+  fechaSolicitud,
+  puedeRegistrarEfirma as reglaRegistrarEfirma,
+} from '../logica/solicitudesEfirma.js'
 import TooltipRecortado from '../../../components/TooltipRecortado.vue'
 
 /*
@@ -356,6 +470,27 @@ const motorEstado = ref({
   ultimoCodigo: null,
   ultimoMensaje: null,
 })
+// «Registrar e.firma» (133d): solo donde no hay motor en el servidor (producción) y con la sección «efirma».
+const cifradoDisponible = hayCifradoDisponible()
+const motorConsultado = ref(false)
+const puedeRegistrarEfirma = computed(() =>
+  reglaRegistrarEfirma({
+    permisoEfirma: tieneNivel(session, 'sat', 'efirma', 'edicion'),
+    consultaMotor: puedeEditar.value,
+    motorConsultado: motorConsultado.value,
+    motorDisponible: motorEstado.value.disponible,
+  }),
+)
+const puedeLeerSolicitudes = computed(() => tieneNivel(session, 'sat', 'efirma', 'lectura'))
+const mostrarSolicitudDialog = ref(false)
+const solicitudes = ref([])
+const cargandoSolicitudes = ref(false)
+const errorSolicitudes = ref('')
+// Con motor en este servidor las e.firmas se registran en «Clientes e.firma»: la lista solo sale si tiene algo.
+const puedeVerSolicitudes = computed(
+  () =>
+    puedeLeerSolicitudes.value && (!motorEstado.value.disponible || solicitudes.value.length > 0),
+)
 let temporizadorMotor = null
 const LOTE = 100
 
@@ -720,6 +855,8 @@ const consultarEstadoMotor = async () => {
     }
   } catch {
     detenerPollingMotor()
+  } finally {
+    motorConsultado.value = true
   }
 }
 
@@ -817,16 +954,73 @@ const confirmarDetener = () =>
     })
     .onOk(detener)
 
+const CLASE_SOLICITUD = Object.freeze({
+  exito: 'bg-dg-exito-fondo text-dg-exito',
+  aviso: 'bg-dg-aviso-fondo text-dg-aviso-texto',
+  error: 'bg-dg-error-fondo text-dg-error',
+})
+const claseEtiquetaSolicitud = (solicitud) => CLASE_SOLICITUD[etiquetaSolicitud(solicitud).color]
+
+const cargarSolicitudes = async ({ silencioso = false } = {}) => {
+  if (!puedeLeerSolicitudes.value) return
+  if (!silencioso) cargandoSolicitudes.value = true
+  try {
+    solicitudes.value = await listarSolicitudesEfirma()
+    errorSolicitudes.value = ''
+  } catch (error) {
+    // Un fallo al releer en silencio no tapa la lista que ya se ve.
+    if (!silencioso || solicitudes.value.length === 0) {
+      errorSolicitudes.value =
+        error?.mensaje || 'No se pudieron cargar tus solicitudes. Vuelve a abrir la pantalla.'
+    }
+  } finally {
+    cargandoSolicitudes.value = false
+  }
+}
+
+const cancelandoSolicitud = ref(false)
+const confirmarCancelarSolicitud = (solicitud) =>
+  $q
+    .dialog({
+      title: `¿Cancelar la solicitud de ${solicitud.rfc}?`,
+      message:
+        'Se borra la e.firma que subiste y el equipo del SAT ya no la registrará. No se puede deshacer.',
+      persistent: true,
+      transitionShow: 'dialogo-entra',
+      transitionHide: 'dialogo-sale',
+      transitionDuration: 220,
+      cancel: { label: 'Conservar', flat: true, noCaps: true, class: 'control-touch' },
+      ok: { label: 'Cancelar solicitud', color: 'dg-error', unelevated: true, noCaps: true },
+    })
+    .onOk(async () => {
+      if (cancelandoSolicitud.value) return
+      cancelandoSolicitud.value = true
+      try {
+        await cancelarSolicitudEfirma(solicitud.id)
+        $q.notify({ type: 'positive', message: `Se canceló la solicitud de ${solicitud.rfc}.` })
+      } catch (error) {
+        $q.notify({
+          type: 'negative',
+          message: error?.mensaje || 'No se pudo cancelar la solicitud. Inténtalo de nuevo.',
+        })
+      } finally {
+        cancelandoSolicitud.value = false
+        await cargarSolicitudes({ silencioso: true })
+      }
+    })
+
 const alVolverALaPestana = () => {
   if (document.visibilityState === 'visible') {
     cargar({ silencioso: true })
     consultarEstadoMotor()
+    cargarSolicitudes({ silencioso: true })
   }
 }
 
 onMounted(() => {
   cargar()
   consultarEstadoMotor()
+  cargarSolicitudes()
   document.addEventListener('visibilitychange', alVolverALaPestana)
 })
 onBeforeUnmount(() => {
@@ -916,6 +1110,51 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.monitoreo-sat__solicitudes {
+  border-color: var(--dg-borde);
+  border-radius: 12px;
+}
+
+.monitoreo-sat__solicitudes-encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.monitoreo-sat__solicitudes-titulo {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--dg-texto);
+}
+
+.monitoreo-sat__solicitud {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.monitoreo-sat__solicitud-cliente {
+  overflow-wrap: anywhere;
+}
+
+.monitoreo-sat__solicitud-estado {
+  margin-top: 4px;
+}
+
+/* El texto del error puede ser largo: el chip se ajusta en varias líneas en vez de desbordar. */
+.monitoreo-sat__solicitud-chip {
+  height: auto;
+  max-width: 100%;
+  margin: 0;
+  padding-block: 4px;
+}
+
+.monitoreo-sat__solicitud-chip :deep(.q-chip__content) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .monitoreo-sat__tarjetas {

@@ -132,6 +132,32 @@ export const crearSatService = (opciones = {}) => {
     return data
   }
 
+  /** GET /sat/efirma/llave-publica: llave (PEM) con la que el navegador cifra la e.firma. */
+  const obtenerLlavePublicaEfirma = async () => {
+    const { data } = await api.get('/sat/efirma/llave-publica')
+    if (typeof data?.llave_publica !== 'string') throw crearErrorInesperado('la llave del motor')
+    return data.llave_publica
+  }
+
+  /** POST /sat/efirma/solicitudes: deja la e.firma (ya cifrada) para que la recoja el motor. */
+  const crearSolicitudEfirma = async (datos) => {
+    const { data } = await api.post('/sat/efirma/solicitudes', datos)
+    return data
+  }
+
+  /** GET /sat/efirma/solicitudes: las solicitudes propias (el administrador ve todas). */
+  const listarSolicitudesEfirma = async () => {
+    const { data } = await api.get('/sat/efirma/solicitudes')
+    if (!Array.isArray(data)) throw crearErrorInesperado('las solicitudes de e.firma')
+    return data
+  }
+
+  /** DELETE /sat/efirma/solicitudes/:id: cancela una solicitud pendiente. */
+  const cancelarSolicitudEfirma = async (id) => {
+    const { data } = await api.delete(`/sat/efirma/solicitudes/${encodeURIComponent(id)}`)
+    return data
+  }
+
   return {
     obtenerResumen,
     obtenerPdf,
@@ -146,6 +172,10 @@ export const crearSatService = (opciones = {}) => {
     eliminarClienteMotor,
     ejecutarMotor,
     detenerMotor,
+    obtenerLlavePublicaEfirma,
+    crearSolicitudEfirma,
+    listarSolicitudesEfirma,
+    cancelarSolicitudEfirma,
   }
 }
 
@@ -164,3 +194,7 @@ export const actualizarClienteMotor = servicioPorDefecto.actualizarClienteMotor
 export const eliminarClienteMotor = servicioPorDefecto.eliminarClienteMotor
 export const ejecutarMotor = servicioPorDefecto.ejecutarMotor
 export const detenerMotor = servicioPorDefecto.detenerMotor
+export const obtenerLlavePublicaEfirma = servicioPorDefecto.obtenerLlavePublicaEfirma
+export const crearSolicitudEfirma = servicioPorDefecto.crearSolicitudEfirma
+export const listarSolicitudesEfirma = servicioPorDefecto.listarSolicitudesEfirma
+export const cancelarSolicitudEfirma = servicioPorDefecto.cancelarSolicitudEfirma

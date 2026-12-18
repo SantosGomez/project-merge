@@ -3,7 +3,7 @@
 - **Riesgo:** alto (e.firma de clientes, permisos nuevos, esquema nuevo, datos de producción)
 - **Implementa:** Claude (`implementer`, Sonnet), en micro-pasos 133a → 133d
 - **Revisa:** Claude (`reviewer` con Opus; sin Fable)
-- **Estado:** 133a terminada (commit b7c3027); 133b terminada y aprobada por Opus; 133c terminada y aprobada por Opus en la vuelta 2 (tarea de Windows sin crear); 133d pendiente de aprobación. Rebanada aprobada por el usuario el 2026-12-18, incluida la decisión de que la e.firma pase cifrada por producción.
+- **Estado:** 133a terminada (commit b7c3027); 133b terminada y aprobada por Opus; 133c terminada y aprobada por Opus en la vuelta 2 (tarea de Windows sin crear); 133d terminada y aprobada (Opus y, en la vuelta 2, revisión ligera). Rebanada completa en código; falta desplegar, conectar la PC y crear la tarea de Windows. Rebanada aprobada por el usuario el 2026-12-18, incluida la decisión de que la e.firma pase cifrada por producción.
 
 ## Historia
 
@@ -196,3 +196,49 @@ La tarea programada se crea después de desplegar 133a–133d en producción (an
 VEREDICTO: APROBADO (Opus). Los 7 opcionales quedaron bien; el subproceso conserva `PATH`/`SYSTEMROOT` sin la clave; pendientes en orden de `id`, 4 por corrida (~576 al día). Puertas 1873/0 y Python 18/18; limpieza completa.
 
 Quedan anotados (no bloquean, sin más vueltas): el peor caso teórico de tiempo (~14 min con red y motor al límite) pasa de los 10 min de la tarea, sin duplicar porque el motor reemplaza por RFC; `GET /sat/buzon/pendientes` devuelve todas aunque se procesen 4 (un `LIMIT` lo alinearía); `e.read()` dentro del `except HTTPError` podría lanzar un `OSError` no atrapado.
+
+## Reporte del implementer (133d)
+
+1. Completada: 133d (criterios 15-19). No se tocó el backend, 8080, `envio.local.cmd` (hash igual antes y después), el `.env` de la raíz ni `motor/`; no se ejecutó `programar_buzon.ps1`.
+2. Archivos: nuevos `Seguimiento-proyectos/src/modulos/sat/logica/cifrarEfirma.js`, `logica/solicitudesEfirma.js`, `components/SolicitudEfirmaDialog.vue`, `test/satCifrarEfirma.test.js` (7), `test/satSolicitudesEfirma.test.js` (8); modificados `src/services/satService.js` (llave pública, crear, listar y cancelar) y `pages/MonitoreoSatPage.vue` (solo la tarjeta con botón y lista, y su lógica).
+3. Rojo visto: `cifrarEfirma` con un esqueleto que lanzaba «pendiente» (las 6 pruebas de cifrado fallaron por el aserto) y las de etiquetas/servicio fallaron por módulo inexistente. Las del servicio pasaron en cuanto existió el código (no tenían otro rojo posible).
+4. Puertas (frontend): `npm run lint:check` OK (eslint 0), `node --test` 3560/3560, `npm run build` OK, `prettier --check` OK en los 7 archivos tocados (MotorSatDialog, leerCarpeta, urgenciaSat y VisorSatPage ya avisaban antes: son CRLF ajenos). Backend: no tocado, no aplica. Navegador (Playwright, backend 3100 y quasar 9100 propios, ya cerrados por PID): contador y administrador a 1440 y 375 px, sin desborde horizontal (scrollWidth - clientWidth = 0 y -15 con el diálogo). Probado de punta a punta: 503 sin llave (aviso y envío bloqueado) → `recoger_buzon.py` sube la llave (keyring `DelGrowFlow-buzon-pruebas`) → el contador sube la e.firma ZZT → el script recoge con registrador falso → «Registrada»; registrador falso con error → «Error: La contraseña no corresponde a la llave privada (.key)»; cancelar con confirmación «No se puede deshacer»; errores del servidor en el campo (409 pendiente duplicada, RFC que no es cliente) y contraseña vacía tras cada envío; sin `crypto.subtle` (simulado) botón deshabilitado y texto «Para registrar una e.firma abre Delgrow Flow con https»; el administrador ve «por {nombre}». Motor «no disponible» forzado en mi backend con `SAT_HERRAMIENTAS_DIR` apuntando a una carpeta inexistente (variable existente).
+5. Decisiones: (a) `satService.js` vive en `src/services/` (no en `modulos/sat/services/`, que no existe); (b) la tarjeta «Mis solicitudes de e.firma» (el administrador la ve como «Solicitudes de e.firma») va fuera de la tarjeta «Cargar resultados», porque esa tarjeta exige `monitoreo` edición (el contador solo tiene lectura) y se oculta en celular; la tarjeta sale con `efirma` lectura y, si hay motor en el servidor, solo cuando hay solicitudes; (c) el botón sale con `efirma` edición y `!motorEstado.disponible`: un contador sin `monitoreo` edición no consulta el estado del motor y siempre lo ve (en local con motor también); (d) los errores 4xx del servidor van en el campo del `.cer` (el RFC sale del certificado) o del `.key` (413 o texto sobre la llave), los 5xx y de red en un aviso del diálogo; el texto es el del backend, tal cual; (e) la contraseña se borra del estado al terminar el cifrado (antes de la petición) y al cerrar; (f) el diálogo es persistente mientras envía; (g) `aBase64` se exporta de `cifrarEfirma.js` y lo reutiliza el diálogo; (h) recarga en silencio en `visibilitychange`, sin sondeo.
+6. Capturas (rutas completas, en el scratchpad):
+   - C:\Users\DBS-IT1\AppData\Local\Temp\claude\s\925651193646\scratchpad\efirma133d\01_contador_1440_pagina.png (tarjeta vacía con el botón, contador)
+   - C:\Users\DBS-IT1\AppData\Local\Temp\claude\s\925651193646\scratchpad\efirma133d\02_contador_1440_503.png (503: «El equipo que descarga del SAT aún no está conectado. Avisa a sistemas.» y envío deshabilitado)
+   - C:\Users\DBS-IT1\AppData\Local\Temp\claude\s\925651193646\scratchpad\efirma133d\03_contador_1440_errores_campo.png (errores por campo)
+   - C:\Users\DBS-IT1\AppData\Local\Temp\claude\s\925651193646\scratchpad\efirma133d\04_contador_1440_formulario_lleno.png
+   - C:\Users\DBS-IT1\AppData\Local\Temp\claude\s\925651193646\scratchpad\efirma133d\05_contador_1440_pendiente.png (aviso con RFC y cliente, y «Pendiente de registrar»)
+   - C:\Users\DBS-IT1\AppData\Local\Temp\claude\s\925651193646\scratchpad\efirma133d\06_contador_1440_error_409.png y C:\Users\DBS-IT1\AppData\Local\Temp\claude\s\925651193646\scratchpad\efirma133d\07_contador_1440_error_rfc_no_cliente.png
+   - C:\Users\DBS-IT1\AppData\Local\Temp\claude\s\925651193646\scratchpad\efirma133d\08_contador_1440_registrada_y_error.png («Registrada» y «Error: …»)
+   - C:\Users\DBS-IT1\AppData\Local\Temp\claude\s\925651193646\scratchpad\efirma133d\09_contador_1440_confirmar_cancelar.png
+   - C:\Users\DBS-IT1\AppData\Local\Temp\claude\s\925651193646\scratchpad\efirma133d\10_contador_375_lista.png y C:\Users\DBS-IT1\AppData\Local\Temp\claude\s\925651193646\scratchpad\efirma133d\11_contador_375_dialogo_error.png
+   - C:\Users\DBS-IT1\AppData\Local\Temp\claude\s\925651193646\scratchpad\efirma133d\12_admin_1440_lista.png y C:\Users\DBS-IT1\AppData\Local\Temp\claude\s\925651193646\scratchpad\efirma133d\13_admin_375_lista.png (con «por …»)
+   - C:\Users\DBS-IT1\AppData\Local\Temp\claude\s\925651193646\scratchpad\efirma133d\14_admin_1440_sin_https.png (sin https)
+7. Limpieza: 0 filas `zz_test_%`/`ZZT%` en usuarios y clientes, `sat_solicitudes_efirma` y `sat_ajustes` vacías, keyring sin entradas `DelGrowFlow*`, servidores 3100 y 9100 cerrados, hash de `envio.local.cmd` igual (4b425702…). No toqué los puertos 3000 ni 9000.
+8. Memoria: la sección de solicitudes de e.firma está en una tarjeta propia de Monitoreo SAT (no en la de «Cargar resultados»); el botón depende de `efirma` edición y de que el motor no esté disponible; el contador no consulta el estado del motor (solo `monitoreo` edición lo hace).
+
+
+## Veredicto del reviewer (133d, vuelta 1)
+
+VEREDICTO: APROBADO (Opus). Cifrado idéntico a `descifrar_paquete` de `recoger_buzon.py`; solo se envían `cer_b64`, `llave_cifrada`, `iv`, `paquete_cifrado`; contraseña borrada tras cifrar, en error y al cerrar; criterios 17 y 18 con el texto exacto; patrón de formularios en diálogo completo; colores de la paleta. Puertas: lint 0, 3560/0, build y prettier OK; 0 filas de prueba.
+
+Decisión (c) aceptada: el contador ve «Registrar e.firma» aunque el servidor tenga motor, porque `GET /sat/motor/estado` exige `monitoreo` edición; en producción nunca hay motor, y en local solo quedaría una solicitud sin recoger que vence a los 7 días.
+
+Opcionales: el foco tras un error no se mueve (`$el` es el `<label>` de QField; usar `.focus()`), mismo patrón ya en `MotorSatDialog.vue`; el administrador ve el botón un instante en un servidor con motor; el icono del chip de estado va pegado al texto (`q-mr-xs`); un error al cifrar muestra el aviso genérico.
+
+## Reporte del implementer (133d, vuelta 2)
+
+1. Completados los cuatro opcionales aprobados, solo en archivos de 133d (no se tocó `MotorSatDialog.vue`).
+2. Archivos: `Seguimiento-proyectos/src/modulos/sat/logica/solicitudesEfirma.js` (`puedeRegistrarEfirma`, `MENSAJE_ERROR_CIFRADO`), `components/SolicitudEfirmaDialog.vue`, `pages/MonitoreoSatPage.vue`, `test/satSolicitudesEfirma.test.js` (+2 pruebas).
+3. Rojo: las dos pruebas nuevas fallaron por import inexistente de `MENSAJE_ERROR_CIFRADO` y `puedeRegistrarEfirma`; en verde al agregarlos.
+4. Cambios: (1) el foco usa `campoCer/campoKey.value?.focus?.()` (QFile expone `focus` de `use-field`); (2) el botón espera a `motorConsultado` solo si la persona tiene `monitoreo` edición (la bandera se marca al terminar la primera consulta, con éxito o error); (3) icono del chip con `q-mr-xs`; (4) el cifrado va en su propio `try`: un fallo muestra `MENSAJE_ERROR_CIFRADO` («No se pudo cifrar la e.firma en este navegador. No se envió nada. Recarga la página e inténtalo de nuevo; si sigue, avisa a sistemas.») y borra la contraseña.
+5. Puertas (frontend): lint:check 0, `node --test` 3562/0, `npm run build` OK, prettier OK en los 4 archivos. Backend no tocado.
+6. Navegador (Playwright, backend 3100 con `SAT_HERRAMIENTAS_DIR` inexistente y quasar 9100; administrador `zz_test_`, llave RSA de prueba generada y subida por PUT; el contador no tiene sección Monitoreo, así que se usó el administrador): foco tras enviar vacío en el .cer y luego en el .key cae dentro del q-file (antes no se movía), y en la contraseña en el input; con el estado del motor demorado 2,5 s el botón no aparece a 1,2 s y sí después; chip con margen de 4 px entre icono y texto; con llave pública inválida interceptada sale el mensaje propio. Capturas: C:\Users\DBS-IT1\AppData\Local\Temp\claude\s\925651193646\scratchpad\efirma133d\15_v2_chip.png, C:\Users\DBS-IT1\AppData\Local\Temp\claude\s\925651193646\scratchpad\efirma133d\16_v2_foco_cer.png, C:\Users\DBS-IT1\AppData\Local\Temp\claude\s\925651193646\scratchpad\efirma133d\17_v2_error_cifrado.png.
+7. Limpieza: 0 filas `zz_test_%` en usuarios y clientes, `sat_solicitudes_efirma` y `sat_ajustes` vacías, servidores 3100 y 9100 cerrados por PID. No se usó 3000/9000, 8080 ni los archivos prohibidos.
+8. Memoria: nada.
+
+## Veredicto del reviewer-ligero (133d, vuelta 2)
+
+VEREDICTO: APROBADO. Los 4 opcionales corregidos: foco con `focus()` de QField; `puedeRegistrarEfirma` espera el estado del motor y, si la consulta falla, el administrador sigue viendo el botón (`motorConsultado` en `finally`); icono del chip separado; error de cifrado propio, borra la contraseña y no envía nada. Puertas: lint 0, 3562/0, prettier OK. `MotorSatDialog.vue` y el backend sin cambios (el mismo problema de foco sigue en `MotorSatDialog.vue`).
