@@ -113,11 +113,18 @@ async function recibirPdf(req, res) {
 
 /** GET /sat/resumen — Última revisión de cada cliente (sesión con acceso al módulo). */
 async function resumen(req, res) {
-  const filas = await SatModel.ultimasRevisiones();
+  const filas = await SatModel.ultimasRevisiones(req.user);
   const hoy = new Date();
   const revisiones = filas.map((fila) => SatModel.aRevision(fila, hoy));
   const ultima = filas.reduce((max, f) => (!max || new Date(f.fecha_revision) > new Date(max) ? f.fecha_revision : max), null);
   return res.status(200).json({ revisiones, ultimaRevision: ultima });
+}
+
+function enviarPdf(res, contenido, nombreArchivo) {
+  res.set('Content-Type', 'application/pdf');
+  res.set('Content-Disposition', `inline; filename="${nombreArchivo}"`);
+  res.set('Cache-Control', 'private, no-store');
+  return res.status(200).send(contenido);
 }
 
 /** GET /sat/clientes/:rfc/pdf/:tipo — PDF vigente de un cliente (sesión con acceso al módulo). */
@@ -125,14 +132,41 @@ async function descargarPdf(req, res) {
   const tipo = tipoDe(req);
   if (!tipo) return res.status(400).json(ERROR_TIPO);
   const rfc = String(req.params.rfc || '').toUpperCase();
-  const contenido = RFC.test(rfc) ? await SatModel.pdfVigente(rfc, tipo) : null;
+  const contenido = RFC.test(rfc) ? await SatModel.pdfVigente(rfc, tipo, req.user) : null;
   if (!contenido) {
     return res.status(404).json(buildError('No hay PDF', 'este cliente', 'Espera a la siguiente revisión o pide a sistemas que revise el programa de descarga'));
   }
-  res.set('Content-Type', 'application/pdf');
-  res.set('Content-Disposition', `inline; filename="${rfc}_${SatModel.TIPOS_PDF[tipo].marca}.pdf"`);
-  res.set('Cache-Control', 'private, no-store');
-  return res.status(200).send(contenido);
+  return enviarPdf(res, contenido, `${rfc}_${SatModel.TIPOS_PDF[tipo].marca}.pdf`);
 }
 
-module.exports = { recibirRevisiones, recibirPdf, resumen, descargarPdf, normalizarRevision };
+/** GET /sat/clientes/:rfc/revisiones — Historial de revisiones con PDFs de un cliente. */
+async function historialCliente(req, res) {
+  const rfc = String(req.params.rfc || '').toUpperCase();
+  if (!RFC.test(rfc)) {
+    return res.status(400).json(buildError('El RFC no es válido', 'el cliente', 'Revisa el RFC e inténtalo de nuevo'));
+  }
+  const revisiones = await SatModel.historialDeCliente(rfc, req.user);
+  return res.status(200).json({ revisiones });
+}
+
+/** GET /sat/revisiones/:id/pdf/:tipo — PDF de una revisión específica del historial. */
+async function descargarPdfDeRevision(req, res) {
+  const tipo = tipoDe(req);
+  if (!tipo) return res.status(400).json(ERROR_TIPO);
+  const id = Number(req.params.id);
+  const resultado = Number.isInteger(id) && id > 0 ? await SatModel.pdfDeRevision(id, tipo, req.user) : null;
+  if (!resultado) {
+    return res.status(404).json(buildError('No hay PDF', 'esta revisión', 'Selecciona otra fecha o documento'));
+  }
+  return enviarPdf(res, resultado.contenido, `${resultado.rfc}_${SatModel.TIPOS_PDF[tipo].marca}.pdf`);
+}
+
+module.exports = {
+  recibirRevisiones,
+  recibirPdf,
+  resumen,
+  descargarPdf,
+  historialCliente,
+  descargarPdfDeRevision,
+  normalizarRevision,
+};

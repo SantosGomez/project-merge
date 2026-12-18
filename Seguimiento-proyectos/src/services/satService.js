@@ -38,6 +38,31 @@ export const crearSatService = (opciones = {}) => {
   }
 
   /**
+   * GET /sat/clientes/:rfc/revisiones: historial de revisiones con PDFs de un cliente.
+   * @param {string} rfc
+   * @returns {Promise<Array<Object>>}
+   */
+  const obtenerHistorialCliente = async (rfc) => {
+    const { data } = await api.get(`/sat/clientes/${encodeURIComponent(rfc)}/revisiones`)
+    if (!Array.isArray(data?.revisiones)) throw crearErrorInesperado('el historial del SAT')
+    return data.revisiones
+  }
+
+  /**
+   * GET /sat/revisiones/:id/pdf/:tipo: PDF de una revisión histórica.
+   * @param {number|string} id
+   * @param {'csf'|'32d'} tipo
+   * @returns {Promise<Blob>}
+   */
+  const obtenerPdfDeRevision = async (id, tipo) => {
+    const { data } = await api.get(`/sat/revisiones/${id}/pdf/${tipo}`, {
+      responseType: 'blob',
+    })
+    if (!(data instanceof Blob)) throw crearErrorInesperado('el PDF del SAT')
+    return data
+  }
+
+  /**
    * POST /sat/importar/revisiones: guarda un lote de revisiones leídas de la carpeta elegida.
    * @param {Array<Object>} revisiones
    * @returns {Promise<Array<{ id: number, rfc: string }>>} ids en el mismo orden.
@@ -61,12 +86,73 @@ export const crearSatService = (opciones = {}) => {
     })
   }
 
-  return { obtenerResumen, obtenerPdf, importarRevisiones, importarPdf }
+  /** GET /sat/motor/estado: disponibilidad y estado de la corrida del motor local. */
+  const obtenerEstadoMotor = async () => {
+    const { data } = await api.get('/sat/motor/estado')
+    return data
+  }
+
+  /** GET /sat/motor/clientes: clientes registrados en el motor local (sin contraseñas). */
+  const listarClientesMotor = async () => {
+    const { data } = await api.get('/sat/motor/clientes')
+    return {
+      disponible: Boolean(data?.disponible),
+      motivo: data?.motivo ?? null,
+      clientes: Array.isArray(data?.clientes) ? data.clientes : [],
+    }
+  }
+
+  /** POST /sat/motor/clientes: registra o actualiza un cliente con su e.firma. */
+  const registrarClienteMotor = async (datos) => {
+    const { data } = await api.post('/sat/motor/clientes', datos)
+    return data.cliente
+  }
+
+  /** PATCH /sat/motor/clientes/:rfc: activa o desactiva un cliente del motor. */
+  const actualizarClienteMotor = async (rfc, activo) => {
+    const { data } = await api.patch(`/sat/motor/clientes/${encodeURIComponent(rfc)}`, { activo })
+    return data.cliente
+  }
+
+  /** DELETE /sat/motor/clientes/:rfc: elimina un cliente y su e.firma resguardada. */
+  const eliminarClienteMotor = async (rfc) => {
+    const { data } = await api.delete(`/sat/motor/clientes/${encodeURIComponent(rfc)}`)
+    return data
+  }
+
+  /** POST /sat/motor/ejecutar: inicia la descarga del SAT y el envío de resultados. */
+  const ejecutarMotor = async (opcionesEjecucion = {}) => {
+    const { data } = await api.post('/sat/motor/ejecutar', opcionesEjecucion)
+    return data
+  }
+
+  return {
+    obtenerResumen,
+    obtenerPdf,
+    obtenerHistorialCliente,
+    obtenerPdfDeRevision,
+    importarRevisiones,
+    importarPdf,
+    obtenerEstadoMotor,
+    listarClientesMotor,
+    registrarClienteMotor,
+    actualizarClienteMotor,
+    eliminarClienteMotor,
+    ejecutarMotor,
+  }
 }
 
 const servicioPorDefecto = crearSatService()
 
 export const obtenerResumen = servicioPorDefecto.obtenerResumen
 export const obtenerPdf = servicioPorDefecto.obtenerPdf
+export const obtenerHistorialCliente = servicioPorDefecto.obtenerHistorialCliente
+export const obtenerPdfDeRevision = servicioPorDefecto.obtenerPdfDeRevision
 export const importarRevisiones = servicioPorDefecto.importarRevisiones
 export const importarPdf = servicioPorDefecto.importarPdf
+export const obtenerEstadoMotor = servicioPorDefecto.obtenerEstadoMotor
+export const listarClientesMotor = servicioPorDefecto.listarClientesMotor
+export const registrarClienteMotor = servicioPorDefecto.registrarClienteMotor
+export const actualizarClienteMotor = servicioPorDefecto.actualizarClienteMotor
+export const eliminarClienteMotor = servicioPorDefecto.eliminarClienteMotor
+export const ejecutarMotor = servicioPorDefecto.ejecutarMotor

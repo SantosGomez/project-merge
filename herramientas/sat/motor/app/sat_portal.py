@@ -14,6 +14,7 @@ import base64
 import re
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import lectura_pdf
 
@@ -22,6 +23,7 @@ TXT_GENERAR_CSF = re.compile(r"generar\s+constancia", re.I)
 TXT_BOTONES_32D = re.compile(r"descargar|generar|obtener|consultar|imprimir|ver\s+opini", re.I)
 TXT_CERRAR_AVISOS = re.compile(r"^\s*(cerrar|continuar|omitir|m[aá]s tarde|×|x)\s*$", re.I)
 JVBERI = re.compile(rb"JVBERi0[A-Za-z0-9+/=\\\r\n]{800,}")
+RUTAS_PDF = re.compile(r"IdcGeneraConstancia|/IdcSiat/|ObtenerRespuestaCompletaPdf", re.I)
 
 
 class ErrorAcceso(Exception):
@@ -30,6 +32,33 @@ class ErrorAcceso(Exception):
 
 class ErrorFlujo(Exception):
     pass
+
+
+class ErrorPortal(ErrorFlujo):
+    """El portal del SAT no está disponible (sin conexión, error 5xx o página que no carga).
+    No es culpa de la e.firma: conviene esperar y reintentar más tarde."""
+
+
+ERRORES_DE_RED = ("ERR_CONNECTION", "ERR_TIMED_OUT", "ERR_NAME_NOT_RESOLVED", "ERR_ADDRESS_UNREACHABLE",
+                  "ERR_NETWORK", "ERR_INTERNET_DISCONNECTED", "ERR_EMPTY_RESPONSE", "ERR_HTTP2", "ERR_QUIC",
+                  "ERR_SSL", "ERR_ABORTED", "ERR_TUNNEL")
+
+
+def es_error_de_portal(texto: str) -> bool:
+    t = texto or ""
+    return any(e in t for e in ERRORES_DE_RED) or bool(re.search(r"HTTP 5\d\d|Internal Server Error|Service Unavailable"
+                                                                    r"|Bad Gateway|Gateway Time-?out|no respondi[oó]|no carg[oó]", t, re.I))
+
+
+def revisar_respuesta(page, que="el portal"):
+    """Si el SAT devolvió una página de error (500, 502, 503…), lo reporta como falla del portal."""
+    try:
+        txt = (page.inner_text("body", timeout=3000) or "")[:400]
+    except Exception:
+        return
+    m = re.search(r"HTTP\s*(5\d\d)|(Internal Server Error|Service Unavailable|Bad Gateway|Gateway Time-?out)", txt, re.I)
+    if m:
+        raise ErrorPortal(f"El SAT respondió con error {m.group(1) or m.group(2)} en {que}.")
 
 
 # ----------------------------------------------------------------------------- captura de PDF
@@ -42,8 +71,18 @@ class CapturaPDF:
         self.log = log
         self.respuestas = []
         self.descargas = []
+        self.de_ruta = []
+        self.docs_pdf = []          # ventanas cuyo documento es un PDF (detectado por cabeceras)
+        self.urls_pdf = set()
         self.vistos = set()
-        context.on("response", self._resp)
+        # «Generar Constancia» es un envío (POST) que abre el PDF en otra ventana. Si el navegador lo
+        # muestra en su visor, ya no entrega el archivo. Por eso esa solicitud la hace el propio
+        # programa, guarda el PDF y se lo pasa intacto al navegador.
+        context.route(RUTAS_PDF, self._ruta)
+        # Solo solicitudes TERMINADAS: leer el cuerpo de una respuesta que sigue abierta (avisos,
+        # chat o sondeos del portal) deja esperando para siempre.
+        context.on("requestfinished", self._resp)
+        context.on("response", self._cabeceras)
         context.on("page", self._nueva_pagina)
         for p in context.pages:
             self._nueva_pagina(p)
@@ -51,12 +90,42 @@ class CapturaPDF:
     def _nueva_pagina(self, page):
         page.on("download", lambda d: self.descargas.append(d))
 
-    def _resp(self, r):
-        self.respuestas.append(r)
+    def _resp(self, solicitud):
+        self.respuestas.append(solicitud)
+
+    def _cabeceras(self, r):
+        """Solo mira cabeceras (nunca el cuerpo): marca las ventanas que muestran un PDF."""
+        try:
+            if r.request.resource_type == "document" and "pdf" in (r.headers.get("content-type") or "").lower():
+                self.docs_pdf.append(r.request)
+                self.urls_pdf.add(r.url)
+                self.log.info(f"   El SAT abrió un PDF en una ventana ({r.request.method} {_sin_query(r.url)}).")
+        except Exception:
+            pass
+
+    def _ruta(self, route):
+        req = route.request
+        if req.method != "POST":
+            route.fallback()
+            return
+        try:
+            resp = route.fetch(timeout=120000)
+            body = resp.body()
+            pdf = self._extraer(body)
+            if pdf:
+                self.de_ruta.append((pdf, f"envío {req.url[:70]}"))
+                self.log.info(f"   PDF tomado del envío al SAT ({_sin_query(req.url)}).")
+            route.fulfill(response=resp, body=body)
+        except Exception:
+            try:
+                route.fallback()
+            except Exception:
+                pass
 
     def limpiar(self):
         self.respuestas.clear()
         self.descargas.clear()
+        self.de_ruta.clear()
 
     # -- fuentes ---------------------------------------------------------------
     @staticmethod
@@ -82,8 +151,13 @@ class CapturaPDF:
 
     def _de_respuestas(self):
         pend, self.respuestas = self.respuestas, []
-        for r in pend:
+        for solicitud in pend:
             try:
+                if solicitud.resource_type in ("image", "stylesheet", "font", "script", "media", "document"):
+                    continue
+                r = solicitud.response()
+                if r is None:
+                    continue
                 ct = (r.headers.get("content-type") or "").lower()
                 cd = (r.headers.get("content-disposition") or "").lower()
                 url = r.url.lower()
@@ -114,6 +188,21 @@ class CapturaPDF:
             except Exception:
                 continue
 
+    def _de_ventanas_pdf(self):
+        pend, self.docs_pdf = self.docs_pdf, []
+        for req in pend:
+            try:
+                if req.method == "POST":
+                    r = self.context.request.post(req.url, data=req.post_data_buffer, timeout=60000, headers={
+                        "Content-Type": req.headers.get("content-type", "application/x-www-form-urlencoded")})
+                else:
+                    r = self.context.request.get(req.url, timeout=60000)
+                pdf = self._extraer(r.body())
+                if pdf:
+                    yield pdf, f"ventana {req.method} {_sin_query(req.url)}"
+            except Exception:
+                continue
+
     def _de_paginas(self):
         js = """() => Array.from(document.querySelectorAll('embed,iframe,object,a[href^="blob:"],a[href^="data:application/pdf"]'))
                  .map(e => e.src || e.data || e.href || '').filter(s => s && !s.startsWith('about:'))"""
@@ -121,19 +210,12 @@ class CapturaPDF:
                      let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
                      return btoa(s); }"""
         for page in list(self.context.pages):
-            # Ventana abierta con el visor de PDF del navegador (modo visible): se vuelve a pedir el
-            # mismo documento con la sesión activa.
-            try:
-                url = page.url
-                if url.startswith("http") and url not in self.vistos and \
-                        "pdf" in (page.evaluate("document.contentType") or "").lower():
-                    self.vistos.add(url)
-                    pdf = self._extraer(self.context.request.get(url, timeout=60000).body())
-                    if pdf:
-                        yield pdf, f"visor {url[:60]}"
-            except Exception:
-                pass
+            # Las ventanas que muestran un PDF en el visor no se revisan: el visor no responde.
+            if page.url in self.urls_pdf:
+                continue
             for fr in page.frames:
+                if not fr.url.startswith("http"):
+                    continue
                 try:
                     fuentes = fr.evaluate(js)
                 except Exception:
@@ -147,8 +229,7 @@ class CapturaPDF:
                             pdf = self._extraer(base64.b64decode(src.split("base64,", 1)[1]))
                         elif src.startswith("blob:"):
                             pdf = self._extraer(base64.b64decode(fr.evaluate(js_blob, src)))
-                        elif src.startswith("http") and ("sat.gob.mx" in src or src.lower().endswith(".pdf")
-                                                         or "127.0.0.1" in src or "localhost" in src):
+                        elif src.startswith("http") and "pdf" in src.lower():
                             pdf = self._extraer(self.context.request.get(src, timeout=60000).body())
                         else:
                             pdf = None
@@ -159,10 +240,17 @@ class CapturaPDF:
 
     def esperar(self, tipo: str, rfc: str, segundos: float):
         """Espera hasta `segundos` un PDF del tipo ('CSF' o '32D') que corresponda al RFC."""
-        limite = time.time() + segundos
+        inicio = time.time()
+        limite = inicio + segundos
+        aviso = inicio + 30
         otro_rfc = None
         while time.time() < limite:
-            for gen in (self._de_descargas(), self._de_respuestas(), self._de_paginas()):
+            pend_ruta, self.de_ruta = self.de_ruta, []
+            if time.time() >= aviso:
+                self.log.info(f"   … sigue esperando el PDF ({int(time.time() - inicio)} s)")
+                aviso = time.time() + 30
+            for gen in (iter(pend_ruta), self._de_descargas(), self._de_ventanas_pdf(),
+                        self._de_respuestas(), self._de_paginas()):
                 for pdf, origen in gen:
                     t, txt = lectura_pdf.identificar(pdf)
                     if t != tipo:
@@ -276,20 +364,36 @@ JS_ARCHIVOS_LISTOS = """() => { const v = id => ((document.getElementById(id) ||
     return v('txtCertificate').length > 0 && v('txtPrivateKey').length > 0 && v('rfc').length >= 12; }"""
 
 
+JS_LIBRERIAS_EFIRMA = "() => typeof window.X509 !== 'undefined' && typeof window.firmar === 'function'"
+
+
 def acceder_efirma(page, cer: Path, key: Path, contrasena: str, rfc: str, espera: int, log):
-    page.wait_for_selector("#buttonFiel, #privateKeyPassword", state="attached", timeout=espera * 1000)
+    try:
+        page.wait_for_selector("#buttonFiel, #privateKeyPassword", state="attached", timeout=espera * 1000)
+    except Exception:
+        revisar_respuesta(page, "el acceso con e.firma")
+        raise ErrorPortal(f"La página de acceso con e.firma del SAT no cargó en {espera} s.")
     _esperar_carga(page, 500)
     if not page.locator("#privateKeyPassword").first.is_visible():
         destino = _param(page.url, "target")
         page.click("#buttonFiel")
-        page.wait_for_selector("#privateKeyPassword", state="visible", timeout=espera * 1000)
+        try:
+            page.wait_for_selector("#privateKeyPassword", state="visible", timeout=espera * 1000)
+        except Exception:
+            revisar_respuesta(page, "el acceso con e.firma")
+            raise ErrorPortal(f"La página de e.firma del SAT se quedó a medio cargar {espera} s "
+                              f"(su servidor de acceso dejó de contestar).")
         # En el acceso de la Constancia, al cambiar a e.firma el SAT pierde el destino (target) y,
         # tras entrar, ya no regresa al servicio. Se vuelve a abrir el formulario conservándolo.
         if destino and not _param(page.url, "target"):
-            log.info("   Se conserva el destino del servicio al cambiar a e.firma.")
-            page.goto(_con_param(page.url, "target", destino), wait_until="load", timeout=espera * 1000)
-            page.wait_for_selector("#privateKeyPassword", state="visible", timeout=espera * 1000)
+            _conservar_destino(page, destino, log)
     _esperar_carga(page)
+    # Las librerías que leen el certificado (jsrsasign) son varias; si el SAT está lento llegan tarde
+    # y la página "acepta" los archivos pero nunca llena el RFC.
+    try:
+        page.wait_for_function(JS_LIBRERIAS_EFIRMA, timeout=20000)
+    except Exception:
+        log.warning("   Las librerías de la e.firma del SAT tardan en cargar; se intenta de todos modos.")
 
     # Cargar .cer y .key y confirmar que la página los tomó (nombre de archivo y RFC visibles)
     for intento in range(1, 4):
@@ -300,14 +404,16 @@ def acceder_efirma(page, cer: Path, key: Path, contrasena: str, rfc: str, espera
         page.wait_for_timeout(700)
         page.set_input_files("#filePrivateKey", str(key))
         try:
-            page.wait_for_function(JS_ARCHIVOS_LISTOS, timeout=10000)
+            page.wait_for_function(JS_ARCHIVOS_LISTOS, timeout=10000 + 5000 * intento)
             break
         except Exception:
             log.warning(f"   El portal aún no tomó los archivos de la e.firma (intento {intento}); se reintenta.")
             page.wait_for_timeout(2500)
     else:
-        raise ErrorFlujo("El portal no cargó el .cer/.key de la e.firma (la página no respondió).")
+        revisar_respuesta(page, "el acceso con e.firma")
+        raise ErrorPortal("El portal no cargó el .cer/.key de la e.firma (la página del SAT no respondió).")
     rfc_pantalla = page.input_value("#rfc").strip().upper()
+    log.info(f"   e.firma cargada en el portal (RFC {rfc_pantalla}); enviando…")
     if rfc and rfc_pantalla != rfc.upper():
         log.warning(f"   El portal leyó el RFC {rfc_pantalla} del certificado (registrado: {rfc})")
 
@@ -318,7 +424,12 @@ def acceder_efirma(page, cer: Path, key: Path, contrasena: str, rfc: str, espera
     campo.fill("")
     campo.press_sequentially(contrasena, delay=70)
     page.wait_for_timeout(600)
-    page.locator("#submit").click(timeout=15000)
+    # Enviar: el SAT tarda en redirigir después de firmar; no se espera la navegación en el clic
+    # (antes eso provocaba "Locator.click: Timeout" aunque el acceso sí se había logrado).
+    try:
+        page.locator("#submit").click(timeout=20000, no_wait_after=True)
+    except Exception as e:
+        log.warning(f"   Aviso al presionar Enviar ({str(e).splitlines()[0][:80]}); se verifica si entró.")
     _esperar_salida_login(page, espera, log)
     try:
         page.wait_for_load_state("load", timeout=30000)
@@ -327,8 +438,49 @@ def acceder_efirma(page, cer: Path, key: Path, contrasena: str, rfc: str, espera
     log.info(f"   Acceso correcto → {_sin_query(page.url)}")
 
 
+def _host(url: str) -> str:
+    try:
+        return (urlsplit(url).hostname or "").lower()
+    except Exception:
+        return ""
+
+
+def _quien_fallo(fallidas, cfg) -> str:
+    """Nombre legible del servidor del SAT que no contestó."""
+    docs = [h for h, t in fallidas if h and t == "document"] or [h for h, _ in fallidas if h]
+    host = docs[-1] if docs else _host(cfg["urls"]["opinion_32d"])
+    if host.startswith("loginda."):
+        return f"el servidor de acceso del SAT ({host})"
+    if host == _host(cfg["urls"]["opinion_32d"]):
+        return f"el portal de la Opinión 32-D ({host})"
+    return f"el SAT ({host})"
+
+
 def _sin_query(url: str) -> str:
     return url.split("?")[0].split("#")[0][:120]
+
+
+def _conservar_destino(page, destino: str, log):
+    """Reabre el formulario de e.firma con el destino del servicio. Se navega desde la propia
+    página (como un clic), porque abrir la dirección directa devuelve una página en blanco."""
+    url = _con_param(page.url, "target", destino)
+    log.info("   Se conserva el destino del servicio al cambiar a e.firma.")
+    try:
+        page.evaluate("u => { window.location.assign(u); }", url)
+    except Exception:
+        pass     # la página empieza a navegar
+    try:
+        page.wait_for_url(lambda u: "target=" in u, timeout=25000)      # que ya sea la página nueva
+        page.wait_for_load_state("domcontentloaded", timeout=25000)
+        page.wait_for_selector("#privateKeyPassword", state="visible", timeout=25000)
+        return
+    except Exception:
+        log.warning("   El formulario con destino no abrió; se continúa con el acceso normal.")
+    try:
+        page.go_back(wait_until="load", timeout=30000)
+        page.wait_for_selector("#privateKeyPassword", state="visible", timeout=25000)
+    except Exception:
+        raise ErrorFlujo("No se pudo abrir el formulario de e.firma del SAT.")
 
 
 def acceder_ciec(page, rfc: str, contrasena: str, espera_captcha: int, log):
@@ -391,6 +543,7 @@ def obtener_csf(context, cliente, credencial, cfg, log, diag=None):
     page.goto(cfg["urls"]["csf"], wait_until="domcontentloaded", timeout=espera * 1000)
     _acceder(page, cliente, credencial, cfg, log)
 
+    log.info("   Buscando el botón «Generar Constancia»…")
     _, boton = buscar_clicable(context, TXT_GENERAR_CSF, segundos=30)
     if boton is None:
         pdf, txt = captura.esperar("CSF", rfc, 3)      # ¿el PDF ya llegó solo?
@@ -414,7 +567,8 @@ def obtener_csf(context, cliente, credencial, cfg, log, diag=None):
     if boton is None:
         raise ErrorFlujo("No apareció el botón «Generar Constancia» después del acceso.")
     captura.limpiar()
-    boton.click()
+    log.info("   Se presiona «Generar Constancia»; esperando el PDF…")
+    boton.click(no_wait_after=True)
     pdf, txt = captura.esperar("CSF", rfc, espera)
     if not pdf:
         raise ErrorFlujo("Se presionó «Generar Constancia» pero no llegó el PDF.")
@@ -426,8 +580,22 @@ def obtener_32d(context, cliente, credencial, cfg, log, diag=None):
     espera = int(cfg["espera_maxima_seg"])
     captura = CapturaPDF(context, log)
     page = context.new_page()
-    page.goto(cfg["urls"]["opinion_32d"], wait_until="domcontentloaded", timeout=espera * 1000)
+    # Playwright reporta el error con la dirección inicial aunque haya fallado un redireccionamiento
+    # (p. ej. el servidor de acceso loginda); se anota qué servidor no contestó realmente.
+    fallidas = []
+    context.on("requestfailed", lambda r: fallidas.append((_host(r.url), r.resource_type)))
+    try:
+        page.goto(cfg["urls"]["opinion_32d"], wait_until="domcontentloaded", timeout=espera * 1000)
+    except Exception as e:
+        primera = (str(e).splitlines() or [""])[0]
+        if es_error_de_portal(primera) or "Timeout" in primera:
+            error = re.search(r"net::\w+", primera)
+            raise ErrorPortal(f"No contestó {_quien_fallo(fallidas, cfg)} "
+                              f"({error.group(0) if error else primera[:80]}).")
+        raise
+    revisar_respuesta(page, "la entrada a la Opinión 32-D")
     _acceder(page, cliente, credencial, cfg, log)
+    log.info("   Esperando el PDF de la Opinión…")
     pdf, txt = captura.esperar("32D", rfc, espera * 2 / 3)
     if pdf:
         return pdf, txt
@@ -437,7 +605,7 @@ def obtener_32d(context, cliente, credencial, cfg, log, diag=None):
     _, boton = buscar_clicable(context, TXT_BOTONES_32D, segundos=15, cerrar_avisos=False)
     if boton is not None:
         log.info("   Se presiona el botón de la opinión para obtener el PDF.")
-        boton.click()
+        boton.click(no_wait_after=True)
         pdf, txt = captura.esperar("32D", rfc, espera)
         if pdf:
             return pdf, txt
@@ -457,6 +625,8 @@ def guardar_diagnostico(context, carpeta: Path, prefijo: str, log):
     try:
         carpeta.mkdir(parents=True, exist_ok=True)
         for i, page in enumerate(context.pages):
+            if page.url in ("about:blank", ""):
+                continue
             try:
                 page.screenshot(path=str(carpeta / f"{prefijo}_v{i + 1}.png"), full_page=True, timeout=15000)
                 (carpeta / f"{prefijo}_v{i + 1}.html").write_text(

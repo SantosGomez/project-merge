@@ -41,12 +41,15 @@ echo [4/4] Programando la ejecucion de lunes a viernes...
 set "HORA="
 set /p HORA=Hora de ejecucion diaria en formato 24 h (Enter = 07:00):
 if "%HORA%"=="" set "HORA=07:00"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0app\programar_tarea.ps1" -Hora "%HORA%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0app\programar_tarea.ps1" -Hora "%HORA%" -Reintentos "10:30,13:30"
 if errorlevel 1 ( echo No se pudo crear la tarea programada. & pause & exit /b 1 )
+
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0app\acceso_directo.ps1" >nul 2>&1
 
 echo.
 echo ================================================================
 echo   Instalacion terminada.
-echo   Siguiente paso: ejecuta 2_registrar_clientes.bat
+echo   En el escritorio quedo el acceso "Monitoreo SAT DelGrow" (panel).
+echo   Siguiente paso: registra a tus clientes desde el panel o con 2_registrar_clientes.bat
 echo ================================================================
 pause

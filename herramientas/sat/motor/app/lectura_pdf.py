@@ -160,3 +160,30 @@ def leer_32d(txt: str) -> dict:
                 break
     d["motivos"] = " | ".join(motivos)[:500]
     return d
+
+
+# ----------------------------------------------------------------------------- huella (v2.0)
+_EMISION = re.compile(r"\bA\s+\d{1,2}\s+DE\s+[A-ZÁÉÍÓÚ]+\s+DE\b", re.I)
+_CORTE_CSF = re.compile(r"Cadena\s*Original|Sus\s*datos\s*personales|Sello\s*Digital", re.I)
+
+
+def huella(tipo: str, txt: str, datos: dict = None) -> str:
+    """Firma del CONTENIDO del documento, sin lo que cambia todos los días (fecha de emisión,
+    folio, cadena original y sello). Dos PDF con la misma huella dicen lo mismo."""
+    if tipo == "32D":
+        d = datos if datos is not None else leer_32d(txt)
+        motivos = sorted(m.strip().upper() for m in (d.get("motivos") or "").split("|") if m.strip())
+        base = (d.get("sentido") or "") + "\n" + "\n".join(motivos)
+    else:
+        m = _CORTE_CSF.search(txt or "")
+        cuerpo = (txt or "")[:m.start()] if m else (txt or "")
+        lineas = []
+        for linea in cuerpo.splitlines():
+            if _EMISION.search(linea):
+                continue
+            linea = re.sub(r"^(social)\s+\d{4}$", r"\1", linea.strip(), flags=re.I)   # año del renglón de emisión
+            linea = re.sub(r"\s+", "", _sin_acentos(linea).upper())
+            if linea:
+                lineas.append(linea)
+        base = "\n".join(sorted(lineas))      # el SAT a veces cambia el orden de las obligaciones
+    return hashlib.sha1(base.encode("utf-8")).hexdigest()[:16] if base.strip() else ""

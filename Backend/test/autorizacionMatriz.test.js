@@ -226,8 +226,16 @@ const MATRIZ = [
   // Monitoreo SAT (rebanada 105): por rol solo el administrador; los demás necesitan encender el módulo (lo prueba sat.test.js)
   ['GET', '/sat/resumen', [ADMIN]],
   ['GET', '/sat/clientes/:x/pdf/:x', [ADMIN]],
+  ['GET', '/sat/clientes/:x/revisiones', [ADMIN]],
+  ['GET', '/sat/revisiones/:x/pdf/:x', [ADMIN]],
   ['POST', '/sat/importar/revisiones', [ADMIN], {}],
   ['PUT', '/sat/importar/revisiones/:x/pdf/:x', [ADMIN], {}],
+  ['GET', '/sat/motor/estado', [ADMIN]],
+  ['GET', '/sat/motor/clientes', [ADMIN]],
+  ['POST', '/sat/motor/clientes', [ADMIN], {}],
+  ['PATCH', '/sat/motor/clientes/:x', [ADMIN], {}],
+  ['DELETE', '/sat/motor/clientes/:x', [ADMIN]],
+  ['POST', '/sat/motor/ejecutar', [ADMIN], {}],
   // 123: edición masiva; con cuerpo vacío el periodo no es válido y da 400
   ['POST', '/cumplimientos/masivo', [ADMIN, CONTADOR], {}],
   // 124: exportar CSV e historial por celda; sin parámetros ambos dan 400

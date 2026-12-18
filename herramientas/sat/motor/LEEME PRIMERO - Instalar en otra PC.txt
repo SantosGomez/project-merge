@@ -1,0 +1,35 @@
+DelGrow® BusinessSolutions · Monitoreo SAT (Constancia de Situación Fiscal y Opinión 32-D)
+Versión 2.0.1 · Cómo instalarlo en otra computadora
+==========================================================================
+
+QUÉ TRAE ESTE ZIP
+  El programa completo: código, panel, archivos .bat, logotipo oficial e instrucciones (LEEME.txt).
+  NO trae e.firmas, contraseñas, registro de clientes ni PDF descargados: eso se queda en la PC
+  original y en la nueva se registra cada cliente otra vez (por seguridad, nada de eso viaja).
+
+REQUISITOS
+  » Windows 10 u 11 con Microsoft Edge e internet.
+  » Python 3.12: si no está, 1_instalar.bat intenta instalarlo solo (winget).
+  » La e.firma de cada cliente (.cer y .key) y la contraseña de su clave privada.
+
+PASOS
+  1. Descomprime la carpeta «DelGrow_Monitoreo_SAT» en un lugar local, por ejemplo
+     C:\DelGrow\DelGrow_Monitoreo_SAT  (no dentro de OneDrive, Google Drive ni Escritorio sincronizado).
+  2. Doble clic en 1_instalar.bat. Instala lo necesario, pide la hora de la corrida diaria
+     (Enter = 07:00), programa los reintentos de 10:30 y 13:30 y crea el acceso
+     «Monitoreo SAT DelGrow» en el escritorio y en el menú Inicio.
+  3. Abre el panel y presiona «Registrar cliente» (o 2_registrar_clientes.bat). Por cada cliente:
+     opción 1, eliges su .cer y su .key y escribes la contraseña. Queda guardada en el
+     Administrador de credenciales de Windows de ESA computadora.
+  4. Prueba con un cliente: en el panel, clic derecho sobre él > «Descargar solo este cliente».
+  5. Para anclarlo a la barra de tareas: con el panel abierto, clic derecho en su ícono >
+     «Anclar a la barra de tareas».
+
+IMPORTANTE SI LAS DOS PCs USAN LA MISMA CONEXIÓN A INTERNET
+  El servidor de acceso del SAT limita las entradas seguidas desde una misma conexión. Si las dos
+  computadoras descargan a los mismos minutos, se estorban. Programa la segunda a otra hora
+  (por ejemplo 08:00, con 6_actualizar_tareas.bat) o no repitas clientes entre ambas.
+
+DÓNDE QUEDAN LOS RESULTADOS
+  Documentos\SAT Diario (Clientes, Resúmenes, Descargas manuales y _Sistema). Se cambia en
+  app\config.json («carpeta_salida»). El detalle completo está en LEEME.txt.

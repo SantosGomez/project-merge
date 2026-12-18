@@ -34,13 +34,48 @@
             @change="alElegirCarpeta"
           />
           <q-btn
+            v-if="motorEstado.disponible"
             unelevated
+            no-caps
+            color="dg-acento"
+            icon="play_arrow"
+            label="Ejecutar descarga ahora"
+            class="control-touch boton-presionable"
+            :loading="motorEstado.enCurso"
+            :disable="importando"
+            @click="iniciarDescarga()"
+          />
+          <q-btn
+            v-if="motorEstado.disponible"
+            outline
+            no-caps
+            color="dg-acento"
+            icon="badge"
+            label="Clientes e.firma"
+            class="control-touch boton-presionable"
+            @click="mostrarMotorDialog = true"
+          />
+          <q-btn
+            outline
+            no-caps
+            color="dg-acento"
+            icon="picture_as_pdf"
+            label="Visor de PDFs"
+            class="control-touch boton-presionable"
+            :to="{ name: 'sat-visor' }"
+          />
+          <!-- Oculto temporalmente para pruebas con el motor integrado -->
+          <q-btn
+            v-if="false"
+            :unelevated="!motorEstado.disponible"
+            :outline="motorEstado.disponible"
             no-caps
             color="dg-acento"
             icon="folder_open"
             label="Elegir carpeta"
             class="control-touch boton-presionable"
             :loading="importando"
+            :disable="motorEstado.enCurso"
             @click="selectorCarpeta.click()"
           />
         </div>
@@ -212,21 +247,30 @@
         </div>
       </template>
     </q-table>
+
+    <MotorSatDialog
+      v-if="puedeEditar"
+      v-model="mostrarMotorDialog"
+      :en-curso="motorEstado.enCurso"
+      @probar-cliente="iniciarDescarga({ solo: $event, visible: true })"
+    />
   </q-page>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useQuasar } from 'quasar'
+import { useRouter } from 'vue-router'
 import ErrorState from '../../../components/ErrorState.vue'
+import MotorSatDialog from '../components/MotorSatDialog.vue'
 import { useSessionStore } from '../../../stores/session.js'
 import { nivelEn } from '../../../utils/permisos.js'
 import {
+  ejecutarMotor,
   importarPdf,
   importarRevisiones,
-  obtenerPdf,
+  obtenerEstadoMotor,
   obtenerResumen,
-  TIPOS_PDF,
 } from '../../../services/satService.js'
 import {
   buscarPdf,
@@ -241,11 +285,21 @@ import {
  * Recarga en silencio al volver a la pestaña, porque el resultado del día llega cuando termina la corrida.
  */
 const $q = useQuasar()
+const router = useRouter()
 const session = useSessionStore()
 const puedeEditar = computed(() => nivelEn(session, 'sat', 'monitoreo') === 'edicion')
 const selectorCarpeta = ref(null)
 const importando = ref(false)
 const progreso = ref('')
+const mostrarMotorDialog = ref(false)
+const motorEstado = ref({
+  disponible: false,
+  motivo: null,
+  enCurso: false,
+  ultimoCodigo: null,
+  ultimoMensaje: null,
+})
+let temporizadorMotor = null
 const LOTE = 100
 
 const DIAS_AVISO_EFIRMA = 30
@@ -357,11 +411,18 @@ const cargar = async ({ silencioso = false } = {}) => {
   }
 }
 
-const textoEstadoCarga = computed(
-  () =>
-    progreso.value ||
-    `Elige la carpeta donde el programa de descarga deja sus resultados (la que contiene «_Resumen»). Se cargan los últimos ${DIAS_POR_OMISION} días.`,
-)
+const textoEstadoCarga = computed(() => {
+  if (progreso.value) return progreso.value
+  if (motorEstado.value.enCurso)
+    return motorEstado.value.ultimoMensaje || 'Ejecutando descarga del SAT…'
+  if (motorEstado.value.disponible) {
+    return (
+      motorEstado.value.ultimoMensaje ||
+      'Ejecuta la descarga automática del SAT para actualizar constancias y opiniones 32-D.'
+    )
+  }
+  return `Elige la carpeta donde el programa de descarga deja sus resultados (la que contiene «_Resumen»). Se cargan los últimos ${DIAS_POR_OMISION} días.`
+})
 
 // Antes de subir nada, la persona ve cuánto se va a cargar y confirma (el navegador pide además su propio permiso).
 const confirmarCarga = (revisiones, pdfs) =>
@@ -456,35 +517,77 @@ const alElegirCarpeta = async (evento) => {
   }
 }
 
-const abriendoPdf = ref(false)
+const verPdf = (fila, tipo) => {
+  router.push({ name: 'sat-visor', query: { rfc: fila.rfc, tipo } })
+}
 
-const verPdf = async (fila, tipo) => {
-  if (abriendoPdf.value) return
-  abriendoPdf.value = true
+const detenerPollingMotor = () => {
+  if (temporizadorMotor) {
+    clearInterval(temporizadorMotor)
+    temporizadorMotor = null
+  }
+}
+
+const consultarEstadoMotor = async () => {
+  if (!puedeEditar.value) return
   try {
-    const blob = await obtenerPdf(fila.rfc, TIPOS_PDF[tipo])
-    const url = URL.createObjectURL(blob)
-    window.open(url, '_blank', 'noopener')
-    setTimeout(() => URL.revokeObjectURL(url), 60000)
+    const estabaEnCurso = motorEstado.value.enCurso
+    const estado = await obtenerEstadoMotor()
+    motorEstado.value = estado
+    if (estado.enCurso && !temporizadorMotor) {
+      temporizadorMotor = setInterval(consultarEstadoMotor, 2500)
+    } else if (!estado.enCurso && estabaEnCurso) {
+      detenerPollingMotor()
+      await cargar({ silencioso: true })
+      $q.notify({
+        type: estado.ultimoCodigo === 0 || estado.ultimoCodigo === 1 ? 'positive' : 'warning',
+        message: estado.ultimoMensaje || 'Corrida del SAT terminada.',
+      })
+    } else if (!estado.enCurso) {
+      detenerPollingMotor()
+    }
   } catch {
+    detenerPollingMotor()
+  }
+}
+
+const iniciarDescarga = async (opciones = {}) => {
+  try {
+    const estado = await ejecutarMotor(opciones)
+    motorEstado.value = estado
+    if (!temporizadorMotor) {
+      temporizadorMotor = setInterval(consultarEstadoMotor, 2500)
+    }
+    $q.notify({
+      type: 'info',
+      message: opciones.solo
+        ? `Iniciando descarga de prueba para ${opciones.solo}…`
+        : 'Descarga del SAT iniciada en segundo plano.',
+    })
+  } catch (error) {
     $q.notify({
       type: 'negative',
-      message: `No se pudo abrir el PDF de ${fila.nombre || fila.rfc}: revisa que ya se haya descargado o inténtalo de nuevo.`,
+      message: error.message || 'No se pudo iniciar la descarga del SAT.',
     })
-  } finally {
-    abriendoPdf.value = false
   }
 }
 
 const alVolverALaPestana = () => {
-  if (document.visibilityState === 'visible') cargar({ silencioso: true })
+  if (document.visibilityState === 'visible') {
+    cargar({ silencioso: true })
+    consultarEstadoMotor()
+  }
 }
 
 onMounted(() => {
   cargar()
+  consultarEstadoMotor()
   document.addEventListener('visibilitychange', alVolverALaPestana)
 })
-onBeforeUnmount(() => document.removeEventListener('visibilitychange', alVolverALaPestana))
+onBeforeUnmount(() => {
+  detenerPollingMotor()
+  document.removeEventListener('visibilitychange', alVolverALaPestana)
+})
 </script>
 
 <style scoped>

@@ -256,7 +256,11 @@
           :aria-current="opcion.activa ? 'page' : undefined"
           padding="6px 0"
           class="barra-inferior__boton control-touch boton-presionable"
-          :class="{ 'barra-inferior__boton--activo': opcion.activa }"
+          :class="{
+            'barra-inferior__boton--activo': opcion.activa,
+            'barra-inferior__boton--saltando': botonSaltando === opcion.clave,
+          }"
+          @click="saltarBoton(opcion.clave)"
         />
         <q-btn
           v-if="opcionesBarra.resto.length > 0"
@@ -269,8 +273,11 @@
           label="Más"
           padding="6px 0"
           class="barra-inferior__boton control-touch boton-presionable"
-          :class="{ 'barra-inferior__boton--activo': opcionesBarra.masActivo }"
-          @click="hojaMasAbierta = true"
+          :class="{
+            'barra-inferior__boton--activo': opcionesBarra.masActivo,
+            'barra-inferior__boton--saltando': botonSaltando === 'mas',
+          }"
+          @click="abrirHojaMas"
         />
       </nav>
     </q-footer>
@@ -397,6 +404,20 @@ const cases = useCasesStore()
 const drawerOpen = ref(false)
 // Hoja de «Más» de la barra inferior del celular.
 const hojaMasAbierta = ref(false)
+
+// Salto corto de la casilla pulsada en la barra inferior, como el del dock; sin él con «reducir movimiento».
+const botonSaltando = ref(null)
+let esperaSalto = 0
+const saltarBoton = (clave) => {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+  botonSaltando.value = clave
+  clearTimeout(esperaSalto)
+  esperaSalto = setTimeout(() => (botonSaltando.value = null), 450)
+}
+const abrirHojaMas = () => {
+  hojaMasAbierta.value = true
+  saltarBoton('mas')
+}
 const menuFijado = ref(leerMenuFijado())
 // Cursor y foco se siguen por separado: el menú se compacta solo sin ninguno de los dos.
 const cursorEnMenu = ref(false)
@@ -536,6 +557,7 @@ onMounted(() => {
   }
 })
 onBeforeUnmount(() => {
+  clearTimeout(esperaSalto)
   clearTimeout(medidaPendiente)
   observadorLista?.disconnect()
 })
@@ -595,6 +617,15 @@ const opcionesSat = computed(() => [
     to: { name: 'sat-monitoreo' },
     ariaLabel: 'Ir a Monitoreo SAT',
     activa: route.name === 'sat-monitoreo',
+  },
+  {
+    clave: 'sat-visor',
+    nombre: 'Visor de PDFs',
+    descripcion: 'Constancias y opiniones 32-D',
+    icono: 'picture_as_pdf',
+    to: { name: 'sat-visor' },
+    ariaLabel: 'Ir al visor de PDFs del SAT',
+    activa: route.name === 'sat-visor',
   },
 ])
 const rutaPerfil = computed(() => ({
@@ -979,6 +1010,33 @@ onBeforeUnmount(() => {
   font-size: clamp(8px, 2.6vw, 10.5px);
   letter-spacing: -0.02em;
   line-height: 1.15;
+  transition:
+    background 160ms var(--dg-curva-salida),
+    box-shadow 160ms var(--dg-curva-salida);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  /* Como en el dock: al pasar el puntero solo se marca el contorno; el relleno celeste es de la activa. */
+  .barra-inferior__boton:not(.barra-inferior__boton--activo):hover {
+    box-shadow: inset 0 0 0 1px var(--q-secondary);
+  }
+}
+
+.barra-inferior__boton--saltando {
+  animation: barra-inferior-salto 450ms var(--dg-curva-salida);
+}
+
+/* Mismo salto del dock, hacia arriba porque la barra es horizontal. */
+@keyframes barra-inferior-salto {
+  30% {
+    transform: translateY(-10px);
+  }
+  60% {
+    transform: translateY(2px);
+  }
+  100% {
+    transform: translateY(0);
+  }
 }
 
 .barra-inferior__boton :deep(.q-btn__content .block) {
@@ -1505,8 +1563,13 @@ onBeforeUnmount(() => {
   .q-item--nav .q-icon,
   .q-item--nav .q-item__label--caption,
   .indicador-activo,
-  .drawer-marca__logo {
+  .drawer-marca__logo,
+  .barra-inferior__boton {
     transition: none;
+  }
+
+  .barra-inferior__boton--saltando {
+    animation: none;
   }
 
   .drawer-marca__logo-boton:hover .drawer-marca__logo {

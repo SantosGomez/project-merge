@@ -43,6 +43,17 @@ CONFIG_DEFECTO = {
     "mostrar_navegador": False,
     "reintentos": 2,
     "espera_maxima_seg": 90,
+    "limite_intento_seg": 300,
+    "segunda_vuelta": True,
+    "pausa_segunda_vuelta_min": 10,
+    "perfil_persistente": True,
+    "forzar_quic_32d": False,          # v1.8: el portal no acepta HTTP/3; ya no se usa
+    "espera_portal_seg": 120,
+    "copia_local_acceso": True,        # v1.8: archivos fijos del acceso del SAT desde el disco
+    "espera_bloqueo_min": 8,           # v1.8: si el SAT limita la conexión, cuánto se espera
+    "pausa_entre_32d_seg": 40,         # v1.8: separación mínima entre entradas a la 32-D
+    "pausa_copia_local_seg": 3,        # v1.9: entre archivos al armar la copia local (una sola vez)
+    "reintentos_programados": "10:30,13:30",
     "espera_captcha_seg": 300,
     "dias_aviso_vencimiento_efirma": 30,
     "abrir_resumen_si_hay_alertas": True,
@@ -52,6 +63,7 @@ CONFIG_DEFECTO = {
         "csf": "https://wwwmat.sat.gob.mx/app/seg/faces/pages/lanzador.jsf?url=/operacion/43824/reimprime-tus-acuses-del-rfc&tipoLogeo=c&target=principal&hostServer=https://wwwmat.sat.gob.mx",
         "csf_directo": "https://rfcampc.siat.sat.gob.mx/PTSC/IdcSiat/IdcGeneraConstancia.jsf",
         "opinion_32d": "https://ptsc32d.clouda.sat.gob.mx/?/reporteOpinion32DContribuyente",
+        "sonda_acceso_32d": "https://loginda.siat.sat.gob.mx/nidp/gobmx/assets/scripts/respond.min.js",
     },
 }
 
@@ -86,7 +98,8 @@ def carpeta_resguardo(cfg) -> Path:
 # ----------------------------------------------------------------------------- bitácora
 def configurar_bitacora(cfg, nombre="ejecucion") -> logging.Logger:
     hoy = datetime.now()
-    d = carpeta_salida(cfg) / "_Bitacora"
+    import rutas
+    d = rutas.Rutas(carpeta_salida(cfg)).bitacora
     d.mkdir(parents=True, exist_ok=True)
     archivo = d / f"{nombre}_{hoy:%Y%m%d}.log"
     log = logging.getLogger(NOMBRE_APP)

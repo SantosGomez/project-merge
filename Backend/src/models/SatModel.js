@@ -2,6 +2,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { query } = require('../config/db');
 const { carpetaSat } = require('../config/sat');
+const { condicionDeElegibles } = require('./ClienteModel');
 
 /**
  * Monitoreo SAT (rebanada 105): revisiones enviadas por el programa de descarga y sus PDFs.
@@ -67,17 +68,36 @@ async function guardarRevision(r) {
 }
 
 /**
+ * Condición SQL sobre `sat_revisiones` (alias `r`) para limitar por cartera al contador/auxiliar.
+ * Administrador y administrativo ven todos los clientes; el resto usa `condicionDeElegibles`.
+ */
+function filtroCartera(usuario) {
+  if (!usuario || usuario.rol === 'administrador' || usuario.rol === 'administrativo') {
+    return { sql: '', params: [] };
+  }
+  const cond = condicionDeElegibles(usuario);
+  return {
+    sql: `AND r.cliente_id IS NOT NULL AND EXISTS (SELECT 1 FROM clientes WHERE clientes.id = r.cliente_id AND clientes.activo = 1 AND ${cond.sql})`,
+    params: cond.params,
+  };
+}
+
+/**
  * Última revisión de cada RFC, con el nombre del catálogo de clientes si existe.
+ * @param {{ id: number|string, rol: string }} [usuario] - Si es contador o auxiliar, filtra por su cartera.
  * @returns {Promise<Array>} Filas en bruto, ordenadas por nombre.
  */
-async function ultimasRevisiones() {
+async function ultimasRevisiones(usuario = null) {
+  const filtro = filtroCartera(usuario);
   return query(
     `SELECT r.*, c.nombre AS cliente_nombre
        FROM sat_revisiones r
        JOIN (SELECT rfc, MAX(fecha_revision) AS fecha FROM sat_revisiones GROUP BY rfc) u
          ON u.rfc = r.rfc AND u.fecha = r.fecha_revision
        LEFT JOIN clientes c ON c.id = r.cliente_id
-      ORDER BY COALESCE(NULLIF(r.nombre, ''), c.nombre, r.rfc) ASC, r.rfc ASC`
+      WHERE 1 = 1 ${filtro.sql}
+      ORDER BY COALESCE(NULLIF(r.nombre, ''), c.nombre, r.rfc) ASC, r.rfc ASC`,
+    filtro.params
   );
 }
 
@@ -137,19 +157,11 @@ async function guardarPdf(revision, tipo, contenido) {
   return relativa;
 }
 
-/**
- * Lee el PDF vigente (el de la revisión más reciente que lo tenga) de un RFC.
- * @returns {Promise<Buffer|null>} Contenido, o null si no hay o el archivo ya no existe.
- */
-async function pdfVigente(rfc, tipo) {
-  const { columna } = TIPOS_PDF[tipo];
-  const filas = await query(
-    `SELECT ${columna} AS archivo FROM sat_revisiones WHERE rfc = ? AND ${columna} IS NOT NULL ORDER BY fecha_revision DESC LIMIT 1`,
-    [rfc]
-  );
-  if (!filas.length) return null;
+/** Lee un PDF guardado en `carpetaSat()` validando que la ruta no escape del directorio raíz. */
+async function leerArchivoSeguro(relativa) {
+  if (!relativa) return null;
   const raiz = path.resolve(carpetaSat());
-  const completa = path.resolve(raiz, filas[0].archivo);
+  const completa = path.resolve(raiz, relativa);
   if (!completa.startsWith(raiz + path.sep)) return null;
   try {
     return await fs.readFile(completa);
@@ -158,4 +170,72 @@ async function pdfVigente(rfc, tipo) {
   }
 }
 
-module.exports = { guardarRevision, ultimasRevisiones, aRevision, revisionPorId, guardarPdf, pdfVigente, TIPOS_PDF };
+/**
+ * Lee el PDF vigente (el de la revisión más reciente que lo tenga) de un RFC.
+ * @returns {Promise<Buffer|null>} Contenido, o null si no hay, no está en la cartera del usuario o el archivo no existe.
+ */
+async function pdfVigente(rfc, tipo, usuario = null) {
+  const { columna } = TIPOS_PDF[tipo];
+  const filtro = filtroCartera(usuario);
+  const filas = await query(
+    `SELECT r.${columna} AS archivo
+       FROM sat_revisiones r
+      WHERE r.rfc = ? AND r.${columna} IS NOT NULL ${filtro.sql}
+      ORDER BY r.fecha_revision DESC LIMIT 1`,
+    [rfc, ...filtro.params]
+  );
+  if (!filas.length) return null;
+  return leerArchivoSeguro(filas[0].archivo);
+}
+
+/**
+ * Historial de revisiones con PDFs disponibles para un RFC (ordenado de la más reciente a la más antigua).
+ * @returns {Promise<Object[]>}
+ */
+async function historialDeCliente(rfc, usuario = null) {
+  const filtro = filtroCartera(usuario);
+  const filas = await query(
+    `SELECT r.*, c.nombre AS cliente_nombre
+       FROM sat_revisiones r
+       LEFT JOIN clientes c ON c.id = r.cliente_id
+      WHERE r.rfc = ? ${filtro.sql}
+        AND (r.csf_archivo IS NOT NULL OR r.opinion_archivo IS NOT NULL)
+      ORDER BY r.fecha_revision DESC
+      LIMIT 60`,
+    [rfc, ...filtro.params]
+  );
+  const hoy = new Date();
+  return filas.map((fila) => aRevision(fila, hoy));
+}
+
+/**
+ * Lee el PDF de una revisión específica por su id.
+ * @returns {Promise<{ contenido: Buffer, rfc: string, fechaRevision: Date|string }|null>}
+ */
+async function pdfDeRevision(id, tipo, usuario = null) {
+  const { columna } = TIPOS_PDF[tipo];
+  const filtro = filtroCartera(usuario);
+  const filas = await query(
+    `SELECT r.${columna} AS archivo, r.rfc, r.fecha_revision
+       FROM sat_revisiones r
+      WHERE r.id = ? AND r.${columna} IS NOT NULL ${filtro.sql}
+      LIMIT 1`,
+    [id, ...filtro.params]
+  );
+  if (!filas.length) return null;
+  const contenido = await leerArchivoSeguro(filas[0].archivo);
+  if (!contenido) return null;
+  return { contenido, rfc: filas[0].rfc, fechaRevision: filas[0].fecha_revision };
+}
+
+module.exports = {
+  guardarRevision,
+  ultimasRevisiones,
+  aRevision,
+  revisionPorId,
+  guardarPdf,
+  pdfVigente,
+  historialDeCliente,
+  pdfDeRevision,
+  TIPOS_PDF,
+};

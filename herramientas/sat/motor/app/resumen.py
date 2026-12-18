@@ -7,6 +7,8 @@ import os
 from datetime import datetime
 from pathlib import Path
 
+import rutas
+
 NAVY, SKY, GRIS420, GRIS427, TEXTO2 = "111E30", "5ABBF1", "BFBFBF", "E5E6EB", "46536A"
 CAMPOS_HIST = ["fecha", "rfc", "nombre", "opinion", "folio_32d", "estatus", "regimenes", "codigo_postal",
                "csf_ok", "opinion_ok", "alertas"]
@@ -14,7 +16,7 @@ CAMPOS_HIST = ["fecha", "rfc", "nombre", "opinion", "folio_32d", "estatus", "reg
 
 # ----------------------------------------------------------------------------- estado anterior
 def _ruta_estado(salida: Path) -> Path:
-    return salida / "_Resumen" / "ultimo_estado.json"
+    return rutas.Rutas(salida).ultimo_estado
 
 
 def cargar_estado(salida: Path) -> dict:
@@ -57,6 +59,12 @@ def comparar(res: dict, previo: dict) -> list:
 def actualizar_estado(estado: dict, res: dict):
     e = estado.setdefault(res["rfc"], {})
     e["nombre"] = res.get("nombre", "")
+    # v2.0: lo que muestra el panel
+    e["ultima_revision"] = res.get("fecha", "")
+    e["errores"] = list(res.get("errores") or [])
+    e["alertas"] = list(res.get("alertas") or [])
+    if res.get("efirma_vence"):
+        e["efirma_vence"] = res["efirma_vence"]
     if (res.get("opinion") or {}).get("ok"):
         e["opinion"] = res["opinion"]["datos"].get("sentido", "")
         e["folio_32d"] = res["opinion"]["datos"].get("folio", "")
@@ -69,12 +77,21 @@ def actualizar_estado(estado: dict, res: dict):
 
 
 def anexar_historial(salida: Path, resultados: list):
-    ruta = salida / "_Resumen" / "historial.csv"
-    nuevo = not ruta.exists()
-    with open(ruta, "a", newline="", encoding="utf-8-sig") as f:
-        w = csv.DictWriter(f, fieldnames=CAMPOS_HIST)
-        if nuevo:
-            w.writeheader()
+    """Una fila por cliente por día: si hoy ya hubo otra corrida, sus filas se sustituyen."""
+    ruta = rutas.Rutas(salida).historial
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    previas = []
+    if ruta.exists():
+        with open(ruta, encoding="utf-8-sig") as f:
+            previas = list(csv.DictReader(f))
+    dias = {r["fecha"][:10] for r in resultados}
+    rfcs = {r["rfc"] for r in resultados}
+    previas = [h for h in previas if not (h.get("fecha", "")[:10] in dias and h.get("rfc") in rfcs)]
+    with open(ruta, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=CAMPOS_HIST, extrasaction="ignore")
+        w.writeheader()
+        for h in previas:
+            w.writerow(h)
         for r in resultados:
             op = (r.get("opinion") or {})
             csf = (r.get("csf") or {})
@@ -93,7 +110,7 @@ def anexar_historial(salida: Path, resultados: list):
 
 
 def leer_historial(salida: Path, maximo=3000) -> list:
-    ruta = salida / "_Resumen" / "historial.csv"
+    ruta = rutas.Rutas(salida).historial
     if not ruta.exists():
         return []
     with open(ruta, encoding="utf-8-sig") as f:
@@ -244,11 +261,11 @@ def generar_excel(salida: Path, resultados: list, cfg, fecha: datetime) -> Path:
     if filas:
         wh.auto_filter.ref = f"A1:{get_column_letter(len(cols))}{len(filas) + 1}"
 
-    destino = salida / "_Resumen" / f"Resumen_SAT_{fecha:%Y%m%d}.xlsx"
+    destino = rutas.Rutas(salida).resumen_excel(fecha)
     destino.parent.mkdir(parents=True, exist_ok=True)
     try:
         wb.save(destino)
     except PermissionError:      # el archivo del día está abierto en Excel
-        destino = destino.with_name(f"Resumen_SAT_{fecha:%Y%m%d_%H%M}.xlsx")
+        destino = destino.with_name(f"{destino.stem} {fecha:%H%M}.xlsx")
         wb.save(destino)
     return destino

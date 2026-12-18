@@ -209,6 +209,17 @@ const routes = [
         },
       },
       {
+        path: 'sat/visor',
+        name: 'sat-visor',
+        component: () => import('../modulos/sat/pages/VisorSatPage.vue'),
+        meta: {
+          requiereSesion: true,
+          modulo: MODULOS.sat,
+          seccion: 'monitoreo',
+          titulo: 'Visor de PDFs SAT',
+        },
+      },
+      {
         path: 'juntas',
         name: 'juntas',
         component: JuntasPage,

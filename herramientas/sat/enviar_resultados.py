@@ -35,7 +35,15 @@ LOTE = 100
 
 
 def carpeta_salida(argumento):
-    texto = argumento or os.environ.get("DELGROWSAT_SALIDA") or r"%USERPROFILE%\Documents\SAT Diario"
+    texto = argumento or os.environ.get("DELGROWSAT_SALIDA")
+    if not texto:
+        cfg_ruta = Path(__file__).resolve().parent / "motor" / "app" / "config.json"
+        try:
+            cfg = json.loads(cfg_ruta.read_text(encoding="utf-8"))
+            texto = cfg.get("carpeta_salida")
+        except (OSError, ValueError):
+            texto = None
+    texto = texto or r"%USERPROFILE%\Documents\SAT Diario"
     return Path(os.path.expandvars(texto)).expanduser()
 
 
@@ -43,9 +51,27 @@ def lista(texto, separador):
     return [p.strip() for p in (texto or "").split(separador) if p.strip()]
 
 
+MESES = [
+    "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+    "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+]
+CARPETA_DOC = {"CSF": "Constancia de Situación Fiscal", "32D": "Opinión 32-D"}
+
+
+def ruta_historial(salida):
+    """Ubicación del CSV en v2.0+ (`Resúmenes\\Historial de revisiones.csv`) o v1.2 (`_Resumen\\historial.csv`)."""
+    v2 = salida / "Resúmenes" / "Historial de revisiones.csv"
+    if v2.exists():
+        return v2
+    v1 = salida / "_Resumen" / "historial.csv"
+    if v1.exists():
+        return v1
+    return v2
+
+
 def leer_historial(salida, desde):
     """Filas del historial desde `desde` (date), una por RFC y fecha, la última gana."""
-    ruta = salida / "_Resumen" / "historial.csv"
+    ruta = ruta_historial(salida)
     if not ruta.exists():
         raise SystemExit(f"No existe {ruta}. Corre primero el programa de descarga.")
     revisiones = {}
@@ -82,10 +108,25 @@ def a_revision(momento, fila):
 
 
 def buscar_pdf(salida, rfc, marca, momento):
-    """PDF de esa corrida: RFC - Nombre\\AAAA\\MM\\RFC_CSF_AAAAMMDD.pdf (o carpeta sin nombre)."""
-    nombre = f"{rfc}_{marca}_{momento:%Y%m%d}.pdf"
+    """PDF de esa corrida en estructura v2.0+ (fechado o vigente) o v1.2."""
+    clientes_dir = salida / "Clientes"
+    if clientes_dir.is_dir():
+        mes = f"{momento:%m} {MESES[momento.month - 1]}"
+        nombre_fechado = f"{marca} {rfc} {momento:%d-%m-%Y}.pdf"
+        nombre_vigente = f"{marca} VIGENTE - {rfc}.pdf"
+        carpetas = [*clientes_dir.glob(f"{rfc} - *"), clientes_dir / rfc]
+        for carpeta in carpetas:
+            fechado = carpeta / CARPETA_DOC[marca] / f"{momento:%Y}" / mes / nombre_fechado
+            if fechado.is_file():
+                return fechado
+        for carpeta in carpetas:
+            vigente = carpeta / nombre_vigente
+            if vigente.is_file():
+                return vigente
+
+    nombre_v1 = f"{rfc}_{marca}_{momento:%Y%m%d}.pdf"
     for carpeta in [*salida.glob(f"{rfc} - *"), salida / rfc]:
-        candidato = carpeta / f"{momento:%Y}" / f"{momento:%m}" / nombre
+        candidato = carpeta / f"{momento:%Y}" / f"{momento:%m}" / nombre_v1
         if candidato.is_file():
             return candidato
     return None

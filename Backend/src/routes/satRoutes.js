@@ -3,7 +3,22 @@ const router = express.Router();
 const { authenticateToken } = require('../middlewares/authMiddleware');
 const { requierePermiso } = require('../middlewares/permisos');
 const { requiereClaveSat } = require('../middlewares/claveSatMiddleware');
-const { recibirRevisiones, recibirPdf, resumen, descargarPdf } = require('../controllers/satController');
+const {
+  recibirRevisiones,
+  recibirPdf,
+  resumen,
+  descargarPdf,
+  historialCliente,
+  descargarPdfDeRevision,
+} = require('../controllers/satController');
+const {
+  obtenerEstado,
+  listarClientes,
+  registrarCliente,
+  actualizarCliente,
+  eliminarCliente,
+  ejecutarMotor,
+} = require('../controllers/satMotorController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 // Monitoreo SAT (rebanada 105). Va montado antes del parser global de 100 kb: lleva sus propios parsers
@@ -24,6 +39,12 @@ router.get('/resumen', authenticateToken, verMonitoreo, asyncHandler(resumen));
 // GET /sat/clientes/:rfc/pdf/:tipo — PDF vigente de un cliente (lectura)
 router.get('/clientes/:rfc/pdf/:tipo', authenticateToken, verMonitoreo, asyncHandler(descargarPdf));
 
+// GET /sat/clientes/:rfc/revisiones — Historial de revisiones con PDFs de un cliente (lectura)
+router.get('/clientes/:rfc/revisiones', authenticateToken, verMonitoreo, asyncHandler(historialCliente));
+
+// GET /sat/revisiones/:id/pdf/:tipo — PDF de una revisión histórica (lectura)
+router.get('/revisiones/:id/pdf/:tipo', authenticateToken, verMonitoreo, asyncHandler(descargarPdfDeRevision));
+
 // Importación desde el navegador: la persona elige la carpeta de resultados, el navegador la lee y manda lo
 // mismo que el programa (revisiones y PDFs), pero con su sesión y permiso de edición (sin clave).
 // POST /sat/importar/revisiones — Lote de revisiones (edición)
@@ -37,5 +58,13 @@ router.put(
   express.raw({ type: () => true, limit: '10mb' }),
   asyncHandler(recibirPdf)
 );
+
+// Administración y ejecución del motor local de Python desde la app web (edición)
+router.get('/motor/estado', authenticateToken, editarMonitoreo, asyncHandler(obtenerEstado));
+router.get('/motor/clientes', authenticateToken, editarMonitoreo, asyncHandler(listarClientes));
+router.post('/motor/clientes', authenticateToken, editarMonitoreo, express.json({ limit: '512kb' }), asyncHandler(registrarCliente));
+router.patch('/motor/clientes/:rfc', authenticateToken, editarMonitoreo, express.json({ limit: '16kb' }), asyncHandler(actualizarCliente));
+router.delete('/motor/clientes/:rfc', authenticateToken, editarMonitoreo, asyncHandler(eliminarCliente));
+router.post('/motor/ejecutar', authenticateToken, editarMonitoreo, express.json({ limit: '16kb' }), asyncHandler(ejecutarMotor));
 
 module.exports = router;

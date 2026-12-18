@@ -1,8 +1,96 @@
-DelGrow® BusinessSolutions · Monitoreo SAT diario            Versión 1.2 (19/11/2026)
+DelGrow® BusinessSolutions · Monitoreo SAT diario            Versión 2.0.1 (08/12/2026)
 Constancia de Situación Fiscal (CSF) y Opinión del cumplimiento 32-D
 ==========================================================================
 
-CAMBIOS EN LAS VERSIONES 1.1 Y 1.2
+NOVEDADES DE LA VERSIÓN 2.0 (panel y carpetas ordenadas)
+  » PANEL: doble clic en «0_Abrir panel.bat» (o en el acceso «Monitoreo SAT DelGrow» que se crea
+    en el escritorio). Muestra cada cliente en semáforo: Constancia y Opinión 32-D de hoy, estatus
+    en el padrón, sentido de la opinión, vencimiento de la e.firma y observaciones. Botones:
+    Ejecutar ahora, Reintentar pendientes, Descargas manuales, Registrar cliente, Abrir carpeta,
+    Resumen de hoy y Bitácora. Doble clic en un cliente abre su carpeta; clic derecho abre sus PDF
+    vigentes o descarga solo ese cliente. Abajo se ve la actividad del día. Los .bat siguen
+    funcionando igual, por si los prefieres.
+  » CARPETAS: todo se acomodó así (ver «DÓNDE QUEDA TODO»): Clientes (cada uno con su carpeta de
+    Constancias y de Opiniones por año y mes, y las vigentes a la vista), Resúmenes (por año y mes,
+    más el historial), Descargas manuales (antes _Entrada) y _Sistema (bitácora, diagnóstico y
+    estado). Los PDF de noviembre y diciembre se movieron solos en la primera corrida de la 2.0,
+    sin borrar nada; si algún nombre ya existía, el repetido quedó en _Sistema\Migración\sobrantes.
+  » HISTORIAL: ya no se guarda un PDF por día. Se guarda uno nuevo solo cuando cambia algo
+    (régimen, obligaciones, domicilio, estatus o sentido de la 32-D), el primero de cada mes y la
+    primera descarga de cada cliente. La vigente se actualiza todos los días y «Historial de
+    revisiones.csv» sigue registrando cada revisión diaria.
+  » Si una corrida programada coincide con una que lanzaste desde el panel, la segunda no entra al
+    SAT (evita duplicar entradas).
+  » (2.0.1) BARRA DE TAREAS: con el panel abierto, clic derecho en su ícono de la barra de tareas >
+    «Anclar a la barra de tareas». También desde el menú Inicio (busca «Monitoreo SAT DelGrow», clic
+    derecho > Anclar) o, en Windows 11, desde el acceso del escritorio con clic derecho > «Mostrar más
+    opciones» > «Anclar a la barra de tareas». En la 2.0,
+    anclarlo desde la ventana guardaba solo «pythonw.exe» y al abrirlo Windows marcaba error: si lo
+    anclaste así, desáncalo y vuelve a anclarlo. Si el panel llega a fallar, muestra el error y lo
+    anota en _Sistema\Bitácora\panel_errores.log. La ventana y el ícono usan el isotipo DelGrow®.
+  » (2.0.1) SI MUEVES LA CARPETA DEL PROGRAMA (completa, con todo lo que tiene dentro): abre una vez
+    «0_Abrir panel.bat» desde la nueva ubicación. El panel detecta el cambio y vuelve a apuntar las
+    tareas programadas (mismas horas) y los accesos del escritorio y del menú Inicio. No la pongas
+    dentro de OneDrive ni Google Drive. La carpeta de resultados (SAT Diario) se cambia en
+    app\config.json («carpeta_salida»); no renombres sus subcarpetas internas.
+
+CAMBIOS EN LA VERSIÓN 1.9 (corrige la 1.8)
+  » Qué pasaba con la 1.8: antes de cada corrida el programa revisaba si el servidor de acceso del
+    SAT (loginda) contestaba, pidiéndole un archivo desde Python. En esta PC esa revisión fallaba
+    siempre al instante (URLError), aunque el SAT estuviera bien (lo más probable: Python no completa
+    el certificado de loginda como sí lo hace el navegador). Por eso la 1.8 creyó que el SAT estaba
+    bloqueado y NO intentó ninguna Opinión. La corrección de fondo (copia local) nunca llegó a correr.
+  » Ahora la revisión es solo de conexión (sin certificado) y la copia local la arma el propio
+    navegador del programa, un archivo cada 3 s, la primera vez (~1.5 min).
+  » Si una entrada a la 32-D falla por el portal, no se reintenta en seguida: pausa de 8 min, sigue
+    con lo demás y retoma después (también en los reintentos de 10:30 y 13:30).
+  » Probado con un SAT simulado que corta la conexión igual que loginda: sin copia local, 161
+    solicitudes y todo falló; con la 1.9, 28 solicitudes (solo la primera vez) y 2 de 2 Opiniones.
+
+CAMBIOS EN LA VERSIÓN 1.8 (Opinión 32-D: causa encontrada)
+  » Qué pasaba: el servidor de ACCESO de la Opinión (loginda.siat.sat.gob.mx, donde se pone la
+    e.firma) limita cuántas solicitudes acepta seguidas de una misma conexión de internet: con
+    unas 30 en pocos segundos deja de contestar 5 a 8 minutos. Cada página de acceso pide ~35
+    archivos fijos (scripts y estilos) y el programa, para vigilar el PDF, deja al navegador sin
+    caché: cada entrada pedía unos 70 y el SAT cortaba la conexión a media página. Tu navegador
+    no lo sufre porque ya tiene esos archivos guardados. Se comprobó el 26/11/2026 desde esta PC.
+    El aviso «ERR_CONNECTION_TIMED_OUT at ptsc32d…» era engañoso: el que no contestaba era loginda.
+  » Copia local del acceso: esos archivos fijos se guardan una vez (uno por uno, sin prisa, en
+    %LOCALAPPDATA%\DelGrowSAT\copia_acceso_sat; se renuevan cada 20 días) y el
+    navegador del programa los toma del disco. Al SAT solo se le piden las páginas de acceso
+    (unas 6 solicitudes por cliente, como una persona). Fuentes e imágenes ya no se piden.
+  » Si aun así el SAT limita la conexión, el programa lo detecta con una prueba ligera, NO
+    insiste (insistir alarga el bloqueo) y retoma cuando pasa: la segunda vuelta espera a que
+    termine, y siguen los reintentos de 10:30 y 13:30.
+  » Separación mínima de 40 s entre entradas a la 32-D.
+  » La bitácora y red_32d.txt ya prueban también el servidor de acceso y dicen cuál no contestó.
+  » Se quitó el intento por HTTP/3: el portal no lo acepta (ERR_QUIC_PROTOCOL_ERROR).
+  » Recomendación: mientras el programa trabaja, evita entrar tú al mismo tiempo a la 32-D
+    desde esta PC; ambos cuentan contra el mismo límite del SAT.
+
+CAMBIOS EN LA VERSIÓN 1.7 (Opinión 32-D)
+  » Qué pasaba: el portal de la Opinión (ptsc32d.clouda.sat.gob.mx) no contestaba a la conexión
+    (ERR_CONNECTION_TIMED_OUT), respondía «HTTP 500» o dejaba a medias la página de la e.firma.
+    La Constancia usa otro portal del SAT y por eso sí salía.
+  » Antes de abrir el navegador, el programa prueba si el portal de la 32-D contesta. Si no,
+    espera hasta 2 min. Si falla con dos clientes seguidos, deja las demás opiniones para después
+    en lugar de insistir (cada intento fallido tardaba hasta 1.5 min).
+  » Reintentos automáticos a las 10:30 y 13:30 (nueva tarea de Windows «DelGrow - Monitoreo SAT
+    reintentos»): solo piden lo que faltó ese día. Solo muestran ventana si hay una alerta real.
+  » La bitácora anota la prueba de red (DNS, conexión y respuesta del portal) y la deja en
+    _Diagnostico\AAAAMMDD\red_32d.txt: así se ve si el SAT no contestaba.
+  » El navegador usa un perfil fijo (como el de una persona) en lugar de uno nuevo cada vez, y el
+    último intento entra por HTTP/3, otra vía de conexión.
+  » Espera a que carguen las librerías de la e.firma del SAT antes de poner el .cer y el .key.
+  » Descargas manuales: deja los PDF que bajes tú en  SAT Diario\_Entrada  (con cualquier nombre).
+    El programa los identifica, los guarda en la carpeta del cliente con el nombre uniforme,
+    actualiza la copia VIGENTE, el historial y el Excel. Se procesan solos en cada corrida o al
+    momento con 5_archivar_descargas_manuales.bat.
+  » «REACTIVADO» en el padrón ya no se marca como alerta.
+
+  PARA ACTIVAR LOS REINTENTOS: ejecuta una vez 6_actualizar_tareas.bat (Enter, Enter).
+
+CAMBIOS EN LAS VERSIONES 1.1 A 1.6
   » Espera a que la página de acceso del SAT termine de cargar antes de poner la e.firma y
     confirma que tomó el .cer y el .key (antes a veces quedaban vacíos).
   » Escribe la contraseña de la clave privada tecla por tecla y espera la lectura de la llave
@@ -12,10 +100,23 @@ CAMBIOS EN LAS VERSIONES 1.1 Y 1.2
   » Guarda capturas de la pantalla que aparece justo después del acceso si algo no cuadra.
   » (1.2) Lee bien la Constancia y la Opinión reales del SAT: nombre completo, estatus en el
     padrón, código postal, régimen, sentido y folio. Evita falsas alertas de "cambio de obligaciones".
+  » (1.3) Constancia: abre el formulario de e.firma con el destino del servicio desde la propia
+    página del SAT (abrirlo directo salía en blanco) y, si no abre, entra normal y reabre el servicio.
+  » (1.3) Opinión: ya no marca error cuando el SAT tarda en redirigir después de presionar Enviar.
+  » (1.4) Constancia: toma el PDF directamente de la respuesta del SAT al presionar «Generar
+    Constancia» (antes se quedaba esperando cuando el PDF se abría en el visor de Edge).
+  » (1.4) Nunca se queda trabado: cada intento tiene un tiempo máximo (5 min, "limite_intento_seg"
+    en app\config.json); si el SAT no responde, se cancela y sigue con lo demás.
+  » (1.4) La bitácora anota cada paso (acceso, botón, espera del PDF) para ubicar cualquier falla.
+  » (1.5) El navegador del programa descarga los PDF en lugar de abrirlos en el visor de Edge, y si
+    el SAT abre la Constancia en una ventana, el programa la vuelve a pedir con la misma sesión.
+  » (1.6) Segunda vuelta automática: al terminar, espera 10 min y reintenta SOLO lo que falló.
+  » (1.6) Nuevo 4_reintentar_pendientes.bat: vuelve a intentar únicamente lo que no se obtuvo hoy.
 
 ACTUALIZAR DESDE UNA VERSIÓN ANTERIOR
-  Reemplaza la carpeta "app" por la nueva (si habías cambiado app\config.json, conserva tu copia).
-  No hay que reinstalar ni volver a registrar clientes.
+  Reemplaza la carpeta "app" y los archivos .bat por los nuevos (si habías cambiado app\config.json,
+  conserva tu copia). No hay que reinstalar ni volver a registrar clientes. Desde la 1.7, ejecuta una
+  vez 6_actualizar_tareas.bat para crear los reintentos de 10:30 y 13:30.
 
 QUÉ HACE
   De lunes a viernes, a la hora que elijas, entra al portal del SAT con la e.firma de cada
@@ -46,13 +147,18 @@ INSTALACIÓN (una sola vez)
   uno para la CSF y otro para la 32-D).
 
 DÓNDE QUEDA TODO  (Documentos\SAT Diario)
-  RFC - Nombre\AAAA\MM\RFC_CSF_AAAAMMDD.pdf    Constancia del día
-  RFC - Nombre\AAAA\MM\RFC_32D_AAAAMMDD.pdf    Opinión del día
-  RFC - Nombre\RFC_CSF_VIGENTE.pdf             Copia de la más reciente (para enviar rápido)
-  RFC - Nombre\RFC_32D_VIGENTE.pdf
-  _Resumen\Resumen_SAT_AAAAMMDD.xlsx           Resumen del día + hoja Historial
-  _Bitacora\ejecucion_AAAAMMDD.log             Bitácora (nunca contiene contraseñas)
-  _Diagnostico\AAAAMMDD\                        Capturas de pantalla si algo falló
+  Clientes\RFC - Nombre\
+     CSF VIGENTE - RFC.pdf                         La Constancia más reciente (para enviar rápido)
+     32D VIGENTE - RFC.pdf                         La Opinión más reciente
+     Constancia de Situación Fiscal\AAAA\MM Mes\CSF RFC DD-MM-AAAA.pdf
+     Opinión 32-D\AAAA\MM Mes\32D RFC DD-MM-AAAA.pdf
+                     (una por mes, más las que cambiaron; ver HISTORIAL en las novedades 2.0)
+  Resúmenes\AAAA\MM Mes\Resumen SAT DD-MM-AAAA.xlsx    Resumen del día + hoja Historial
+  Resúmenes\Historial de revisiones.csv            Una fila por cliente por día
+  Descargas manuales\                              Deja aquí los PDF que bajes tú del SAT
+  _Sistema\Bitácora\ejecucion_AAAAMMDD.log         Bitácora (nunca contiene contraseñas)
+  _Sistema\Diagnóstico\AAAAMMDD\                   Capturas de pantalla si algo falló
+  _Sistema\Estado\                                 Datos internos (último estado, huellas, corrida en curso)
 
   La carpeta de salida y otras opciones se cambian en app\config.json.
 
@@ -66,12 +172,21 @@ SEGURIDAD DE LA e.firma
   » Para dar de baja un cliente: 2_registrar_clientes.bat > opción 5 (borra su contraseña y,
     si lo indicas, su copia de la e.firma).
 
+SI ALGO NO SE OBTUVO (REINTENTAR SOLO LO QUE FALTA)
+  » Automático: al final de cada corrida, el programa espera 10 minutos y reintenta solo los
+    documentos que fallaron (por ejemplo, cuando el portal del SAT no responde un rato).
+    Se ajusta en app\config.json: "segunda_vuelta" (true/false) y "pausa_segunda_vuelta_min".
+  » Manual: 4_reintentar_pendientes.bat (o la opción 7 del menú de registro). Revisa qué
+    Constancias y Opiniones de HOY no están guardadas y solo intenta esas; lo ya descargado se
+    conserva. El Excel del día se actualiza completo (una fila por cliente).
+
 CAMBIAR LA HORA O QUITAR LA TAREA
   » Cambiar hora: vuelve a ejecutar 1_instalar.bat (no reinstala nada que ya exista).
   » Quitar la ejecución automática: quitar_tarea_programada.bat
-  » Ejecutar ahora mismo para todos: 3_ejecutar_ahora.bat
+  » Ejecutar ahora mismo para todos: botón «Ejecutar ahora» del panel o 3_ejecutar_ahora.bat
+  » Reintentar solo lo que faltó hoy: 4_reintentar_pendientes.bat
 
 SI ALGO FALLA
-  » Revisa la columna "Detalle de errores" del Excel y la carpeta _Diagnostico.
+  » Revisa la columna "Detalle de errores" del Excel y la carpeta _Sistema\Diagnóstico.
   » El portal del SAT a veces está intermitente: el programa reintenta 2 veces por documento.
   » Si el SAT cambia sus pantallas, las direcciones están en app\config.json (sección "urls").

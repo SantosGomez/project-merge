@@ -182,6 +182,11 @@ def probar():
         sat_diario.main(["--visible", "--solo", c["rfc"]])
 
 
+def reintentar_pendientes():
+    import sat_diario
+    sat_diario.main(["--visible", "--pendientes", "--sin-segunda-vuelta"])
+
+
 def main():
     cfg = comun.cargar_config()
     opciones = {
@@ -191,6 +196,7 @@ def main():
         "4": ("Activar / desactivar un cliente", alternar_activo),
         "5": ("Eliminar un cliente", lambda: eliminar(cfg)),
         "6": ("Probar ahora con un cliente (navegador visible)", probar),
+        "7": ("Reintentar solo lo que faltó hoy (navegador visible)", reintentar_pendientes),
         "0": ("Salir", None),
     }
     while True:

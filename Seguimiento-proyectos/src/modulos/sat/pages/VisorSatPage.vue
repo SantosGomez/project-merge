@@ -1,0 +1,530 @@
+<template>
+  <q-page class="visor-sat">
+    <header class="visor-sat__encabezado">
+      <div>
+        <h1 class="visor-sat__titulo">Visor de PDFs SAT</h1>
+        <p class="visor-sat__lead">
+          Consulta las constancias de situación fiscal y opiniones 32-D vigentes o de revisiones
+          anteriores.
+        </p>
+      </div>
+      <q-btn
+        outline
+        no-caps
+        color="dg-acento"
+        icon="arrow_back"
+        label="Volver al monitoreo"
+        class="control-touch boton-presionable"
+        :to="{ name: 'sat-monitoreo' }"
+      />
+    </header>
+
+    <ErrorState
+      v-if="errorResumen"
+      :detail="errorResumen.mensaje ?? 'los clientes del monitoreo SAT.'"
+      @retry="cargarClientes"
+    />
+    <q-inner-loading :showing="cargandoClientes && !errorResumen" label="Cargando clientes…" />
+
+    <div v-if="!errorResumen && !cargandoClientes" class="visor-sat__layout">
+      <!-- Lista de clientes en escritorio -->
+      <q-card flat bordered class="visor-sat__lista-card gt-sm">
+        <q-card-section class="q-pb-sm">
+          <q-input
+            v-model="busqueda"
+            outlined
+            dense
+            clearable
+            placeholder="Buscar por cliente o RFC…"
+            aria-label="Buscar cliente o RFC"
+          >
+            <template #prepend><q-icon name="search" aria-hidden="true" /></template>
+          </q-input>
+        </q-card-section>
+
+        <q-separator />
+
+        <q-list v-if="clientesFiltrados.length" separator class="visor-sat__lista">
+          <q-item
+            v-for="cliente in clientesFiltrados"
+            :key="cliente.rfc"
+            clickable
+            :active="cliente.rfc === rfcSeleccionado"
+            active-class="visor-sat__item--activo"
+            @click="seleccionarCliente(cliente.rfc)"
+          >
+            <q-item-section>
+              <q-item-label class="text-weight-medium ellipsis">
+                {{ cliente.nombre || cliente.rfc }}
+              </q-item-label>
+              <q-item-label caption class="text-dg-texto-secundario">
+                {{ cliente.rfc }}
+              </q-item-label>
+            </q-item-section>
+            <q-item-section side>
+              <div class="visor-sat__chips-mini">
+                <q-badge v-if="cliente.tieneConstancia" color="dg-acento" label="CSF" />
+                <q-badge v-if="cliente.tieneOpinion" color="dg-exito" label="32-D" />
+              </div>
+            </q-item-section>
+          </q-item>
+        </q-list>
+        <q-card-section v-else class="text-center text-dg-texto-secundario">
+          No hay clientes que coincidan con tu búsqueda.
+        </q-card-section>
+      </q-card>
+
+      <!-- Área principal del visor -->
+      <q-card flat bordered class="visor-sat__contenido">
+        <q-card-section class="visor-sat__barra">
+          <!-- Selector de cliente en celular/tablet -->
+          <div class="lt-md full-width">
+            <label for="visor-sat-cliente" class="visor-sat__etiqueta">Cliente</label>
+            <q-select
+              id="visor-sat-cliente"
+              :model-value="rfcSeleccionado"
+              :options="opcionesClientesMovil"
+              emit-value
+              map-options
+              outlined
+              dense
+              use-input
+              input-debounce="0"
+              transition-show="jump-down"
+              transition-hide="jump-up"
+              @filter="filtrarMovil"
+              @update:model-value="seleccionarCliente"
+            />
+          </div>
+
+          <div class="visor-sat__controles">
+            <q-btn-toggle
+              v-model="tipoSeleccionado"
+              no-caps
+              unelevated
+              toggle-color="dg-acento"
+              color="white"
+              text-color="dg-texto"
+              class="visor-sat__toggle"
+              :options="[
+                { label: 'Constancia (CSF)', value: 'constancia' },
+                { label: 'Opinión 32-D', value: 'opinion' },
+              ]"
+            />
+
+            <q-select
+              v-model="revisionSeleccionada"
+              :options="opcionesHistorial"
+              emit-value
+              map-options
+              outlined
+              dense
+              label="Revisión / fecha"
+              class="visor-sat__fecha-select"
+              :loading="cargandoHistorial"
+              :disable="!rfcSeleccionado || opcionesHistorial.length === 0"
+              transition-show="jump-down"
+              transition-hide="jump-up"
+            />
+
+            <div class="visor-sat__acciones">
+              <q-btn
+                outline
+                no-caps
+                color="dg-acento"
+                icon="download"
+                label="Descargar"
+                class="control-touch boton-presionable"
+                :disable="!pdfUrl"
+                @click="descargarActual"
+              />
+              <q-btn
+                unelevated
+                no-caps
+                color="dg-acento"
+                icon="open_in_new"
+                label="Abrir aparte"
+                class="control-touch boton-presionable"
+                :disable="!pdfUrl"
+                @click="abrirEnPestana"
+              />
+            </div>
+          </div>
+        </q-card-section>
+
+        <q-separator />
+
+        <div class="visor-sat__marco-contenedor">
+          <q-inner-loading :showing="cargandoPdf" label="Cargando documento…" />
+
+          <div v-if="!rfcSeleccionado" class="visor-sat__vacio">
+            <q-icon name="picture_as_pdf" size="48px" color="dg-acento" aria-hidden="true" />
+            <p class="text-weight-medium q-mt-sm q-mb-xs">Selecciona un cliente</p>
+            <p class="text-dg-texto-secundario q-ma-none">
+              Elige un cliente para ver su constancia de situación fiscal o su opinión 32-D.
+            </p>
+          </div>
+
+          <ErrorState v-else-if="errorPdf" :detail="errorPdf" @retry="cargarPdf" />
+
+          <iframe
+            v-else-if="pdfUrl"
+            :src="pdfUrl"
+            title="Visor de documento PDF del SAT"
+            class="visor-sat__iframe"
+          />
+        </div>
+      </q-card>
+    </div>
+  </q-page>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+
+import ErrorState from '../../../components/ErrorState.vue'
+import {
+  TIPOS_PDF,
+  obtenerHistorialCliente,
+  obtenerPdf,
+  obtenerPdfDeRevision,
+  obtenerResumen,
+} from '../../../services/satService.js'
+
+const route = useRoute()
+const router = useRouter()
+
+const clientes = ref([])
+const cargandoClientes = ref(true)
+const errorResumen = ref(null)
+const busqueda = ref('')
+const filtroMovil = ref('')
+
+const rfcSeleccionado = ref('')
+const tipoSeleccionado = ref('constancia')
+const historial = ref([])
+const cargandoHistorial = ref(false)
+const revisionSeleccionada = ref('vigente')
+
+const pdfUrl = ref('')
+const cargandoPdf = ref(false)
+const errorPdf = ref('')
+
+const liberarPdfUrl = () => {
+  if (pdfUrl.value) {
+    URL.revokeObjectURL(pdfUrl.value)
+    pdfUrl.value = ''
+  }
+}
+
+const formatearFecha = (valor) => {
+  if (!valor) return 'Sin fecha'
+  const f = new Date(valor)
+  if (Number.isNaN(f.getTime())) return String(valor)
+  return f.toLocaleString('es-MX', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+const clientesFiltrados = computed(() => {
+  const q = (busqueda.value || '').trim().toLowerCase()
+  if (!q) return clientes.value
+  return clientes.value.filter(
+    (c) => (c.nombre || '').toLowerCase().includes(q) || c.rfc.toLowerCase().includes(q),
+  )
+})
+
+const opcionesClientesMovil = computed(() => {
+  const q = (filtroMovil.value || '').trim().toLowerCase()
+  return clientes.value
+    .filter(
+      (c) => !q || (c.nombre || '').toLowerCase().includes(q) || c.rfc.toLowerCase().includes(q),
+    )
+    .map((c) => ({
+      label: c.nombre ? `${c.nombre} (${c.rfc})` : c.rfc,
+      value: c.rfc,
+    }))
+})
+
+const filtrarMovil = (val, update) => {
+  update(() => {
+    filtroMovil.value = val
+  })
+}
+
+const opcionesHistorial = computed(() => {
+  const claveTiene = tipoSeleccionado.value === 'constancia' ? 'tieneConstancia' : 'tieneOpinion'
+  const items = [{ label: 'Más reciente (vigente)', value: 'vigente' }]
+  for (const rev of historial.value) {
+    if (!rev[claveTiene]) continue
+    items.push({
+      label: formatearFecha(rev.fechaRevision),
+      value: rev.id,
+    })
+  }
+  return items
+})
+
+const clienteActual = computed(
+  () => clientes.value.find((c) => c.rfc === rfcSeleccionado.value) ?? null,
+)
+
+const sincronizarUrl = () => {
+  if (!rfcSeleccionado.value) return
+  router.replace({
+    query: {
+      rfc: rfcSeleccionado.value,
+      tipo: tipoSeleccionado.value,
+    },
+  })
+}
+
+const cargarHistorial = async (rfc) => {
+  if (!rfc) {
+    historial.value = []
+    return
+  }
+  cargandoHistorial.value = true
+  try {
+    historial.value = await obtenerHistorialCliente(rfc)
+  } catch {
+    historial.value = []
+  } finally {
+    cargandoHistorial.value = false
+  }
+}
+
+const cargarPdf = async () => {
+  liberarPdfUrl()
+  errorPdf.value = ''
+  if (!rfcSeleccionado.value) return
+
+  const claveTipo = TIPOS_PDF[tipoSeleccionado.value]
+  if (!claveTipo) return
+
+  cargandoPdf.value = true
+  try {
+    const blob =
+      revisionSeleccionada.value === 'vigente'
+        ? await obtenerPdf(rfcSeleccionado.value, claveTipo)
+        : await obtenerPdfDeRevision(revisionSeleccionada.value, claveTipo)
+    pdfUrl.value = URL.createObjectURL(blob)
+  } catch {
+    errorPdf.value = `No hay ${tipoSeleccionado.value === 'constancia' ? 'constancia (CSF)' : 'opinión 32-D'} disponible para ${clienteActual.value?.nombre || rfcSeleccionado.value} en esa fecha.`
+  } finally {
+    cargandoPdf.value = false
+  }
+}
+
+const seleccionarCliente = async (rfc) => {
+  if (!rfc || rfc === rfcSeleccionado.value) return
+  rfcSeleccionado.value = rfc
+  revisionSeleccionada.value = 'vigente'
+  sincronizarUrl()
+  await cargarHistorial(rfc)
+  await cargarPdf()
+}
+
+const cargarClientes = async () => {
+  cargandoClientes.value = true
+  errorResumen.value = null
+  try {
+    const { revisiones } = await obtenerResumen()
+    clientes.value = revisiones
+
+    const rfcUrl = String(route.query.rfc || '').toUpperCase()
+    const tipoUrl = String(route.query.tipo || '')
+    if (tipoUrl === 'constancia' || tipoUrl === 'opinion') {
+      tipoSeleccionado.value = tipoUrl
+    }
+
+    const existeEnLista = revisiones.find((c) => c.rfc === rfcUrl)
+    const inicial = existeEnLista?.rfc ?? revisiones[0]?.rfc ?? ''
+    if (inicial) {
+      rfcSeleccionado.value = inicial
+      await cargarHistorial(inicial)
+      await cargarPdf()
+    }
+  } catch (error) {
+    errorResumen.value = error
+  } finally {
+    cargandoClientes.value = false
+  }
+}
+
+const descargarActual = () => {
+  if (!pdfUrl.value || !rfcSeleccionado.value) return
+  const marca = TIPOS_PDF[tipoSeleccionado.value].toUpperCase()
+  const enlace = document.createElement('a')
+  enlace.href = pdfUrl.value
+  enlace.download = `${rfcSeleccionado.value}_${marca}.pdf`
+  enlace.click()
+}
+
+const abrirEnPestana = () => {
+  if (!pdfUrl.value) return
+  window.open(pdfUrl.value, '_blank', 'noopener')
+}
+
+watch(tipoSeleccionado, () => {
+  revisionSeleccionada.value = 'vigente'
+  sincronizarUrl()
+  cargarPdf()
+})
+
+watch(revisionSeleccionada, (nuevo, anterior) => {
+  if (nuevo !== anterior && rfcSeleccionado.value) {
+    cargarPdf()
+  }
+})
+
+onMounted(cargarClientes)
+onBeforeUnmount(liberarPdfUrl)
+</script>
+
+<style scoped lang="scss">
+.visor-sat {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.visor-sat__encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.visor-sat__titulo {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--dg-texto);
+}
+
+.visor-sat__lead {
+  margin: 4px 0 0;
+  color: var(--dg-texto-secundario);
+}
+
+.visor-sat__layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.visor-sat__lista-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  max-height: 75vh;
+}
+
+.visor-sat__lista {
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+
+.visor-sat__item--activo {
+  background: var(--dg-acento-fondo);
+  color: var(--dg-acento);
+}
+
+.visor-sat__chips-mini {
+  display: flex;
+  gap: 4px;
+}
+
+.visor-sat__contenido {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  min-height: 75vh;
+}
+
+.visor-sat__barra {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.visor-sat__etiqueta {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--dg-texto);
+}
+
+.visor-sat__controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.visor-sat__toggle {
+  border: 1px solid var(--dg-borde);
+  border-radius: 8px;
+}
+
+.visor-sat__fecha-select {
+  min-width: 220px;
+}
+
+.visor-sat__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.visor-sat__marco-contenedor {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 62vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.visor-sat__iframe {
+  width: 100%;
+  height: 100%;
+  min-height: 62vh;
+  border: 0;
+  border-radius: 0 0 12px 12px;
+}
+
+.visor-sat__vacio {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  text-align: center;
+}
+
+@media (max-width: 1023px) {
+  .visor-sat {
+    padding: 14px;
+  }
+
+  .visor-sat__layout {
+    grid-template-columns: 1fr;
+  }
+
+  .visor-sat__acciones {
+    margin-left: 0;
+  }
+}
+</style>

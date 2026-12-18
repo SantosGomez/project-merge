@@ -268,6 +268,14 @@ describe('SAT: PDFs', () => {
     await subirPdf(`/sat/revisiones/${antigua}/pdf/csf`, Buffer.from('%PDF-1.4\nantiguo\n'));
     const r = await peticion(servidor.puerto, 'GET', `/sat/clientes/${RFC_A}/pdf/csf`, undefined, tokenAdmin);
     assert.match(String(r.body), /zz_test contenido de prueba/, 'gana la de hoy, no la antigua');
+
+    const hist = await peticion(servidor.puerto, 'GET', `/sat/clientes/${RFC_A}/revisiones`, undefined, tokenAdmin);
+    assert.strictEqual(hist.statusCode, 200);
+    assert.ok(hist.body.revisiones.length >= 2);
+
+    const rAntiguo = await peticion(servidor.puerto, 'GET', `/sat/revisiones/${antigua}/pdf/csf`, undefined, tokenAdmin);
+    assert.strictEqual(rAntiguo.statusCode, 200);
+    assert.match(String(rAntiguo.body), /antiguo/);
   });
 });
 
@@ -301,14 +309,26 @@ describe('SAT: consulta y permisos', () => {
     assert.deepStrictEqual([c.constancia, c.opinion], ['pendiente', 'pendiente']);
   });
 
-  test('un contador sin la fila del módulo recibe 403 en el resumen y en los PDFs; con ella entra', async () => {
+  test('un contador sin la fila del módulo recibe 403; con ella solo ve los clientes de su cartera', async () => {
     for (const ruta of ['/sat/resumen', `/sat/clientes/${RFC_A}/pdf/csf`]) {
       assert.strictEqual((await peticion(servidor.puerto, 'GET', ruta, undefined, tokenContador)).statusCode, 403, ruta);
     }
     await query("INSERT INTO usuario_modulos (usuario_id, modulo, rol) VALUES (?, 'sat', 'contador')", [contador.id]);
-    assert.strictEqual((await peticion(servidor.puerto, 'GET', '/sat/resumen', undefined, tokenContador)).statusCode, 200);
+
+    const sinCartera = await peticion(servidor.puerto, 'GET', '/sat/resumen', undefined, tokenContador);
+    assert.strictEqual(sinCartera.statusCode, 200);
+    assert.strictEqual(sinCartera.body.revisiones.some((x) => x.rfc === RFC_A || x.rfc === RFC_B), false);
+    assert.strictEqual((await peticion(servidor.puerto, 'GET', `/sat/clientes/${RFC_A}/pdf/csf`, undefined, tokenContador)).statusCode, 404);
+
+    const [clienteA] = await query('SELECT id FROM clientes WHERE rfc = ?', [RFC_A]);
+    await query('INSERT INTO cliente_contador (cliente_id, usuario_id) VALUES (?, ?)', [clienteA.id, contador.id]);
+
+    const conCartera = await peticion(servidor.puerto, 'GET', '/sat/resumen', undefined, tokenContador);
+    assert.strictEqual(conCartera.statusCode, 200);
+    assert.strictEqual(conCartera.body.revisiones.some((x) => x.rfc === RFC_A), true);
+    assert.strictEqual(conCartera.body.revisiones.some((x) => x.rfc === RFC_B), false);
     assert.strictEqual((await peticion(servidor.puerto, 'GET', `/sat/clientes/${RFC_A}/pdf/csf`, undefined, tokenContador)).statusCode, 200);
-    await query('UPDATE usuario_permisos SET nivel = nivel WHERE 1 = 0');
+
     await query("INSERT INTO usuario_permisos (usuario_id, modulo, seccion, nivel) VALUES (?, 'sat', 'monitoreo', 'sin_acceso')", [contador.id]);
     assert.strictEqual((await peticion(servidor.puerto, 'GET', '/sat/resumen', undefined, tokenContador)).statusCode, 403, 'una excepción lo quita');
   });
@@ -355,5 +375,50 @@ describe('SAT: importación desde el navegador (con sesión)', () => {
   test('la clave del programa no sirve en las rutas de importación', async () => {
     const r = await peticion(servidor.puerto, 'POST', '/sat/importar/revisiones', { revisiones: [revision()] }, null, conClave);
     assert.strictEqual(r.statusCode, 401);
+  });
+});
+
+describe('SAT: administración y ejecución del motor', () => {
+  test('exige sesión y permiso de edición', async () => {
+    assert.strictEqual((await peticion(servidor.puerto, 'GET', '/sat/motor/estado')).statusCode, 401);
+    assert.strictEqual((await peticion(servidor.puerto, 'GET', '/sat/motor/estado', undefined, tokenContador)).statusCode, 403);
+    assert.strictEqual((await peticion(servidor.puerto, 'POST', '/sat/motor/ejecutar', {}, tokenContador)).statusCode, 403);
+  });
+
+  test('reporta disponibilidad y valida datos de registro y ejecución', async () => {
+    const estado = await peticion(servidor.puerto, 'GET', '/sat/motor/estado', undefined, tokenAdmin);
+    assert.strictEqual(estado.statusCode, 200);
+    assert.strictEqual(typeof estado.body.disponible, 'boolean');
+    assert.strictEqual(estado.body.enCurso, false);
+
+    const sinCer = await peticion(servidor.puerto, 'POST', '/sat/motor/clientes', { keyBase64: 'AA==', contrasena: '123' }, tokenAdmin);
+    assert.ok([400, 503].includes(sinCer.statusCode));
+
+    const rfcMalo = await peticion(servidor.puerto, 'PATCH', '/sat/motor/clientes/INVALIDO', { activo: true }, tokenAdmin);
+    assert.ok([400, 503].includes(rfcMalo.statusCode));
+
+    const soloMalo = await peticion(servidor.puerto, 'POST', '/sat/motor/ejecutar', { solo: 'XX' }, tokenAdmin);
+    assert.ok([400, 503].includes(soloMalo.statusCode));
+  });
+
+  test('sin entorno de Python responde disponible: false y 503 al operar', async () => {
+    const anterior = process.env.SAT_HERRAMIENTAS_DIR;
+    process.env.SAT_HERRAMIENTAS_DIR = path.join(os.tmpdir(), 'zz_test_sat_inexistente');
+    try {
+      const estado = await peticion(servidor.puerto, 'GET', '/sat/motor/estado', undefined, tokenAdmin);
+      assert.strictEqual(estado.statusCode, 200);
+      assert.strictEqual(estado.body.disponible, false);
+
+      const lista = await peticion(servidor.puerto, 'GET', '/sat/motor/clientes', undefined, tokenAdmin);
+      assert.strictEqual(lista.statusCode, 200);
+      assert.strictEqual(lista.body.disponible, false);
+      assert.deepStrictEqual(lista.body.clientes, []);
+
+      const ejec = await peticion(servidor.puerto, 'POST', '/sat/motor/ejecutar', {}, tokenAdmin);
+      assert.strictEqual(ejec.statusCode, 503);
+    } finally {
+      if (anterior === undefined) delete process.env.SAT_HERRAMIENTAS_DIR;
+      else process.env.SAT_HERRAMIENTAS_DIR = anterior;
+    }
   });
 });
