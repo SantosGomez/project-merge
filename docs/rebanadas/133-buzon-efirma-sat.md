@@ -3,7 +3,7 @@
 - **Riesgo:** alto (e.firma de clientes, permisos nuevos, esquema nuevo, datos de producción)
 - **Implementa:** Claude (`implementer`, Sonnet), en micro-pasos 133a → 133d
 - **Revisa:** Claude (`reviewer` con Opus; sin Fable)
-- **Estado:** 133a terminada y aprobada por Opus en la vuelta 2 (sin commit); 133b–133d pendientes de aprobación. Rebanada aprobada por el usuario el 2026-12-18, incluida la decisión de que la e.firma pase cifrada por producción.
+- **Estado:** 133a terminada (commit b7c3027); 133b terminada y aprobada por Opus; 133c–133d pendientes de aprobación. Rebanada aprobada por el usuario el 2026-12-18, incluida la decisión de que la e.firma pase cifrada por producción.
 
 ## Historia
 
@@ -126,3 +126,33 @@ Decisiones: espacios al inicio y al final tolerados; la regla es genérica (`DEP
 VEREDICTO: APROBADO (Opus). Bloqueantes resueltos; probó además privadas PKCS#1, PKCS#1/PKCS#8 cifradas, DER privado dentro de `BEGIN PUBLIC KEY`, `CERTIFICATE` y valores no texto: todos 400. `DEPENDE_DE` llega a `requierePermiso`, sesión, resumen y diálogo; `guardarPermisos` no lo aplica, así que no guarda ni borra excepciones por error. Puertas: 1846/0 backend, 3545/0 frontend, lint OK, 0 filas `zz_test_%`.
 
 Menores (no bloquean, quedan anotados): en el diálogo «Permisos», con Monitoreo apagado `efirma` se ve «Sin acceso» aunque el rol dé «Puede editar» y «Restablecer» queda activo; una excepción `efirma = edicion` guardada con Monitoreo apagado no se ve y se activa al dar Monitoreo (solo presentación). `PermisoModel.js` se tocó fuera de la lista (mínimo y acorde con la decisión). Opcional: en `permisosPorSeccion.test.js:163-172` bastaría apagar `monitoreo`.
+
+## Reporte del implementer (133b)
+
+1. Completada: 133b (criterios 6-10). Sin frontend (no aplica).
+2. Archivos: nuevo `Backend/src/utils/certificadoSat.js` (`leerCertificado`: RFC del OID 2.5.4.45, primera parte antes de «/»; vigencia en fecha UTC del certificado); `Backend/src/models/SatBuzonModel.js`, `Backend/src/controllers/satBuzonController.js` y `Backend/src/routes/satRoutes.js` (POST/GET/DELETE `/sat/efirma/solicitudes`, `express.json` de 200 kb solo en el POST); `Backend/test/satBuzon.test.js` (15 a 27 pruebas), `Backend/test/autorizacionMatriz.test.js` (3 rutas), `Backend/soporte-pruebas/verificarPruebas.js` (`MINIMOS` satBuzon 27).
+3. Rojo visto: las pruebas nuevas fallaron por el aserto (404 en lugar de 201/403/etc., rutas inexistentes). Luego 2 rojas propias: la vigencia salía un día antes por la zona horaria (se usa fecha UTC) y el texto del mensaje de vencida no decía «vencida».
+4. Puertas: satBuzon 27/27, sat 30/30, autorizacionMatriz 40/40, permisosCatalogo 14/14, permisosPorSeccion 32/32; `verificarPruebas.js` 1858/0 OK (mínimas 1716, .js ajenos 0); base `delgrow_merge`; 0 filas `zz_test_`/`ZZT` en `clientes`, `usuarios` y `sat_solicitudes_efirma`. Frontend: no tocado.
+5. Decisiones: RFC que no es cliente activo = 400 (no 404); cartera = reutiliza `ClienteModel.validarClienteElegible` (403); paquete >64 KB = 413; `llave_cifrada` exactamente 384 bytes, `iv` 12 bytes, `.cer` máx. 16 KB; cancelar BORRA la fila; `vencerAntiguas()` (en el modelo, lista para 133c) pone `vencida`, NULL en `.cer` y campos cifrados, y un mensaje; se llama al crear, listar y cancelar. Listado: administrador ve todas, cualquier otro rol solo las suyas; incluye `subido_por`. Bitácora: `sat_efirma_solicitada` y `sat_efirma_cancelada` (solicitud_id y rfc). Certificados de prueba: generados con openssl (RSA 2048, subject con x500UniqueIdentifier ZZT, sin llave privada) y EMBEBIDOS en base64 dentro de `satBuzon.test.js`, porque `verificarPruebas.js` falla ante cualquier archivo que no sea `.test.js` dentro de `test/` (no se usó `test/fixtures/`). Node 24 muestra el OID como `x500UniqueIdentifier=`; el lector acepta también `2.5.4.45=`. Sin dependencias nuevas.
+6. Memoria: certificados de prueba embebidos en el test (el verificador rechaza fixtures en `test/`); la vigencia se guarda en fecha UTC; `SatBuzonModel.vencerAntiguas()` debe llamarse también al recoger en 133c.
+
+## Veredicto del reviewer (133b, vuelta 1)
+
+VEREDICTO: APROBADO (Opus). Criterios 6–10 cumplidos; puertas 1858/0; 0 filas de prueba. Probó `.cer` basura, truncado, sin OID y con intentos de inyectar otro RFC: todos 400 sin caída.
+
+Menor: el 409 por pendiente duplicada es SELECT y luego INSERT sin bloqueo; dos envíos simultáneos del mismo RFC podrían crear dos pendientes (lo mitiga la bandera de reentrada de 133d).
+
+Opcionales: validar el formato del RFC leído; el mensaje «Da de alta o activa al cliente en Ajustes» no sirve a un contador sin `clientes_ajustes`; `clientePorRfc` con `ORDER BY activo DESC`; pruebas extra de 401 con solo `X-Api-Key` en POST/GET y del contador sin Monitoreo en el POST.
+
+## Reporte del implementer (133b, vuelta 2)
+
+1. Completada: vuelta 2 de 133b, los 5 puntos aprobados. Sin frontend.
+2. Archivos: `Backend/src/models/SatBuzonModel.js` (`crearSolicitudSiNoHayPendiente` reemplaza a `hayPendienteDe` y `crearSolicitud`; `clientePorRfc` con `ORDER BY activo DESC, id`), `Backend/src/controllers/satBuzonController.js` (usa lo anterior, 409 si devuelve null; nuevo texto de cliente no activo), `Backend/src/utils/certificadoSat.js` (RFC con forma `^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$` y rechazo de más de un 2.5.4.45), `Backend/test/satBuzon.test.js` (27 a 32 pruebas; dos certificados de prueba más, embebidos y generados con openssl, con valores `ZZT`), `Backend/soporte-pruebas/verificarPruebas.js` (`MINIMOS` satBuzon 32).
+3. Rojo visto (por aserto): el mensaje de cliente no activo seguía con «Da de alta o activa…»; el `.cer` con RFC basura daba 201; 6 POST simultáneos del mismo RFC no daban uno 201 y cinco 409; con dos clientes del mismo RFC (el inactivo con id menor) daba 400 en vez de usar el activo. Los tests de 401 con solo `X-Api-Key` y del contador con `monitoreo = sin_acceso` (403) pasan desde el inicio porque el código ya cumplía: quedan como cobertura de regresión.
+4. Puertas (cwd `Backend/`, base `delgrow_merge` comprobada): satBuzon 32/32 (corrida 3 veces, estable), sat 30/30, autorizacionMatriz 40/40, permisosCatalogo 14/14, permisosPorSeccion 32/32; `verificarPruebas.js` OK, 1863 pruebas de 1721 mínimas, 0 fallidas, .js ajenos 0. 0 filas `zz_test_`/`ZZT` en `clientes`, `usuarios` y `sat_solicitudes_efirma`. Frontend: no aplica. `prettier --check` no es puerta del backend (no tiene configuración y archivos ajenos también avisan).
+5. Decisiones: el candado es `GET_LOCK('sat_efirma_<rfc>', 5)` en una conexión del pool, SIN transacción: la comprobación y el INSERT quedan guardados (autocommit) antes de `RELEASE_LOCK`; con transacción, el commit llegaría tras soltar el candado y reabriría la carrera. Si no se obtiene el candado en 5 s se lanza error (500 por el manejador general). Un RFC fuera de formato o varios 2.5.4.45 dan 400 con «El certificado no trae un RFC válido» / «trae más de un RFC del titular». Sin cambios de esquema.
+6. Memoria: el 409 de pendiente duplicada ya es atómico (candado por RFC, autocommit); no usar transacción con `GET_LOCK` porque el commit llega después de soltarlo.
+
+## Veredicto del reviewer (133b, vuelta 2)
+
+VEREDICTO: APROBADO (Opus). Candado por RFC atómico y siempre liberado (sin candado → 503 genérico); RFC de 12/13 caracteres con Ñ y & aceptados; prueba de concurrencia determinista (2 corridas); puertas 1863/0; 0 filas de prueba. Opcionales anotados: una conexión del pool queda ocupada mientras espera el candado (hasta 5 s); el `before` de la prueba pone `rfc = NULL` en clientes `ZZT%`.

@@ -1,7 +1,13 @@
 const assert = require('node:assert');
 const crypto = require('node:crypto');
-const { describe, test, before, after } = require('node:test');
-const { prepararBaseDeDatos, crearUsuarioDePrueba, limpiarDatosDePrueba, cerrarBaseDeDatos } = require('../soporte-pruebas/bd');
+const { describe, test, before, beforeEach, after } = require('node:test');
+const {
+  prepararBaseDeDatos,
+  crearUsuarioDePrueba,
+  crearClienteDePrueba,
+  limpiarDatosDePrueba,
+  cerrarBaseDeDatos,
+} = require('../soporte-pruebas/bd');
 const { iniciarServidor, peticion, iniciarSesion } = require('../soporte-pruebas/http');
 const { query } = require('../src/config/db');
 const bitacora = require('../src/utils/bitacoraSeguridad');
@@ -44,6 +50,8 @@ before(async () => {
   claveAnterior = process.env.SAT_API_KEY;
   process.env.SAT_API_KEY = CLAVE;
   await prepararBaseDeDatos();
+  await query("DELETE FROM sat_solicitudes_efirma WHERE rfc LIKE 'ZZT%'");
+  await query("UPDATE clientes SET rfc = NULL WHERE rfc LIKE 'ZZT%'");
   llaveAnterior = await guardada();
   await query("DELETE FROM sat_ajustes WHERE clave = 'llave_publica_buzon'");
   servidor = await iniciarServidor();
@@ -57,6 +65,7 @@ before(async () => {
 
 after(async () => {
   await servidor.cerrar();
+  await query("DELETE FROM sat_solicitudes_efirma WHERE rfc LIKE 'ZZT%'");
   await query("DELETE FROM sat_ajustes WHERE clave = 'llave_publica_buzon'");
   if (llaveAnterior !== undefined) {
     await query("INSERT INTO sat_ajustes (clave, valor) VALUES ('llave_publica_buzon', ?)", [llaveAnterior]);
@@ -204,5 +213,285 @@ describe('Buzón SAT: «Registrar e.firma» exige tener Monitoreo SAT', () => {
 
     await query("DELETE FROM usuario_permisos WHERE usuario_id = ? AND modulo = 'sat'", [otro.id]);
     assert.strictEqual((await leer(token)).statusCode, 200);
+  });
+});
+
+describe('Buzón SAT: subir, consultar y cancelar solicitudes de e.firma', () => {
+  const RUTA = '/sat/efirma/solicitudes';
+  const RFC = 'ZZT010101AA1'; // RFC del certificado vigente de prueba (vence en 2036)
+  const RFC_VENCIDA = 'ZZT010101AA2'; // certificado ya vencido
+  // Certificados públicos de prueba (DER en base64, sin llave privada), generados con openssl para estas pruebas:
+  // titular `ZZT010101AA1` con vigencia hasta 2036-01-01 y `ZZT010101AA2`, vencido el 2024-01-01.
+  const cerVigente = Buffer.from(
+    'MIIDdzCCAl+gAwIBAgIUUeJClsnxQ9Cni8InILfdJR2QvFowDQYJKoZIhvcNAQELBQAwSzEdMBsGA1UEAwwUWlogVEVTVCBaWlQwMTAxMDFBQTExKjAoBgNVBC0MIVpaVDAxMDEwMUFBMSAvIFpaVFgwMTAxMDFIREZBQUEwMDAeFw0yNjAxMDEwMDAwMDBaFw0zNjAxMDEwMDAwMDBaMEsxHTAbBgNVBAMMFFpaIFRFU1QgWlpUMDEwMTAxQUExMSowKAYDVQQtDCFaWlQwMTAxMDFBQTEgLyBaWlRYMDEwMTAxSERGQUFBMDAwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQCpFBYykEtqnJ6LcJ5O11BWJivv1Hhh0dOoSKgLV76VeUFQoHn3MN8UVY3s90d2+JLHiQeth5v+20Z2v9rLu8kGCnW5+mZIfDeLjk/c2WZD0yIYzhUl+TJzA0JTDAgk8w+Gp2py9ZxuwmjU4j6GBOv+iNe5EB/PV3quuiWpBKlycL5P/1jk+VT7+jdpnDpR5tJkIbq85dS1ce31enE7PcwC9jrNXvbVhDxXRw21rzXaCWN5yB8sZu6anhUhfyGj4oi80HF8q+Rli1S4KbFkvmyMIpQIIrTIvnslLBgppGTkdMZ++4aglBwaZt2ylgaXStAJCtbGXNRNl4v3RYTB5RnBAgMBAAGjUzBRMB0GA1UdDgQWBBQwkwBkw/dozPiXD95PDYD7gxUSRzAfBgNVHSMEGDAWgBQwkwBkw/dozPiXD95PDYD7gxUSRzAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBAQAHFTvMw6HW7YOWDkdyjwQZapg03af1YtiT6ce9S9qQ/3/DYM2lNfgWwhdAMkFE/RPrVNk1Yp5SEhOLpnLYItHrGVQv9+B2aSGhYM9Ln9KeUIlEl9Mw6O9IK/UOcCteTF+mkasMVsbWz4+YPq3VVoISc7sgGPMy0vGNvb8Q7EUsXQrFGwRTlxIkmyGfCHZD5NH9IXjFc9IlLfdQQEJGxwPsmwJNdXrI+aRo/CIbm00SHbZvGyqMWLb/bXobo0J1AHX15bdSGW62YfUMPxze7jO3ppsac7qB4DUUAXCPckdhUeKPZhTjBUftyEN1/B5REcdqtYiaMiL1In9P/hFh0s2l',
+    'base64'
+  );
+  const cerVencida = Buffer.from(
+    'MIIDdzCCAl+gAwIBAgIUaQEA1ZKHZsJXtPajpEowtRhmNwowDQYJKoZIhvcNAQELBQAwSzEdMBsGA1UEAwwUWlogVEVTVCBaWlQwMTAxMDFBQTIxKjAoBgNVBC0MIVpaVDAxMDEwMUFBMiAvIFpaVFgwMTAxMDFIREZBQUEwMDAeFw0yMDAxMDEwMDAwMDBaFw0yNDAxMDEwMDAwMDBaMEsxHTAbBgNVBAMMFFpaIFRFU1QgWlpUMDEwMTAxQUEyMSowKAYDVQQtDCFaWlQwMTAxMDFBQTIgLyBaWlRYMDEwMTAxSERGQUFBMDAwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQCaj8beTtlxp4PF22NaRxz4Cmm5EO3CiRnDQCp8hFpa6L5fTVQ7lDJpQrAalrPFHT7BcPXWwzX3evuhTV9YBlMcPqSw3ntblppoc6Euaaql/VDKbHQv7ZJxo/AJ3CBPmkZm8F9XHKU/c+fuSA+IJQ1drQ2Oy8gyVOXjfFYscl9qWPu0mBVwsdu2pPPdWdUddU8VRcKEeX1PJeDYbmiVrB+hgqyTEaB+BsIrxtwCM7MQKXOs9rOrkmGDYBNb4oOiAxjIuWCqlC8WjczU+w3uZPhE9EnJoaETGujCcMzphMGjCxIqoI2mVntmQGIBRdYha5ulEVyvcfrNB+vnGHjZxTZrAgMBAAGjUzBRMB0GA1UdDgQWBBTdnOtqvl9p3TSDNLzmMix0Yg6XNjAfBgNVHSMEGDAWgBTdnOtqvl9p3TSDNLzmMix0Yg6XNjAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBAQCS+7ZA2OCJLSHLFphYXbSfPkQnNJM6QZljvBfh3/trJAfeJw27joB9fQPljW/H4x2OR0X9dtz318xfwSDqR9xqRPTVT9jy65YDZodjHvndgquz59WqfRG/SB9vW4v6HBJ7xJrd/1J47piLlwd2DPvoNWX8Yorb9a/bO8M1ugq+vckF2XU6PoF6vGSe0uPMP/2bdQ5pl0RHr49kV0y1NxowAByMq20yQF8uiidmF/qV/Hjnp7QumqAytYJEr8idZ/5GRHMJ7GMxVNKSvCgUWAi7aY7s3G91liCqQK0bTKAYDJes32a4YpZQb9cBEmZ8UHBEq6fHkaQoyRfyeYjV1ykv',
+    'base64'
+  );
+  // Titular con un valor en 2.5.4.45 que no tiene forma de RFC ("NO ES RFC ZZT"), y otro con dos valores (ZZT010101AA1 y ZZT010101AA3).
+  const cerRfcBasura = Buffer.from(
+    'MIIDNTCCAh2gAwIBAgIUY+zkvHS0MfmJAsM7OZqPBYli1pkwDQYJKoZIhvcNAQELBQAwKjEQMA4GA1UEAwwHWlogVEVTVDEWMBQGA1UELQwNTk8gRVMgUkZDIFpaVDAeFw0yNjEyMTgyMjE0MjhaFw0zNjEyMTUyMjE0MjhaMCoxEDAOBgNVBAMMB1paIFRFU1QxFjAUBgNVBC0MDU5PIEVTIFJGQyBaWlQwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQDWVAN2QprU7oCvMyAG9Hd4xsimGMB8iMH07QNmxn31CmhgDtt7wJUy+WJsd17KvduVT0nTLmVOG2z2YpQXjGhqUk68OyszPxeDJtf1diLBAeLlGZsB6RseTU+Su4DJtusi+33SeZ2J5T9JQpxx00DOrj5vM5BguDtxJk2Mjlpc9mN3Z1u46AIRgzOQGMKQg6l1wZfuUF+vdbH8eC4j0UPU6rPlpxcw5zYbOkIaMA4w2+Dz2z1yVn3q4w/n19IFtvIMPMKbv50Ph0bPXInoA9581vBlugNHKvaKlnt/3wjgn1GKUK/eAOI0NeKwU+VOC3cn6Sr+fh6t115KkMpzUyfjAgMBAAGjUzBRMB0GA1UdDgQWBBQOs/FnaZUtiPh+swihqSKP+ieJsjAfBgNVHSMEGDAWgBQOs/FnaZUtiPh+swihqSKP+ieJsjAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBAQC+MNlDJIqS8+dKO8SfZYMib+sV9LjD2BLer8uosk25JF5GUnjKNCQ2Bdu54klWZGokcMLOdMOZ1tOQJ9CMLzTrj/5zBzs4EGQn/rYC6gTDZi/YaCzP5ZF/2B9DcIyGQ5j9gZwegx54w9kxRtDDDITwKeGj1l9HHgT+vScs7Q+s5lRdERGMJbzqGtunGh5mTpCcd4gofj7pEkTO5wKfuBJAVb/yYPKyx15nD2VjaxV2NNsejVP84bxt2CkqMf/uuR+eLv25I1HlKyE9ivV7goe6j/JU6yjHOx4epp8u4sLnPXkpAuSlYM3uK8tCP7ljh4DO2kB/+qfw6yqtu85G3Mdn',
+    'base64'
+  );
+  const cerDosRfc = Buffer.from(
+    'MIIDYTCCAkmgAwIBAgIUEBY96TkEGmqFMyG1FUOKovWhFUUwDQYJKoZIhvcNAQELBQAwQDEQMA4GA1UEAwwHWlogVEVTVDEVMBMGA1UELQwMWlpUMDEwMTAxQUExMRUwEwYDVQQtDAxaWlQwMTAxMDFBQTMwHhcNMjYxMjE4MjIxNDI5WhcNMzYxMjE1MjIxNDI5WjBAMRAwDgYDVQQDDAdaWiBURVNUMRUwEwYDVQQtDAxaWlQwMTAxMDFBQTExFTATBgNVBC0MDFpaVDAxMDEwMUFBMzCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAN5Rg2VbU84znRXXOVudcPtoyAktWw9ffAhRvd/LAXFiDo/tUqsEhiVofq6iU2l4u9HI9sU8myA4zEU7KqHYGFPD7AkqBebCmHYuDkMymylFk8DVznVv24IAXC4M22tD8aPXaojc5g7f6fxk2OJHV0mZFtZ8P8jwxspCMo5vInaO6hqm+2o/cdsmnxt34vhkPItseVZfowuzJUpXmNNwrKgyjP+51ZoZaetmtzEBC2DulbfxgZqi+2sOhP7spjYvxWMm6oDaO1eNBgKAPmwg7vCDBeLSU2D/FpUL60SsAWBYHKkqtmRcpEsoNyth+k4ViseshWK4dN4gaIha4LIWnPcCAwEAAaNTMFEwHQYDVR0OBBYEFB+hnVCu5cM6LomgglSDarVtsKF+MB8GA1UdIwQYMBaAFB+hnVCu5cM6LomgglSDarVtsKF+MA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggEBAKbkBofJMKZ776x/FRj2dlGN0eLlYLQA8iJrfuNA2fH4/091jZcsI9gtHDGYXAnPuXocRzFdufE1oEWUiQi0c27zTiDPOwO1OSMqLso8T2OE+GpFVKtFMvpDf4ZyqGDz1aKb41N/e4t5douydSDa+m96Zsl4CnZwuWof8WdWVH6BkWOfFCRelrYJRcMzTPcW3/hpOKEvWs1kVuNgmBfMF/zw87UA4/DcVc5TXPh4PsbRcmxYg3JFJQmyhzW2Cyruyj0aCrngiZDLe4+RvC3JHwBaHHTx4y9RUhdcVxaVGb4DChte785PNnfGS2yhp5ZJ198hdJspXACWvk+auUT+W54=',
+    'base64'
+  );
+  const b64 = (n) => crypto.randomBytes(n).toString('base64');
+  const cuerpo = (cambios = {}) => ({
+    cer_b64: cerVigente.toString('base64'),
+    llave_cifrada: b64(384),
+    iv: b64(12),
+    paquete_cifrado: b64(300),
+    ...cambios,
+  });
+  const subirSolicitud = (token, datos) => peticion(servidor.puerto, 'POST', RUTA, datos, token);
+  const listar = (token) => peticion(servidor.puerto, 'GET', RUTA, undefined, token);
+  const cancelar = (token, id) => peticion(servidor.puerto, 'DELETE', `${RUTA}/${id}`, undefined, token);
+  const filaDe = async (id) => (await query('SELECT * FROM sat_solicitudes_efirma WHERE id = ?', [id]))[0];
+  const ponerRfc = (clienteId, rfc) => query('UPDATE clientes SET rfc = ? WHERE id = ?', [rfc, clienteId]);
+
+  let conta;
+  let otroConta;
+  let tokenConta;
+  let tokenOtro;
+  let cliente;
+
+  before(async () => {
+    conta = await crearUsuarioDePrueba('contador');
+    otroConta = await crearUsuarioDePrueba('contador');
+    for (const u of [conta, otroConta]) {
+      await query("INSERT INTO usuario_modulos (usuario_id, modulo, rol) VALUES (?, 'sat', 'contador')", [u.id]);
+    }
+    tokenConta = await iniciarSesion(servidor.puerto, conta.correo, conta.password);
+    tokenOtro = await iniciarSesion(servidor.puerto, otroConta.correo, otroConta.password);
+    cliente = await crearClienteDePrueba(conta.id);
+    await ponerRfc(cliente.id, RFC);
+  });
+
+  beforeEach(async () => {
+    await query("DELETE FROM sat_solicitudes_efirma WHERE rfc LIKE 'ZZT%'");
+  });
+
+  test('sin sesión da 401', async () => {
+    assert.strictEqual((await subirSolicitud(null, cuerpo())).statusCode, 401);
+    assert.strictEqual((await listar(null)).statusCode, 401);
+    assert.strictEqual((await cancelar(null, 1)).statusCode, 401);
+  });
+
+  test('un contador sube la e.firma de un cliente de su cartera: 201, el servidor lee RFC y vigencia del .cer y la bitácora no lleva contenido', async () => {
+    const lineas = [];
+    const restaurar = bitacora.configurarSalida((l) => lineas.push(l));
+    let r;
+    const datos = cuerpo();
+    try {
+      r = await subirSolicitud(tokenConta, datos);
+    } finally {
+      restaurar();
+    }
+    assert.strictEqual(r.statusCode, 201);
+    assert.strictEqual(r.body.rfc, RFC);
+    assert.strictEqual(r.body.nombre_cliente, cliente.nombre);
+    assert.strictEqual(r.body.vence_efirma, '2036-01-01');
+    assert.strictEqual(r.body.estado, 'pendiente');
+    assert.ok(Number.isInteger(r.body.id));
+    assert.ok(!('paquete_cifrado' in r.body) && !('llave_cifrada' in r.body) && !('cer' in r.body));
+    const fila = await filaDe(r.body.id);
+    assert.strictEqual(fila.usuario_id, conta.id);
+    assert.strictEqual(fila.cliente_id, cliente.id);
+    assert.ok(Buffer.compare(fila.cer, cerVigente) === 0);
+    assert.strictEqual(fila.paquete_cifrado.toString('base64'), datos.paquete_cifrado);
+    const evento = lineas.map((l) => JSON.parse(l)).find((l) => l.evento === 'sat_efirma_solicitada');
+    assert.ok(evento);
+    assert.strictEqual(evento.rfc, RFC);
+    assert.ok(!lineas.some((l) => l.includes(datos.paquete_cifrado) || l.includes(datos.llave_cifrada) || l.includes(datos.cer_b64)));
+  });
+
+  test('un .cer inválido, o campos que no son base64 o con tamaños que no corresponden, dan 400', async () => {
+    const malos = [
+      cuerpo({ cer_b64: Buffer.from('esto no es un certificado').toString('base64') }),
+      cuerpo({ cer_b64: undefined }),
+      cuerpo({ cer_b64: '' }),
+      cuerpo({ llave_cifrada: '***' }),
+      cuerpo({ llave_cifrada: b64(100) }),
+      cuerpo({ iv: b64(16) }),
+      cuerpo({ iv: undefined }),
+      cuerpo({ paquete_cifrado: '' }),
+      cuerpo({ paquete_cifrado: 'no es base64!!' }),
+    ];
+    for (const datos of malos) {
+      const r = await subirSolicitud(tokenConta, datos);
+      assert.strictEqual(r.statusCode, 400, JSON.stringify(r.body));
+      assert.ok(r.body.mensaje);
+    }
+    const [{ n }] = await query("SELECT COUNT(*) n FROM sat_solicitudes_efirma WHERE rfc LIKE 'ZZT%'");
+    assert.strictEqual(Number(n), 0);
+  });
+
+  test('una e.firma vencida se rechaza con 400 y mensaje claro', async () => {
+    const r = await subirSolicitud(tokenConta, cuerpo({ cer_b64: cerVencida.toString('base64') }));
+    assert.strictEqual(r.statusCode, 400);
+    assert.match(r.body.mensaje, /vencid/i);
+  });
+
+  test('un RFC que no es de un cliente activo del catálogo se rechaza con 400', async () => {
+    await ponerRfc(cliente.id, null);
+    try {
+      const sinCliente = await subirSolicitud(tokenConta, cuerpo());
+      assert.strictEqual(sinCliente.statusCode, 400);
+      assert.match(sinCliente.body.mensaje, /cliente/i);
+      assert.match(sinCliente.body.mensaje, /Pide a un administrador que dé de alta o active al cliente\./);
+      await ponerRfc(cliente.id, RFC);
+      await query('UPDATE clientes SET activo = 0 WHERE id = ?', [cliente.id]);
+      assert.strictEqual((await subirSolicitud(tokenConta, cuerpo())).statusCode, 400);
+    } finally {
+      await query('UPDATE clientes SET activo = 1 WHERE id = ?', [cliente.id]);
+      await ponerRfc(cliente.id, RFC);
+    }
+  });
+
+  test('un cliente fuera de la cartera del contador da 403; el administrador sí puede con cualquier cliente', async () => {
+    const r = await subirSolicitud(tokenOtro, cuerpo());
+    assert.strictEqual(r.statusCode, 403);
+    assert.match(r.body.mensaje, /cartera/i);
+    assert.strictEqual((await subirSolicitud(tokenAdmin, cuerpo())).statusCode, 201);
+  });
+
+  test('un .cer con RFC sin forma válida, o con más de un RFC, se rechaza con 400', async () => {
+    for (const cer of [cerRfcBasura, cerDosRfc]) {
+      const r = await subirSolicitud(tokenConta, cuerpo({ cer_b64: cer.toString('base64') }));
+      assert.strictEqual(r.statusCode, 400, JSON.stringify(r.body));
+      assert.match(r.body.mensaje, /RFC/);
+    }
+    const [{ n }] = await query("SELECT COUNT(*) n FROM sat_solicitudes_efirma WHERE rfc LIKE 'ZZT%'");
+    assert.strictEqual(Number(n), 0);
+  });
+
+  test('envíos simultáneos del mismo RFC: uno da 201, los demás 409, y queda una sola fila', async () => {
+    const respuestas = await Promise.all(Array.from({ length: 6 }, () => subirSolicitud(tokenConta, cuerpo())));
+    assert.deepStrictEqual(respuestas.map((r) => r.statusCode).sort(), [201, 409, 409, 409, 409, 409]);
+    const [{ n }] = await query("SELECT COUNT(*) n FROM sat_solicitudes_efirma WHERE rfc = ? AND estado = 'pendiente'", [RFC]);
+    assert.strictEqual(Number(n), 1);
+  });
+
+  test('con dos clientes del mismo RFC se usa el activo aunque el inactivo tenga el id menor', async () => {
+    const activo = await crearClienteDePrueba(conta.id);
+    await query('UPDATE clientes SET activo = 0 WHERE id = ?', [cliente.id]);
+    await ponerRfc(activo.id, RFC);
+    try {
+      const r = await subirSolicitud(tokenConta, cuerpo());
+      assert.strictEqual(r.statusCode, 201, JSON.stringify(r.body));
+      assert.strictEqual((await filaDe(r.body.id)).cliente_id, activo.id);
+    } finally {
+      await ponerRfc(activo.id, null);
+      await query('UPDATE clientes SET activo = 1 WHERE id = ?', [cliente.id]);
+    }
+  });
+
+  test('la clave del programa no sustituye a la sesión en el POST ni en el GET de solicitudes', async () => {
+    const r1 = await peticion(servidor.puerto, 'POST', RUTA, cuerpo(), null, conClave);
+    const r2 = await peticion(servidor.puerto, 'GET', RUTA, undefined, null, conClave);
+    assert.strictEqual(r1.statusCode, 401);
+    assert.strictEqual(r2.statusCode, 401);
+    const [{ n }] = await query("SELECT COUNT(*) n FROM sat_solicitudes_efirma WHERE rfc LIKE 'ZZT%'");
+    assert.strictEqual(Number(n), 0);
+  });
+
+  test('un contador con la fila de sat pero sin Monitoreo recibe 403 en el POST', async () => {
+    await query("INSERT INTO usuario_permisos (usuario_id, modulo, seccion, nivel) VALUES (?, 'sat', 'monitoreo', 'sin_acceso')", [conta.id]);
+    try {
+      const r = await subirSolicitud(tokenConta, cuerpo());
+      assert.strictEqual(r.statusCode, 403);
+      const [{ n }] = await query("SELECT COUNT(*) n FROM sat_solicitudes_efirma WHERE rfc LIKE 'ZZT%'");
+      assert.strictEqual(Number(n), 0);
+    } finally {
+      await query("DELETE FROM usuario_permisos WHERE usuario_id = ? AND modulo = 'sat'", [conta.id]);
+    }
+  });
+
+  test('un paquete cifrado de más de 64 KB se rechaza con 413', async () => {
+    const r = await subirSolicitud(tokenConta, cuerpo({ paquete_cifrado: b64(64 * 1024 + 1) }));
+    assert.strictEqual(r.statusCode, 413);
+    assert.strictEqual((await subirSolicitud(tokenConta, cuerpo({ paquete_cifrado: b64(64 * 1024) }))).statusCode, 201);
+  });
+
+  test('una segunda solicitud pendiente del mismo RFC da 409', async () => {
+    assert.strictEqual((await subirSolicitud(tokenConta, cuerpo())).statusCode, 201);
+    const r = await subirSolicitud(tokenConta, cuerpo());
+    assert.strictEqual(r.statusCode, 409);
+    assert.match(r.body.mensaje, /pendiente/i);
+  });
+
+  test('el contador lista solo las suyas y el administrador todas, sin .cer ni campos cifrados', async () => {
+    const mia = (await subirSolicitud(tokenConta, cuerpo())).body;
+    const clienteOtro = await crearClienteDePrueba(otroConta.id);
+    await ponerRfc(clienteOtro.id, RFC_VENCIDA);
+    // La solicitud de otro contador se inserta directo: el certificado vencido no pasaría por la API.
+    const ajena = await query(
+      "INSERT INTO sat_solicitudes_efirma (rfc, cliente_id, usuario_id, nombre_cliente, vence_efirma, cer, llave_cifrada, iv, paquete_cifrado) VALUES (?, ?, ?, ?, '2036-01-01', ?, ?, ?, ?)",
+      [RFC_VENCIDA, clienteOtro.id, otroConta.id, clienteOtro.nombre, cerVigente, Buffer.alloc(384), Buffer.alloc(12), Buffer.alloc(10)]
+    );
+    const propias = await listar(tokenConta);
+    assert.strictEqual(propias.statusCode, 200);
+    assert.deepStrictEqual(propias.body.map((s) => s.id), [mia.id]);
+    const todas = await listar(tokenAdmin);
+    const ids = todas.body.map((s) => s.id);
+    assert.ok(ids.includes(mia.id) && ids.includes(ajena.insertId));
+    for (const s of [...propias.body, ...todas.body]) {
+      for (const campo of ['cer', 'llave_cifrada', 'iv', 'paquete_cifrado']) assert.ok(!(campo in s), campo);
+      assert.ok(['id', 'rfc', 'nombre_cliente', 'vence_efirma', 'estado', 'mensaje', 'creado_en', 'procesado_en'].every((c) => c in s));
+    }
+  });
+
+  test('cancelar: solo una pendiente, solo quien la subió o el administrador; la fila se borra', async () => {
+    const id = (await subirSolicitud(tokenConta, cuerpo())).body.id;
+    assert.strictEqual((await cancelar(tokenOtro, id)).statusCode, 403);
+    assert.ok(await filaDe(id));
+    assert.strictEqual((await cancelar(tokenConta, id)).statusCode, 200);
+    assert.strictEqual(await filaDe(id), undefined);
+    assert.strictEqual((await cancelar(tokenConta, id)).statusCode, 404);
+
+    const otra = (await subirSolicitud(tokenConta, cuerpo())).body.id;
+    assert.strictEqual((await cancelar(tokenAdmin, otra)).statusCode, 200);
+
+    const procesada = (await subirSolicitud(tokenConta, cuerpo())).body.id;
+    await query("UPDATE sat_solicitudes_efirma SET estado = 'registrado' WHERE id = ?", [procesada]);
+    const r = await cancelar(tokenConta, procesada);
+    assert.strictEqual(r.statusCode, 409);
+    assert.ok(await filaDe(procesada));
+  });
+
+  test('cancelar queda en la bitácora sin contenido cifrado', async () => {
+    const id = (await subirSolicitud(tokenConta, cuerpo())).body.id;
+    const lineas = [];
+    const restaurar = bitacora.configurarSalida((l) => lineas.push(l));
+    try {
+      await cancelar(tokenConta, id);
+    } finally {
+      restaurar();
+    }
+    const evento = lineas.map((l) => JSON.parse(l)).find((l) => l.evento === 'sat_efirma_cancelada');
+    assert.ok(evento);
+    assert.strictEqual(evento.rfc, RFC);
+  });
+
+  test('una pendiente con más de 7 días pasa a «vencida» al consultar, sin .cer ni paquete, y ya no bloquea una nueva', async () => {
+    const id = (await subirSolicitud(tokenConta, cuerpo())).body.id;
+    await query('UPDATE sat_solicitudes_efirma SET creado_en = DATE_SUB(NOW(), INTERVAL 8 DAY) WHERE id = ?', [id]);
+    const lista = await listar(tokenConta);
+    const vieja = lista.body.find((s) => s.id === id);
+    assert.strictEqual(vieja.estado, 'vencida');
+    const fila = await filaDe(id);
+    assert.strictEqual(fila.cer, null);
+    assert.strictEqual(fila.llave_cifrada, null);
+    assert.strictEqual(fila.iv, null);
+    assert.strictEqual(fila.paquete_cifrado, null);
+
+    const otra = await query("INSERT INTO sat_solicitudes_efirma (rfc, cliente_id, usuario_id, nombre_cliente, cer, llave_cifrada, iv, paquete_cifrado, creado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, DATE_SUB(NOW(), INTERVAL 9 DAY))", [RFC, cliente.id, conta.id, cliente.nombre, cerVigente, Buffer.alloc(384), Buffer.alloc(12), Buffer.alloc(10)]);
+    assert.strictEqual((await subirSolicitud(tokenConta, cuerpo())).statusCode, 201);
+    assert.strictEqual((await filaDe(otra.insertId)).estado, 'vencida');
+    assert.strictEqual((await cancelar(tokenConta, otra.insertId)).statusCode, 409);
   });
 });

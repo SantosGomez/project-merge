@@ -2,6 +2,8 @@ const crypto = require('node:crypto');
 const SatBuzonModel = require('../models/SatBuzonModel');
 const { buildError } = require('../utils/errorUtils');
 const bitacora = require('../utils/bitacoraSeguridad');
+const ClienteModel = require('../models/ClienteModel');
+const { leerCertificado } = require('../utils/certificadoSat');
 
 /** Buzón cifrado de e.firma (rebanada 133a): llave pública de la PC del motor. */
 
@@ -77,4 +79,107 @@ async function obtenerLlavePublica(req, res) {
   return res.json({ llave_publica: llave });
 }
 
-module.exports = { subirLlavePublica, obtenerLlavePublica };
+// Tamaños de lo cifrado en el navegador: AES-GCM usa IV de 12 bytes y RSA-OAEP de 3072 bits da 384 bytes.
+const BYTES_IV = 12;
+const BYTES_LLAVE_CIFRADA = 384;
+const BYTES_MAX_PAQUETE = 64 * 1024;
+const BYTES_MAX_CER = 16 * 1024;
+const SOBRE_SOLICITUD = 'la solicitud de e.firma';
+
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
+/** @returns {Buffer|null} Los bytes de un base64 no vacío y bien formado; null si no lo es. */
+function desdeBase64(texto) {
+  if (typeof texto !== 'string' || texto.length % 4 !== 0 || !BASE64.test(texto)) return null;
+  return Buffer.from(texto, 'base64');
+}
+
+/** POST /sat/efirma/solicitudes — el contador deja la e.firma de un cliente (cifrada en su navegador). */
+async function crearSolicitud(req, res) {
+  const cuerpo = req.body || {};
+  const cer = desdeBase64(cuerpo.cer_b64);
+  const llaveCifrada = desdeBase64(cuerpo.llave_cifrada);
+  const iv = desdeBase64(cuerpo.iv);
+  const paquete = desdeBase64(cuerpo.paquete_cifrado);
+  const mal = (queOcurrio, queHacer) => res.status(400).json(buildError(queOcurrio, SOBRE_SOLICITUD, queHacer));
+  if (!cer || cer.length > BYTES_MAX_CER) return mal('Falta el certificado (.cer)', 'Elige el archivo .cer de la e.firma');
+  if (!llaveCifrada || llaveCifrada.length !== BYTES_LLAVE_CIFRADA || !iv || iv.length !== BYTES_IV || !paquete) {
+    return mal('Los datos cifrados no son válidos', 'Vuelve a elegir los archivos e inténtalo de nuevo');
+  }
+  if (paquete.length > BYTES_MAX_PAQUETE) {
+    return res.status(413).json(buildError('El paquete cifrado es demasiado grande', SOBRE_SOLICITUD, 'Revisa que el archivo .key sea el de la e.firma'));
+  }
+
+  let certificado;
+  try {
+    certificado = leerCertificado(cer);
+  } catch (error) {
+    if (error.code !== 'CERTIFICADO_INVALIDO') throw error;
+    return mal(error.message, 'Elige el archivo .cer de la e.firma');
+  }
+  if (certificado.vencido) {
+    return mal(`La e.firma está vencida desde el ${certificado.venceEn}`, 'Renueva la e.firma en el SAT y vuelve a intentarlo');
+  }
+
+  const cliente = await SatBuzonModel.clientePorRfc(certificado.rfc);
+  if (!cliente || !cliente.activo) {
+    return mal(`El RFC ${certificado.rfc} no es de un cliente activo del catálogo`, 'Pide a un administrador que dé de alta o active al cliente.');
+  }
+  const elegible = await ClienteModel.validarClienteElegible(cliente.id, req.user);
+  if (elegible.error) {
+    return res.status(403).json(buildError('Ese cliente no está en tu cartera', SOBRE_SOLICITUD, 'Pide a un administrador que te lo asigne'));
+  }
+
+  await SatBuzonModel.vencerAntiguas();
+  const id = await SatBuzonModel.crearSolicitudSiNoHayPendiente({
+    rfc: certificado.rfc,
+    clienteId: cliente.id,
+    usuarioId: Number(req.user.id),
+    nombreCliente: cliente.nombre,
+    venceEfirma: certificado.venceEn,
+    cer,
+    llaveCifrada,
+    iv,
+    paqueteCifrado: paquete,
+  });
+  if (id === null) {
+    return res
+      .status(409)
+      .json(buildError('Ya hay una solicitud pendiente de ese RFC', SOBRE_SOLICITUD, 'Espera a que se registre o cancélala para subir otra'));
+  }
+  bitacora.registrar('sat_efirma_solicitada', req, { solicitud_id: id, rfc: certificado.rfc, cliente_id: cliente.id });
+  return res.status(201).json({
+    id,
+    rfc: certificado.rfc,
+    nombre_cliente: cliente.nombre,
+    vence_efirma: certificado.venceEn,
+    estado: 'pendiente',
+  });
+}
+
+/** GET /sat/efirma/solicitudes — las propias; el administrador ve todas. Nunca el .cer ni lo cifrado. */
+async function listarSolicitudes(req, res) {
+  await SatBuzonModel.vencerAntiguas();
+  const filas = await SatBuzonModel.listarSolicitudes(req.user.rol === 'administrador' ? null : Number(req.user.id));
+  return res.json(filas);
+}
+
+/** DELETE /sat/efirma/solicitudes/:id — cancela una pendiente (quien la subió o el administrador). */
+async function cancelarSolicitud(req, res) {
+  const id = Number(req.params.id);
+  await SatBuzonModel.vencerAntiguas();
+  const solicitud = Number.isSafeInteger(id) && id > 0 ? await SatBuzonModel.solicitudPorId(id) : undefined;
+  if (!solicitud) {
+    return res.status(404).json(buildError('La solicitud no existe', SOBRE_SOLICITUD, 'Actualiza la lista'));
+  }
+  if (req.user.rol !== 'administrador' && solicitud.usuario_id !== Number(req.user.id)) {
+    return res.status(403).json(buildError('Esa solicitud la subió otra persona', SOBRE_SOLICITUD, 'Solo quien la subió o un administrador puede cancelarla'));
+  }
+  if (!(await SatBuzonModel.borrarPendiente(id))) {
+    return res.status(409).json(buildError('La solicitud ya no está pendiente', SOBRE_SOLICITUD, 'Solo se cancelan las pendientes; actualiza la lista'));
+  }
+  bitacora.registrar('sat_efirma_cancelada', req, { solicitud_id: id, rfc: solicitud.rfc });
+  return res.json({ mensaje: 'Solicitud cancelada' });
+}
+
+module.exports = { subirLlavePublica, obtenerLlavePublica, crearSolicitud, listarSolicitudes, cancelarSolicitud };

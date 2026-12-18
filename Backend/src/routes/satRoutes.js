@@ -20,7 +20,13 @@ const {
   ejecutarMotor,
   detenerMotor,
 } = require('../controllers/satMotorController');
-const { subirLlavePublica, obtenerLlavePublica } = require('../controllers/satBuzonController');
+const {
+  subirLlavePublica,
+  obtenerLlavePublica,
+  crearSolicitud,
+  listarSolicitudes,
+  cancelarSolicitud,
+} = require('../controllers/satBuzonController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 // Monitoreo SAT (rebanada 105). Va montado antes del parser global de 100 kb: lleva sus propios parsers
@@ -67,6 +73,12 @@ const MENSAJE_SIN_PERMISO_EFIRMA = 'Sin permiso para registrar e.firma: pide a u
 const verEfirma = requierePermiso('sat', 'efirma', 'lectura', MENSAJE_SIN_PERMISO_EFIRMA);
 router.put('/buzon/llave-publica', requiereClaveSat, express.json({ limit: '16kb' }), asyncHandler(subirLlavePublica));
 router.get('/efirma/llave-publica', authenticateToken, verEfirma, asyncHandler(obtenerLlavePublica));
+
+// Rebanada 133b: solicitudes de e.firma. El cuerpo lleva el .cer y el paquete cifrado (máx. 64 KB): límite propio.
+const editarEfirma = requierePermiso('sat', 'efirma', 'edicion', MENSAJE_SIN_PERMISO_EFIRMA);
+router.post('/efirma/solicitudes', authenticateToken, editarEfirma, express.json({ limit: '200kb' }), asyncHandler(crearSolicitud));
+router.get('/efirma/solicitudes', authenticateToken, verEfirma, asyncHandler(listarSolicitudes));
+router.delete('/efirma/solicitudes/:id', authenticateToken, editarEfirma, asyncHandler(cancelarSolicitud));
 
 // Administración y ejecución del motor local de Python desde la app web (edición)
 router.get('/motor/estado', authenticateToken, editarMonitoreo, asyncHandler(obtenerEstado));

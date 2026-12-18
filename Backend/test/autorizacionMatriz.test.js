@@ -239,6 +239,10 @@ const MATRIZ = [
   ['POST', '/sat/motor/detener', [ADMIN], {}],
   // 133a: llave pública del buzón de e.firma (administrador y contador por su rol; el contador necesita el módulo)
   ['GET', '/sat/efirma/llave-publica', [ADMIN]],
+  // 133b: solicitudes de e.firma. Con cuerpo vacío el POST da 400 y el DELETE de un id inexistente da 404
+  ['GET', '/sat/efirma/solicitudes', [ADMIN]],
+  ['POST', '/sat/efirma/solicitudes', [ADMIN], {}],
+  ['DELETE', '/sat/efirma/solicitudes/:x', [ADMIN]],
   // 123: edición masiva; con cuerpo vacío el periodo no es válido y da 400
   ['POST', '/cumplimientos/masivo', [ADMIN, CONTADOR], {}],
   // 124: exportar CSV e historial por celda; sin parámetros ambos dan 400
