@@ -23,6 +23,20 @@ export const GRUPOS = [
  */
 export const NOVEDADES = [
   {
+    version: '2.3.0',
+    fecha: '2026-12-18',
+    titulo: 'Registra la e.firma de tus clientes desde Monitoreo SAT',
+    items: [
+      {
+        modulo: 'sat',
+        seccion: 'efirma',
+        titulo: 'Registrar e.firma',
+        descripcion:
+          'En Monitoreo SAT, con «Registrar e.firma» subes el .cer, el .key y la contraseña de un cliente de tu cartera. Se cifran en tu navegador y el equipo que descarga del SAT los registra en unos minutos; en «Mis solicitudes de e.firma» ves si quedó registrada o qué falló. Desde el día siguiente, el cliente aparece en la revisión diaria.',
+      },
+    ],
+  },
+  {
     version: '2.2.1',
     fecha: '2026-12-18',
     titulo: 'Monitoreo SAT y menú más cómodo en celular',
