@@ -182,4 +182,52 @@ async function cancelarSolicitud(req, res) {
   return res.json({ mensaje: 'Solicitud cancelada' });
 }
 
-module.exports = { subirLlavePublica, obtenerLlavePublica, crearSolicitud, listarSolicitudes, cancelarSolicitud };
+const BYTES_MAX_MENSAJE = 500;
+
+/** GET /sat/buzon/pendientes — la PC del motor recoge las solicitudes por registrar (clave del programa, sin sesión). */
+async function listarPendientes(req, res) {
+  await SatBuzonModel.vencerAntiguas();
+  const filas = await SatBuzonModel.listarPendientesParaMotor();
+  bitacora.registrar('sat_efirma_recogida', req, { cantidad: filas.length });
+  return res.json(
+    filas.map((f) => ({
+      id: f.id,
+      rfc: f.rfc,
+      nombre_cliente: f.nombre_cliente,
+      cer: f.cer.toString('base64'),
+      llave_cifrada: f.llave_cifrada.toString('base64'),
+      iv: f.iv.toString('base64'),
+      paquete_cifrado: f.paquete_cifrado.toString('base64'),
+    }))
+  );
+}
+
+/** POST /sat/buzon/solicitudes/:id/resultado — la PC del motor reporta si registró la e.firma (clave del programa). */
+async function recibirResultado(req, res) {
+  const id = Number(req.params.id);
+  const { ok, mensaje } = req.body || {};
+  if (typeof ok !== 'boolean' || typeof mensaje !== 'string' || mensaje.length > BYTES_MAX_MENSAJE) {
+    return res
+      .status(400)
+      .json(buildError('El resultado no es válido', SOBRE_SOLICITUD, `Envía ok (verdadero o falso) y un mensaje de hasta ${BYTES_MAX_MENSAJE} caracteres`));
+  }
+  const solicitud = Number.isSafeInteger(id) && id > 0 ? await SatBuzonModel.solicitudPorId(id) : undefined;
+  if (!solicitud) {
+    return res.status(404).json(buildError('La solicitud no existe', SOBRE_SOLICITUD, 'Puede que se haya cancelado'));
+  }
+  if (!(await SatBuzonModel.registrarResultado(id, ok, mensaje))) {
+    return res.status(409).json(buildError('La solicitud ya no está pendiente', SOBRE_SOLICITUD, 'No hace falta reportarla de nuevo'));
+  }
+  bitacora.registrar('sat_efirma_procesada', req, { solicitud_id: id, rfc: solicitud.rfc, ok });
+  return res.json({ mensaje: 'Resultado guardado' });
+}
+
+module.exports = {
+  subirLlavePublica,
+  obtenerLlavePublica,
+  crearSolicitud,
+  listarSolicitudes,
+  cancelarSolicitud,
+  listarPendientes,
+  recibirResultado,
+};

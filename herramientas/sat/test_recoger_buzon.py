@@ -1,0 +1,454 @@
+# -*- coding: utf-8 -*-
+"""
+Pruebas de recoger_buzon.py (rebanada 133c). Solo biblioteca estándar más lo que ya trae el .venv del motor.
+
+Correr desde esta carpeta, con el Python del motor y el directorio de trabajo en cualquier lugar:
+  motor\\.venv\\Scripts\\python.exe -m unittest test_recoger_buzon -v
+
+Las pruebas de flujo levantan el backend LOCAL en un puerto libre (con la base de pruebas, con cuentas
+zz_test_ y una clave de pruebas), usan un registrador FALSO (nunca el motor real: eso agregaría un cliente a las
+tareas de producción) y un servicio propio del Administrador de credenciales que se borra al terminar.
+Nunca se habla con producción.
+"""
+
+import base64
+import datetime
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import http.client
+import io
+import unittest
+import urllib.error
+import urllib.request
+from contextlib import redirect_stdout
+from unittest import mock
+from pathlib import Path
+
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.x509.oid import NameOID
+
+AQUI = Path(__file__).resolve().parent
+sys.path.insert(0, str(AQUI))
+import recoger_buzon  # noqa: E402
+
+BACKEND = AQUI.parent.parent / "Backend"
+SERVICIO_PRUEBA = "DelGrowFlow-buzon-pruebas"
+CLAVE_PRUEBA = "zz_test_clave_buzon_python_0123456789"
+RFC_PRUEBA = "ZZT030303AA1"
+CONTRASENA = "contraseña-ZZ-123"
+OID_UNICO = x509.ObjectIdentifier("2.5.4.45")
+
+
+def generar_efirma(rfc=RFC_PRUEBA, contrasena=CONTRASENA):
+    """Una e.firma de PRUEBA (RFC ZZT…): .cer DER con el OID 2.5.4.45 y .key PKCS#8 cifrada con contraseña."""
+    llave = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    nombre = x509.Name([
+        x509.NameAttribute(NameOID.COMMON_NAME, f"ZZ TEST {rfc}"),
+        x509.NameAttribute(OID_UNICO, f"{rfc} / ZZTX030303HDFAAA00"),
+    ])
+    ahora = datetime.datetime.now(datetime.timezone.utc)
+    cer = (
+        x509.CertificateBuilder()
+        .subject_name(nombre).issuer_name(nombre).public_key(llave.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(ahora - datetime.timedelta(days=1))
+        .not_valid_after(ahora + datetime.timedelta(days=365 * 5))
+        .sign(llave, hashes.SHA256())
+    )
+    key = llave.private_bytes(
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
+        serialization.BestAvailableEncryption(contrasena.encode("utf-8")),
+    )
+    return cer.public_bytes(serialization.Encoding.DER), key
+
+
+def cifrar_como_webcrypto(publica_pem, texto):
+    """Arma el paquete como lo hace el navegador: AES-256-GCM (etiqueta al final) y llave AES con RSA-OAEP SHA-256."""
+    publica = serialization.load_pem_public_key(publica_pem.encode("ascii"))
+    llave_aes, iv = os.urandom(32), os.urandom(12)
+    paquete = AESGCM(llave_aes).encrypt(iv, texto.encode("utf-8"), None)
+    llave_cifrada = publica.encrypt(
+        llave_aes, padding.OAEP(mgf=padding.MGF1(algorithm=hashes.SHA256()), algorithm=hashes.SHA256(), label=None)
+    )
+    return llave_cifrada, iv, paquete
+
+
+class PruebaConLlaveEnKeyring(unittest.TestCase):
+    def tearDown(self):
+        recoger_buzon.borrar_llave(SERVICIO_PRUEBA)
+
+
+class DescifradoTest(PruebaConLlaveEnKeyring):
+    def test_abre_un_paquete_armado_como_webcrypto(self):
+        privada = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+        texto = json.dumps({"key_b64": "S0VZ", "contrasena": CONTRASENA})
+        llave, iv, paquete = cifrar_como_webcrypto(recoger_buzon.pem_publica(privada), texto)
+        self.assertEqual(len(llave), 384)
+        datos = recoger_buzon.descifrar_paquete(privada, llave, iv, paquete)
+        self.assertEqual(datos, {"key_b64": "S0VZ", "contrasena": CONTRASENA})
+
+    def test_llave_rotada_o_paquete_alterado_no_se_abre(self):
+        vieja = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+        nueva = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+        llave, iv, paquete = cifrar_como_webcrypto(
+            recoger_buzon.pem_publica(vieja), json.dumps({"key_b64": "S0VZ", "contrasena": "x"})
+        )
+        with self.assertRaises(ValueError) as c:
+            recoger_buzon.descifrar_paquete(nueva, llave, iv, paquete)
+        self.assertEqual(str(c.exception), "No se pudo abrir el paquete; vuelve a subir la e.firma")
+        alterado = bytes([paquete[0] ^ 1]) + paquete[1:]
+        with self.assertRaises(ValueError):
+            recoger_buzon.descifrar_paquete(vieja, llave, iv, alterado)
+
+    def test_un_paquete_sin_contrasena_no_se_acepta(self):
+        privada = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+        llave, iv, paquete = cifrar_como_webcrypto(recoger_buzon.pem_publica(privada), json.dumps({"key_b64": "S0VZ"}))
+        with self.assertRaises(ValueError):
+            recoger_buzon.descifrar_paquete(privada, llave, iv, paquete)
+
+    def test_la_llave_privada_de_3072_bits_cabe_en_el_administrador_de_credenciales(self):
+        privada = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+        self.assertIsNone(recoger_buzon.cargar_llave(SERVICIO_PRUEBA))
+        recoger_buzon.guardar_llave(SERVICIO_PRUEBA, privada)
+        leida = recoger_buzon.cargar_llave(SERVICIO_PRUEBA)
+        self.assertEqual(leida.private_numbers(), privada.private_numbers())
+        recoger_buzon.borrar_llave(SERVICIO_PRUEBA)
+        self.assertIsNone(recoger_buzon.cargar_llave(SERVICIO_PRUEBA))
+
+
+class TraduccionTest(unittest.TestCase):
+    def test_errores_del_motor_se_traducen_y_lo_desconocido_no_se_filtra(self):
+        t = recoger_buzon.traducir_error
+        self.assertEqual(
+            t("No se pudo abrir la clave privada (.key): la contraseña es incorrecta o el archivo no es la clave privada de la e.firma."),
+            "La contraseña no corresponde a la llave privada (.key)",
+        )
+        self.assertIn("no es la de ese certificado", t("La clave privada (.key) no corresponde al certificado (.cer)."))
+        self.assertEqual(t("Traceback secreto contrasena=abc"), recoger_buzon.MENSAJE_GENERICO)
+        self.assertEqual(t(None), recoger_buzon.MENSAJE_GENERICO)
+
+
+class MotorAceptaLaEfirmaDePruebaTest(unittest.TestCase):
+    """Solo lectura: valida la e.firma de prueba con el módulo del motor, sin registrar nada."""
+
+    def test_efirma_de_prueba_es_aceptada_por_validar_llave(self):
+        sys.path.insert(0, str(AQUI / "motor" / "app"))
+        try:
+            import efirma
+        except ImportError:
+            self.skipTest("no está el módulo efirma del motor")
+        cer, key = generar_efirma()
+        info = efirma.leer_certificado(cer)
+        self.assertEqual(info["rfc"], RFC_PRUEBA)
+        self.assertTrue(info["es_fiel"])
+        self.assertTrue(info["vigente"])
+        efirma.validar_llave(key, CONTRASENA, info)
+        with self.assertRaises(efirma.ErrorEfirma):
+            efirma.validar_llave(key, "otra contraseña", info)
+
+
+class LongitudesTest(unittest.TestCase):
+    def test_longitudes_incorrectas_se_rechazan_antes_de_descifrar(self):
+        privada = mock.Mock()
+        casos = [(b"x" * 383, b"i" * 12, b"p" * 20), (b"x" * 384, b"i" * 11, b"p" * 20), (b"x" * 384, b"i" * 12, b"p" * 16)]
+        for llave, iv, paquete in casos:
+            with self.assertRaises(ValueError) as c:
+                recoger_buzon.descifrar_paquete(privada, llave, iv, paquete)
+            self.assertEqual(str(c.exception), recoger_buzon.MENSAJE_PAQUETE)
+        privada.decrypt.assert_not_called()
+
+
+class RegistradorTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temporal = Path(tempfile.mkdtemp(prefix="zz_test_reg_"))
+        cls.registrador = cls.temporal / "registrador_falso.py"
+        cls.registrador.write_text(REGISTRADOR_FALSO, encoding="utf-8")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.temporal, ignore_errors=True)
+
+    def registrar(self, modo, **entorno):
+        with mock.patch.dict(os.environ, {"FALSO_MODO": modo, "FALSO_ESPERADO": "{}", **entorno}):
+            return recoger_buzon.registrar_en_el_motor(str(self.registrador), "Q0VS", "S0VZ", "x", "Cliente")
+
+    def test_salida_que_no_es_un_objeto_json_da_el_mensaje_generico(self):
+        for modo in ("lista", "numero", "texto", "texto_json"):
+            self.assertEqual(self.registrar(modo), (False, recoger_buzon.MENSAJE_GENERICO), modo)
+
+    def test_el_registrador_no_recibe_la_clave_de_envio_ni_la_direccion(self):
+        ok, mensaje = self.registrar("ok", SAT_API_KEY="zz_test_clave", DELGROWFLOW_URL="http://127.0.0.1:1")
+        self.assertTrue(ok, mensaje)
+
+
+class RedTest(unittest.TestCase):
+    def test_cortes_de_red_se_vuelven_error_de_red_sin_traza(self):
+        for falla in (TimeoutError("lento"), http.client.RemoteDisconnected("cortado"), ConnectionResetError("reset")):
+            with mock.patch("urllib.request.urlopen", side_effect=falla):
+                with self.assertRaises(recoger_buzon.ErrorDeRed):
+                    recoger_buzon.llamar("http://127.0.0.1:1", "k", "GET", "/x")
+
+    def test_main_con_corte_de_red_sale_con_1_y_sin_traza(self):
+        entorno = {"DELGROWFLOW_URL": "http://127.0.0.1:1", "SAT_API_KEY": "zz_test_clave"}
+        with mock.patch.dict(os.environ, entorno), mock.patch("urllib.request.urlopen", side_effect=TimeoutError("lento")):
+            with mock.patch.object(recoger_buzon, "asegurar_llave", return_value=object()):
+                with redirect_stdout(io.StringIO()):
+                    self.assertEqual(recoger_buzon.main(["--servicio-llaves", SERVICIO_PRUEBA]), 1)
+
+
+class ReporteYLlaveTest(PruebaConLlaveEnKeyring):
+    def test_no_se_guarda_la_privada_si_el_servidor_rechaza_la_publica(self):
+        with mock.patch.object(recoger_buzon, "llamar", return_value=(400, {"error": "x"})):
+            with self.assertRaises(recoger_buzon.ErrorDeRed):
+                recoger_buzon.asegurar_llave(SERVICIO_PRUEBA, "http://x", "k", False)
+        self.assertIsNone(recoger_buzon.cargar_llave(SERVICIO_PRUEBA))
+
+    def test_aviso_si_el_servidor_responde_409_o_404_al_reportar(self):
+        solicitud = {"id": 7, "rfc": RFC_PRUEBA, "llave_cifrada": "", "iv": "", "paquete_cifrado": "", "cer": ""}
+        for codigo in (409, 404):
+            salida = io.StringIO()
+            with mock.patch.object(recoger_buzon, "llamar", return_value=(codigo, None)), redirect_stdout(salida):
+                recoger_buzon.procesar("http://x", "k", object(), solicitud, "no-se-usa")
+            self.assertIn(f"el servidor respondió {codigo} al reportar", salida.getvalue())
+
+    def test_la_corrida_sigue_con_las_demas_y_procesa_a_lo_mas_el_tope(self):
+        pendientes = [{"id": i} for i in range(recoger_buzon.MAX_POR_CORRIDA + 3)]
+        entorno = {"DELGROWFLOW_URL": "http://x", "SAT_API_KEY": "k"}
+        with mock.patch.dict(os.environ, entorno), mock.patch.object(recoger_buzon, "asegurar_llave", return_value=object()), \
+                mock.patch.object(recoger_buzon, "llamar", return_value=(200, pendientes)), \
+                mock.patch.object(recoger_buzon, "procesar", return_value=False) as proc:
+            self.assertEqual(recoger_buzon.main([]), 0)
+        self.assertEqual(proc.call_count, recoger_buzon.MAX_POR_CORRIDA)
+
+
+# Script de apoyo (JS) que levanta el backend local con la base de pruebas, crea una cuenta zz_test_ y atiende
+# órdenes por stdin: «fila ID» (estado y campos en NULL), «cifrar» (con WebCrypto, como el navegador) y «reiniciar».
+AYUDANTE_JS = r"""
+const path = require('node:path');
+const readline = require('node:readline');
+const [, , BACK, CLAVE, RFC] = process.argv;
+process.chdir(BACK);
+process.env.SAT_API_KEY = CLAVE;
+const cargar = (m) => require(path.join(BACK, m));
+(async () => {
+  const bd = cargar('soporte-pruebas/bd');
+  const http = cargar('soporte-pruebas/http');
+  const { query } = cargar('src/config/db');
+  await bd.prepararBaseDeDatos();
+  const previa = (await query("SELECT valor FROM sat_ajustes WHERE clave = 'llave_publica_buzon'"))[0];
+  const limpiarSolicitudes = () => query("DELETE FROM sat_solicitudes_efirma WHERE rfc LIKE 'ZZT%'");
+  await limpiarSolicitudes();
+  await query("UPDATE clientes SET rfc = NULL WHERE rfc LIKE 'ZZT%'");
+  await query("DELETE FROM sat_ajustes WHERE clave = 'llave_publica_buzon'");
+  const servidor = await http.iniciarServidor();
+  const admin = await bd.crearUsuarioDePrueba('administrador');
+  const token = await http.iniciarSesion(servidor.puerto, admin.correo, admin.password);
+  const cliente = await bd.crearClienteDePrueba(admin.id);
+  await query('UPDATE clientes SET rfc = ? WHERE id = ?', [RFC, cliente.id]);
+  console.log('@@' + JSON.stringify({ puerto: servidor.puerto, token, nombre_cliente: cliente.nombre }));
+  const b64 = (b) => Buffer.from(b).toString('base64');
+  const entrada = readline.createInterface({ input: process.stdin });
+  entrada.on('line', async (linea) => {
+    const orden = JSON.parse(linea);
+    let respuesta = {};
+    if (orden.cmd === 'fila') {
+      const f = (await query('SELECT * FROM sat_solicitudes_efirma WHERE id = ?', [orden.id]))[0];
+      respuesta = { estado: f.estado, mensaje: f.mensaje, procesado: Boolean(f.procesado_en),
+        nulos: ['cer', 'llave_cifrada', 'iv', 'paquete_cifrado'].every((c) => f[c] === null) };
+    } else if (orden.cmd === 'cifrar') {
+      const pem = (await query("SELECT valor FROM sat_ajustes WHERE clave = 'llave_publica_buzon'"))[0].valor;
+      const subtle = require('node:crypto').webcrypto.subtle;
+      const der = Buffer.from(pem.replace(/-----[A-Z ]+-----|\s/g, ''), 'base64');
+      const publica = await subtle.importKey('spki', der, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt']);
+      const aes = await subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt']);
+      const iv = require('node:crypto').webcrypto.getRandomValues(new Uint8Array(12));
+      const paquete = await subtle.encrypt({ name: 'AES-GCM', iv }, aes, new TextEncoder().encode(JSON.stringify(orden.texto)));
+      const llave = await subtle.encrypt({ name: 'RSA-OAEP' }, publica, await subtle.exportKey('raw', aes));
+      respuesta = { llave_cifrada: b64(llave), iv: b64(iv), paquete_cifrado: b64(paquete) };
+    } else if (orden.cmd === 'reiniciar') {
+      await limpiarSolicitudes();
+    }
+    console.log('@@' + JSON.stringify(respuesta));
+  });
+  entrada.on('close', async () => {
+    await limpiarSolicitudes();
+    await query("DELETE FROM sat_ajustes WHERE clave = 'llave_publica_buzon'");
+    if (previa) await query("INSERT INTO sat_ajustes (clave, valor) VALUES ('llave_publica_buzon', ?)", [previa.valor]);
+    await servidor.cerrar();
+    await bd.limpiarDatosDePrueba();
+    await bd.cerrarBaseDeDatos();
+    process.exit(0);
+  });
+})().catch((e) => { console.error(e); process.exit(1); });
+"""
+
+REGISTRADOR_FALSO = r'''
+import json, os, sys
+datos = json.loads(sys.stdin.read())
+esperado = json.loads(os.environ["FALSO_ESPERADO"])
+modo = os.environ.get("FALSO_MODO", "ok")
+distintos = [k for k, v in esperado.items() if datos.get(k) != v]
+if sys.argv[1:] != ["registrar-efirma"] or distintos:
+    print(json.dumps({"ok": False, "error": "El registrador falso recibió datos distintos en: " + ", ".join(distintos)}))
+    sys.exit(1)
+if modo == "lista":
+    print(json.dumps([1, 2]))
+    sys.exit(0)
+if modo == "numero":
+    print("42")
+    sys.exit(0)
+if modo == "texto":
+    print("esto no es json")
+    sys.exit(0)
+if modo == "texto_json":
+    print(json.dumps("hola"))
+    sys.exit(0)
+if "SAT_API_KEY" in os.environ or "DELGROWFLOW_URL" in os.environ:
+    print(json.dumps({"ok": False, "error": "El registrador falso recibió SAT_API_KEY o DELGROWFLOW_URL"}))
+    sys.exit(1)
+if modo == "contrasena":
+    print(json.dumps({"ok": False, "error": "No se pudo abrir la clave privada (.key): la contraseña es incorrecta o el archivo no es la clave privada de la e.firma."}))
+    sys.exit(1)
+print(json.dumps({"ok": True, "cliente": {"rfc": "ZZT030303AA1"}}))
+'''
+
+
+class FlujoCompletoTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temporal = Path(tempfile.mkdtemp(prefix="zz_test_buzon_"))
+        ayudante = cls.temporal / "ayudante.js"
+        ayudante.write_text(AYUDANTE_JS, encoding="utf-8")
+        cls.registrador = cls.temporal / "registrador_falso.py"
+        cls.registrador.write_text(REGISTRADOR_FALSO, encoding="utf-8")
+        cls.nodo = subprocess.Popen(
+            ["node", str(ayudante), str(BACKEND), CLAVE_PRUEBA, RFC_PRUEBA],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8", cwd=str(BACKEND),
+        )
+        datos = None
+        for linea in cls.nodo.stdout:  # el backend imprime su bitácora: solo vale la línea «@@»
+            if linea.startswith("@@"):
+                datos = json.loads(linea[2:])
+                break
+        if datos is None:
+            raise RuntimeError("No arrancó el backend de pruebas")
+        cls.base = f"http://127.0.0.1:{datos['puerto']}"
+        cls.token = datos["token"]
+        cls.nombre_cliente = datos["nombre_cliente"]
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            cls.nodo.stdin.close()
+            cls.nodo.wait(timeout=60)
+        finally:
+            if cls.nodo.poll() is None:
+                cls.nodo.kill()
+            shutil.rmtree(cls.temporal, ignore_errors=True)
+            recoger_buzon.borrar_llave(SERVICIO_PRUEBA)
+
+    def setUp(self):
+        self.orden({"cmd": "reiniciar"})
+        recoger_buzon.borrar_llave(SERVICIO_PRUEBA)
+
+    def tearDown(self):
+        recoger_buzon.borrar_llave(SERVICIO_PRUEBA)
+
+    def orden(self, datos):
+        self.nodo.stdin.write(json.dumps(datos) + "\n")
+        self.nodo.stdin.flush()
+        for linea in self.nodo.stdout:  # la bitácora del backend también sale por stdout: solo valen las líneas «@@»
+            if linea.startswith("@@"):
+                return json.loads(linea[2:])
+        raise RuntimeError("El ayudante dejó de responder")
+
+    def http(self, metodo, ruta, cuerpo=None, con_sesion=True):
+        cabeceras = {"Authorization": f"Bearer {self.token}"} if con_sesion else {"X-Api-Key": CLAVE_PRUEBA}
+        datos = None
+        if cuerpo is not None:
+            datos = json.dumps(cuerpo).encode("utf-8")
+            cabeceras["Content-Type"] = "application/json"
+        solicitud = urllib.request.Request(self.base + ruta, data=datos, method=metodo, headers=cabeceras)
+        with urllib.request.urlopen(solicitud, timeout=30) as r:
+            return json.loads(r.read())
+
+    def recoger(self, *extra, modo="ok", esperado=None):
+        entorno = {**os.environ, "DELGROWFLOW_URL": self.base, "SAT_API_KEY": CLAVE_PRUEBA,
+                   "FALSO_MODO": modo, "FALSO_ESPERADO": json.dumps(esperado or {}), "PYTHONUTF8": "1"}
+        return subprocess.run(
+            [sys.executable, str(AQUI / "recoger_buzon.py"), "--servicio-llaves", SERVICIO_PRUEBA,
+             "--registrador", str(self.registrador), *extra],
+            env=entorno, capture_output=True, text=True, encoding="utf-8", timeout=180,
+        )
+
+    def subir_solicitud(self):
+        cer, key = generar_efirma()
+        paquete = {"key_b64": base64.b64encode(key).decode(), "contrasena": CONTRASENA}
+        cifrado = self.orden({"cmd": "cifrar", "texto": paquete})
+        creada = self.http("POST", "/sat/efirma/solicitudes", {"cer_b64": base64.b64encode(cer).decode(), **cifrado})
+        return creada["id"], cer, paquete
+
+    def test_flujo_completo_sube_llave_recoge_registra_y_borra_lo_cifrado(self):
+        primera = self.recoger()
+        self.assertEqual(primera.returncode, 0, primera.stdout)
+        self.assertIn("Llave del buzón creada", primera.stdout)
+        id_solicitud, cer, paquete = self.subir_solicitud()
+        esperado = {"cer_b64": base64.b64encode(cer).decode(), "key_b64": paquete["key_b64"],
+                    "contrasena": CONTRASENA, "nombre": self.nombre_cliente}
+        r = self.recoger(esperado=esperado)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn(f"Solicitud {id_solicitud} ({RFC_PRUEBA}): registrada", r.stdout, self.orden({"cmd": "fila", "id": id_solicitud}))
+        fila = self.orden({"cmd": "fila", "id": id_solicitud})
+        self.assertEqual(fila["estado"], "registrado")
+        self.assertTrue(fila["procesado"])
+        self.assertTrue(fila["nulos"])
+        # nada sensible en la salida
+        salida = r.stdout + r.stderr + primera.stdout + primera.stderr
+        for secreto in (CONTRASENA, paquete["key_b64"], base64.b64encode(cer).decode()):
+            self.assertNotIn(secreto, salida)
+        # una segunda corrida ya no encuentra pendientes
+        otra = self.recoger(esperado=esperado)
+        self.assertNotIn("Solicitud", otra.stdout)
+        self.assertEqual(self.http("GET", "/sat/buzon/pendientes", con_sesion=False), [])
+
+    def test_contrasena_incorrecta_queda_en_error_con_mensaje_comprensible(self):
+        self.recoger()
+        id_solicitud, _, _ = self.subir_solicitud()
+        r = self.recoger(modo="contrasena")
+        self.assertIn("con error", r.stdout)
+        fila = self.orden({"cmd": "fila", "id": id_solicitud})
+        self.assertEqual(fila["estado"], "error")
+        self.assertEqual(fila["mensaje"], "La contraseña no corresponde a la llave privada (.key)")
+        self.assertTrue(fila["nulos"])
+
+    def test_llave_rotada_deja_las_pendientes_en_error(self):
+        self.recoger()
+        id_solicitud, _, _ = self.subir_solicitud()
+        r = self.recoger("--rotar-llave")
+        self.assertIn("Llave del buzón rotada", r.stdout)
+        fila = self.orden({"cmd": "fila", "id": id_solicitud})
+        self.assertEqual(fila["estado"], "error")
+        self.assertEqual(fila["mensaje"], "No se pudo abrir el paquete; vuelve a subir la e.firma")
+        self.assertTrue(fila["nulos"])
+
+    def test_sin_url_o_sin_clave_no_hace_nada_y_avisa(self):
+        entorno = {k: v for k, v in os.environ.items() if k not in ("DELGROWFLOW_URL", "SAT_API_KEY")}
+        r = subprocess.run(
+            [sys.executable, str(AQUI / "recoger_buzon.py"), "--servicio-llaves", SERVICIO_PRUEBA],
+            env=entorno, capture_output=True, text=True, encoding="utf-8", timeout=60,
+        )
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("DELGROWFLOW_URL", r.stdout)
+        self.assertIsNone(recoger_buzon.cargar_llave(SERVICIO_PRUEBA))
+
+
+if __name__ == "__main__":
+    unittest.main()

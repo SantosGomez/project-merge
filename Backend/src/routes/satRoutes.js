@@ -26,6 +26,8 @@ const {
   crearSolicitud,
   listarSolicitudes,
   cancelarSolicitud,
+  listarPendientes,
+  recibirResultado,
 } = require('../controllers/satBuzonController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
@@ -79,6 +81,10 @@ const editarEfirma = requierePermiso('sat', 'efirma', 'edicion', MENSAJE_SIN_PER
 router.post('/efirma/solicitudes', authenticateToken, editarEfirma, express.json({ limit: '200kb' }), asyncHandler(crearSolicitud));
 router.get('/efirma/solicitudes', authenticateToken, verEfirma, asyncHandler(listarSolicitudes));
 router.delete('/efirma/solicitudes/:id', authenticateToken, editarEfirma, asyncHandler(cancelarSolicitud));
+
+// Rebanada 133c: la PC del motor recoge las pendientes y reporta el resultado (solo con la clave, sin sesión).
+router.get('/buzon/pendientes', requiereClaveSat, asyncHandler(listarPendientes));
+router.post('/buzon/solicitudes/:id/resultado', requiereClaveSat, express.json({ limit: '16kb' }), asyncHandler(recibirResultado));
 
 // Administración y ejecución del motor local de Python desde la app web (edición)
 router.get('/motor/estado', authenticateToken, editarMonitoreo, asyncHandler(obtenerEstado));

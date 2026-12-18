@@ -262,6 +262,9 @@ const SIN_TOKEN = [
   ['POST', '/sat/revisiones'],
   ['PUT', '/sat/revisiones/:id/pdf/:tipo'],
   ['PUT', '/sat/buzon/llave-publica'],
+  // 133c: la PC del motor recoge y reporta con la clave del programa, no con sesión
+  ['GET', '/sat/buzon/pendientes'],
+  ['POST', '/sat/buzon/solicitudes/:id/resultado'],
 ];
 // Endpoints que dejan pasar a quien aún debe crear su contraseña.
 const PERMITEN_CAMBIO_PENDIENTE = [

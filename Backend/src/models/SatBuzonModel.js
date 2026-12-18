@@ -105,8 +105,32 @@ async function borrarPendiente(id) {
   return r.affectedRows > 0;
 }
 
+/** @returns {Promise<Array<{ id: number, rfc: string, cer: Buffer, llave_cifrada: Buffer, iv: Buffer, paquete_cifrado: Buffer }>>} Las pendientes, con lo cifrado, para la PC del motor. */
+async function listarPendientesParaMotor() {
+  return query(
+    `SELECT id, rfc, nombre_cliente, cer, llave_cifrada, iv, paquete_cifrado FROM sat_solicitudes_efirma
+     WHERE estado = 'pendiente' ORDER BY id`
+  );
+}
+
+/**
+ * Cierra una solicitud pendiente con el resultado del motor y borra el .cer y lo cifrado (UPDATE condicional).
+ * @returns {Promise<boolean>} Si estaba pendiente y se cerró.
+ */
+async function registrarResultado(id, ok, mensaje) {
+  const r = await query(
+    `UPDATE sat_solicitudes_efirma
+     SET estado = ?, mensaje = ?, procesado_en = NOW(), cer = NULL, llave_cifrada = NULL, iv = NULL, paquete_cifrado = NULL
+     WHERE id = ? AND estado = 'pendiente'`,
+    [ok ? 'registrado' : 'error', mensaje, id]
+  );
+  return r.affectedRows > 0;
+}
+
 module.exports = {
   guardarLlavePublica,
+  listarPendientesParaMotor,
+  registrarResultado,
   obtenerLlavePublica,
   vencerAntiguas,
   clientePorRfc,

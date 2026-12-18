@@ -51,7 +51,7 @@ const MINIMOS = {
   'carteraPropiaClientes.test.js': 29,
   'cumplimientosBase.test.js': 17,
   'sat.test.js': 21,
-  'satBuzon.test.js': 32,
+  'satBuzon.test.js': 42,
   'cumplimientosTablero.test.js': 18,
   'cumplimientosTotales.test.js': 14,
   'cumplimientosFechaLimite.test.js': 7,

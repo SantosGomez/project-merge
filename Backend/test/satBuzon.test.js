@@ -495,3 +495,141 @@ describe('Buzón SAT: subir, consultar y cancelar solicitudes de e.firma', () =>
     assert.strictEqual((await cancelar(tokenConta, otra.insertId)).statusCode, 409);
   });
 });
+
+describe('Buzón SAT: recoger pendientes y reportar el resultado (solo con la clave del programa)', () => {
+  const RUTA_PENDIENTES = '/sat/buzon/pendientes';
+  const rutaResultado = (id) => `/sat/buzon/solicitudes/${id}/resultado`;
+  const RFC_A = 'ZZT020202AA1';
+  const RFC_B = 'ZZT020202AA2';
+  const cer = crypto.randomBytes(40);
+  const llave = crypto.randomBytes(384);
+  const iv = crypto.randomBytes(12);
+  const paquete = crypto.randomBytes(200);
+
+  const pendientes = (token = null, cabeceras = conClave) => peticion(servidor.puerto, 'GET', RUTA_PENDIENTES, undefined, token, cabeceras);
+  const resultado = (id, cuerpo, token = null, cabeceras = conClave) =>
+    peticion(servidor.puerto, 'POST', rutaResultado(id), cuerpo, token, cabeceras);
+  const insertar = async (rfc, estado = 'pendiente', diasAtras = 0) => {
+    const r = await query(
+      `INSERT INTO sat_solicitudes_efirma (rfc, nombre_cliente, cer, llave_cifrada, iv, paquete_cifrado, estado, creado_en)
+       VALUES (?, 'zz_test_ cliente buzón', ?, ?, ?, ?, ?, DATE_SUB(NOW(), INTERVAL ? DAY))`,
+      [rfc, cer, llave, iv, paquete, estado, diasAtras]
+    );
+    return r.insertId;
+  };
+  const filaDe = async (id) => (await query('SELECT * FROM sat_solicitudes_efirma WHERE id = ?', [id]))[0];
+
+  beforeEach(async () => {
+    await query("DELETE FROM sat_solicitudes_efirma WHERE rfc LIKE 'ZZT%'");
+  });
+
+  test('sin clave, con clave errónea o con sesión (aunque sea de administrador) responde 401', async () => {
+    const id = await insertar(RFC_A);
+    assert.strictEqual((await pendientes(null, {})).statusCode, 401);
+    assert.strictEqual((await pendientes(null, { 'X-Api-Key': `${CLAVE}x` })).statusCode, 401);
+    assert.strictEqual((await pendientes(tokenAdmin, {})).statusCode, 401);
+    assert.strictEqual((await resultado(id, { ok: true, mensaje: 'x' }, null, {})).statusCode, 401);
+    assert.strictEqual((await resultado(id, { ok: true, mensaje: 'x' }, tokenAdmin, {})).statusCode, 401);
+    assert.strictEqual((await filaDe(id)).estado, 'pendiente');
+  });
+
+  test('devuelve solo las pendientes con .cer, llave, iv y paquete en base64 más rfc e id', async () => {
+    const a = await insertar(RFC_A);
+    await insertar(RFC_B, 'registrado');
+    const r = await pendientes();
+    assert.strictEqual(r.statusCode, 200);
+    const mias = r.body.filter((s) => s.rfc.startsWith('ZZT'));
+    assert.strictEqual(mias.length, 1);
+    assert.strictEqual(mias[0].id, a);
+    assert.strictEqual(mias[0].rfc, RFC_A);
+    assert.strictEqual(mias[0].nombre_cliente, 'zz_test_ cliente buzón');
+    assert.strictEqual(mias[0].cer, cer.toString('base64'));
+    assert.strictEqual(mias[0].llave_cifrada, llave.toString('base64'));
+    assert.strictEqual(mias[0].iv, iv.toString('base64'));
+    assert.strictEqual(mias[0].paquete_cifrado, paquete.toString('base64'));
+  });
+
+  test('la bitácora del recogido dice solo la cantidad, sin .cer, llave, iv ni paquete', async () => {
+    await insertar(RFC_A);
+    const lineas = [];
+    const restaurar = bitacora.configurarSalida((l) => lineas.push(l));
+    try {
+      await pendientes();
+    } finally {
+      restaurar();
+    }
+    const evento = lineas.map((l) => JSON.parse(l)).find((l) => l.evento === 'sat_efirma_recogida');
+    assert.ok(evento);
+    assert.strictEqual(typeof evento.cantidad, 'number');
+    assert.ok(!lineas.some((l) => [cer, llave, iv, paquete].some((b) => l.includes(b.toString('base64')))));
+  });
+
+  test('antes de listar vence las pendientes con más de 7 días y no las devuelve', async () => {
+    const vieja = await insertar(RFC_A, 'pendiente', 8);
+    const r = await pendientes();
+    assert.ok(!r.body.some((s) => s.id === vieja));
+    const fila = await filaDe(vieja);
+    assert.strictEqual(fila.estado, 'vencida');
+    assert.strictEqual(fila.paquete_cifrado, null);
+  });
+
+  test('resultado ok: queda «registrado», con mensaje y fecha, y se borran .cer, llave, iv y paquete', async () => {
+    const id = await insertar(RFC_A);
+    const r = await resultado(id, { ok: true, mensaje: 'Registrada en el motor' });
+    assert.strictEqual(r.statusCode, 200);
+    const fila = await filaDe(id);
+    assert.strictEqual(fila.estado, 'registrado');
+    assert.strictEqual(fila.mensaje, 'Registrada en el motor');
+    assert.ok(fila.procesado_en);
+    for (const campo of ['cer', 'llave_cifrada', 'iv', 'paquete_cifrado']) assert.strictEqual(fila[campo], null, campo);
+  });
+
+  test('resultado con error: queda «error» con el mensaje y los campos en NULL', async () => {
+    const id = await insertar(RFC_A);
+    assert.strictEqual((await resultado(id, { ok: false, mensaje: 'La contraseña no corresponde a la llave privada' })).statusCode, 200);
+    const fila = await filaDe(id);
+    assert.strictEqual(fila.estado, 'error');
+    assert.strictEqual(fila.mensaje, 'La contraseña no corresponde a la llave privada');
+    for (const campo of ['cer', 'llave_cifrada', 'iv', 'paquete_cifrado']) assert.strictEqual(fila[campo], null, campo);
+  });
+
+  test('un cuerpo inválido (ok no booleano, mensaje no texto o de más de 500) da 400 y no cambia nada', async () => {
+    const id = await insertar(RFC_A);
+    for (const cuerpo of [{}, { ok: 'true', mensaje: 'x' }, { ok: true, mensaje: 5 }, { ok: true, mensaje: 'x'.repeat(501) }, { ok: true }]) {
+      assert.strictEqual((await resultado(id, cuerpo)).statusCode, 400, JSON.stringify(cuerpo).slice(0, 40));
+    }
+    assert.strictEqual((await filaDe(id)).estado, 'pendiente');
+    assert.strictEqual((await resultado(id, { ok: true, mensaje: 'x'.repeat(500) })).statusCode, 200);
+  });
+
+  test('una solicitud que ya no está pendiente da 409 y no se toca; una inexistente da 404', async () => {
+    const id = await insertar(RFC_A, 'registrado');
+    assert.strictEqual((await resultado(id, { ok: false, mensaje: 'otra vez' })).statusCode, 409);
+    assert.strictEqual((await filaDe(id)).estado, 'registrado');
+    assert.strictEqual((await resultado(2147483000, { ok: true, mensaje: 'x' })).statusCode, 404);
+    assert.strictEqual((await resultado('abc', { ok: true, mensaje: 'x' })).statusCode, 404);
+  });
+
+  test('dos resultados simultáneos de la misma solicitud: uno da 200 y el otro 409', async () => {
+    const id = await insertar(RFC_A);
+    const rs = await Promise.all([resultado(id, { ok: true, mensaje: 'a' }), resultado(id, { ok: false, mensaje: 'b' })]);
+    assert.deepStrictEqual(rs.map((r) => r.statusCode).sort(), [200, 409]);
+  });
+
+  test('la bitácora registra el recogido y el resultado sin contenido cifrado ni mensaje', async () => {
+    const id = await insertar(RFC_A);
+    const lineas = [];
+    const restaurar = bitacora.configurarSalida((l) => lineas.push(l));
+    try {
+      await resultado(id, { ok: true, mensaje: 'mensaje-secreto-zz' });
+    } finally {
+      restaurar();
+    }
+    const evento = lineas.map((l) => JSON.parse(l)).find((l) => l.evento === 'sat_efirma_procesada');
+    assert.ok(evento);
+    assert.strictEqual(evento.solicitud_id, id);
+    assert.strictEqual(evento.rfc, RFC_A);
+    assert.strictEqual(evento.ok, true);
+    assert.ok(!lineas.some((l) => l.includes('mensaje-secreto-zz') || l.includes(paquete.toString('base64'))));
+  });
+});
