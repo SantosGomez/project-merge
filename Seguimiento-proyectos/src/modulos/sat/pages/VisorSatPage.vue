@@ -2,7 +2,7 @@
   <q-page class="visor-sat">
     <header class="visor-sat__encabezado">
       <div>
-        <h1 class="visor-sat__titulo">Visor de PDFs SAT</h1>
+        <h2 class="visor-sat__titulo">Visor de PDFs SAT</h2>
         <p class="visor-sat__lead">
           Consulta las constancias de situación fiscal y opiniones 32-D vigentes o de revisiones
           anteriores.
@@ -64,7 +64,7 @@
             <q-item-section side>
               <div class="visor-sat__chips-mini">
                 <q-badge v-if="cliente.tieneConstancia" color="dg-acento" label="CSF" />
-                <q-badge v-if="cliente.tieneOpinion" color="dg-exito" label="32-D" />
+                <q-badge v-if="cliente.tieneOpinion" color="dg-acento" label="32-D" />
               </div>
             </q-item-section>
           </q-item>
@@ -81,7 +81,7 @@
           <div class="lt-md full-width">
             <label for="visor-sat-cliente" class="visor-sat__etiqueta">Cliente</label>
             <q-select
-              id="visor-sat-cliente"
+              for="visor-sat-cliente"
               :model-value="rfcSeleccionado"
               :options="opcionesClientesMovil"
               emit-value
@@ -274,17 +274,13 @@ const liberarPdfUrl = () => {
   }
 }
 
+// DD-MM-AAAA, HH:mm. Un DATETIME con espacio se pasa a «T» para que todos los navegadores lo lean en hora local.
 const formatearFecha = (valor) => {
   if (!valor) return 'Sin fecha'
-  const f = new Date(valor)
+  const f = new Date(String(valor).replace(' ', 'T'))
   if (Number.isNaN(f.getTime())) return String(valor)
-  return f.toLocaleString('es-MX', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  const dos = (n) => String(n).padStart(2, '0')
+  return `${dos(f.getDate())}-${dos(f.getMonth() + 1)}-${f.getFullYear()}, ${dos(f.getHours())}:${dos(f.getMinutes())}`
 }
 
 const clientesFiltrados = computed(() => {
@@ -378,8 +374,15 @@ const cargarHistorial = async (rfc) => {
   cargandoHistorial.value = true
   try {
     historial.value = await obtenerHistorialCliente(rfc)
-  } catch {
+  } catch (error) {
     historial.value = []
+    // Sin historial se sigue viendo el PDF vigente; solo faltan las revisiones anteriores.
+    $q.notify({
+      type: 'warning',
+      message:
+        error?.mensaje ??
+        'No se pudieron cargar las revisiones anteriores. Por ahora solo se muestra la vigente; recarga la página para intentarlo de nuevo.',
+    })
   } finally {
     cargandoHistorial.value = false
   }
@@ -400,8 +403,13 @@ const cargarPdf = async () => {
         ? await obtenerPdf(rfcSeleccionado.value, claveTipo)
         : await obtenerPdfDeRevision(revisionSeleccionada.value, claveTipo)
     pdfUrl.value = URL.createObjectURL(blob)
-  } catch {
-    errorPdf.value = `No hay ${tipoSeleccionado.value === 'constancia' ? 'constancia (CSF)' : 'opinión 32-D'} disponible para ${clienteActual.value?.nombre || rfcSeleccionado.value} en esa fecha.`
+  } catch (error) {
+    // Solo un 404 significa que no hay documento; lo demás (red, permisos, servidor) se dice tal cual.
+    errorPdf.value =
+      error?.codigoHttp === 404
+        ? `No hay ${tipoSeleccionado.value === 'constancia' ? 'constancia (CSF)' : 'opinión 32-D'} disponible para ${clienteActual.value?.nombre || rfcSeleccionado.value} en esa fecha.`
+        : (error?.mensaje ??
+          'No se pudo cargar el documento. Revisa tu conexión e inténtalo de nuevo.')
   } finally {
     cargandoPdf.value = false
   }
@@ -521,7 +529,7 @@ onBeforeUnmount(liberarPdfUrl)
 }
 
 .visor-sat__item--activo {
-  background: var(--dg-acento-fondo);
+  background: var(--dg-fondo-seleccion);
   color: var(--dg-acento);
 }
 

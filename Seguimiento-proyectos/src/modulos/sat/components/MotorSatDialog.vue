@@ -172,7 +172,9 @@
               </q-item-label>
               <q-item-label caption>
                 Acceso: {{ cliente.metodo }}
-                <span v-if="cliente.efirma_vence"> · Vence: {{ cliente.efirma_vence }}</span>
+                <span v-if="cliente.efirma_vence">
+                  · Vence: {{ fechaVence(cliente.efirma_vence) }}</span
+                >
               </q-item-label>
             </q-item-section>
 
@@ -182,7 +184,10 @@
                   :model-value="cliente.activo"
                   color="dg-acento"
                   dense
-                  :aria-label="`Activar o desactivar ${cliente.rfc}`"
+                  left-label
+                  :label="cliente.activo ? 'Activo' : 'Inactivo'"
+                  :aria-label="`Incluir ${cliente.rfc} en la descarga`"
+                  class="control-touch"
                   @update:model-value="alternar(cliente, $event)"
                 />
                 <q-btn
@@ -191,7 +196,7 @@
                   no-caps
                   color="dg-acento"
                   icon="play_arrow"
-                  label="Probar"
+                  label="Descargar solo este"
                   class="control-touch"
                   :disable="enCurso"
                   @click="probarUno(cliente.rfc)"
@@ -201,7 +206,6 @@
                 <q-btn
                   flat
                   round
-                  dense
                   color="dg-error"
                   icon="delete"
                   aria-label="Eliminar cliente"
@@ -398,6 +402,12 @@ const alternar = async (cliente, activo) => {
   try {
     const actualizado = await actualizarClienteMotor(cliente.rfc, activo)
     cliente.activo = actualizado.activo
+    $q.notify({
+      type: 'positive',
+      message: actualizado.activo
+        ? `${cliente.rfc} se incluirá en la próxima descarga.`
+        : `${cliente.rfc} ya no se incluirá en las descargas.`,
+    })
   } catch (error) {
     $q.notify({
       type: 'negative',
@@ -429,6 +439,15 @@ const confirmarEliminar = (cliente) => {
       })
     }
   })
+}
+
+/** Vencimiento de la e.firma en DD-MM-AAAA (el motor lo envía como AAAA-MM-DD o DD/MM/AAAA). */
+const fechaVence = (valor) => {
+  const texto = String(valor ?? '')
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(texto)
+  if (iso) return `${iso[3]}-${iso[2]}-${iso[1]}`
+  const local = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(texto)
+  return local ? `${local[1]}-${local[2]}-${local[3]}` : texto
 }
 
 const probarUno = (rfc) => {

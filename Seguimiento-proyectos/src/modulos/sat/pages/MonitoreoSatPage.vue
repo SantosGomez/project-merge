@@ -2,7 +2,7 @@
   <q-page class="monitoreo-sat">
     <header class="monitoreo-sat__encabezado">
       <div>
-        <h1 class="monitoreo-sat__titulo">Monitoreo SAT</h1>
+        <h2 class="monitoreo-sat__titulo">Monitoreo SAT</h2>
         <p class="monitoreo-sat__lead">
           Constancia de Situación Fiscal y Opinión del cumplimiento 32-D de cada cliente.
         </p>
@@ -13,7 +13,8 @@
       </p>
     </header>
 
-    <q-card v-if="puedeEditar" flat bordered class="monitoreo-sat__origen">
+    <!-- En celular no: el motor corre en la PC del despacho y el visor está en la barra inferior. -->
+    <q-card v-if="puedeEditar && !$q.screen.lt.sm" flat bordered class="monitoreo-sat__origen">
       <q-card-section class="monitoreo-sat__origen-cuerpo">
         <q-icon name="folder_open" size="24px" color="primary" aria-hidden="true" />
         <div class="monitoreo-sat__origen-texto">
@@ -44,7 +45,7 @@
             :class="{ 'monitoreo-sat__boton-en-curso': motorEstado.enCurso }"
             :aria-disabled="motorEstado.enCurso"
             :disable="importando"
-            @click="!motorEstado.enCurso && iniciarDescarga()"
+            @click="!motorEstado.enCurso && confirmarDescarga()"
           >
             <!-- Sin :loading: el spinner solo tapaba el texto; aquí se ve qué pasa y cuánto lleva -->
             <template v-if="motorEstado.enCurso">
@@ -185,7 +186,7 @@
       </template>
       <template #body-cell-efirma="props">
         <q-td :props="props">
-          <span :class="claseEfirma(props.row.efirmaDias)">{{
+          <span :class="claseEfirma(props.row.efirmaDias)" class="tabular-nums">{{
             textoEfirma(props.row.efirmaDias)
           }}</span>
         </q-td>
@@ -213,7 +214,6 @@
           <q-btn
             flat
             round
-            dense
             icon="description"
             color="primary"
             aria-label="Ver la constancia vigente"
@@ -226,7 +226,6 @@
           <q-btn
             flat
             round
-            dense
             icon="verified_user"
             color="primary"
             aria-label="Ver la opinión 32-D vigente"
@@ -257,7 +256,7 @@
               <div class="text-body2">Estatus: {{ props.row.estatus }}</div>
               <div class="text-body2">
                 e.firma:
-                <span :class="claseEfirma(props.row.efirmaDias)">{{
+                <span :class="claseEfirma(props.row.efirmaDias)" class="tabular-nums">{{
                   textoEfirma(props.row.efirmaDias)
                 }}</span>
               </div>
@@ -270,7 +269,7 @@
                 color="primary"
                 icon="description"
                 label="Constancia"
-                class="boton-presionable"
+                class="control-touch boton-presionable"
                 :disable="!props.row.tieneConstancia"
                 @click="verPdf(props.row, 'constancia')"
               />
@@ -280,7 +279,7 @@
                 color="primary"
                 icon="verified_user"
                 label="Opinión 32-D"
-                class="boton-presionable"
+                class="control-touch boton-presionable"
                 :disable="!props.row.tieneOpinion"
                 @click="verPdf(props.row, 'opinion')"
               />
@@ -312,6 +311,7 @@ import {
   detenerMotor,
   importarPdf,
   importarRevisiones,
+  listarClientesMotor,
   obtenerEstadoMotor,
   obtenerResumen,
 } from '../../../services/satService.js'
@@ -406,7 +406,8 @@ const textoUltimaRevision = computed(() => {
   if (!ultimaRevision.value) return 'sin revisiones todavía'
   const f = new Date(String(ultimaRevision.value).replace(' ', 'T'))
   if (Number.isNaN(f.getTime())) return 'sin dato'
-  return f.toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short', hour12: false })
+  const dos = (n) => String(n).padStart(2, '0')
+  return `${dos(f.getDate())}-${dos(f.getMonth() + 1)}-${f.getFullYear()}, ${dos(f.getHours())}:${dos(f.getMinutes())}`
 })
 
 const completos = computed(
@@ -501,7 +502,7 @@ const columnas = [
     align: 'left',
     ...ancho('12%'),
   },
-  { name: 'acciones', label: 'Acciones', field: 'rfc', align: 'right', ...ancho('112px') },
+  { name: 'acciones', label: 'Acciones', field: 'rfc', align: 'right', ...ancho('120px') },
 ]
 
 const claseConstancia = (valor) =>
@@ -523,10 +524,14 @@ const textoEfirma = (dias) => {
   return dias === 1 ? 'En 1 día' : `En ${dias} días`
 }
 
+// Vencida en rojo y por vencer en amarillo «Vence pronto», con fondo para que el texto cumpla el contraste.
 const claseEfirma = (dias) => {
   if (dias === null) return 'text-dg-texto-secundario'
-  if (dias < 0) return 'text-dg-error text-weight-bold'
-  return efirmaEnRiesgo(dias) ? 'text-dg-importante-texto text-weight-bold' : ''
+  if (dias < 0)
+    return 'monitoreo-sat__efirma-marca bg-dg-error-fondo text-dg-error text-weight-bold'
+  return efirmaEnRiesgo(dias)
+    ? 'monitoreo-sat__efirma-marca bg-dg-vence-pronto-fondo text-dg-aviso-texto text-weight-bold'
+    : ''
 }
 
 const cargar = async ({ silencioso = false } = {}) => {
@@ -687,7 +692,8 @@ const consultarEstadoMotor = async () => {
       detenerPollingMotor()
       await cargar({ silencioso: true })
       $q.notify({
-        type: estado.ultimoCodigo === 0 || estado.ultimoCodigo === 1 ? 'positive' : 'warning',
+        // 1 = terminó, pero algunos clientes tuvieron error: no se presenta como éxito.
+        type: { 0: 'positive', detenida: 'info' }[estado.ultimoCodigo] ?? 'warning',
         message: estado.ultimoMensaje || 'Corrida del SAT terminada.',
       })
     } else if (!estado.enCurso) {
@@ -717,6 +723,46 @@ const iniciarDescarga = async (opciones = {}) => {
       message: error.message || 'No se pudo iniciar la descarga del SAT.',
     })
   }
+}
+
+// Antes de una corrida completa se dice cuántos clientes se revisarán: cada uno consulta el SAT de verdad.
+const confirmandoDescarga = ref(false)
+const confirmarDescarga = async () => {
+  if (confirmandoDescarga.value) return
+  confirmandoDescarga.value = true
+  let activos = null
+  try {
+    const { clientes } = await listarClientesMotor()
+    activos = (clientes ?? []).filter((c) => c.activo).length
+  } catch {
+    // Sin la lista se confirma igual, solo que sin el número.
+  } finally {
+    confirmandoDescarga.value = false
+  }
+  if (activos === 0) {
+    $q.notify({
+      type: 'warning',
+      message:
+        'No hay clientes activos en el motor. Actívalos en «Clientes e.firma» para descargar.',
+    })
+    return
+  }
+  const cuantos =
+    activos === null
+      ? 'todos los clientes activos'
+      : activos === 1
+        ? '1 cliente activo'
+        : `${activos} clientes activos`
+  $q.dialog({
+    title: '¿Descargar del SAT ahora?',
+    message: `Se consultarán en el SAT ${cuantos} del motor. Puede tardar varios minutos; puedes detenerla en cualquier momento.`,
+    persistent: true,
+    transitionShow: 'dialogo-entra',
+    transitionHide: 'dialogo-sale',
+    transitionDuration: 220,
+    ok: { label: 'Descargar', color: 'dg-acento', unelevated: true, noCaps: true },
+    cancel: { label: 'Cancelar', color: 'dg-acento', flat: true, noCaps: true },
+  }).onOk(() => iniciarDescarga())
 }
 
 const deteniendo = ref(false)
@@ -785,6 +831,12 @@ onBeforeUnmount(() => {
   align-items: flex-end;
   justify-content: space-between;
   gap: 8px 24px;
+}
+
+.monitoreo-sat__efirma-marca {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
 }
 
 .monitoreo-sat__titulo {
