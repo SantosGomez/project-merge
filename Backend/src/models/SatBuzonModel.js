@@ -34,9 +34,16 @@ async function vencerAntiguas() {
   );
 }
 
-/** @returns {Promise<{ id: number, nombre: string, activo: number }|undefined>} El cliente con ese RFC, si existe. */
+// Los RFC se comparan en mayúsculas y sin espacios, porque el catálogo se captura a mano.
+const RFC_NORMALIZADO_SQL = "UPPER(REGEXP_REPLACE(rfc, '[[:space:]]+', ''))";
+const normalizarRfc = (rfc) => String(rfc ?? '').replace(/\s+/g, '').toUpperCase();
+
+/** @returns {Promise<{ id: number, nombre: string, activo: number }|undefined>} El cliente con ese RFC (el activo primero), si existe. */
 async function clientePorRfc(rfc) {
-  const filas = await query('SELECT id, nombre, activo FROM clientes WHERE rfc = ? ORDER BY activo DESC, id LIMIT 1', [rfc]);
+  const filas = await query(
+    `SELECT id, nombre, activo FROM clientes WHERE ${RFC_NORMALIZADO_SQL} = ? ORDER BY activo DESC, id LIMIT 1`,
+    [normalizarRfc(rfc)]
+  );
   return filas[0];
 }
 
@@ -44,10 +51,27 @@ const SEGUNDOS_DE_ESPERA_DEL_CANDADO = 5;
 
 /**
  * Guarda una solicitud pendiente solo si el RFC no tiene otra. La comprobación y el INSERT van bajo un candado
- * por RFC (GET_LOCK, en la misma conexión y sin transacción, para que el INSERT ya esté guardado al soltarlo).
- * @returns {Promise<number|null>} El id, o null si ya había una pendiente de ese RFC.
+ * por RFC (GET_LOCK, en la misma conexión, para que lo escrito ya esté guardado al soltarlo).
+ * Con `completarRfcDelCliente` (rebanada 135) el cliente elegido no tiene RFC en el catálogo: bajo el mismo
+ * candado se comprueba todo antes de escribir (no hay pendiente, el cliente no tiene otro RFC y ningún otro
+ * cliente tiene este) y luego el RFC y la solicitud se escriben en una sola transacción.
+ * @returns {Promise<{ resultado: 'creada', id: number, rfcCompletado: boolean }
+ *   |{ resultado: 'pendiente' }
+ *   |{ resultado: 'otro_rfc', rfcDelCliente: string }
+ *   |{ resultado: 'rfc_de_otro_cliente' }>}
  */
-async function crearSolicitudSiNoHayPendiente({ rfc, clienteId, usuarioId, nombreCliente, venceEfirma, cer, llaveCifrada, iv, paqueteCifrado }) {
+async function crearSolicitudSiNoHayPendiente({
+  rfc,
+  clienteId,
+  usuarioId,
+  nombreCliente,
+  venceEfirma,
+  cer,
+  llaveCifrada,
+  iv,
+  paqueteCifrado,
+  completarRfcDelCliente = false,
+}) {
   const conexion = await pool.getConnection();
   const nombreDelCandado = `sat_efirma_${rfc}`;
   let candado = false;
@@ -56,16 +80,50 @@ async function crearSolicitudSiNoHayPendiente({ rfc, clienteId, usuarioId, nombr
     if (Number(obtenido) !== 1) throw new Error('No se pudo obtener el candado de la solicitud de e.firma');
     candado = true;
     const [pendientes] = await conexion.query("SELECT 1 FROM sat_solicitudes_efirma WHERE rfc = ? AND estado = 'pendiente' LIMIT 1", [rfc]);
-    if (pendientes.length > 0) return null;
+    if (pendientes.length > 0) return { resultado: 'pendiente' };
+
+    let rfcCompletado = false;
+    if (completarRfcDelCliente) {
+      const [[elegido]] = await conexion.query('SELECT rfc FROM clientes WHERE id = ?', [clienteId]);
+      const propio = normalizarRfc(elegido?.rfc);
+      if (propio && propio !== rfc) return { resultado: 'otro_rfc', rfcDelCliente: propio };
+      if (!propio) {
+        const [otros] = await conexion.query(`SELECT 1 FROM clientes WHERE id <> ? AND ${RFC_NORMALIZADO_SQL} = ? LIMIT 1`, [clienteId, rfc]);
+        if (otros.length > 0) return { resultado: 'rfc_de_otro_cliente' };
+        rfcCompletado = true;
+      }
+    }
+
     const parametros = [rfc, clienteId, usuarioId, nombreCliente, venceEfirma, cer, llaveCifrada, iv, paqueteCifrado];
     validarParametros(parametros);
-    const [r] = await conexion.query(
-      `INSERT INTO sat_solicitudes_efirma
-         (rfc, cliente_id, usuario_id, nombre_cliente, vence_efirma, cer, llave_cifrada, iv, paquete_cifrado)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      parametros
-    );
-    return r.insertId;
+    const insertar = () =>
+      conexion.query(
+        `INSERT INTO sat_solicitudes_efirma
+           (rfc, cliente_id, usuario_id, nombre_cliente, vence_efirma, cer, llave_cifrada, iv, paquete_cifrado)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        parametros
+      );
+    if (!rfcCompletado) {
+      const [r] = await insertar();
+      return { resultado: 'creada', id: r.insertId, rfcCompletado: false };
+    }
+
+    await conexion.beginTransaction();
+    try {
+      // UPDATE condicional: solo si el cliente sigue sin RFC (otro RFC pudo llegar por otro candado).
+      const [u] = await conexion.query("UPDATE clientes SET rfc = ? WHERE id = ? AND (rfc IS NULL OR TRIM(rfc) = '')", [rfc, clienteId]);
+      if (u.affectedRows === 0) {
+        await conexion.rollback();
+        const [[actual]] = await conexion.query('SELECT rfc FROM clientes WHERE id = ?', [clienteId]);
+        return { resultado: 'otro_rfc', rfcDelCliente: normalizarRfc(actual?.rfc) };
+      }
+      const [r] = await insertar();
+      await conexion.commit();
+      return { resultado: 'creada', id: r.insertId, rfcCompletado: true };
+    } catch (error) {
+      await conexion.rollback();
+      throw error;
+    }
   } finally {
     try {
       if (candado) await conexion.query('SELECT RELEASE_LOCK(?)', [nombreDelCandado]);

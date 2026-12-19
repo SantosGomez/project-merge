@@ -94,6 +94,15 @@ function desdeBase64(texto) {
   return Buffer.from(texto, 'base64');
 }
 
+/** Nombre del titular (CN) del certificado, para decir de quién es cuando el RFC no está en el catálogo; vacío si no se lee. */
+function titularDe(cer) {
+  try {
+    return new crypto.X509Certificate(cer).subject.match(/^CN=(.+)$/m)?.[1].trim() ?? '';
+  } catch {
+    return '';
+  }
+}
+
 /** POST /sat/efirma/solicitudes — el contador deja la e.firma de un cliente (cifrada en su navegador). */
 async function crearSolicitud(req, res) {
   const cuerpo = req.body || {};
@@ -121,17 +130,39 @@ async function crearSolicitud(req, res) {
     return mal(`La e.firma está vencida desde el ${certificado.venceEn}`, 'Renueva la e.firma en el SAT y vuelve a intentarlo');
   }
 
-  const cliente = await SatBuzonModel.clientePorRfc(certificado.rfc);
-  if (!cliente || !cliente.activo) {
-    return mal(`El RFC ${certificado.rfc} no es de un cliente activo del catálogo`, 'Pide a un administrador que dé de alta o active al cliente.');
-  }
-  const elegible = await ClienteModel.validarClienteElegible(cliente.id, req.user);
-  if (elegible.error) {
-    return res.status(403).json(buildError('Ese cliente no está en tu cartera', SOBRE_SOLICITUD, 'Pide a un administrador que te lo asigne'));
+  const clienteElegido = cuerpo.cliente_id;
+  const eligioCliente = clienteElegido !== undefined && clienteElegido !== null;
+  let cliente;
+  if (eligioCliente) {
+    // La persona eligió el cliente (rebanada 135): debe ser de su cartera. Si no tiene RFC, se le guarda el del .cer.
+    const elegible = await ClienteModel.validarClienteElegible(clienteElegido, req.user);
+    if (elegible.error) {
+      const datoInvalido = !Number.isSafeInteger(clienteElegido) || clienteElegido <= 0;
+      return res.status(datoInvalido ? 400 : 403).json(elegible.error);
+    }
+    cliente = { id: elegible.valor, nombre: elegible.nombre };
+  } else {
+    cliente = await SatBuzonModel.clientePorRfc(certificado.rfc);
+    if (!cliente || !cliente.activo) {
+      return res.status(422).json({
+        ...buildError(
+          `El RFC ${certificado.rfc} no está en ningún cliente activo del catálogo`,
+          SOBRE_SOLICITUD,
+          'Elige a qué cliente de tu cartera pertenece'
+        ),
+        codigo: 'RFC_SIN_CLIENTE',
+        rfc: certificado.rfc,
+        titular: titularDe(cer),
+      });
+    }
+    const elegible = await ClienteModel.validarClienteElegible(cliente.id, req.user);
+    if (elegible.error) {
+      return res.status(403).json(buildError('Ese cliente no está en tu cartera', SOBRE_SOLICITUD, 'Pide a un administrador que te lo asigne'));
+    }
   }
 
   await SatBuzonModel.vencerAntiguas();
-  const id = await SatBuzonModel.crearSolicitudSiNoHayPendiente({
+  const creada = await SatBuzonModel.crearSolicitudSiNoHayPendiente({
     rfc: certificado.rfc,
     clienteId: cliente.id,
     usuarioId: Number(req.user.id),
@@ -141,11 +172,36 @@ async function crearSolicitud(req, res) {
     llaveCifrada,
     iv,
     paqueteCifrado: paquete,
+    completarRfcDelCliente: eligioCliente,
   });
-  if (id === null) {
+  if (creada.resultado === 'pendiente') {
     return res
       .status(409)
       .json(buildError('Ya hay una solicitud pendiente de ese RFC', SOBRE_SOLICITUD, 'Espera a que se registre o cancélala para subir otra'));
+  }
+  if (creada.resultado === 'otro_rfc') {
+    return res.status(409).json({
+      ...buildError(
+        `Ese cliente ya tiene otro RFC (${creada.rfcDelCliente})`,
+        SOBRE_SOLICITUD,
+        'Elige otro cliente, o pide a un administrador que revise el catálogo'
+      ),
+      codigo: 'CLIENTE_CON_OTRO_RFC',
+    });
+  }
+  if (creada.resultado === 'rfc_de_otro_cliente') {
+    return res.status(409).json({
+      ...buildError(
+        `Otro cliente del catálogo ya tiene el RFC ${certificado.rfc}`,
+        SOBRE_SOLICITUD,
+        'Pide a un administrador que revise el catálogo de clientes'
+      ),
+      codigo: 'RFC_DE_OTRO_CLIENTE',
+    });
+  }
+  const id = creada.id;
+  if (creada.rfcCompletado) {
+    bitacora.registrar('sat_cliente_rfc_completado', req, { cliente_id: cliente.id, rfc: certificado.rfc });
   }
   bitacora.registrar('sat_efirma_solicitada', req, { solicitud_id: id, rfc: certificado.rfc, cliente_id: cliente.id });
   return res.status(201).json({
@@ -154,6 +210,7 @@ async function crearSolicitud(req, res) {
     nombre_cliente: cliente.nombre,
     vence_efirma: certificado.venceEn,
     estado: 'pendiente',
+    rfc_completado: creada.rfcCompletado,
   });
 }
 

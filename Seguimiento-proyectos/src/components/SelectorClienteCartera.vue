@@ -66,7 +66,7 @@
       :clientes="opciones"
       :seleccionado="modelValue"
       :grupos="[]"
-      permitir-agregar
+      :permitir-agregar="permitirAlta"
       ocultar-rfc
       :agregar-cliente="agregarProvisional"
       @elegir="alElegir"
@@ -182,6 +182,11 @@ const props = defineProps({
   ayudaSinResultados: {
     type: String,
     default: '',
+  },
+  /** Deja dar de alta un cliente provisional con el texto buscado; en falso solo se elige entre los que ya existen. */
+  permitirAlta: {
+    type: Boolean,
+    default: true,
   },
   /** Servicio con `buscarClientesElegibles` y `crearClienteProvisional` (se inyecta en pruebas; por omisión, el real). */
   servicio: {

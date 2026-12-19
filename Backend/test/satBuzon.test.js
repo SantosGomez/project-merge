@@ -1,6 +1,6 @@
 const assert = require('node:assert');
 const crypto = require('node:crypto');
-const { describe, test, before, beforeEach, after } = require('node:test');
+const { describe, test, before, beforeEach, afterEach, after } = require('node:test');
 const {
   prepararBaseDeDatos,
   crearUsuarioDePrueba,
@@ -336,16 +336,15 @@ describe('Buzón SAT: subir, consultar y cancelar solicitudes de e.firma', () =>
     assert.match(r.body.mensaje, /vencid/i);
   });
 
-  test('un RFC que no es de un cliente activo del catálogo se rechaza con 400', async () => {
+  test('un RFC que no es de un cliente activo del catálogo pide elegir cliente (422 RFC_SIN_CLIENTE)', async () => {
     await ponerRfc(cliente.id, null);
     try {
       const sinCliente = await subirSolicitud(tokenConta, cuerpo());
-      assert.strictEqual(sinCliente.statusCode, 400);
-      assert.match(sinCliente.body.mensaje, /cliente/i);
-      assert.match(sinCliente.body.mensaje, /Pide a un administrador que dé de alta o active al cliente\./);
+      assert.strictEqual(sinCliente.statusCode, 422);
+      assert.strictEqual(sinCliente.body.codigo, 'RFC_SIN_CLIENTE');
       await ponerRfc(cliente.id, RFC);
       await query('UPDATE clientes SET activo = 0 WHERE id = ?', [cliente.id]);
-      assert.strictEqual((await subirSolicitud(tokenConta, cuerpo())).statusCode, 400);
+      assert.strictEqual((await subirSolicitud(tokenConta, cuerpo())).statusCode, 422);
     } finally {
       await query('UPDATE clientes SET activo = 1 WHERE id = ?', [cliente.id]);
       await ponerRfc(cliente.id, RFC);
@@ -493,6 +492,186 @@ describe('Buzón SAT: subir, consultar y cancelar solicitudes de e.firma', () =>
     assert.strictEqual((await subirSolicitud(tokenConta, cuerpo())).statusCode, 201);
     assert.strictEqual((await filaDe(otra.insertId)).estado, 'vencida');
     assert.strictEqual((await cancelar(tokenConta, otra.insertId)).statusCode, 409);
+  });
+
+  // Rebanada 135: registrar la e.firma de un cliente que aún no tiene RFC en el catálogo.
+  describe('elegir el cliente cuando el RFC del .cer no está en el catálogo', () => {
+    const rfcDe = async (id) => (await query('SELECT rfc FROM clientes WHERE id = ?', [id]))[0].rfc;
+    const totalSolicitudes = async () => Number((await query("SELECT COUNT(*) n FROM sat_solicitudes_efirma WHERE rfc LIKE 'ZZT%'"))[0].n);
+    const capturarBitacora = async (accion) => {
+      const lineas = [];
+      const restaurar = bitacora.configurarSalida((l) => lineas.push(l));
+      let r;
+      try {
+        r = await accion();
+      } finally {
+        restaurar();
+      }
+      return { r, eventos: lineas.map((l) => JSON.parse(l)), lineas };
+    };
+    let libre; // cliente de la cartera de `conta` sin RFC
+    let libre2;
+
+    beforeEach(async () => {
+      await query("UPDATE clientes SET rfc = NULL WHERE nombre LIKE 'zz_test_cliente_%'");
+      libre = await crearClienteDePrueba(conta.id);
+      libre2 = await crearClienteDePrueba(conta.id);
+    });
+
+    afterEach(async () => {
+      await query("UPDATE clientes SET rfc = NULL WHERE nombre LIKE 'zz_test_cliente_%'");
+      await query('UPDATE clientes SET activo = 1 WHERE id = ?', [cliente.id]);
+      await ponerRfc(cliente.id, RFC);
+    });
+
+    test('sin cliente_id y sin cliente con ese RFC responde 422 RFC_SIN_CLIENTE con RFC y titular, sin guardar nada', async () => {
+      const r = await subirSolicitud(tokenConta, cuerpo());
+      assert.strictEqual(r.statusCode, 422);
+      assert.strictEqual(r.body.codigo, 'RFC_SIN_CLIENTE');
+      assert.strictEqual(r.body.rfc, RFC);
+      assert.strictEqual(r.body.titular, 'ZZ TEST ZZT010101AA1');
+      assert.ok(r.body.mensaje);
+      assert.strictEqual(await totalSolicitudes(), 0);
+      assert.strictEqual(await rfcDe(libre.id), null);
+    });
+
+    test('un RFC que solo tiene un cliente inactivo también pide elegir cliente (422)', async () => {
+      await query('UPDATE clientes SET activo = 0 WHERE id = ?', [cliente.id]);
+      await ponerRfc(cliente.id, RFC);
+      const r = await subirSolicitud(tokenConta, cuerpo());
+      assert.strictEqual(r.statusCode, 422);
+      assert.strictEqual(r.body.codigo, 'RFC_SIN_CLIENTE');
+    });
+
+    test('con cliente_id de un cliente sin RFC: 201, se guarda el RFC del .cer en el cliente y se registra en la bitácora', async () => {
+      const datos = cuerpo({ cliente_id: libre.id });
+      const { r, eventos, lineas } = await capturarBitacora(() => subirSolicitud(tokenConta, datos));
+      assert.strictEqual(r.statusCode, 201, JSON.stringify(r.body));
+      assert.strictEqual(r.body.rfc_completado, true);
+      assert.strictEqual(r.body.nombre_cliente, libre.nombre);
+      assert.strictEqual(await rfcDe(libre.id), RFC);
+      const fila = await filaDe(r.body.id);
+      assert.strictEqual(fila.cliente_id, libre.id);
+      assert.strictEqual(fila.nombre_cliente, libre.nombre);
+      const evento = eventos.find((e) => e.evento === 'sat_cliente_rfc_completado');
+      assert.ok(evento);
+      assert.strictEqual(evento.cliente_id, libre.id);
+      assert.strictEqual(evento.rfc, RFC);
+      assert.ok(!lineas.some((l) => l.includes(datos.paquete_cifrado) || l.includes(datos.llave_cifrada) || l.includes(datos.cer_b64)));
+    });
+
+    test('tras completar el RFC, el siguiente envío sin cliente_id ya encuentra al cliente (igual que antes)', async () => {
+      assert.strictEqual((await subirSolicitud(tokenConta, cuerpo({ cliente_id: libre.id }))).statusCode, 201);
+      await query("DELETE FROM sat_solicitudes_efirma WHERE rfc LIKE 'ZZT%'");
+      const r = await subirSolicitud(tokenConta, cuerpo());
+      assert.strictEqual(r.statusCode, 201);
+      assert.strictEqual(r.body.rfc_completado, false);
+      assert.strictEqual(r.body.nombre_cliente, libre.nombre);
+    });
+
+    test('sin cliente_id y con el RFC en un cliente activo: igual que antes, con rfc_completado en falso y sin evento de RFC', async () => {
+      await ponerRfc(cliente.id, RFC);
+      const { r, eventos } = await capturarBitacora(() => subirSolicitud(tokenConta, cuerpo()));
+      assert.strictEqual(r.statusCode, 201);
+      assert.strictEqual(r.body.rfc_completado, false);
+      assert.strictEqual(r.body.nombre_cliente, cliente.nombre);
+      assert.ok(!eventos.some((e) => e.evento === 'sat_cliente_rfc_completado'));
+    });
+
+    test('con cliente_id de un cliente que ya tiene ese mismo RFC (aunque escrito en minúsculas y con espacios) se usa normal', async () => {
+      await ponerRfc(libre.id, 'zzt010101 aa1');
+      await ponerRfc(cliente.id, null);
+      const { r, eventos } = await capturarBitacora(() => subirSolicitud(tokenConta, cuerpo({ cliente_id: libre.id })));
+      assert.strictEqual(r.statusCode, 201, JSON.stringify(r.body));
+      assert.strictEqual(r.body.rfc_completado, false);
+      assert.ok(!eventos.some((e) => e.evento === 'sat_cliente_rfc_completado'));
+      assert.strictEqual(await rfcDe(libre.id), 'zzt010101 aa1');
+    });
+
+    test('sin cliente_id encuentra al cliente aunque su RFC esté en minúsculas o con espacios', async () => {
+      await ponerRfc(cliente.id, ' zzt010101aa1');
+      const r = await subirSolicitud(tokenConta, cuerpo());
+      assert.strictEqual(r.statusCode, 201, JSON.stringify(r.body));
+      assert.strictEqual(r.body.nombre_cliente, cliente.nombre);
+    });
+
+    test('con cliente_id de un cliente con otro RFC: 409 que lo dice y no cambia nada', async () => {
+      await ponerRfc(libre.id, RFC_VENCIDA);
+      await ponerRfc(cliente.id, null);
+      const r = await subirSolicitud(tokenConta, cuerpo({ cliente_id: libre.id }));
+      assert.strictEqual(r.statusCode, 409);
+      assert.match(r.body.mensaje, /Ese cliente ya tiene otro RFC \(ZZT010101AA2\)/);
+      assert.strictEqual(await rfcDe(libre.id), RFC_VENCIDA);
+      assert.strictEqual(await totalSolicitudes(), 0);
+    });
+
+    test('si otro cliente (activo o no) ya tiene el RFC del .cer: 409 y el elegido sigue sin RFC', async () => {
+      await ponerRfc(cliente.id, RFC);
+      const r1 = await subirSolicitud(tokenConta, cuerpo({ cliente_id: libre.id }));
+      assert.strictEqual(r1.statusCode, 409);
+      assert.match(r1.body.mensaje, /otro cliente/i);
+      await query('UPDATE clientes SET activo = 0 WHERE id = ?', [cliente.id]);
+      await ponerRfc(cliente.id, ' zzt010101aa1');
+      const r2 = await subirSolicitud(tokenConta, cuerpo({ cliente_id: libre.id }));
+      assert.strictEqual(r2.statusCode, 409);
+      assert.strictEqual(await rfcDe(libre.id), null);
+      assert.strictEqual(await totalSolicitudes(), 0);
+    });
+
+    test('un cliente fuera de la cartera, inexistente o inactivo da 403 y no escribe; un cliente_id mal formado da 400', async () => {
+      const ajeno = await crearClienteDePrueba(otroConta.id);
+      const inactivo = await crearClienteDePrueba(conta.id, { activo: false });
+      for (const id of [ajeno.id, inactivo.id, 2147483000]) {
+        const r = await subirSolicitud(tokenConta, cuerpo({ cliente_id: id }));
+        assert.strictEqual(r.statusCode, 403, JSON.stringify(r.body));
+        assert.ok(r.body.mensaje);
+      }
+      for (const id of ['abc', 0, -3, 1.5, {}, [libre.id]]) {
+        assert.strictEqual((await subirSolicitud(tokenConta, cuerpo({ cliente_id: id }))).statusCode, 400);
+      }
+      assert.strictEqual(await rfcDe(ajeno.id), null);
+      assert.strictEqual(await rfcDe(inactivo.id), null);
+      assert.strictEqual(await totalSolicitudes(), 0);
+    });
+
+    test('el administrador puede elegir cualquier cliente activo', async () => {
+      const ajeno = await crearClienteDePrueba(otroConta.id);
+      const r = await subirSolicitud(tokenAdmin, cuerpo({ cliente_id: ajeno.id }));
+      assert.strictEqual(r.statusCode, 201, JSON.stringify(r.body));
+      assert.strictEqual(r.body.rfc_completado, true);
+      assert.strictEqual(await rfcDe(ajeno.id), RFC);
+    });
+
+    test('con una pendiente de ese RFC: 409 y el RFC del cliente elegido no se queda a medias', async () => {
+      await query(
+        "INSERT INTO sat_solicitudes_efirma (rfc, cliente_id, usuario_id, nombre_cliente, cer, llave_cifrada, iv, paquete_cifrado) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [RFC, cliente.id, conta.id, cliente.nombre, cerVigente, Buffer.alloc(384), Buffer.alloc(12), Buffer.alloc(10)]
+      );
+      await ponerRfc(cliente.id, null);
+      const r = await subirSolicitud(tokenConta, cuerpo({ cliente_id: libre.id }));
+      assert.strictEqual(r.statusCode, 409);
+      assert.match(r.body.mensaje, /pendiente/i);
+      assert.strictEqual(await rfcDe(libre.id), null);
+      assert.strictEqual(await totalSolicitudes(), 1);
+    });
+
+    test('envíos simultáneos con el mismo cliente sin RFC: uno da 201, los demás 409, una fila y el RFC guardado una vez', async () => {
+      const respuestas = await Promise.all(Array.from({ length: 6 }, () => subirSolicitud(tokenConta, cuerpo({ cliente_id: libre.id }))));
+      assert.deepStrictEqual(respuestas.map((r) => r.statusCode).sort(), [201, 409, 409, 409, 409, 409]);
+      assert.strictEqual(await totalSolicitudes(), 1);
+      assert.strictEqual(await rfcDe(libre.id), RFC);
+    });
+
+    test('envíos simultáneos con dos clientes sin RFC distintos: solo uno se queda con el RFC', async () => {
+      const [a, b] = await Promise.all([
+        subirSolicitud(tokenConta, cuerpo({ cliente_id: libre.id })),
+        subirSolicitud(tokenConta, cuerpo({ cliente_id: libre2.id })),
+      ]);
+      assert.deepStrictEqual([a.statusCode, b.statusCode].sort(), [201, 409]);
+      const [{ n }] = await query('SELECT COUNT(*) n FROM clientes WHERE id IN (?, ?) AND rfc = ?', [libre.id, libre2.id, RFC]);
+      assert.strictEqual(Number(n), 1);
+      assert.strictEqual(await totalSolicitudes(), 1);
+    });
   });
 });
 

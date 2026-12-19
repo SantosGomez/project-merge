@@ -32,11 +32,32 @@ export const fechaSolicitud = (valor) => {
   return m ? `${m[3]}-${m[2]}-${m[1]} ${m[4]}:${m[5]}` : texto
 }
 
-/** Aviso de éxito: dice el RFC y el cliente que el servidor leyó del certificado. */
-export const textoAvisoRegistro = ({ rfc, nombre_cliente: nombreCliente }) => {
+/** Aviso de éxito: dice el RFC y el cliente que el servidor leyó del certificado (y si se completó el RFC del cliente). */
+export const textoAvisoRegistro = ({
+  rfc,
+  nombre_cliente: nombreCliente,
+  rfc_completado: rfcCompletado,
+}) => {
   const quien = nombreCliente ? `${rfc} · ${nombreCliente}` : rfc
-  return `Se registrará la e.firma de ${quien} en unos minutos.`
+  const aviso = `Se registrará la e.firma de ${quien} en unos minutos.`
+  return rfcCompletado ? `${aviso} También guardamos el RFC en el cliente.` : aviso
 }
+
+const CODIGOS_DEL_CLIENTE_ELEGIDO = ['CLIENTE_CON_OTRO_RFC', 'RFC_DE_OTRO_CLIENTE']
+
+/** El servidor no encontró un cliente con el RFC del certificado y pide que la persona elija uno (rebanada 135). */
+export const esRfcSinCliente = (error) =>
+  error?.codigoHttp === 422 && error?.datos?.codigo === 'RFC_SIN_CLIENTE'
+
+/** Texto con el que el diálogo pide elegir el cliente al que pertenece el RFC. */
+export const textoRfcSinCliente = ({ rfc, titular }) => {
+  const quien = titular ? `${rfc} (${titular})` : rfc
+  return `No encontramos un cliente con el RFC ${quien}. Elige a qué cliente de tu cartera pertenece; guardaremos ese RFC en el cliente.`
+}
+
+/** Un rechazo que se explica por el cliente elegido (fuera de la cartera o con RFC en conflicto), no por los archivos. */
+export const esErrorDelClienteElegido = (error) =>
+  error?.codigoHttp === 403 || CODIGOS_DEL_CLIENTE_ELEGIDO.includes(error?.datos?.codigo)
 
 /** Aviso cuando el navegador no puede cifrar (p. ej. la llave pública del equipo del motor es inválida). */
 export const MENSAJE_ERROR_CIFRADO =

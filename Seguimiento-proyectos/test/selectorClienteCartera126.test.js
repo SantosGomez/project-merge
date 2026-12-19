@@ -111,6 +111,7 @@ describe('SelectorClienteCartera: API pública (heredada del selector anterior, 
       'limpiable',
       'describedBy',
       'ayudaSinResultados',
+      'permitirAlta',
       'servicio',
     ])
     assert.match(nuevo, /defineEmits\(\['update:modelValue', 'elegido'\]\)/)
@@ -120,6 +121,7 @@ describe('SelectorClienteCartera: API pública (heredada del selector anterior, 
       /modelValue: \{\s*type: Number,\s*default: null/,
       /inputId: \{\s*type: String,\s*required: true/,
       /placeholder: \{\s*type: String,\s*default: 'Busca y elige un cliente'/,
+      /permitirAlta: \{\s*type: Boolean,\s*default: true/,
       /servicio: \{\s*type: Object,\s*default: null/,
     ]) {
       assert.match(nuevo, trozo)

@@ -2,12 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { crearSatService } from '../src/services/satService.js'
 import {
+  esErrorDelClienteElegido,
   esPendiente,
+  esRfcSinCliente,
   etiquetaSolicitud,
   fechaSolicitud,
   MENSAJE_ERROR_CIFRADO,
   puedeRegistrarEfirma,
   textoAvisoRegistro,
+  textoRfcSinCliente,
 } from '../src/modulos/sat/logica/solicitudesEfirma.js'
 
 // Rebanada 133d: etiquetas de la lista «Mis solicitudes de e.firma» y servicio del buzón.
@@ -66,6 +69,52 @@ test('textoAvisoRegistro dice RFC y cliente que leyó el servidor', () => {
     textoAvisoRegistro({ rfc: 'ZZT010101AAA', nombre_cliente: '' }),
     'Se registrará la e.firma de ZZT010101AAA en unos minutos.',
   )
+})
+
+test('textoAvisoRegistro agrega que se guardó el RFC en el cliente solo cuando se completó (rebanada 135)', () => {
+  assert.equal(
+    textoAvisoRegistro({
+      rfc: 'ZZT010101AAA',
+      nombre_cliente: 'Hotel Prueba SA',
+      rfc_completado: true,
+    }),
+    'Se registrará la e.firma de ZZT010101AAA · Hotel Prueba SA en unos minutos. También guardamos el RFC en el cliente.',
+  )
+  assert.ok(!textoAvisoRegistro({ rfc: 'ZZT010101AAA', rfc_completado: false }).includes('También'))
+})
+
+test('esRfcSinCliente: solo el 422 con el código propio pide elegir cliente', () => {
+  assert.equal(esRfcSinCliente({ codigoHttp: 422, datos: { codigo: 'RFC_SIN_CLIENTE' } }), true)
+  assert.equal(esRfcSinCliente({ codigoHttp: 422, datos: { codigo: 'OTRO' } }), false)
+  assert.equal(esRfcSinCliente({ codigoHttp: 400, datos: { codigo: 'RFC_SIN_CLIENTE' } }), false)
+  assert.equal(esRfcSinCliente({ codigoHttp: 422, datos: null }), false)
+  assert.equal(esRfcSinCliente(null), false)
+})
+
+test('textoRfcSinCliente dice el RFC y el titular, y sin titular no deja paréntesis vacíos', () => {
+  assert.equal(
+    textoRfcSinCliente({ rfc: 'ZZT010101AAA', titular: 'HOTEL PRUEBA SA' }),
+    'No encontramos un cliente con el RFC ZZT010101AAA (HOTEL PRUEBA SA). Elige a qué cliente de tu cartera pertenece; guardaremos ese RFC en el cliente.',
+  )
+  assert.equal(
+    textoRfcSinCliente({ rfc: 'ZZT010101AAA', titular: '' }),
+    'No encontramos un cliente con el RFC ZZT010101AAA. Elige a qué cliente de tu cartera pertenece; guardaremos ese RFC en el cliente.',
+  )
+})
+
+test('esErrorDelClienteElegido: el 403 y los 409 por RFC son del cliente; la pendiente duplicada no', () => {
+  assert.equal(esErrorDelClienteElegido({ codigoHttp: 403, datos: {} }), true)
+  assert.equal(
+    esErrorDelClienteElegido({ codigoHttp: 409, datos: { codigo: 'CLIENTE_CON_OTRO_RFC' } }),
+    true,
+  )
+  assert.equal(
+    esErrorDelClienteElegido({ codigoHttp: 409, datos: { codigo: 'RFC_DE_OTRO_CLIENTE' } }),
+    true,
+  )
+  assert.equal(esErrorDelClienteElegido({ codigoHttp: 409, datos: {} }), false)
+  assert.equal(esErrorDelClienteElegido({ codigoHttp: 400, datos: {} }), false)
+  assert.equal(esErrorDelClienteElegido(null), false)
 })
 
 test('el servicio pide la llave, crea, lista y cancela con las rutas del buzón', async () => {
