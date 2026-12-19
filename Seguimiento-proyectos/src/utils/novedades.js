@@ -23,6 +23,20 @@ export const GRUPOS = [
  */
 export const NOVEDADES = [
   {
+    version: '2.3.1',
+    fecha: '2026-12-18',
+    titulo: 'E.firma de clientes sin RFC capturado',
+    items: [
+      {
+        modulo: 'sat',
+        seccion: 'efirma',
+        titulo: 'Clientes sin RFC en el catálogo',
+        descripcion:
+          'Si al registrar una e.firma no encontramos al cliente por su RFC, te pedimos elegirlo de tu cartera y guardamos en él el RFC del certificado. No tienes que volver a escribir la contraseña, y la próxima vez el cliente se reconoce solo.',
+      },
+    ],
+  },
+  {
     version: '2.3.0',
     fecha: '2026-12-18',
     titulo: 'Registra la e.firma de tus clientes desde Monitoreo SAT',
