@@ -285,13 +285,13 @@ describe('router y menú de la app unida', () => {
   it('«Mi perfil» es compartido y, abierto desde documentos, conserva ese módulo', () => {
     assert.match(router, /path: 'perfil',\s+name: 'mi-perfil',[\s\S]{0,200}?comun: true/)
     assert.match(layout, /route\.name === 'mi-perfil' && route\.query\.desde === 'documentos'/)
-    assert.match(layout, /query: enDocumentos\.value \? \{ desde: 'documentos' \} : /)
+    assert.match(layout, /query: enDocumentos\.value\s+\? \{ desde: 'documentos' \}\s+: /)
     assert.match(layout, /:perfil-to="session\.tienePerfil \? rutaPerfil : null"/)
   })
 
   it('«Mi perfil» abierto desde Monitoreo SAT conserva ese módulo y su dock', () => {
     assert.match(layout, /route\.name === 'mi-perfil' && route\.query\.desde === 'sat'/)
-    assert.match(layout, /enSat\.value \? \{ desde: 'sat' \} : undefined/)
+    assert.match(layout, /enSat\.value\s+\? \{ desde: 'sat' \}\s+: /)
     assert.match(layout, /route\.meta\?\.modulo === MODULOS\.sat \|\| desdeSat\.value/)
   })
 
@@ -348,7 +348,10 @@ describe('Monitoreo SAT (rebanada 105): acceso desde el selector y la ruta', () 
       router,
       /name: 'sat-monitoreo',[\s\S]{0,260}?modulo: MODULOS\.sat,\s+seccion: 'monitoreo'/,
     )
-    assert.match(router, /!\[MODULOS\.documentos, MODULOS\.sat\]\.includes\(to\.meta\.modulo\)/)
+    assert.match(
+      router,
+      /!\[MODULOS\.documentos, MODULOS\.sat, MODULOS\.rh\]\.includes\(to\.meta\.modulo\)/,
+    )
   })
 
   it('el selector tiene su tarjeta y el menú su opción', () => {

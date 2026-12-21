@@ -128,6 +128,7 @@ describe('login único', () => {
     const deAdmin = await entrar(admin.correo, admin.password);
     assert.deepStrictEqual(deAdmin.body.modulos, [
       { modulo: 'documentos', rol: 'administrador' },
+      { modulo: 'rh', rol: 'rh' },
       { modulo: 'sat', rol: 'administrador' },
       { modulo: 'seguimiento', rol: null },
     ]);

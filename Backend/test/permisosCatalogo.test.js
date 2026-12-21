@@ -186,6 +186,50 @@ describe('catálogo de permisos por sección', () => {
     assert.deepStrictEqual([...CATALOGO.sat.roles].sort(), Object.keys(esperado).sort());
   });
 
+  test('Recursos Humanos: niveles por omisión de rh y empleado (139)', () => {
+    assert.deepStrictEqual(seccionesDe('rh'), [
+      'mis_solicitudes',
+      'aprobaciones',
+      'incapacidades',
+      'calendario_ausencias',
+      'vacaciones_ajustes',
+    ]);
+    assert.deepStrictEqual(CATALOGO.rh.roles, ['rh', 'empleado']);
+    const esperado = {
+      rh: {
+        mis_solicitudes: 'edicion',
+        aprobaciones: 'edicion',
+        incapacidades: 'edicion',
+        calendario_ausencias: 'lectura',
+        vacaciones_ajustes: 'edicion',
+      },
+      empleado: {
+        mis_solicitudes: 'edicion',
+        aprobaciones: 'sin_acceso',
+        incapacidades: 'sin_acceso',
+        calendario_ausencias: 'lectura',
+        vacaciones_ajustes: 'sin_acceso',
+      },
+    };
+    for (const [rol, secciones] of Object.entries(esperado)) {
+      for (const [seccion, nivel] of Object.entries(secciones)) {
+        assert.strictEqual(nivelPorOmision('rh', rol, seccion), nivel, `${rol} / ${seccion}`);
+      }
+    }
+  });
+
+  test('Recursos Humanos: las secciones de gestión solo las puede recibir el rol rh (139)', () => {
+    for (const seccion of ['aprobaciones', 'incapacidades', 'vacaciones_ajustes']) {
+      assert.strictEqual(puedeRecibirSeccion('rh', 'rh', seccion), true, seccion);
+      assert.strictEqual(puedeRecibirSeccion('rh', 'empleado', seccion), false, seccion);
+    }
+    for (const seccion of ['mis_solicitudes', 'calendario_ausencias']) {
+      assert.strictEqual(puedeRecibirSeccion('rh', 'empleado', seccion), true, seccion);
+    }
+    assert.strictEqual(quienesPuedenRecibir('rh', 'aprobaciones'), 'personal de Recursos Humanos');
+    assert.strictEqual(nombreSeccionRestringida('aprobaciones'), 'Aprobaciones');
+  });
+
   test('un rol desconocido, vacío o un módulo/sección inexistente da sin_acceso', () => {
     assert.strictEqual(nivelPorOmision('seguimiento', '', 'calendario'), 'sin_acceso');
     assert.strictEqual(nivelPorOmision('seguimiento', 'cliente', 'calendario'), 'sin_acceso');

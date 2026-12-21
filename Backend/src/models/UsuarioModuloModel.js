@@ -10,6 +10,7 @@ const MODULOS_POR_ROL = {
   administrador: [
     { modulo: 'documentos', rol: 'administrador' },
     { modulo: 'sat', rol: 'administrador' },
+    { modulo: 'rh', rol: 'rh' },
   ],
 };
 
@@ -32,7 +33,7 @@ async function modulosDeUsuario({ id, rol }, ejecutar = query) {
 /**
  * Da a la cuenta un rol dentro de un módulo, o le quita el módulo si `rol` es null.
  * @param {number} usuarioId - Cuenta.
- * @param {string} modulo - Módulo (por ahora solo `documentos` lleva rol propio).
+ * @param {string} modulo - Módulo (`documentos` y `rh` llevan rol propio).
  * @param {string|null} rol - Rol en el módulo; null quita el acceso.
  * @param {Function} [ejecutar] - Ejecutor de consultas (por defecto `query`; dentro de una transacción, el suyo).
  * @returns {Promise<void>}

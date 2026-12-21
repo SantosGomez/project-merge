@@ -35,6 +35,7 @@ import {
   nivelDeSeccionSeguimiento,
   puedeAbrirAjustes,
   vistaInicialDocumentos,
+  vistaInicialRh,
 } from '../utils/modulos.js'
 import { puedeVerHonorarios } from '../utils/honorarios.js'
 import { nivelEn } from '../utils/permisos.js'
@@ -53,6 +54,16 @@ const rutaDocumentos = (path, name, componente, seccion, titulo) => ({
   name,
   component: componente,
   meta: { requiereSesion: true, modulo: MODULOS.documentos, seccion, titulo },
+})
+
+/*
+ * Recursos Humanos (139): una vista por sección, cada una con su sección declarada (meta.seccion).
+ */
+const rutaRh = (path, name, componente, seccion, titulo) => ({
+  path: `rh/${path}`,
+  name,
+  component: componente,
+  meta: { requiereSesion: true, modulo: MODULOS.rh, seccion, titulo },
 })
 
 /*
@@ -219,6 +230,50 @@ const routes = [
           titulo: 'Visor de PDFs SAT',
         },
       },
+      // Entrada del módulo de Recursos Humanos: lleva a la primera sección con acceso.
+      {
+        path: 'rh',
+        name: 'rh',
+        redirect: () => {
+          const vista = vistaInicialRh(useSessionStore())
+          return vista ? { name: vista } : { name: 'modulos' }
+        },
+      },
+      rutaRh(
+        'mis-solicitudes',
+        'rh-mis-solicitudes',
+        () => import('../modulos/rh/pages/MisSolicitudesPage.vue'),
+        'mis_solicitudes',
+        'Mis solicitudes',
+      ),
+      rutaRh(
+        'aprobaciones',
+        'rh-aprobaciones',
+        () => import('../modulos/rh/pages/AprobacionesPage.vue'),
+        'aprobaciones',
+        'Aprobaciones',
+      ),
+      rutaRh(
+        'incapacidades',
+        'rh-incapacidades',
+        () => import('../modulos/rh/pages/IncapacidadesPage.vue'),
+        'incapacidades',
+        'Incapacidades',
+      ),
+      rutaRh(
+        'calendario-ausencias',
+        'rh-calendario-ausencias',
+        () => import('../modulos/rh/pages/CalendarioAusenciasPage.vue'),
+        'calendario_ausencias',
+        'Calendario de ausencias',
+      ),
+      rutaRh(
+        'ajustes-vacaciones',
+        'rh-vacaciones-ajustes',
+        () => import('../modulos/rh/pages/VacacionesAjustesPage.vue'),
+        'vacaciones_ajustes',
+        'Ajustes de vacaciones',
+      ),
       {
         path: 'juntas',
         name: 'juntas',
@@ -532,7 +587,7 @@ export default defineRouter((/* { store, ssrContext } */) => {
     // las vistas de seguimiento piden ese módulo (si la sesión ya trae la lista de módulos).
     if (sesion.autenticado && to.meta.requiereSesion === true && !to.meta.comun) {
       if (
-        ![MODULOS.documentos, MODULOS.sat].includes(to.meta.modulo) &&
+        ![MODULOS.documentos, MODULOS.sat, MODULOS.rh].includes(to.meta.modulo) &&
         sesion.modulos.length > 0 &&
         !sesion.tieneModulo(MODULOS.seguimiento)
       ) {

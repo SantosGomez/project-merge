@@ -81,6 +81,19 @@ const CATALOGO = {
       efirma: { administrador: 'edicion', contador: 'edicion' },
     },
   },
+  // Recursos Humanos (rebanada 139): como Documentos, el rol es propio del módulo (`usuario_modulos.rol`): `rh` gestiona
+  // y `empleado` solo pide y consulta. El administrador tiene el módulo siempre con el rol `rh`. Esta rebanada es solo el
+  // esqueleto: las secciones existen pero aún no tienen lógica de negocio.
+  rh: {
+    roles: ['rh', 'empleado'],
+    secciones: {
+      mis_solicitudes: { rh: 'edicion', empleado: 'edicion' },
+      aprobaciones: { rh: 'edicion' },
+      incapacidades: { rh: 'edicion' },
+      calendario_ausencias: { rh: 'lectura', empleado: 'lectura' },
+      vacaciones_ajustes: { rh: 'edicion' },
+    },
+  },
 };
 
 /**
@@ -105,6 +118,14 @@ const ROLES_QUE_PUEDEN_RECIBIR = {
     // Decisión del usuario (2026-12-08): el resumen de Documentos es solo del administrador.
     resumen: ['administrador'],
     borradores: ['contador'],
+  },
+  // Decisión del usuario (2026-12-21): solo RH aprueba. Las secciones de gestión (aprobar, incapacidades y ajustes de
+  // vacaciones) las puede recibir únicamente quien tiene el rol `rh` del módulo: un empleado no las gana por excepción.
+  // «Mis solicitudes» y «Calendario de ausencias» no se restringen (las tiene cualquier rol del módulo).
+  rh: {
+    aprobaciones: ['rh'],
+    incapacidades: ['rh'],
+    vacaciones_ajustes: ['rh'],
   },
 };
 
@@ -143,6 +164,9 @@ const NOMBRE_SECCION_RESTRINGIDA = {
   proyectos: 'Proyectos especiales',
   resumen: 'Resumen (Documentos)',
   borradores: 'Borradores de recepción',
+  aprobaciones: 'Aprobaciones',
+  incapacidades: 'Incapacidades',
+  vacaciones_ajustes: 'Ajustes de vacaciones',
 };
 const ROL_EN_PLURAL = {
   administrador: 'administradores',
@@ -150,6 +174,7 @@ const ROL_EN_PLURAL = {
   auxiliar: 'auxiliares',
   administrativo: 'administrativos',
   usuarios_de_sistema: 'usuarios de sistema',
+  rh: 'personal de Recursos Humanos',
 };
 
 /**
@@ -185,6 +210,12 @@ function puedeRecibirSeccion(modulo, rol, seccion) {
  */
 const MODULOS_CON_ROL_GENERAL = ['seguimiento', 'sat'];
 
+/**
+ * Módulos con rol propio en `usuario_modulos` (no el general de la cuenta): se asigna en «Permisos» y se puede quitar
+ * con `rol: null`. Documentos y Recursos Humanos.
+ */
+const MODULOS_CON_ROL_PROPIO = ['documentos', 'rh'];
+
 /** @returns {string[]} Módulos del catálogo. */
 function modulosDelCatalogo() {
   return Object.keys(CATALOGO);
@@ -218,6 +249,7 @@ module.exports = {
   CATALOGO,
   ROLES_QUE_PUEDEN_RECIBIR,
   MODULOS_CON_ROL_GENERAL,
+  MODULOS_CON_ROL_PROPIO,
   SOLO_EDICION,
   DEPENDE_DE,
   admiteLectura,

@@ -189,11 +189,14 @@ import {
   DATOS_MODULO,
   MODULOS,
   RUTA_DOCUMENTOS,
+  RUTA_RH,
   RUTA_SAT,
   mensajeSinAccesoModulo,
   puedeAbrirAjustes,
+  rolRhDe,
   rutaPrincipalSeguimiento,
   tieneAccesoDocumentos,
+  tieneAccesoRh,
   tieneAccesoSat,
   tieneAccesoSeguimiento,
 } from '../utils/modulos.js'
@@ -241,6 +244,15 @@ const modulos = computed(() => [
     destino: RUTA_SAT,
     rol: formatearRol(session.rol),
     imagen: imgSat,
+  },
+  // Recursos Humanos (139): sin foto por ahora, la tarjeta muestra su icono.
+  {
+    clave: MODULOS.rh,
+    ...DATOS_MODULO[MODULOS.rh],
+    tieneAcceso: tieneAccesoRh(session),
+    destino: RUTA_RH,
+    rol: rolRhDe(session.modulos),
+    imagen: null,
   },
 ])
 

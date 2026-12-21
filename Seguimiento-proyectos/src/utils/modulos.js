@@ -10,6 +10,7 @@ export const MODULOS = Object.freeze({
   seguimiento: 'seguimiento',
   documentos: 'documentos',
   sat: 'sat',
+  rh: 'rh',
 })
 
 /** Selector de módulos: pantalla a la que llega toda cuenta al entrar. */
@@ -20,6 +21,9 @@ export const RUTA_DOCUMENTOS = '/documentos'
 
 /** Pantalla de entrada del módulo de Monitoreo SAT. */
 export const RUTA_SAT = '/sat'
+
+/** Pantalla de entrada del módulo de Recursos Humanos (lleva a la primera sección con acceso). */
+export const RUTA_RH = '/rh'
 
 /** Datos de cada módulo para el selector y el menú. */
 export const DATOS_MODULO = Object.freeze({
@@ -37,6 +41,11 @@ export const DATOS_MODULO = Object.freeze({
     nombre: 'Monitoreo SAT',
     descripcion: 'Constancia, opinión 32-D y e.firma de los clientes',
     icono: 'verified_user',
+  }),
+  [MODULOS.rh]: Object.freeze({
+    nombre: 'Recursos Humanos',
+    descripcion: 'Permisos, vacaciones e incapacidades del equipo',
+    icono: 'groups',
   }),
 })
 
@@ -101,6 +110,94 @@ export const tieneAccesoDocumentos = (sesion) => {
 export const tieneAccesoSat = (sesion) =>
   (sesion?.modulos ?? []).some((m) => m.modulo === MODULOS.sat) &&
   nivelEn(sesion, MODULOS.sat, 'monitoreo') !== 'sin_acceso'
+
+/*
+ * Secciones de Recursos Humanos (139), en el orden del menú: cada una con su vista y los textos de su opción.
+ * Su nivel sale de los permisos de la sesión (`rh` en `permisos`).
+ */
+export const SECCIONES_RH = Object.freeze(
+  [
+    [
+      'mis_solicitudes',
+      'rh-mis-solicitudes',
+      '/rh/mis-solicitudes',
+      'Mis solicitudes',
+      'Permisos y vacaciones',
+      'edit_calendar',
+      'Ir a mis solicitudes',
+    ],
+    [
+      'aprobaciones',
+      'rh-aprobaciones',
+      '/rh/aprobaciones',
+      'Aprobaciones',
+      'Solicitudes por resolver',
+      'fact_check',
+      'Ir a aprobaciones',
+    ],
+    [
+      'incapacidades',
+      'rh-incapacidades',
+      '/rh/incapacidades',
+      'Incapacidades',
+      'Registro de incapacidades',
+      'medical_services',
+      'Ir a incapacidades',
+    ],
+    [
+      'calendario_ausencias',
+      'rh-calendario-ausencias',
+      '/rh/calendario-ausencias',
+      'Calendario de ausencias',
+      'Quién falta y cuándo',
+      'event_busy',
+      'Ir al calendario de ausencias',
+    ],
+    [
+      'vacaciones_ajustes',
+      'rh-vacaciones-ajustes',
+      '/rh/ajustes-vacaciones',
+      'Ajustes de vacaciones',
+      'Días y reglas de vacaciones',
+      'tune',
+      'Ir a los ajustes de vacaciones',
+    ],
+  ].map(([seccion, ruta, path, nombre, descripcion, icono, ariaLabel]) =>
+    Object.freeze({ seccion, ruta, path, nombre, descripcion, icono, ariaLabel }),
+  ),
+)
+
+/**
+ * Opciones del menú de Recursos Humanos a las que la sesión tiene acceso (al menos lectura), en el orden del menú.
+ * @param {{ permisos?: Object }|null} sesion - store de sesión.
+ */
+export const opcionesRh = (sesion) =>
+  SECCIONES_RH.filter(({ seccion }) => nivelEn(sesion, MODULOS.rh, seccion) !== 'sin_acceso')
+
+/**
+ * Primera vista de Recursos Humanos a la que la sesión tiene acceso.
+ * @param {{ permisos?: Object }|null} sesion - store de sesión.
+ * @returns {string|null} nombre de ruta, o null si no tiene ninguna sección.
+ */
+export const vistaInicialRh = (sesion) => opcionesRh(sesion)[0]?.ruta ?? null
+
+/**
+ * Si la cuenta puede abrir «Recursos Humanos» desde el selector: tiene el módulo y alguna sección con acceso.
+ * @param {{ modulos?: Array, permisos?: Object }|null} sesion - store de sesión.
+ */
+export const tieneAccesoRh = (sesion) =>
+  (sesion?.modulos ?? []).some((m) => m.modulo === MODULOS.rh) && vistaInicialRh(sesion) !== null
+
+const ROL_RH = Object.freeze({ rh: 'RH', empleado: 'Empleado' })
+
+/**
+ * Rol dentro de Recursos Humanos con su nombre legible, o null si no tiene el módulo.
+ * @param {Array<{ modulo: string, rol: string|null }>} modulos
+ */
+export const rolRhDe = (modulos) => {
+  const rh = (modulos ?? []).find((m) => m.modulo === MODULOS.rh)
+  return (rh && ROL_RH[rh.rol]) ?? null
+}
 
 /*
  * Secciones de Seguimiento (65d), en el orden del menú: cada una con su vista y los textos de su opción.

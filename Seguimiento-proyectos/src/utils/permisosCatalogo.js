@@ -82,6 +82,18 @@ export const CATALOGO = {
       efirma: { administrador: 'edicion', contador: 'edicion' },
     },
   },
+  // Recursos Humanos (rebanada 139): rol propio del módulo (`usuario_modulos.rol`): `rh` gestiona y `empleado` solo pide
+  // y consulta. El administrador tiene el módulo siempre con el rol `rh`.
+  rh: {
+    roles: ['rh', 'empleado'],
+    secciones: {
+      mis_solicitudes: { rh: 'edicion', empleado: 'edicion' },
+      aprobaciones: { rh: 'edicion' },
+      incapacidades: { rh: 'edicion' },
+      calendario_ausencias: { rh: 'lectura', empleado: 'lectura' },
+      vacaciones_ajustes: { rh: 'edicion' },
+    },
+  },
 }
 
 /** Secciones de un módulo, en orden; vacío si el módulo no existe. */
@@ -117,6 +129,12 @@ export const ROLES_QUE_PUEDEN_RECIBIR = {
     resumen: ['administrador'],
     borradores: ['contador'],
   },
+  // Solo RH aprueba: las secciones de gestión las puede recibir únicamente el rol `rh` del módulo.
+  rh: {
+    aprobaciones: ['rh'],
+    incapacidades: ['rh'],
+    vacaciones_ajustes: ['rh'],
+  },
 }
 
 /**
@@ -136,6 +154,7 @@ const ROL_EN_PLURAL = {
   auxiliar: 'auxiliares',
   administrativo: 'administrativos',
   usuarios_de_sistema: 'usuarios de sistema',
+  rh: 'personal de Recursos Humanos',
 }
 
 /** Texto con quiénes pueden tener una sección restringida, p. ej. «administradores y contadores». */

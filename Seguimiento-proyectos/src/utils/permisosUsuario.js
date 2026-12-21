@@ -13,6 +13,7 @@ export const NOMBRES_MODULO = Object.freeze({
   seguimiento: 'Seguimiento',
   documentos: 'Documentos',
   sat: 'Monitoreo SAT',
+  rh: 'Recursos Humanos',
 })
 
 /** Módulos cuyo rol es el general de la cuenta: se encienden y apagan sin elegir un rol propio. */
@@ -28,6 +29,14 @@ export const NOMBRES_ROL_DOCUMENTOS = Object.freeze({
 
 /** Rol que se propone al dar acceso a Documentos: el de menos permisos. */
 export const ROL_DOCUMENTOS_INICIAL = 'practicante'
+
+/** Módulos con rol propio en `usuario_modulos` (se elige en el diálogo y se quita con `rol: null`). */
+const MODULOS_CON_ROL_PROPIO = Object.freeze(['documentos', 'rh'])
+
+export const NOMBRES_ROL_RH = Object.freeze({ rh: 'RH', empleado: 'Empleado' })
+
+/** Rol que se propone al dar acceso a Recursos Humanos: el de menos permisos. */
+export const ROL_RH_INICIAL = 'empleado'
 
 const SECCIONES = Object.freeze({
   seguimiento: {
@@ -101,6 +110,28 @@ const SECCIONES = Object.freeze({
         'Subir la e.firma de un cliente para que el equipo del motor la registre. Con «Puede editar» sube y cancela solicitudes. Requiere tener también acceso a Monitoreo SAT.',
     },
   },
+  rh: {
+    mis_solicitudes: {
+      nombre: 'Mis solicitudes',
+      ayuda: 'Pedir permisos y vacaciones y ver el estado de las propias solicitudes.',
+    },
+    aprobaciones: {
+      nombre: 'Aprobaciones',
+      ayuda: 'Aprobar o rechazar las solicitudes del equipo. Solo personal de Recursos Humanos.',
+    },
+    incapacidades: {
+      nombre: 'Incapacidades',
+      ayuda: 'Registrar las incapacidades del equipo. Solo personal de Recursos Humanos.',
+    },
+    calendario_ausencias: {
+      nombre: 'Calendario de ausencias',
+      ayuda: 'Ver quién falta y cuándo.',
+    },
+    vacaciones_ajustes: {
+      nombre: 'Ajustes de vacaciones',
+      ayuda: 'Días de vacaciones y sus reglas. Solo personal de Recursos Humanos.',
+    },
+  },
 })
 
 export const OPCIONES_NIVEL = Object.freeze([
@@ -169,6 +200,11 @@ export const OPCIONES_ROL_DOCUMENTOS = Object.freeze(
   CATALOGO.documentos.roles.map((rol) => ({ value: rol, label: NOMBRES_ROL_DOCUMENTOS[rol] })),
 )
 
+/** Roles de Recursos Humanos para el selector, con su nombre legible. */
+export const OPCIONES_ROL_RH = Object.freeze(
+  CATALOGO.rh.roles.map((rol) => ({ value: rol, label: NOMBRES_ROL_RH[rol] })),
+)
+
 /**
  * Copia editable del detalle que entrega GET /ajustes/usuarios/:id/permisos.
  * @param {{ modulos: Array }} detalle
@@ -220,6 +256,25 @@ export const cambiarAccesoDocumentos = (form, tieneAcceso) => {
   aplicarRol(m)
 }
 
+/** Cambia el rol en Recursos Humanos; las secciones que seguían al rol siguen al rol nuevo. */
+export const cambiarRolRh = (form, rol) => {
+  const m = moduloDe(form, 'rh')
+  m.rol = rol
+  aplicarRol(m)
+}
+
+/**
+ * Da o quita el acceso a Recursos Humanos. Al darlo se propone el rol de menos permisos (empleado) y cada sección toma
+ * el nivel de ese rol; al quitarlo todas quedan sin acceso.
+ */
+export const cambiarAccesoRh = (form, tieneAcceso) => {
+  const m = moduloDe(form, 'rh')
+  m.tieneAcceso = tieneAcceso
+  m.rol = tieneAcceso ? (m.rol ?? ROL_RH_INICIAL) : null
+  for (const s of m.secciones) s.nivel = s.nivelDelRol
+  aplicarRol(m)
+}
+
 /**
  * Da o quita el acceso a Seguimiento (101). Apagar deja todas sus secciones en «Sin acceso» (se guardan como
  * excepción; el rol general no cambia); encender quita las excepciones y cada sección vuelve al nivel del rol.
@@ -266,19 +321,20 @@ export const hayCambiosDePermisos = (original, form) =>
 /**
  * Cuerpo del PUT con solo lo que cambió. Si cambia el rol en Documentos se mandan todas las
  * secciones del módulo, para que el servidor borre las excepciones que ya coinciden con el rol nuevo.
- * Seguimiento y Monitoreo SAT nunca mandan rol (lo da el rol general de la cuenta) y, apagados, mandan sus secciones en «Sin acceso».
+ * Documentos y Recursos Humanos mandan rol propio. Seguimiento y Monitoreo SAT nunca mandan rol (lo da el rol general de la cuenta) y, apagados, mandan sus secciones en «Sin acceso».
  * @returns {{ modulos: Array }}
  */
 export const cuerpoParaGuardar = (original, form) => {
   const modulos = []
   for (const m of form.modulos) {
     const antes = moduloDe(original, m.modulo)
-    if (m.modulo === 'documentos' && !m.tieneAcceso) {
+    if (MODULOS_CON_ROL_PROPIO.includes(m.modulo) && !m.tieneAcceso) {
       if (antes.tieneAcceso) modulos.push({ modulo: m.modulo, rol: null })
       continue
     }
     if (!m.tieneAcceso && !MODULOS_CON_ROL_GENERAL.includes(m.modulo)) continue
-    const rolCambio = m.modulo === 'documentos' && (m.rol !== antes.rol || !antes.tieneAcceso)
+    const rolCambio =
+      MODULOS_CON_ROL_PROPIO.includes(m.modulo) && (m.rol !== antes.rol || !antes.tieneAcceso)
     const secciones = m.secciones
       .filter((s, i) => rolCambio || s.nivel !== antes.secciones[i].nivel)
       .map((s) => ({ seccion: s.seccion, nivel: s.nivel }))
@@ -298,9 +354,10 @@ export const chipsDeModulos = (resumen) => {
   const modulos = [...(resumen?.modulos ?? [])].sort(
     (a, b) => orden.indexOf(a.modulo) - orden.indexOf(b.modulo),
   )
+  const nombreDelRol = { documentos: NOMBRES_ROL_DOCUMENTOS, rh: NOMBRES_ROL_RH }
   return modulos.map(({ modulo, rol }) =>
-    modulo === 'documentos' && rol
-      ? `${NOMBRES_MODULO[modulo]} · ${NOMBRES_ROL_DOCUMENTOS[rol] ?? rol}`
+    nombreDelRol[modulo] && rol
+      ? `${NOMBRES_MODULO[modulo]} · ${nombreDelRol[modulo][rol] ?? rol}`
       : (NOMBRES_MODULO[modulo] ?? modulo),
   )
 }

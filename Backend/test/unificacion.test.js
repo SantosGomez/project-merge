@@ -108,6 +108,7 @@ describe('unificación: módulos de cada cuenta', () => {
     await seedDatabase({ cuentasDemo: false });
     assert.deepStrictEqual(await modulosDeUsuario({ id: admin.id, rol: 'administrador' }), [
       { modulo: 'documentos', rol: 'administrador' },
+      { modulo: 'rh', rol: 'rh' },
       { modulo: 'sat', rol: 'administrador' },
       { modulo: 'seguimiento', rol: null },
     ]);
@@ -118,6 +119,7 @@ describe('unificación: módulos de cada cuenta', () => {
     await query("INSERT INTO usuario_modulos (usuario_id, modulo, rol) VALUES (?, 'documentos', 'sistemas')", [admin.id]);
     assert.deepStrictEqual(await modulosDeUsuario({ id: admin.id, rol: 'administrador' }), [
       { modulo: 'documentos', rol: 'sistemas' },
+      { modulo: 'rh', rol: 'rh' },
       { modulo: 'sat', rol: 'administrador' },
       { modulo: 'seguimiento', rol: null },
     ]);

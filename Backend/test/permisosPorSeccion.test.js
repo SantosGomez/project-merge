@@ -57,6 +57,8 @@ before(async () => {
   cuentas.objetivo = await crearUsuarioDePrueba('contador');
   // Cuenta aparte para las pruebas de Monitoreo SAT: así no alteran las filas de las demás.
   cuentas.sat = await crearUsuarioDePrueba('contador');
+  // Cuenta aparte para las pruebas de Recursos Humanos (139).
+  cuentas.rh = await crearUsuarioDePrueba('auxiliar');
 });
 
 after(async () => {
@@ -191,6 +193,99 @@ describe('Monitoreo SAT: acceso por cuenta (105)', () => {
       modulos: [{ modulo: 'sat', secciones: [{ seccion: 'inexistente', nivel: 'lectura' }] }],
     });
     assert.strictEqual(r.statusCode, 400);
+  });
+});
+
+describe('Recursos Humanos: acceso por cuenta (139)', () => {
+  const detalleRh = async (id) => (await pedir('administrador', 'GET', permisosDe(id))).body.modulos.find((m) => m.modulo === 'rh');
+
+  test('el administrador tiene Recursos Humanos por su rol aunque no esté en la tabla', async () => {
+    const rh = aplanar((await pedir('administrador', 'GET', permisosDe(cuentas.administrador.id))).body).rh;
+    assert.strictEqual(rh.rol, 'rh');
+    assert.strictEqual(rh.secciones.aprobaciones.nivel, 'edicion');
+    assert.strictEqual(rh.secciones.calendario_ausencias.nivel, 'lectura');
+    const perfil = await pedir('administrador', 'GET', '/auth/perfil');
+    assert.ok(perfil.body.modulos.some((m) => m.modulo === 'rh' && m.rol === 'rh'));
+    assert.strictEqual(perfil.body.permisos.rh.vacaciones_ajustes, 'edicion');
+  });
+
+  test('una cuenta sin el módulo lo ve apagado y sin acceso en todas sus secciones', async () => {
+    const rh = await detalleRh(cuentas.rh.id);
+    assert.strictEqual(rh.rol, null);
+    assert.strictEqual(rh.tieneAcceso, false);
+    for (const s of rh.secciones) assert.strictEqual(s.nivel, 'sin_acceso', s.seccion);
+  });
+
+  test('dar el rol empleado guarda la fila y la cuenta recibe los niveles de ese rol', async () => {
+    const id = cuentas.rh.id;
+    const r = await pedir('administrador', 'PUT', permisosDe(id), { modulos: [{ modulo: 'rh', rol: 'empleado' }] });
+    assert.strictEqual(r.statusCode, 200);
+    const filas = await query("SELECT rol FROM usuario_modulos WHERE usuario_id = ? AND modulo = 'rh'", [id]);
+    assert.deepStrictEqual(filas.map((f) => f.rol), ['empleado']);
+    const rh = aplanar((await pedir('administrador', 'GET', permisosDe(id))).body).rh;
+    assert.strictEqual(rh.rol, 'empleado');
+    assert.strictEqual(rh.secciones.mis_solicitudes.nivel, 'edicion');
+    assert.strictEqual(rh.secciones.calendario_ausencias.nivel, 'lectura');
+    assert.strictEqual(rh.secciones.aprobaciones.nivel, 'sin_acceso');
+  });
+
+  test('un empleado no recibe «Aprobaciones» ni siquiera con una excepción guardada', async () => {
+    const id = cuentas.rh.id;
+    await query(
+      "INSERT INTO usuario_permisos (usuario_id, modulo, seccion, nivel) VALUES (?, 'rh', 'aprobaciones', 'edicion') ON DUPLICATE KEY UPDATE nivel = 'edicion'",
+      [id],
+    );
+    const rh = aplanar((await pedir('administrador', 'GET', permisosDe(id))).body).rh;
+    assert.strictEqual(rh.secciones.aprobaciones.nivel, 'sin_acceso');
+    await query("DELETE FROM usuario_permisos WHERE usuario_id = ? AND modulo = 'rh'", [id]);
+  });
+
+  test('una excepción que baja una sección de un empleado se guarda', async () => {
+    const id = cuentas.rh.id;
+    const r = await pedir('administrador', 'PUT', permisosDe(id), {
+      modulos: [{ modulo: 'rh', secciones: [{ seccion: 'mis_solicitudes', nivel: 'lectura' }] }],
+    });
+    assert.strictEqual(r.statusCode, 200);
+    const rh = aplanar(r.body).rh;
+    assert.deepStrictEqual(
+      { nivel: rh.secciones.mis_solicitudes.nivel, p: rh.secciones.mis_solicitudes.personalizado },
+      { nivel: 'lectura', p: true },
+    );
+  });
+
+  test('un rol que no existe en Recursos Humanos se rechaza con 400', async () => {
+    for (const rol of ['contador', 'Empleado', 'inventado', 7]) {
+      const r = await pedir('administrador', 'PUT', permisosDe(cuentas.rh.id), { modulos: [{ modulo: 'rh', rol }] });
+      assert.strictEqual(r.statusCode, 400, String(rol));
+      assert.match(r.body.mensaje, /rh, empleado/);
+    }
+    const filas = await query("SELECT rol FROM usuario_modulos WHERE usuario_id = ? AND modulo = 'rh'", [cuentas.rh.id]);
+    assert.deepStrictEqual(filas.map((f) => f.rol), ['empleado']);
+  });
+
+  test('una sección que no existe en Recursos Humanos se rechaza con 400', async () => {
+    const r = await pedir('administrador', 'PUT', permisosDe(cuentas.rh.id), {
+      modulos: [{ modulo: 'rh', secciones: [{ seccion: 'monitoreo', nivel: 'lectura' }] }],
+    });
+    assert.strictEqual(r.statusCode, 400);
+  });
+
+  test('rol null quita el módulo a un empleado y borra sus excepciones; al administrador no', async () => {
+    const del = await pedir('administrador', 'PUT', permisosDe(cuentas.rh.id), { modulos: [{ modulo: 'rh', rol: null }] });
+    assert.strictEqual(del.statusCode, 200);
+    assert.strictEqual((await detalleRh(cuentas.rh.id)).tieneAcceso, false);
+    const filas = await query("SELECT 1 FROM usuario_permisos WHERE usuario_id = ? AND modulo = 'rh'", [cuentas.rh.id]);
+    assert.strictEqual(filas.length, 0);
+    const otroAdmin = await crearUsuarioDePrueba('administrador');
+    const r = await pedir('administrador', 'PUT', permisosDe(otroAdmin.id), { modulos: [{ modulo: 'rh', rol: null }] });
+    assert.strictEqual(r.statusCode, 400);
+  });
+
+  test('el resumen del directorio lista el módulo con su rol', async () => {
+    await pedir('administrador', 'PUT', permisosDe(cuentas.rh.id), { modulos: [{ modulo: 'rh', rol: 'rh' }] });
+    const r = await pedir('administrador', 'GET', '/ajustes/usuarios/permisos');
+    const fila = r.body.usuarios.find((u) => u.id === cuentas.rh.id);
+    assert.ok(fila.modulos.some((m) => m.modulo === 'rh' && m.rol === 'rh'));
   });
 });
 
@@ -414,7 +509,7 @@ describe('permisos en login y perfil', () => {
     }
     const perfil = await peticion(servidor.puerto, 'GET', '/auth/perfil', undefined, login.body.token);
     for (const cuerpo of [login.body, perfil.body]) {
-      assert.deepStrictEqual(Object.keys(cuerpo.permisos), ['seguimiento', 'documentos', 'sat']);
+      assert.deepStrictEqual(Object.keys(cuerpo.permisos), ['seguimiento', 'documentos', 'sat', 'rh']);
       assert.strictEqual(cuerpo.permisos.seguimiento.mi_trabajo, 'lectura');
       assert.strictEqual(cuerpo.permisos.seguimiento.mi_resumen, 'edicion');
       assert.strictEqual(cuerpo.permisos.seguimiento.resumen_equipo, 'sin_acceso');

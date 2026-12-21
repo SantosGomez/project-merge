@@ -6,6 +6,7 @@ const {
   NIVELES,
   CATALOGO,
   MODULOS_CON_ROL_GENERAL,
+  MODULOS_CON_ROL_PROPIO,
   seccionesDe,
   puedeRecibirSeccion,
   admiteLectura,
@@ -34,11 +35,12 @@ function validarCuerpo(cuerpo) {
       return { error: `El módulo «${item && item.modulo}» no existe` };
     }
     const normalizado = { modulo: item.modulo, secciones: [] };
-    // Solo Documentos tiene rol propio; en Seguimiento el rol es el general de la cuenta y no se cambia aquí.
-    if (item.modulo === 'documentos' && item.rol !== undefined) {
-      if (item.rol !== null && !CATALOGO.documentos.roles.includes(item.rol)) {
+    // Solo Documentos y Recursos Humanos tienen rol propio; en Seguimiento y Monitoreo SAT el rol es el general de la
+    // cuenta y no se cambia aquí.
+    if (MODULOS_CON_ROL_PROPIO.includes(item.modulo) && item.rol !== undefined) {
+      if (item.rol !== null && !CATALOGO[item.modulo].roles.includes(item.rol)) {
         return {
-          error: `El rol debe ser uno de: ${CATALOGO.documentos.roles.join(', ')}, o null para quitar el acceso`,
+          error: `El rol debe ser uno de: ${CATALOGO[item.modulo].roles.join(', ')}, o null para quitar el acceso`,
         };
       }
       normalizado.rol = item.rol;

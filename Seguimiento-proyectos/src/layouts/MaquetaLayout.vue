@@ -382,12 +382,15 @@ import {
   DATOS_MODULO,
   MODULOS,
   RUTA_DOCUMENTOS,
+  RUTA_RH,
   RUTA_SAT,
   nivelDeSeccionSeguimiento,
+  opcionesRh,
   opcionesSeguimiento,
   rutaPrincipalSeguimiento,
   seccionDeRuta,
   tieneAccesoDocumentos,
+  tieneAccesoRh,
   tieneAccesoSat,
   tieneAccesoSeguimiento,
 } from '../utils/modulos.js'
@@ -600,12 +603,29 @@ const enDocumentos = computed(
 // «Mi perfil» abierto desde Monitoreo SAT conserva ese módulo (menú y dock), igual que en documentos.
 const desdeSat = computed(() => route.name === 'mi-perfil' && route.query.desde === 'sat')
 const enSat = computed(() => route.meta?.modulo === MODULOS.sat || desdeSat.value)
+// «Mi perfil» abierto desde Recursos Humanos conserva ese módulo (menú y dock).
+const desdeRh = computed(() => route.name === 'mi-perfil' && route.query.desde === 'rh')
+const enRh = computed(() => route.meta?.modulo === MODULOS.rh || desdeRh.value)
 const nombreDelModulo = computed(() =>
   enDocumentos.value
     ? 'Recepción de documentos'
     : enSat.value
       ? 'Monitoreo SAT'
-      : 'Seguimiento de Proyectos',
+      : enRh.value
+        ? 'Recursos Humanos'
+        : 'Seguimiento de Proyectos',
+)
+/** Opciones del menú de Recursos Humanos con acceso (formato del dock y de la barra inferior). */
+const opcionesRhDelMenu = computed(() =>
+  opcionesRh(session).map((opcion) => ({
+    clave: opcion.ruta,
+    nombre: opcion.nombre,
+    descripcion: opcion.descripcion,
+    icono: opcion.icono,
+    to: { name: opcion.ruta },
+    ariaLabel: opcion.ariaLabel,
+    activa: route.name === opcion.ruta,
+  })),
 )
 /** Opciones del menú de Monitoreo SAT (formato del dock y de la barra inferior). */
 const opcionesSat = computed(() => [
@@ -630,7 +650,13 @@ const opcionesSat = computed(() => [
 ])
 const rutaPerfil = computed(() => ({
   name: 'mi-perfil',
-  query: enDocumentos.value ? { desde: 'documentos' } : enSat.value ? { desde: 'sat' } : undefined,
+  query: enDocumentos.value
+    ? { desde: 'documentos' }
+    : enSat.value
+      ? { desde: 'sat' }
+      : enRh.value
+        ? { desde: 'rh' }
+        : undefined,
 }))
 const opcionesDocumentos = computed(() => {
   const opcion = (clave, nombre, descripcion, icono, seccion) => ({
@@ -720,6 +746,9 @@ const opcionesDock = computed(() => {
   }
   if (enSat.value) {
     return opcionesSat.value
+  }
+  if (enRh.value) {
+    return opcionesRhDelMenu.value
   }
   const opcion = (clave, nombre, descripcion, icono, ruta, ariaLabel, activa) => ({
     clave,
@@ -847,7 +876,9 @@ const modulosDelMenu = computed(() => {
     ? MODULOS.documentos
     : enSat.value
       ? MODULOS.sat
-      : MODULOS.seguimiento
+      : enRh.value
+        ? MODULOS.rh
+        : MODULOS.seguimiento
   return [
     {
       clave: MODULOS.seguimiento,
@@ -860,6 +891,7 @@ const modulosDelMenu = computed(() => {
       destino: RUTA_DOCUMENTOS,
     },
     { clave: MODULOS.sat, tieneAcceso: tieneAccesoSat(session), destino: RUTA_SAT },
+    { clave: MODULOS.rh, tieneAcceso: tieneAccesoRh(session), destino: RUTA_RH },
   ]
     .filter((modulo) => modulo.tieneAcceso && modulo.destino)
     .map((modulo) => ({

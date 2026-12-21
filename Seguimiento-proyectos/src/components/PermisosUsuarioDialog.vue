@@ -158,6 +158,48 @@
                     </q-tooltip>
                   </q-select>
                 </div>
+                <div v-else-if="modulo.modulo === 'rh'" class="permisos-modulo__controles">
+                  <q-toggle
+                    :model-value="modulo.tieneAcceso"
+                    label="Tiene acceso"
+                    :disable="guardando || esAdministrador"
+                    @update:model-value="(valor) => cambiarAccesoRh(form, valor)"
+                  >
+                    <q-tooltip>
+                      {{
+                        esAdministrador
+                          ? 'Una cuenta administradora siempre tiene acceso a Recursos Humanos.'
+                          : 'Activa o quita el acceso de esta persona a Recursos Humanos.'
+                      }}
+                    </q-tooltip>
+                  </q-toggle>
+                  <q-select
+                    :model-value="modulo.rol"
+                    :options="OPCIONES_ROL_RH"
+                    label="Rol en RH"
+                    emit-value
+                    map-options
+                    outlined
+                    dense
+                    options-dense
+                    dropdown-icon="expand_more"
+                    popup-content-class="menu-seleccion-custom"
+                    transition-show="jump-down"
+                    transition-hide="jump-up"
+                    :transition-duration="180"
+                    class="selector-moderno permisos-modulo__rol"
+                    :disable="guardando || !modulo.tieneAcceso"
+                    @update:model-value="(rol) => cambiarRolRh(form, rol)"
+                    @popup-show="selectorAbierto = true"
+                    @popup-hide="selectorAbierto = false"
+                  >
+                    <template #prepend><q-icon name="badge" aria-hidden="true" /></template>
+                    <q-tooltip v-if="!selectorAbierto">
+                      RH aprueba y gestiona; Empleado pide y consulta. Abajo puedes cambiar
+                      secciones sueltas.
+                    </q-tooltip>
+                  </q-select>
+                </div>
               </div>
 
               <p v-if="modulo.modulo === 'seguimiento'" class="permisos-modulo__nota">
@@ -191,6 +233,20 @@
                 <template v-else>
                   Sin acceso a Monitoreo SAT. Activa «Tiene acceso» para que la sección tome el
                   nivel de su rol ({{ formatearRol(modulo.rol) }}).
+                </template>
+              </p>
+              <p v-else-if="modulo.modulo === 'rh'" class="permisos-modulo__nota">
+                <template v-if="esAdministrador">
+                  Es una cuenta administradora: siempre tiene acceso a Recursos Humanos con el rol
+                  RH. Puedes darle otro rol dentro del módulo.
+                </template>
+                <template v-else-if="!modulo.tieneAcceso">
+                  Sin acceso a Recursos Humanos. Activa «Tiene acceso» para elegir su rol y sus
+                  secciones.
+                </template>
+                <template v-else>
+                  Solo el rol RH aprueba solicitudes y gestiona incapacidades y vacaciones; un
+                  empleado pide y consulta.
                 </template>
               </p>
               <p v-else-if="esAdministrador" class="permisos-modulo__nota">
@@ -315,11 +371,14 @@ import { formatearRol } from '../utils/formateadores.js'
 import {
   NOMBRES_MODULO,
   OPCIONES_ROL_DOCUMENTOS,
+  OPCIONES_ROL_RH,
   ayudaDeSeccion,
   cambiarAccesoDocumentos,
+  cambiarAccesoRh,
   cambiarAccesoSat,
   cambiarAccesoSeguimiento,
   cambiarRolDocumentos,
+  cambiarRolRh,
   cuerpoParaGuardar,
   etiquetaNivel,
   formularioDesdeDetalle,
