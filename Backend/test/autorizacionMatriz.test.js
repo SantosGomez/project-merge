@@ -248,6 +248,14 @@ const MATRIZ = [
   // 124: exportar CSV e historial por celda; sin parámetros ambos dan 400
   ['GET', '/cumplimientos/exportar', [ADMIN, CONTADOR]],
   ['GET', '/cumplimientos/historial', [ADMIN, CONTADOR]],
+  // Recursos Humanos (rebanada 140): por rol solo el administrador (rol `rh` por su cuenta); los demás necesitan el módulo
+  // (lo prueba rhSolicitudes.test.js). Cuerpo vacío: el POST y el resolver dan 400, cancelar un id inexistente da 404 y el
+  // listado sin estado da 400.
+  ['GET', '/rh/solicitudes/mias', [ADMIN]],
+  ['POST', '/rh/solicitudes', [ADMIN], {}],
+  ['PATCH', '/rh/solicitudes/:x/cancelar', [ADMIN], {}],
+  ['GET', '/rh/solicitudes', [ADMIN]],
+  ['PATCH', '/rh/solicitudes/:x/resolver', [ADMIN], {}],
   // avisos push de cada equipo (cualquier sesión)
   ['GET', '/push/clave', TODOS],
   ['POST', '/push/suscripciones', TODOS, {}],

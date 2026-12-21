@@ -25,6 +25,7 @@ const honorarioRoutes = require('./routes/honorarioRoutes');
 const proyectoRoutes = require('./routes/proyectoRoutes');
 const cumplimientoRoutes = require('./routes/cumplimientoRoutes');
 const satRoutes = require('./routes/satRoutes');
+const rhRoutes = require('./routes/rhRoutes');
 const pushRoutes = require('./routes/pushRoutes');
 const { buildError } = require('./utils/errorUtils');
 const bitacora = require('./utils/bitacoraSeguridad');
@@ -147,6 +148,7 @@ function crearApp(opciones) {
   app.use('/cumplimientos', cumplimientoRoutes);
   app.use('/ajustes', ajustesRoutes);
   app.use('/push', pushRoutes);
+  app.use('/rh', rhRoutes);
 
   // Middleware 404: ruta no encontrada
   app.use((req, res) => {

@@ -212,6 +212,7 @@ async function seedDatabase({ cuentasDemo = debeSembrarCuentasDemo(process.env) 
   await migrarHonorarios();
   await migrarCumplimientos();
   await migrarSat();
+  await migrarRh();
   await migrarProyectos();
   await migrarProyectoEnRegistrosTiempo();
 
@@ -1096,6 +1097,37 @@ async function migrarSat() {
       clave VARCHAR(60) NOT NULL PRIMARY KEY,
       valor TEXT NOT NULL,
       actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
+}
+
+/**
+ * Rebanada 140: Recursos Humanos. Idempotente y sin borrar datos.
+ * - `rh_solicitudes`: solicitudes de permiso (por día completo o por horas) de cada persona. `tipo` queda abierto
+ *   para las vacaciones (141). Las horas van juntas o ambas NULL; el permiso por horas es de un solo día.
+ *   Se borran con su cuenta (CASCADE); si se borra quien resolvió, solo se pierde ese dato (SET NULL).
+ */
+async function migrarRh() {
+  await query(`
+    CREATE TABLE IF NOT EXISTS rh_solicitudes (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      usuario_id INT NOT NULL,
+      tipo VARCHAR(20) NOT NULL DEFAULT 'permiso',
+      fecha_inicio DATE NOT NULL,
+      fecha_fin DATE NOT NULL,
+      hora_inicio TIME NULL,
+      hora_fin TIME NULL,
+      motivo VARCHAR(500) NOT NULL,
+      estado ENUM('pendiente','aprobada','rechazada','cancelada') NOT NULL DEFAULT 'pendiente',
+      resuelto_por INT NULL,
+      resuelto_en DATETIME NULL,
+      motivo_rechazo VARCHAR(500) NULL,
+      creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      KEY idx_rh_solicitudes_usuario_estado (usuario_id, estado),
+      KEY idx_rh_solicitudes_estado_creado (estado, creado_en),
+      CONSTRAINT fk_rh_solicitudes_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+      CONSTRAINT fk_rh_solicitudes_resuelto_por FOREIGN KEY (resuelto_por) REFERENCES usuarios(id) ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
   `);
 }
