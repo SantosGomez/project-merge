@@ -144,6 +144,16 @@ describe('servicio listarAusencias', () => {
     ])
   })
 
+  it('con usuarioId pide solo las ausencias de esa persona (su agenda)', async () => {
+    const api = crearApiFalsa({ ausencias: [] })
+    await crearJuntaService({ api }).listarAusencias('2031-05-01', '2031-05-31', '7')
+    assert.deepEqual(api.llamadas[0].config.params, {
+      desde: '2031-05-01',
+      hasta: '2031-05-31',
+      usuario_id: '7',
+    })
+  })
+
   it('rechaza una respuesta sin la lista', async () => {
     await assert.rejects(
       crearJuntaService({ api: crearApiFalsa({}) }).listarAusencias('a', 'b'),
@@ -162,6 +172,14 @@ describe('estructura de las vistas', () => {
     assert.match(pagina, /listarAusencias/)
     assert.match(pagina, /cargarAusencias\(\)\s*\n\s*if \(vencimientosActivos/)
     assert.match(pagina, /:ausencias="ausenciasPorDia"/)
+  })
+
+  it('en la agenda de otra persona se piden y se muestran las ausencias de esa persona', () => {
+    assert.match(
+      pagina,
+      /listarAusencias\(rango\.value\.desde, rango\.value\.hasta, agendaId\.value\)/,
+    )
+    assert.doesNotMatch(pagina, /agendaId\.value\s*\?\s*\{\}\s*:\s*agruparAusenciasPorDia/)
   })
 
   it('mes, semana/día y año reciben las ausencias', () => {

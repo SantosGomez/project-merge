@@ -67,10 +67,12 @@ export const crearJuntaService = (opciones = {}) => {
    * propias con tipo y horario; ajenas con detalle solo si se puede ver el calendario de RH y, si no, como `ausente`.
    * @param {string} desde - AAAA-MM-DD.
    * @param {string} hasta - AAAA-MM-DD.
+   * @param {string|number} [usuarioId] - Si viene, solo las ausencias de esa persona (su agenda).
    * @returns {Promise<Array<{ persona: { id: number, nombre: string }, propia: boolean, tipo: string, fecha_inicio: string, fecha_fin: string, hora_inicio: string|null, hora_fin: string|null }>>}
    */
-  const listarAusencias = async (desde, hasta) => {
-    const { data } = await api.get('/juntas/ausencias', { params: { desde, hasta } })
+  const listarAusencias = async (desde, hasta, usuarioId) => {
+    const params = usuarioId ? { desde, hasta, usuario_id: usuarioId } : { desde, hasta }
+    const { data } = await api.get('/juntas/ausencias', { params })
     if (!Array.isArray(data?.ausencias)) throw crearErrorInesperado('las ausencias del calendario')
     return data.ausencias
   }

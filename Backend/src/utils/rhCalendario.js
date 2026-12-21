@@ -61,4 +61,21 @@ function limitesDeRango(desde, hasta) {
   return { desde, hasta };
 }
 
-module.exports = { limitesDelMes, limitesDeRango };
+/**
+ * Valida el filtro opcional `usuario_id` de las ausencias de «Mi Calendario»: ausente = sin filtro (null);
+ * si viene, un entero positivo en texto (no repetido).
+ * @returns {{ error: Object } | { usuarioId: number|null }}
+ */
+function personaDelFiltro(valor) {
+  if (valor === undefined) return { usuarioId: null };
+  if (typeof valor === 'string' && /^\d{1,10}$/.test(valor) && Number(valor) > 0) return { usuarioId: Number(valor) };
+  return {
+    errorPersona: buildError(
+      'La persona del calendario no es válida',
+      'las ausencias del calendario',
+      'Elige a la persona desde la lista e intenta de nuevo'
+    ),
+  };
+}
+
+module.exports = { limitesDelMes, limitesDeRango, personaDelFiltro };

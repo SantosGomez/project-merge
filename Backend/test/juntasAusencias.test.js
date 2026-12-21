@@ -280,3 +280,49 @@ describe('rangos', () => {
     assert.deepStrictEqual(fuera, []);
   });
 });
+
+describe('agenda de otra persona (usuario_id)', () => {
+  const de = (quien) => `${RUTA}&usuario_id=${cuentas[quien].id}`;
+
+  test('solo salen las ausencias de esa persona', async () => {
+    const r = await pedir('rh', de('ana'));
+    assert.strictEqual(r.statusCode, 200);
+    assert.ok(r.body.ausencias.length > 0);
+    assert.ok(r.body.ausencias.every((a) => a.persona.id === cuentas.ana.id));
+  });
+
+  test('con lectura en calendario_ausencias ve el detalle; sin ella, solo «ausente»', async () => {
+    const conDetalle = await pedir('rh', de('beto'));
+    assert.strictEqual(conDetalle.body.ausencias[0].tipo, 'permiso');
+    assert.strictEqual(conDetalle.body.ausencias[0].hora_inicio, '09:00');
+    const sinDetalle = await pedir('contadorSinRh', de('beto'));
+    assert.deepStrictEqual(sinDetalle.body.ausencias.map((a) => [a.tipo, a.hora_inicio, a.hora_fin, a.propia]), [['ausente', null, null, false]]);
+    assert.ok(!JSON.stringify(sinDetalle.body).includes('permiso'));
+  });
+
+  test('la propia agenda marca propia y trae detalle', async () => {
+    const r = await pedir('ana', de('ana'));
+    assert.ok(r.body.ausencias.length > 0);
+    assert.ok(r.body.ausencias.every((a) => a.propia === true && a.tipo === 'vacaciones'));
+  });
+
+  test('la incapacidad de una persona solo la ve quien lee la sección incapacidades', async () => {
+    const rh = await pedir('rh', de('celia'));
+    assert.deepStrictEqual(rh.body.ausencias.map((a) => a.tipo), ['incapacidad']);
+    for (const quien of ['contadorSinRh', 'beto', 'rhSinSalud']) {
+      const r = await pedir(quien, de('celia'));
+      assert.deepStrictEqual(r.body.ausencias, [], quien);
+    }
+  });
+
+  test('una persona sin ausencias da lista vacía', async () => {
+    assert.deepStrictEqual((await pedir('rh', de('contadorSinRh'))).body.ausencias, []);
+  });
+
+  test('un usuario_id inválido o repetido da 400', async () => {
+    for (const malo of ['abc', '0', '-3', '1.5', '1&usuario_id=2']) {
+      const r = await pedir('rh', `${RUTA}&usuario_id=${malo}`);
+      assert.strictEqual(r.statusCode, 400, malo);
+    }
+  });
+});

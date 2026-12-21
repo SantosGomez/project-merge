@@ -1,6 +1,6 @@
 const RhCalendarioModel = require('../models/RhCalendarioModel');
 const { detalleDeCuenta } = require('../models/PermisoModel');
-const { limitesDelMes, limitesDeRango } = require('../utils/rhCalendario');
+const { limitesDelMes, limitesDeRango, personaDelFiltro } = require('../utils/rhCalendario');
 
 /**
  * Calendario de ausencias de Recursos Humanos (rebanada 143). Las incapacidades son datos de salud: solo se consultan
@@ -36,11 +36,15 @@ async function listar(req, res) {
 async function listarParaMiCalendario(req, res) {
   const { error, desde, hasta } = limitesDeRango(req.query.desde, req.query.hasta);
   if (error) return res.status(400).json(error);
+  // Con `usuario_id` solo salen las ausencias de esa persona (su agenda); las reglas de privacidad son las mismas.
+  const { errorPersona, usuarioId } = personaDelFiltro(req.query.usuario_id);
+  if (errorPersona) return res.status(400).json(errorPersona);
   const [conIncapacidades, conDetalle] = await Promise.all([
     puedeVerIncapacidades(req),
     puedeVerSeccionDeRh(req, 'calendario_ausencias'),
   ]);
-  const filas = await RhCalendarioModel.ausenciasEntre(desde, hasta, conIncapacidades);
+  const todas = await RhCalendarioModel.ausenciasEntre(desde, hasta, conIncapacidades);
+  const filas = usuarioId === null ? todas : todas.filter((fila) => Number(fila.persona.id) === usuarioId);
   const ausencias = filas.map((fila) => {
     const propia = Number(fila.persona.id) === Number(req.user.id);
     if (propia || conDetalle || fila.tipo === 'incapacidad') return { ...fila, propia };

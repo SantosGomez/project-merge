@@ -628,13 +628,12 @@ watch(
 
 // --- ausencias de RH (rebanada 144) ------------------------------------------------------------------
 
-// Lo que decide qué se ve (tipo, horario o solo «Ausente») lo manda el servidor. Solo se muestran en tu agenda.
+// Lo que decide qué se ve (tipo, horario o solo «Ausente») lo manda el servidor. En la agenda de otra persona
+// llegan solo las ausencias de esa persona.
 const ausencias = ref([])
 let peticionDeAusencias = 0
 const ausenciasPorDia = computed(() =>
-  agendaId.value
-    ? {}
-    : agruparAusenciasPorDia(ausencias.value, rango.value.desde, rango.value.hasta),
+  agruparAusenciasPorDia(ausencias.value, rango.value.desde, rango.value.hasta),
 )
 
 /**
@@ -643,12 +642,8 @@ const ausenciasPorDia = computed(() =>
  */
 const cargarAusencias = async () => {
   const numero = ++peticionDeAusencias
-  if (agendaId.value) {
-    ausencias.value = []
-    return
-  }
   try {
-    const lista = await listarAusencias(rango.value.desde, rango.value.hasta)
+    const lista = await listarAusencias(rango.value.desde, rango.value.hasta, agendaId.value)
     if (numero === peticionDeAusencias) ausencias.value = lista
   } catch {
     if (numero === peticionDeAusencias) ausencias.value = []

@@ -49,3 +49,7 @@ Observaciones (sin bloquear):
 - Un `empleado` de RH tiene `calendario_ausencias: lectura` por omisión, así que ve tipo y horario de las ausencias de los demás (definido desde la 143). Quien no tiene RH ve solo «Ausente».
 - Un permiso por horas ajeno sale como «Ausente» de día completo para quien no tiene RH.
 - Año: sin texto visible por el tamaño de la celda; marca punteada y `aria-label` («N personas ausentes»).
+
+## Ampliación: agenda de otra persona (2026-12-21)
+
+Petición del usuario: al consultar la agenda de otra persona (`?agenda=`) también deben verse sus vacaciones e incapacidad, como en el calendario general. `GET /juntas/ausencias` acepta `usuario_id` opcional (entero positivo; inválido o repetido, 400) y devuelve solo las ausencias de esa persona; las reglas de privacidad son las mismas (propia con detalle; ajena con detalle solo con lectura en `calendario_ausencias`, si no «Ausente»; incapacidad solo con lectura en `incapacidades`). `JuntasPage.vue` ya no vacía las ausencias en `?agenda=` y pasa `agendaId` al servicio. Pruebas: 6 nuevas en `juntasAusencias.test.js` (21 en total; MINIMOS 21), 2 en `ausenciasEnCalendario.test.js`. Backend `verificarPruebas.js` OK (2057 pruebas), frontend `node --test` 3696, eslint y build OK. Sin probar en navegador.
