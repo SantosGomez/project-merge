@@ -76,6 +76,20 @@
         <template #day="{ scope }">
           <div class="calendario-juntas__dia">
             <template v-for="resumen in [resumenDelMes(scope.timestamp.date)]" :key="resumen.dia">
+              <template
+                v-for="franjas in [franjasDelMes(scope.timestamp.date)]"
+                :key="`ausencias-${franjas.dia}`"
+              >
+                <AusenciaFranja
+                  v-for="(ausencia, indice) in franjas.visibles"
+                  :key="`ausencia-${indice}`"
+                  formato="mes"
+                  :ausencia="ausencia"
+                />
+                <span v-if="franjas.restantes > 0" class="calendario-juntas__mas-ausentes"
+                  >+{{ franjas.restantes }} ausencias más</span
+                >
+              </template>
               <template v-for="elemento in resumen.visibles" :key="elemento.clave">
                 <q-btn
                   v-if="elemento.vencimiento"
@@ -158,6 +172,21 @@
         <template #head-day-event="{ scope }">
           <span v-if="scope.timestamp.current" class="sr-only">Hoy</span>
           <div
+            v-for="franjas in [franjasDelEncabezado(scope.timestamp.date)]"
+            :key="`ausencias-${franjas.dia}`"
+            v-show="franjas.visibles.length > 0"
+            class="calendario-juntas__vencimientos"
+          >
+            <AusenciaFranja
+              v-for="(ausencia, indice) in franjas.visibles"
+              :key="`ausencia-${indice}`"
+              :ausencia="ausencia"
+            />
+            <span v-if="franjas.restantes > 0" class="calendario-juntas__mas-ausentes"
+              >+{{ franjas.restantes }} ausencias más</span
+            >
+          </div>
+          <div
             v-if="hayEtiquetasArriba(scope.timestamp.date)"
             class="calendario-juntas__vencimientos"
           >
@@ -239,6 +268,7 @@ import { QCalendarMonth } from '@quasar/quasar-ui-qcalendar/QCalendarMonth'
 import '@quasar/quasar-ui-qcalendar/QCalendarDay.css'
 import '@quasar/quasar-ui-qcalendar/QCalendarMonth.css'
 
+import AusenciaFranja from './AusenciaFranja.vue'
 import BloqueJunta from './BloqueJunta.vue'
 import SemanaCalendario from './SemanaCalendario.vue'
 import { diasDeTira } from '../utils/calendarioAdministrador.js'
@@ -259,6 +289,7 @@ import {
   textoPeriodo,
   formatearFechaISO,
 } from '../utils/juntas.js'
+import { ausenciasDelDia, limitarAusencias } from '../utils/ausenciasEnCalendario.js'
 import { minutosDesdeInicioDeVista } from '../utils/proximaJunta.js'
 import {
   claseDeVencimiento,
@@ -302,6 +333,8 @@ const props = defineProps({
   resaltadaId: { type: [Number, String], default: null },
   /** Hoy en AAAA-MM-DD, para marcar el día actual en celular. */
   hoy: { type: String, default: '' },
+  /** Ausencias de RH por día (salida de `agruparAusenciasPorDia`); franjas de día completo, sin abrir nada. */
+  ausencias: { type: Object, default: () => ({}) },
 })
 
 const emit = defineEmits(['abrir-junta', 'nueva-junta', 'abrir-vencimiento', 'elegir-dia'])
@@ -410,6 +443,18 @@ const resumenDelMes = (dia) => ({
     })),
   ]),
 })
+
+// Mes: las ausencias de RH del día (3 como máximo) y cuántas quedan sin pintar.
+const franjasDelMes = (dia) => ({
+  dia,
+  ...limitarAusencias(ausenciasDelDia(props.ausencias, dia)),
+})
+
+// Semana (ancha): 3 como máximo por día; la vista Día, también en celular, muestra todas.
+const franjasDelEncabezado = (dia) => {
+  const lista = ausenciasDelDia(props.ausencias, dia)
+  return esSemanaCompleta.value ? franjasDelMes(dia) : { dia, visibles: lista, restantes: 0 }
+}
 
 // «+N más» abre la vista Día de esa fecha: la pantalla lee la vista y la fecha de la URL.
 const route = useRoute()
@@ -781,6 +826,13 @@ const alElegirHueco = ({ scope }) => {
   align-self: flex-start;
   min-height: 24px;
   font-size: 0.78rem;
+  font-weight: 700;
+}
+
+/* Mes: aviso de las ausencias que no caben (las 3 primeras ya están pintadas). Es solo texto. */
+.calendario-juntas__mas-ausentes {
+  color: var(--dg-texto-secundario);
+  font-size: 0.75rem;
   font-weight: 700;
 }
 

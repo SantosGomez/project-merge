@@ -28,4 +28,37 @@ function limitesDelMes(mes) {
   return { desde: `${partes[1]}-${partes[2]}-01`, hasta: `${partes[1]}-${partes[2]}-${String(ultimoDia).padStart(2, '0')}` };
 }
 
-module.exports = { limitesDelMes };
+const FECHA_VALIDA = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DIAS_MAXIMOS_DEL_RANGO = 400;
+
+/** @returns {{ anio: number, mes: number, dia: number } | null} Partes de una fecha AAAA-MM-DD real (años 2000 a 2100), o null. */
+function partesDeFecha(texto) {
+  const partes = typeof texto === 'string' ? FECHA_VALIDA.exec(texto) : null;
+  if (!partes) return null;
+  const [anio, mes, dia] = [Number(partes[1]), Number(partes[2]), Number(partes[3])];
+  if (anio < ANIO_MINIMO || anio > ANIO_MAXIMO || mes < 1 || mes > 12 || dia < 1) return null;
+  return dia <= new Date(anio, mes, 0).getDate() ? { anio, mes, dia } : null;
+}
+
+/**
+ * Valida el rango `desde`/`hasta` (AAAA-MM-DD, inclusivo) de las ausencias en «Mi Calendario» (rebanada 144):
+ * fechas reales, `desde` <= `hasta`, años 2000 a 2100 y como máximo 400 días. Sin `new Date('AAAA-MM-DD')`.
+ * @returns {{ error: Object } | { desde: string, hasta: string }}
+ */
+function limitesDeRango(desde, hasta) {
+  const inicio = partesDeFecha(desde);
+  const fin = partesDeFecha(hasta);
+  const dias = inicio && fin ? (Date.UTC(fin.anio, fin.mes - 1, fin.dia) - Date.UTC(inicio.anio, inicio.mes - 1, inicio.dia)) / 86400000 + 1 : NaN;
+  if (!(dias >= 1 && dias <= DIAS_MAXIMOS_DEL_RANGO)) {
+    return {
+      error: buildError(
+        'El rango de fechas no es válido',
+        'las ausencias del calendario',
+        `Usa desde y hasta como AAAA-MM-DD, con desde igual o anterior a hasta, entre ${ANIO_MINIMO} y ${ANIO_MAXIMO} y de máximo ${DIAS_MAXIMOS_DEL_RANGO} días`
+      ),
+    };
+  }
+  return { desde, hasta };
+}
+
+module.exports = { limitesDelMes, limitesDeRango };

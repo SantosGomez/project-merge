@@ -121,6 +121,7 @@ const MATRIZ = [
   ['GET', '/informes/tiempo', CONTADOR_O_AUXILIAR],
   // juntas del calendario
   ['GET', '/juntas/participantes-disponibles', CALENDARIO],
+  ['GET', '/juntas/ausencias', CALENDARIO],
   ['GET', '/juntas', CALENDARIO],
   ['GET', '/juntas/agenda/:x', CALENDARIO],
   ['POST', '/juntas', CALENDARIO, {}],

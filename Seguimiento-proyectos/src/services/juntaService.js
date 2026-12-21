@@ -63,6 +63,19 @@ export const crearJuntaService = (opciones = {}) => {
   }
 
   /**
+   * GET /juntas/ausencias?desde&hasta: ausencias aprobadas de RH para «Mi Calendario». El servidor decide el detalle:
+   * propias con tipo y horario; ajenas con detalle solo si se puede ver el calendario de RH y, si no, como `ausente`.
+   * @param {string} desde - AAAA-MM-DD.
+   * @param {string} hasta - AAAA-MM-DD.
+   * @returns {Promise<Array<{ persona: { id: number, nombre: string }, propia: boolean, tipo: string, fecha_inicio: string, fecha_fin: string, hora_inicio: string|null, hora_fin: string|null }>>}
+   */
+  const listarAusencias = async (desde, hasta) => {
+    const { data } = await api.get('/juntas/ausencias', { params: { desde, hasta } })
+    if (!Array.isArray(data?.ausencias)) throw crearErrorInesperado('las ausencias del calendario')
+    return data.ausencias
+  }
+
+  /**
    * GET /juntas/:id: una junta propia.
    * @param {number} id
    * @returns {Promise<Object>}
@@ -137,6 +150,7 @@ export const crearJuntaService = (opciones = {}) => {
   return {
     listar,
     agendaDe,
+    listarAusencias,
     obtener,
     crear,
     actualizar,
@@ -151,6 +165,7 @@ const servicioPorDefecto = crearJuntaService()
 
 export const listar = servicioPorDefecto.listar
 export const agendaDe = servicioPorDefecto.agendaDe
+export const listarAusencias = servicioPorDefecto.listarAusencias
 export const obtener = servicioPorDefecto.obtener
 export const crear = servicioPorDefecto.crear
 export const actualizar = servicioPorDefecto.actualizar

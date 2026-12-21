@@ -33,6 +33,11 @@
               :aria-label="nombreAccesible(dia)"
               @click="emit('elegir-dia', dia)"
             >
+              <span
+                v-if="ausenciasDelDia(ausencias, dia).length > 0"
+                class="anio-dia__ausencia"
+                aria-hidden="true"
+              ></span>
               <span class="anio-dia__numero">{{ Number(dia.slice(8)) }}</span>
               <span v-if="cuentas[dia] > 0" class="anio-dia__cuenta" aria-hidden="true">{{
                 cuentas[dia]
@@ -56,6 +61,7 @@ import {
   moverDiaEnAnio,
   textoDiaConJuntas,
 } from '../utils/juntas.js'
+import { ausenciasDelDia, textoDiaConAusencias } from '../utils/ausenciasEnCalendario.js'
 
 /*
  * Vista de año: 12 meses compactos de lunes a domingo. No pide datos: recibe el año y las juntas
@@ -74,6 +80,8 @@ const props = defineProps({
   hoy: { type: String, default: '' },
   /** Fecha elegida AAAA-MM-DD: el día que recibe el foco y el mes que se muestra al abrir. */
   fecha: { type: String, default: '' },
+  /** Ausencias de RH por día (salida de `agruparAusenciasPorDia`): marca de borde en el día y texto en su nombre accesible. */
+  ausencias: { type: Object, default: () => ({}) },
 })
 
 const emit = defineEmits(['elegir-dia'])
@@ -122,8 +130,12 @@ onMounted(() => {
   contenedor.value?.querySelector(`[data-mes="${mes}"]`)?.scrollIntoView({ block: 'center' })
 })
 
-const nombreAccesible = (dia) =>
-  `${textoDiaConJuntas(dia, cuentas.value[dia] ?? 0)}${dia === props.hoy ? ' (hoy)' : ''}. Abre ese día.`
+const nombreAccesible = (dia) => {
+  const ausentes = textoDiaConAusencias(
+    new Set(ausenciasDelDia(props.ausencias, dia).map((a) => a.persona.id)).size,
+  )
+  return `${textoDiaConJuntas(dia, cuentas.value[dia] ?? 0)}${ausentes ? `, ${ausentes}` : ''}${dia === props.hoy ? ' (hoy)' : ''}. Abre ese día.`
+}
 </script>
 
 <style scoped>
@@ -220,6 +232,15 @@ const nombreAccesible = (dia) =>
   z-index: 1;
   outline: 2px solid var(--dg-foco) !important;
   outline-offset: 2px;
+}
+
+.anio-dia__ausencia {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  left: 3px;
+  height: 0;
+  border-bottom: 3px dotted var(--dg-neutro-borde);
 }
 
 .anio-dia__cuenta {

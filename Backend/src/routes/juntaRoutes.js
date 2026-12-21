@@ -12,6 +12,7 @@ const {
   responderJunta,
   eliminarJunta,
 } = require('../controllers/JuntaController');
+const { listarParaMiCalendario } = require('../controllers/rhCalendarioController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 // Permisos por sección (65d): «Mi Calendario». Consultar pide lectura; crear, editar, borrar y responder, edición.
@@ -21,6 +22,9 @@ const editarCalendario = requierePermiso('seguimiento', 'calendario', 'edicion')
 
 // GET /juntas/participantes-disponibles — Cuentas que se pueden invitar (va antes que /:id)
 router.get('/participantes-disponibles', authenticateToken, verCalendario, asyncHandler(listarParticipantesDisponibles));
+
+// GET /juntas/ausencias?desde=&hasta= — Ausencias aprobadas de RH (rebanada 144); no pide el módulo RH: el servidor decide el detalle (va antes que /:id)
+router.get('/ausencias', authenticateToken, verCalendario, asyncHandler(listarParaMiCalendario));
 
 // GET /juntas?desde=&hasta= — Juntas propias que se cruzan con el rango
 router.get('/', authenticateToken, verCalendario, asyncHandler(listarJuntas));

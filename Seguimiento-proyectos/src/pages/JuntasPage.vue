@@ -298,6 +298,7 @@
           :juntas="juntas"
           :hoy="hoy"
           :fecha="fecha"
+          :ausencias="ausenciasPorDia"
           @elegir-dia="elegirDia"
         />
 
@@ -313,6 +314,7 @@
           :con-fin-de-semana="conFinDeSemana"
           :resaltada-id="juntaResaltadaId"
           :hoy="hoy"
+          :ausencias="ausenciasPorDia"
           @elegir-dia="fijarDia"
           @abrir-junta="abrirDetalle"
           @nueva-junta="abrirNueva"
@@ -362,8 +364,15 @@ import ScreenLoader from '../components/ScreenLoader.vue'
 import { listarAuditorias } from '../services/auditoriaService.js'
 import { getMisCasos } from '../services/caseService.js'
 import { getCasosImportantesCalendario } from '../services/counterService.js'
-import { agendaDe, listar, obtener, participantesDisponibles } from '../services/juntaService.js'
+import {
+  agendaDe,
+  listar,
+  listarAusencias,
+  obtener,
+  participantesDisponibles,
+} from '../services/juntaService.js'
 import { useSessionStore } from '../stores/session.js'
+import { agruparAusenciasPorDia } from '../utils/ausenciasEnCalendario.js'
 import { nivelEn } from '../utils/permisos.js'
 import {
   accionesDeAtendidos,
@@ -617,6 +626,40 @@ watch(
   () => cargar(),
 )
 
+// --- ausencias de RH (rebanada 144) ------------------------------------------------------------------
+
+// Lo que decide qué se ve (tipo, horario o solo «Ausente») lo manda el servidor. Solo se muestran en tu agenda.
+const ausencias = ref([])
+let peticionDeAusencias = 0
+const ausenciasPorDia = computed(() =>
+  agendaId.value
+    ? {}
+    : agruparAusenciasPorDia(ausencias.value, rango.value.desde, rango.value.hasta),
+)
+
+/**
+ * Pide las ausencias del rango visible. Un fallo se ignora: las juntas se ven igual, sin ausencias, y no
+ * se presenta como error. Solo vale la última petición.
+ */
+const cargarAusencias = async () => {
+  const numero = ++peticionDeAusencias
+  if (agendaId.value) {
+    ausencias.value = []
+    return
+  }
+  try {
+    const lista = await listarAusencias(rango.value.desde, rango.value.hasta)
+    if (numero === peticionDeAusencias) ausencias.value = lista
+  } catch {
+    if (numero === peticionDeAusencias) ausencias.value = []
+  }
+}
+
+watch(
+  () => `${rango.value.desde}|${rango.value.hasta}|${agendaId.value}`,
+  () => cargarAusencias(),
+)
+
 // --- vencimientos de casos --------------------------------------------------------------------------
 
 const mostrarVencimientos = ref(leerMostrarVencimientos(session.id))
@@ -688,6 +731,7 @@ const alVolverALaPestana = () => {
   if (document.visibilityState !== 'visible') return
   hoy.value = hoyISO()
   cargar({ silencioso: true })
+  cargarAusencias()
   if (vencimientosActivos.value) cargarVencimientos({ silencioso: true })
 }
 
@@ -707,6 +751,7 @@ onMounted(() => {
     cargar()
   }
   if (vencimientosActivos.value) cargarVencimientos()
+  cargarAusencias()
   cargarPersonas()
   abrirJuntaDeLaUrl()
   document.addEventListener('visibilitychange', alVolverALaPestana)
