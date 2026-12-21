@@ -8,7 +8,7 @@ const leer = (ruta) => readFileSync(new URL(`../src/modulos/sat/${ruta}`, import
 
 test('el diálogo de e.firma no dice que el RFC identifica al cliente mientras pide elegirlo', () => {
   const fuente = leer('components/SolicitudEfirmaDialog.vue')
-  const frase = 'El cliente se identifica'
+  const frase = 'se identifica por el RFC'
   const indice = fuente.indexOf(frase)
   assert.ok(indice > 0, 'la frase sigue existiendo fuera del caso de elegir cliente')
   const antes = fuente.slice(Math.max(0, indice - 400), indice)

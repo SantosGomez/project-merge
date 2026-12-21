@@ -15,7 +15,7 @@
           <p class="text-dg-texto-secundario q-ma-none">
             Elige los archivos de la e.firma de un cliente de tu cartera.
             <span v-if="!rfcSinCliente">
-              El cliente se identifica por el RFC del certificado.
+              Si no eliges el cliente, se identifica por el RFC del certificado.
             </span>
             Tus archivos se cifran en este navegador y solo el equipo que descarga del SAT puede
             abrirlos.
@@ -98,15 +98,21 @@
         </q-banner>
 
         <q-form class="solicitud-efirma__form" @submit.prevent="enviar">
-          <div v-if="rfcSinCliente">
+          <div>
             <label for="efirma-cliente" class="solicitud-efirma__label">
-              Cliente de tu cartera <span aria-hidden="true">*</span>
+              Cliente de tu cartera
+              <span v-if="rfcSinCliente" aria-hidden="true">*</span>
+              <span v-else>(opcional)</span>
             </label>
             <SelectorClienteCartera
               ref="campoCliente"
               input-id="efirma-cliente"
-              placeholder="Busca y elige el cliente"
-              requerido
+              :placeholder="
+                rfcSinCliente
+                  ? 'Busca y elige el cliente'
+                  : 'Busca y elige un cliente para asociar la e.firma'
+              "
+              :requerido="Boolean(rfcSinCliente)"
               :permitir-alta="false"
               ayuda-sin-resultados="Si el cliente no aparece, pide a un administrador que te lo asigne."
               :model-value="clienteId"
@@ -115,7 +121,7 @@
             />
           </div>
 
-          <div v-else class="solicitud-efirma__grid">
+          <div v-if="!rfcSinCliente" class="solicitud-efirma__grid">
             <div>
               <label for="efirma-cer" class="solicitud-efirma__label">
                 Certificado (.cer) <span aria-hidden="true">*</span>
@@ -278,7 +284,13 @@ const campoContrasena = ref(null)
 const erroresCampo = reactive({ cer: '', key: '', contrasena: '' })
 
 const hayDatosSinGuardar = computed(() =>
-  Boolean(archivoCer.value || archivoKey.value || contrasena.value || rfcSinCliente.value),
+  Boolean(
+    archivoCer.value ||
+    archivoKey.value ||
+    contrasena.value ||
+    rfcSinCliente.value ||
+    clienteId.value,
+  ),
 )
 
 const puedeEnviar = computed(
@@ -400,7 +412,7 @@ const mandarPaquete = async (idCliente = null) => {
     if (esRfcSinCliente(error)) {
       rfcSinCliente.value = { rfc: error.datos.rfc, titular: error.datos.titular }
       nextTick(() => campoCliente.value?.focus?.())
-    } else if (rfcSinCliente.value && esErrorDelClienteElegido(error)) {
+    } else if ((rfcSinCliente.value || clienteId.value) && esErrorDelClienteElegido(error)) {
       errorCliente.value = error.mensaje
     } else {
       mostrarErrorDelServidor(error)
@@ -457,7 +469,7 @@ const enviar = async () => {
     // Desde aquí la contraseña ya no se necesita: sale del estado antes de la petición.
     contrasena.value = ''
     paqueteCifrado = { cer_b64: aBase64(cer), ...cifrado }
-    await mandarPaquete()
+    await mandarPaquete(clienteId.value || null)
   } catch (error) {
     contrasena.value = ''
     mostrarErrorDelServidor(error)
