@@ -204,6 +204,7 @@ import { formatearRol } from '../utils/formateadores.js'
 import imgSeguimiento from '../assets/imagenes/organizacion-empresarial.jpg'
 import imgDocumentos from '../assets/imagenes/recepcionDocs.jpg'
 import imgSat from '../assets/imagenes/control-interno.jpg'
+import imgRh from '../assets/imagenes/RH_module.jpg'
 
 /*
  * Selector de módulo de la app unida (status-conta + Recepción de documentos). Toda cuenta llega
@@ -245,14 +246,14 @@ const modulos = computed(() => [
     rol: formatearRol(session.rol),
     imagen: imgSat,
   },
-  // Recursos Humanos (139): sin foto por ahora, la tarjeta muestra su icono.
+  // Recursos Humanos (139).
   {
     clave: MODULOS.rh,
     ...DATOS_MODULO[MODULOS.rh],
     tieneAcceso: tieneAccesoRh(session),
     destino: RUTA_RH,
     rol: rolRhDe(session.modulos),
-    imagen: null,
+    imagen: imgRh,
   },
 ])
 
