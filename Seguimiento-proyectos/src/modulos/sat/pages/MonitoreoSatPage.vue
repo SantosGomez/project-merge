@@ -162,7 +162,7 @@
         >
           <q-item-section>
             <q-item-label class="text-weight-bold monitoreo-sat__solicitud-cliente">
-              {{ solicitud.rfc }}
+              <span class="monitoreo-sat__solicitud-rfc">{{ solicitud.rfc }}</span>
               <span v-if="solicitud.nombre_cliente" class="text-weight-regular">
                 · {{ solicitud.nombre_cliente }}
               </span>
@@ -1136,8 +1136,26 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 
+/* El RFC va entero (nunca se parte); solo el nombre del cliente puede saltar de línea. */
 .monitoreo-sat__solicitud-cliente {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+.monitoreo-sat__solicitud-rfc {
+  white-space: nowrap;
+}
+
+/* En celular el botón baja debajo del contenido en vez de quitarle ancho. */
+@media (max-width: 599px) {
+  .monitoreo-sat__solicitud {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .monitoreo-sat__solicitud > .q-item__section--side {
+    padding-left: 0;
+    align-items: flex-start;
+  }
 }
 
 .monitoreo-sat__solicitud-estado {

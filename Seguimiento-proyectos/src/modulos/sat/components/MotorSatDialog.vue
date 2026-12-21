@@ -355,8 +355,8 @@ const archivoABase64 = (archivo) =>
   })
 
 const enfocarPrimerError = () => {
-  if (erroresCampo.cer) campoCer.value?.$el?.focus?.()
-  else if (erroresCampo.key) campoKey.value?.$el?.focus?.()
+  if (erroresCampo.cer) campoCer.value?.focus?.()
+  else if (erroresCampo.key) campoKey.value?.focus?.()
   else if (erroresCampo.contrasena) campoContrasena.value?.focus?.()
 }
 

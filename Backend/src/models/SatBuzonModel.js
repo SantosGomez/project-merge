@@ -111,7 +111,7 @@ async function crearSolicitudSiNoHayPendiente({
     await conexion.beginTransaction();
     try {
       // UPDATE condicional: solo si el cliente sigue sin RFC (otro RFC pudo llegar por otro candado).
-      const [u] = await conexion.query("UPDATE clientes SET rfc = ? WHERE id = ? AND (rfc IS NULL OR TRIM(rfc) = '')", [rfc, clienteId]);
+      const [u] = await conexion.query("UPDATE clientes SET rfc = ? WHERE id = ? AND (rfc IS NULL OR REGEXP_REPLACE(rfc, '[[:space:]]+', '') = '')", [rfc, clienteId]);
       if (u.affectedRows === 0) {
         await conexion.rollback();
         const [[actual]] = await conexion.query('SELECT rfc FROM clientes WHERE id = ?', [clienteId]);

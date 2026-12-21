@@ -672,6 +672,38 @@ describe('Buzón SAT: subir, consultar y cancelar solicitudes de e.firma', () =>
       assert.strictEqual(Number(n), 1);
       assert.strictEqual(await totalSolicitudes(), 1);
     });
+
+    test('un RFC que solo tiene espacios, tabulador o saltos de línea cuenta como vacío y se completa', async () => {
+      await ponerRfc(libre.id, '\t');
+      await ponerRfc(libre2.id, ' \r\n ');
+      const a = await subirSolicitud(tokenConta, cuerpo({ cliente_id: libre.id }));
+      assert.strictEqual(a.statusCode, 201, JSON.stringify(a.body));
+      assert.strictEqual(a.body.rfc_completado, true);
+      assert.strictEqual(await rfcDe(libre.id), RFC);
+      await query("DELETE FROM sat_solicitudes_efirma WHERE rfc LIKE 'ZZT%'");
+      await ponerRfc(libre.id, null);
+      const b = await subirSolicitud(tokenConta, cuerpo({ cliente_id: libre2.id }));
+      assert.strictEqual(b.statusCode, 201, JSON.stringify(b.body));
+      assert.strictEqual(await rfcDe(libre2.id), RFC);
+    });
+
+    test('el mismo cliente sin RFC con dos solicitudes a la vez de RFC distintos: una completa el RFC y la otra da 409 CLIENTE_CON_OTRO_RFC', async () => {
+      // Certificado público vigente de prueba para ZZT010101AA2 (el de arriba está vencido).
+      const cerVigente2 = Buffer.from(
+        'MIIDdzCCAl+gAwIBAgIUONU1dhmpG3U5jz+vKeA53vB9TCIwDQYJKoZIhvcNAQELBQAwSzEdMBsGA1UEAwwUWlogVEVTVCBaWlQwMTAxMDFBQTIxKjAoBgNVBC0MIVpaVDAxMDEwMUFBMiAvIFpaVFgwMTAxMDFIREZBQUEwMDAeFw0yNjAxMDEwMDAwMDBaFw0zNjEyMTgwMDAwMDBaMEsxHTAbBgNVBAMMFFpaIFRFU1QgWlpUMDEwMTAxQUEyMSowKAYDVQQtDCFaWlQwMTAxMDFBQTIgLyBaWlRYMDEwMTAxSERGQUFBMDAwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQC5Gc3U6CeADa4hENkKTM+0+i9H5R9B77FJtob5aIqGwSPuOIDD2j8OE4ByMk94B7ToG/ustMRCr/IeMJCa2XKBuKJaOqkEn2M7OCsUys8sUbYxDHn/ky9TblxVsAlTOe4iNoNvNOPSRYo0U5JvtRf9yDOFJE5UZUSMFV0mDoWzrYieoU1E1Za4/l2e0oEZsXxzsT7lCQvVbY6e/dsZktEF0jncKA7bXvj+va+9ySV3VzvyBeCpFuYmSHRD0tMWNriqiEBFN/tDeszlHeaQcAl0ONz7pUATyTvR/jmXW5ZqXIRhbxW/iGUhJk5+Dm5VFL32wzUhoBbyimk7q7oUzZARAgMBAAGjUzBRMB0GA1UdDgQWBBRX1fahUQD3UQtsOAE8+Fcj8peHbTAfBgNVHSMEGDAWgBRX1fahUQD3UQtsOAE8+Fcj8peHbTAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBAQApad8miWhSwHXqSl6ECA6OqxwK8wdXuSUAe4G483W3JSyb28XGNg7ZieqmgGjPXdUcW8Xa65v9jw2D52QyWfaUbalEg8Cya6MbT9jhgUCllj9VmixsCzGMSXy2qdi67ffadCA/Uz+dqemobbWyQj2g2XSmTJwrQUuLL/DzKNVgmN3EbGyOmf9xr6EDczomwKmrbM79p2FLWAcrHpnVkfxkh+tazKYVak5HsWaLBOE0KniyqO+1RhN63FGF3rynuHUH93oBb9t0YqoVQaIlT17UounHsBoZjObPub9EcAIEqsVfHEMBo3/BZXqdJ/STE6BXGM/PWVwWlMLw7bOE1qtx',
+        'base64'
+      );
+      const [a, b] = await Promise.all([
+        subirSolicitud(tokenConta, cuerpo({ cliente_id: libre.id })),
+        subirSolicitud(tokenConta, cuerpo({ cliente_id: libre.id, cer_b64: cerVigente2.toString('base64') })),
+      ]);
+      assert.deepStrictEqual([a.statusCode, b.statusCode].sort(), [201, 409], JSON.stringify([a.body, b.body]));
+      const perdedora = a.statusCode === 409 ? a : b;
+      assert.strictEqual(perdedora.body.codigo, 'CLIENTE_CON_OTRO_RFC');
+      const ganadora = a.statusCode === 201 ? RFC : 'ZZT010101AA2';
+      assert.strictEqual(await rfcDe(libre.id), ganadora);
+      assert.strictEqual(await totalSolicitudes(), 1);
+    });
   });
 });
 

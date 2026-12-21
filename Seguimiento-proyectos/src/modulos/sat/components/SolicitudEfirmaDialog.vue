@@ -13,9 +13,12 @@
         <div>
           <h2 class="solicitud-efirma__titulo">Registrar e.firma</h2>
           <p class="text-dg-texto-secundario q-ma-none">
-            Elige los archivos de la e.firma de un cliente de tu cartera. El cliente se identifica
-            por el RFC del certificado. Tus archivos se cifran en este navegador y solo el equipo
-            que descarga del SAT puede abrirlos.
+            Elige los archivos de la e.firma de un cliente de tu cartera.
+            <span v-if="!rfcSinCliente">
+              El cliente se identifica por el RFC del certificado.
+            </span>
+            Tus archivos se cifran en este navegador y solo el equipo que descarga del SAT puede
+            abrirlos.
           </p>
         </div>
         <q-btn
