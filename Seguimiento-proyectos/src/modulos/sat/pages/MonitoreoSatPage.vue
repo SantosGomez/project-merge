@@ -310,6 +310,12 @@
         <q-td :props="props">
           {{ props.row.nombre }}
           <TooltipRecortado>{{ props.row.nombre }}</TooltipRecortado>
+          <div v-if="sinRevisionReciente(props.row)">
+            <q-chip dense square class="bg-dg-aviso-fondo text-dg-aviso-texto">
+              <q-icon name="history" size="14px" aria-hidden="true" />
+              Sin revisión reciente · {{ fechaUltimaRevision(props.row) }}
+            </q-chip>
+          </div>
         </q-td>
       </template>
       <template #body-cell-acciones="props">
@@ -348,6 +354,12 @@
             <q-card-section>
               <div class="text-weight-bold">{{ props.row.nombre }}</div>
               <div class="text-caption text-dg-texto-secundario">{{ props.row.rfc }}</div>
+              <div v-if="sinRevisionReciente(props.row)">
+                <q-chip dense square class="bg-dg-aviso-fondo text-dg-aviso-texto">
+                  <q-icon name="history" size="14px" aria-hidden="true" />
+                  Sin revisión reciente · {{ fechaUltimaRevision(props.row) }}
+                </q-chip>
+              </div>
               <div class="monitoreo-sat__cliente-chips">
                 <q-chip dense square :class="claseConstancia(props.row.constancia)">
                   Constancia: {{ props.row.constancia === 'hoy' ? 'hoy' : 'pendiente' }}
@@ -439,6 +451,7 @@ import {
   opinionMostrada,
   ordenarOpinion,
   ordenarPorUrgencia,
+  sinRevisionReciente,
   tieneAlerta,
 } from '../logica/urgenciaSat.js'
 import { hayCifradoDisponible } from '../logica/cifrarEfirma.js'
@@ -533,6 +546,14 @@ const fechaOpinionAnterior = (fila) => {
   // Llega como ISO en UTC (o `AAAA-MM-DD HH:mm:ss` local): se lee completa para no cambiar de día por la zona.
   const f = new Date(String(fila.fechaRevision ?? '').replace(' ', 'T'))
   if (Number.isNaN(f.getTime())) return null
+  const dos = (n) => String(n).padStart(2, '0')
+  return `${dos(f.getDate())}-${dos(f.getMonth() + 1)}-${f.getFullYear()}`
+}
+
+/** Fecha DD-MM-AAAA de la última revisión del cliente; vacío si no hay una fecha válida. */
+const fechaUltimaRevision = (fila) => {
+  const f = new Date(String(fila.fechaRevision ?? '').replace(' ', 'T'))
+  if (Number.isNaN(f.getTime())) return ''
   const dos = (n) => String(n).padStart(2, '0')
   return `${dos(f.getDate())}-${dos(f.getMonth() + 1)}-${f.getFullYear()}`
 }

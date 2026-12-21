@@ -39,3 +39,30 @@ const PESO_OPINION = { negativo: 0, pendiente: 1, positivo: 2 }
 /** Comparador de la columna «Opinión 32-D»: negativo, pendiente y positivo. */
 export const ordenarOpinion = (a, b) =>
   (PESO_OPINION[opinionMostrada(a)] ?? 1) - (PESO_OPINION[opinionMostrada(b)] ?? 1)
+
+/** Días hábiles (lunes a viernes) sin revisión a partir de los cuales un cliente sale como «Sin revisión reciente». */
+export const DIAS_HABILES_SIN_REVISION = 3
+
+/**
+ * Días hábiles (lunes a viernes) transcurridos desde el día de la revisión, sin contarlo, hasta hoy inclusive.
+ * No considera días festivos. Devuelve null si la fecha no es válida.
+ * La fecha llega como ISO en UTC o como `AAAA-MM-DD HH:mm:ss` local: se lee completa para no cambiar de día.
+ */
+export function diasHabilesSinRevision(fechaRevision, hoy = new Date()) {
+  const revision = new Date(String(fechaRevision ?? '').replace(' ', 'T'))
+  if (!fechaRevision || Number.isNaN(revision.getTime())) return null
+  const cursor = new Date(revision.getFullYear(), revision.getMonth(), revision.getDate())
+  const fin = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())
+  let dias = 0
+  for (cursor.setDate(cursor.getDate() + 1); cursor <= fin; cursor.setDate(cursor.getDate() + 1)) {
+    const diaSemana = cursor.getDay()
+    if (diaSemana !== 0 && diaSemana !== 6) dias += 1
+  }
+  return dias
+}
+
+/** El cliente lleva más de 3 días hábiles sin una revisión del programa (desactivado, borrado o con fallas). */
+export const sinRevisionReciente = (fila, hoy = new Date()) => {
+  const dias = diasHabilesSinRevision(fila?.fechaRevision, hoy)
+  return dias !== null && dias > DIAS_HABILES_SIN_REVISION
+}

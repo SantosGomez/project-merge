@@ -5,6 +5,8 @@ import {
   tieneAlerta,
   ordenarPorUrgencia,
   ordenarOpinion,
+  diasHabilesSinRevision,
+  sinRevisionReciente,
 } from '../src/modulos/sat/logica/urgenciaSat.js'
 
 // Fila mínima como la que devuelve GET /sat/resumen.
@@ -76,4 +78,37 @@ test('al ordenar la columna de opinión: negativo, pendiente y positivo', () => 
   const positivo = fila()
   const lista = [positivo, pendiente, negativo].sort((a, b) => ordenarOpinion(a, b))
   assert.deepEqual(lista, [negativo, pendiente, positivo])
+})
+
+// Rebanada 138: «Sin revisión reciente» = más de 3 días hábiles (lunes a viernes) desde la última revisión.
+const dia = (d) => new Date(2026, 11, d, 10, 0, 0) // diciembre de 2026: el 14 es lunes
+
+test('los días hábiles sin revisión no cuentan sábados ni domingos ni el día de la revisión', () => {
+  assert.equal(diasHabilesSinRevision('2026-12-14 08:00:00', dia(14)), 0)
+  assert.equal(diasHabilesSinRevision('2026-12-14 08:00:00', dia(17)), 3)
+  assert.equal(diasHabilesSinRevision('2026-12-18 08:00:00', dia(21)), 1) // viernes → lunes
+  assert.equal(diasHabilesSinRevision('2026-12-19 08:00:00', dia(23)), 3) // sábado → miércoles
+})
+
+test('sin revisión reciente: hasta 3 días hábiles es reciente y a partir del cuarto no', () => {
+  assert.equal(sinRevisionReciente(fila({ fechaRevision: '2026-12-14 08:00:00' }), dia(17)), false)
+  assert.equal(sinRevisionReciente(fila({ fechaRevision: '2026-12-14 08:00:00' }), dia(18)), true)
+  assert.equal(sinRevisionReciente(fila({ fechaRevision: '2026-12-18 08:00:00' }), dia(23)), false)
+  assert.equal(sinRevisionReciente(fila({ fechaRevision: '2026-12-18 08:00:00' }), dia(24)), true)
+})
+
+test('el fin de semana no hace vieja una revisión del viernes', () => {
+  assert.equal(sinRevisionReciente(fila({ fechaRevision: '2026-12-18 07:00:00' }), dia(20)), false)
+})
+
+test('sin fecha válida o con fecha futura no se marca como sin revisión reciente', () => {
+  assert.equal(diasHabilesSinRevision(undefined, dia(18)), null)
+  assert.equal(diasHabilesSinRevision('no es fecha', dia(18)), null)
+  assert.equal(sinRevisionReciente(fila(), dia(18)), false)
+  assert.equal(diasHabilesSinRevision('2026-12-21 08:00:00', dia(18)), 0)
+})
+
+test('acepta la fecha ISO con zona horaria que también devuelve la API', () => {
+  const iso = new Date(2026, 11, 14, 9, 0, 0).toISOString()
+  assert.equal(diasHabilesSinRevision(iso, dia(17)), 3)
 })
