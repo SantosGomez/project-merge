@@ -22,6 +22,42 @@
         </p>
       </q-card-section>
 
+      <q-tabs
+        v-if="form"
+        v-model="pestana"
+        align="left"
+        mobile-arrows
+        outside-arrows
+        active-color="primary"
+        indicator-color="primary"
+        class="permisos-pestanas"
+      >
+        <q-tab
+          v-for="modulo in form.modulos"
+          :key="modulo.modulo"
+          :name="modulo.modulo"
+          no-caps
+          class="permisos-pestana"
+        >
+          <div class="permisos-pestana__contenido">
+            <span>{{ NOMBRES_MODULO[modulo.modulo] }}</span>
+            <q-badge
+              v-if="excepcionesDe(modulo) > 0"
+              color="dg-aviso-fondo"
+              text-color="dg-aviso-texto"
+              :label="excepcionesDe(modulo)"
+              :aria-label="`${excepcionesDe(modulo)} secciones distintas del rol`"
+            >
+              <q-tooltip>Secciones con un nivel distinto al de su rol</q-tooltip>
+            </q-badge>
+            <template v-if="!modulo.tieneAcceso">
+              <q-icon name="block" size="xs" aria-hidden="true" />
+              <span class="sr-only">Sin acceso</span>
+            </template>
+          </div>
+        </q-tab>
+      </q-tabs>
+
       <q-card-section class="permisos-dialogo__cuerpo">
         <q-skeleton v-if="cargando" type="rect" height="160px" />
         <div v-else-if="error" class="error-banner permisos-dialogo__error" role="alert">
@@ -38,174 +74,68 @@
         </div>
 
         <template v-else-if="form">
-          <q-card
-            v-for="modulo in form.modulos"
-            :key="modulo.modulo"
-            flat
-            bordered
-            class="permisos-modulo"
-          >
-            <div class="permisos-modulo__cabecera">
-              <h3 class="permisos-modulo__titulo">{{ NOMBRES_MODULO[modulo.modulo] }}</h3>
-              <div v-if="modulo.modulo === 'seguimiento'" class="permisos-modulo__controles">
-                <q-toggle
-                  :model-value="modulo.tieneAcceso"
-                  label="Tiene acceso"
-                  :disable="guardando || esAdministrador || esSistemas"
-                  @update:model-value="(valor) => cambiarAccesoSeguimiento(form, valor)"
-                >
-                  <q-tooltip>
-                    {{
-                      esAdministrador
-                        ? 'Una cuenta administradora siempre tiene acceso a Seguimiento.'
-                        : esSistemas
-                          ? 'Sistemas entra a Seguimiento por sus secciones; cámbialas abajo.'
-                          : 'Quita o devuelve el acceso de esta persona a Seguimiento. No cambia su rol general.'
-                    }}
-                  </q-tooltip>
-                </q-toggle>
-              </div>
-              <div v-else-if="modulo.modulo === 'sat'" class="permisos-modulo__controles">
-                <q-toggle
-                  :model-value="modulo.tieneAcceso"
-                  label="Tiene acceso"
-                  :disable="guardando || esAdministrador"
-                  @update:model-value="(valor) => cambiarAccesoSat(form, valor)"
-                >
-                  <q-tooltip>
-                    {{
-                      esAdministrador
-                        ? 'Una cuenta administradora siempre tiene acceso a Monitoreo SAT.'
-                        : 'Quita o devuelve el acceso de esta persona a Monitoreo SAT. No cambia su rol general.'
-                    }}
-                  </q-tooltip>
-                </q-toggle>
-              </div>
-              <div v-else-if="modulo.modulo === 'documentos'" class="permisos-modulo__controles">
-                <q-toggle
-                  :model-value="modulo.tieneAcceso"
-                  label="Tiene acceso"
-                  :disable="guardando || esAdministrador"
-                  @update:model-value="(valor) => cambiarAccesoDocumentos(form, valor)"
-                >
-                  <q-tooltip>
-                    {{
-                      esAdministrador
-                        ? 'Una cuenta administradora siempre tiene acceso a Documentos.'
-                        : 'Activa o quita el acceso de esta persona a Recepción de documentos.'
-                    }}
-                  </q-tooltip>
-                </q-toggle>
-                <q-select
-                  :model-value="modulo.rol"
-                  :options="OPCIONES_ROL_DOCUMENTOS"
-                  label="Rol en Documentos"
-                  emit-value
-                  map-options
-                  outlined
-                  dense
-                  options-dense
-                  dropdown-icon="expand_more"
-                  popup-content-class="menu-seleccion-custom"
-                  transition-show="jump-down"
-                  transition-hide="jump-up"
-                  :transition-duration="180"
-                  class="selector-moderno permisos-modulo__rol"
-                  :disable="guardando || !modulo.tieneAcceso"
-                  @update:model-value="(rol) => cambiarRolDocumentos(form, rol)"
-                  @popup-show="selectorAbierto = true"
-                  @popup-hide="selectorAbierto = false"
-                >
-                  <template #prepend><q-icon name="badge" aria-hidden="true" /></template>
-                  <q-tooltip v-if="!selectorAbierto">
-                    El rol da el nivel de cada sección; abajo puedes cambiar secciones sueltas.
-                  </q-tooltip>
-                </q-select>
-              </div>
-            </div>
-
-            <p v-if="modulo.modulo === 'seguimiento'" class="permisos-modulo__nota">
-              <template v-if="esAdministrador">
-                Es una cuenta administradora: siempre tiene acceso a Seguimiento. Aquí solo ajustas
-                cada sección.
-              </template>
-              <template v-else-if="esSistemas">
-                Sistemas entra a Seguimiento solo por las secciones de abajo (por su rol, Mi
-                Calendario). Para quitárselo, cambia esas secciones; su rol general no cambia.
-              </template>
-              <template v-else-if="modulo.tieneAcceso">
-                Su rol general es {{ formatearRol(modulo.rol) }} y no cambia. Si quitas el acceso,
-                todas las secciones quedan en «Sin acceso»; al volver a darlo, cada una regresa al
-                nivel de su rol.
-              </template>
-              <template v-else>
-                Sin acceso a Seguimiento. Activa «Tiene acceso» para que cada sección vuelva al
-                nivel de su rol ({{ formatearRol(modulo.rol) }}).
-              </template>
-            </p>
-            <p v-else-if="modulo.modulo === 'sat'" class="permisos-modulo__nota">
-              <template v-if="esAdministrador">
-                Es una cuenta administradora: siempre tiene acceso a Monitoreo SAT. Aquí solo
-                ajustas la sección.
-              </template>
-              <template v-else-if="modulo.tieneAcceso">
-                Su rol general es {{ formatearRol(modulo.rol) }} y no cambia. Si quitas el acceso,
-                la sección queda en «Sin acceso»; al volver a darlo, regresa al nivel de su rol.
-              </template>
-              <template v-else>
-                Sin acceso a Monitoreo SAT. Activa «Tiene acceso» para que la sección tome el nivel
-                de su rol ({{ formatearRol(modulo.rol) }}).
-              </template>
-            </p>
-            <p v-else-if="esAdministrador" class="permisos-modulo__nota">
-              Es una cuenta administradora: siempre tiene acceso a Documentos. Puedes darle otro rol
-              dentro del módulo.
-            </p>
-            <p v-else-if="!modulo.tieneAcceso" class="permisos-modulo__nota">
-              Sin acceso a Documentos. Activa «Tiene acceso» para elegir su rol y sus secciones.
-            </p>
-
-            <q-list separator class="permisos-modulo__lista">
-              <q-item
-                v-for="seccion in modulo.secciones"
-                :key="seccion.seccion"
-                class="permisos-seccion"
-              >
-                <q-item-section class="permisos-seccion__texto">
-                  <q-item-label class="permisos-seccion__nombre">
-                    {{ nombreDeSeccion(modulo.modulo, seccion.seccion) }}
-                  </q-item-label>
-                  <q-item-label caption>
-                    {{ ayudaDeSeccion(modulo.modulo, seccion.seccion) }}
-                  </q-item-label>
-                  <q-item-label caption class="permisos-seccion__rol">
-                    Según su rol: {{ etiquetaNivel(seccion.nivelDelRol) }}
-                    <q-chip
-                      v-if="modulo.tieneAcceso && seccion.nivel !== seccion.nivelDelRol"
-                      dense
-                      square
-                      icon="tune"
-                      color="dg-aviso-fondo"
-                      text-color="dg-aviso-texto"
-                      label="Distinto del rol"
-                      class="permisos-seccion__distinto"
-                    />
-                  </q-item-label>
-                  <q-item-label
-                    v-if="notaDeSeccion(modulo.modulo, modulo.rol, seccion.seccion)"
-                    caption
-                    class="permisos-seccion__nota"
+          <q-tab-panels v-model="pestana" animated class="permisos-paneles">
+            <q-tab-panel
+              v-for="modulo in form.modulos"
+              :key="modulo.modulo"
+              :name="modulo.modulo"
+              class="permisos-modulo"
+            >
+              <div class="permisos-modulo__cabecera">
+                <h3 class="permisos-modulo__titulo">{{ NOMBRES_MODULO[modulo.modulo] }}</h3>
+                <div v-if="modulo.modulo === 'seguimiento'" class="permisos-modulo__controles">
+                  <q-toggle
+                    :model-value="modulo.tieneAcceso"
+                    label="Tiene acceso"
+                    :disable="guardando || esAdministrador || esSistemas"
+                    @update:model-value="(valor) => cambiarAccesoSeguimiento(form, valor)"
                   >
-                    {{ notaDeSeccion(modulo.modulo, modulo.rol, seccion.seccion) }}
-                  </q-item-label>
-                </q-item-section>
-                <q-item-section class="permisos-seccion__control">
+                    <q-tooltip>
+                      {{
+                        esAdministrador
+                          ? 'Una cuenta administradora siempre tiene acceso a Seguimiento.'
+                          : esSistemas
+                            ? 'Sistemas entra a Seguimiento por sus secciones; cámbialas abajo.'
+                            : 'Quita o devuelve el acceso de esta persona a Seguimiento. No cambia su rol general.'
+                      }}
+                    </q-tooltip>
+                  </q-toggle>
+                </div>
+                <div v-else-if="modulo.modulo === 'sat'" class="permisos-modulo__controles">
+                  <q-toggle
+                    :model-value="modulo.tieneAcceso"
+                    label="Tiene acceso"
+                    :disable="guardando || esAdministrador"
+                    @update:model-value="(valor) => cambiarAccesoSat(form, valor)"
+                  >
+                    <q-tooltip>
+                      {{
+                        esAdministrador
+                          ? 'Una cuenta administradora siempre tiene acceso a Monitoreo SAT.'
+                          : 'Quita o devuelve el acceso de esta persona a Monitoreo SAT. No cambia su rol general.'
+                      }}
+                    </q-tooltip>
+                  </q-toggle>
+                </div>
+                <div v-else-if="modulo.modulo === 'documentos'" class="permisos-modulo__controles">
+                  <q-toggle
+                    :model-value="modulo.tieneAcceso"
+                    label="Tiene acceso"
+                    :disable="guardando || esAdministrador"
+                    @update:model-value="(valor) => cambiarAccesoDocumentos(form, valor)"
+                  >
+                    <q-tooltip>
+                      {{
+                        esAdministrador
+                          ? 'Una cuenta administradora siempre tiene acceso a Documentos.'
+                          : 'Activa o quita el acceso de esta persona a Recepción de documentos.'
+                      }}
+                    </q-tooltip>
+                  </q-toggle>
                   <q-select
-                    v-model="seccion.nivel"
-                    :options="
-                      opcionesDeNivel(modulo.modulo, modulo.rol, seccion.seccion, seccion.nivel)
-                    "
-                    :aria-label="`Nivel de acceso a ${nombreDeSeccion(modulo.modulo, seccion.seccion)}`"
+                    :model-value="modulo.rol"
+                    :options="OPCIONES_ROL_DOCUMENTOS"
+                    label="Rol en Documentos"
                     emit-value
                     map-options
                     outlined
@@ -216,21 +146,128 @@
                     transition-show="jump-down"
                     transition-hide="jump-up"
                     :transition-duration="180"
-                    class="selector-moderno"
+                    class="selector-moderno permisos-modulo__rol"
                     :disable="guardando || !modulo.tieneAcceso"
+                    @update:model-value="(rol) => cambiarRolDocumentos(form, rol)"
                     @popup-show="selectorAbierto = true"
                     @popup-hide="selectorAbierto = false"
                   >
+                    <template #prepend><q-icon name="badge" aria-hidden="true" /></template>
                     <q-tooltip v-if="!selectorAbierto">
-                      Elige qué puede hacer en «{{
-                        nombreDeSeccion(modulo.modulo, seccion.seccion)
-                      }}».
+                      El rol da el nivel de cada sección; abajo puedes cambiar secciones sueltas.
                     </q-tooltip>
                   </q-select>
-                </q-item-section>
-              </q-item>
-            </q-list>
-          </q-card>
+                </div>
+              </div>
+
+              <p v-if="modulo.modulo === 'seguimiento'" class="permisos-modulo__nota">
+                <template v-if="esAdministrador">
+                  Es una cuenta administradora: siempre tiene acceso a Seguimiento. Aquí solo
+                  ajustas cada sección.
+                </template>
+                <template v-else-if="esSistemas">
+                  Sistemas entra a Seguimiento solo por las secciones de abajo (por su rol, Mi
+                  Calendario). Para quitárselo, cambia esas secciones; su rol general no cambia.
+                </template>
+                <template v-else-if="modulo.tieneAcceso">
+                  Su rol general es {{ formatearRol(modulo.rol) }} y no cambia. Si quitas el acceso,
+                  todas las secciones quedan en «Sin acceso»; al volver a darlo, cada una regresa al
+                  nivel de su rol.
+                </template>
+                <template v-else>
+                  Sin acceso a Seguimiento. Activa «Tiene acceso» para que cada sección vuelva al
+                  nivel de su rol ({{ formatearRol(modulo.rol) }}).
+                </template>
+              </p>
+              <p v-else-if="modulo.modulo === 'sat'" class="permisos-modulo__nota">
+                <template v-if="esAdministrador">
+                  Es una cuenta administradora: siempre tiene acceso a Monitoreo SAT. Aquí solo
+                  ajustas la sección.
+                </template>
+                <template v-else-if="modulo.tieneAcceso">
+                  Su rol general es {{ formatearRol(modulo.rol) }} y no cambia. Si quitas el acceso,
+                  la sección queda en «Sin acceso»; al volver a darlo, regresa al nivel de su rol.
+                </template>
+                <template v-else>
+                  Sin acceso a Monitoreo SAT. Activa «Tiene acceso» para que la sección tome el
+                  nivel de su rol ({{ formatearRol(modulo.rol) }}).
+                </template>
+              </p>
+              <p v-else-if="esAdministrador" class="permisos-modulo__nota">
+                Es una cuenta administradora: siempre tiene acceso a Documentos. Puedes darle otro
+                rol dentro del módulo.
+              </p>
+              <p v-else-if="!modulo.tieneAcceso" class="permisos-modulo__nota">
+                Sin acceso a Documentos. Activa «Tiene acceso» para elegir su rol y sus secciones.
+              </p>
+
+              <q-list separator class="permisos-modulo__lista">
+                <q-item
+                  v-for="seccion in modulo.secciones"
+                  :key="seccion.seccion"
+                  class="permisos-seccion"
+                >
+                  <q-item-section class="permisos-seccion__texto">
+                    <q-item-label class="permisos-seccion__nombre">
+                      {{ nombreDeSeccion(modulo.modulo, seccion.seccion) }}
+                    </q-item-label>
+                    <q-item-label caption>
+                      {{ ayudaDeSeccion(modulo.modulo, seccion.seccion) }}
+                    </q-item-label>
+                    <q-item-label caption class="permisos-seccion__rol">
+                      Según su rol: {{ etiquetaNivel(seccion.nivelDelRol) }}
+                      <q-chip
+                        v-if="modulo.tieneAcceso && seccion.nivel !== seccion.nivelDelRol"
+                        dense
+                        square
+                        icon="tune"
+                        color="dg-aviso-fondo"
+                        text-color="dg-aviso-texto"
+                        label="Distinto del rol"
+                        class="permisos-seccion__distinto"
+                      />
+                    </q-item-label>
+                    <q-item-label
+                      v-if="notaDeSeccion(modulo.modulo, modulo.rol, seccion.seccion)"
+                      caption
+                      class="permisos-seccion__nota"
+                    >
+                      {{ notaDeSeccion(modulo.modulo, modulo.rol, seccion.seccion) }}
+                    </q-item-label>
+                  </q-item-section>
+                  <q-item-section class="permisos-seccion__control">
+                    <q-select
+                      v-model="seccion.nivel"
+                      :options="
+                        opcionesDeNivel(modulo.modulo, modulo.rol, seccion.seccion, seccion.nivel)
+                      "
+                      :aria-label="`Nivel de acceso a ${nombreDeSeccion(modulo.modulo, seccion.seccion)}`"
+                      emit-value
+                      map-options
+                      outlined
+                      dense
+                      options-dense
+                      dropdown-icon="expand_more"
+                      popup-content-class="menu-seleccion-custom"
+                      transition-show="jump-down"
+                      transition-hide="jump-up"
+                      :transition-duration="180"
+                      class="selector-moderno"
+                      :disable="guardando || !modulo.tieneAcceso"
+                      @popup-show="selectorAbierto = true"
+                      @popup-hide="selectorAbierto = false"
+                    >
+                      <q-tooltip v-if="!selectorAbierto">
+                        Elige qué puede hacer en «{{
+                          nombreDeSeccion(modulo.modulo, seccion.seccion)
+                        }}».
+                      </q-tooltip>
+                    </q-select>
+                  </q-item-section>
+                </q-item>
+              </q-list>
+            </q-tab-panel>
+          </q-tab-panels>
         </template>
       </q-card-section>
 
@@ -325,6 +362,13 @@ const cargando = ref(false)
 const guardando = ref(false)
 const error = ref('')
 
+/** Módulo que se ve en las pestañas; al cargar se abre el primero. */
+const pestana = ref('')
+
+/** Secciones de un módulo con acceso cuyo nivel es distinto al de su rol (el número de la pestaña). */
+const excepcionesDe = (modulo) =>
+  modulo.tieneAcceso ? modulo.secciones.filter((s) => s.nivel !== s.nivelDelRol).length : 0
+
 const rolGeneral = computed(() => form.value?.modulos.find((m) => m.modulo === 'seguimiento')?.rol)
 
 /** Una cuenta administradora siempre tiene Seguimiento y Documentos: no se le quita el acceso. */
@@ -394,6 +438,7 @@ const cargar = async () => {
     if (actual !== peticion) return
     original.value = formularioDesdeDetalle(detalle)
     form.value = formularioDesdeDetalle(detalle)
+    pestana.value = form.value.modulos[0]?.modulo ?? ''
   } catch (fallo) {
     if (actual !== peticion) return
     error.value =
@@ -442,7 +487,27 @@ const guardar = async () => {
   width: 100%;
   max-width: 720px;
   min-width: 0;
-  max-height: 90vh;
+  /* Altura fija: al cambiar de pestaña el diálogo no se encoge ni crece. */
+  height: min(90vh, 760px);
+}
+
+.permisos-pestanas {
+  flex: 0 0 auto;
+  border-bottom: 1px solid var(--dg-borde);
+}
+
+.permisos-pestana :deep(.q-tab__content) {
+  min-height: 44px;
+}
+
+.permisos-pestana__contenido {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.permisos-paneles {
+  background: transparent;
 }
 
 .permisos-dialogo__titulo {
@@ -504,8 +569,7 @@ const guardar = async () => {
 
 .permisos-modulo {
   min-width: 0;
-  padding: 12px;
-  border-radius: 12px;
+  padding: 4px 0 0;
 }
 
 .permisos-modulo__cabecera {
