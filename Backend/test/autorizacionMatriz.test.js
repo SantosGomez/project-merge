@@ -267,6 +267,8 @@ const MATRIZ = [
   ['GET', '/rh/incapacidades/personas', [ADMIN]],
   ['POST', '/rh/incapacidades', [ADMIN], {}],
   ['PATCH', '/rh/incapacidades/:x', [ADMIN], {}],
+  // 143: calendario de ausencias (solo lectura). Sin `mes` da 400 tras pasar el permiso; el detalle lo prueba rhCalendario.test.js
+  ['GET', '/rh/calendario', [ADMIN]],
   // avisos push de cada equipo (cualquier sesión)
   ['GET', '/push/clave', TODOS],
   ['POST', '/push/suscripciones', TODOS, {}],

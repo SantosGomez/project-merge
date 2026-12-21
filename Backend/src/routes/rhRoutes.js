@@ -15,6 +15,7 @@ const {
   fijarTramo,
 } = require('../controllers/rhController');
 const incapacidades = require('../controllers/rhIncapacidadesController');
+const calendario = require('../controllers/rhCalendarioController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 // Recursos Humanos (rebanadas 140 y 141): solicitudes de permiso y vacaciones; 142: incapacidades. Cada ruta pide su sección del módulo `rh`.
@@ -27,6 +28,7 @@ const verVacacionesAjustes = requierePermiso('rh', 'vacaciones_ajustes', 'lectur
 const editarVacacionesAjustes = requierePermiso('rh', 'vacaciones_ajustes', 'edicion', MENSAJE_SIN_PERMISO);
 const verIncapacidades = requierePermiso('rh', 'incapacidades', 'lectura', MENSAJE_SIN_PERMISO);
 const editarIncapacidades = requierePermiso('rh', 'incapacidades', 'edicion', MENSAJE_SIN_PERMISO);
+const verCalendario = requierePermiso('rh', 'calendario_ausencias', 'lectura', MENSAJE_SIN_PERMISO);
 
 // GET /rh/solicitudes/mias — Las solicitudes de quien consulta (lectura)
 router.get('/solicitudes/mias', authenticateToken, verMisSolicitudes, asyncHandler(listarMias));
@@ -71,5 +73,9 @@ router.post('/incapacidades', authenticateToken, editarIncapacidades, asyncHandl
 
 // PATCH /rh/incapacidades/:id — Corregir una incapacidad (edición)
 router.patch('/incapacidades/:id', authenticateToken, editarIncapacidades, asyncHandler(incapacidades.editar));
+
+// Calendario de ausencias (rebanada 143): solo lectura
+// GET /rh/calendario?mes=AAAA-MM — Ausencias aprobadas del mes (lectura de Calendario de ausencias)
+router.get('/calendario', authenticateToken, verCalendario, asyncHandler(calendario.listar));
 
 module.exports = router;

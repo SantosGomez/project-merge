@@ -314,9 +314,8 @@ describe('142: pantalla y diálogo', () => {
     ? leer('../src/modulos/rh/components/IncapacidadDialog.vue')
     : ''
 
-  it('Incapacidades ya no es «pronto»; Calendario sigue igual', () => {
+  it('Incapacidades ya no es «pronto» (Calendario: rebanada 143)', () => {
     assert.doesNotMatch(pagina, /SeccionPronto/)
-    assert.match(leer('../src/modulos/rh/pages/CalendarioAusenciasPage.vue'), /<SeccionPronto/)
   })
 
   it('la página usa tabla con textos de vacío, filtros, aviso de salud y recarga en silencio', () => {

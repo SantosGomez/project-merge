@@ -1,4 +1,4 @@
-// Servicio de Recursos Humanos (rebanadas 140, 141 y 142): solicitudes de permiso y vacaciones, su aprobación, los ajustes de vacaciones y las incapacidades.
+// Servicio de Recursos Humanos (rebanadas 140, 141 y 142): solicitudes de permiso y vacaciones, su aprobación, los ajustes de vacaciones, las incapacidades y el calendario de ausencias.
 // Sin Vue, sin Quasar y sin stores; la api se puede inyectar en pruebas.
 
 import { api as apiPorDefecto, crearErrorInesperado } from './api.js'
@@ -177,7 +177,19 @@ export const crearRhService = (opciones = {}) => {
     return comoIncapacidad(data)
   }
 
+  /**
+   * GET /rh/calendario?mes=AAAA-MM: ausencias aprobadas que tocan ese mes (rebanada 143).
+   * @param {string} mes - AAAA-MM.
+   * @returns {Promise<Array<Object>>} persona, tipo, fechas y horario.
+   */
+  const listarAusencias = async (mes) => {
+    const { data } = await api.get('/rh/calendario', { params: { mes } })
+    if (!Array.isArray(data?.ausencias)) throw crearErrorInesperado('el calendario de ausencias')
+    return data.ausencias
+  }
+
   return {
+    listarAusencias,
     listarIncapacidades,
     listarPersonasIncapacidades,
     crearIncapacidad,
@@ -207,6 +219,7 @@ export const listarEmpleados = servicioPorDefecto.listarEmpleados
 export const fijarIngreso = servicioPorDefecto.fijarIngreso
 export const listarPolitica = servicioPorDefecto.listarPolitica
 export const fijarTramo = servicioPorDefecto.fijarTramo
+export const listarAusencias = servicioPorDefecto.listarAusencias
 export const listarIncapacidades = servicioPorDefecto.listarIncapacidades
 export const listarPersonasIncapacidades = servicioPorDefecto.listarPersonasIncapacidades
 export const crearIncapacidad = servicioPorDefecto.crearIncapacidad

@@ -257,29 +257,15 @@ describe('139: pantallas, rutas y menú de Recursos Humanos', () => {
     )
   })
 
-  it('hay una página mínima por sección, dentro de un q-card y con texto claro', () => {
+  it('hay una página por sección y ya no queda ninguna «pronto»', () => {
+    // Rebanadas 140 a 143: todas las secciones tienen su pantalla real (`rhSolicitudes140`, `rhVacaciones141`,
+    // `rhIncapacidades142` y `rhCalendario143`); `SeccionPronto.vue` se borró al quedar sin uso.
     for (const nombre of PAGINAS) {
       const archivo = `../src/modulos/rh/pages/${nombre}.vue`
       assert.ok(existsSync(ruta(archivo)), nombre)
-      // Rebanada 140: Mis solicitudes y Aprobaciones ya tienen su pantalla real (`rhSolicitudes140.test.js`).
-      // Rebanada 141: Ajustes de vacaciones también (`rhVacaciones141.test.js`).
-      // Rebanada 142: Incapacidades también (`rhIncapacidades142.test.js`).
-      if (
-        [
-          'MisSolicitudesPage',
-          'AprobacionesPage',
-          'VacacionesAjustesPage',
-          'IncapacidadesPage',
-        ].includes(nombre)
-      )
-        continue
-      assert.match(leer(archivo), /<SeccionPronto/, nombre)
+      assert.doesNotMatch(leer(archivo), /SeccionPronto/, nombre)
     }
-    const componente = leer('../src/modulos/rh/components/SeccionPronto.vue')
-    assert.match(componente, /<q-card/)
-    assert.match(componente, /Esta sección estará disponible pronto\./)
-    assert.doesNotMatch(componente, /#[0-9a-fA-F]{3,8}\b/, 'colores solo desde la paleta')
-    assert.match(componente, /@media \(max-width: 599px\)/)
+    assert.equal(existsSync(ruta('../src/modulos/rh/components/SeccionPronto.vue')), false)
   })
 
   it('el selector tiene la tarjeta del módulo con su rol', () => {

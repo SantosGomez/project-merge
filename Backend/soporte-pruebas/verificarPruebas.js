@@ -56,6 +56,7 @@ const MINIMOS = {
   'rhVacaciones.test.js': 24,
   'rhIncapacidadesLogica.test.js': 11,
   'rhIncapacidades.test.js': 24,
+  'rhCalendario.test.js': 12,
   'satBuzon.test.js': 58,
   'cumplimientosTablero.test.js': 18,
   'cumplimientosTotales.test.js': 14,
