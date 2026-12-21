@@ -328,10 +328,9 @@ describe('140: pantallas de Mis solicitudes y Aprobaciones', () => {
   it('Mis solicitudes y Aprobaciones dejaron de ser «pronto»; Incapacidades y Calendario siguen igual', () => {
     assert.doesNotMatch(mis, /SeccionPronto/)
     assert.doesNotMatch(aprobaciones, /SeccionPronto/)
-    // Rebanada 141: Ajustes de vacaciones ya es real (`rhVacaciones141.test.js`); Incapacidades y Calendario siguen.
-    for (const nombre of ['IncapacidadesPage', 'CalendarioAusenciasPage']) {
-      assert.match(leer(`../src/modulos/rh/pages/${nombre}.vue`), /<SeccionPronto/, nombre)
-    }
+    // Rebanadas 141 y 142: Ajustes de vacaciones e Incapacidades ya son reales (`rhVacaciones141.test.js`,
+    // `rhIncapacidades142.test.js`); Calendario sigue.
+    assert.match(leer('../src/modulos/rh/pages/CalendarioAusenciasPage.vue'), /<SeccionPronto/)
   })
 
   it('Mis solicitudes tiene el botón «Pedir permiso», el estado vacío y la cancelación con confirmación', () => {

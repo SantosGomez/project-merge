@@ -1102,7 +1102,7 @@ async function migrarSat() {
 }
 
 /**
- * Rebanadas 140 y 141: Recursos Humanos. Idempotente y sin borrar datos.
+ * Rebanadas 140, 141 y 142: Recursos Humanos. Idempotente y sin borrar datos.
  * - `rh_solicitudes`: solicitudes de permiso (por día completo o por horas) de cada persona. `tipo` queda abierto
  *   para las vacaciones (141). Las horas van juntas o ambas NULL; el permiso por horas es de un solo día.
  *   Se borran con su cuenta (CASCADE); si se borra quien resolvió, solo se pierde ese dato (SET NULL).
@@ -1149,6 +1149,27 @@ async function migrarRh() {
     `INSERT IGNORE INTO rh_vacaciones_politica (anios_desde, dias)
      VALUES (1, 12), (2, 14), (3, 16), (4, 18), (5, 20), (6, 22), (11, 24), (16, 26), (21, 28), (26, 30), (31, 32)`
   );
+
+  // Rebanada 142: incapacidades que registra RH (sin aprobación). El tipo y las observaciones son datos de salud.
+  // Se borran con la cuenta de la persona (CASCADE); si se borra quien las registró, solo se pierde ese dato (SET NULL).
+  await query(`
+    CREATE TABLE IF NOT EXISTS rh_incapacidades (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      usuario_id INT NOT NULL,
+      tipo ENUM('enfermedad_general','riesgo_trabajo','maternidad') NOT NULL,
+      fecha_inicio DATE NOT NULL,
+      fecha_fin DATE NOT NULL,
+      folio VARCHAR(30) NULL,
+      observaciones VARCHAR(500) NULL,
+      registrado_por INT NULL,
+      creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      KEY idx_rh_incapacidades_usuario_inicio (usuario_id, fecha_inicio),
+      KEY idx_rh_incapacidades_inicio (fecha_inicio),
+      CONSTRAINT fk_rh_incapacidades_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+      CONSTRAINT fk_rh_incapacidades_registrado_por FOREIGN KEY (registrado_por) REFERENCES usuarios(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
 }
 
 /**

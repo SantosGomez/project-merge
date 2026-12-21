@@ -263,7 +263,15 @@ describe('139: pantallas, rutas y menú de Recursos Humanos', () => {
       assert.ok(existsSync(ruta(archivo)), nombre)
       // Rebanada 140: Mis solicitudes y Aprobaciones ya tienen su pantalla real (`rhSolicitudes140.test.js`).
       // Rebanada 141: Ajustes de vacaciones también (`rhVacaciones141.test.js`).
-      if (['MisSolicitudesPage', 'AprobacionesPage', 'VacacionesAjustesPage'].includes(nombre))
+      // Rebanada 142: Incapacidades también (`rhIncapacidades142.test.js`).
+      if (
+        [
+          'MisSolicitudesPage',
+          'AprobacionesPage',
+          'VacacionesAjustesPage',
+          'IncapacidadesPage',
+        ].includes(nombre)
+      )
         continue
       assert.match(leer(archivo), /<SeccionPronto/, nombre)
     }

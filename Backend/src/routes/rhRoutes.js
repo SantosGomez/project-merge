@@ -14,9 +14,10 @@ const {
   listarPolitica,
   fijarTramo,
 } = require('../controllers/rhController');
+const incapacidades = require('../controllers/rhIncapacidadesController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
-// Recursos Humanos (rebanadas 140 y 141): solicitudes de permiso y vacaciones. Cada ruta pide su sección del módulo `rh`.
+// Recursos Humanos (rebanadas 140 y 141): solicitudes de permiso y vacaciones; 142: incapacidades. Cada ruta pide su sección del módulo `rh`.
 const MENSAJE_SIN_PERMISO = 'Sin permiso sobre Recursos Humanos: pide a un administrador que te dé acceso a esta sección';
 const verMisSolicitudes = requierePermiso('rh', 'mis_solicitudes', 'lectura', MENSAJE_SIN_PERMISO);
 const editarMisSolicitudes = requierePermiso('rh', 'mis_solicitudes', 'edicion', MENSAJE_SIN_PERMISO);
@@ -24,6 +25,8 @@ const verAprobaciones = requierePermiso('rh', 'aprobaciones', 'lectura', MENSAJE
 const editarAprobaciones = requierePermiso('rh', 'aprobaciones', 'edicion', MENSAJE_SIN_PERMISO);
 const verVacacionesAjustes = requierePermiso('rh', 'vacaciones_ajustes', 'lectura', MENSAJE_SIN_PERMISO);
 const editarVacacionesAjustes = requierePermiso('rh', 'vacaciones_ajustes', 'edicion', MENSAJE_SIN_PERMISO);
+const verIncapacidades = requierePermiso('rh', 'incapacidades', 'lectura', MENSAJE_SIN_PERMISO);
+const editarIncapacidades = requierePermiso('rh', 'incapacidades', 'edicion', MENSAJE_SIN_PERMISO);
 
 // GET /rh/solicitudes/mias — Las solicitudes de quien consulta (lectura)
 router.get('/solicitudes/mias', authenticateToken, verMisSolicitudes, asyncHandler(listarMias));
@@ -55,5 +58,18 @@ router.get('/vacaciones/politica', authenticateToken, verVacacionesAjustes, asyn
 
 // PATCH /rh/vacaciones/politica/:anios_desde — Cambiar los días de un tramo (edición)
 router.patch('/vacaciones/politica/:anios_desde', authenticateToken, editarVacacionesAjustes, asyncHandler(fijarTramo));
+
+// Incapacidades (rebanada 142): las registra solo RH, sin aprobación y sin borrado
+// GET /rh/incapacidades?usuario_id=&anio= — Lista (lectura de Incapacidades)
+router.get('/incapacidades', authenticateToken, verIncapacidades, asyncHandler(incapacidades.listar));
+
+// GET /rh/incapacidades/personas — Personas que se pueden elegir (lectura)
+router.get('/incapacidades/personas', authenticateToken, verIncapacidades, asyncHandler(incapacidades.listarPersonas));
+
+// POST /rh/incapacidades — Registrar una incapacidad (edición)
+router.post('/incapacidades', authenticateToken, editarIncapacidades, asyncHandler(incapacidades.crear));
+
+// PATCH /rh/incapacidades/:id — Corregir una incapacidad (edición)
+router.patch('/incapacidades/:id', authenticateToken, editarIncapacidades, asyncHandler(incapacidades.editar));
 
 module.exports = router;

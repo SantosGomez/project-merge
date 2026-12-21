@@ -262,6 +262,11 @@ const MATRIZ = [
   ['PATCH', '/rh/vacaciones/empleados/:x/ingreso', [ADMIN], {}],
   ['GET', '/rh/vacaciones/politica', [ADMIN]],
   ['PATCH', '/rh/vacaciones/politica/:x', [ADMIN], {}],
+  // 142: incapacidades. Cuerpo vacío: el POST da 400 (falta la persona) y el PATCH de un id que no existe da 404
+  ['GET', '/rh/incapacidades', [ADMIN]],
+  ['GET', '/rh/incapacidades/personas', [ADMIN]],
+  ['POST', '/rh/incapacidades', [ADMIN], {}],
+  ['PATCH', '/rh/incapacidades/:x', [ADMIN], {}],
   // avisos push de cada equipo (cualquier sesión)
   ['GET', '/push/clave', TODOS],
   ['POST', '/push/suscripciones', TODOS, {}],

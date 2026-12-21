@@ -236,11 +236,9 @@ describe('141: pantallas', () => {
   const ingreso = leer('../src/modulos/rh/components/FechaIngresoDialog.vue')
   const tarjeta = leer('../src/modulos/rh/components/SaldoVacacionesCard.vue')
 
-  it('Ajustes de vacaciones ya no es «pronto»; Incapacidades y Calendario siguen igual', () => {
+  it('Ajustes de vacaciones ya no es «pronto»; Calendario sigue igual (Incapacidades: 142)', () => {
     assert.doesNotMatch(ajustes, /SeccionPronto/)
-    for (const nombre of ['IncapacidadesPage', 'CalendarioAusenciasPage']) {
-      assert.match(leer(`../src/modulos/rh/pages/${nombre}.vue`), /<SeccionPronto/, nombre)
-    }
+    assert.match(leer('../src/modulos/rh/pages/CalendarioAusenciasPage.vue'), /<SeccionPronto/)
   })
 
   it('Mis solicitudes tiene la tarjeta de saldo y «Pedir vacaciones»', () => {

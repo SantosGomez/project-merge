@@ -4,6 +4,9 @@ const { resumenDeSaldo, minimoDeLey } = require('../utils/rhVacaciones');
 
 /** Solicitudes de permiso de Recursos Humanos (rebanada 140). */
 
+/** Cuentas (alias `u`) con acceso al módulo: administradores o con fila `rh` en `usuario_modulos`. La usan vacaciones e incapacidades. */
+const CONDICION_ACCESO_RH = `(u.rol = 'administrador' OR EXISTS (SELECT 1 FROM usuario_modulos m WHERE m.usuario_id = u.id AND m.modulo = 'rh'))`;
+
 // Fechas y horas como las usa la API: DATE → AAAA-MM-DD, TIME → HH:MM, DATETIME en hora local.
 const COLUMNAS = `
   s.id, s.usuario_id, s.tipo,
@@ -146,7 +149,7 @@ async function listarEmpleadosConSaldo(hoy) {
   const personas = await query(
     `SELECT u.id, u.nombre, DATE_FORMAT(u.fecha_ingreso, '%Y-%m-%d') AS fecha_ingreso
        FROM usuarios u
-      WHERE u.rol = 'administrador' OR EXISTS (SELECT 1 FROM usuario_modulos m WHERE m.usuario_id = u.id AND m.modulo = 'rh')
+      WHERE ${CONDICION_ACCESO_RH}
       ORDER BY u.nombre`
   );
   const sumas = await query(
@@ -234,6 +237,7 @@ async function resolverPendiente(id, resueltoPor, estado, motivoRechazo, resuelt
 }
 
 module.exports = {
+  CONDICION_ACCESO_RH,
   buscarPorId,
   listarDeUsuario,
   listarParaAprobar,
