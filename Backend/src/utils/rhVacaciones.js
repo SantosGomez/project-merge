@@ -50,11 +50,69 @@ function minimoDeLey(aniosDesde) {
   return tramo ? tramo.dias : null;
 }
 
-/** Días ganados: la suma de los días de cada año de servicio cumplido. */
-function diasGanados(ingreso, hoy, politica = TABLA_LFT) {
-  let total = 0;
-  for (let anio = 1; anio <= aniosCumplidos(ingreso, hoy); anio += 1) total += diasDelAnio(anio, politica);
-  return total;
+/** Meses que dura un periodo después de su aniversario: 6 para concederlas (LFT art. 81) y 1 año de prescripción (art. 516). */
+const MESES_DE_VIGENCIA = 18;
+
+/** `fecha` más `meses`; si el día no existe en el mes de llegada, el último día de ese mes. */
+function sumarMeses(fecha, meses) {
+  const total = fecha.getMonth() + meses;
+  const anio = fecha.getFullYear() + Math.floor(total / 12);
+  const mes = total % 12;
+  const ultimoDia = new Date(anio, mes + 1, 0).getDate();
+  return new Date(anio, mes, Math.min(fecha.getDate(), ultimoDia));
+}
+
+/**
+ * Periodos de servicio ya cumplidos a `hoy`: el periodo `n` empieza en el aniversario `n`, trae los días de ese año de
+ * servicio y caduca a los 18 meses (la fecha de caducidad ya no cuenta como vigente).
+ * @returns {Array<{ numero: number, dias: number, desde: string, caduca: string }>} Fechas AAAA-MM-DD.
+ */
+function periodosDeServicio(ingreso, hoy, politica = TABLA_LFT) {
+  const periodos = [];
+  for (let numero = 1; numero <= aniosCumplidos(ingreso, hoy); numero += 1) {
+    const desde = aniversario(ingreso, numero);
+    periodos.push({
+      numero,
+      dias: diasDelAnio(numero, politica),
+      desde: formatearFechaISO(desde),
+      caduca: formatearFechaISO(sumarMeses(desde, MESES_DE_VIGENCIA)),
+    });
+  }
+  return periodos;
+}
+
+/**
+ * Reparte las solicitudes (aprobadas y pendientes) entre los periodos: en orden de fecha de inicio (luego id), cada una
+ * descuenta del periodo más antiguo con saldo que siga vigente el día en que empieza. Lo que no cabe es `sin_cubrir`.
+ * @param {Array<{ numero: number, dias: number, desde: string, caduca: string }>} periodos
+ * @param {Array<{ id?: number, fecha_inicio: string, dias_habiles: number, estado: string }>} solicitudes
+ * @param {Date} hoy - Hoy en hora local: define qué periodos siguen vigentes.
+ * @returns {{ periodos: Array, sin_cubrir: number }} Cada periodo con `tomados`, `pendientes`, `disponibles` y `vigente`.
+ */
+function repartirSolicitudes(periodos, solicitudes, hoy) {
+  const hoyIso = formatearFechaISO(hoy);
+  const cuentas = periodos.map((p) => ({ ...p, tomados: 0, pendientes: 0, disponibles: p.dias, vigente: hoyIso < p.caduca }));
+  const ordenadas = [...solicitudes].sort(
+    (a, b) => (a.fecha_inicio < b.fecha_inicio ? -1 : a.fecha_inicio > b.fecha_inicio ? 1 : (a.id ?? 0) - (b.id ?? 0))
+  );
+  const campo = (estado) => (estado === 'aprobada' ? 'tomados' : 'pendientes');
+  let sinCubrir = 0;
+  for (const solicitud of ordenadas) {
+    let faltan = solicitud.dias_habiles;
+    for (const periodo of cuentas) {
+      if (faltan === 0) break;
+      const libres = periodo.dias - periodo.tomados - periodo.pendientes;
+      if (libres <= 0 || solicitud.fecha_inicio >= periodo.caduca) continue;
+      const toma = Math.min(libres, faltan);
+      periodo[campo(solicitud.estado)] += toma;
+      faltan -= toma;
+    }
+    sinCubrir += faltan;
+  }
+  for (const periodo of cuentas) {
+    periodo.disponibles = periodo.vigente ? periodo.dias - periodo.tomados - periodo.pendientes : 0;
+  }
+  return { periodos: cuentas, sin_cubrir: sinCubrir };
 }
 
 /** Días de lunes a viernes entre dos fechas, ambas incluidas. */
@@ -74,31 +132,43 @@ function proximoAniversario(ingreso, hoy, politica = TABLA_LFT) {
 }
 
 /**
- * Saldo de vacaciones de una persona.
- * @param {{ fechaIngreso: Date|null, hoy: Date, tomados: number, pendientes: number, politica?: Array }} datos
- *   `tomados` son los días hábiles aprobados y `pendientes` los de solicitudes por resolver (reservan saldo).
+ * Saldo de vacaciones de una persona, por periodo anual de servicio.
+ * @param {{ fechaIngreso: Date|null, hoy: Date, solicitudes: Array<{ id?: number, fecha_inicio: string, dias_habiles: number, estado: 'aprobada'|'pendiente' }>, politica?: Array }} datos
+ *   Las solicitudes aprobadas son lo tomado y las pendientes reservan saldo.
+ * @returns {Object} `ganados` es la suma de los periodos vigentes hoy, `caducados` lo que se perdió sin tomar y
+ *   `disponibles` lo que queda en los vigentes menos `sin_cubrir` (lo que no cupo en ningún periodo).
  */
-function resumenDeSaldo({ fechaIngreso, hoy, tomados, pendientes, politica = TABLA_LFT }) {
+function resumenDeSaldo({ fechaIngreso, hoy, solicitudes, politica = TABLA_LFT }) {
+  const suma = (estado) => solicitudes.filter((s) => s.estado === estado).reduce((total, s) => total + s.dias_habiles, 0);
+  const tomados = suma('aprobada');
+  const pendientes = suma('pendiente');
   if (!fechaIngreso) {
     return {
       fecha_ingreso: null,
       anios_cumplidos: 0,
       ganados: 0,
+      caducados: 0,
       tomados,
       pendientes,
+      sin_cubrir: tomados + pendientes,
       disponibles: 0 - tomados - pendientes,
       proximo_aniversario: null,
+      periodos: [],
     };
   }
-  const ganados = diasGanados(fechaIngreso, hoy, politica);
+  const { periodos, sin_cubrir: sinCubrir } = repartirSolicitudes(periodosDeServicio(fechaIngreso, hoy, politica), solicitudes, hoy);
+  const vigentes = periodos.filter((p) => p.vigente);
   return {
     fecha_ingreso: formatearFechaISO(fechaIngreso),
     anios_cumplidos: aniosCumplidos(fechaIngreso, hoy),
-    ganados,
+    ganados: vigentes.reduce((total, p) => total + p.dias, 0),
+    caducados: periodos.filter((p) => !p.vigente).reduce((total, p) => total + p.dias - p.tomados - p.pendientes, 0),
     tomados,
     pendientes,
-    disponibles: ganados - tomados - pendientes,
+    sin_cubrir: sinCubrir,
+    disponibles: vigentes.reduce((total, p) => total + p.disponibles, 0) - sinCubrir,
     proximo_aniversario: proximoAniversario(fechaIngreso, hoy, politica),
+    periodos,
   };
 }
 
@@ -155,7 +225,10 @@ module.exports = {
   aniosCumplidos,
   diasDelAnio,
   minimoDeLey,
-  diasGanados,
+  MESES_DE_VIGENCIA,
+  sumarMeses,
+  periodosDeServicio,
+  repartirSolicitudes,
   contarDiasHabiles,
   proximoAniversario,
   resumenDeSaldo,

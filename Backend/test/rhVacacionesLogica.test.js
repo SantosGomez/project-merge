@@ -4,7 +4,9 @@ const {
   TABLA_LFT,
   aniosCumplidos,
   diasDelAnio,
-  diasGanados,
+  periodosDeServicio,
+  sumarMeses,
+  repartirSolicitudes,
   contarDiasHabiles,
   proximoAniversario,
   resumenDeSaldo,
@@ -48,16 +50,67 @@ describe('días por año de servicio (tabla LFT)', () => {
   });
 });
 
-describe('días ganados', () => {
-  test('suma los días de cada año cumplido', () => {
-    assert.strictEqual(diasGanados(f(2025, 1, 1), f(2025, 12, 31)), 0);
-    assert.strictEqual(diasGanados(f(2024, 1, 1), f(2025, 1, 1)), 12);
-    assert.strictEqual(diasGanados(f(2020, 1, 1), f(2025, 1, 1)), 12 + 14 + 16 + 18 + 20);
+describe('periodos de servicio (rebanada 145)', () => {
+  test('un periodo por año cumplido, con sus días, su aniversario y su caducidad a 18 meses', () => {
+    const p = periodosDeServicio(f(2020, 1, 1), f(2025, 1, 1));
+    assert.deepStrictEqual(
+      p.map((x) => [x.numero, x.dias, x.desde, x.caduca]),
+      [
+        [1, 12, '2021-01-01', '2022-07-01'],
+        [2, 14, '2022-01-01', '2023-07-01'],
+        [3, 16, '2023-01-01', '2024-07-01'],
+        [4, 18, '2024-01-01', '2025-07-01'],
+        [5, 20, '2025-01-01', '2026-07-01'],
+      ]
+    );
+    assert.deepStrictEqual(periodosDeServicio(f(2025, 1, 1), f(2025, 12, 31)), []);
   });
   test('cruza el tramo 5 → 6 y 10 → 11', () => {
-    assert.strictEqual(diasGanados(f(2019, 1, 1), f(2025, 1, 1)), 12 + 14 + 16 + 18 + 20 + 22);
-    assert.strictEqual(diasGanados(f(2014, 1, 1), f(2024, 1, 1)), 12 + 14 + 16 + 18 + 20 + 22 * 5);
-    assert.strictEqual(diasGanados(f(2013, 1, 1), f(2024, 1, 1)), 12 + 14 + 16 + 18 + 20 + 22 * 5 + 24);
+    const dias = (ing, hoy) => periodosDeServicio(ing, hoy).map((x) => x.dias);
+    assert.deepStrictEqual(dias(f(2019, 1, 1), f(2025, 1, 1)), [12, 14, 16, 18, 20, 22]);
+    assert.strictEqual(dias(f(2013, 1, 1), f(2024, 1, 1)).at(-1), 24);
+  });
+  test('sumar meses: el día que no existe pasa al último del mes (31 ago + 18 meses)', () => {
+    assert.strictEqual(sumarMeses(f(2025, 8, 31), 18).getTime(), f(2027, 2, 28).getTime());
+    assert.strictEqual(sumarMeses(f(2026, 8, 31), 18).getTime(), f(2028, 2, 29).getTime());
+    assert.strictEqual(sumarMeses(f(2025, 1, 31), 1).getTime(), f(2025, 2, 28).getTime());
+    assert.strictEqual(sumarMeses(f(2025, 6, 15), 18).getTime(), f(2026, 12, 15).getTime());
+  });
+  test('la caducidad de un periodo con aniversario 31 de agosto cae a fin de mes', () => {
+    const p = periodosDeServicio(f(2024, 8, 31), f(2025, 9, 1));
+    assert.deepStrictEqual([p[0].desde, p[0].caduca], ['2025-08-31', '2027-02-28']);
+  });
+});
+
+describe('reparto de solicitudes por periodo', () => {
+  const periodos = () => periodosDeServicio(f(2020, 1, 1), f(2022, 1, 1)); // 1: 12 días (cad. 2022-07-01), 2: 14 (cad. 2023-07-01)
+  const sol = (fecha_inicio, dias_habiles, estado = 'aprobada', id) => ({ id, fecha_inicio, dias_habiles, estado });
+
+  test('descuenta del periodo más antiguo con saldo', () => {
+    const r = repartirSolicitudes(periodos(), [sol('2022-02-01', 5)], f(2022, 2, 1));
+    assert.deepStrictEqual(r.periodos.map((p) => p.tomados), [5, 0]);
+    assert.strictEqual(r.sin_cubrir, 0);
+  });
+  test('una solicitud que cruza dos periodos usa el primero hasta agotarlo y sigue con el siguiente', () => {
+    const r = repartirSolicitudes(periodos(), [sol('2022-02-01', 15, 'pendiente')], f(2022, 2, 1));
+    assert.deepStrictEqual(r.periodos.map((p) => [p.pendientes, p.disponibles]), [[12, 0], [3, 11]]);
+  });
+  test('ordena por fecha de inicio y luego por id, sin importar el orden recibido', () => {
+    const lista = [sol('2022-03-01', 10, 'aprobada', 2), sol('2022-02-01', 10, 'aprobada', 1)];
+    const r = repartirSolicitudes(periodos(), lista, f(2022, 4, 1));
+    assert.deepStrictEqual(r.periodos.map((p) => p.tomados), [12, 8]);
+  });
+  test('si el periodo viejo ya caducó el día de inicio, usa el siguiente', () => {
+    const r = repartirSolicitudes(periodos(), [sol('2022-07-01', 3)], f(2022, 7, 1));
+    assert.deepStrictEqual(r.periodos.map((p) => p.tomados), [0, 3]);
+    const antes = repartirSolicitudes(periodos(), [sol('2022-06-30', 3)], f(2022, 7, 1));
+    assert.deepStrictEqual(antes.periodos.map((p) => p.tomados), [3, 0]);
+  });
+  test('lo que no cabe en ningún periodo es sin_cubrir', () => {
+    const r = repartirSolicitudes(periodos(), [sol('2022-02-01', 30)], f(2022, 2, 1));
+    assert.strictEqual(r.sin_cubrir, 4);
+    const tarde = repartirSolicitudes(periodos(), [sol('2023-07-01', 1)], f(2023, 7, 1));
+    assert.strictEqual(tarde.sin_cubrir, 1);
   });
 });
 
@@ -83,24 +136,75 @@ describe('próximo aniversario y resumen de saldo', () => {
     assert.deepStrictEqual(p, { fecha: '2025-06-15', dias: 20 });
     assert.deepStrictEqual(proximoAniversario(f(2020, 6, 15), f(2025, 6, 15)), { fecha: '2026-06-15', dias: 22 });
   });
-  test('el saldo resta lo tomado y lo pendiente', () => {
-    const r = resumenDeSaldo({ fechaIngreso: f(2020, 1, 1), hoy: f(2025, 1, 1), tomados: 5, pendientes: 3 });
-    assert.deepStrictEqual(r, {
-      fecha_ingreso: '2020-01-01',
-      anios_cumplidos: 5,
-      ganados: 80,
-      tomados: 5,
-      pendientes: 3,
-      disponibles: 72,
-      proximo_aniversario: { fecha: '2026-01-01', dias: 22 },
+  const sol = (fecha_inicio, dias_habiles, estado = 'aprobada') => ({ fecha_inicio, dias_habiles, estado });
+  test('el saldo resta lo tomado y lo pendiente de los periodos vigentes', () => {
+    const r = resumenDeSaldo({
+      fechaIngreso: f(2020, 1, 1),
+      hoy: f(2025, 1, 1),
+      solicitudes: [sol('2024-03-04', 5), sol('2024-10-07', 3, 'pendiente')],
     });
+    // hoy (2025-01-01) siguen vigentes los periodos 4 y 5; el 1, el 2 y el 3 ya caducaron
+    assert.strictEqual(r.fecha_ingreso, '2020-01-01');
+    assert.strictEqual(r.anios_cumplidos, 5);
+    assert.strictEqual(r.ganados, 18 + 20);
+    assert.strictEqual(r.tomados, 5);
+    assert.strictEqual(r.pendientes, 3);
+    // los 5 días de marzo salen del periodo 3 (aún vigente ese día) y los 3 de octubre del 4, porque el 3 ya caducó
+    assert.strictEqual(r.caducados, 12 + 14 + (16 - 5));
+    assert.strictEqual(r.disponibles, 18 - 3 + 20);
+    assert.deepStrictEqual(r.proximo_aniversario, { fecha: '2026-01-01', dias: 22 });
+    assert.strictEqual(r.periodos.length, 5);
+    assert.deepStrictEqual(r.periodos[3], { numero: 4, desde: '2024-01-01', caduca: '2025-07-01', dias: 18, tomados: 0, pendientes: 3, disponibles: 15, vigente: true });
+  });
+  test('los días caducados no cuentan en disponibles y una aprobada en un periodo caducado no da saldo negativo', () => {
+    // periodo 1 caduca el 2022-07-01; se tomaron 12 dentro del plazo y hoy ya caducó
+    const r = resumenDeSaldo({
+      fechaIngreso: f(2020, 1, 1),
+      hoy: f(2023, 1, 1),
+      solicitudes: [sol('2022-02-01', 12)],
+    });
+    assert.strictEqual(r.periodos[0].vigente, false);
+    assert.strictEqual(r.periodos[0].disponibles, 0);
+    assert.strictEqual(r.ganados, 14 + 16); // periodos 2 y 3 vigentes
+    assert.strictEqual(r.caducados, 0);
+    assert.strictEqual(r.disponibles, 30);
+  });
+  test('los días no tomados de un periodo caducado se cuentan como caducados', () => {
+    const r = resumenDeSaldo({ fechaIngreso: f(2020, 1, 1), hoy: f(2022, 7, 1), solicitudes: [sol('2022-02-01', 2)] });
+    assert.strictEqual(r.caducados, 10);
+    assert.strictEqual(r.periodos[0].vigente, false);
+    assert.strictEqual(r.disponibles, 14);
+  });
+  test('un periodo caduca justo a los 18 meses: el día anterior vale, el día de la fecha ya no', () => {
+    const antes = resumenDeSaldo({ fechaIngreso: f(2020, 1, 1), hoy: f(2022, 6, 30), solicitudes: [] });
+    assert.strictEqual(antes.periodos[0].vigente, true);
+    const dia = resumenDeSaldo({ fechaIngreso: f(2020, 1, 1), hoy: f(2022, 7, 1), solicitudes: [] });
+    assert.strictEqual(dia.periodos[0].vigente, false);
+    assert.strictEqual(dia.caducados, 12);
+  });
+  test('una solicitud con inicio posterior a la caducidad del periodo viejo se descuenta del siguiente', () => {
+    const r = resumenDeSaldo({ fechaIngreso: f(2020, 1, 1), hoy: f(2022, 7, 1), solicitudes: [sol('2022-07-04', 3, 'pendiente')] });
+    assert.strictEqual(r.periodos[1].pendientes, 3);
+    assert.strictEqual(r.disponibles, 11);
+  });
+  test('si no alcanza el saldo, disponibles queda negativo por lo que no cabe', () => {
+    const r = resumenDeSaldo({ fechaIngreso: f(2020, 1, 1), hoy: f(2021, 1, 1), solicitudes: [sol('2021-01-04', 13, 'pendiente')] });
+    assert.strictEqual(r.sin_cubrir, 1);
+    assert.strictEqual(r.disponibles, -1);
   });
   test('sin fecha de ingreso todo es 0 y no hay aniversario', () => {
-    const r = resumenDeSaldo({ fechaIngreso: null, hoy: f(2025, 1, 1), tomados: 0, pendientes: 0 });
+    const r = resumenDeSaldo({ fechaIngreso: null, hoy: f(2025, 1, 1), solicitudes: [] });
     assert.strictEqual(r.fecha_ingreso, null);
     assert.strictEqual(r.ganados, 0);
     assert.strictEqual(r.disponibles, 0);
     assert.strictEqual(r.proximo_aniversario, null);
+    assert.deepStrictEqual(r.periodos, []);
+  });
+  test('sin fecha de ingreso lo tomado y lo pendiente dejan el saldo negativo, como antes', () => {
+    const r = resumenDeSaldo({ fechaIngreso: null, hoy: f(2025, 1, 1), solicitudes: [sol('2025-01-04', 2), sol('2025-02-03', 1, 'pendiente')] });
+    assert.strictEqual(r.tomados, 2);
+    assert.strictEqual(r.pendientes, 1);
+    assert.strictEqual(r.disponibles, -3);
   });
 });
 

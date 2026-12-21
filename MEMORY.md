@@ -2,7 +2,8 @@
 Memoria entre sesiones (máx. ~50 líneas: resumir, no apilar). Reglas fijas en `AGENTS.md`; detalle en `docs/rebanadas/` y en git (historial largo hasta `9ceb34f`: `git show 9ceb34f:MEMORY.md`). Nada sensible aquí.
 
 ## Estado (2026-12-21)
-- En marcha: rebanada 145, vacaciones por periodo anual (aprobada; caducan a 18 meses, se descuenta del periodo más antiguo), sin commit.
+- Hecha y revisada, sin commit: rebanada 145, vacaciones por periodo anual (periodo = aniversario; caducan a 18 meses, fecha exclusiva y fin de mes; se descuenta del periodo más antiguo vigente al inicio de la solicitud). El saldo se calcula en cada consulta, sin columnas nuevas; `sin_cubrir > 0` es la señal para rechazar al pedir, aprobar o cambiar el ingreso. Pendiente opcional: prueba de paridad entre `repartirSolicitudes` (backend) y `repartoDeSolicitud` (frontend).
+- Trampa de pruebas en navegador: los puertos 3000 y 9000 los usa el usuario; probar en otros (`PORT`, `CORS_ORIGENES`, `API_URL`) y reiniciar su backend para ver cambios. La prueba 139 falla por `modulos.js` sin commit («Solicitud de Permisos»), cambio del usuario.
 - Producción: versión 2.3.1 (buzón e.firma 133 y 135) + permisos por pestañas (solo frontend, sin anuncio; vuelta atrás `seguimiento-proyectos-frontend:previo-permisos-pestanas`).
 - Sin publicar: RH (139-145) y lo de backend de la 136. El frontend de 136-138 debió subir con las pestañas (deducido por horas de commit, sin verificar).
 - Respaldos en `~/respaldos-seguimiento-proyectos/` y `Documents\respaldos-delgrow` (sin cifrar, nunca versionar). Imágenes previas etiquetadas `:antes-<cambio>-<fecha>`.

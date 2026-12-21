@@ -159,8 +159,11 @@ describe('fecha de ingreso', () => {
     const s = await saldo('carla');
     assert.strictEqual(s.fecha_ingreso, hace(5));
     assert.strictEqual(s.anios_cumplidos, 5);
-    assert.strictEqual(s.ganados, 12 + 14 + 16 + 18 + 20);
-    assert.strictEqual(s.disponibles, 80);
+    // Con periodos anuales los de 1 a 3 años atrás ya caducaron (18 meses): solo siguen vigentes el 4 y el 5.
+    assert.strictEqual(s.ganados, 18 + 20);
+    assert.strictEqual(s.caducados, 12 + 14 + 16);
+    assert.strictEqual(s.disponibles, 38);
+    assert.strictEqual(s.periodos.length, 5);
     assert.strictEqual(s.proximo_aniversario.dias, 22);
   });
 
@@ -182,8 +185,8 @@ describe('fecha de ingreso', () => {
     const carla = r.body.empleados.find((e) => e.id === cuentas.carla.id);
     assert.strictEqual(carla.nombre, cuentas.carla.nombre);
     assert.strictEqual(carla.fecha_ingreso, hace(5));
-    assert.strictEqual(carla.ganados, 80);
-    assert.strictEqual(carla.disponibles, 80);
+    assert.strictEqual(carla.ganados, 38);
+    assert.strictEqual(carla.disponibles, 38);
     assert.ok(!r.body.empleados.some((e) => e.id === cuentas.sinModulo.id), 'quien no tiene el módulo no sale');
   });
 
@@ -398,5 +401,96 @@ describe('política de días por antigüedad', () => {
     } finally {
       await query('UPDATE rh_vacaciones_politica SET dias = 12 WHERE anios_desde = 1');
     }
+  });
+});
+
+describe('vacaciones por periodo anual (rebanada 145)', () => {
+  const reiniciar = async (clave, anios) => {
+    await query('DELETE FROM rh_solicitudes WHERE usuario_id = ?', [cuentas[clave].id]);
+    await fijarIngreso(clave, hace(anios));
+  };
+
+  test('el saldo trae un periodo por año con su aniversario, su caducidad a 18 meses y lo vigente', async () => {
+    await reiniciar('ana', 3);
+    const s = await saldo('ana');
+    assert.deepStrictEqual(
+      s.periodos.map((p) => [p.numero, p.dias, p.desde, p.vigente]),
+      [
+        [1, 12, hace(2), false],
+        [2, 14, hace(1), true],
+        [3, 16, hace(0), true],
+      ],
+    );
+    assert.strictEqual(s.periodos[0].caduca, iso(new Date(hoy.getFullYear(), hoy.getMonth() - 6, hoy.getDate())));
+    assert.strictEqual(s.ganados, 14 + 16);
+    assert.strictEqual(s.caducados, 12);
+    assert.strictEqual(s.disponibles, 30);
+  });
+
+  test('descuenta del periodo más antiguo y una solicitud que cruza dos periodos usa los dos', async () => {
+    await reiniciar('ana', 2); // periodo 1: 12 días (caduca en 6 meses); periodo 2: 14
+    await pedirVacaciones('ana', vacaciones(1, 5));
+    await pedirVacaciones('ana', vacaciones(2, 5));
+    let s = await saldo('ana');
+    assert.deepStrictEqual(s.periodos.map((p) => p.pendientes), [10, 0]);
+    await pedirVacaciones('ana', vacaciones(3, 5)); // 2 del periodo 1 y 3 del 2
+    s = await saldo('ana');
+    assert.deepStrictEqual(s.periodos.map((p) => [p.pendientes, p.disponibles]), [[12, 0], [3, 11]]);
+    assert.strictEqual(s.disponibles, 11);
+  });
+
+  test('si la solicitud empieza después de que caduca el periodo viejo, usa el siguiente', async () => {
+    await reiniciar('ana', 2);
+    const id = await pedirVacaciones('ana', vacaciones(30, 5)); // más de 6 meses después: el periodo 1 ya caducó
+    const s = await saldo('ana');
+    assert.deepStrictEqual(s.periodos.map((p) => p.pendientes), [0, 5]);
+    assert.strictEqual(s.disponibles, 12 + 14 - 5);
+    assert.ok(id);
+  });
+
+  test('una aprobada dentro de un periodo que ya caducó no deja saldo negativo ni se anula', async () => {
+    await reiniciar('ana', 3); // el periodo 1 caducó hace 6 meses
+    await query(
+      `INSERT INTO rh_solicitudes (usuario_id, tipo, fecha_inicio, fecha_fin, dias_habiles, estado)
+       VALUES (?, 'vacaciones', ?, ?, 5, 'aprobada')`,
+      [cuentas.ana.id, hace(1, 1), hace(1, 7)],
+    );
+    const s = await saldo('ana');
+    assert.strictEqual(s.tomados, 5);
+    assert.strictEqual(s.periodos[0].tomados, 5);
+    assert.strictEqual(s.caducados, 12 - 5);
+    assert.strictEqual(s.disponibles, 30);
+  });
+
+  test('aprobar revisa el reparto: 409 cuando ya no cabe en ningún periodo', async () => {
+    await reiniciar('ana', 1); // 12 días
+    const id = await pedirVacaciones('ana', vacaciones(1, 5));
+    await query('UPDATE rh_solicitudes SET dias_habiles = 13 WHERE id = ?', [id]);
+    const r = await pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar' });
+    assert.strictEqual(r.statusCode, 409);
+    await query('UPDATE rh_solicitudes SET dias_habiles = 12 WHERE id = ?', [id]);
+    assert.strictEqual((await pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar' })).statusCode, 200);
+  });
+
+  test('pedir con la solicitud nueva dentro de un periodo que caducará antes de empezar solo usa lo vigente ese día', async () => {
+    await reiniciar('ana', 2);
+    // 12 días del periodo 1 solo valen hasta dentro de 6 meses; una solicitud más allá usa el 2 (14): 15 no caben
+    const r = await pedir('ana', 'POST', '/rh/solicitudes', vacaciones(30, 5, { fecha_fin: iso(sumar(lunes(32), 4)) }));
+    assert.strictEqual(r.statusCode, 400);
+    assert.match(r.body.mensaje, /solo tienes 14 disponibles/);
+  });
+
+  test('la lista de empleados trae lo vigente y los días caducados', async () => {
+    await reiniciar('ana', 3);
+    const r = await pedir('rh', 'GET', '/rh/vacaciones/empleados');
+    const ana = r.body.empleados.find((e) => e.id === cuentas.ana.id);
+    assert.deepStrictEqual([ana.ganados, ana.caducados, ana.disponibles], [30, 12, 30]);
+  });
+
+  test('sin fecha de ingreso el saldo sigue en cero y sin periodos', async () => {
+    await query('DELETE FROM rh_solicitudes WHERE usuario_id = ?', [cuentas.ana.id]);
+    await query('UPDATE usuarios SET fecha_ingreso = NULL WHERE id = ?', [cuentas.ana.id]);
+    const s = await saldo('ana');
+    assert.deepStrictEqual([s.ganados, s.caducados, s.disponibles, s.periodos], [0, 0, 0, []]);
   });
 });

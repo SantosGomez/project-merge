@@ -153,6 +153,8 @@ const dialogoAbierto = defineModel({ type: Boolean, default: false })
 const props = defineProps({
   /** Días hábiles disponibles del saldo. */
   disponibles: { type: Number, default: 0 },
+  /** Periodos del saldo (`saldo.periodos`), para calcular de cuál se descontaría; null si aún no cargan. */
+  periodos: { type: Array, default: null },
 })
 const emit = defineEmits(['creada'])
 
@@ -180,7 +182,7 @@ const errorGeneral = ref('')
 const guardando = ref(false)
 
 const hayCambios = computed(() => hayDatosSinGuardarVacaciones(form))
-const vivo = computed(() => resumenEnVivo(form, props.disponibles))
+const vivo = computed(() => resumenEnVivo(form, props.disponibles, props.periodos))
 const textoDiasDisponibles = computed(() => `${textoDiasHabiles(props.disponibles)} disponibles`)
 
 // Días que el calendario deja elegir (q-date entrega AAAA/MM/DD): desde hace 30 días en adelante.
@@ -265,7 +267,12 @@ const enfocarPrimerError = () =>
 const guardar = async () => {
   if (guardando.value) return
   errorGeneral.value = ''
-  const { valido, errores, cuerpo } = validarFormularioVacaciones(form, props.disponibles)
+  const { valido, errores, cuerpo } = validarFormularioVacaciones(
+    form,
+    props.disponibles,
+    new Date(),
+    props.periodos,
+  )
   for (const campo of ['fecha_inicio', 'fecha_fin', 'motivo']) {
     erroresCampo[campo] = errores[campo] ?? null
   }

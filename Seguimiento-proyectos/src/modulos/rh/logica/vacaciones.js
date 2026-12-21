@@ -37,6 +37,9 @@ export const contarDiasHabiles = (inicio, fin) => {
   return total
 }
 
+/** «1 día» / «5 días». */
+const textoDias = (n) => `${n} ${n === 1 ? 'día' : 'días'}`
+
 /** «1 día hábil» / «5 días hábiles». */
 export const textoDiasHabiles = (n) => `${n} ${n === 1 ? 'día hábil' : 'días hábiles'}`
 
@@ -61,12 +64,59 @@ export const diasHabilesDelFormulario = (form) => {
 }
 
 /**
+ * Cómo se descontaría una solicitud nueva de los periodos del saldo: del más antiguo con lugar que no haya caducado
+ * el día en que empieza (la fecha de caducidad ya no vale). Espejo de `repartirSolicitudes` del backend; el backend
+ * decide al guardar.
+ * @param {Array<{ numero: number, dias: number, caduca: string, tomados: number, pendientes: number }>} periodos
+ * @param {string} inicio - Primer día (AAAA-MM-DD).
+ * @param {number} dias - Días hábiles que se piden.
+ * @returns {{ partes: Array<{ numero: number, dias: number }>, sin_cubrir: number }}
+ */
+export const repartoDeSolicitud = (periodos, inicio, dias) => {
+  const partes = []
+  let faltan = dias
+  for (const p of periodos) {
+    const libres = p.dias - p.tomados - p.pendientes
+    if (faltan === 0 || libres <= 0 || inicio >= p.caduca) continue
+    const toma = Math.min(libres, faltan)
+    partes.push({ numero: p.numero, dias: toma })
+    faltan -= toma
+  }
+  return { partes, sin_cubrir: faltan }
+}
+
+/** «2 días del periodo 1 y 3 días del periodo 2» (solo cuando la solicitud usa más de un periodo). */
+const textoDelReparto = (partes) => {
+  if (partes.length < 2) return ''
+  const trozos = partes.map(
+    (p) => `${p.dias} ${p.dias === 1 ? 'día' : 'días'} del periodo ${p.numero}`,
+  )
+  return ` Se descontarán ${trozos.slice(0, -1).join(', ')} y ${trozos.at(-1)}.`
+}
+
+/**
+ * ¿Cabe el rango? Con `periodos` usa el reparto (lo que cabe depende de qué periodos siguen vigentes el primer día);
+ * sin ellos, compara con el total disponible.
+ * @returns {{ cabe: boolean, disponiblesEnFecha: number, partes: Array }}
+ */
+const revisarCupo = (dias, inicio, disponibles, periodos) => {
+  if (!periodos) return { cabe: dias <= disponibles, disponiblesEnFecha: disponibles, partes: [] }
+  const { partes, sin_cubrir: sinCubrir } = repartoDeSolicitud(periodos, inicio, dias)
+  return { cabe: sinCubrir === 0, disponiblesEnFecha: dias - sinCubrir, partes }
+}
+
+/** «solo tienes 14 disponibles» (con periodos, «en esas fechas») y qué hacer. */
+const textoSinCupo = (dias, disponibles, conPeriodos) =>
+  `Son ${textoDiasHabiles(dias)} y solo tienes ${Math.max(disponibles, 0)} disponibles${conPeriodos ? ' en esas fechas' : ''}. Elige menos días${conPeriodos ? ' u otras fechas' : ''}.`
+
+/**
  * Texto en vivo bajo las fechas: «Son 5 días hábiles. Te quedarían 7 disponibles.» o por qué no se puede.
  * @param {Object} form - Formulario de vacaciones.
  * @param {number} disponibles - Días disponibles del saldo.
+ * @param {Array|null} [periodos] - Periodos del saldo (`saldo.periodos`) para calcular con el reparto.
  * @returns {{ texto: string, excede: boolean }} `texto` vacío mientras faltan fechas.
  */
-export const resumenEnVivo = (form, disponibles) => {
+export const resumenEnVivo = (form, disponibles, periodos = null) => {
   const dias = diasHabilesDelFormulario(form)
   if (dias === null) return { texto: '', excede: false }
   if (dias === 0) {
@@ -76,14 +126,12 @@ export const resumenEnVivo = (form, disponibles) => {
       excede: true,
     }
   }
-  if (dias > disponibles) {
-    return {
-      texto: `Son ${textoDiasHabiles(dias)} y solo tienes ${Math.max(disponibles, 0)} disponibles. Elige menos días.`,
-      excede: true,
-    }
+  const cupo = revisarCupo(dias, fechaADominioBackend(form.fecha_inicio), disponibles, periodos)
+  if (!cupo.cabe) {
+    return { texto: textoSinCupo(dias, cupo.disponiblesEnFecha, !!periodos), excede: true }
   }
   return {
-    texto: `Son ${textoDiasHabiles(dias)}. Te quedarían ${disponibles - dias} disponibles.`,
+    texto: `Son ${textoDiasHabiles(dias)}. Te quedarían ${disponibles - dias} disponibles.${textoDelReparto(cupo.partes)}`,
     excede: false,
   }
 }
@@ -99,9 +147,15 @@ export const fechaMinimaDeVacaciones = (hoy = new Date()) => {
  * @param {Object} form - Formulario de vacaciones.
  * @param {number} disponibles - Días disponibles del saldo.
  * @param {Date} [hoy] - Hoy en hora local (inyectable en pruebas).
+ * @param {Array|null} [periodos] - Periodos del saldo para calcular con el reparto.
  * @returns {{ valido: boolean, errores: Object<string, string>, cuerpo: Object|null }}
  */
-export const validarFormularioVacaciones = (form, disponibles, hoy = new Date()) => {
+export const validarFormularioVacaciones = (
+  form,
+  disponibles,
+  hoy = new Date(),
+  periodos = null,
+) => {
   const errores = {}
   const inicio = fechaADominioBackend(form.fecha_inicio)
   const fin = fechaADominioBackend(form.fecha_fin)
@@ -120,8 +174,9 @@ export const validarFormularioVacaciones = (form, disponibles, hoy = new Date())
     if (dias === 0) {
       errores.fecha_fin =
         'Ese rango no tiene ningún día hábil. Elige fechas que incluyan algún día de lunes a viernes.'
-    } else if (dias > disponibles) {
-      errores.fecha_fin = `Son ${textoDiasHabiles(dias)} y solo tienes ${Math.max(disponibles, 0)} disponibles. Elige menos días.`
+    } else {
+      const cupo = revisarCupo(dias, inicio, disponibles, periodos)
+      if (!cupo.cabe) errores.fecha_fin = textoSinCupo(dias, cupo.disponiblesEnFecha, !!periodos)
     }
   }
   const motivo = String(form.motivo ?? '').trim()
@@ -145,6 +200,22 @@ export const textoProximoAniversario = (saldo) => {
   if (!p) return ''
   return `Tu próximo aniversario es el ${fechaParaFormulario(p.fecha)}: traerá ${p.dias} días.`
 }
+
+/** Una línea por periodo del saldo: «Periodo 3 · 16 días · te quedan 10 · caduca el 01-09-2027». */
+export const textoDePeriodo = (p) => {
+  const dias = `${p.dias} días`
+  if (p.vigente) {
+    const quedan = p.disponibles
+    return `Periodo ${p.numero} · ${dias} · ${quedan === 1 ? 'te queda 1' : `te quedan ${quedan}`} · caduca el ${fechaParaFormulario(p.caduca)}`
+  }
+  const perdidos = p.dias - p.tomados - p.pendientes
+  const final = perdidos > 0 ? `perdiste ${textoDias(perdidos)}` : 'lo tomaste completo'
+  return `Periodo ${p.numero} · ${dias} · caducó el ${fechaParaFormulario(p.caduca)} · ${final}`
+}
+
+/** «Perdiste 7 días por periodos caducados.» (vacío si no se perdió ninguno). */
+export const textoDiasCaducados = (n) =>
+  n > 0 ? `Perdiste ${textoDias(n)} por periodos caducados.` : ''
 
 /** Antigüedad en texto: «Sin años cumplidos» / «1 año cumplido» / «5 años cumplidos». */
 export const textoAniosCumplidos = (n) => {

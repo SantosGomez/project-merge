@@ -84,6 +84,7 @@
     <SolicitudVacacionesDialog
       v-model="dialogoVacaciones"
       :disponibles="saldo?.disponibles ?? 0"
+      :periodos="saldo?.periodos ?? null"
       @creada="cargar"
     />
   </q-page>

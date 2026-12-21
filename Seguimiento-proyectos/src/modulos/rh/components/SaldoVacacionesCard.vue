@@ -17,6 +17,34 @@
             textoAniosCumplidos(saldo.anios_cumplidos)
           }}). {{ textoProximoAniversario(saldo) }}
         </p>
+
+        <template v-if="vigentes.length > 0">
+          <h3 class="saldo-vacaciones__subtitulo">Tus periodos</h3>
+          <q-list dense class="saldo-vacaciones__periodos" aria-label="Periodos vigentes">
+            <q-item v-for="p in vigentes" :key="p.numero" class="saldo-vacaciones__periodo">
+              <q-item-section>{{ textoDePeriodo(p) }}</q-item-section>
+            </q-item>
+          </q-list>
+        </template>
+        <p v-if="textoDiasCaducados(saldo.caducados)" class="saldo-vacaciones__nota">
+          {{ textoDiasCaducados(saldo.caducados) }}
+        </p>
+        <q-expansion-item
+          v-if="caducados.length > 0"
+          dense
+          expand-separator
+          :label="`Periodos caducados: ${caducados.length}`"
+          class="saldo-vacaciones__caducados"
+        >
+          <q-list dense aria-label="Periodos caducados">
+            <q-item v-for="p in caducados" :key="p.numero" class="saldo-vacaciones__periodo">
+              <q-item-section>{{ textoDePeriodo(p) }}</q-item-section>
+              <q-item-section side>
+                <q-chip square dense label="Caducado" class="saldo-vacaciones__chip-caducado" />
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </q-expansion-item>
       </template>
       <p v-else-if="saldo" class="saldo-vacaciones__nota saldo-vacaciones__nota--aviso">
         RH aún no captura tu fecha de ingreso. Sin ella no se pueden calcular tus días de
@@ -35,12 +63,14 @@ import { fechaParaFormulario } from '../../../utils/fechasCaso.js'
 import {
   AVISO_DIAS_HABILES,
   textoAniosCumplidos,
+  textoDePeriodo,
+  textoDiasCaducados,
   textoProximoAniversario,
 } from '../logica/vacaciones.js'
 
 /*
- * Tarjeta «Mis vacaciones»: te corresponden, tomadas, pendientes y disponibles (días hábiles), con el próximo
- * aniversario. Sin fecha de ingreso explica por qué no hay saldo.
+ * Tarjeta «Mis vacaciones»: te corresponden (periodos vigentes), tomadas, pendientes y disponibles (días hábiles),
+ * el desglose por periodo anual y el próximo aniversario. Sin fecha de ingreso explica por qué no hay saldo.
  */
 const props = defineProps({
   /** Saldo como lo devuelve GET /rh/vacaciones/saldo; null mientras carga. */
@@ -53,6 +83,9 @@ const cifras = computed(() => [
   { etiqueta: 'Pendientes', valor: props.saldo.pendientes },
   { etiqueta: 'Disponibles', valor: props.saldo.disponibles, destacada: true },
 ])
+
+const vigentes = computed(() => (props.saldo.periodos ?? []).filter((p) => p.vigente))
+const caducados = computed(() => (props.saldo.periodos ?? []).filter((p) => !p.vigente))
 </script>
 
 <style scoped lang="scss">
@@ -102,6 +135,35 @@ const cifras = computed(() => [
   font-size: 0.85rem;
   line-height: 1.45;
   color: var(--dg-texto-secundario);
+}
+
+.saldo-vacaciones__subtitulo {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+  line-height: 1.25;
+  color: var(--dg-texto);
+}
+
+.saldo-vacaciones__periodos {
+  margin: 0 0 8px;
+}
+
+.saldo-vacaciones__periodo {
+  padding-left: 0;
+  min-height: 32px;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--dg-texto-secundario);
+}
+
+.saldo-vacaciones__caducados {
+  margin: 0 0 6px;
+  color: var(--dg-texto-secundario);
+}
+
+.saldo-vacaciones__chip-caducado {
+  background: var(--dg-aviso-fondo);
+  color: var(--dg-aviso-texto);
 }
 
 .saldo-vacaciones__nota--aviso {

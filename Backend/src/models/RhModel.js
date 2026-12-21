@@ -95,35 +95,36 @@ async function leerPolitica(ejecutar = query) {
   return ejecutar('SELECT anios_desde, dias FROM rh_vacaciones_politica ORDER BY anios_desde');
 }
 
+/** Solicitudes de vacaciones que reservan saldo (pendientes y aprobadas), con su fecha de inicio, para repartirlas por periodo. */
+const SOLICITUDES_CON_SALDO = `SELECT id, DATE_FORMAT(fecha_inicio, '%Y-%m-%d') AS fecha_inicio, dias_habiles, estado FROM rh_solicitudes
+  WHERE tipo = 'vacaciones' AND estado IN ('pendiente', 'aprobada')`;
+
 /**
- * Saldo de vacaciones de una persona a `hoy`: ganados según su fecha de ingreso y la política, menos lo aprobado y lo pendiente.
+ * Saldo de vacaciones de una persona a `hoy`, por periodo anual: cada solicitud se descuenta del periodo más antiguo
+ * que siga vigente el día en que empieza (ver `resumenDeSaldo`).
  * @param {number} usuarioId - Cuenta.
  * @param {Date} hoy - Hoy en hora local.
  * @param {Function} [ejecutar] - `query` o el ejecutor de una transacción.
- * @param {{ fechaIngreso?: string|null }} [cambio] - Fecha de ingreso hipotética (para revisar un cambio antes de guardarlo).
+ * @param {{ fechaIngreso?: string|null, agregar?: Array }} [cambio] - Fecha de ingreso hipotética y solicitudes hipotéticas
+ *   (para revisar un cambio antes de guardarlo).
  */
 async function saldoDeVacaciones(usuarioId, hoy, ejecutar = query, cambio = {}) {
   const [persona] = await ejecutar("SELECT DATE_FORMAT(fecha_ingreso, '%Y-%m-%d') AS fecha_ingreso FROM usuarios WHERE id = ?", [usuarioId]);
-  const filas = await ejecutar(
-    `SELECT estado, COALESCE(SUM(dias_habiles), 0) AS dias FROM rh_solicitudes
-      WHERE usuario_id = ? AND tipo = 'vacaciones' AND estado IN ('pendiente', 'aprobada') GROUP BY estado`,
-    [usuarioId]
-  );
-  const dias = (estado) => Number(filas.find((f) => f.estado === estado)?.dias ?? 0);
+  const solicitudes = await ejecutar(`${SOLICITUDES_CON_SALDO} AND usuario_id = ?`, [usuarioId]);
   const ingreso = 'fechaIngreso' in cambio ? cambio.fechaIngreso : persona?.fecha_ingreso;
   return resumenDeSaldo({
     fechaIngreso: ingreso ? parseFechaInicio(ingreso) : null,
     hoy,
-    tomados: dias('aprobada'),
-    pendientes: dias('pendiente'),
+    solicitudes: [...solicitudes.map((f) => ({ ...f, dias_habiles: Number(f.dias_habiles) })), ...(cambio.agregar ?? [])],
     politica: await leerPolitica(ejecutar),
   });
 }
 
 /**
- * Guarda una solicitud de vacaciones si no choca con otra y alcanza el saldo. Todo bajo el mismo bloqueo de la cuenta,
- * así dos peticiones a la vez no pasan las dos aunque juntas excedan el saldo.
- * @returns {Promise<{ id: number }|{ motivo: 'sin_ingreso'|'traslape'|'saldo', saldo?: Object }>}
+ * Guarda una solicitud de vacaciones si no choca con otra y cabe en los periodos vigentes el día en que empieza. Todo
+ * bajo el mismo bloqueo de la cuenta, así dos peticiones a la vez no pasan las dos aunque juntas excedan el saldo.
+ * @returns {Promise<{ id: number }|{ motivo: 'sin_ingreso'|'traslape'|'saldo', disponibles?: number }>} En `saldo`,
+ *   `disponibles` son los días de esta solicitud que sí cabían.
  */
 async function crearVacacionesSinTraslape(usuarioId, datos, hoy) {
   return conTransaccion(async (ejecutar) => {
@@ -131,7 +132,9 @@ async function crearVacacionesSinTraslape(usuarioId, datos, hoy) {
     const saldo = await saldoDeVacaciones(usuarioId, hoy, ejecutar);
     if (!saldo.fecha_ingreso) return { motivo: 'sin_ingreso' };
     if (await hayChoque(ejecutar, usuarioId, { ...datos, hora_inicio: null, hora_fin: null })) return { motivo: 'traslape' };
-    if (datos.dias_habiles > saldo.disponibles) return { motivo: 'saldo', saldo };
+    const nueva = { fecha_inicio: datos.fecha_inicio, dias_habiles: datos.dias_habiles, estado: 'pendiente' };
+    const conNueva = await saldoDeVacaciones(usuarioId, hoy, ejecutar, { agregar: [nueva] });
+    if (conNueva.sin_cubrir > 0) return { motivo: 'saldo', disponibles: Math.max(datos.dias_habiles - conNueva.sin_cubrir, 0) };
     const resultado = await ejecutar(
       `INSERT INTO rh_solicitudes (usuario_id, tipo, fecha_inicio, fecha_fin, motivo, dias_habiles)
        VALUES (?, 'vacaciones', ?, ?, ?, ?)`,
@@ -152,18 +155,13 @@ async function listarEmpleadosConSaldo(hoy) {
       WHERE ${CONDICION_ACCESO_RH}
       ORDER BY u.nombre`
   );
-  const sumas = await query(
-    `SELECT usuario_id, estado, COALESCE(SUM(dias_habiles), 0) AS dias FROM rh_solicitudes
-      WHERE tipo = 'vacaciones' AND estado IN ('pendiente', 'aprobada') GROUP BY usuario_id, estado`
-  );
+  const solicitudes = await query(SOLICITUDES_CON_SALDO.replace('SELECT id,', 'SELECT id, usuario_id,'));
   const politica = await leerPolitica();
   return personas.map((p) => {
-    const dias = (estado) => Number(sumas.find((f) => f.usuario_id === p.id && f.estado === estado)?.dias ?? 0);
     const saldo = resumenDeSaldo({
       fechaIngreso: p.fecha_ingreso ? parseFechaInicio(p.fecha_ingreso) : null,
       hoy,
-      tomados: dias('aprobada'),
-      pendientes: dias('pendiente'),
+      solicitudes: solicitudes.filter((f) => f.usuario_id === p.id).map((f) => ({ ...f, dias_habiles: Number(f.dias_habiles) })),
       politica,
     });
     return {
@@ -172,6 +170,7 @@ async function listarEmpleadosConSaldo(hoy) {
       fecha_ingreso: p.fecha_ingreso,
       anios_cumplidos: saldo.anios_cumplidos,
       ganados: saldo.ganados,
+      caducados: saldo.caducados,
       tomados: saldo.tomados,
       pendientes: saldo.pendientes,
       disponibles: saldo.disponibles,
@@ -180,7 +179,7 @@ async function listarEmpleadosConSaldo(hoy) {
 }
 
 /**
- * Fija o limpia la fecha de ingreso. Bajo el bloqueo de la cuenta revisa que el saldo no quede negativo.
+ * Fija o limpia la fecha de ingreso. Bajo el bloqueo de la cuenta revisa que todas sus solicitudes sigan cabiendo.
  * @returns {Promise<'ok'|'no_existe'|'saldo_negativo'>}
  */
 async function fijarFechaDeIngreso(usuarioId, fechaIngreso, hoy) {
@@ -188,7 +187,7 @@ async function fijarFechaDeIngreso(usuarioId, fechaIngreso, hoy) {
     const bloqueada = await ejecutar('SELECT id FROM usuarios WHERE id = ? FOR UPDATE', [usuarioId]);
     if (bloqueada.length === 0) return 'no_existe';
     const saldo = await saldoDeVacaciones(usuarioId, hoy, ejecutar, { fechaIngreso });
-    if (saldo.disponibles < 0) return 'saldo_negativo';
+    if (saldo.sin_cubrir > 0) return 'saldo_negativo';
     await ejecutar('UPDATE usuarios SET fecha_ingreso = ? WHERE id = ?', [fechaIngreso, usuarioId]);
     return 'ok';
   });

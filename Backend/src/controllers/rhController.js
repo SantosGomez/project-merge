@@ -30,7 +30,7 @@ const sinSaldo = (diasPedidos, disponibles) =>
   buildError(
     `Pides ${diasPedidos} días hábiles y solo tienes ${Math.max(disponibles, 0)} disponibles`,
     'las vacaciones',
-    'Elige menos días o espera a tu próximo aniversario'
+    'Elige menos días, otras fechas o espera a tu próximo aniversario'
   );
 
 /** Crea una solicitud de vacaciones: revisa saldo y traslape bajo el mismo bloqueo de la cuenta. */
@@ -55,7 +55,7 @@ async function crearVacaciones(req, res) {
       );
   }
   if (resultado.motivo === 'saldo') {
-    return res.status(400).json(sinSaldo(datos.dias_habiles, resultado.saldo.disponibles));
+    return res.status(400).json(sinSaldo(datos.dias_habiles, resultado.disponibles));
   }
   bitacora.registrar('rh_solicitud_creada', req, { solicitud_id: resultado.id, tipo: 'vacaciones', dias_habiles: datos.dias_habiles });
   return res.status(201).json({ solicitud: await RhModel.buscarPorId(resultado.id) });
@@ -181,7 +181,7 @@ async function resolver(req, res) {
   // pendientes de la persona ya lo reservaban, así que normalmente alcanza.
   if (decision === 'aprobar' && existente.tipo === 'vacaciones' && existente.estado === 'pendiente') {
     const saldo = await RhModel.saldoDeVacaciones(existente.usuario_id, nowLocal());
-    if (saldo.disponibles < 0) {
+    if (saldo.sin_cubrir > 0) {
       return res
         .status(409)
         .json(
