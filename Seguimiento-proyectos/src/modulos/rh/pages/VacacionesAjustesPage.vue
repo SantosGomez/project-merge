@@ -1,20 +1,516 @@
 <template>
   <q-page class="rh-pagina">
-    <SeccionPronto
-      descripcion="Aquí el personal de Recursos Humanos definirá los días de vacaciones y sus reglas."
-      icono="tune"
+    <p class="rh-pagina__lead">
+      <template v-if="puedeEditar">
+        Captura la fecha de ingreso de cada persona y ajusta los días de vacaciones por antigüedad.
+      </template>
+      <template v-else
+        >Consulta las fechas de ingreso y los días por antigüedad. Solo puedes verlos.</template
+      >
+      {{ AVISO_DIAS_HABILES }}
+    </p>
+
+    <q-tabs
+      v-model="pestana"
+      no-caps
+      inline-label
+      align="left"
+      active-color="primary"
+      indicator-color="primary"
+      class="rh-pagina__pestanas"
+    >
+      <q-tab name="ingreso" icon="badge" label="Fecha de ingreso" />
+      <q-tab name="politica" icon="rule" label="Días por antigüedad" />
+    </q-tabs>
+
+    <ErrorState v-if="errorCarga" :detail="mensajeError" @retry="cargar" />
+
+    <q-card v-else-if="pestana === 'ingreso'" flat bordered class="rh-pagina__tarjeta">
+      <q-card-section>
+        <q-input
+          v-model="filtro"
+          dense
+          outlined
+          clearable
+          label="Buscar persona"
+          class="input-moderno rh-pagina__buscar"
+        >
+          <template #prepend><q-icon name="search" aria-hidden="true" /></template>
+        </q-input>
+        <p v-if="sinFecha > 0" class="rh-pagina__aviso">
+          <q-icon name="warning" size="18px" aria-hidden="true" />
+          {{ textoSinFecha }}
+        </p>
+      </q-card-section>
+      <q-table
+        :rows="empleados"
+        :columns="columnasIngreso"
+        row-key="id"
+        :loading="cargando"
+        :filter="filtro"
+        :pagination="{ rowsPerPage: 10 }"
+        no-data-label="Todavía no hay personas con acceso a Recursos Humanos"
+        no-results-label="No hay personas que coincidan con la búsqueda"
+        rows-per-page-label="Filas por página"
+        flat
+        class="rh-tabla"
+      >
+        <template #body-cell-nombre="fila">
+          <q-td :props="fila" class="rh-tabla__texto">
+            <span class="rh-tabla__recortado">{{ fila.row.nombre }}</span>
+          </q-td>
+        </template>
+        <template #body-cell-fecha_ingreso="fila">
+          <q-td :props="fila">
+            <span v-if="fila.row.fecha_ingreso">{{
+              fechaParaFormulario(fila.row.fecha_ingreso)
+            }}</span>
+            <span v-else class="rh-tabla__falta">
+              <q-icon name="warning" size="16px" aria-hidden="true" /> Falta la fecha
+            </span>
+          </q-td>
+        </template>
+        <template #body-cell-acciones="fila">
+          <q-td :props="fila" auto-width>
+            <q-btn
+              v-if="puedeEditar"
+              flat
+              round
+              dense
+              icon="edit"
+              color="primary"
+              class="control-touch"
+              :aria-label="`Editar la fecha de ingreso de ${fila.row.nombre}`"
+              @click="editarIngreso(fila.row)"
+            >
+              <q-tooltip>Editar fecha de ingreso</q-tooltip>
+            </q-btn>
+          </q-td>
+        </template>
+      </q-table>
+    </q-card>
+
+    <q-card v-else flat bordered class="rh-pagina__tarjeta">
+      <q-card-section>
+        <p class="rh-pagina__nota">
+          Son los días que se ganan en cada año de servicio. La ley marca un mínimo y el despacho
+          puede dar más, nunca menos.
+        </p>
+      </q-card-section>
+      <q-table
+        :rows="filasPolitica"
+        :columns="columnasPolitica"
+        row-key="anios_desde"
+        :loading="cargando"
+        :pagination="{ rowsPerPage: 0 }"
+        hide-bottom
+        no-data-label="No hay tramos de antigüedad"
+        no-results-label="No hay tramos que coincidan"
+        flat
+        class="rh-tabla"
+      >
+        <template #body-cell-acciones="fila">
+          <q-td :props="fila" auto-width>
+            <q-btn
+              v-if="puedeEditar"
+              flat
+              round
+              dense
+              icon="edit"
+              color="primary"
+              class="control-touch"
+              :aria-label="`Editar los días del tramo de ${fila.row.tramo}`"
+              @click="editarTramo(fila.row)"
+            >
+              <q-tooltip>Editar días</q-tooltip>
+            </q-btn>
+          </q-td>
+        </template>
+      </q-table>
+    </q-card>
+
+    <FechaIngresoDialog
+      v-model="dialogoIngreso"
+      :empleado="empleadoEditado"
+      @guardada="cargar(true)"
     />
+
+    <q-dialog
+      v-model="dialogoTramo"
+      :persistent="guardandoTramo || tramoCambiado"
+      transition-show="dialogo-entra"
+      transition-hide="dialogo-sale"
+      :transition-duration="220"
+      aria-labelledby="tramo-titulo"
+      @show="enfocarTramo"
+      @shake="descartarTramo"
+    >
+      <q-card class="rh-tramo">
+        <q-form novalidate aria-label="Días del tramo" @submit="guardarTramo">
+          <q-card-section>
+            <h2 id="tramo-titulo" class="rh-tramo__titulo">Días por antigüedad</h2>
+            <p v-if="tramoEditado" class="rh-tramo__ayuda">
+              Tramo de {{ tramoEditado.tramo }}. La ley da como mínimo
+              {{ tramoEditado.minimo_ley }} días; puedes escribir hasta {{ DIAS_MAXIMOS_POR_ANIO }}.
+            </p>
+          </q-card-section>
+          <q-card-section>
+            <div class="form-group">
+              <label for="tramo-dias" class="form-label">Días por año de servicio</label>
+              <q-input
+                v-model="diasTramo"
+                for="tramo-dias"
+                type="text"
+                inputmode="numeric"
+                maxlength="3"
+                autocomplete="off"
+                outlined
+                dense
+                class="input-moderno"
+                :error="!!errorTramo"
+                :error-message="errorTramo"
+                :disable="guardandoTramo"
+                @update:model-value="errorTramo = ''"
+              />
+            </div>
+            <p v-if="errorGeneralTramo" class="error-banner" role="alert">
+              {{ errorGeneralTramo }}
+            </p>
+          </q-card-section>
+          <q-card-actions align="right">
+            <q-btn
+              flat
+              no-caps
+              label="Cancelar"
+              class="boton-tonal control-touch boton-presionable"
+              :disable="guardandoTramo"
+              @click="cerrarTramo"
+            />
+            <q-btn
+              type="submit"
+              color="primary"
+              label="Guardar días"
+              no-caps
+              unelevated
+              class="boton-moderno control-touch boton-presionable"
+              :loading="guardandoTramo"
+              :disable="guardandoTramo"
+            />
+          </q-card-actions>
+        </q-form>
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>
 
 <script setup>
-import SeccionPronto from '../components/SeccionPronto.vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useQuasar } from 'quasar'
+
+import ErrorState from '../../../components/ErrorState.vue'
+import FechaIngresoDialog from '../components/FechaIngresoDialog.vue'
+import { fijarTramo, listarEmpleados, listarPolitica } from '../../../services/rhService.js'
+import { useSessionStore } from '../../../stores/session.js'
+import { fechaParaFormulario } from '../../../utils/fechasCaso.js'
+import { nivelEn } from '../../../utils/permisos.js'
+import {
+  AVISO_DIAS_HABILES,
+  DIAS_MAXIMOS_POR_ANIO,
+  errorDeDiasDeTramo,
+  etiquetaDeTramo,
+  textoAniosCumplidos,
+} from '../logica/vacaciones.js'
+
+/*
+ * Recursos Humanos · Ajustes de vacaciones (rebanada 141): fecha de ingreso de cada persona y días de
+ * vacaciones por antigüedad (nunca menos que la ley). Con nivel «lectura» solo se consulta. Recarga en
+ * silencio al volver a la pestaña del navegador.
+ */
+const $q = useQuasar()
+const session = useSessionStore()
+const puedeEditar = computed(() => nivelEn(session, 'rh', 'vacaciones_ajustes') === 'edicion')
+
+const pestana = ref('ingreso')
+const empleados = ref([])
+const politica = ref([])
+const cargando = ref(true)
+const errorCarga = ref(null)
+const filtro = ref('')
+const mensajeError = computed(() => errorCarga.value?.mensaje ?? 'los ajustes de vacaciones.')
+
+const dialogoIngreso = ref(false)
+const empleadoEditado = ref(null)
+
+const dialogoTramo = ref(false)
+const tramoEditado = ref(null)
+const diasTramo = ref('')
+const errorTramo = ref('')
+const errorGeneralTramo = ref('')
+const guardandoTramo = ref(false)
+const tramoCambiado = computed(
+  () => tramoEditado.value !== null && diasTramo.value.trim() !== String(tramoEditado.value.dias),
+)
+
+const sinFecha = computed(() => empleados.value.filter((e) => !e.fecha_ingreso).length)
+const textoSinFecha = computed(() =>
+  sinFecha.value === 1
+    ? '1 persona no tiene fecha de ingreso y no puede pedir vacaciones.'
+    : `${sinFecha.value} personas no tienen fecha de ingreso y no pueden pedir vacaciones.`,
+)
+
+const filasPolitica = computed(() =>
+  politica.value.map((t, i) => ({ ...t, tramo: etiquetaDeTramo(politica.value, i) })),
+)
+
+// Las columnas con `classes: 'gt-xs'` se ocultan en pantallas muy angostas.
+const columnasIngreso = [
+  { name: 'nombre', label: 'Persona', field: 'nombre', align: 'left', sortable: true },
+  { name: 'fecha_ingreso', label: 'Fecha de ingreso', field: 'fecha_ingreso', align: 'left' },
+  {
+    name: 'antiguedad',
+    label: 'Antigüedad',
+    field: (fila) => textoAniosCumplidos(fila.anios_cumplidos),
+    align: 'left',
+    classes: 'gt-sm',
+    headerClasses: 'gt-sm',
+  },
+  {
+    name: 'ganados',
+    label: 'Te corresponden',
+    field: 'ganados',
+    align: 'right',
+    classes: 'gt-xs',
+    headerClasses: 'gt-xs',
+  },
+  {
+    name: 'disponibles',
+    label: 'Disponibles',
+    field: 'disponibles',
+    align: 'right',
+    classes: 'gt-xs',
+    headerClasses: 'gt-xs',
+  },
+  { name: 'acciones', label: 'Acciones', field: 'id', align: 'right' },
+]
+
+const columnasPolitica = [
+  { name: 'tramo', label: 'Años de servicio', field: 'tramo', align: 'left' },
+  { name: 'dias', label: 'Días por año', field: 'dias', align: 'right' },
+  {
+    name: 'minimo_ley',
+    label: 'Mínimo de ley',
+    field: 'minimo_ley',
+    align: 'right',
+    classes: 'gt-xs',
+    headerClasses: 'gt-xs',
+  },
+  { name: 'acciones', label: 'Acciones', field: 'anios_desde', align: 'right' },
+]
+
+// Solo vale la respuesta de la última lectura.
+let ultimaLectura = 0
+
+/** Lee las dos listas. En silencio un fallo no reemplaza lo que ya se ve. */
+const cargar = async (silencioso = false) => {
+  const esta = ++ultimaLectura
+  if (silencioso !== true) {
+    cargando.value = true
+    errorCarga.value = null
+  }
+  try {
+    const [personas, tramos] = await Promise.all([listarEmpleados(), listarPolitica()])
+    if (esta !== ultimaLectura) return
+    empleados.value = personas
+    politica.value = tramos
+    errorCarga.value = null
+  } catch (error) {
+    if (esta !== ultimaLectura) return
+    if (silencioso !== true) errorCarga.value = error
+  } finally {
+    if (esta === ultimaLectura) cargando.value = false
+  }
+}
+
+const editarIngreso = (empleado) => {
+  empleadoEditado.value = empleado
+  dialogoIngreso.value = true
+}
+
+const editarTramo = (tramo) => {
+  tramoEditado.value = tramo
+  diasTramo.value = String(tramo.dias)
+  errorTramo.value = ''
+  errorGeneralTramo.value = ''
+  dialogoTramo.value = true
+}
+
+const enfocarTramo = () => nextTick(() => document.getElementById('tramo-dias')?.focus())
+
+const descartarTramo = () => {
+  if (guardandoTramo.value) return
+  $q.dialog({
+    transitionShow: 'dialogo-entra',
+    transitionHide: 'dialogo-sale',
+    transitionDuration: 220,
+    title: '¿Descartar los cambios?',
+    message: 'Los días que escribiste no se guardarán.',
+    cancel: {
+      label: 'Seguir editando',
+      flat: true,
+      noCaps: true,
+      class: 'control-touch boton-presionable',
+    },
+    ok: {
+      label: 'Descartar',
+      color: 'dg-error',
+      noCaps: true,
+      unelevated: true,
+      class: 'control-touch boton-presionable',
+    },
+    focus: 'cancel',
+  }).onOk(() => {
+    dialogoTramo.value = false
+  })
+}
+
+const cerrarTramo = () => {
+  if (guardandoTramo.value) return
+  if (tramoCambiado.value) descartarTramo()
+  else dialogoTramo.value = false
+}
+
+const guardarTramo = async () => {
+  if (guardandoTramo.value || !tramoEditado.value) return
+  errorGeneralTramo.value = ''
+  errorTramo.value = errorDeDiasDeTramo(diasTramo.value, tramoEditado.value.minimo_ley)
+  if (errorTramo.value) {
+    enfocarTramo()
+    return
+  }
+  guardandoTramo.value = true
+  try {
+    await fijarTramo(tramoEditado.value.anios_desde, Number(diasTramo.value))
+    dialogoTramo.value = false
+    $q.notify({ type: 'positive', message: 'Los días se guardaron.', timeout: 4000 })
+    await cargar(true)
+  } catch (error) {
+    errorGeneralTramo.value = error?.mensaje ?? 'No se pudieron guardar los días. Intenta de nuevo.'
+  } finally {
+    guardandoTramo.value = false
+  }
+}
+
+const alCambiarVisibilidad = () => {
+  if (document.visibilityState === 'visible') cargar(true)
+}
+
+onMounted(() => {
+  document.addEventListener('visibilitychange', alCambiarVisibilidad)
+  cargar()
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', alCambiarVisibilidad)
+  ultimaLectura += 1
+})
 </script>
 
 <style scoped lang="scss">
 .rh-pagina {
-  max-width: 720px;
+  width: 100%;
+  max-width: 960px;
+  min-width: 0;
   margin: 0 auto;
   padding: 20px;
+}
+
+.rh-pagina__lead,
+.rh-pagina__nota {
+  margin: 0 0 12px;
+  color: var(--dg-texto-secundario);
+}
+
+.rh-pagina__nota {
+  font-size: 0.9rem;
+}
+
+.rh-pagina__pestanas {
+  margin-bottom: 12px;
+}
+
+.rh-pagina__tarjeta {
+  border-radius: 12px;
+  min-width: 0;
+}
+
+.rh-pagina__buscar {
+  max-width: 360px;
+}
+
+.rh-pagina__aviso {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  font-weight: 600;
+  color: var(--dg-aviso-texto);
+}
+
+.rh-tabla__recortado {
+  display: block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rh-tabla__falta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--dg-aviso-texto);
+}
+
+.rh-tramo {
+  width: 100%;
+  max-width: 440px;
+  min-width: 0;
+}
+
+.rh-tramo__titulo {
+  margin: 0 0 6px;
+  color: var(--dg-texto);
+  font-size: 1.15rem;
+  line-height: 1.25;
+}
+
+.rh-tramo__ayuda {
+  margin: 0;
+  color: var(--dg-texto-tenue);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 599px) {
+  .rh-pagina {
+    padding: 12px;
+  }
+
+  .rh-tabla__recortado {
+    max-width: 120px;
+  }
+
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    padding: 8px;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 400px) {
+  .rh-tabla__recortado {
+    max-width: 84px;
+  }
 }
 </style>

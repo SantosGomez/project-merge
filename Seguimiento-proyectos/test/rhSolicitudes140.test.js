@@ -325,14 +325,11 @@ describe('140: pantallas de Mis solicitudes y Aprobaciones', () => {
   const rechazo = leer('../src/modulos/rh/components/RechazarSolicitudDialog.vue')
   const item = leer('../src/modulos/rh/components/SolicitudRhItem.vue')
 
-  it('solo Mis solicitudes y Aprobaciones dejaron de ser «pronto»; las otras tres siguen igual', () => {
+  it('Mis solicitudes y Aprobaciones dejaron de ser «pronto»; Incapacidades y Calendario siguen igual', () => {
     assert.doesNotMatch(mis, /SeccionPronto/)
     assert.doesNotMatch(aprobaciones, /SeccionPronto/)
-    for (const nombre of [
-      'IncapacidadesPage',
-      'CalendarioAusenciasPage',
-      'VacacionesAjustesPage',
-    ]) {
+    // Rebanada 141: Ajustes de vacaciones ya es real (`rhVacaciones141.test.js`); Incapacidades y Calendario siguen.
+    for (const nombre of ['IncapacidadesPage', 'CalendarioAusenciasPage']) {
       assert.match(leer(`../src/modulos/rh/pages/${nombre}.vue`), /<SeccionPronto/, nombre)
     }
   })

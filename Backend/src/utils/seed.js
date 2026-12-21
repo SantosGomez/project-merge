@@ -1102,7 +1102,7 @@ async function migrarSat() {
 }
 
 /**
- * Rebanada 140: Recursos Humanos. Idempotente y sin borrar datos.
+ * Rebanadas 140 y 141: Recursos Humanos. Idempotente y sin borrar datos.
  * - `rh_solicitudes`: solicitudes de permiso (por día completo o por horas) de cada persona. `tipo` queda abierto
  *   para las vacaciones (141). Las horas van juntas o ambas NULL; el permiso por horas es de un solo día.
  *   Se borran con su cuenta (CASCADE); si se borra quien resolvió, solo se pierde ese dato (SET NULL).
@@ -1130,6 +1130,25 @@ async function migrarRh() {
       CONSTRAINT fk_rh_solicitudes_resuelto_por FOREIGN KEY (resuelto_por) REFERENCES usuarios(id) ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
   `);
+
+  // Rebanada 141: vacaciones. La fecha de ingreso la captura RH; `dias_habiles` se calcula al pedir vacaciones.
+  if (!(await columnaExiste('usuarios', 'fecha_ingreso'))) {
+    await query('ALTER TABLE usuarios ADD COLUMN fecha_ingreso DATE NULL');
+  }
+  if (!(await columnaExiste('rh_solicitudes', 'dias_habiles'))) {
+    await query('ALTER TABLE rh_solicitudes ADD COLUMN dias_habiles INT NULL');
+  }
+  // Días de vacaciones por año de servicio (LFT art. 76, reforma 2023); RH puede subirlos, nunca bajarlos del mínimo de ley.
+  await query(`
+    CREATE TABLE IF NOT EXISTS rh_vacaciones_politica (
+      anios_desde INT NOT NULL PRIMARY KEY,
+      dias INT NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
+  await query(
+    `INSERT IGNORE INTO rh_vacaciones_politica (anios_desde, dias)
+     VALUES (1, 12), (2, 14), (3, 16), (4, 18), (5, 20), (6, 22), (11, 24), (16, 26), (21, 28), (26, 30), (31, 32)`
+  );
 }
 
 /**

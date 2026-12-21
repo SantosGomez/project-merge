@@ -2,15 +2,28 @@ const express = require('express');
 const router = express.Router();
 const { authenticateToken } = require('../middlewares/authMiddleware');
 const { requierePermiso } = require('../middlewares/permisos');
-const { listarMias, crear, cancelar, listarParaAprobar, resolver } = require('../controllers/rhController');
+const {
+  listarMias,
+  crear,
+  cancelar,
+  listarParaAprobar,
+  resolver,
+  saldoPropio,
+  listarEmpleados,
+  fijarIngreso,
+  listarPolitica,
+  fijarTramo,
+} = require('../controllers/rhController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
-// Recursos Humanos (rebanada 140): solicitudes de permiso. Cada ruta pide su sección del módulo `rh`.
+// Recursos Humanos (rebanadas 140 y 141): solicitudes de permiso y vacaciones. Cada ruta pide su sección del módulo `rh`.
 const MENSAJE_SIN_PERMISO = 'Sin permiso sobre Recursos Humanos: pide a un administrador que te dé acceso a esta sección';
 const verMisSolicitudes = requierePermiso('rh', 'mis_solicitudes', 'lectura', MENSAJE_SIN_PERMISO);
 const editarMisSolicitudes = requierePermiso('rh', 'mis_solicitudes', 'edicion', MENSAJE_SIN_PERMISO);
 const verAprobaciones = requierePermiso('rh', 'aprobaciones', 'lectura', MENSAJE_SIN_PERMISO);
 const editarAprobaciones = requierePermiso('rh', 'aprobaciones', 'edicion', MENSAJE_SIN_PERMISO);
+const verVacacionesAjustes = requierePermiso('rh', 'vacaciones_ajustes', 'lectura', MENSAJE_SIN_PERMISO);
+const editarVacacionesAjustes = requierePermiso('rh', 'vacaciones_ajustes', 'edicion', MENSAJE_SIN_PERMISO);
 
 // GET /rh/solicitudes/mias — Las solicitudes de quien consulta (lectura)
 router.get('/solicitudes/mias', authenticateToken, verMisSolicitudes, asyncHandler(listarMias));
@@ -26,5 +39,21 @@ router.get('/solicitudes', authenticateToken, verAprobaciones, asyncHandler(list
 
 // PATCH /rh/solicitudes/:id/resolver — Aprobar o rechazar (edición de Aprobaciones)
 router.patch('/solicitudes/:id/resolver', authenticateToken, editarAprobaciones, asyncHandler(resolver));
+
+// Vacaciones (rebanada 141)
+// GET /rh/vacaciones/saldo — Saldo propio (lectura de Mis solicitudes)
+router.get('/vacaciones/saldo', authenticateToken, verMisSolicitudes, asyncHandler(saldoPropio));
+
+// GET /rh/vacaciones/empleados — Personas con fecha de ingreso y saldo (lectura de Ajustes de vacaciones)
+router.get('/vacaciones/empleados', authenticateToken, verVacacionesAjustes, asyncHandler(listarEmpleados));
+
+// PATCH /rh/vacaciones/empleados/:id/ingreso — Capturar o limpiar la fecha de ingreso (edición)
+router.patch('/vacaciones/empleados/:id/ingreso', authenticateToken, editarVacacionesAjustes, asyncHandler(fijarIngreso));
+
+// GET /rh/vacaciones/politica — Días por antigüedad (lectura)
+router.get('/vacaciones/politica', authenticateToken, verVacacionesAjustes, asyncHandler(listarPolitica));
+
+// PATCH /rh/vacaciones/politica/:anios_desde — Cambiar los días de un tramo (edición)
+router.patch('/vacaciones/politica/:anios_desde', authenticateToken, editarVacacionesAjustes, asyncHandler(fijarTramo));
 
 module.exports = router;

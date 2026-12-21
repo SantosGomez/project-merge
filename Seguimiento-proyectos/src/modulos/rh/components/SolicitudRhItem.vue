@@ -5,11 +5,12 @@
         <p v-if="mostrarSolicitante" class="solicitud-rh__nombre">
           {{ solicitud.nombre_solicitante }}
         </p>
+        <p class="solicitud-rh__tipo">{{ textoDelTipo }}</p>
         <p class="solicitud-rh__periodo">
           <q-icon name="event" size="18px" aria-hidden="true" />
           <span>{{ resumenDePeriodo(solicitud) }}</span>
         </p>
-        <p class="solicitud-rh__horas">
+        <p v-if="!esVacaciones" class="solicitud-rh__horas">
           <q-icon name="schedule" size="18px" aria-hidden="true" />
           <span>{{ resumenDeHoras(solicitud) }}</span>
         </p>
@@ -23,8 +24,10 @@
     </q-card-section>
 
     <q-card-section class="solicitud-rh__cuerpo">
-      <p class="solicitud-rh__etiqueta">Motivo</p>
-      <p class="solicitud-rh__texto">{{ solicitud.motivo }}</p>
+      <template v-if="solicitud.motivo">
+        <p class="solicitud-rh__etiqueta">Motivo</p>
+        <p class="solicitud-rh__texto">{{ solicitud.motivo }}</p>
+      </template>
       <template v-if="solicitud.estado === 'rechazada' && solicitud.motivo_rechazo">
         <p class="solicitud-rh__etiqueta">Motivo del rechazo</p>
         <p class="solicitud-rh__texto solicitud-rh__texto--rechazo">
@@ -50,9 +53,10 @@ import {
   resumenDePeriodo,
   textoDeResolucion,
 } from '../logica/solicitudes.js'
+import { etiquetaTipoSolicitud, textoDiasHabiles } from '../logica/vacaciones.js'
 
 /*
- * Una solicitud de permiso: fechas, horario, motivo y estado (texto visible en la etiqueta). Con
+ * Una solicitud de permiso o de vacaciones: fechas, horario, motivo y estado (texto visible en la etiqueta). Con
  * `mostrarSolicitante` también dice de quién es (pantalla de Aprobaciones). Los botones van en la
  * ranura `acciones`.
  */
@@ -64,11 +68,20 @@ const props = defineProps({
 })
 
 const resolucion = computed(() => textoDeResolucion(props.solicitud))
+const esVacaciones = computed(() => props.solicitud.tipo === 'vacaciones')
+// «Vacaciones · 5 días hábiles» o «Permiso».
+const textoDelTipo = computed(() => {
+  const tipo = etiquetaTipoSolicitud(props.solicitud.tipo)
+  return esVacaciones.value
+    ? `${tipo} · ${textoDiasHabiles(props.solicitud.dias_habiles ?? 0)}`
+    : tipo
+})
 
 const etiquetaAccesible = computed(() => {
   const s = props.solicitud
   const de = props.mostrarSolicitante ? ` de ${s.nombre_solicitante}` : ''
-  return `Solicitud de permiso${de}, ${resumenDePeriodo(s)}, ${etiquetaEstadoSolicitud(s.estado)}`
+  const queEs = esVacaciones.value ? 'Solicitud de vacaciones' : 'Solicitud de permiso'
+  return `${queEs}${de}, ${resumenDePeriodo(s)}, ${etiquetaEstadoSolicitud(s.estado)}`
 })
 </script>
 
@@ -99,6 +112,12 @@ const etiquetaAccesible = computed(() => {
   font-weight: 700;
   color: var(--dg-texto);
   overflow-wrap: anywhere;
+}
+
+.solicitud-rh__tipo {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--dg-texto-tenue);
 }
 
 .solicitud-rh__periodo,

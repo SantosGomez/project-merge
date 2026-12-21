@@ -8,17 +8,34 @@
         </template>
         <template v-else>Solo puedes consultarlas.</template>
       </p>
-      <q-btn
-        v-if="puedeEditar"
-        color="primary"
-        icon="add"
-        label="Pedir permiso"
-        no-caps
-        unelevated
-        class="boton-moderno control-touch boton-presionable"
-        @click="dialogoAbierto = true"
-      />
+      <div v-if="puedeEditar" class="rh-pagina__botones">
+        <q-btn
+          color="primary"
+          icon="add"
+          label="Pedir permiso"
+          no-caps
+          unelevated
+          class="boton-moderno control-touch boton-presionable"
+          @click="dialogoAbierto = true"
+        />
+        <q-btn
+          v-if="saldo"
+          color="primary"
+          outline
+          icon="beach_access"
+          label="Pedir vacaciones"
+          no-caps
+          class="control-touch boton-presionable"
+          :disable="!saldo.fecha_ingreso"
+          @click="dialogoVacaciones = true"
+        />
+      </div>
     </div>
+    <p v-if="puedeEditar && saldo && !saldo.fecha_ingreso" class="rh-pagina__sin-ingreso">
+      «Pedir vacaciones» no está disponible porque RH aún no captura tu fecha de ingreso.
+    </p>
+
+    <SaldoVacacionesCard v-if="saldo" :saldo="saldo" class="rh-pagina__saldo" />
 
     <div
       v-if="cargando"
@@ -64,6 +81,11 @@
     </ul>
 
     <SolicitudPermisoDialog v-model="dialogoAbierto" @creada="cargar" />
+    <SolicitudVacacionesDialog
+      v-model="dialogoVacaciones"
+      :disponibles="saldo?.disponibles ?? 0"
+      @creada="cargar"
+    />
   </q-page>
 </template>
 
@@ -74,15 +96,17 @@ import { useQuasar } from 'quasar'
 import EmptyState from '../../../components/EmptyState.vue'
 import ErrorState from '../../../components/ErrorState.vue'
 import SolicitudPermisoDialog from '../components/SolicitudPermisoDialog.vue'
+import SaldoVacacionesCard from '../components/SaldoVacacionesCard.vue'
 import SolicitudRhItem from '../components/SolicitudRhItem.vue'
-import { cancelarSolicitud, listarMias } from '../../../services/rhService.js'
+import SolicitudVacacionesDialog from '../components/SolicitudVacacionesDialog.vue'
+import { cancelarSolicitud, listarMias, obtenerSaldo } from '../../../services/rhService.js'
 import { useSessionStore } from '../../../stores/session.js'
 import { nivelEn } from '../../../utils/permisos.js'
 import { resumenDePeriodo } from '../logica/solicitudes.js'
 
 /*
- * Recursos Humanos · Mis solicitudes (rebanada 140): lista de mis permisos con su estado, «Pedir permiso» y
- * «Cancelar solicitud» (solo las pendientes). Recarga en silencio al volver a la pestaña.
+ * Recursos Humanos · Mis solicitudes (rebanadas 140 y 141): mi saldo de vacaciones, lista de mis permisos y
+ * vacaciones con su estado, «Pedir permiso», «Pedir vacaciones» y «Cancelar solicitud» (solo las pendientes). Recarga en silencio al volver a la pestaña.
  */
 const $q = useQuasar()
 const session = useSessionStore()
@@ -92,6 +116,8 @@ const solicitudes = ref([])
 const cargando = ref(true)
 const errorCarga = ref(null)
 const dialogoAbierto = ref(false)
+const dialogoVacaciones = ref(false)
+const saldo = ref(null)
 const cancelando = ref(null)
 const mensajeError = computed(() => errorCarga.value?.mensaje ?? 'tus solicitudes.')
 
@@ -106,9 +132,14 @@ const cargar = async (silencioso = false) => {
     errorCarga.value = null
   }
   try {
-    const lista = await listarMias()
+    // El saldo es un complemento: si falla, la lista se ve igual y solo se oculta la tarjeta.
+    const [lista, saldoLeido] = await Promise.all([
+      listarMias(),
+      obtenerSaldo().catch(() => saldo.value),
+    ])
     if (esta !== ultimaLectura) return
     solicitudes.value = lista
+    saldo.value = saldoLeido
     errorCarga.value = null
   } catch (error) {
     if (esta !== ultimaLectura) return
@@ -143,7 +174,7 @@ const pedirCancelar = (solicitud) => {
     transitionHide: 'dialogo-sale',
     transitionDuration: 220,
     title: '¿Cancelar esta solicitud?',
-    message: `Se cancelará tu permiso del ${resumenDePeriodo(solicitud)} y Recursos Humanos ya no lo verá como pendiente. No se puede deshacer.`,
+    message: `Se cancelará tu ${solicitud.tipo === 'vacaciones' ? 'solicitud de vacaciones' : 'permiso'} del ${resumenDePeriodo(solicitud)} y Recursos Humanos ya no lo verá como pendiente. No se puede deshacer.`,
     cancel: {
       label: 'Mantener solicitud',
       flat: true,
@@ -197,6 +228,22 @@ onBeforeUnmount(() => {
   color: var(--dg-texto-secundario);
 }
 
+.rh-pagina__botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rh-pagina__sin-ingreso {
+  margin: -8px 0 16px;
+  font-size: 0.85rem;
+  color: var(--dg-texto-secundario);
+}
+
+.rh-pagina__saldo {
+  margin-bottom: 16px;
+}
+
 .rh-pagina__lista {
   display: flex;
   flex-direction: column;
@@ -214,6 +261,10 @@ onBeforeUnmount(() => {
   .rh-pagina__cabecera {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .rh-pagina__botones > .q-btn {
+    flex: 1 1 100%;
   }
 }
 </style>

@@ -1,4 +1,4 @@
-// Servicio de Recursos Humanos (rebanada 140): solicitudes de permiso y su aprobación.
+// Servicio de Recursos Humanos (rebanadas 140 y 141): solicitudes de permiso y vacaciones, su aprobación y los ajustes de vacaciones.
 // Sin Vue, sin Quasar y sin stores; la api se puede inyectar en pruebas.
 
 import { api as apiPorDefecto, crearErrorInesperado } from './api.js'
@@ -72,7 +72,71 @@ export const crearRhService = (opciones = {}) => {
     return comoSolicitud(data)
   }
 
-  return { listarMias, crearSolicitud, cancelarSolicitud, listarParaAprobar, resolverSolicitud }
+  /**
+   * GET /rh/vacaciones/saldo: mi saldo de vacaciones.
+   * @returns {Promise<Object>} ganados, tomados, pendientes, disponibles, fecha de ingreso y próximo aniversario.
+   */
+  const obtenerSaldo = async () => {
+    const { data } = await api.get('/rh/vacaciones/saldo')
+    if (!data?.saldo || typeof data.saldo !== 'object')
+      throw crearErrorInesperado('tu saldo de vacaciones')
+    return data.saldo
+  }
+
+  /**
+   * GET /rh/vacaciones/empleados: personas del módulo con fecha de ingreso y saldo resumido.
+   * @returns {Promise<Array<Object>>}
+   */
+  const listarEmpleados = async () => {
+    const { data } = await api.get('/rh/vacaciones/empleados')
+    if (!Array.isArray(data?.empleados)) throw crearErrorInesperado('las personas de vacaciones')
+    return data.empleados
+  }
+
+  /**
+   * PATCH /rh/vacaciones/empleados/:id/ingreso: captura o borra (null) la fecha de ingreso.
+   * @param {number|string} id
+   * @param {string|null} fechaIngreso - AAAA-MM-DD o null.
+   */
+  const fijarIngreso = async (id, fechaIngreso) => {
+    const { data } = await api.patch(`/rh/vacaciones/empleados/${id}/ingreso`, {
+      fecha_ingreso: fechaIngreso,
+    })
+    return data
+  }
+
+  /**
+   * GET /rh/vacaciones/politica: días por antigüedad con el mínimo de ley.
+   * @returns {Promise<Array<{ anios_desde: number, dias: number, minimo_ley: number }>>}
+   */
+  const listarPolitica = async () => {
+    const { data } = await api.get('/rh/vacaciones/politica')
+    if (!Array.isArray(data?.politica)) throw crearErrorInesperado('los días por antigüedad')
+    return data.politica
+  }
+
+  /**
+   * PATCH /rh/vacaciones/politica/:anios_desde: cambia los días de un tramo.
+   * @param {number} aniosDesde
+   * @param {number} dias
+   */
+  const fijarTramo = async (aniosDesde, dias) => {
+    const { data } = await api.patch(`/rh/vacaciones/politica/${aniosDesde}`, { dias })
+    return data
+  }
+
+  return {
+    listarMias,
+    crearSolicitud,
+    cancelarSolicitud,
+    listarParaAprobar,
+    resolverSolicitud,
+    obtenerSaldo,
+    listarEmpleados,
+    fijarIngreso,
+    listarPolitica,
+    fijarTramo,
+  }
 }
 
 const servicioPorDefecto = crearRhService()
@@ -82,3 +146,8 @@ export const crearSolicitud = servicioPorDefecto.crearSolicitud
 export const cancelarSolicitud = servicioPorDefecto.cancelarSolicitud
 export const listarParaAprobar = servicioPorDefecto.listarParaAprobar
 export const resolverSolicitud = servicioPorDefecto.resolverSolicitud
+export const obtenerSaldo = servicioPorDefecto.obtenerSaldo
+export const listarEmpleados = servicioPorDefecto.listarEmpleados
+export const fijarIngreso = servicioPorDefecto.fijarIngreso
+export const listarPolitica = servicioPorDefecto.listarPolitica
+export const fijarTramo = servicioPorDefecto.fijarTramo

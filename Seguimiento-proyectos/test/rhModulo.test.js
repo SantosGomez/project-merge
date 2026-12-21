@@ -262,7 +262,9 @@ describe('139: pantallas, rutas y menú de Recursos Humanos', () => {
       const archivo = `../src/modulos/rh/pages/${nombre}.vue`
       assert.ok(existsSync(ruta(archivo)), nombre)
       // Rebanada 140: Mis solicitudes y Aprobaciones ya tienen su pantalla real (`rhSolicitudes140.test.js`).
-      if (['MisSolicitudesPage', 'AprobacionesPage'].includes(nombre)) continue
+      // Rebanada 141: Ajustes de vacaciones también (`rhVacaciones141.test.js`).
+      if (['MisSolicitudesPage', 'AprobacionesPage', 'VacacionesAjustesPage'].includes(nombre))
+        continue
       assert.match(leer(archivo), /<SeccionPronto/, nombre)
     }
     const componente = leer('../src/modulos/rh/components/SeccionPronto.vue')

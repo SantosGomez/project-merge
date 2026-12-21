@@ -19,8 +19,11 @@
         <q-card-section>
           <h2 id="rechazo-titulo" class="rechazo-form__title">Rechazar solicitud</h2>
           <p v-if="solicitud" class="rechazo-form__help">
-            Permiso de {{ solicitud.nombre_solicitante }} del {{ resumenDePeriodo(solicitud) }} ({{
-              resumenDeHoras(solicitud)
+            {{ solicitud.tipo === 'vacaciones' ? 'Vacaciones' : 'Permiso' }} de
+            {{ solicitud.nombre_solicitante }} del {{ resumenDePeriodo(solicitud) }} ({{
+              solicitud.tipo === 'vacaciones'
+                ? textoDiasHabiles(solicitud.dias_habiles ?? 0)
+                : resumenDeHoras(solicitud)
             }}). Explica por qué se rechaza: la persona verá el motivo. Los campos con * son
             obligatorios.
           </p>
@@ -82,6 +85,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 
 import { MOTIVO_MAXIMO, resumenDeHoras, resumenDePeriodo } from '../logica/solicitudes.js'
+import { textoDiasHabiles } from '../logica/vacaciones.js'
 import { resolverSolicitud } from '../../../services/rhService.js'
 
 /*

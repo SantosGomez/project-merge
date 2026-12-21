@@ -256,6 +256,12 @@ const MATRIZ = [
   ['PATCH', '/rh/solicitudes/:x/cancelar', [ADMIN], {}],
   ['GET', '/rh/solicitudes', [ADMIN]],
   ['PATCH', '/rh/solicitudes/:x/resolver', [ADMIN], {}],
+  // 141: vacaciones. Cuerpo vacío: la fecha de ingreso da 400 y el tramo de política da 404 (un id que no existe)
+  ['GET', '/rh/vacaciones/saldo', [ADMIN]],
+  ['GET', '/rh/vacaciones/empleados', [ADMIN]],
+  ['PATCH', '/rh/vacaciones/empleados/:x/ingreso', [ADMIN], {}],
+  ['GET', '/rh/vacaciones/politica', [ADMIN]],
+  ['PATCH', '/rh/vacaciones/politica/:x', [ADMIN], {}],
   // avisos push de cada equipo (cualquier sesión)
   ['GET', '/push/clave', TODOS],
   ['POST', '/push/suscripciones', TODOS, {}],
