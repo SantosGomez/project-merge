@@ -133,7 +133,7 @@ defineProps({
   opcionesDeVista: { type: Array, required: true },
   /** Una línea de guía; no se muestra en celular. */
   guia: { type: String, default: '' },
-  /** Agenda que se ve cuando no es la propia («Agenda de Ana»); solo se muestra en celular. */
+  /** Agenda que se ve («Agenda de Ana») si ningún aviso de la pantalla dice ya de quién es. */
   agenda: { type: String, default: '' },
 })
 
@@ -171,7 +171,7 @@ const compacto = computed(() => $q.screen.lt.sm)
 
 .barra-periodo__grupo-der {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px 12px;
@@ -266,9 +266,11 @@ const compacto = computed(() => $q.screen.lt.sm)
   gap: 8px 12px;
 }
 
-/* En una cuadrícula de una columna no cuenta el `flex-basis` de los controles (340 px del selector). */
+/* En una cuadrícula de una columna no cuenta el `flex-basis` de los controles (250 px del selector). */
 .barra-periodo__opciones--plegadas {
   display: grid;
+  /* Sin el 0, un nombre largo en «Ver agenda de» ensancha la página. */
+  grid-template-columns: minmax(0, 1fr);
   justify-content: stretch;
   padding: 8px 4px 4px;
 }

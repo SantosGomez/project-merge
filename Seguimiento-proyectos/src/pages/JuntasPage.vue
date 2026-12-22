@@ -76,7 +76,7 @@
       :vista="vista"
       :opciones-de-vista="OPCIONES_DE_VISTA"
       :guia="textoGuia"
-      :agenda="agendaId ? tituloAgenda : ''"
+      :agenda="agendaId && session.esRecepcionista ? tituloAgenda : ''"
       @update:vista="cambiarVista"
       @anterior="moverA(-1)"
       @hoy="irAHoy"
@@ -122,7 +122,10 @@
             class="filtro-pildora juntas-page__selector"
             :class="{ 'filtro-pildora--activo': agendaId }"
             :loading="cargandoPersonas"
-            :use-input="muchasPersonas && !$q.platform.is.mobile"
+            :use-input="muchasPersonas"
+            :hide-selected="muchasPersonas && selectorAbierto"
+            :placeholder="muchasPersonas && selectorAbierto ? 'Busca…' : undefined"
+            input-class="campo-sin-zoom"
             input-debounce="0"
             @filter="filtrarAgenda"
             @popup-show="selectorAbierto = true"
@@ -158,6 +161,13 @@
                 </q-item-section>
                 <q-item-section v-if="selected" side>
                   <q-icon name="check" size="20px" aria-hidden="true" />
+                </q-item-section>
+              </q-item>
+            </template>
+            <template #no-option>
+              <q-item>
+                <q-item-section class="text-dg-texto-secundario">
+                  Nadie coincide con tu búsqueda.
                 </q-item-section>
               </q-item>
             </template>
@@ -203,6 +213,7 @@
     <q-page-sticky
       v-if="$q.screen.lt.sm"
       v-show="puedeEditar"
+      class="juntas-page__flotante"
       position="bottom-right"
       :offset="[16, 16]"
     >
@@ -540,16 +551,12 @@ const nombreDeLaAgenda = computed(
     'la persona elegida',
 )
 const tituloAgenda = computed(() => `Agenda de ${nombreDeLaAgenda.value}`)
-const textoGuia = computed(() =>
-  textoGuiaCalendario(vista.value, agendaId.value ? nombreDeLaAgenda.value : null),
-)
+const textoGuia = computed(() => textoGuiaCalendario(vista.value))
 const textoCarga = computed(() =>
   agendaId.value ? `Cargando la agenda de ${nombreDeLaAgenda.value}…` : 'Cargando tus juntas…',
 )
 const textoVacio = computed(() =>
-  agendaId.value
-    ? `${nombreDeLaAgenda.value} no tiene juntas en este periodo.`
-    : 'No tienes juntas en este periodo.',
+  agendaId.value ? 'No tiene juntas en este periodo.' : 'No tienes juntas en este periodo.',
 )
 
 // Persona de la agenda que se ve ahora (null en la propia, aunque quede un valor viejo mientras recarga).
@@ -918,10 +925,26 @@ watch(
   flex-shrink: 0;
 }
 
-/* En píldora la etiqueta «Ver agenda de:» va dentro: la base deja lugar al nombre elegido. */
+/* Ancho fijo: si creciera al abrirlo o al elegir un nombre, la cabecera saltaría a otro renglón. */
 .juntas-page__selector {
-  flex: 0 1 320px;
+  flex: 0 0 250px;
   min-width: 150px;
+}
+
+/* Con otra agenda no está el interruptor de vencimientos: ese lugar es para el nombre. */
+.juntas-page__selector.filtro-pildora--activo {
+  flex-basis: 380px;
+}
+
+/* Nombre y buscador en una línea; cerrado, el buscador no le quita lugar al nombre. */
+.juntas-page__selector :deep(.q-field__native) {
+  flex-wrap: nowrap;
+}
+
+.juntas-page__selector:not(.q-field--focused) :deep(.q-field__input) {
+  flex: 0 0 0;
+  width: 0;
+  min-width: 0 !important;
 }
 
 /* El nombre elegido va completo y en una línea; el rol solo sale en la lista de opciones. */
@@ -932,6 +955,7 @@ watch(
 }
 
 .juntas-page__vencimientos {
+  flex-shrink: 0;
   margin: 0;
   white-space: nowrap;
   display: inline-flex;
@@ -945,9 +969,10 @@ watch(
     gap: 8px;
   }
 
-  .juntas-page__selector {
+  .juntas-page__selector,
+  .juntas-page__selector.filtro-pildora--activo {
     min-width: 100%;
-    /* En columna, el flex-basis de 320 px sería el alto: se deja al contenido. */
+    /* En columna, el flex-basis de 250 px sería el alto: se deja al contenido. */
     flex: 0 0 auto;
   }
 }
@@ -1000,6 +1025,28 @@ watch(
   color: var(--dg-info-texto);
   box-shadow: var(--dg-sombra-menu);
   pointer-events: none;
+}
+
+/* Sobre el calendario, cuyas capas llegan a 4 (la línea de la hora actual). */
+.juntas-page__flotante {
+  z-index: 5;
+}
+
+@media (max-width: 599px) {
+  /* Aire abajo para que el botón flotante no tape el final del calendario. */
+  .juntas-page {
+    padding-bottom: 88px;
+  }
+
+  /* En celular el aviso va arriba del calendario: flotando tapaba una semana de fechas. */
+  .juntas-page__vacio {
+    position: static;
+    width: auto;
+    max-width: none;
+    margin-bottom: 8px;
+    transform: none;
+    box-shadow: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

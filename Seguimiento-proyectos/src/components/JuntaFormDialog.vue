@@ -245,6 +245,7 @@
               option-value="valor"
               multiple
               use-input
+              input-class="campo-sin-zoom"
               use-chips
               outlined
               dense
@@ -845,6 +846,28 @@ const submit = async () => {
 
 .junta-form__ancho-completo {
   grid-column: 1 / -1;
+}
+
+/* Safari de iPhone acerca la pantalla al tocar un campo con letra de menos de 16 px. */
+@media (max-width: 599px) {
+  .junta-form__body :deep(input),
+  .junta-form__body :deep(textarea) {
+    font-size: 16px;
+  }
+}
+
+/* Con borde y 44 px se ve que «Presencial» y «Virtual» son botones. */
+.junta-form__modalidad {
+  border: 1px solid var(--dg-borde-fuerte);
+  border-radius: 6px;
+}
+
+.junta-form__modalidad :deep(.q-btn) {
+  min-height: 44px;
+}
+
+.junta-form__modalidad :deep(.q-btn + .q-btn) {
+  border-left: 1px solid var(--dg-borde-fuerte);
 }
 
 /* Las dos horas comparten la segunda columna en pantallas anchas. */

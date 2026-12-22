@@ -23,23 +23,13 @@ const estilosDe = (texto) => texto.slice(texto.indexOf('<style'))
 
 describe('textoGuiaCalendario', () => {
   it('en tu agenda, Semana y Día invitan a pulsar un hueco libre', () => {
-    assert.equal(textoGuiaCalendario('semana', null), 'Pulsa un hueco libre para crear una junta')
-    assert.equal(textoGuiaCalendario('dia', null), 'Pulsa un hueco libre para crear una junta')
+    assert.equal(textoGuiaCalendario('semana'), 'Pulsa un hueco libre para crear una junta')
+    assert.equal(textoGuiaCalendario('dia'), 'Pulsa un hueco libre para crear una junta')
   })
 
   it('en tu agenda, Mes y Año invitan a pulsar un día', () => {
-    assert.equal(textoGuiaCalendario('mes', null), 'Pulsa un día para verlo')
-    assert.equal(textoGuiaCalendario('anio', null), 'Pulsa un día para verlo')
-  })
-
-  it('en la agenda de otra persona dice de quién es, en cualquier vista', () => {
-    for (const vista of ['anio', 'mes', 'semana', 'dia']) {
-      assert.equal(
-        textoGuiaCalendario(vista, 'Ana Pérez'),
-        'Estás viendo la agenda de Ana Pérez',
-        vista,
-      )
-    }
+    assert.equal(textoGuiaCalendario('mes'), 'Pulsa un día para verlo')
+    assert.equal(textoGuiaCalendario('anio'), 'Pulsa un día para verlo')
   })
 })
 
@@ -161,6 +151,43 @@ describe('marcasDeDiasConJuntas (tira de la semana en celular)', () => {
   })
 })
 
+describe('Mi Calendario en celular: nada tapa ni se confunde', () => {
+  const pagina = leer('../src/pages/JuntasPage.vue')
+
+  it('el botón flotante «Nueva junta» va por encima del calendario', () => {
+    assert.match(plantillaDe(pagina), /<q-page-sticky[^>]*class="juntas-page__flotante"/)
+    assert.match(estilosDe(pagina), /\.juntas-page__flotante \{\s*z-index: 5;/)
+  })
+
+  it('«Ver agenda de» tiene buscador también en celular y avisa si nadie coincide', () => {
+    const plantilla = plantillaDe(pagina)
+    assert.match(plantilla, /for="juntas-agenda"[\s\S]*?:use-input="muchasPersonas"/)
+    assert.match(plantilla, /#no-option[\s\S]*?Nadie coincide con tu búsqueda\./)
+  })
+
+  it('el nombre de la agenda ajena no se repite en la cabecera ni en el aviso vacío', () => {
+    assert.match(plantillaDe(pagina), /:agenda="agendaId && session\.esRecepcionista \?/)
+    assert.doesNotMatch(pagina, /\$\{nombreDeLaAgenda\.value\} no tiene juntas/)
+  })
+
+  it('pulsar un día del Mes o el número de un día de la Semana abre ese día', () => {
+    const calendario = plantillaDe(leer('../src/components/CalendarioJuntas.vue'))
+    assert.match(calendario, /<QCalendarMonth[^<]*@click-date=[^<]*@click-day=/)
+    assert.match(calendario, /<QCalendarDay[^<]*@click-date=/)
+  })
+
+  it('el aviso «No tienes juntas» no flota sobre las fechas', () => {
+    const celular = estilosDe(pagina).split('@media (max-width: 599px)').slice(1).join('')
+    assert.match(celular, /\.juntas-page__vacio \{\s*position: static;/)
+  })
+
+  it('«Modalidad» tiene borde y botones de 44 px', () => {
+    const estilos = estilosDe(leer('../src/components/JuntaFormDialog.vue'))
+    assert.match(estilos, /\.junta-form__modalidad \{\s*border: 1px solid/)
+    assert.match(estilos, /\.junta-form__modalidad :deep\(\.q-btn\) \{\s*min-height: 44px;/)
+  })
+})
+
 describe('BarraPeriodo.vue', () => {
   const barra = leer('../src/components/BarraPeriodo.vue')
   const plantilla = plantillaDe(barra)
@@ -172,6 +199,13 @@ describe('BarraPeriodo.vue', () => {
     assert.match(pagina, /import BarraPeriodo from '\.\.\/components\/BarraPeriodo\.vue'/)
     assert.match(plantillaDe(pagina), /<BarraPeriodo/)
     assert.doesNotMatch(plantillaDe(pagina), /juntas-page__periodo|juntas-page__barra/)
+  })
+
+  it('en celular las opciones no crecen con un nombre largo en «Ver agenda de»', () => {
+    assert.match(
+      estilos,
+      /\.barra-periodo__opciones--plegadas \{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/,
+    )
   })
 
   it('el periodo va en un h2 grande (1.5 rem, peso 700) con aria-live="polite"', () => {

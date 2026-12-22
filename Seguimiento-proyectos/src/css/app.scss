@@ -340,6 +340,16 @@ $curva-salida: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 /*
+ * Buscador de un q-select (`input-class`): en celular sale en un diálogo fuera del componente. Con menos de
+ * 16 px, Safari de iPhone acerca la pantalla al tocarlo.
+ */
+@media (max-width: 599px) {
+  .campo-sin-zoom {
+    font-size: 16px;
+  }
+}
+
+/*
  * ── Menú flotante de selects modernos ─────────────────────────────────────────
  * Quasar monta el popup en el body; los estilos deben ser globales.
  * Aplica popup-content-class="menu-seleccion-custom" en el q-select.

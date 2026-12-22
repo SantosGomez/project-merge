@@ -71,7 +71,10 @@
         enable-outside-days
         no-active-date
         bordered
+        focusable
         class="calendario-juntas__calendario calendario-juntas__calendario--mes"
+        @click-date="({ scope }) => verDia(scope.timestamp.date)"
+        @click-day="({ scope }) => verDia(scope.timestamp.date)"
       >
         <template #day="{ scope }">
           <div class="calendario-juntas__dia">
@@ -168,6 +171,7 @@
         class="calendario-juntas__calendario"
         :class="{ 'calendario-juntas__calendario--semana': esSemanaCompleta }"
         @click-time="alElegirHueco"
+        @click-date="({ scope }) => verDia(scope.timestamp.date)"
       >
         <template #head-day-event="{ scope }">
           <span v-if="scope.timestamp.current" class="sr-only">Hoy</span>
@@ -456,7 +460,7 @@ const franjasDelEncabezado = (dia) => {
   return esSemanaCompleta.value ? franjasDelMes(dia) : { dia, visibles: lista, restantes: 0 }
 }
 
-// «+N más» abre la vista Día de esa fecha: la pantalla lee la vista y la fecha de la URL.
+// Un día del Mes, el número de un día de la Semana y «+N más» abren la vista Día de esa fecha: la pantalla lee la vista y la fecha de la URL.
 const route = useRoute()
 const router = useRouter()
 const verDia = (dia) => {
@@ -654,6 +658,10 @@ const alElegirHueco = ({ scope }) => {
 }
 
 .calendario-juntas :deep(.q-calendar-day__day-interval) {
+  cursor: pointer;
+}
+
+.calendario-juntas__calendario--mes :deep(.q-calendar-month__day) {
   cursor: pointer;
 }
 

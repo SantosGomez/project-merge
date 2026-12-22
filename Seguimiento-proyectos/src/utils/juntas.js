@@ -717,17 +717,14 @@ export const sinJunta = (juntas, id) => juntas.filter((junta) => junta.id !== id
 // --- cabecera, celular y teclado de la vista de año ---------------------------------------------------
 
 /**
- * Línea de guía de la cabecera: depende de la vista y de si ves la agenda de otra persona.
+ * Línea de guía de la cabecera, según la vista.
  * @param {'anio'|'mes'|'semana'|'dia'} vista
- * @param {string|null} nombreAgenda - nombre de la persona cuya agenda se ve; null en la propia.
  * @returns {string}
  */
-export const textoGuiaCalendario = (vista, nombreAgenda) => {
-  if (nombreAgenda) return `Estás viendo la agenda de ${nombreAgenda}`
-  return vista === 'semana' || vista === 'dia'
+export const textoGuiaCalendario = (vista) =>
+  vista === 'semana' || vista === 'dia'
     ? 'Pulsa un hueco libre para crear una junta'
     : 'Pulsa un día para verlo'
-}
 
 /**
  * Acciones de la franja de la recepcionista. Si ya ves la agenda de un administrador que atiendes, la acción es
