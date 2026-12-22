@@ -50,8 +50,8 @@ async function testSeedCreaLaTablaDeFormaIdempotente() {
   assert.deepStrictEqual(
     columnas.map((c) => c.Field),
     // clave, email y telefono: unión con el módulo de documentos (fase 1); provisional: cliente escrito a mano;
-    // grupo_id: grupo de clientes (empresas con el mismo dueño o patrón)
-    ['id', 'clave', 'usuario_id', 'nombre', 'rfc', 'email', 'telefono', 'activo', 'creado_en', 'provisional', 'grupo_id']
+    // grupo_id: grupo de clientes (empresas con el mismo dueño o patrón); dictaminada: sin días extra por RFC (146)
+    ['id', 'clave', 'usuario_id', 'nombre', 'rfc', 'email', 'telefono', 'activo', 'creado_en', 'provisional', 'grupo_id', 'dictaminada']
   );
 }
 

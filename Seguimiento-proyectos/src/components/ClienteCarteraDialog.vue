@@ -171,6 +171,21 @@
             </div>
           </div>
 
+          <div class="form-group">
+            <q-toggle
+              v-model="form.dictaminada"
+              color="primary"
+              label="Empresa dictaminada"
+              class="control-touch"
+              aria-describedby="cliente-cartera-dictaminada-ayuda"
+              :disable="guardando"
+            />
+            <p id="cliente-cartera-dictaminada-ayuda" class="form-help">
+              Actívalo si sus estados financieros se dictaminan. En Cumplimientos no se le suman los
+              días adicionales por RFC.
+            </p>
+          </div>
+
           <p v-if="errorGeneral" class="error-banner" role="alert">{{ errorGeneral }}</p>
         </q-card-section>
 
@@ -231,13 +246,27 @@ const tarjeta = ref(null)
 const esEdicion = computed(() => props.cliente !== null)
 
 const CAMPOS = ['clave', 'nombre', 'rfc', 'email', 'telefono']
-const form = reactive({ clave: '', nombre: '', rfc: '', email: '', telefono: '' })
+const form = reactive({
+  clave: '',
+  nombre: '',
+  rfc: '',
+  email: '',
+  telefono: '',
+  dictaminada: false,
+})
 const erroresCampo = reactive({ clave: null, nombre: null, rfc: null, email: null, telefono: null })
 const errorGeneral = ref('')
 const guardando = ref(false)
 
 // Lo que había al abrir: sirve para saber si hay algo sin guardar.
-const inicial = reactive({ clave: '', nombre: '', rfc: '', email: '', telefono: '' })
+const inicial = reactive({
+  clave: '',
+  nombre: '',
+  rfc: '',
+  email: '',
+  telefono: '',
+  dictaminada: false,
+})
 
 const hayDatosSinGuardar = computed(() => Object.keys(cambiosDeCliente(inicial, form)).length > 0)
 
@@ -304,6 +333,8 @@ watch(dialogoAbierto, (abierto) => {
     inicial[campo] = form[campo]
     erroresCampo[campo] = null
   }
+  form.dictaminada = props.cliente?.dictaminada ?? false
+  inicial.dictaminada = form.dictaminada
   errorGeneral.value = ''
 })
 

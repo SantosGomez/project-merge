@@ -1,3 +1,4 @@
+const { recalcularFechasDeCliente } = require('../models/CumplimientoFechaModel');
 const { query } = require('../config/db');
 const { formatearFechaISO, calcularFechaVencimiento } = require('../utils/dateUtils');
 const { hashPassword } = require('../utils/passwordUtils');
@@ -1247,6 +1248,18 @@ async function migrarCumplimientos() {
   for (const nombre of OBLIGACIONES_INICIALES) {
     await query('INSERT IGNORE INTO cumplimiento_obligaciones (nombre) VALUES (?)', [nombre]);
   }
+  // Rebanada 146: una empresa dictaminada no recibe los días adicionales por RFC. Al crear la columna, una sola vez, se
+  // suman esos días a las celdas que ya estaban creadas sin ellos y que nadie ha tocado.
+  if (!(await columnaExiste('clientes', 'dictaminada'))) {
+    await query('ALTER TABLE clientes ADD COLUMN dictaminada TINYINT(1) NOT NULL DEFAULT 0');
+    for (const { id, rfc } of await query('SELECT id, rfc FROM clientes WHERE rfc IS NOT NULL')) {
+      await recalcularFechasDeCliente(query, id, { rfc: null, dictaminada: false }, { rfc, dictaminada: false });
+    }
+  }
+  // Rebanada 146: ya no se usan. Se desactivan en vez de borrarse para conservar lo capturado.
+  for (const nombre of OBLIGACIONES_RETIRADAS) {
+    await query('UPDATE cumplimiento_obligaciones SET activo = 0 WHERE nombre = ? AND activo = 1', [nombre]);
+  }
   // Rebanada 120: día del mes siguiente en que vence cada obligación. Los días iniciales se escriben solo al crear la
   // columna: después el despacho los ajusta en la base y el seed no los pisa.
   if (!(await columnaExiste('cumplimiento_obligaciones', 'dia_limite'))) {
@@ -1276,9 +1289,8 @@ const OBLIGACIONES_INICIALES = [
   'Cuotas IMSS (SUA)',
   'ISN (impuesto sobre nómina)',
   'Balanza de comprobación (contabilidad electrónica)',
-  'Timbrado de nómina y conciliación',
-  'Buzón tributario y opinión de cumplimiento',
 ];
+const OBLIGACIONES_RETIRADAS = ['Timbrado de nómina y conciliación', 'Buzón tributario y opinión de cumplimiento'];
 
 /**
  * Rebanada 54 (catálogo de clientes, fase expand). Idempotente y sin borrar datos:

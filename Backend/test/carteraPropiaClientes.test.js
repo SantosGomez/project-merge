@@ -155,6 +155,16 @@ describe('POST /clientes/propio', () => {
     assert.ok(catalogo.body.clientes.some((c) => c.id === id && c.clave === clave));
   });
 
+  test('«dictaminada» (rebanada 146) se guarda al crear y al editar desde la cartera; solo verdadero o falso', async () => {
+    await fijar('contador', 'edicion');
+    const alta = await pedir('contador', 'POST', '/clientes/propio', { clave: claveNueva(), nombre: nombreNuevo('dictaminada'), dictaminada: true });
+    assert.strictEqual(alta.body.cliente.dictaminada, true, JSON.stringify(alta.body));
+    const { id } = alta.body.cliente;
+    const editado = await pedir('contador', 'PATCH', `/clientes/propio/${id}`, { dictaminada: false });
+    assert.strictEqual(editado.body.cliente.dictaminada, false, JSON.stringify(editado.body));
+    assert.strictEqual((await pedir('contador', 'PATCH', `/clientes/propio/${id}`, { dictaminada: 1 })).statusCode, 400);
+  });
+
   test('el auxiliar con «edicion» no da de alta (403)', async () => {
     await fijar('auxiliar', 'edicion');
     const r = await pedir('auxiliar', 'POST', '/clientes/propio', { clave: claveNueva(), nombre: nombreNuevo('aux alta') });
@@ -448,6 +458,7 @@ describe('GET /clientes/mi-cartera?detalle=1', () => {
     assert.deepStrictEqual(Object.keys(porId.get(solo.id)).sort(), [
       'activo',
       'clave',
+      'dictaminada',
       'email',
       'id',
       'nombre',

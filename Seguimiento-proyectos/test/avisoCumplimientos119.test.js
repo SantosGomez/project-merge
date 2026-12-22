@@ -89,9 +89,9 @@ describe('avisoDeCumplimientos con mes anterior', () => {
 describe('AvisoCumplimientos.vue: dos meses y enlaces', () => {
   const fuente = leer('../src/components/AvisoCumplimientos.vue')
 
-  it('lee el mes actual y el anterior, y cada uno falla por separado', () => {
-    assert.match(fuente, /totalesDe\(mesActual\(\)\)/)
-    assert.match(fuente, /totalesDe\(mesAnterior\(mesActual\(\)\)\)/)
+  it('lee el mes de trabajo y el anterior, y cada uno falla por separado', () => {
+    assert.match(fuente, /totalesDe\(mesDeTrabajo\(\)\)/)
+    assert.match(fuente, /totalesDe\(mesAnterior\(mesDeTrabajo\(\)\)\)/)
     assert.match(fuente, /obtenerTablero\(\{ periodo, limite: 1 \}\)/)
     assert.match(fuente, /catch/)
     assert.match(fuente, /despacho/)
@@ -103,7 +103,7 @@ describe('AvisoCumplimientos.vue: dos meses y enlaces', () => {
     assert.match(plantilla, /enlace\.etiqueta/)
     assert.match(plantilla, /:to="destinoDe\(enlace\)"/)
     assert.match(fuente, /semaforo: enlace\.semaforo/)
-    assert.match(fuente, /periodo: mesAnterior\(mesActual\(\)\)/)
+    assert.match(fuente, /periodo: mesAnterior\(mesDeTrabajo\(\)\)/)
   })
 })
 

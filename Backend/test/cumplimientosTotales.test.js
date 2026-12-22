@@ -201,25 +201,25 @@ describe('GET /cumplimientos: totales', () => {
 
   test('coinciden con la regla de semaforoCumplimiento.js celda por celda (de -5 a +6 días y todos los estados)', async () => {
     const estados = ['pendiente', 'en_proceso', 'presentado', 'pagado', 'no_aplica'];
-    const cliente = await clienteConObligaciones(cuentas.contadorB.id, [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    const cliente = await clienteConObligaciones(cuentas.contadorB.id, [0, 1, 2, 3, 4, 5, 6]);
     const esperado = { vencidos: 0, porVencer: 0, sinFecha: 0, pendientes: 0, cumplidos: 0 };
     const hoy = new Date();
     const casos = [];
     for (const estado of estados) for (let dias = -5; dias <= 6; dias += 1) casos.push({ estado, fecha_limite: fechaLocal(dias) });
     for (const estado of estados) casos.push({ estado, fecha_limite: null });
-    // Cada cliente nuevo aguanta nueve obligaciones: se reparten las celdas entre clientes del contador B.
+    // Cada cliente nuevo aguanta siete obligaciones: se reparten las celdas entre clientes del contador B.
     const clientes = [cliente];
-    for (let i = 0; i < casos.length; i += 9) {
-      const destino = i === 0 ? cliente : await clienteConObligaciones(cuentas.contadorB.id, [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    for (let i = 0; i < casos.length; i += 7) {
+      const destino = i === 0 ? cliente : await clienteConObligaciones(cuentas.contadorB.id, [0, 1, 2, 3, 4, 5, 6]);
       if (i > 0) clientes.push(destino);
-      for (const [posicion, caso] of casos.slice(i, i + 9).entries()) {
+      for (const [posicion, caso] of casos.slice(i, i + 7).entries()) {
         await capturar(destino, posicion, caso.estado, caso.fecha_limite);
       }
     }
     // Las celdas sin fila de los clientes con huecos cuentan como pendiente sin fecha.
     for (const cliente2 of clientes) {
       const capturadas = await query('SELECT COUNT(*) AS n FROM cumplimientos WHERE cliente_id = ?', [cliente2.id]);
-      const sinFila = 9 - Number(capturadas[0].n);
+      const sinFila = 7 - Number(capturadas[0].n);
       esperado.sinFecha += sinFila;
       esperado.pendientes += sinFila;
     }

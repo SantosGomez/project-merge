@@ -184,6 +184,28 @@ export const desplazarPeriodo = (periodo, meses) => {
 }
 
 /**
+ * Mes que se trabaja hoy (rebanada 146): el anterior, porque lo de noviembre se entrega en diciembre.
+ * @param {Date} [hoy] - fecha local de hoy.
+ * @returns {string} AAAA-MM.
+ */
+export const mesDeTrabajo = (hoy = new Date()) => desplazarPeriodo(hoyISO(hoy).slice(0, 7), -1)
+
+/**
+ * Agrupa el catálogo por sección (rebanada 146), en el orden en que llega de la API.
+ * @param {Array<{ id: number, nombre: string, seccion: string }>} obligaciones
+ * @returns {Array<{ nombre: string, obligaciones: Array<Object> }>}
+ */
+export const agruparPorSeccion = (obligaciones) => {
+  const secciones = new Map()
+  for (const obligacion of obligaciones) {
+    const nombre = obligacion.seccion ?? 'Otros'
+    if (!secciones.has(nombre)) secciones.set(nombre, [])
+    secciones.get(nombre).push(obligacion)
+  }
+  return [...secciones].map(([nombre, lista]) => ({ nombre, obligaciones: lista }))
+}
+
+/**
  * Valores del formulario de captura a partir de una celda de la API (fechas como DD-MM-AAAA).
  * @param {{ estado: string, fecha_limite: string|null, fecha_cumplimiento: string|null, observaciones: string|null }} celda
  */

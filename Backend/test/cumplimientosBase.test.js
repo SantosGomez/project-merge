@@ -25,9 +25,9 @@ const OBLIGACIONES_INICIALES = [
   'Cuotas IMSS (SUA)',
   'ISN (impuesto sobre nómina)',
   'Balanza de comprobación (contabilidad electrónica)',
-  'Timbrado de nómina y conciliación',
-  'Buzón tributario y opinión de cumplimiento',
 ];
+// Rebanada 146: dejaron de usarse; no se ofrecen aunque sigan en la base.
+const OBLIGACIONES_RETIRADAS = ['Timbrado de nómina y conciliación', 'Buzón tributario y opinión de cumplimiento'];
 
 let servidor;
 const cuentas = {};
@@ -108,7 +108,7 @@ describe('esquema y catálogo sembrado', () => {
     assert.match(estado.defecto, /pendiente/);
   });
 
-  test('el catálogo trae las 9 obligaciones iniciales y sembrar otra vez no las duplica', async () => {
+  test('el catálogo trae las 7 obligaciones iniciales y sembrar otra vez no las duplica', async () => {
     await seedDatabase({ cuentasDemo: false });
     await seedDatabase({ cuentasDemo: false });
     const filas = await query(
@@ -133,6 +133,20 @@ describe('esquema y catálogo sembrado', () => {
   });
 });
 
+describe('cliente con una obligación retirada (rebanada 146)', () => {
+  test('no se le muestra y sus obligaciones se pueden volver a guardar', async () => {
+    const cliente = await crearClienteDePrueba(cuentas.contador.id);
+    const [{ id: diot }] = await query("SELECT id FROM cumplimiento_obligaciones WHERE nombre = 'DIOT'");
+    for (const id of [diot, idInactiva]) {
+      await query('INSERT INTO cliente_obligaciones (cliente_id, obligacion_id) VALUES (?, ?)', [cliente.id, id]);
+    }
+    const ruta = `/cumplimientos/clientes/${cliente.id}/obligaciones`;
+    const { obligaciones } = (await pedir('contador', 'GET', ruta)).body;
+    assert.deepStrictEqual(obligaciones, [diot]);
+    assert.strictEqual((await pedir('contador', 'PUT', ruta, { obligaciones })).statusCode, 200);
+  });
+});
+
 describe('GET /cumplimientos/obligaciones', () => {
   test('con permiso devuelve solo las obligaciones activas', async () => {
     const r = await pedir('administrador', 'GET', '/cumplimientos/obligaciones');
@@ -140,7 +154,24 @@ describe('GET /cumplimientos/obligaciones', () => {
     const nombres = r.body.obligaciones.map((o) => o.nombre);
     for (const nombre of OBLIGACIONES_INICIALES) assert.ok(nombres.includes(nombre), nombre);
     assert.ok(!nombres.includes(nombreInactiva));
+    for (const nombre of OBLIGACIONES_RETIRADAS) assert.ok(!nombres.includes(nombre), nombre);
     assert.ok(r.body.obligaciones.every((o) => Number.isInteger(o.id)));
+  });
+
+  test('vienen agrupadas por sección y en el orden acordado (rebanada 146)', async () => {
+    const { obligaciones } = (await pedir('administrador', 'GET', '/cumplimientos/obligaciones')).body;
+    assert.deepStrictEqual(
+      obligaciones.filter((o) => OBLIGACIONES_INICIALES.includes(o.nombre)).map((o) => [o.seccion, o.nombre]),
+      [
+        ['Parte fiscal', 'Pago provisional de ISR'],
+        ['Parte fiscal', 'IVA mensual'],
+        ['Parte fiscal', 'Retenciones de ISR/IVA enteradas'],
+        ['Parte fiscal', 'DIOT'],
+        ['Parte fiscal', 'Balanza de comprobación (contabilidad electrónica)'],
+        ['Seguro social', 'Cuotas IMSS (SUA)'],
+        ['Otros', 'ISN (impuesto sobre nómina)'],
+      ],
+    );
   });
 
   test('el contador también la lee; sistemas y el auxiliar sin excepción reciben 403', async () => {

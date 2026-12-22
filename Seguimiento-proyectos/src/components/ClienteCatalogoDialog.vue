@@ -162,6 +162,21 @@
             </div>
           </div>
 
+          <div class="form-group">
+            <q-toggle
+              v-model="form.dictaminada"
+              color="primary"
+              label="Empresa dictaminada"
+              class="control-touch"
+              aria-describedby="catalogo-cliente-dictaminada-ayuda"
+              :disable="guardando"
+            />
+            <p id="catalogo-cliente-dictaminada-ayuda" class="form-help">
+              Actívalo si sus estados financieros se dictaminan. En Cumplimientos no se le suman los
+              días adicionales por RFC.
+            </p>
+          </div>
+
           <div v-if="!esEdicion" class="form-group">
             <label for="catalogo-cliente-contadores" class="form-label"
               >Contadores (opcional)</label
@@ -311,7 +326,15 @@ const tarjeta = ref(null)
 const esEdicion = computed(() => props.cliente !== null)
 
 const CAMPOS = ['clave', 'nombre', 'rfc', 'email', 'telefono']
-const form = reactive({ clave: '', nombre: '', rfc: '', email: '', telefono: '', contadores: [] })
+const form = reactive({
+  clave: '',
+  nombre: '',
+  rfc: '',
+  email: '',
+  telefono: '',
+  dictaminada: false,
+  contadores: [],
+})
 const erroresCampo = reactive({
   clave: null,
   nombre: null,
@@ -324,7 +347,14 @@ const errorGeneral = ref('')
 const guardando = ref(false)
 
 // Lo que había al abrir: sirve para saber si hay algo sin guardar (también al editar).
-const inicial = reactive({ clave: '', nombre: '', rfc: '', email: '', telefono: '' })
+const inicial = reactive({
+  clave: '',
+  nombre: '',
+  rfc: '',
+  email: '',
+  telefono: '',
+  dictaminada: false,
+})
 
 const hayDatosSinGuardar = computed(
   () =>
@@ -435,6 +465,8 @@ watch(dialogoAbierto, (abierto) => {
     inicial[campo] = form[campo]
     erroresCampo[campo] = null
   }
+  form.dictaminada = props.cliente?.dictaminada ?? false
+  inicial.dictaminada = form.dictaminada
   form.contadores = []
   erroresCampo.contadores = null
   errorGeneral.value = ''

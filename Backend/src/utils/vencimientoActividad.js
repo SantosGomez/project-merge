@@ -148,6 +148,19 @@ function sextoDigito(rfc) {
 }
 
 /**
+ * Suma a una fecha los días hábiles que da el sexto dígito numérico del RFC (rebanada 146, Cumplimientos).
+ * @param {string} fecha - AAAA-MM-DD.
+ * @param {*} rfc
+ * @returns {string} AAAA-MM-DD; la misma fecha si el RFC falta o no es válido.
+ */
+function sumarDiasPorRfc(fecha, rfc) {
+  const digito = sextoDigito(rfc);
+  if (digito === null) return fecha;
+  const [anio, mes, dia] = fecha.split('-').map(Number);
+  return formatear(sumarDiasHabiles({ anio, mes, dia }, DIAS_EXTRA_POR_DIGITO[digito]));
+}
+
+/**
  * Calcula el vencimiento de una actividad dentro del mes de trabajo.
  * @param {{ regla: string, dia?: number|null, mes: string, rfc?: string|null }} datos
  *   `mes` con la forma AAAA-MM; `dia` solo se usa con `dia_del_mes`; `rfc` solo con `dia_17_rfc`.
@@ -176,4 +189,4 @@ function calcularVencimiento({ regla, dia, mes, rfc } = {}) {
   return null;
 }
 
-module.exports = { REGLAS, calcularVencimiento, esDiaInhabil, festivosDelMes };
+module.exports = { REGLAS, calcularVencimiento, esDiaInhabil, festivosDelMes, sumarDiasPorRfc };

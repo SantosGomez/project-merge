@@ -12,8 +12,10 @@
       </h2>
       <p class="ajustes-obligaciones__ayuda">
         Es el día del mes siguiente en que vence la obligación. Si cae en sábado o domingo se
-        recorre al lunes. Vacío significa que la fecha se captura a mano. El cambio aplica a las
-        celdas que se creen desde ahora; las que ya existen conservan su fecha.
+        recorre al lunes. Vacío significa que la fecha se captura a mano. A ISR, IVA, retenciones y
+        DIOT se les suman de 1 a 5 días hábiles según el RFC del cliente, salvo a las empresas
+        dictaminadas. El cambio aplica a las celdas que se creen desde ahora; las que ya existen
+        conservan su fecha.
       </p>
     </div>
 

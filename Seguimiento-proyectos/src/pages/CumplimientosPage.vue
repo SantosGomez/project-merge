@@ -18,7 +18,10 @@
           class="control-touch boton-presionable"
           @click="irAPeriodo(desplazarPeriodo(periodo, -1))"
         />
-        <span class="cumplimientos-page__mes" aria-live="polite">{{ nombreDelMes }}</span>
+        <span class="cumplimientos-page__mes" aria-live="polite">
+          {{ nombreDelMes }}
+          <span class="cumplimientos-page__entrega">Se entrega en {{ mesDeEntrega }}</span>
+        </span>
         <q-btn
           flat
           round
@@ -32,12 +35,12 @@
       </div>
 
       <q-btn
-        v-if="periodo !== mesActual()"
+        v-if="periodo !== mesDeTrabajo()"
         flat
         no-caps
-        label="Este mes"
+        label="Mes por entregar"
         class="boton-tonal control-touch boton-presionable"
-        @click="irAPeriodo(mesActual())"
+        @click="irAPeriodo(mesDeTrabajo())"
       />
 
       <!-- Solo el administrador ve todos los clientes: a él le sirve ver la cartera de un contador. -->
@@ -208,10 +211,49 @@
           :no-data-label="textoVacio"
           :no-results-label="textoSinResultados"
         >
-          <template #header-cell="props">
-            <q-th :props="props" class="cumplimientos-page__encabezado">
-              {{ props.col.label }}
-            </q-th>
+          <!-- Dos filas: la sección (Parte fiscal, Seguro social, Otros) y debajo sus obligaciones. -->
+          <template #header="props">
+            <q-tr>
+              <q-th
+                v-for="col in props.cols.filter((c) => ['seleccion', 'cliente'].includes(c.name))"
+                :key="col.name"
+                rowspan="2"
+                scope="col"
+                :class="`text-left cumplimientos-page__encabezado cumplimientos-page__celda--${col.name}`"
+              >
+                {{ col.label }}
+              </q-th>
+              <q-th
+                v-for="seccion in secciones"
+                :key="seccion.nombre"
+                :colspan="seccion.obligaciones.length"
+                scope="colgroup"
+                class="cumplimientos-page__seccion cumplimientos-page__inicio-seccion"
+              >
+                {{ seccion.nombre }}
+              </q-th>
+              <q-th
+                v-if="puedeEditar"
+                rowspan="2"
+                scope="col"
+                class="text-left cumplimientos-page__encabezado cumplimientos-page__celda--acciones cumplimientos-page__inicio-seccion"
+              >
+                Acciones
+              </q-th>
+            </q-tr>
+            <q-tr>
+              <q-th
+                v-for="obligacion in obligacionesEnOrden"
+                :key="obligacion.id"
+                scope="col"
+                class="text-left cumplimientos-page__encabezado"
+                :class="{
+                  'cumplimientos-page__inicio-seccion': iniciosDeSeccion.has(obligacion.id),
+                }"
+              >
+                {{ obligacion.nombre }}
+              </q-th>
+            </q-tr>
           </template>
 
           <template #body="props">
@@ -220,7 +262,13 @@
                 v-for="col in props.cols"
                 :key="col.name"
                 :props="props"
-                :class="`cumplimientos-page__celda cumplimientos-page__celda--${['cliente', 'acciones', 'seleccion'].includes(col.name) ? col.name : 'obligacion'}`"
+                :class="[
+                  `cumplimientos-page__celda cumplimientos-page__celda--${['cliente', 'acciones', 'seleccion'].includes(col.name) ? col.name : 'obligacion'}`,
+                  {
+                    'cumplimientos-page__inicio-seccion':
+                      col.name === 'acciones' || iniciosDeSeccion.has(col.obligacionId),
+                  },
+                ]"
               >
                 <template v-if="col.name === 'seleccion'">
                   <q-checkbox
@@ -237,6 +285,9 @@
                   </div>
                   <div v-if="props.row.clave" class="cumplimientos-page__clave">
                     Clave {{ props.row.clave }}
+                  </div>
+                  <div v-if="props.row.dictaminada" class="cumplimientos-page__clave">
+                    Dictaminada
                   </div>
                   <div v-if="props.row.obligaciones.length === 0" class="cumplimientos-page__sin">
                     Sin obligaciones asignadas
@@ -311,21 +362,31 @@
               <p v-if="cliente.clave" class="cumplimientos-page__clave">
                 Clave {{ cliente.clave }}
               </p>
+              <p v-if="cliente.dictaminada" class="cumplimientos-page__clave">Dictaminada</p>
               <p v-if="cliente.obligaciones.length === 0" class="cumplimientos-page__sin">
                 Sin obligaciones asignadas
               </p>
-              <ul v-else class="cumplimientos-page__lista-obligaciones">
-                <li v-for="celda in cliente.obligaciones" :key="celda.obligacion_id">
-                  <span class="cumplimientos-page__obligacion-nombre">{{ celda.nombre }}</span>
-                  <CumplimientoChip
-                    :celda="celda"
-                    :nombre="celda.nombre"
-                    :editable="puedeEditar"
-                    :resaltada="idResaltado === idDeCelda(cliente.id, celda.obligacion_id)"
-                    @abrir="abrirCaptura(cliente, celda)"
-                  />
-                </li>
-              </ul>
+              <template v-else>
+                <section
+                  v-for="seccion in seccionesDeCliente(cliente)"
+                  :key="seccion.nombre"
+                  :aria-label="`${seccion.nombre} de ${cliente.nombre}`"
+                >
+                  <h3 class="cumplimientos-page__tarjeta-seccion">{{ seccion.nombre }}</h3>
+                  <ul class="cumplimientos-page__lista-obligaciones">
+                    <li v-for="celda in seccion.celdas" :key="celda.obligacion_id">
+                      <span class="cumplimientos-page__obligacion-nombre">{{ celda.nombre }}</span>
+                      <CumplimientoChip
+                        :celda="celda"
+                        :nombre="celda.nombre"
+                        :editable="puedeEditar"
+                        :resaltada="idResaltado === idDeCelda(cliente.id, celda.obligacion_id)"
+                        @abrir="abrirCaptura(cliente, celda)"
+                      />
+                    </li>
+                  </ul>
+                </section>
+              </template>
             </q-card-section>
             <q-card-actions v-if="puedeEditar" align="right">
               <q-btn
@@ -392,9 +453,9 @@ import {
 } from '../services/cumplimientosService.js'
 import { nombreArchivoCsv } from '../utils/cumplimientosHistorial.js'
 import { useSessionStore } from '../stores/session.js'
-import { mesActual, mesDePeriodo } from '../utils/honorarios.js'
+import { mesDePeriodo } from '../utils/honorarios.js'
 import { nivelEn } from '../utils/permisos.js'
-import { desplazarPeriodo } from '../utils/semaforoCumplimiento.js'
+import { agruparPorSeccion, desplazarPeriodo, mesDeTrabajo } from '../utils/semaforoCumplimiento.js'
 
 /*
  * «Cumplimientos» (rebanada 104b): tablero mensual de obligaciones fiscales por cliente. Cada celda muestra el
@@ -405,6 +466,7 @@ import { desplazarPeriodo } from '../utils/semaforoCumplimiento.js'
  * deja solo los clientes con alguna obligación en ese estado.
  * Rebanada 123: edición masiva. Con nivel de edición, «Seleccionar» muestra una casilla por cliente y una barra para
  * marcar una obligación como presentada o pagada en todos los clientes marcados.
+ * Rebanada 146: abre en el mes anterior (lo de noviembre se entrega en diciembre) y separa las obligaciones en secciones.
  * Rebanada 122: «Ordenar por» (nombre, o la fecha límite más cercana de lo que sigue abierto); se guarda en `?orden=`.
  */
 
@@ -425,8 +487,9 @@ const usaTarjetas = computed(() => $q.screen.width < ANCHO_MINIMO_TABLA)
 
 // El aviso del mes anterior (119) abre esta pantalla con `?periodo=AAAA-MM`; si no es un mes válido se ignora.
 const PERIODO_VALIDO = /^\d{4}-(0[1-9]|1[0-2])$/
-const periodo = ref(PERIODO_VALIDO.test(route.query.periodo) ? route.query.periodo : mesActual())
+const periodo = ref(PERIODO_VALIDO.test(route.query.periodo) ? route.query.periodo : mesDeTrabajo())
 const nombreDelMes = computed(() => mesDePeriodo(periodo.value))
+const mesDeEntrega = computed(() => mesDePeriodo(desplazarPeriodo(periodo.value, 1)).toLowerCase())
 
 const busqueda = ref('')
 // Texto que ya se aplicó a la lista (con la búsqueda a medio escribir no cambia nada).
@@ -504,12 +567,24 @@ const textoConteo = computed(() => {
 // La lista ya viene filtrada del servidor: la tabla no vuelve a filtrar, solo usa el filtro para su aviso de vacío.
 const sinFiltroLocal = (filas) => filas
 
+// Secciones de la tabla (146) y las obligaciones con las que empieza cada una, para dibujar su separación.
+const secciones = computed(() => agruparPorSeccion(catalogo.value))
+const obligacionesEnOrden = computed(() => secciones.value.flatMap((s) => s.obligaciones))
+const iniciosDeSeccion = computed(() => new Set(secciones.value.map((s) => s.obligaciones[0].id)))
+const seccionesDeCliente = (cliente) =>
+  secciones.value
+    .map(({ nombre, obligaciones }) => ({
+      nombre,
+      celdas: obligaciones.map((o) => celdaDe(cliente, o.id)).filter(Boolean),
+    }))
+    .filter(({ celdas }) => celdas.length > 0)
+
 const columnas = computed(() => [
   ...(modoSeleccion.value
     ? [{ name: 'seleccion', label: 'Seleccionar', field: 'id', align: 'left' }]
     : []),
   { name: 'cliente', label: 'Cliente', field: 'nombre', align: 'left' },
-  ...catalogo.value.map((obligacion) => ({
+  ...obligacionesEnOrden.value.map((obligacion) => ({
     name: `obligacion-${obligacion.id}`,
     label: obligacion.nombre,
     obligacionId: obligacion.id,
@@ -783,6 +858,13 @@ onBeforeUnmount(() => {
   color: var(--dg-texto);
 }
 
+.cumplimientos-page__entrega {
+  display: block;
+  color: var(--dg-texto-secundario);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
 .cumplimientos-page__filtro {
   position: relative;
   flex: 0 1 auto;
@@ -845,6 +927,25 @@ onBeforeUnmount(() => {
   line-height: 1.2;
   vertical-align: bottom;
   overflow-wrap: anywhere;
+}
+
+.cumplimientos-page__seccion {
+  text-align: left;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--dg-texto);
+}
+
+.cumplimientos-page__tabla :deep(.cumplimientos-page__inicio-seccion) {
+  border-left: 1px solid var(--dg-borde);
+}
+
+.cumplimientos-page__tarjeta-seccion {
+  margin: 14px 0 0;
+  color: var(--dg-texto-secundario);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.3;
 }
 
 .cumplimientos-page__celda {

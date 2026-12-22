@@ -79,9 +79,9 @@ describe('AvisoCumplimientos.vue', () => {
     assert.doesNotMatch(plantilla, /<q-tooltip/)
   })
 
-  it('lee el tablero del mes actual y un fallo no estorba a «Mi resumen»', () => {
+  it('lee el tablero del mes de trabajo (146) y un fallo no estorba a «Mi resumen»', () => {
     const fuente = leer(archivo)
-    assert.match(fuente, /totalesDe\(mesActual\(\)\)/)
+    assert.match(fuente, /totalesDe\(mesDeTrabajo\(\)\)/)
     assert.match(fuente, /catch/)
     assert.match(fuente, /visibilitychange/)
     assert.doesNotMatch(fuente, /\$q\.notify/)

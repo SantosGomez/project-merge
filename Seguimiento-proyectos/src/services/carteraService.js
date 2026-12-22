@@ -14,6 +14,7 @@ const limpiarDatosDeCliente = (datos) => ({
   rfc: opcional(datos.rfc)?.toUpperCase() ?? null,
   email: opcional(datos.email),
   telefono: opcional(datos.telefono),
+  ...(datos.dictaminada === undefined ? {} : { dictaminada: Boolean(datos.dictaminada) }),
 })
 
 /**
@@ -94,7 +95,7 @@ export const crearCarteraService = (opciones = {}) => {
   }
 
   /**
-   * PATCH /clientes/propio/:id: cambia solo los campos recibidos (nombre, rfc, email, telefono).
+   * PATCH /clientes/propio/:id: cambia solo los campos recibidos (nombre, rfc, email, telefono, dictaminada).
    * @param {number} id - Id del cliente de la cartera.
    * @param {Object} cambios - Ya normalizados (un opcional vacío viaja como null).
    * @returns {Promise<Object>} el cliente actualizado.

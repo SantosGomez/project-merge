@@ -257,7 +257,7 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
 
   const [datosDestino] = await ejec('SELECT clave, rfc, email, telefono FROM clientes WHERE id = ?', [destinoId]);
   const [datosFuente] = await ejec(
-    'SELECT clave, rfc, email, telefono FROM clientes WHERE id = ?',
+    'SELECT clave, rfc, email, telefono, dictaminada FROM clientes WHERE id = ?',
     [fuenteId]
   );
   await ejec('DELETE FROM clientes WHERE id = ?', [fuenteId]);
@@ -275,13 +275,15 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
          clave = COALESCE(NULLIF(clave, ''), NULLIF(?, '')),
          rfc = COALESCE(NULLIF(rfc, ''), NULLIF(?, '')),
          email = COALESCE(NULLIF(email, ''), NULLIF(?, '')),
-         telefono = COALESCE(NULLIF(telefono, ''), NULLIF(?, ''))
+         telefono = COALESCE(NULLIF(telefono, ''), NULLIF(?, '')),
+         dictaminada = GREATEST(dictaminada, ?)
        WHERE id = ?`,
       [
         datosFuente.clave ?? '',
         datosFuente.rfc ?? '',
         datosFuente.email ?? '',
         datosFuente.telefono ?? '',
+        datosFuente.dictaminada,
         destinoId,
       ]
     );

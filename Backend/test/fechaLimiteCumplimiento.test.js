@@ -1,6 +1,6 @@
 const assert = require('node:assert');
 const { describe, test } = require('node:test');
-const { calcularFechaLimite } = require('../src/utils/fechaLimiteCumplimiento');
+const { calcularFechaLimite, fechaLimiteDeCliente, mesDeTrabajo } = require('../src/utils/fechaLimiteCumplimiento');
 
 /**
  * Rebanada 120: fecha límite que se propone para una obligación del mes. Es el `dia_limite` del catálogo, del mes
@@ -44,5 +44,39 @@ describe('calcularFechaLimite', () => {
     for (const malo of [null, undefined, 0, 32, -1, 1.5, '17', NaN]) {
       assert.strictEqual(calcularFechaLimite('2026-11', malo), null, String(malo));
     }
+  });
+});
+
+describe('fechaLimiteDeCliente (rebanada 146)', () => {
+  const isr = { nombre: 'Pago provisional de ISR', dia_limite: 17 };
+  const rfcCon = (digito) => `ZZT01010${digito}AA1`;
+  const de = (obligacion, rfc, dictaminada = false) => fechaLimiteDeCliente('2026-11', obligacion, { rfc, dictaminada });
+
+  test('noviembre vence en diciembre, con 1 a 5 días hábiles más según el sexto dígito del RFC', () => {
+    const esperadas = { 1: '18', 2: '18', 3: '21', 4: '21', 5: '22', 6: '22', 7: '23', 8: '23', 9: '24', 0: '24' };
+    for (const [digito, dia] of Object.entries(esperadas)) assert.strictEqual(de(isr, rfcCon(digito)), `2026-12-${dia}`, digito);
+    // Persona física (13 caracteres): también cuenta el último número de la fecha, no la homoclave.
+    assert.strictEqual(de(isr, 'ZZTT010103AA9'), '2026-12-21');
+  });
+
+  test('una empresa dictaminada o sin RFC válido se queda en el día 17', () => {
+    assert.strictEqual(de(isr, rfcCon(9), true), '2026-12-17');
+    for (const rfc of [null, '', 'NO-ES-RFC']) assert.strictEqual(de(isr, rfc), '2026-12-17', String(rfc));
+  });
+
+  test('solo ISR, IVA, retenciones y DIOT suman días', () => {
+    const conDias = ['Pago provisional de ISR', 'IVA mensual', 'Retenciones de ISR/IVA enteradas', 'DIOT'];
+    const sinDias = ['Cuotas IMSS (SUA)', 'ISN (impuesto sobre nómina)', 'Balanza de comprobación (contabilidad electrónica)', 'Otra'];
+    for (const nombre of conDias) assert.strictEqual(de({ nombre, dia_limite: 17 }, rfcCon(1)), '2026-12-18', nombre);
+    for (const nombre of sinDias) assert.strictEqual(de({ nombre, dia_limite: 17 }, rfcCon(1)), '2026-12-17', nombre);
+    assert.strictEqual(de({ nombre: 'DIOT', dia_limite: null }, rfcCon(1)), null);
+  });
+});
+
+describe('mesDeTrabajo (rebanada 146)', () => {
+  test('es el mes anterior al de hoy, también el día 31 y en enero', () => {
+    assert.strictEqual(mesDeTrabajo(new Date(2026, 11, 22)), '2026-11');
+    assert.strictEqual(mesDeTrabajo(new Date(2026, 11, 31)), '2026-11');
+    assert.strictEqual(mesDeTrabajo(new Date(2027, 0, 1)), '2026-12');
   });
 });

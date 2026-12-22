@@ -1,15 +1,16 @@
 # MEMORY.md — Delgrow Flow
 Memoria entre sesiones (máx. ~50 líneas: resumir, no apilar). Reglas fijas en `AGENTS.md`; detalle en `docs/rebanadas/` y en git (historial largo hasta `9ceb34f`: `git show 9ceb34f:MEMORY.md`). Nada sensible aquí.
 
-## Estado (2026-12-21)
-- Hecha y revisada, sin commit: rebanada 145, vacaciones por periodo anual (periodo = aniversario; caducan a 18 meses, fecha exclusiva y fin de mes; se descuenta del periodo más antiguo vigente al inicio de la solicitud). El saldo se calcula en cada consulta, sin columnas nuevas; `sin_cubrir > 0` es la señal para rechazar al pedir, aprobar o cambiar el ingreso. Pendiente opcional: prueba de paridad entre `repartirSolicitudes` (backend) y `repartoDeSolicitud` (frontend).
+## Estado (2026-12-22)
+- Hecha y revisada, sin commit: rebanada 146, Cumplimientos por secciones (`config/obligaciones.js`), abre en el mes anterior (`mesDeTrabajo`), días hábiles por sexto dígito del RFC (ISR, IVA, retenciones, DIOT) salvo `clientes.dictaminada`. «Timbrado» y «Buzón» quedan con `activo = 0`, sin borrar. Al publicar, lo de noviembre ya vencido y no capturado saldrá en rojo. Falta que el despacho valide si la DIOT lleva días extra y cómo contarlos cuando el 17 cae en fin de semana.
+- Hecha, con commit `e88b3c1`: rebanada 145, vacaciones por periodo anual (periodo = aniversario; caducan a 18 meses, fecha exclusiva y fin de mes; se descuenta del periodo más antiguo vigente al inicio de la solicitud). El saldo se calcula en cada consulta, sin columnas nuevas; `sin_cubrir > 0` es la señal para rechazar al pedir, aprobar o cambiar el ingreso. Pendiente opcional: prueba de paridad entre `repartirSolicitudes` (backend) y `repartoDeSolicitud` (frontend).
 - Trampa de pruebas en navegador: los puertos 3000 y 9000 los usa el usuario; probar en otros (`PORT`, `CORS_ORIGENES`, `API_URL`) y reiniciar su backend para ver cambios. La prueba 139 falla por `modulos.js` sin commit («Solicitud de Permisos»), cambio del usuario.
 - Producción: versión 2.3.1 (buzón e.firma 133 y 135) + permisos por pestañas (solo frontend, sin anuncio; vuelta atrás `seguimiento-proyectos-frontend:previo-permisos-pestanas`).
-- Sin publicar: RH (139-145) y lo de backend de la 136. El frontend de 136-138 debió subir con las pestañas (deducido por horas de commit, sin verificar).
+- Sin publicar: 146, RH (139-145) y lo de backend de la 136. El frontend de 136-138 debió subir con las pestañas (deducido por horas de commit, sin verificar).
 - Respaldos en `~/respaldos-seguimiento-proyectos/` y `Documents\respaldos-delgrow` (sin cifrar, nunca versionar). Imágenes previas etiquetadas `:antes-<cambio>-<fecha>`.
 
 ## Módulos
-- Seguimiento (casos, auditorías, actividades, Mi Calendario, Cumplimientos 104-124), Documentos, Honorarios (66, 107-127), Monitoreo SAT (105, 132-138) y Recursos Humanos (139-145). En <1024 px: barra inferior (`opcionesDock`) + menú de módulos.
+- Seguimiento (casos, auditorías, actividades, Mi Calendario, Cumplimientos 104-124 y 146), Documentos, Honorarios (66, 107-127), Monitoreo SAT (105, 132-138) y Recursos Humanos (139-145). En <1024 px: barra inferior (`opcionesDock`) + menú de módulos.
 - Proyectos especiales (128-131): APAGADOS en producción (`PROYECTOS_ESPECIALES_HABILITADOS`); encender solo tras revisarlos con Brenda (`true` en el `.env` raíz y `up -d --no-deps backend`).
 - Honorarios: acceso de administrador, administrativo o excepción `edicion`; participaciones en %, N cobros automáticos; cliente con `SelectorClienteCartera`/`SelectorClienteDialogo`.
 - SAT: motor en `herramientas/sat/motor/` (sin modificar), corre en la PC del Docker y envía a `localhost:8080/api`; buzón e.firma con tarea cada 5 min (llave: `recoger_buzon.bat --rotar-llave`). Contadores entran por https.
@@ -19,7 +20,7 @@ Memoria entre sesiones (máx. ~50 líneas: resumir, no apilar). Reglas fijas en 
 ## Decisiones del usuario (no replantear)
 - `usuarios_de_sistema` sí administra cuentas de administrador. Sin `AvisoSesionCaducada` en cambiar contraseña. Botón «Ajustes» de `/modulos` transparente.
 - Honorarios: no juntar meses vacíos; fecha de cobro futura se rechaza; «quitar último cobro» ordena por fecha e id.
-- Cumplimientos: el aviso cuenta el mes actual y el anterior; no se generan meses pasados. Solo se anuncia lo que el usuario confirma.
+- Cumplimientos: se trabaja el mes anterior (146); el aviso cuenta ese mes y el previo; no se generan otros meses. Solo se anuncia lo que el usuario confirma.
 - No se prueban en navegador: entrega al cliente con admin/sistemas ni «Reintentar»; correo de Recepción en producción. No se vacía el Base64 viejo de firmas.
 
 ## Pendientes

@@ -143,6 +143,21 @@ describe('escrituras de Ajustes > Clientes (rebanada 56a)', () => {
     });
   });
 
+  test('«dictaminada» (rebanada 146): nace en No, se guarda al crear y al editar, y solo acepta verdadero o falso', async () => {
+    const normal = (await pedir('POST', '/ajustes/clientes', tokens.administrador, altaValida())).body.cliente;
+    assert.strictEqual(normal.dictaminada, false);
+    const alta = await pedir('POST', '/ajustes/clientes', tokens.administrador, altaValida({ dictaminada: true }));
+    assert.strictEqual(alta.body.cliente.dictaminada, true, JSON.stringify(alta.body));
+    const ruta = `/ajustes/clientes/${normal.id}`;
+    const editado = await pedir('PATCH', ruta, tokens.administrador, { dictaminada: true });
+    assert.strictEqual(editado.body.cliente.dictaminada, true, JSON.stringify(editado.body));
+    const lista = (await pedir('GET', '/ajustes/clientes', tokens.administrador)).body.clientes;
+    assert.strictEqual(lista.find((c) => c.id === normal.id).dictaminada, true);
+    const mala = await pedir('PATCH', ruta, tokens.administrador, { dictaminada: 'si' });
+    assert.strictEqual(mala.statusCode, 400);
+    assertTresPartes(mala.body, 'dictaminada');
+  });
+
   describe('POST /ajustes/clientes', () => {
     test('alta válida: 201 con el cliente y su lista de contadores, el primero es el principal', async () => {
       const cuerpo = altaValida({

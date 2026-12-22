@@ -1,8 +1,8 @@
 const { query, conTransaccion } = require('../config/db');
 const { condicionDeElegibles } = require('./ClienteModel');
 const { fechasDeCorte } = require('../utils/semaforoCumplimiento');
-const { calcularFechaLimite } = require('../utils/fechaLimiteCumplimiento');
-const { formatearFechaISO } = require('../utils/dateUtils');
+const { fechaLimiteDeCliente, mesDeTrabajo } = require('../utils/fechaLimiteCumplimiento');
+const { seccionDe, porSeccion } = require('../config/obligaciones');
 
 /**
  * Cumplimientos fiscales (rebanada 104a): catálogo de obligaciones y obligaciones que aplican a cada cliente.
@@ -11,11 +11,12 @@ const { formatearFechaISO } = require('../utils/dateUtils');
  */
 
 /**
- * @returns {Promise<Array<{ id: number, nombre: string }>>} Obligaciones activas del catálogo, por id.
+ * @returns {Promise<Array<{ id: number, nombre: string, seccion: string }>>} Obligaciones activas del catálogo, en el
+ *   orden de sus secciones (rebanada 146).
  */
 async function listarObligaciones() {
   const filas = await query('SELECT id, nombre FROM cumplimiento_obligaciones WHERE activo = 1 ORDER BY id ASC');
-  return filas.map((fila) => ({ id: fila.id, nombre: fila.nombre }));
+  return filas.sort(porSeccion).map((fila) => ({ id: fila.id, nombre: fila.nombre, seccion: seccionDe(fila.nombre) }));
 }
 
 /**
@@ -55,10 +56,15 @@ async function clienteEnAlcance(clienteId, usuario, ejecutar = query) {
 
 /**
  * @param {number} clienteId - Id del cliente (ya verificado en el alcance).
- * @returns {Promise<number[]>} Ids de las obligaciones del cliente, ordenados.
+ * @returns {Promise<number[]>} Ids de las obligaciones activas del cliente, ordenados (una retirada no se ofrece ni se puede guardar).
  */
 async function obligacionesDeCliente(clienteId) {
-  const filas = await query('SELECT obligacion_id FROM cliente_obligaciones WHERE cliente_id = ? ORDER BY obligacion_id ASC', [clienteId]);
+  const filas = await query(
+    `SELECT co.obligacion_id FROM cliente_obligaciones co
+     JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1
+     WHERE co.cliente_id = ? ORDER BY co.obligacion_id ASC`,
+    [clienteId]
+  );
   return filas.map((fila) => fila.obligacion_id);
 }
 
@@ -176,26 +182,38 @@ async function listarContadoresConClientes() {
   return filas.map((fila) => ({ id: fila.id, nombre: fila.nombre }));
 }
 
+const CELDAS_POR_INSERCION = 500;
+
 /**
- * Rebanada 120: crea las celdas que faltan del mes en curso con la fecha límite propuesta, para que los totales y los
- * avisos cuenten lo vencido sin esperar a que alguien capture cada celda. Solo toca las obligaciones con `dia_limite`,
- * los clientes activos y las parejas cliente-obligación sin fila (`INSERT IGNORE` sobre la llave única: repetible y
- * sin pisar nada capturado). En otros meses no hace nada, para no llenar de pendientes los meses anteriores a Cumplimientos.
+ * Rebanadas 120 y 146: crea las celdas que faltan del mes de trabajo (el anterior al de hoy) con la fecha límite
+ * propuesta para cada cliente, para que los totales y los avisos cuenten lo vencido sin esperar a que alguien capture
+ * cada celda. Solo toca las obligaciones con `dia_limite` y los clientes activos (`INSERT IGNORE` sobre la llave única:
+ * repetible y sin tocar lo que ya existe). Si después cambia el RFC o «dictaminada», la fecha se corrige al guardar el
+ * cliente (`CumplimientoFechaModel`).
+ * En otros meses no hace nada, para no llenar de pendientes los meses anteriores a Cumplimientos.
  * @param {string} periodo - AAAA-MM del tablero.
  * @param {Date} hoy - Fecha local de hoy.
  */
 async function generarCeldasDelMes(periodo, hoy) {
-  if (periodo !== formatearFechaISO(hoy).slice(0, 7)) return;
-  const conDia = await query('SELECT id, dia_limite FROM cumplimiento_obligaciones WHERE activo = 1 AND dia_limite IS NOT NULL');
-  for (const obligacion of conDia) {
-    const fecha = calcularFechaLimite(periodo, obligacion.dia_limite);
-    if (!fecha) continue;
+  if (periodo !== mesDeTrabajo(hoy)) return;
+  const filas = await query(
+    `SELECT co.cliente_id, co.obligacion_id, o.nombre, o.dia_limite, c.rfc, c.dictaminada
+     FROM cliente_obligaciones co
+     JOIN clientes c ON c.id = co.cliente_id AND c.activo = 1
+     JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND o.dia_limite IS NOT NULL
+     LEFT JOIN cumplimientos cu ON cu.cliente_id = co.cliente_id AND cu.obligacion_id = co.obligacion_id AND cu.periodo = ?
+     WHERE cu.id IS NULL`,
+    [periodo]
+  );
+  const nuevas = filas
+    .map((fila) => [fila.cliente_id, fila.obligacion_id, periodo, fechaLimiteDeCliente(periodo, fila, fila)])
+    .filter(([, , , fecha]) => fecha !== null);
+  for (let i = 0; i < nuevas.length; i += CELDAS_POR_INSERCION) {
+    const lote = nuevas.slice(i, i + CELDAS_POR_INSERCION);
     await query(
       `INSERT IGNORE INTO cumplimientos (cliente_id, obligacion_id, periodo, estado, fecha_limite)
-       SELECT co.cliente_id, co.obligacion_id, ?, 'pendiente', ?
-       FROM cliente_obligaciones co JOIN clientes c ON c.id = co.cliente_id AND c.activo = 1
-       WHERE co.obligacion_id = ?`,
-      [periodo, fecha, obligacion.id]
+       VALUES ${lote.map(() => "(?, ?, ?, 'pendiente', ?)").join(', ')}`,
+      lote.flat()
     );
   }
 }
@@ -244,7 +262,7 @@ async function listarTablero(periodo, usuario, { q, pagina, limite, contadorId =
       : 'nombre ASC, id ASC';
   const paramsOrden = orden === 'fecha_limite' ? [periodo, periodo] : [];
   const clientes = await query(
-    `SELECT id, clave, nombre FROM clientes WHERE ${donde} ORDER BY ${ordenSql} LIMIT ? OFFSET ?`,
+    `SELECT id, clave, nombre, dictaminada FROM clientes WHERE ${donde} ORDER BY ${ordenSql} LIMIT ? OFFSET ?`,
     [...params, ...paramsOrden, limite, (pagina - 1) * limite]
   );
   if (clientes.length === 0) return incluirTotales({ total: Number(total), clientes: [] });
@@ -261,12 +279,14 @@ async function listarTablero(periodo, usuario, { q, pagina, limite, contadorId =
      ORDER BY o.id ASC`,
     [periodo, ...clientes.map((c) => c.id)]
   );
+  celdas.sort(porSeccion);
   return incluirTotales({
     total: Number(total),
     clientes: clientes.map((cliente) => ({
       id: cliente.id,
       clave: cliente.clave,
       nombre: cliente.nombre,
+      dictaminada: Boolean(cliente.dictaminada),
       obligaciones: celdas
         .filter((celda) => celda.cliente_id === cliente.id)
         .map((celda) => aCelda({ ...celda, periodo })),
@@ -455,21 +475,20 @@ async function guardarCelda(clienteId, obligacionId, periodo, datos, usuario) {
  */
 async function guardarMasivo({ periodo, obligacionId, estado, fechaCumplimiento, clienteIds }, usuario) {
   return conTransaccion(async (ejecutar) => {
-    const [obligacion] = await ejecutar('SELECT dia_limite FROM cumplimiento_obligaciones WHERE id = ? AND activo = 1', [obligacionId]);
+    const [obligacion] = await ejecutar('SELECT nombre, dia_limite FROM cumplimiento_obligaciones WHERE id = ? AND activo = 1', [obligacionId]);
     if (!obligacion) return { obligacionInvalida: true };
     const marcas = clienteIds.map(() => '?').join(', ');
     const condicion = condicionDeElegibles(usuario);
-    const enAlcance = await ejecutar(`SELECT id FROM clientes WHERE activo = 1 AND id IN (${marcas}) AND ${condicion.sql}`, [
+    const enAlcance = await ejecutar(`SELECT id, rfc, dictaminada FROM clientes WHERE activo = 1 AND id IN (${marcas}) AND ${condicion.sql}`, [
       ...clienteIds,
       ...condicion.params,
     ]);
-    const idsEnAlcance = new Set(enAlcance.map((fila) => Number(fila.id)));
+    const clientesEnAlcance = new Map(enAlcance.map((fila) => [Number(fila.id), fila]));
     const asignados = new Set(
       (await ejecutar(`SELECT cliente_id FROM cliente_obligaciones WHERE obligacion_id = ? AND cliente_id IN (${marcas})`, [obligacionId, ...clienteIds])).map(
         (fila) => Number(fila.cliente_id)
       )
     );
-    const fechaLimite = calcularFechaLimite(periodo, obligacion.dia_limite);
     // Rebanada 124: lo guardado antes, para escribir en el historial solo lo que cambia.
     const previas = new Map(
       (
@@ -484,11 +503,12 @@ async function guardarMasivo({ periodo, obligacionId, estado, fechaCumplimiento,
     const omitidos = [];
     let actualizados = 0;
     for (const clienteId of clienteIds) {
-      if (!idsEnAlcance.has(clienteId)) {
+      if (!clientesEnAlcance.has(clienteId)) {
         omitidos.push({ cliente_id: clienteId, motivo: 'fuera_de_alcance' });
       } else if (!asignados.has(clienteId)) {
         omitidos.push({ cliente_id: clienteId, motivo: 'sin_obligacion' });
       } else {
+        const fechaLimite = fechaLimiteDeCliente(periodo, obligacion, clientesEnAlcance.get(clienteId));
         await ejecutar(
           `INSERT INTO cumplimientos (cliente_id, obligacion_id, periodo, estado, fecha_limite, fecha_cumplimiento, actualizado_por)
            VALUES (?, ?, ?, ?, ?, ?, ?)

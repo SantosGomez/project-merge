@@ -1,4 +1,6 @@
 const { formatearFechaISO } = require('./dateUtils');
+const { sumarDiasPorRfc } = require('./vencimientoActividad');
+const { sumaDiasPorRfc } = require('../config/obligaciones');
 
 /**
  * Fecha límite propuesta de una obligación (rebanada 120): el `dia_limite` del catálogo, del mes siguiente al
@@ -21,4 +23,27 @@ function calcularFechaLimite(periodo, dia) {
   return formatearFechaISO(fecha);
 }
 
-module.exports = { calcularFechaLimite };
+/**
+ * Rebanada 146: fecha límite de una obligación para un cliente. A ISR, IVA, retenciones y DIOT se les suman los días
+ * hábiles del sexto dígito numérico del RFC, salvo a las empresas dictaminadas o sin un RFC válido.
+ * @param {string} periodo - AAAA-MM.
+ * @param {{ nombre: string, dia_limite: number|null }} obligacion
+ * @param {{ rfc: string|null, dictaminada: boolean|number }} cliente
+ * @returns {string|null} AAAA-MM-DD, o null si la obligación no tiene día.
+ */
+function fechaLimiteDeCliente(periodo, obligacion, cliente) {
+  const base = calcularFechaLimite(periodo, obligacion.dia_limite);
+  if (!base || cliente.dictaminada || !sumaDiasPorRfc(obligacion.nombre)) return base;
+  return sumarDiasPorRfc(base, cliente.rfc);
+}
+
+/**
+ * Mes que se trabaja hoy en Cumplimientos: el anterior, porque lo de noviembre se entrega en diciembre.
+ * @param {Date} [hoy] - Fecha local.
+ * @returns {string} AAAA-MM.
+ */
+function mesDeTrabajo(hoy = new Date()) {
+  return formatearFechaISO(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)).slice(0, 7);
+}
+
+module.exports = { calcularFechaLimite, fechaLimiteDeCliente, mesDeTrabajo };

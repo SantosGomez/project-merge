@@ -76,6 +76,8 @@ const limpiarDatos = (datos) => ({
   rfc: normalizarRfc(datos.rfc),
   email: opcional(datos.email),
   telefono: opcional(datos.telefono),
+  // Solo viaja si el formulario lo trae (rebanada 146).
+  ...(datos.dictaminada === undefined ? {} : { dictaminada: Boolean(datos.dictaminada) }),
 })
 
 /**

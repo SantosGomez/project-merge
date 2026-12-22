@@ -34,8 +34,8 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { obtenerTablero } from '../services/cumplimientosService.js'
-import { mesActual, mesAnterior } from '../utils/honorarios.js'
-import { avisoDeCumplimientos } from '../utils/semaforoCumplimiento.js'
+import { mesAnterior } from '../utils/honorarios.js'
+import { avisoDeCumplimientos, mesDeTrabajo } from '../utils/semaforoCumplimiento.js'
 
 const props = defineProps({
   // `true` en «Resumen del equipo»: las cifras son de todo el despacho, no de la cartera de quien lo ve.
@@ -46,7 +46,7 @@ const props = defineProps({
  * Aviso de «Mi resumen» y «Resumen del equipo» (118 y 119): cuántas obligaciones fiscales están vencidas o vencen
  * pronto este mes, y cuántas quedaron vencidas el mes anterior, con enlaces a «Cumplimientos» ya filtrado. Usa los
  * `totales` del tablero (sin endpoint nuevo). Si no hay nada que avisar, o la lectura falla, no se muestra; si solo
- * falla un mes, se avisa con el otro.
+ * falla un mes, se avisa con el otro. «Este mes» es lo que se entrega este mes: las obligaciones del mes anterior (146).
  */
 
 const totales = ref(null)
@@ -55,12 +55,12 @@ const aviso = computed(() =>
   avisoDeCumplimientos(totales.value, totalesAnterior.value, { despacho: props.despacho }),
 )
 
-// Un enlace con desplazamiento -1 abre el mes anterior; con 0 deja el mes actual por omisión.
+// Un enlace con desplazamiento -1 abre el mes anterior; con 0 deja el mes de trabajo por omisión.
 const destinoDe = (enlace) => ({
   name: 'cumplimientos',
   query: {
     semaforo: enlace.semaforo,
-    ...(enlace.desplazamiento === 0 ? {} : { periodo: mesAnterior(mesActual()) }),
+    ...(enlace.desplazamiento === 0 ? {} : { periodo: mesAnterior(mesDeTrabajo()) }),
   },
 })
 
@@ -79,8 +79,8 @@ const totalesDe = async (periodo) => {
 const cargar = async () => {
   const esta = ++ultimaPeticion
   const [actual, anterior] = await Promise.all([
-    totalesDe(mesActual()),
-    totalesDe(mesAnterior(mesActual())),
+    totalesDe(mesDeTrabajo()),
+    totalesDe(mesAnterior(mesDeTrabajo())),
   ])
   if (esta !== ultimaPeticion) return
   totales.value = actual

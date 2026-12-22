@@ -1,3 +1,4 @@
+const { recalcularFechasDeCliente } = require('./CumplimientoFechaModel');
 const { query, conTransaccion } = require('../config/db');
 const { agregarContador, quitarContador, reemplazarContadores, contadoresDe, SQL_PRINCIPAL_DE_C } = require('./ClienteContadorModel');
 const { formatLocalDate, nowLocal } = require('../utils/dateUtils');
@@ -64,7 +65,7 @@ async function listarDeUsuario(usuarioId) {
  */
 async function listarTodos() {
   const filas = await query(
-    `SELECT c.id, c.clave, c.nombre, c.rfc, c.email, c.telefono, c.activo, c.provisional, c.grupo_id, g.nombre AS grupo_nombre, ${SQL_PRINCIPAL_DE_C} AS contador_id, u.nombre AS contador_nombre
+    `SELECT c.id, c.clave, c.nombre, c.rfc, c.email, c.telefono, c.dictaminada, c.activo, c.provisional, c.grupo_id, g.nombre AS grupo_nombre, ${SQL_PRINCIPAL_DE_C} AS contador_id, u.nombre AS contador_nombre
      FROM clientes c LEFT JOIN usuarios u ON u.id = ${SQL_PRINCIPAL_DE_C}
      LEFT JOIN grupos_clientes g ON g.id = c.grupo_id
      ORDER BY c.activo DESC, c.nombre ASC, c.id ASC`
@@ -85,6 +86,7 @@ async function listarTodos() {
     rfc: fila.rfc,
     email: fila.email,
     telefono: fila.telefono,
+    dictaminada: Boolean(fila.dictaminada),
     activo: Boolean(fila.activo),
     provisional: Boolean(fila.provisional),
     grupo_id: fila.grupo_id,
@@ -143,7 +145,7 @@ async function exigirNombreLibre(ejecutar, nombre, idPropio) {
  */
 async function buscarDelCatalogo(id, ejecutar = query) {
   const filas = await ejecutar(
-    `SELECT c.id, c.clave, c.nombre, c.rfc, c.email, c.telefono, c.activo, c.provisional,
+    `SELECT c.id, c.clave, c.nombre, c.rfc, c.email, c.telefono, c.dictaminada, c.activo, c.provisional,
             ${SQL_PRINCIPAL_DE_C} AS contador_id, u.nombre AS contador_nombre
      FROM clientes c LEFT JOIN usuarios u ON u.id = ${SQL_PRINCIPAL_DE_C}
      WHERE c.id = ?`,
@@ -158,6 +160,7 @@ async function buscarDelCatalogo(id, ejecutar = query) {
     rfc: fila.rfc,
     email: fila.email,
     telefono: fila.telefono,
+    dictaminada: Boolean(fila.dictaminada),
     activo: Boolean(fila.activo),
     provisional: Boolean(fila.provisional),
     contador_id: fila.contador_id,
@@ -169,18 +172,18 @@ async function buscarDelCatalogo(id, ejecutar = query) {
 /**
  * Da de alta un cliente en el catálogo con sus contadores, en una sola transacción: el primero de la
  * lista queda como principal. Si algo falla, no se guarda nada.
- * @param {{ clave: string, nombre: string, rfc: string|null, email: string|null, telefono: string|null }} datos - Ya validados.
+ * @param {{ clave: string, nombre: string, rfc: string|null, email: string|null, telefono: string|null, dictaminada?: boolean }} datos - Ya validados.
  * @param {number[]} [contadores] - Ids de las cuentas contador, sin repetir.
  * @returns {Promise<Object>} El cliente creado (forma de `buscarDelCatalogo`).
  * @throws {Error} NOMBRE_REPETIDO o CLAVE_REPETIDA.
  */
-async function crearEnCatalogo({ clave, nombre, rfc, email, telefono }, contadores = []) {
+async function crearEnCatalogo({ clave, nombre, rfc, email, telefono, dictaminada = false }, contadores = []) {
   try {
     const id = await conTransaccion(async (ejecutar) => {
       await exigirNombreLibre(ejecutar, nombre, 0);
       const insertado = await ejecutar(
-        'INSERT INTO clientes (clave, usuario_id, nombre, rfc, email, telefono, activo, creado_en) VALUES (?, NULL, ?, ?, ?, ?, 1, ?)',
-        [clave, nombre, rfc, email, telefono, formatLocalDate(nowLocal())]
+        'INSERT INTO clientes (clave, usuario_id, nombre, rfc, email, telefono, dictaminada, activo, creado_en) VALUES (?, NULL, ?, ?, ?, ?, ?, 1, ?)',
+        [clave, nombre, rfc, email, telefono, dictaminada ? 1 : 0, formatLocalDate(nowLocal())]
       );
       await reemplazarContadores(insertado.insertId, contadores, ejecutar);
       return insertado.insertId;
@@ -194,7 +197,7 @@ async function crearEnCatalogo({ clave, nombre, rfc, email, telefono }, contador
 /**
  * Cambia solo los campos recibidos de un cliente del catálogo (no toca a los contadores).
  * @param {number} id - Id del cliente.
- * @param {{ nombre?: string, clave?: string, rfc?: string|null, email?: string|null, telefono?: string|null, activo?: boolean }} cambios - Ya validados.
+ * @param {{ nombre?: string, clave?: string, rfc?: string|null, email?: string|null, telefono?: string|null, dictaminada?: boolean, activo?: boolean }} cambios - Ya validados.
  * @returns {Promise<Object|null>} El cliente actualizado, o null si no existe.
  * @throws {Error} NOMBRE_REPETIDO o CLAVE_REPETIDA.
  */
@@ -207,9 +210,11 @@ async function actualizarEnCatalogo(id, cambios) {
       valores.push(cambios[campo]);
     }
   }
-  if (cambios.activo !== undefined) {
-    campos.push('activo = ?');
-    valores.push(cambios.activo ? 1 : 0);
+  for (const campo of ['activo', 'dictaminada']) {
+    if (cambios[campo] !== undefined) {
+      campos.push(`${campo} = ?`);
+      valores.push(cambios[campo] ? 1 : 0);
+    }
   }
   // Al ponerle clave, un cliente provisional ya está completo en el catálogo.
   if (cambios.clave) campos.push('provisional = 0');
@@ -218,7 +223,14 @@ async function actualizarEnCatalogo(id, cambios) {
     if (campos.length > 0) {
       await conTransaccion(async (ejecutar) => {
         if (cambios.nombre !== undefined) await exigirNombreLibre(ejecutar, cambios.nombre, id);
+        const cambiaFechas = cambios.rfc !== undefined || cambios.dictaminada !== undefined;
+        const [antes] = cambiaFechas ? await ejecutar('SELECT rfc, dictaminada FROM clientes WHERE id = ? FOR UPDATE', [id]) : [];
         await ejecutar(`UPDATE clientes SET ${campos.join(', ')} WHERE id = ?`, [...valores, id]);
+        // Rebanada 146: el RFC y «dictaminada» deciden los días adicionales de Cumplimientos.
+        if (antes) {
+          const { rfc = antes.rfc, dictaminada = antes.dictaminada } = cambios;
+          await recalcularFechasDeCliente(ejecutar, id, antes, { rfc, dictaminada });
+        }
       });
     }
   } catch (error) {
@@ -278,7 +290,7 @@ async function exigirRfcLibre(rfc, idPropio) {
 
 /**
  * Alta de un cliente desde la cartera propia (rebanada 100): nace completo y queda en la cartera de quien lo crea.
- * @param {{ clave: string, nombre: string, rfc: string|null, email: string|null, telefono: string|null }} datos - Ya validados.
+ * @param {{ clave: string, nombre: string, rfc: string|null, email: string|null, telefono: string|null, dictaminada?: boolean }} datos - Ya validados.
  * @param {number} usuarioId - Contador que lo da de alta.
  * @returns {Promise<Object>} El cliente creado (forma de `buscarDelCatalogo`).
  * @throws {Error} RFC_REPETIDO, NOMBRE_REPETIDO o CLAVE_REPETIDA.
@@ -292,7 +304,7 @@ async function crearEnCartera(datos, usuarioId) {
  * Edita nombre, RFC, correo y teléfono de un cliente de la cartera alcanzable por la persona (misma regla que
  * `condicionDeElegibles`, sin filtrar por «activo»). No toca clave, estado, contadores ni `provisional`.
  * @param {number} id - Id del cliente.
- * @param {{ nombre?: string, rfc?: string|null, email?: string|null, telefono?: string|null }} cambios - Ya validados.
+ * @param {{ nombre?: string, rfc?: string|null, email?: string|null, telefono?: string|null, dictaminada?: boolean }} cambios - Ya validados.
  * @param {{ id: number|string, rol: string }} usuario - `req.user`.
  * @returns {Promise<Object|null>} El cliente actualizado, o null si no está en su cartera.
  * @throws {Error} RFC_REPETIDO o NOMBRE_REPETIDO.
@@ -324,7 +336,7 @@ async function listarCartera(usuarioId, { detalle = false, incluirDeMiContador =
   }
   const condicion = incluirDeMiContador ? condicionDeElegibles({ id: usuarioId, rol: 'auxiliar' }) : null;
   const filas = await query(
-    `SELECT id, clave, nombre, activo, rfc, email, telefono, provisional,
+    `SELECT id, clave, nombre, activo, rfc, email, telefono, dictaminada, provisional,
             EXISTS (SELECT 1 FROM cliente_contador otro WHERE otro.cliente_id = clientes.id AND otro.usuario_id <> ?) AS otros_contadores,
             NOT ${ES_CONTADOR_DEL_CLIENTE} AS es_de_mi_contador
      FROM clientes WHERE ${condicion ? condicion.sql : ES_CONTADOR_DEL_CLIENTE} ORDER BY nombre ASC, id ASC`,
@@ -338,6 +350,7 @@ async function listarCartera(usuarioId, { detalle = false, incluirDeMiContador =
     rfc: fila.rfc,
     email: fila.email,
     telefono: fila.telefono,
+    dictaminada: Boolean(fila.dictaminada),
     provisional: Boolean(fila.provisional),
     otros_contadores: Boolean(fila.otros_contadores),
     ...(incluirDeMiContador ? { es_de_mi_contador: Boolean(fila.es_de_mi_contador) } : {}),
