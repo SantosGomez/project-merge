@@ -158,6 +158,21 @@ async function testCambioCorrecto() {
   assert.strictEqual(nueva.body.debe_cambiar_contrasena, false);
 }
 
+// ---------- Quien entró con la contraseña asignada en otro equipo pierde el acceso ----------
+async function testCambioCierraLasDemasSesiones() {
+  const correo = await altaContadorPorAdmin('otras_sesiones');
+  const otra = await iniciarSesion(servidor.puerto, correo, CONTRASENA_ASIGNADA);
+  const propia = await iniciarSesion(servidor.puerto, correo, CONTRASENA_ASIGNADA);
+
+  const cambio = await cambiarContrasena(propia, { password: CONTRASENA_PROPIA });
+  assert.strictEqual(cambio.statusCode, 200);
+
+  const conOtra = await peticion(servidor.puerto, 'GET', '/casos/mis-casos', null, otra);
+  assert.strictEqual(conOtra.statusCode, 401, 'la otra sesión se cierra');
+  const conPropia = await peticion(servidor.puerto, 'GET', '/casos/mis-casos', null, propia);
+  assert.strictEqual(conPropia.statusCode, 200, 'la sesión que hizo el cambio sigue abierta');
+}
+
 // ---------- Sin cambio pendiente no se puede usar el endpoint; sin sesión, 401 ----------
 async function testSinMarcaOSinSesion() {
   const token = await iniciarSesion(servidor.puerto, contador.correo, contador.password);
@@ -195,5 +210,6 @@ describe('cambio de contraseña obligatorio', () => {
   test('con la marca el resto de la API responde 403 y cerrar sesión funciona', testMarcaBloqueaLaApi);
   test('la contraseña nueva debe ser texto, de 8 o más y distinta a la asignada', testValidacionesDeLaNueva);
   test('el cambio guarda la nueva con Argon2id, quita la marca y la sesión sigue', testCambioCorrecto);
+  test('el cambio cierra las demás sesiones de la cuenta', testCambioCierraLasDemasSesiones);
   test('sin cambio pendiente responde 403 y sin sesión 401', testSinMarcaOSinSesion);
 });

@@ -92,7 +92,7 @@ const MINIMOS = {
   'auxiliarSoloEstado.test.js': 5,
   'cookieSesion.test.js': 16,
   'cookieSesionUtils.test.js': 5,
-  'cambioContrasena.test.js': 8,
+  'cambioContrasena.test.js': 9,
   'cambioContrasenaPropia.test.js': 12,
   'carteraActividad.test.js': 8,
   'casosImportantesCalendario.test.js': 4,

@@ -191,8 +191,11 @@ async function cambiarContrasena(req, res) {
     );
   }
 
-  // 3. Guardar con Argon2id y quitar la marca; la sesión actual sigue abierta (RNF-1)
+  // 3. Guardar con Argon2id y quitar la marca; la sesión actual sigue abierta (RNF-1) y las demás se revocan:
+  //    quien haya entrado con la contraseña asignada no debe conservar el acceso
   await UserModel.updatePassword(cuenta.id, await hashPassword(password), false);
+  await SessionModel.revocarSesionesDeUsuario(cuenta.id, req.jti);
+  eventos.cerrarSesionesDeUsuario(cuenta.id, req.jti);
   bitacora.registrar('password_cambiada_asignada', req);
   return res.status(200).json({ mensaje: 'Contraseña actualizada correctamente' });
 }

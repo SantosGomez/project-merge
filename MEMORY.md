@@ -13,7 +13,7 @@ Memoria entre sesiones (máx. ~50 líneas: resumir, no apilar). Reglas fijas en 
 - El módulo `rh` se llama «Solicitud de Permisos» (22 dic, lo decidió el usuario; con commit, sin publicar): selector, menú, Ajustes → Permisos y mensajes de acceso. «Recursos Humanos» se queda solo para nombrar al área («Recursos Humanos aprobará tu solicitud»); la clave `rh` no cambia. `quasar.config.js` permite compartir las pruebas por un túnel con `COMPARTIR_API` (sin ella no cambia nada).
 - Producción: versión 2.3.1 (buzón e.firma 133 y 135) + permisos por pestañas (solo frontend, sin anuncio; vuelta atrás `seguimiento-proyectos-frontend:previo-permisos-pestanas`).
 - Sin publicar: 146, 147, 148, RH (139-145) y lo de backend de la 136. El frontend de 136-138 debió subir con las pestañas (deducido por horas de commit, sin verificar).
-- Skills: opencode lee `.agents/skills/` y Claude Code `.claude/skills/`; se copian a mano en las dos (22 dic: `find-skills`, `systematic-debugging` y `web-design-guidelines`). No copiadas: `grill-me` (llama a `grilling`, que no está), `local-date` (escrita para otro proyecto) y `frontend-design` (ya está como plugin).
+- Skills: opencode lee `.agents/skills/` y Claude Code `.claude/skills/`; se copian a mano en las dos (22 dic: `find-skills`, `systematic-debugging` y `web-design-guidelines`). No copiadas: `grill-me` (llama a `grilling`, que no está), `local-date` (escrita para otro proyecto) y `frontend-design` (ya está como plugin). `revision-seguridad` (solo Claude Code, sin commit: el control de secretos frena sus ejemplos) es la `security-review` de Sentry con otro nombre, para no chocar con `/security-review` de Claude Code.
 - Respaldos en `~/respaldos-seguimiento-proyectos/` y `Documents\respaldos-delgrow` (sin cifrar, nunca versionar). Imágenes previas etiquetadas `:antes-<cambio>-<fecha>`.
 
 ## Módulos
@@ -37,7 +37,7 @@ Memoria entre sesiones (máx. ~50 líneas: resumir, no apilar). Reglas fijas en 
 - Clientes: 46 provisionales de carpetas sin clave/RFC; muchos sin RFC ni contador. Contador en Documentos › Clientes: ver solo su cartera (solo anotado, no implementar aún).
 - Documentos: plantilla y documentos requeridos por cliente; contenedor, original/copia y `periodo_fin` para después.
 - Unión: 63 (FK `cliente_id`), 56e (consolidar→importar), preguntas 1-3 de la 65; probar Web Push; túnel con nombre (falta dominio).
-- Cuentas apagadas en Seguimiento aún usan rutas sin `requierePermiso` (actividades, jornadas, informes, clientes).
+- Cuentas apagadas en Seguimiento aún usan rutas sin `requierePermiso` (actividades, jornadas, informes, clientes). Revisión de seguridad de permisos y sesión (22 dic): corregido, sin publicar, que crear la contraseña propia (`cambiarContrasena`) no cerraba las demás sesiones. Por decidir: cualquier contador o auxiliar se vincula solo a un cliente (56b) y con eso ve sus Cumplimientos y SAT; actualizar `mysql2` y `semver` (`npm audit`). Falta revisar subida de archivos, motor SAT y frontend.
 - Proponer a `AGENTS.md`: secciones nuevas (Cumplimientos, SAT, RH, Honorarios), `TooltipRecortado` en celdas y calendario siempre con `q-btn`.
 
 ## Entorno y pruebas
