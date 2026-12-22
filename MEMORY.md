@@ -13,6 +13,7 @@ Memoria entre sesiones (máx. ~50 líneas: resumir, no apilar). Reglas fijas en 
 - El módulo `rh` se llama «Solicitud de Permisos» (22 dic, lo decidió el usuario; con commit, sin publicar): selector, menú, Ajustes → Permisos y mensajes de acceso. «Recursos Humanos» se queda solo para nombrar al área («Recursos Humanos aprobará tu solicitud»); la clave `rh` no cambia. `quasar.config.js` permite compartir las pruebas por un túnel con `COMPARTIR_API` (sin ella no cambia nada).
 - Producción: versión 2.3.1 (buzón e.firma 133 y 135) + permisos por pestañas (solo frontend, sin anuncio; vuelta atrás `seguimiento-proyectos-frontend:previo-permisos-pestanas`).
 - Sin publicar: 146, 147, 148, RH (139-145) y lo de backend de la 136. El frontend de 136-138 debió subir con las pestañas (deducido por horas de commit, sin verificar).
+- Skills: opencode lee `.agents/skills/` y Claude Code `.claude/skills/`; se copian a mano en las dos (22 dic: `find-skills`, `systematic-debugging` y `web-design-guidelines`). No copiadas: `grill-me` (llama a `grilling`, que no está), `local-date` (escrita para otro proyecto) y `frontend-design` (ya está como plugin).
 - Respaldos en `~/respaldos-seguimiento-proyectos/` y `Documents\respaldos-delgrow` (sin cifrar, nunca versionar). Imágenes previas etiquetadas `:antes-<cambio>-<fecha>`.
 
 ## Módulos
