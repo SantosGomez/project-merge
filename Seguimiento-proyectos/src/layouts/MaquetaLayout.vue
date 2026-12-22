@@ -1017,10 +1017,10 @@ onBeforeUnmount(() => {
 .barra-inferior__nav {
   display: flex;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   max-width: 520px;
   margin: 0 auto;
-  padding: 8px 6px;
+  padding: 8px 4px;
   border: 1px solid var(--dg-dock-borde);
   border-radius: 22px;
   background: var(--q-primary);
@@ -1040,7 +1040,7 @@ onBeforeUnmount(() => {
   box-shadow: inset 0 0 0 1px var(--dg-borde-menu);
   color: var(--dg-texto-claro);
   font-size: clamp(8px, 2.6vw, 10.5px);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.04em;
   line-height: 1.15;
   transition:
     background 160ms var(--dg-curva-salida),

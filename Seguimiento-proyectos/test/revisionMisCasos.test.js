@@ -40,8 +40,13 @@ describe('Grupo A: textos de «Mis casos»', () => {
     const plantillaUnida = plantilla.replace(/\s+/g, ' ')
     assert.ok(
       plantillaUnida.includes(
-        'Aquí están los casos que registraste, los que te asignó el administrador, los de tus auxiliares y los de los contadores a los que apoyas. Cambia el estado desde la lista; usa «Ver» para consultar la ficha completa sin cambiarla y «Editar» para modificarla.',
+        '{{ textoDeProcedencia }} Cambia el estado desde la lista; usa «Ver» para consultar la ficha completa sin cambiarla y «Editar» para modificarla.',
       ),
+    )
+    // Cada rol lee de quién son sus casos: el auxiliar no tiene auxiliares y apoya a un solo contador.
+    assert.match(
+      pagina,
+      /session\.esAuxiliar\s*\? 'Aquí están los casos que registraste, los que te asignaron y los del contador al que apoyas\.'\s*: 'Aquí están los casos que registraste, los que te asignó el administrador y los de tus auxiliares\.'/,
     )
     assert.match(plantilla, /title="Todavía no tienes casos"/)
     assert.ok(

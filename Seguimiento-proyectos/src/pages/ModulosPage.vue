@@ -510,6 +510,7 @@ const cerrarSesion = async () => {
 
 .modulos-page__logo {
   width: 316px;
+  max-width: 100%;
   height: 106px;
   margin: 0 auto 16px;
 }
@@ -571,6 +572,13 @@ const cerrarSesion = async () => {
 @media (max-width: 599px) {
   .modulos-carrusel__flecha {
     display: none;
+  }
+
+  /* La página tiene 16 px a los lados: con los 24 px de arriba la fila se saldría de la pantalla. */
+  .modulos-page__lista {
+    margin-inline: -16px;
+    padding-inline: 16px;
+    scroll-padding-inline: 16px;
   }
 
   .modulos-page__lista > .modulo-tarjeta {

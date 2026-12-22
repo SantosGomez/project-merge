@@ -169,7 +169,7 @@ describe('privacidad y agenda de otros (rebanada 23)', () => {
     assert.match(pagina, /Ver agenda de/)
     assert.match(pagina, /Mi agenda/)
     assert.match(pagina, /query.agenda = id/)
-    assert.match(pagina, /Agenda de \$\{/)
+    assert.match(pagina, /viendo la agenda de \$\{/)
     assert.match(pagina, /agendaDe\(/)
   })
 

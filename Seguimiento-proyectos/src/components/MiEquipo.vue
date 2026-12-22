@@ -17,8 +17,8 @@
       >
         <h2 id="mi-equipo-auxiliares-titulo" class="mi-equipo__titulo">Auxiliares de tu equipo</h2>
         <p class="mi-equipo__ayuda">
-          Cada número es la cantidad de casos del auxiliar en ese estado. Haz clic en el nombre para
-          ver sus casos abiertos o en un número para ver solo ese estado.
+          Cada número es la cantidad de casos del auxiliar en ese estado. Elige el nombre para ver
+          sus casos abiertos o un número para ver solo ese estado.
         </p>
 
         <q-list tag="ul" class="mi-equipo__lista">

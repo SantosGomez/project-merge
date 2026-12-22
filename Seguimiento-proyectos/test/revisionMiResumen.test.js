@@ -40,10 +40,11 @@ describe('Grupo A: textos', () => {
     assert.match(plantillaDe(pagina), /:total-abiertos="resumen\.abiertos"/)
   })
 
-  it('«Haz clic» en vez de «Toca», y la ayuda habla de la leyenda', () => {
+  it('la ayuda dice «Elige» (sirve con mouse y con el dedo) y habla de la leyenda', () => {
     for (const fuente of [pagina, agenda, dona, alertas, filasVista])
       assert.doesNotMatch(fuente, /\bToca\b/)
-    assert.match(pagina, /Haz clic en una tarjeta o en un estado de la leyenda/)
+    for (const fuente of [pagina, agenda]) assert.doesNotMatch(fuente, /Haz clic/)
+    assert.match(pagina, /Elige una tarjeta o un estado de la leyenda/)
   })
 
   it('saludo «Hola», aviso de auditorías preciso y «Expediente» completo', () => {

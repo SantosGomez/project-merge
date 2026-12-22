@@ -63,8 +63,11 @@ describe('accionesDeAtendidos', () => {
     )
   })
 
-  it('si ves la agenda de alguien que no atiendes, sigue ofreciendo ver las suyas', () => {
-    assert.equal(accionesDeAtendidos([ana], '99')[0].texto, 'Ver su agenda')
+  it('si ves la agenda de alguien que no atiendes, la única acción es volver a la tuya', () => {
+    assert.deepEqual(
+      accionesDeAtendidos([ana, beto], '99').map((accion) => accion.texto),
+      ['Volver a mi agenda'],
+    )
   })
 
   it('sin administradores atendidos no hay acciones', () => {
@@ -166,7 +169,8 @@ describe('Mi Calendario en celular: nada tapa ni se confunde', () => {
   })
 
   it('el nombre de la agenda ajena no se repite en la cabecera ni en el aviso vacío', () => {
-    assert.match(plantillaDe(pagina), /:agenda="agendaId && session\.esRecepcionista \?/)
+    assert.doesNotMatch(plantillaDe(pagina), /:agenda=/)
+    assert.match(pagina, /: `Estás viendo la agenda de \$\{nombreDeLaAgenda\.value\}\.`/)
     assert.doesNotMatch(pagina, /\$\{nombreDeLaAgenda\.value\} no tiene juntas/)
   })
 
@@ -303,6 +307,14 @@ describe('CalendarioJuntas.vue en celular', () => {
     assert.match(plantilla, /calendario-juntas__mes-compacto/)
     assert.match(calendario, /juntasPorDia/)
     assert.match(calendario, /emit\('elegir-dia'/)
+  })
+
+  it('Mes compacto marca los días con ausencias y lo dice en el nombre accesible', () => {
+    assert.match(
+      plantilla,
+      /v-if="ausenciasDelDia\(ausencias, dia\)\.length > 0"\s+class="mes-compacto__ausencia"/,
+    )
+    assert.match(calendario, /nombreAccesibleDeDia[\s\S]{0,120}textoDiaConAusencias/)
   })
 
   it('sigue sin tooltips ni scroll horizontal obligatorio en celular', () => {

@@ -727,15 +727,15 @@ export const textoGuiaCalendario = (vista) =>
     : 'Pulsa un día para verlo'
 
 /**
- * Acciones de la franja de la recepcionista. Si ya ves la agenda de un administrador que atiendes, la acción es
- * volver a la tuya (`id` null); si no, una por administrador («Ver su agenda» si es uno solo).
+ * Acciones de la franja de la recepcionista. Si ya ves otra agenda, la acción es volver a la tuya (`id` null);
+ * si no, una por administrador («Ver su agenda» si es uno solo).
  * @param {Array<{ id: number, nombre: string }>|undefined} atendidos - administradores atendidos (de la sesión).
  * @param {string|null} agendaId - persona cuya agenda se ve; null en la propia.
  * @returns {Array<{ id: string|null, texto: string, ayuda: string }>}
  */
 export const accionesDeAtendidos = (atendidos, agendaId) => {
   const lista = atendidos ?? []
-  if (lista.some((administrador) => String(administrador.id) === String(agendaId))) {
+  if (agendaId) {
     return [{ id: null, texto: 'Volver a mi agenda', ayuda: 'Vuelve a tu propia agenda.' }]
   }
   return lista.map((administrador) => ({

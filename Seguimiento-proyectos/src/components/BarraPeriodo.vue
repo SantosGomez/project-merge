@@ -4,7 +4,6 @@
       <div class="barra-periodo__grupo-izq">
         <div class="barra-periodo__titulo">
           <h2 class="barra-periodo__periodo" aria-live="polite">{{ periodo }}</h2>
-          <p v-if="agenda" class="barra-periodo__agenda">{{ agenda }}</p>
         </div>
 
         <div class="barra-periodo__navegacion" role="group" aria-label="Moverse por el calendario">
@@ -133,8 +132,6 @@ defineProps({
   opcionesDeVista: { type: Array, required: true },
   /** Una línea de guía; no se muestra en celular. */
   guia: { type: String, default: '' },
-  /** Agenda que se ve («Agenda de Ana») si ningún aviso de la pantalla dice ya de quién es. */
-  agenda: { type: String, default: '' },
 })
 
 const emit = defineEmits(['update:vista', 'anterior', 'hoy', 'siguiente'])
@@ -189,12 +186,6 @@ const compacto = computed(() => $q.screen.lt.sm)
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
-}
-
-.barra-periodo__agenda {
-  margin: 2px 0 0;
-  color: var(--dg-texto-secundario);
-  font-size: 0.85rem;
 }
 
 .barra-periodo__navegacion {

@@ -853,6 +853,41 @@ $curva-salida: cubic-bezier(0.23, 1, 0.32, 1);
     width 250ms $curva-salida;
 }
 
+/* Celular: tres pestañas caben sin cortarse y la activa lleva una sola línea, abajo */
+@media (max-width: 599px) {
+  .pestanas-deslizantes {
+    padding: 4px;
+  }
+
+  .pestanas-deslizantes .q-tab {
+    flex: 1 1 auto;
+    padding: 0 8px;
+  }
+
+  .pestanas-deslizantes .q-tab__icon {
+    font-size: 18px;
+  }
+
+  .pestanas-deslizantes .q-tab__content--inline .q-tab__label {
+    padding-left: 6px;
+  }
+
+  .pestanas-deslizantes__barras::before {
+    display: none;
+  }
+
+  .pestanas-deslizantes__barras::after {
+    height: 3px;
+  }
+}
+
+/* En los teléfonos más angostos el icono cede su lugar al nombre */
+@media (max-width: 359px) {
+  .pestanas-deslizantes .q-tab__icon {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pestanas-deslizantes--animada .pestanas-deslizantes__pildora,
   .pestanas-deslizantes--animada .pestanas-deslizantes__barras,

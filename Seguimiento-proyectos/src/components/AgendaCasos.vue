@@ -5,9 +5,7 @@
       <p class="agenda-casos__ayuda">
         Tus casos abiertos con el vencimiento más cercano, los vencidos primero.
         <template v-if="soloConsulta">Aquí solo puedes consultarlos.</template>
-        <template v-else
-          >Haz clic en uno para editarlo o usa su botón para cambiarle el estado.</template
-        >
+        <template v-else>Elige uno para editarlo o usa su botón para cambiarle el estado.</template>
       </p>
     </q-card-section>
 

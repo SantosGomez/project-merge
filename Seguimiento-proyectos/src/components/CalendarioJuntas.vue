@@ -51,6 +51,11 @@
             :aria-label="nombreAccesibleDeDia(dia)"
             @click="emit('elegir-dia', dia)"
           >
+            <span
+              v-if="ausenciasDelDia(ausencias, dia).length > 0"
+              class="mes-compacto__ausencia"
+              aria-hidden="true"
+            ></span>
             <span class="mes-compacto__numero" aria-hidden="true">{{ Number(dia.slice(8)) }}</span>
             <span class="mes-compacto__cuenta" aria-hidden="true">{{
               cuentasDelMes[dia] > 0 ? cuentasDelMes[dia] : ''
@@ -293,7 +298,11 @@ import {
   textoPeriodo,
   formatearFechaISO,
 } from '../utils/juntas.js'
-import { ausenciasDelDia, limitarAusencias } from '../utils/ausenciasEnCalendario.js'
+import {
+  ausenciasDelDia,
+  limitarAusencias,
+  textoDiaConAusencias,
+} from '../utils/ausenciasEnCalendario.js'
 import { minutosDesdeInicioDeVista } from '../utils/proximaJunta.js'
 import {
   claseDeVencimiento,
@@ -400,8 +409,12 @@ const semanasDelMes = computed(
   () => mesesDelAnio(anioDeLaFecha.value)[Number(props.fecha.slice(5, 7)) - 1].semanas,
 )
 const cuentasDelMes = computed(() => juntasPorDia(props.juntas, anioDeLaFecha.value))
-const nombreAccesibleDeDia = (dia) =>
-  `${textoDiaConJuntas(dia, cuentasDelMes.value[dia] ?? 0)}${dia === props.hoy ? ' (hoy)' : ''}. Muestra ese día.`
+const nombreAccesibleDeDia = (dia) => {
+  const ausentes = textoDiaConAusencias(
+    new Set(ausenciasDelDia(props.ausencias, dia).map((a) => a.persona.id)).size,
+  )
+  return `${textoDiaConJuntas(dia, cuentasDelMes.value[dia] ?? 0)}${ausentes ? `, ${ausentes}` : ''}${dia === props.hoy ? ' (hoy)' : ''}. Muestra ese día.`
+}
 
 // Bloques de un día con su columna, para que las juntas que se cruzan no se tapen.
 const bloquesDelDia = (dia) =>
@@ -568,6 +581,16 @@ const alElegirHueco = ({ scope }) => {
 .mes-compacto__cuenta:not(:empty) {
   background: var(--dg-acento);
   color: var(--dg-superficie);
+}
+
+/* Ausencias de RH: la misma línea punteada de la vista Año; el detalle sale abajo al elegir el día. */
+.mes-compacto__ausencia {
+  position: absolute;
+  right: 8px;
+  bottom: 1px;
+  left: 8px;
+  height: 0;
+  border-bottom: 3px dotted var(--dg-texto-secundario);
 }
 
 .mes-compacto__dia--hoy {

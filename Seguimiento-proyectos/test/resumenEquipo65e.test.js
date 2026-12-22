@@ -141,11 +141,11 @@ describe('65e: textos de solo lectura', () => {
     const plantillaUnida = plantilla.replace(/\s+/g, ' ')
     assert.ok(
       plantillaUnida.includes(
-        'Aquí están los casos que registraste, los que te asignó el administrador, los de tus auxiliares y los de los contadores a los que apoyas. Cambia el estado desde la lista; usa «Ver» para consultar la ficha completa sin cambiarla y «Editar» para modificarla.',
+        '{{ textoDeProcedencia }} Cambia el estado desde la lista; usa «Ver» para consultar la ficha completa sin cambiarla y «Editar» para modificarla.',
       ),
     )
     assert.match(plantilla, /<p v-if="soloConsulta" class="my-cases-page__lead">/)
-    assert.match(plantilla, /Solo puedes consultarlos: usa «Ver»\s+para abrir la ficha completa/)
+    assert.match(plantillaUnida, /Solo puedes consultarlos: usa «Ver» para abrir la ficha completa/)
   })
 
   it('Auditorías dice que solo puedes consultar; con edición conserva el texto de siempre', () => {

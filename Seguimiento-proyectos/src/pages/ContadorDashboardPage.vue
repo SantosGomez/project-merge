@@ -14,8 +14,8 @@
           <!-- El texto de ayuda describe la pestaña abierta -->
           <p v-if="pestana === 'casos'" class="dashboard-page__lead">
             Revisa cuántos casos tienes en cada estado, cuántos ya vencieron y cuántos son de
-            prioridad Alta. Haz clic en una tarjeta o en un estado de la leyenda para ver esos casos
-            en «Mis casos».
+            prioridad Alta. Elige una tarjeta o un estado de la leyenda para ver esos casos en «Mis
+            casos».
           </p>
           <p v-else-if="pestana === 'equipo'" class="dashboard-page__lead">
             Revisa cómo van los casos de tus auxiliares: cuántos tiene cada uno en cada estado y
@@ -23,7 +23,7 @@
           </p>
           <p v-else class="dashboard-page__lead">
             Revisa el avance de tus auditorías: sus indicadores, en qué fase va cada una y qué vence
-            después. Haz clic en una auditoría para abrir su ficha.
+            después. Elige una auditoría para abrir su ficha.
           </p>
         </div>
         <!-- El botón lleva a la pantalla de trabajo de la pestaña abierta -->

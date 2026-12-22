@@ -11,14 +11,16 @@
       rounded
       inline-actions
       class="juntas-page__atiende"
-      :class="{ 'juntas-page__atiende--sin': atendidos.length === 0 }"
+      :class="{ 'juntas-page__atiende--sin': atendidos.length === 0 && !agendaId }"
       role="status"
     >
       <template #avatar>
-        <q-icon :name="atendidos.length === 0 ? 'event_busy' : 'support_agent'" />
+        <q-icon
+          :name="agendaId ? 'event_note' : atendidos.length === 0 ? 'event_busy' : 'support_agent'"
+        />
       </template>
       {{ textoAviso }}
-      <template v-if="accionesDeRecepcion.length > 0 || agendaId" #action>
+      <template v-if="accionesDeRecepcion.length > 0" #action>
         <q-btn
           v-for="accion in accionesDeRecepcion"
           :key="accion.id ?? 'volver'"
@@ -29,17 +31,6 @@
           :label="accion.texto"
           class="boton-tonal control-touch boton-presionable"
           @click="cambiarAgenda(accion.id)"
-        >
-        </q-btn>
-        <q-btn
-          v-if="agendaId && !accionesDeRecepcion.some((accion) => accion.id === null)"
-          flat
-          no-caps
-          dense
-          icon="undo"
-          label="Volver a mi agenda"
-          class="boton-tonal control-touch boton-presionable"
-          @click="cambiarAgenda(null)"
         >
         </q-btn>
       </template>
@@ -76,7 +67,6 @@
       :vista="vista"
       :opciones-de-vista="OPCIONES_DE_VISTA"
       :guia="textoGuia"
-      :agenda="agendaId && session.esRecepcionista ? tituloAgenda : ''"
       @update:vista="cambiarVista"
       @anterior="moverA(-1)"
       @hoy="irAHoy"
@@ -506,7 +496,14 @@ const usuarioAgenda = ref(null)
 
 // Administradores cuya agenda administra la recepcionista (vacío para los demás roles).
 const atendidos = computed(() => session.administradoresAtendidos)
-const textoAviso = computed(() => textoAdministradoresAtendidos(atendidos.value))
+// Con una agenda abierta el aviso habla solo de esa persona; los demás se eligen en «Ver agenda de».
+const textoAviso = computed(() => {
+  if (!agendaId.value) return textoAdministradoresAtendidos(atendidos.value)
+  const suya = atendidos.value.filter((a) => String(a.id) === agendaId.value)
+  return suya.length > 0
+    ? textoAdministradoresAtendidos(suya)
+    : `Estás viendo la agenda de ${nombreDeLaAgenda.value}.`
+})
 const accionesDeRecepcion = computed(() => accionesDeAtendidos(atendidos.value, agendaId.value))
 
 // Las personas van en categorías, una por rol, con los administradores primero. Los encabezados son opciones
@@ -550,7 +547,6 @@ const nombreDeLaAgenda = computed(
     personas.value.find((p) => String(p.id) === agendaId.value)?.nombre ??
     'la persona elegida',
 )
-const tituloAgenda = computed(() => `Agenda de ${nombreDeLaAgenda.value}`)
 const textoGuia = computed(() => textoGuiaCalendario(vista.value))
 const textoCarga = computed(() =>
   agendaId.value ? `Cargando la agenda de ${nombreDeLaAgenda.value}…` : 'Cargando tus juntas…',

@@ -38,15 +38,14 @@
         />
         <div class="my-cases-page__head">
           <p v-if="soloConsulta" class="my-cases-page__lead">
-            Aquí están los casos que registraste, los que te asignó el administrador, los de tus
-            auxiliares y los de los contadores a los que apoyas. Solo puedes consultarlos: usa «Ver»
-            para abrir la ficha completa.
+            {{ textoDeProcedencia }} Solo puedes consultarlos: usa «Ver» para abrir la ficha
+            completa.
           </p>
           <p v-else class="my-cases-page__lead">
-            Aquí están los casos que registraste, los que te asignó el administrador, los de tus
-            auxiliares y los de los contadores a los que apoyas. Cambia el estado desde la lista;
-            usa «Ver» para consultar la ficha completa sin cambiarla y «Editar» para
-            modificarla.<template v-if="session.esAuxiliar">
+            {{ textoDeProcedencia }} Cambia el estado desde la lista; usa «Ver» para consultar la
+            ficha completa sin cambiarla y «Editar» para modificarla.<template
+              v-if="session.esAuxiliar"
+            >
               Solo tu contador puede marcar un caso como importante.</template
             >
           </p>
@@ -380,6 +379,12 @@ const contadoresQueMeTienenComoAuxiliar = ref([])
 const contadorSeleccionadoParaRegistro = ref(null)
 
 // Auxiliares del contador autenticado: se les puede registrar un caso a su nombre.
+// De quién son los casos de la lista, según el rol: un auxiliar no tiene auxiliares y apoya a un solo contador.
+const textoDeProcedencia = computed(() =>
+  session.esAuxiliar
+    ? 'Aquí están los casos que registraste, los que te asignaron y los del contador al que apoyas.'
+    : 'Aquí están los casos que registraste, los que te asignó el administrador y los de tus auxiliares.',
+)
 const misAuxiliares = computed(() => (session.esContador ? auxiliaresStore.auxiliares : []))
 const auxiliarSeleccionadoParaRegistro = ref(null)
 const auxiliarDestino = computed(() => {
