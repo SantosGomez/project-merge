@@ -9,6 +9,7 @@
     <SemanaCalendario
       v-if="vista === 'semana' && compacto"
       :marcas="marcasDeLaTira"
+      :ausencias="ausencias"
       :dia-elegido="fecha"
       :hoy="hoy"
       :con-cabecera="false"

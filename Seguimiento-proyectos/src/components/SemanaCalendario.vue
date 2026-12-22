@@ -48,6 +48,11 @@
           :class="marcas[dia] ? `semana__marca--${marcas[dia]}` : ''"
           aria-hidden="true"
         ></span>
+        <span
+          v-if="ausenciasDelDia(ausencias, dia).length > 0"
+          class="semana__ausencia"
+          aria-hidden="true"
+        ></span>
       </q-btn>
     </div>
   </div>
@@ -58,6 +63,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import { diasDeTira } from '../utils/calendarioAdministrador.js'
 import { tituloDeDia } from '../utils/actividades.js'
+import { ausenciasDelDia, textoDiaConAusencias } from '../utils/ausenciasEnCalendario.js'
 
 /*
  * Tira de la semana para celular y tableta: tres semanas de lunes a domingo que se deslizan de
@@ -68,6 +74,8 @@ import { tituloDeDia } from '../utils/actividades.js'
 const props = defineProps({
   /** Marca de cada día (`marcasPorDia`): vencido, pronto o a-tiempo. */
   marcas: { type: Object, required: true },
+  /** Ausencias de RH por día (`agruparAusenciasPorDia`); solo las manda «Mi Calendario». */
+  ausencias: { type: Object, default: () => ({}) },
   /** Día elegido AAAA-MM-DD, o null en la vista general. */
   diaElegido: { type: String, default: null },
   /** Hoy AAAA-MM-DD. */
@@ -100,7 +108,11 @@ const numeroDe = (dia) => Number(dia.slice(8, 10))
 const etiquetaAccesible = (dia) => {
   const marca = props.marcas[dia]
   const titulo = `${tituloDeDia(dia)}${dia === props.hoy ? ' (hoy)' : ''}`
-  return marca ? `${titulo} — ${TEXTOS_DE_MARCA[marca]}` : titulo
+  const ausentes = textoDiaConAusencias(
+    new Set(ausenciasDelDia(props.ausencias, dia).map((a) => a.persona.id)).size,
+  )
+  const detalle = [TEXTOS_DE_MARCA[marca], ausentes].filter(Boolean).join(', ')
+  return detalle ? `${titulo} — ${detalle}` : titulo
 }
 
 const mesDeLaTira = computed(() => {
@@ -206,6 +218,16 @@ watch(base, alinearSemana)
 /* «Mi Calendario»: el día tiene juntas. */
 .semana__marca--junta {
   background: var(--dg-acento);
+}
+
+/* Ausencias de RH: la misma línea punteada de las vistas Mes y Año. */
+.semana__ausencia {
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  left: 8px;
+  height: 0;
+  border-bottom: 3px dotted var(--dg-texto-secundario);
 }
 
 .semana__dia--elegido {

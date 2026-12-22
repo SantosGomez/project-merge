@@ -336,6 +336,18 @@ describe('SemanaCalendario.vue', () => {
     assert.match(semana, /junta:\s*'con juntas'/)
     assert.match(estilosDe(semana), /semana__marca--junta\s*\{[^}]*var\(--dg-acento\)/)
   })
+
+  it('marca los días con ausencias y lo dice en el nombre accesible', () => {
+    assert.match(
+      plantillaDe(semana),
+      /v-if="ausenciasDelDia\(ausencias, dia\)\.length > 0"\s+class="semana__ausencia"/,
+    )
+    assert.match(semana, /etiquetaAccesible = [\s\S]{0,260}textoDiaConAusencias/)
+    assert.match(
+      plantillaDe(leer('../src/components/CalendarioJuntas.vue')),
+      /<SemanaCalendario[^<]*:ausencias="ausencias"/,
+    )
+  })
 })
 
 describe('AnioJuntas.vue (teclado, tamaño y peso visual)', () => {
