@@ -56,8 +56,8 @@ Notificar es **por cumplimiento**: el botón va en el diálogo donde se modifica
 Textos (`{o}` obligación, `{mes}` como «noviembre de 2026»):
 
 - `informacion`: asunto `Información pendiente: {o} de {mes}`; mensaje `Nos falta información de tu parte para cumplir con la obligación «{o}» de {mes}. Envíanosla lo antes posible para poder presentarla.`
-- `aprobacion` con pago: asunto `Falta tu aprobación: {o} de {mes}`; mensaje `Necesitamos tu aprobación de la obligación «{o}» de {mes} para generar la línea de captura con la que podrás hacer el pago. Confírmanosla lo antes posible.`
-- `aprobacion` sin pago: mismo asunto; mensaje `Necesitamos tu aprobación de la obligación «{o}» de {mes} para presentarla. Confírmanosla lo antes posible.`
+- `aprobacion` con pago: asunto `Falta tu aprobación: {o} de {mes}`; mensaje `Necesitamos tu aprobación para generar la línea de captura de «{o}» de {mes}, con la que podrás hacer el pago. Confírmanosla lo antes posible.`
+- `aprobacion` sin pago: mismo asunto; mensaje `Necesitamos tu aprobación para presentar «{o}» de {mes}. Confírmanosla lo antes posible.`
 
 ## Pantalla
 

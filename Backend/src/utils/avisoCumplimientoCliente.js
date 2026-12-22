@@ -31,8 +31,10 @@ const MOTIVOS = {
   }),
   aprobacion: (nombre, mes) => ({
     asunto: `Falta tu aprobación: ${nombre} de ${mes}`,
-    mensaje: `Necesitamos tu aprobación de la obligación «${nombre}» de ${mes} ${
-      llevaPago(nombre) ? 'para generar la línea de captura con la que podrás hacer el pago' : 'para presentarla'
+    mensaje: `Necesitamos tu aprobación para ${
+      llevaPago(nombre)
+        ? `generar la línea de captura de «${nombre}» de ${mes}, con la que podrás hacer el pago`
+        : `presentar «${nombre}» de ${mes}`
     }. Confírmanosla lo antes posible.`,
   }),
 };

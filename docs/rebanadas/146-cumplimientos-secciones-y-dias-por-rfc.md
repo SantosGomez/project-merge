@@ -30,10 +30,11 @@ Como contador, quiero ver las obligaciones separadas por sección, abrir el mes 
 - Al fusionar clientes repetidos, el que queda conserva la marca de dictaminada de cualquiera de los dos.
 - El aviso de «Mi resumen» usa el mismo mes de trabajo: «este mes» es lo que se entrega este mes.
 
-## Por validar con el despacho
+## Validado por el usuario (2026-12-22)
 
-- Si la DIOT lleva los días adicionales: no se encontró fuente oficial que lo confirme.
-- Cuando el 17 cae en sábado o domingo, si los días se cuentan desde el lunes (como está) o desde el propio 17 (un día antes).
+- La DIOT sí lleva los días adicionales por RFC.
+- Si el 17 cae en fin de semana, pasa al siguiente día hábil y desde ahí se cuentan los días adicionales (como ya estaba).
+- Límite conocido: si ese lunes es festivo, la fecha sin días adicionales no se recorre otra vez. Con el día 17 pasa por primera vez en marzo de 2029.
 
 ## Antes de publicar
 

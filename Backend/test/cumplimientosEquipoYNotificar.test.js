@@ -345,7 +345,7 @@ describe('Notificación de un solo cumplimiento (147b)', () => {
       [
         'aprobacion',
         `Falta tu aprobación: ${obligaciones[isr].nombre} de mayo de 2026`,
-        `Necesitamos tu aprobación de la obligación «${obligaciones[isr].nombre}» de mayo de 2026 para generar la línea de captura con la que podrás hacer el pago. Confírmanosla lo antes posible.`,
+        `Necesitamos tu aprobación para generar la línea de captura de «${obligaciones[isr].nombre}» de mayo de 2026, con la que podrás hacer el pago. Confírmanosla lo antes posible.`,
       ],
     ];
     for (const [motivo, asunto, mensaje] of casos) {
@@ -376,7 +376,7 @@ describe('Notificación de un solo cumplimiento (147b)', () => {
     const { body } = await verUna('contador', cliente, diot, 'aprobacion');
     assert.strictEqual(
       body.aviso.mensaje,
-      'Necesitamos tu aprobación de la obligación «DIOT» de mayo de 2026 para presentarla. Confírmanosla lo antes posible.'
+      'Necesitamos tu aprobación para presentar «DIOT» de mayo de 2026. Confírmanosla lo antes posible.'
     );
     assert.deepStrictEqual(body.aviso.detalles, [{ etiqueta: 'DIOT', valor: 'Pendiente' }]);
   });
@@ -422,7 +422,7 @@ describe('Notificación de un solo cumplimiento (147b)', () => {
 
 test('armarAvisoDeObligacion: una obligación fuera del catálogo no lleva pago; cumplida o «No aplica» no avisa', () => {
   const o = (estado) => ({ nombre: 'Otra obligación', estado, fecha_limite: null, fecha_cumplimiento: null });
-  assert.match(armarAvisoDeObligacion('2026-11', o('pendiente'), 'aprobacion').mensaje, /para presentarla\./);
+  assert.match(armarAvisoDeObligacion('2026-11', o('pendiente'), 'aprobacion').mensaje, /tu aprobación para presentar «Otra obligación» de noviembre de 2026\./);
   for (const estado of ['presentado', 'pagado', 'no_aplica']) assert.strictEqual(armarAvisoDeObligacion('2026-11', o(estado), 'informacion'), null);
 });
 
