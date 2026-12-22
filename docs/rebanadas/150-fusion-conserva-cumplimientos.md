@@ -25,7 +25,6 @@
 
 `Backend/test/consolidarClientesRepetidos.test.js`: 25 (mínimo actualizado de 22 a 25). Sin conflicto; y con conflicto en diez meses: cada combinación de capturada y automática, capturas iguales y distintas, y capturas de una cuenta borrada.
 
-## Pendiente (previo, no se tocó)
+## Pendiente
 
-- La misma fusión deja sin cliente a `proyectos`, `sat_revisiones` y `sat_solicitudes_efirma` (`ON DELETE SET NULL`) y borra `documento_borradores` (cascada). Visto en el esquema, sin prueba. Resolverlo antes de usar el script.
-- Una celda que se mueve conserva su fecha límite, calculada con el RFC de la variante; no se recalcula. Tampoco se recalculan las del conservado si hereda el RFC o «dictaminada» de la variante.
+- Los demás datos ligados al cliente y las fechas límite se resolvieron en la rebanada 151.

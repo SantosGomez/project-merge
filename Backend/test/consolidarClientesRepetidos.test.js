@@ -9,6 +9,7 @@ const {
 } = require('../soporte-pruebas/bd');
 const { query } = require('../src/config/db');
 const { configurarSalida } = require('../src/utils/bitacoraSeguridad');
+const { fechaLimiteDeCliente, mesDeTrabajo } = require('../src/utils/fechaLimiteCumplimiento');
 const {
   NOMBRES_CANONICOS,
   planificarConsolidacion,
@@ -787,6 +788,193 @@ describe('rebanada 56e: consolidar clientes repetidos', () => {
       const avisos = lineas.map(String).filter((linea) => linea.includes('consolidar_clientes_cumplimiento_descartado'));
       assert.strictEqual(avisos.length, 1, 'el conflicto queda en la bitácora');
       assert.ok(!avisos[0].includes('zz_test_ nota'), 'la bitácora no lleva las observaciones');
+    });
+  });
+
+  describe('rebanada 151: lo demás ligado a la variante tampoco se pierde', () => {
+    const nombresUsados = [];
+    const nombreProyecto = `zz_test_ proyecto ${SUFIJO}`;
+    const nombreGrupo = `zz_test_ grupo ${SUFIJO}`;
+    const PERIODO = mesDeTrabajo();
+    const crearPar = async (etiqueta, propio = {}, ajeno = {}) => {
+      const canonicoPar = `ZZ TEST ${etiqueta} ${SUFIJO} SA DE CV`;
+      const variantePar = `zz test ${etiqueta.toLowerCase()} ${SUFIJO}, S.A. de C.V.`;
+      nombresUsados.push(canonicoPar, variantePar);
+      const ids = [];
+      for (const [nombre, datos] of [[canonicoPar, propio], [variantePar, ajeno]]) {
+        const { rfc = null, dictaminada = 0, grupoId = null, provisional = 0, clave = null } = datos;
+        ids.push(
+          (
+            await query(
+              `INSERT INTO clientes (usuario_id, nombre, activo, creado_en, rfc, dictaminada, grupo_id, provisional, clave)
+               VALUES (NULL, ?, 1, NOW(), ?, ?, ?, ?, ?)`,
+              [nombre, rfc, dictaminada, grupoId, provisional, clave]
+            )
+          ).insertId
+        );
+      }
+      return { canonicoPar, conservar: ids[0], fusionar: ids[1] };
+    };
+    const fusionarPar = ({ canonicoPar, conservar, fusionar }) =>
+      consolidarClientes({ canonicos: [canonicoPar], aplicar: true, aprobar: async () => true, limitarA: [conservar, fusionar] });
+
+    after(async () => {
+      await query('DELETE FROM proyectos WHERE nombre = ?', [nombreProyecto]);
+      await query("DELETE FROM sat_revisiones WHERE folio_32d = ?", [`zz_test_${SUFIJO}`]);
+      await query('DELETE FROM sat_solicitudes_efirma WHERE nombre_cliente = ?', [`zz_test_ ${SUFIJO}`]);
+      if (nombresUsados.length) {
+        await query(`DELETE FROM clientes WHERE nombre IN (${nombresUsados.map(() => '?').join(', ')})`, nombresUsados);
+      }
+      // Sus borradores se van en cascada.
+      await query('DELETE FROM grupos_clientes WHERE nombre = ?', [nombreGrupo]);
+    });
+
+    test('los proyectos, las revisiones del SAT, las solicitudes de e.firma y el grupo pasan al conservado', async () => {
+      const contador = await crearUsuarioDePrueba('contador');
+      const grupoId = (await query('INSERT INTO grupos_clientes (nombre) VALUES (?)', [nombreGrupo])).insertId;
+      const clave = 'W' + Math.random().toString(36).slice(2, 5);
+      const par = await crearPar('LIGADOS', { provisional: 1 }, { grupoId, clave });
+      const proyecto = (
+        await query(
+          `INSERT INTO proyectos (nombre, cliente_id, responsable_id, fecha_inicio, creado_por, actualizado_en)
+           VALUES (?, ?, ?, '2026-01-01', ?, '2026-05-20 10:00:00')`,
+          [nombreProyecto, par.fusionar, contador.id, contador.id]
+        )
+      ).insertId;
+      const revision = (
+        await query(
+          "INSERT INTO sat_revisiones (rfc, cliente_id, fecha_revision, folio_32d, actualizado_en) VALUES ('ZZT010101AAA', ?, NOW(), ?, '2026-05-20 10:00:00')",
+          [par.fusionar, `zz_test_${SUFIJO}`]
+        )
+      ).insertId;
+      const solicitud = (
+        await query("INSERT INTO sat_solicitudes_efirma (rfc, cliente_id, nombre_cliente, estado) VALUES ('ZZT010101AAA', ?, ?, 'vencida')", [
+          par.fusionar,
+          `zz_test_ ${SUFIJO}`,
+        ])
+      ).insertId;
+
+      await fusionarPar(par);
+
+      const duenoDe = async (tabla, id) => (await query(`SELECT cliente_id FROM ${tabla} WHERE id = ?`, [id]))[0].cliente_id;
+      assert.deepStrictEqual(
+        {
+          proyecto: await duenoDe('proyectos', proyecto),
+          revision: await duenoDe('sat_revisiones', revision),
+          solicitud: await duenoDe('sat_solicitudes_efirma', solicitud),
+        },
+        { proyecto: par.conservar, revision: par.conservar, solicitud: par.conservar }
+      );
+      for (const [tabla, id] of [['proyectos', proyecto], ['sat_revisiones', revision]]) {
+        const [fila] = await query(`SELECT DATE_FORMAT(actualizado_en, '%Y-%m-%d') AS dia FROM ${tabla} WHERE id = ?`, [id]);
+        assert.strictEqual(fila.dia, '2026-05-20', `${tabla}: fusionar no cuenta como una edición`);
+      }
+      const [cliente] = await query('SELECT grupo_id, clave, provisional FROM clientes WHERE id = ?', [par.conservar]);
+      assert.deepStrictEqual({ ...cliente }, { grupo_id: grupoId, clave, provisional: 0 }, 'hereda el grupo y, con clave, deja de ser provisional');
+    });
+
+    test('el borrador de la variante pasa al conservado; si los dos tienen, queda el más reciente y se informa', async () => {
+      const usuario = await crearUsuarioDePrueba('contador');
+      const [{ id: grupoId }] = await query('SELECT id FROM grupos_clientes WHERE nombre = ?', [nombreGrupo]);
+      const insertarBorrador = async (clave, clienteId, grupo, datos, fecha) =>
+        (
+          await query('INSERT INTO documento_borradores (usuario_id, clave, cliente_id, grupo_id, datos, updated_at) VALUES (?, ?, ?, ?, ?, ?)', [
+            usuario.id,
+            clave,
+            clienteId,
+            grupo,
+            JSON.stringify(datos),
+            fecha,
+          ])
+        ).insertId;
+      const leer = async (id) => {
+        const [fila] = await query(
+          "SELECT clave, cliente_id, datos, DATE_FORMAT(updated_at, '%Y-%m-%d') AS dia FROM documento_borradores WHERE id = ?",
+          [id]
+        );
+        return fila && { ...fila, datos: JSON.parse(fila.datos) };
+      };
+
+      const solo = await crearPar('BORRADOR');
+      const unico = await insertarBorrador(`c${solo.fusionar}`, solo.fusionar, null, { asunto: 'zz_test_', cliente: solo.fusionar }, '2026-05-20');
+      const deGrupo = await insertarBorrador(
+        `g${grupoId}`,
+        null,
+        grupoId,
+        { cliente: solo.fusionar, clientesGrupo: [solo.conservar, solo.fusionar] },
+        '2026-05-21'
+      );
+      const { borradoresDescartados } = await fusionarPar(solo);
+      assert.deepStrictEqual(borradoresDescartados, []);
+      assert.deepStrictEqual(await leer(unico), {
+        clave: `c${solo.conservar}`,
+        cliente_id: solo.conservar,
+        datos: { asunto: 'zz_test_', cliente: solo.conservar },
+        dia: '2026-05-20',
+      });
+      assert.deepStrictEqual(
+        await leer(deGrupo),
+        { clave: `g${grupoId}`, cliente_id: null, datos: { cliente: solo.conservar, clientesGrupo: [solo.conservar] }, dia: '2026-05-21' },
+        'el borrador de un grupo deja de apuntar a la variante'
+      );
+
+      for (const [etiqueta, diaPropio, diaAjeno] of [['BORRADORES A', '2026-05-01', '2026-05-02'], ['BORRADORES B', '2026-05-02', '2026-05-01']]) {
+        const par = await crearPar(etiqueta);
+        const propio = await insertarBorrador(`c${par.conservar}`, par.conservar, null, { asunto: 'propio' }, diaPropio);
+        const ajeno = await insertarBorrador(`c${par.fusionar}`, par.fusionar, null, { asunto: 'ajeno' }, diaAjeno);
+        const ganaAjeno = diaAjeno > diaPropio;
+        const plan = await fusionarPar(par);
+        assert.strictEqual(await leer(ganaAjeno ? propio : ajeno), undefined);
+        const queda = await leer(ganaAjeno ? ajeno : propio);
+        assert.strictEqual(queda.clave, `c${par.conservar}`);
+        assert.strictEqual(queda.cliente_id, par.conservar);
+        assert.deepStrictEqual(plan.borradoresDescartados, [
+          { conservar: par.conservar, fuente: par.fusionar, datos: { asunto: ganaAjeno ? 'propio' : 'ajeno' } },
+        ]);
+      }
+    });
+
+    test('las fechas límite automáticas quedan como las del cliente fusionado; las capturadas a mano no se mueven', async () => {
+      const contador = await crearUsuarioDePrueba('contador');
+      const obligaciones = await query("SELECT id, nombre, dia_limite FROM cumplimiento_obligaciones WHERE nombre IN ('IVA mensual', 'DIOT') ORDER BY id");
+      const [una, otra] = obligaciones.map((fila) => ({ ...fila, dia_limite: 17 }));
+      const originales = obligaciones.map((fila) => [fila.dia_limite, fila.id]);
+      const insertar = async (clienteId, obligacion, fecha, usuarioId = null) =>
+        (
+          await query('INSERT INTO cumplimientos (cliente_id, obligacion_id, periodo, fecha_limite, actualizado_por) VALUES (?, ?, ?, ?, ?)', [
+            clienteId,
+            obligacion.id,
+            PERIODO,
+            fecha,
+            usuarioId,
+          ])
+        ).insertId;
+      const fechaDe = async (id) =>
+        (await query("SELECT DATE_FORMAT(fecha_limite, '%Y-%m-%d') AS fecha FROM cumplimientos WHERE id = ?", [id]))[0].fecha;
+      const RFC = 'ZZT010109AAA';
+      const sinRfc = { rfc: null, dictaminada: 0 };
+      const conRfc = { rfc: RFC, dictaminada: 0 };
+      const dictaminado = { rfc: RFC, dictaminada: 1 };
+      assert.notStrictEqual(fechaLimiteDeCliente(PERIODO, una, conRfc), fechaLimiteDeCliente(PERIODO, una, sinRfc), 'el RFC sí mueve la fecha');
+      try {
+        for (const [, id] of originales) await query('UPDATE cumplimiento_obligaciones SET dia_limite = 17 WHERE id = ?', [id]);
+
+        // El conservado hereda el RFC: su propia celda gana los días adicionales.
+        const hereda = await crearPar('FECHAS A', sinRfc, conRfc);
+        const propia = await insertar(hereda.conservar, una, fechaLimiteDeCliente(PERIODO, una, sinRfc));
+        const manual = await insertar(hereda.conservar, otra, fechaLimiteDeCliente(PERIODO, otra, sinRfc), contador.id);
+        await fusionarPar(hereda);
+        assert.strictEqual(await fechaDe(propia), fechaLimiteDeCliente(PERIODO, una, conRfc));
+        assert.strictEqual(await fechaDe(manual), fechaLimiteDeCliente(PERIODO, otra, sinRfc), 'lo capturado no se mueve');
+
+        // El conservado es dictaminado: la celda que llega de la variante pierde los días adicionales.
+        const recibe = await crearPar('FECHAS B', dictaminado, conRfc);
+        const movida = await insertar(recibe.fusionar, una, fechaLimiteDeCliente(PERIODO, una, conRfc));
+        await fusionarPar(recibe);
+        assert.strictEqual(await fechaDe(movida), fechaLimiteDeCliente(PERIODO, una, dictaminado));
+      } finally {
+        for (const valores of originales) await query('UPDATE cumplimiento_obligaciones SET dia_limite = ? WHERE id = ?', valores);
+      }
     });
   });
 

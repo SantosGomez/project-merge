@@ -17,6 +17,7 @@ const { query, pool, conTransaccion } = require('../config/db');
 const { normalizarRazonSocial } = require('./importarDocumentos');
 const { registrar } = require('./bitacoraSeguridad');
 const { agregarObligacionesDeTransporte } = require('../models/ClienteModel');
+const { recalcularFechasDeCliente } = require('../models/CumplimientoFechaModel');
 
 /** Nombres de las carpetas de `##RECEPCION DE PAPELERIA_CLIENTES`, sin el prefijo numérico. */
 const NOMBRES_CANONICOS = [
@@ -243,9 +244,55 @@ async function moverCumplimientos(ejec, destinoId, fuenteId) {
 }
 
 /**
+ * Rebanada 151: pasa al conservado el borrador de recepción de la variante. Hay uno por cliente (`clave` = `c<id>`): si los
+ * dos tienen, queda el más reciente. También cambia el id de la variante dentro del contenido de los demás borradores (los de
+ * grupo guardan sus empresas ahí).
+ * @returns {Promise<Object[]>} Borradores descartados, con su contenido.
+ */
+async function moverBorradores(ejec, destinoId, fuenteId) {
+  const [queda, ...sobran] = await ejec(
+    `SELECT id, datos FROM documento_borradores WHERE cliente_id IN (?, ?)
+     ORDER BY updated_at DESC, cliente_id = ? DESC FOR UPDATE`,
+    [destinoId, fuenteId, destinoId]
+  );
+  for (const borrador of sobran) await ejec('DELETE FROM documento_borradores WHERE id = ?', [borrador.id]);
+  // `updated_at` se conserva: la pantalla lo muestra como la fecha en que alguien guardó el borrador.
+  if (queda) {
+    await ejec('UPDATE documento_borradores SET cliente_id = ?, clave = ?, updated_at = updated_at WHERE id = ?', [
+      destinoId,
+      `c${destinoId}`,
+      queda.id,
+    ]);
+  }
+  const cambiarId = (id) => (id === fuenteId ? destinoId : id);
+  for (const { id, datos: texto } of await ejec('SELECT id, datos FROM documento_borradores FOR UPDATE')) {
+    const datos = leerJson(texto);
+    if (!datos) continue;
+    const { cliente, clientesGrupo } = datos;
+    const enGrupo = Array.isArray(clientesGrupo) && clientesGrupo.includes(fuenteId);
+    if (cliente !== fuenteId && !enGrupo) continue;
+    if (cliente === fuenteId) datos.cliente = destinoId;
+    if (enGrupo) datos.clientesGrupo = [...new Set(clientesGrupo.map(cambiarId))];
+    await ejec('UPDATE documento_borradores SET datos = ?, updated_at = updated_at WHERE id = ?', [JSON.stringify(datos), id]);
+  }
+  return sobran.map(({ datos }) => ({ conservar: destinoId, fuente: fuenteId, datos: leerJson(datos) ?? datos }));
+}
+
+/** @returns {Object|null} El objeto del texto JSON, o null si no se puede leer. */
+function leerJson(texto) {
+  try {
+    const datos = JSON.parse(texto);
+    return datos && typeof datos === 'object' ? datos : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Mueve a la fila conservada lo que apuntaba a la fila que se fusiona.
- * @returns {Promise<{ campos: string[], conflictos: Object[] }>} `campos`: los de contacto de la variante que se
- *   descartaron porque el conservado ya tenía otro valor; `conflictos`: ver `moverCumplimientos`. Se avisan al terminar.
+ * @returns {Promise<{ campos: string[], conflictos: Object[], borradores: Object[] }>} `campos`: los de contacto (y el grupo)
+ *   de la variante que se descartaron porque el conservado ya tenía otro valor; `conflictos`: ver `moverCumplimientos`;
+ *   `borradores`: ver `moverBorradores`. Se avisan al terminar.
  */
 async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreCanonico) {
   await ejec(
@@ -302,6 +349,26 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
   for (const tabla of ['registros_tiempo', 'documentos', 'cliente_doc_requeridos', 'honorarios']) {
     await ejec(`UPDATE ${tabla} SET cliente_id = ? WHERE cliente_id = ?`, [destinoId, fuenteId]);
   }
+  for (const tabla of ['proyectos', 'sat_revisiones']) {
+    await ejec(`UPDATE ${tabla} SET cliente_id = ?, actualizado_en = actualizado_en WHERE cliente_id = ?`, [destinoId, fuenteId]);
+  }
+  await ejec('UPDATE sat_solicitudes_efirma SET cliente_id = ? WHERE cliente_id = ?', [destinoId, fuenteId]);
+  const borradores = await moverBorradores(ejec, destinoId, fuenteId);
+
+  const leerDatos = async (id) =>
+    (await ejec('SELECT clave, rfc, email, telefono, dictaminada, transporte, grupo_id FROM clientes WHERE id = ?', [id]))[0];
+  const datosDestino = await leerDatos(destinoId);
+  const datosFuente = await leerDatos(fuenteId);
+  // Rebanada 151: el RFC y «dictaminada» con los que queda el conservado deciden la fecha límite de sus celdas automáticas.
+  // Se corrigen antes de moverlas, mientras se sabe con qué datos se calculó cada una.
+  if (datosDestino && datosFuente) {
+    const final = {
+      rfc: datosDestino.rfc || datosFuente.rfc,
+      dictaminada: Math.max(datosDestino.dictaminada, datosFuente.dictaminada),
+    };
+    await recalcularFechasDeCliente(ejec, destinoId, datosDestino, final);
+    await recalcularFechasDeCliente(ejec, fuenteId, datosFuente, final);
+  }
   const conflictos = await moverCumplimientos(ejec, destinoId, fuenteId);
   // Rebanada 63d: lo ligado por `cliente_id` se mueve por id (con la copia del nombre al día); el texto solo
   // se reescribe en las filas sin ligar, que aún se relacionan con el cliente por nombre.
@@ -312,11 +379,6 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
   await ejec('UPDATE auditorias SET Cliente = ? WHERE cliente_id IS NULL AND LOWER(Cliente) = LOWER(?)', [nombreCanonico, nombreFuente]);
   await ejec('UPDATE juntas SET cliente = ? WHERE cliente_id IS NULL AND LOWER(cliente) = LOWER(?)', [nombreCanonico, nombreFuente]);
 
-  const [datosDestino] = await ejec('SELECT clave, rfc, email, telefono, transporte FROM clientes WHERE id = ?', [destinoId]);
-  const [datosFuente] = await ejec(
-    'SELECT clave, rfc, email, telefono, dictaminada, transporte FROM clientes WHERE id = ?',
-    [fuenteId]
-  );
   await ejec('DELETE FROM clientes WHERE id = ?', [fuenteId]);
   // El mapa del importador debe apuntar al cliente que quedó. Pasa a «ligado»: así `--deshacer` solo
   // limpia sus datos de contacto y nunca borra a un cliente que ya existía antes de importar.
@@ -334,7 +396,8 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
          email = COALESCE(NULLIF(email, ''), NULLIF(?, '')),
          telefono = COALESCE(NULLIF(telefono, ''), NULLIF(?, '')),
          dictaminada = GREATEST(dictaminada, ?),
-         transporte = GREATEST(transporte, ?)
+         transporte = GREATEST(transporte, ?),
+         grupo_id = COALESCE(grupo_id, ?)
        WHERE id = ?`,
       [
         datosFuente.clave ?? '',
@@ -343,15 +406,18 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
         datosFuente.telefono ?? '',
         datosFuente.dictaminada,
         datosFuente.transporte,
+        datosFuente.grupo_id,
         destinoId,
       ]
     );
+    // Con clave, un cliente provisional ya está completo en el catálogo (misma regla que `actualizarEnCatalogo`).
+    if (datosFuente.clave) await ejec('UPDATE clientes SET provisional = 0 WHERE id = ?', [destinoId]);
     // Rebanada 148: si el conservado pasa a ser de transporte, recibe sus dos obligaciones.
     if (datosFuente.transporte && datosDestino && !datosDestino.transporte) await agregarObligacionesDeTransporte(ejec, destinoId);
   }
   const descartados = [];
   if (datosFuente && datosDestino) {
-    for (const campo of ['clave', 'rfc', 'email', 'telefono']) {
+    for (const campo of ['clave', 'rfc', 'email', 'telefono', 'grupo_id']) {
       const propio = datosDestino[campo];
       const ajeno = datosFuente[campo];
       if (propio && ajeno && String(propio).toLowerCase() !== String(ajeno).toLowerCase()) {
@@ -359,7 +425,7 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
       }
     }
   }
-  return { campos: descartados, conflictos };
+  return { campos: descartados, conflictos, borradores };
 }
 
 /**
@@ -370,8 +436,8 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
  * @param {boolean} [todoElCatalogo] - Para aplicar sin `limitarA` hay que pedirlo de forma explícita.
  * @param {boolean} [permitirFaltantes] - Para aplicar aunque algún nombre de la lista no exista en el
  *   catálogo (por omisión se aborta: sería señal de base equivocada o de un nombre mal escrito).
- * @returns {Promise<Object>} El plan ejecutado (los grupos que el usuario aprobó) y `conflictos`, los cumplimientos
- *   capturados que se descartaron.
+ * @returns {Promise<Object>} El plan ejecutado (los grupos que el usuario aprobó), `conflictos` (cumplimientos capturados
+ *   que se descartaron) y `borradoresDescartados`.
  */
 async function consolidarClientes({
   canonicos = NOMBRES_CANONICOS,
@@ -436,6 +502,7 @@ async function consolidarClientes({
 
   const descartes = [];
   const conflictos = [];
+  const borradoresDescartados = [];
   await conTransaccion(async (ejec) => {
     await verificarPlanVigente(ejec, aprobados, desactivarAprobados);
     for (const grupo of aprobados) {
@@ -443,8 +510,10 @@ async function consolidarClientes({
       // Primero se fusionan y borran las variantes: así el renombrado no choca con `uq_clientes_nombre`
       // (su colación no distingue mayúsculas, y una variante en minúsculas aún existiría).
       for (const fuente of grupo.fusionar) {
-        const { campos, conflictos: nuevos } = await moverReferencias(ejec, destinoId, fuente.id, fuente.nombre, grupo.canonico);
-        conflictos.push(...nuevos);
+        const movido = await moverReferencias(ejec, destinoId, fuente.id, fuente.nombre, grupo.canonico);
+        const { campos } = movido;
+        conflictos.push(...movido.conflictos);
+        borradoresDescartados.push(...movido.borradores);
         if (campos.length > 0) descartes.push({ conservar: destinoId, fuente: fuente.id, campos });
       }
       // En los repetidos de clientes fuera de la lista el que queda conserva su nombre y su estado.
@@ -515,8 +584,11 @@ async function consolidarClientes({
       'warn'
     );
   }
+  for (const { conservar, fuente } of borradoresDescartados) {
+    registrar('consolidar_clientes_borrador_descartado', null, { conservar, fuente }, 'warn');
+  }
 
-  return { ...plan, grupos: aprobados, desactivar: desactivarAprobados, conflictos };
+  return { ...plan, grupos: aprobados, desactivar: desactivarAprobados, conflictos, borradoresDescartados };
 }
 
 async function main() {
