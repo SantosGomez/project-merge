@@ -1,15 +1,15 @@
 /*
  * Entrada animada (prueba en «experimento», idea de Animated Content de Vue Bits, sin GSAP):
  * `v-aparecer="{ orden, duracion, desenfoque, distancia, cortina }"` hace que el elemento entre
- * desenfocado, subiendo y desvaneciéndose, la primera vez que aparece en pantalla. `orden` lo
- * escalona (90 ms por paso) y `cortina` lo descubre con un borde suave desde la izquierda.
+ * subiendo y desvaneciéndose (y desenfocado, si se pide), la primera vez que aparece en pantalla. `orden` lo
+ * escalona (40 ms por paso) y `cortina` lo descubre con un borde suave desde la izquierda.
  * Al terminar se quitan clases y variables (no queda ningún transform que afecte al contenido).
  * Con «reducir movimiento», sin IntersectionObserver o con `apagado: true` no hace nada: el contenido
  * se ve de inmediato. `reproducirAparicion(raiz)` repite la entrada de los bloques de un contenedor
  * (por ejemplo, al volver a una pestaña que se conserva en memoria y no se monta de nuevo).
  */
 
-const PASO_ORDEN_MS = 90
+const PASO_ORDEN_MS = 40
 
 /**
  * Variables CSS de la entrada a partir de las opciones de la directiva.
@@ -18,9 +18,9 @@ const PASO_ORDEN_MS = 90
  */
 export const variablesDeAparicion = ({
   orden = 0,
-  duracion = 500,
-  desenfoque = 6,
-  distancia = 24,
+  duracion = 250,
+  desenfoque = 0,
+  distancia = 12,
 } = {}) => ({
   '--aparecer-retraso': `${orden * PASO_ORDEN_MS}ms`,
   '--aparecer-duracion': `${duracion}ms`,

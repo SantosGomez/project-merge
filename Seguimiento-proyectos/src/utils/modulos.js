@@ -210,10 +210,10 @@ export const SECCIONES_SEGUIMIENTO = Object.freeze(
       'resumen_equipo',
       'admin-dashboard',
       '/admin/dashboard',
-      'Resumen del equipo',
+      'Resumen del despacho',
       'Ver conteos y casos',
       'dashboard',
-      'Ir al resumen del equipo',
+      'Ir al resumen del despacho',
     ],
     [
       'mi_resumen',

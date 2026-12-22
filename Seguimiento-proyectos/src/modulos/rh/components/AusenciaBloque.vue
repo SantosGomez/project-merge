@@ -64,6 +64,12 @@ const horario = computed(() => textoHorario(props.ausencia))
   padding: 2px 6px;
 }
 
+/* En la celda del mes el nombre baja de renglón: ahí no hay otra forma de leerlo completo. */
+.ausencia--compacta .ausencia__nombre {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .ausencia--vacaciones {
   background: var(--dg-exito-fondo);
   color: var(--dg-exito-oscuro);

@@ -17,7 +17,7 @@
       </q-banner>
       <AvisoSoloLectura
         v-else-if="!puedeEditar"
-        seccion="el resumen del equipo"
+        seccion="el resumen del despacho"
         accion="asignar casos ni cambiar prioridades"
       />
       <AvisoCumplimientos v-if="veCumplimientos" despacho />
@@ -144,6 +144,7 @@
       />
       <ResumenAtencion
         v-else
+        v-show="!soloCumplimientos"
         v-aparecer="{ orden: 1 }"
         :cifras="cifras"
         :sin-auditorias="session.esAuxiliar"
@@ -151,8 +152,12 @@
         @elegir="elegirRango"
       />
 
-      <div class="dashboard-page__cuerpo">
+      <div
+        class="dashboard-page__cuerpo"
+        :class="{ 'dashboard-page__cuerpo--una-columna': soloCumplimientos }"
+      >
         <CalendarioAdministrador
+          v-show="!soloCumplimientos"
           v-model:contador="contadorElegido"
           v-aparecer="{ orden: 2 }"
           class="dashboard-page__calendario"
@@ -218,6 +223,7 @@
                 <ResumenEquipo
                   v-aparecer="{ orden: 4 }"
                   seleccionable
+                  titulo="Resumen del despacho"
                   :resumen="resumen"
                   :cargando="cargandoResumen"
                   :error="errorResumen"
@@ -376,7 +382,10 @@
                 name="cumplimientos"
                 class="dashboard-page__panel"
               >
-                <CumplimientosEquipo :puede-notificar="puedeNotificarClientes" />
+                <CumplimientosEquipo
+                  :puede-notificar="puedeNotificarClientes"
+                  :ve-todos="veCumplimientos"
+                />
               </q-tab-panel>
             </q-tab-panels>
           </div>
@@ -671,6 +680,8 @@ const cargarCalendario = async ({ silencioso = false } = {}) => {
  */
 const vista = computed(() => leerVista(route.query))
 const enModoDia = computed(() => vista.value.dia !== null || vista.value.rango !== null)
+// «Requiere atención» y el calendario son de casos y auditorías: en «Cumplimientos» se quitan de en medio.
+const soloCumplimientos = computed(() => !enModoDia.value && pestana.value === 'cumplimientos')
 
 const vencimientos = ref(null)
 
@@ -1373,6 +1384,10 @@ onMounted(async () => {
   .dashboard-page__cuerpo {
     grid-template-columns: 320px minmax(0, 1fr);
     align-items: start;
+  }
+
+  .dashboard-page__cuerpo--una-columna {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .dashboard-page__calendario {

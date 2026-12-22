@@ -297,5 +297,11 @@ const etapaDeFase = (fase) => {
   .auditorias-tabla :deep(.ocultar-bajo-lg) {
     display: none;
   }
+
+  /* Con los botones de 44 px, el relleno normal de las celdas sacaba «Acciones» de la pantalla. */
+  .auditorias-tabla :deep(th),
+  .auditorias-tabla :deep(td) {
+    padding-inline: 10px;
+  }
 }
 </style>

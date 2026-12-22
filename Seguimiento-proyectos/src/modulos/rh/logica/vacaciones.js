@@ -43,6 +43,20 @@ const textoDias = (n) => `${n} ${n === 1 ? 'día' : 'días'}`
 /** «1 día hábil» / «5 días hábiles». */
 export const textoDiasHabiles = (n) => `${n} ${n === 1 ? 'día hábil' : 'días hábiles'}`
 
+/**
+ * Qué pasa con el saldo si se aprueba una solicitud de vacaciones pendiente. `disponibles` ya descuenta todo lo
+ * pendiente, incluida esa solicitud; en negativo el servidor no deja aprobarla.
+ * @param {{ fecha_ingreso: string|null, disponibles: number }|undefined} persona - Fila de `/rh/vacaciones/empleados`.
+ */
+export const textoDeSaldoAlAprobar = (persona) => {
+  if (!persona) return ''
+  if (!persona.fecha_ingreso)
+    return 'No se puede aprobar: falta capturar su fecha de ingreso en Ajustes de vacaciones.'
+  if (persona.disponibles < 0)
+    return `No se puede aprobar: sus solicitudes pasan de su saldo por ${textoDiasHabiles(-persona.disponibles)}.`
+  return `Si la apruebas, le quedan ${textoDiasHabiles(persona.disponibles)} de vacaciones (sus otras solicitudes pendientes ya están descontadas).`
+}
+
 /** @returns {Object} Formulario de vacaciones en blanco. */
 export const formularioVacacionesVacio = () => ({ fecha_inicio: '', fecha_fin: '', motivo: '' })
 

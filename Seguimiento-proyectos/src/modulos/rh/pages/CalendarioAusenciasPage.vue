@@ -148,6 +148,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useQuasar } from 'quasar'
+import { useRoute } from 'vue-router'
 
 import ErrorState from '../../../components/ErrorState.vue'
 import AusenciaBloque from '../components/AusenciaBloque.vue'
@@ -182,7 +183,9 @@ const isoDeHoy = () => {
 }
 const hoyISO = ref(isoDeHoy())
 const mesDeHoy = computed(() => hoyISO.value.slice(0, 7))
-const mes = ref(hoyISO.value.slice(0, 7))
+// Aprobaciones abre esta pantalla con `?mes=AAAA-MM`; cualquier otro valor se ignora.
+const route = useRoute()
+const mes = ref(/^\d{4}-(0[1-9]|1[0-2])$/.test(route.query.mes) ? route.query.mes : mesDeHoy.value)
 
 const ausencias = ref([])
 const cargando = ref(true)

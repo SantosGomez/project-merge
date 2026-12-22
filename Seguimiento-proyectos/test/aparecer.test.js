@@ -9,17 +9,17 @@ import { describe, it } from 'node:test'
 import { reproducirAparicion, vAparecer, variablesDeAparicion } from '../src/utils/aparecer.js'
 
 describe('variablesDeAparicion', () => {
-  it('sin opciones usa la entrada suave de la app (0.5 s, 6 px de desenfoque, 24 px)', () => {
+  it('sin opciones usa la entrada corta de la app (0.25 s, 12 px, sin desenfoque)', () => {
     assert.deepEqual(variablesDeAparicion(), {
       '--aparecer-retraso': '0ms',
-      '--aparecer-duracion': '500ms',
-      '--aparecer-desenfoque': '6px',
-      '--aparecer-distancia': '24px',
+      '--aparecer-duracion': '250ms',
+      '--aparecer-desenfoque': '0px',
+      '--aparecer-distancia': '12px',
     })
   })
 
-  it('cada orden espera 90 ms más que el anterior', () => {
-    assert.equal(variablesDeAparicion({ orden: 3 })['--aparecer-retraso'], '270ms')
+  it('cada orden espera 40 ms más que el anterior', () => {
+    assert.equal(variablesDeAparicion({ orden: 3 })['--aparecer-retraso'], '120ms')
   })
 
   it('respeta duración, desenfoque y distancia propios', () => {

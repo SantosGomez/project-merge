@@ -22,7 +22,8 @@
         tag="li"
         class="total-tarjeta"
         :class="[
-          `total-tarjeta--${tarjeta.clave}`,
+          // En cero no hay nada que atender: sin color, para que resalte lo que sí.
+          tarjeta.valor > 0 ? `total-tarjeta--${tarjeta.clave}` : '',
           {
             'total-tarjeta--clicable boton-presionable': tarjeta.filtra,
             'total-tarjeta--activa': tarjeta.filtra && activa === tarjeta.clave,

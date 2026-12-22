@@ -145,7 +145,7 @@ const routes = [
           modulo: MODULOS.seguimiento,
           seccion: 'resumen_equipo',
           screenId: SCREEN_IDS.dashboard,
-          titulo: 'Resumen del equipo',
+          titulo: 'Resumen del despacho',
           volverA: 'ajustes',
         },
       },

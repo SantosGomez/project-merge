@@ -82,7 +82,10 @@
       >
         <template #body-cell-persona="fila">
           <q-td :props="fila">
-            <span class="rh-tabla__recortado">{{ fila.row.nombre_persona }}</span>
+            <span class="rh-tabla__recortado">
+              {{ fila.row.nombre_persona }}
+              <TooltipRecortado>{{ fila.row.nombre_persona }}</TooltipRecortado>
+            </span>
             <q-chip
               square
               dense
@@ -140,6 +143,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import ErrorState from '../../../components/ErrorState.vue'
+import TooltipRecortado from '../../../components/TooltipRecortado.vue'
 import IncapacidadDialog from '../components/IncapacidadDialog.vue'
 import { listarIncapacidades, listarPersonasIncapacidades } from '../../../services/rhService.js'
 import { useSessionStore } from '../../../stores/session.js'
@@ -371,6 +375,8 @@ onBeforeUnmount(() => {
 
   .rh-tabla__recortado {
     max-width: 100px;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   :deep(.q-table th),

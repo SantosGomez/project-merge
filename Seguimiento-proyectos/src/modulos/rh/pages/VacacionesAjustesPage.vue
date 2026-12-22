@@ -57,7 +57,10 @@
       >
         <template #body-cell-nombre="fila">
           <q-td :props="fila" class="rh-tabla__texto">
-            <span class="rh-tabla__recortado">{{ fila.row.nombre }}</span>
+            <span class="rh-tabla__recortado">
+              {{ fila.row.nombre }}
+              <TooltipRecortado>{{ fila.row.nombre }}</TooltipRecortado>
+            </span>
           </q-td>
         </template>
         <template #body-cell-fecha_ingreso="fila">
@@ -208,6 +211,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useQuasar } from 'quasar'
 
 import ErrorState from '../../../components/ErrorState.vue'
+import TooltipRecortado from '../../../components/TooltipRecortado.vue'
 import FechaIngresoDialog from '../components/FechaIngresoDialog.vue'
 import { fijarTramo, listarEmpleados, listarPolitica } from '../../../services/rhService.js'
 import { useSessionStore } from '../../../stores/session.js'
@@ -276,7 +280,7 @@ const columnasIngreso = [
   },
   {
     name: 'ganados',
-    label: 'Te corresponden',
+    label: 'Le corresponden',
     field: 'ganados',
     align: 'right',
     classes: 'gt-xs',
@@ -499,6 +503,8 @@ onBeforeUnmount(() => {
 
   .rh-tabla__recortado {
     max-width: 120px;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   :deep(.q-table th),

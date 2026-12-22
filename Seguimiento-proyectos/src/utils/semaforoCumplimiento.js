@@ -237,14 +237,24 @@ export const textoDeEntregaAnual = (mesEntrega) =>
 
 /**
  * Personas del despacho en dos grupos (rebanada 147): primero los auxiliares, que son a quienes más se da seguimiento.
+ * En cada grupo, primero quien tiene más vencidos y luego más por vencer; los empates conservan su orden.
+ * Un grupo sin vencidos pasa después del que sí tiene.
  * @param {Array<{ id: number, nombre: string, rol: string }>} personas - en el orden en que llegan de la API.
  * @returns {Array<{ nombre: string, personas: Array<Object> }>} sin los grupos vacíos.
  */
-export const agruparPersonas = (personas) =>
-  [
-    { nombre: 'Auxiliares', personas: personas.filter((p) => p.rol === 'auxiliar') },
-    { nombre: 'Contadores', personas: personas.filter((p) => p.rol !== 'auxiliar') },
-  ].filter((grupo) => grupo.personas.length > 0)
+export const agruparPersonas = (personas) => {
+  const porUrgencia = [...personas].sort(
+    (a, b) => b.vencidos - a.vencidos || b.porVencer - a.porVencer,
+  )
+  // La lista ya va por urgencia: basta ver si la primera persona de cada grupo tiene vencidos.
+  const tieneVencidos = (grupo) => Number(grupo.personas[0].vencidos > 0)
+  return [
+    { nombre: 'Auxiliares', personas: porUrgencia.filter((p) => p.rol === 'auxiliar') },
+    { nombre: 'Contadores', personas: porUrgencia.filter((p) => p.rol !== 'auxiliar') },
+  ]
+    .filter((grupo) => grupo.personas.length > 0)
+    .sort((a, b) => tieneVencidos(b) - tieneVencidos(a))
+}
 
 /**
  * Valores del formulario de captura a partir de una celda de la API (fechas como DD-MM-AAAA).

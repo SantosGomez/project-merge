@@ -60,6 +60,17 @@
         Las cifras son de los clientes asignados a cada persona. «Capturó» son las obligaciones del
         mes que esa persona guardó, de cualquier cliente. Elige un nombre para ver a sus clientes.
       </p>
+      <div class="cumplimientos-equipo__filtro">
+        <span>Los clientes sin contador ni auxiliar no aparecen en esta lista.</span>
+        <q-btn
+          v-if="veTodos"
+          flat
+          no-caps
+          label="Ver todos los vencidos"
+          class="boton-tonal control-touch boton-presionable"
+          :to="{ name: 'cumplimientos', query: { periodo, semaforo: 'vencido' } }"
+        />
+      </div>
       <section v-for="grupo in grupos" :key="grupo.nombre" :aria-label="grupo.nombre">
         <h3 class="cumplimientos-equipo__grupo">{{ grupo.nombre }}</h3>
         <q-list tag="ul" bordered separator class="cumplimientos-equipo__personas">
@@ -101,8 +112,8 @@
     <!-- Una persona: sus clientes, solo de consulta. -->
     <template v-else>
       <CumplimientosTotales :totales="totales" :activa="semaforo" @seleccionar="filtrar" />
-      <div v-if="semaforo" class="cumplimientos-equipo__filtro" role="status">
-        <span>{{
+      <div v-if="semaforo" class="cumplimientos-equipo__filtro">
+        <span role="status">{{
           semaforo === 'vencido'
             ? 'Mostrando solo los clientes con alguna obligación vencida.'
             : 'Mostrando solo los clientes con alguna obligación que vence hoy o en los próximos 3 días.'
@@ -112,7 +123,7 @@
           no-caps
           label="Quitar el filtro"
           class="boton-tonal control-touch boton-presionable"
-          @click="filtrar(semaforo)"
+          @click="quitarFiltro"
         />
       </div>
       <p v-if="clientes.length === 0" role="status" class="cumplimientos-equipo__ayuda">
@@ -172,7 +183,7 @@
         direction-links
         color="primary"
         aria-label="Páginas de clientes"
-        @update:model-value="cargar()"
+        @update:model-value="recargarLista()"
       />
     </template>
 
@@ -186,6 +197,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useQuasar } from 'quasar'
 
 import CumplimientoChip from './CumplimientoChip.vue'
 import CumplimientosTotales from './CumplimientosTotales.vue'
@@ -205,6 +217,8 @@ import { agruparPersonas, desplazarPeriodo, mesDeTrabajo } from '../utils/semafo
 defineProps({
   /** Con edición en «Resumen del despacho» (o el administrador que edita Cumplimientos) se puede notificar. */
   puedeNotificar: { type: Boolean, default: false },
+  /** El administrador puede abrir «Cumplimientos» con todos los clientes, también los que no tienen a nadie asignado. */
+  veTodos: { type: Boolean, default: false },
 })
 
 const POR_PAGINA = 10
@@ -216,6 +230,10 @@ const CIFRAS = [
   { clave: 'capturadas', titulo: 'Capturó', clase: '' },
 ]
 
+const MENSAJE_FALLO_LISTA =
+  'No se pudo actualizar la lista de cumplimientos. Revisa tu conexión e intenta de nuevo.'
+
+const $q = useQuasar()
 const periodo = ref(mesDeTrabajo())
 const personas = ref([])
 const persona = ref(null)
@@ -239,8 +257,11 @@ const textoClientes = (cantidad) =>
 // Si cambia el mes o la persona mientras llega una respuesta, solo vale la última petición.
 let ultimaPeticion = 0
 
-/** Lee el equipo o a la persona elegida. En silencio no muestra esqueleto ni pisa lo visible si falla. */
-const cargar = async ({ enSilencio = false } = {}) => {
+/**
+ * Lee el equipo o a la persona elegida. En silencio no muestra esqueleto ni pisa lo visible si falla; solo avisa
+ * cuando se da `mensajeFallo`.
+ */
+const cargar = async ({ enSilencio = false, mensajeFallo = null } = {}) => {
   const esta = ++ultimaPeticion
   if (!enSilencio) {
     cargando.value = true
@@ -259,7 +280,7 @@ const cargar = async ({ enSilencio = false } = {}) => {
       const ultima = Math.max(1, Math.ceil(datos.total / POR_PAGINA))
       if (pagina.value > ultima) {
         pagina.value = ultima
-        return cargar({ enSilencio })
+        return cargar({ enSilencio, mensajeFallo })
       }
       clientes.value = datos.clientes
       total.value = datos.total
@@ -273,11 +294,16 @@ const cargar = async ({ enSilencio = false } = {}) => {
   } catch (fallo) {
     if (esta === ultimaPeticion && !enSilencio) {
       errorCarga.value = fallo?.mensaje ?? 'los cumplimientos del equipo.'
+    } else if (esta === ultimaPeticion && mensajeFallo) {
+      $q.notify({ type: 'warning', message: mensajeFallo })
     }
   } finally {
     if (esta === ultimaPeticion) cargando.value = false
   }
 }
+
+// La lista sigue a la vista: con el esqueleto se perdía el foco de la tarjeta o la página pulsada.
+const recargarLista = () => cargar({ enSilencio: true, mensajeFallo: MENSAJE_FALLO_LISTA })
 
 const irAPeriodo = (nuevo) => {
   periodo.value = nuevo
@@ -302,7 +328,12 @@ const volver = () => mostrar(null)
 const filtrar = (clave) => {
   semaforo.value = semaforo.value === clave ? null : clave
   pagina.value = 1
-  cargar()
+  recargarLista()
+}
+// El botón desaparece al quitar el filtro: el foco pasa al título.
+const quitarFiltro = () => {
+  filtrar(semaforo.value)
+  titulo.value?.focus()
 }
 
 const notificarAbierto = ref(false)

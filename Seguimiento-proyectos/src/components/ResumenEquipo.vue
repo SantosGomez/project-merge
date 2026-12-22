@@ -1,7 +1,7 @@
 <template>
   <section class="resumen-equipo" aria-labelledby="resumen-equipo-titulo">
     <h2 id="resumen-equipo-titulo" class="resumen-equipo__titulo">
-      {{ propios ? 'Resumen de mis casos' : 'Resumen del equipo' }}
+      {{ propios ? 'Resumen de mis casos' : titulo }}
     </h2>
 
     <ScreenLoader
@@ -96,6 +96,8 @@ const props = defineProps({
   error: { type: Object, default: null },
   /** Cifras de los casos del propio contador («Mi resumen») en vez de todo el equipo. */
   propios: { type: Boolean, default: false },
+  /** Encabezado cuando no son los casos propios. */
+  titulo: { type: String, default: 'Resumen del equipo' },
   /** Las tarjetas y la dona se pueden tocar y emiten `seleccionar`. */
   seleccionable: { type: Boolean, default: false },
   /** Clave de la tarjeta o del estado elegido, para marcarlo; null sin elección. */

@@ -53,7 +53,12 @@
               class="control-touch"
             >
               <q-item-section side>
-                <q-checkbox v-model="elegidas" :val="obligacion.id" color="primary" />
+                <q-checkbox
+                  v-model="elegidas"
+                  :val="obligacion.id"
+                  :aria-label="obligacion.nombre"
+                  color="primary"
+                />
               </q-item-section>
               <q-item-section>
                 <q-item-label class="obligaciones-cliente__nombre">{{

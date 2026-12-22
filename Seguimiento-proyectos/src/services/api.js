@@ -185,7 +185,7 @@ const DATO_POR_RUTA = [
   [/^\/casos\/mis-casos/, 'tus casos'],
   [/^\/casos\/[^/]+\/prioridad/, 'la prioridad del caso'],
   [/^\/casos/, 'los casos'],
-  [/^\/contadores\/resumen/, 'el resumen del equipo'],
+  [/^\/contadores\/resumen/, 'el resumen del despacho'],
   [/^\/contadores/, 'los contadores y sus casos'],
   [/^\/auditorias\/fases/, 'las fases de auditoría'],
   [/^\/auditorias\/[^/]+\/eventos/, 'la bitácora de la auditoría'],

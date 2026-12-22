@@ -37,6 +37,15 @@
               Este cliente no tiene un correo válido registrado. Agrégalo en los datos del cliente
               para poder notificarlo.
             </p>
+            <q-btn
+              v-if="!correo && veClientesDeAjustes"
+              flat
+              no-caps
+              icon="business"
+              label="Abrir los clientes de Ajustes"
+              class="boton-tonal control-touch boton-presionable"
+              :to="{ name: 'ajustes', query: { tab: 'clientes' } }"
+            />
 
             <q-btn-toggle
               v-model="modo"
@@ -158,7 +167,9 @@ import { useQuasar } from 'quasar'
 
 import ErrorState from './ErrorState.vue'
 import { enviarNotificacion, obtenerNotificacion } from '../services/cumplimientosService.js'
+import { useSessionStore } from '../stores/session.js'
 import { mesDePeriodo } from '../utils/honorarios.js'
+import { pestanasDeAjustes } from '../utils/modulos.js'
 
 /*
  * Notificar por correo a un cliente sus cumplimientos del mes (rebanada 147). «Rápida» envía el aviso que arma el
@@ -191,6 +202,8 @@ const MAX_ASUNTO = 150
 const MAX_MENSAJE = 2000
 
 const $q = useQuasar()
+const session = useSessionStore()
+const veClientesDeAjustes = computed(() => pestanasDeAjustes(session).clientes)
 const tarjeta = ref(null)
 const modo = ref('rapida')
 const correo = ref(null)

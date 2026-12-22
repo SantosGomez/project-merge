@@ -670,6 +670,18 @@ $curva-salida: cubic-bezier(0.23, 1, 0.32, 1);
   min-height: 44px;
 }
 
+/* Gana a `.q-btn--dense.q-btn--round` de Quasar, que dejaba esos botones en 34 px. */
+.q-btn--round.control-touch {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Días de la semana de los calendarios: Quasar los deja al 38 % de opacidad (contraste 2.7). */
+.q-date .q-date__calendar-weekdays > div {
+  opacity: 1;
+  color: var(--dg-texto-secundario);
+}
+
 /*
  * Entrada animada (prueba en «experimento», idea de Animated Content): la directiva `vAparecer`
  * (utils/aparecer.js) pone estas clases y variables y las quita al terminar. Global porque la
@@ -820,15 +832,15 @@ $curva-salida: cubic-bezier(0.23, 1, 0.32, 1);
 
 .pestanas-deslizantes--animada .pestanas-deslizantes__pildora {
   transition:
-    left 450ms $curva-salida,
-    width 450ms $curva-salida,
+    left 250ms $curva-salida,
+    width 250ms $curva-salida,
     background-color 250ms $curva-salida;
 }
 
 .pestanas-deslizantes--animada .pestanas-deslizantes__barras {
   transition:
-    left 450ms $curva-salida,
-    width 450ms $curva-salida;
+    left 250ms $curva-salida,
+    width 250ms $curva-salida;
 }
 
 @media (prefers-reduced-motion: reduce) {

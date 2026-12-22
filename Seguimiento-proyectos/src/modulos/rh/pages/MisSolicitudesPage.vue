@@ -19,20 +19,28 @@
           @click="dialogoAbierto = true"
         />
         <q-btn
-          v-if="saldo"
+          v-if="saldo || !cargando"
           color="primary"
           outline
           icon="beach_access"
           label="Pedir vacaciones"
           no-caps
           class="control-touch boton-presionable"
-          :disable="!saldo.fecha_ingreso"
+          :disable="!saldo?.fecha_ingreso"
           @click="dialogoVacaciones = true"
         />
       </div>
     </div>
     <p v-if="puedeEditar && saldo && !saldo.fecha_ingreso" class="rh-pagina__sin-ingreso">
       «Pedir vacaciones» no está disponible porque RH aún no captura tu fecha de ingreso.
+    </p>
+    <p
+      v-else-if="puedeEditar && !saldo && !cargando && !errorCarga"
+      class="rh-pagina__sin-ingreso"
+      role="status"
+    >
+      «Pedir vacaciones» no está disponible porque no pudimos consultar tu saldo. Recarga la página
+      para intentarlo de nuevo.
     </p>
 
     <SaldoVacacionesCard v-if="saldo" :saldo="saldo" class="rh-pagina__saldo" />
@@ -80,12 +88,12 @@
       </li>
     </ul>
 
-    <SolicitudPermisoDialog v-model="dialogoAbierto" @creada="cargar" />
+    <SolicitudPermisoDialog v-model="dialogoAbierto" @creada="cargar(true)" />
     <SolicitudVacacionesDialog
       v-model="dialogoVacaciones"
       :disponibles="saldo?.disponibles ?? 0"
       :periodos="saldo?.periodos ?? null"
-      @creada="cargar"
+      @creada="cargar(true)"
     />
   </q-page>
 </template>
@@ -144,7 +152,8 @@ const cargar = async (silencioso = false) => {
     errorCarga.value = null
   } catch (error) {
     if (esta !== ultimaLectura) return
-    if (silencioso !== true) errorCarga.value = error
+    // Con el esqueleto a la vista no hay lista que conservar: el fallo se muestra aunque la relectura sea silenciosa.
+    if (cargando.value) errorCarga.value = error
   } finally {
     if (esta === ultimaLectura) cargando.value = false
   }
@@ -231,6 +240,7 @@ onBeforeUnmount(() => {
 
 .rh-pagina__botones {
   display: flex;
+  flex-shrink: 0;
   flex-wrap: wrap;
   gap: 8px;
 }

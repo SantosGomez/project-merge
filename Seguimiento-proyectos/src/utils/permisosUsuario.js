@@ -42,7 +42,8 @@ const SECCIONES = Object.freeze({
   seguimiento: {
     resumen_equipo: {
       nombre: 'Resumen del equipo',
-      ayuda: 'Estado de todos los contadores y sus casos importantes.',
+      ayuda:
+        'Abrir la pantalla «Resumen del despacho» con los casos importantes de su equipo. El administrador ve a todos los contadores.',
     },
     mi_resumen: { nombre: 'Mi resumen', ayuda: 'Cifras y pendientes de la propia cuenta.' },
     mi_trabajo: { nombre: 'Mi trabajo', ayuda: 'Registro y seguimiento de los propios casos.' },
@@ -77,7 +78,7 @@ const SECCIONES = Object.freeze({
     resumen_despacho: {
       nombre: 'Resumen del despacho',
       ayuda:
-        'Ver en «Resumen del equipo» todo el despacho: todos los contadores, auxiliares y casos. Con «Puede editar» también cambia la prioridad y pasa casos de cualquier persona. Ve las auditorías de todos, sin editar las ajenas.',
+        'Ver todo el despacho en la pantalla «Resumen del despacho»: todos los contadores, auxiliares y casos. Con «Puede editar» también cambia la prioridad y pasa casos de cualquier persona. Ve las auditorías de todos, sin editar las ajenas.',
     },
   },
   documentos: {

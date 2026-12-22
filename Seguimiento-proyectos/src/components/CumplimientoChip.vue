@@ -105,7 +105,8 @@ const textoAccesible = computed(() => {
   text-align: left;
   transition:
     box-shadow 150ms var(--dg-curva-salida),
-    background-color 1200ms var(--dg-curva-salida);
+    background-color 300ms var(--dg-curva-salida),
+    transform 120ms var(--dg-curva-salida);
 }
 
 .cumplimiento-chip.q-btn {

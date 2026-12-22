@@ -290,7 +290,7 @@ test('el «sobre qué» de un error traduce cada ruta a lo que la persona entien
     ['/casos/mis-casos', 'tus casos'],
     ['/casos/12/prioridad', 'la prioridad del caso'],
     ['/casos', 'los casos'],
-    ['/contadores/resumen?importantes=1', 'el resumen del equipo'],
+    ['/contadores/resumen?importantes=1', 'el resumen del despacho'],
     ['/contadores/3/casos', 'los contadores y sus casos'],
     ['/auditorias/fases', 'las fases de auditoría'],
     ['/auditorias/7/eventos', 'la bitácora de la auditoría'],

@@ -797,11 +797,11 @@ const opcionesDock = computed(() => {
     lista.push(
       opcion(
         'admin-dashboard',
-        'Resumen del equipo',
+        'Resumen del despacho',
         'Ver conteos y casos',
         'dashboard',
         'admin-dashboard',
-        'Ir al resumen del equipo',
+        'Ir al resumen del despacho',
       ),
       auditorias,
       cumplimientos,

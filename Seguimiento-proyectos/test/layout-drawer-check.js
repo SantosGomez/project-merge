@@ -366,7 +366,10 @@ describe('Drawer sidebar — verificación estática', () => {
     assert.ok(src.includes('group'), 'falta icono group')
     assert.ok(src.includes('list_alt'), 'falta icono list_alt')
     assert.ok(src.includes('aria-label='), 'falta aria-label en items')
-    assert.ok(src.includes('Ir al resumen del equipo'), 'falta aria-label del resumen del equipo')
+    assert.ok(
+      src.includes('Ir al resumen del despacho'),
+      'falta aria-label del resumen del despacho',
+    )
     assert.ok(src.includes('Ir al directorio de usuarios'), 'falta aria-label directorio')
     assert.ok(src.includes('Ir a mi trabajo'), 'falta aria-label mis casos')
   })

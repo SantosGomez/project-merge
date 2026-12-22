@@ -1,6 +1,6 @@
 <template>
   <q-page class="cumplimientos-page">
-    <p class="cumplimientos-page__lead">
+    <p ref="inicio" class="cumplimientos-page__lead" tabindex="-1">
       Controla mes a mes las obligaciones fiscales de tus clientes.
       <template v-if="puedeEditar">Toca una obligación para capturar su estado.</template>
       <template v-else>Solo puedes consultar el estado de cada obligación.</template>
@@ -297,25 +297,25 @@
                   <q-btn
                     v-if="puedeEditar"
                     flat
-                    no-caps
                     dense
                     icon="tune"
-                    label="Obligaciones"
                     :aria-label="`Elegir las obligaciones de ${props.row.nombre}`"
                     class="accion-tonal accion-tonal--info control-touch boton-presionable"
                     @click="abrirObligaciones(props.row)"
-                  />
+                  >
+                    <q-tooltip>Elegir obligaciones</q-tooltip>
+                  </q-btn>
                   <q-btn
                     v-if="puedeEditar"
                     flat
-                    no-caps
                     dense
                     icon="mail"
-                    label="Notificar"
                     :aria-label="`Notificar por correo a ${props.row.nombre}`"
-                    class="accion-tonal accion-tonal--info control-touch boton-presionable q-mt-xs"
+                    class="accion-tonal accion-tonal--info control-touch boton-presionable q-ml-xs"
                     @click="abrirNotificar(props.row)"
-                  />
+                  >
+                    <q-tooltip>Notificar por correo</q-tooltip>
+                  </q-btn>
                 </template>
                 <template v-else>
                   <CumplimientoChip
@@ -333,6 +333,20 @@
                 </template>
               </q-td>
             </q-tr>
+          </template>
+
+          <template #no-data="{ message }">
+            <div class="cumplimientos-page__sin-filas">
+              <span role="status">{{ message }}</span>
+              <q-btn
+                v-if="hayFiltros"
+                flat
+                no-caps
+                :label="quitarFiltrosEtiqueta"
+                class="boton-tonal control-touch boton-presionable"
+                @click="quitarFiltros"
+              />
+            </div>
           </template>
         </q-table>
 
@@ -717,8 +731,20 @@ const MENSAJE_FALLO_LISTA =
 const MENSAJE_FALLO_TRAS_GUARDAR =
   'No se pudo actualizar el tablero. Tu cambio sí quedó guardado. Recarga la página para ver los cambios.'
 
+// Al recargar o compartir el enlace se vuelve a lo que se ve. El mes por entregar no se escribe: cambia solo.
+const actualizarUrl = () =>
+  router.replace({
+    query: {
+      ...route.query,
+      periodo: periodo.value === mesDeTrabajo() ? undefined : periodo.value,
+      semaforo: filtroSemaforo.value ?? undefined,
+      orden: orden.value === 'nombre' ? undefined : orden.value,
+    },
+  })
+
 const irAPeriodo = (nuevo) => {
   periodo.value = nuevo
+  actualizarUrl()
   pagina.value = 1
   cargar()
 }
@@ -729,12 +755,15 @@ const alBuscar = () => {
   cargar({ enSilencio: true, mensajeFallo: MENSAJE_FALLO_LISTA })
 }
 
-// Quita la búsqueda y los filtros del administrador de una vez.
+// Quita la búsqueda y los filtros del administrador de una vez. El botón desaparece: el foco pasa al inicio de la vista.
+const inicio = ref(null)
 const quitarFiltros = () => {
+  inicio.value?.focus({ preventScroll: true })
   busqueda.value = ''
   busquedaAplicada.value = ''
   filtroSemaforo.value = null
   filtroContador.value = 'todos'
+  actualizarUrl()
   pagina.value = 1
   cargar({ enSilencio: true, mensajeFallo: MENSAJE_FALLO_LISTA })
 }
@@ -745,10 +774,9 @@ const alElegirContador = (valor) => {
   cargar({ enSilencio: true, mensajeFallo: MENSAJE_FALLO_LISTA })
 }
 
-// El orden queda en la URL junto a `periodo` y `semaforo`, que se conservan tal como llegaron.
 const alElegirOrden = (valor) => {
   orden.value = valor === 'fecha_limite' ? 'fecha_limite' : 'nombre'
-  router.replace({ query: { ...route.query, orden: orden.value } })
+  actualizarUrl()
   pagina.value = 1
   cargar({ enSilencio: true, mensajeFallo: MENSAJE_FALLO_LISTA })
 }
@@ -756,6 +784,7 @@ const alElegirOrden = (valor) => {
 // Pulsar la tarjeta que ya filtra quita el filtro.
 const alSeleccionarTarjeta = (clave) => {
   filtroSemaforo.value = filtroSemaforo.value === clave ? null : clave
+  actualizarUrl()
   pagina.value = 1
   cargar({ enSilencio: true, mensajeFallo: MENSAJE_FALLO_LISTA })
 }
@@ -1011,13 +1040,13 @@ onBeforeUnmount(() => {
 }
 
 .cumplimientos-page__celda--acciones {
-  width: 130px;
-  max-width: 130px;
+  width: 106px;
+  max-width: 106px;
 }
 
 .cumplimientos-page__celda--seleccion {
-  width: 72px;
-  max-width: 72px;
+  width: 88px;
+  max-width: 88px;
 }
 
 .cumplimientos-page__recorte {
@@ -1045,6 +1074,13 @@ onBeforeUnmount(() => {
   border-radius: 12px;
 }
 
+.cumplimientos-page__sin-filas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
 .cumplimientos-page__tarjetas {
   display: flex;
   flex-direction: column;
@@ -1067,9 +1103,9 @@ onBeforeUnmount(() => {
 }
 
 .cumplimientos-page__lista-obligaciones {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 10px 24px;
   margin: 12px 0 0;
   padding: 0;
   list-style: none;
@@ -1088,6 +1124,22 @@ onBeforeUnmount(() => {
   min-width: 0;
   color: var(--dg-texto);
   overflow-wrap: anywhere;
+}
+
+/* Con varias columnas el estado va pegado a su obligación: al extremo parecería de la siguiente. */
+@media (min-width: 600px) {
+  .cumplimientos-page__lista-obligaciones li {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+  }
+
+  .cumplimientos-page__obligacion-nombre {
+    flex: 0 1 auto;
+  }
+
+  .cumplimientos-page__lista-obligaciones :deep(.cumplimiento-chip) {
+    flex-shrink: 0;
+  }
 }
 
 .cumplimientos-page__pie {

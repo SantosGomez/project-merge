@@ -244,12 +244,12 @@ describe('Grupo C: textos del menú en tú y sin ambigüedad', () => {
     )
   })
 
-  it('el menú del administrador dice «Resumen del equipo» y la pantalla se titula igual', () => {
+  it('el menú del administrador dice «Resumen del despacho» y la pantalla se titula igual', () => {
     assert.doesNotMatch(plantillaC, /Dashboard admin|dashboard admin/)
-    assert.match(layoutC, /'Resumen del equipo',\s*'Ver conteos y casos'/)
-    assert.match(layoutC, /'Ir al resumen del equipo'/)
+    assert.match(layoutC, /'Resumen del despacho',\s*'Ver conteos y casos'/)
+    assert.match(layoutC, /'Ir al resumen del despacho'/)
     const router = leerC('../src/router/index.js')
-    assert.match(router, /titulo: 'Resumen del equipo'/)
+    assert.match(router, /titulo: 'Resumen del despacho'/)
     assert.doesNotMatch(router, /titulo: 'Dashboard del administrador'/)
   })
 
