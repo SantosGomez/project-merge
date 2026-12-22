@@ -77,7 +77,26 @@ export default defineConfig((/* ctx */) => {
     devServer: {
       // vueDevtools: true,
       // https: true,
-      open: true, // opens browser window automatically
+      open: !process.env.COMPARTIR_API, // opens browser window automatically
+      // Solo al compartir las pruebas por un túnel (COMPARTIR_API = URL del backend):
+      // front y API salen por la misma dirección, en /api.
+      ...(process.env.COMPARTIR_API && {
+        allowedHosts: ['.trycloudflare.com'],
+        proxy: {
+          '^/api/': {
+            target: process.env.COMPARTIR_API,
+            rewrite: (ruta) => ruta.replace(/^\/api/, ''),
+            configure: (proxy) => {
+              // Se quita Origin solo si es la propia dirección pública; otro origen lo rechaza el backend
+              proxy.on('proxyReq', (peticion, req) => {
+                if (req.headers.origin === `https://${req.headers.host}`) {
+                  peticion.removeHeader('origin')
+                }
+              })
+            },
+          },
+        },
+      }),
     },
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#framework
