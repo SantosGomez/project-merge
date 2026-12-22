@@ -16,6 +16,7 @@
 const { query, pool, conTransaccion } = require('../config/db');
 const { normalizarRazonSocial } = require('./importarDocumentos');
 const { registrar } = require('./bitacoraSeguridad');
+const { agregarObligacionesDeTransporte } = require('../models/ClienteModel');
 
 /** Nombres de las carpetas de `##RECEPCION DE PAPELERIA_CLIENTES`, sin el prefijo numérico. */
 const NOMBRES_CANONICOS = [
@@ -255,9 +256,9 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
   await ejec('UPDATE auditorias SET Cliente = ? WHERE cliente_id IS NULL AND LOWER(Cliente) = LOWER(?)', [nombreCanonico, nombreFuente]);
   await ejec('UPDATE juntas SET cliente = ? WHERE cliente_id IS NULL AND LOWER(cliente) = LOWER(?)', [nombreCanonico, nombreFuente]);
 
-  const [datosDestino] = await ejec('SELECT clave, rfc, email, telefono FROM clientes WHERE id = ?', [destinoId]);
+  const [datosDestino] = await ejec('SELECT clave, rfc, email, telefono, transporte FROM clientes WHERE id = ?', [destinoId]);
   const [datosFuente] = await ejec(
-    'SELECT clave, rfc, email, telefono, dictaminada FROM clientes WHERE id = ?',
+    'SELECT clave, rfc, email, telefono, dictaminada, transporte FROM clientes WHERE id = ?',
     [fuenteId]
   );
   await ejec('DELETE FROM clientes WHERE id = ?', [fuenteId]);
@@ -276,7 +277,8 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
          rfc = COALESCE(NULLIF(rfc, ''), NULLIF(?, '')),
          email = COALESCE(NULLIF(email, ''), NULLIF(?, '')),
          telefono = COALESCE(NULLIF(telefono, ''), NULLIF(?, '')),
-         dictaminada = GREATEST(dictaminada, ?)
+         dictaminada = GREATEST(dictaminada, ?),
+         transporte = GREATEST(transporte, ?)
        WHERE id = ?`,
       [
         datosFuente.clave ?? '',
@@ -284,9 +286,12 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
         datosFuente.email ?? '',
         datosFuente.telefono ?? '',
         datosFuente.dictaminada,
+        datosFuente.transporte,
         destinoId,
       ]
     );
+    // Rebanada 148: si el conservado pasa a ser de transporte, recibe sus dos obligaciones.
+    if (datosFuente.transporte && datosDestino && !datosDestino.transporte) await agregarObligacionesDeTransporte(ejec, destinoId);
   }
   const descartados = [];
   if (datosFuente && datosDestino) {

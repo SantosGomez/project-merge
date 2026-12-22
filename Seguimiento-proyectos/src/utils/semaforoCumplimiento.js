@@ -205,6 +205,36 @@ export const agruparPorSeccion = (obligaciones) => {
   return [...secciones].map(([nombre, lista]) => ({ nombre, obligaciones: lista }))
 }
 
+const MESES = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+]
+
+/**
+ * Obligaciones que existen en un periodo (rebanada 148): una anual solo en el que se entrega en su mes, que es el
+ * siguiente al periodo (misma regla que aplica el backend).
+ * @param {Array<{ mes_entrega?: number|null }>} obligaciones
+ * @param {string} periodo - AAAA-MM.
+ */
+export const obligacionesDelMes = (obligaciones, periodo) => {
+  const mesDeEntrega = (Number(periodo.slice(5, 7)) % 12) + 1
+  return obligaciones.filter((o) => !o.mes_entrega || o.mes_entrega === mesDeEntrega)
+}
+
+/** @returns {string} Aviso bajo una obligación anual; vacío si es de cada mes. */
+export const textoDeEntregaAnual = (mesEntrega) =>
+  mesEntrega ? `Una vez al año: se entrega en ${MESES[mesEntrega - 1]}` : ''
+
 /**
  * Personas del despacho en dos grupos (rebanada 147): primero los auxiliares, que son a quienes más se da seguimiento.
  * @param {Array<{ id: number, nombre: string, rol: string }>} personas - en el orden en que llegan de la API.

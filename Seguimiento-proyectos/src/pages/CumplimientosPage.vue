@@ -148,7 +148,7 @@
       v-if="modoSeleccion"
       v-model="seleccion"
       :ids-pagina="idsPagina"
-      :obligaciones="catalogo"
+      :obligaciones="catalogoDelMes"
       :periodo="periodo"
       @aplicado="alAplicarMasivo"
       @cancelar="salirDeSeleccion"
@@ -481,7 +481,12 @@ import { nombreArchivoCsv } from '../utils/cumplimientosHistorial.js'
 import { useSessionStore } from '../stores/session.js'
 import { mesDePeriodo } from '../utils/honorarios.js'
 import { nivelEn } from '../utils/permisos.js'
-import { agruparPorSeccion, desplazarPeriodo, mesDeTrabajo } from '../utils/semaforoCumplimiento.js'
+import {
+  agruparPorSeccion,
+  desplazarPeriodo,
+  mesDeTrabajo,
+  obligacionesDelMes,
+} from '../utils/semaforoCumplimiento.js'
 
 /*
  * «Cumplimientos» (rebanada 104b): tablero mensual de obligaciones fiscales por cliente. Cada celda muestra el
@@ -499,6 +504,9 @@ import { agruparPorSeccion, desplazarPeriodo, mesDeTrabajo } from '../utils/sema
 const POR_PAGINA = 10
 // La tabla lleva una columna por obligación: por debajo de este ancho no cabe sin desbordar y se usan tarjetas.
 const ANCHO_MINIMO_TABLA = 1360
+// En el mes con obligaciones anuales (148) hay más de ocho; con la columna de selección hace falta más ancho.
+const ANCHO_MINIMO_TABLA_LLENA = 1440
+const OBLIGACIONES_SIN_APRETAR = 8
 const DURACION_RESALTADO_MS = 1500
 
 const $q = useQuasar()
@@ -509,7 +517,10 @@ const session = useSessionStore()
 // Solo el administrador ve todos los clientes; el backend aplica la misma regla a `contadorId` y a `totales`.
 const veTodos = computed(() => session.esAdministrador)
 const puedeEditar = computed(() => nivelEn(session, 'seguimiento', 'cumplimientos') === 'edicion')
-const usaTarjetas = computed(() => $q.screen.width < ANCHO_MINIMO_TABLA)
+const usaTarjetas = computed(() => {
+  const llena = modoSeleccion.value && obligacionesEnOrden.value.length > OBLIGACIONES_SIN_APRETAR
+  return $q.screen.width < (llena ? ANCHO_MINIMO_TABLA_LLENA : ANCHO_MINIMO_TABLA)
+})
 
 // El aviso del mes anterior (119) abre esta pantalla con `?periodo=AAAA-MM`; si no es un mes válido se ignora.
 const PERIODO_VALIDO = /^\d{4}-(0[1-9]|1[0-2])$/
@@ -594,7 +605,9 @@ const textoConteo = computed(() => {
 const sinFiltroLocal = (filas) => filas
 
 // Secciones de la tabla (146) y las obligaciones con las que empieza cada una, para dibujar su separación.
-const secciones = computed(() => agruparPorSeccion(catalogo.value))
+// Las anuales (148) solo aparecen en su mes.
+const catalogoDelMes = computed(() => obligacionesDelMes(catalogo.value, periodo.value))
+const secciones = computed(() => agruparPorSeccion(catalogoDelMes.value))
 const obligacionesEnOrden = computed(() => secciones.value.flatMap((s) => s.obligaciones))
 const iniciosDeSeccion = computed(() => new Set(secciones.value.map((s) => s.obligaciones[0].id)))
 const seccionesDeCliente = (cliente) =>
@@ -957,6 +970,8 @@ onBeforeUnmount(() => {
 }
 
 .cumplimientos-page__encabezado {
+  /* El mismo relleno lateral que las celdas: en febrero hay una columna más y las palabras largas se cortaban. */
+  padding-inline: 6px;
   white-space: normal;
   font-size: 0.75rem;
   line-height: 1.2;
@@ -965,6 +980,7 @@ onBeforeUnmount(() => {
 }
 
 .cumplimientos-page__seccion {
+  padding-inline: 6px;
   text-align: left;
   font-size: 0.8125rem;
   font-weight: 700;

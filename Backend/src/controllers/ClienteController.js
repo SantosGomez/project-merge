@@ -182,6 +182,7 @@ const ERROR_SOLO_CONTADOR_DA_DE_ALTA = buildError(
   'Pide a tu contador o a un administrador que lo dé de alta'
 );
 const ERROR_DICTAMINADA = buildError('El valor no es válido', 'dictaminada', 'Envía verdadero o falso');
+const ERROR_TRANSPORTE = buildError('El valor no es válido', 'transporte', 'Envía verdadero o falso');
 const ERROR_ROL_SIN_CARTERA = buildError(
   'Tu cuenta no puede modificar clientes de la cartera',
   'cartera de clientes',
@@ -241,6 +242,7 @@ async function crearClientePropio(req, res) {
 
   const cuerpo = req.body || {};
   if (cuerpo.dictaminada !== undefined && typeof cuerpo.dictaminada !== 'boolean') return res.status(400).json(ERROR_DICTAMINADA);
+  if (cuerpo.transporte !== undefined && typeof cuerpo.transporte !== 'boolean') return res.status(400).json(ERROR_TRANSPORTE);
   const validacion = validarDatosNuevoCliente({
     nombre: cuerpo.nombre,
     clave: cuerpo.clave,
@@ -254,7 +256,7 @@ async function crearClientePropio(req, res) {
 
   try {
     const cliente = await ClienteModel.crearEnCartera(
-      { clave, nombre: razonSocial, rfc, email, telefono, dictaminada: cuerpo.dictaminada },
+      { clave, nombre: razonSocial, rfc, email, telefono, dictaminada: cuerpo.dictaminada, transporte: cuerpo.transporte },
       Number(req.user.id)
     );
     bitacora.registrar('cliente_creado_propio', req, { clienteId: cliente.id });
@@ -265,7 +267,7 @@ async function crearClientePropio(req, res) {
 }
 
 /**
- * PATCH /clientes/propio/:id — Cambia nombre, RFC, correo, teléfono o si está dictaminada de un cliente de la cartera alcanzable
+ * PATCH /clientes/propio/:id — Cambia nombre, RFC, correo, teléfono, o si está dictaminada o es de transporte, de un cliente de la cartera alcanzable
  * (contador: la suya; auxiliar: la suya o la de su contador). Clave, estado y contadores son de administración.
  * @param {Object} req - Petición Express.
  * @param {Object} res - Respuesta Express.
@@ -285,7 +287,8 @@ async function actualizarClientePropio(req, res) {
   }
   const enviados = CAMPOS_EDITABLES_DE_CARTERA.filter((campo) => cuerpo[campo] !== undefined);
   if (cuerpo.dictaminada !== undefined && typeof cuerpo.dictaminada !== 'boolean') return res.status(400).json(ERROR_DICTAMINADA);
-  if (enviados.length === 0 && cuerpo.dictaminada === undefined) return res.status(400).json(ERROR_SIN_CAMBIOS);
+  if (cuerpo.transporte !== undefined && typeof cuerpo.transporte !== 'boolean') return res.status(400).json(ERROR_TRANSPORTE);
+  if (enviados.length === 0 && cuerpo.dictaminada === undefined && cuerpo.transporte === undefined) return res.status(400).json(ERROR_SIN_CAMBIOS);
 
   // La validación pide siempre un nombre: si no se envía, un valor de relleno deja pasar el resto de los datos.
   const validacion = validarDatosNuevoCliente({
@@ -299,6 +302,7 @@ async function actualizarClientePropio(req, res) {
   const cambios = {};
   for (const campo of enviados) cambios[campo] = validacion.datos[campo === 'nombre' ? 'razonSocial' : campo];
   if (cuerpo.dictaminada !== undefined) cambios.dictaminada = cuerpo.dictaminada;
+  if (cuerpo.transporte !== undefined) cambios.transporte = cuerpo.transporte;
 
   try {
     const cliente = await ClienteModel.actualizarDeCartera(id, cambios, req.user);

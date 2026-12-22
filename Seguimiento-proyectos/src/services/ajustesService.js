@@ -78,6 +78,7 @@ const limpiarDatos = (datos) => ({
   telefono: opcional(datos.telefono),
   // Solo viaja si el formulario lo trae (rebanada 146).
   ...(datos.dictaminada === undefined ? {} : { dictaminada: Boolean(datos.dictaminada) }),
+  ...(datos.transporte === undefined ? {} : { transporte: Boolean(datos.transporte) }),
 })
 
 /**

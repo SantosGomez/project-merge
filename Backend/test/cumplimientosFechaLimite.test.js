@@ -27,6 +27,9 @@ const DIAS_INICIALES = {
   DIOT: 17,
   'Retenciones de ISR/IVA enteradas': 17,
   'Cuotas IMSS (SUA)': 17,
+  // Rebanada 148: las dos de transporte nacen con el día 17.
+  'Estímulos de transporte': 17,
+  'Avisos de transporte': 17,
 };
 
 let servidor;

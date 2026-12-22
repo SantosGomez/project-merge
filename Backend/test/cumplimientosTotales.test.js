@@ -89,7 +89,8 @@ before(async () => {
     tokens[quien] = await iniciarSesion(servidor.puerto, cuentas[quien].correo, cuentas[quien].password);
   }
   await asignarAuxiliar(cuentas.contadorA.id, cuentas.auxiliar.id);
-  obligaciones = (await pedir('administrador', 'GET', '/cumplimientos/obligaciones')).body.obligaciones;
+  // Rebanada 148: sin las anuales, que solo existen en su mes (mayo no lo es).
+  obligaciones = (await pedir('administrador', 'GET', '/cumplimientos/obligaciones')).body.obligaciones.filter((o) => !o.mes_entrega);
 });
 
 afterEach(restablecer);

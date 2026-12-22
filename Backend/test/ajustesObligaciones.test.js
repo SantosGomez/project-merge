@@ -81,7 +81,7 @@ describe('catálogo en Ajustes (GET /ajustes/obligaciones)', () => {
       const r = await pedir(quien, 'GET', '/ajustes/obligaciones');
       assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
       const fila = r.body.obligaciones.find((o) => o.id === obligacion.id);
-      assert.deepStrictEqual(fila, { id: obligacion.id, nombre: obligacion.nombre, dia_limite: diaOriginal });
+      assert.deepStrictEqual(fila, { id: obligacion.id, nombre: obligacion.nombre, dia_limite: diaOriginal, mes_entrega: null });
       assert.ok(!r.body.obligaciones.some((o) => o.id === inactivaId), 'no lista las inactivas');
     });
   }

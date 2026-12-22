@@ -36,6 +36,7 @@ const ERROR_CLAVE_OBLIGATORIA = buildError(
   'Escribe una clave de 1 a 4 caracteres sin espacios'
 );
 const ERROR_DICTAMINADA = buildError('El valor no es válido', 'dictaminada', 'Envía verdadero o falso');
+const ERROR_TRANSPORTE = buildError('El valor no es válido', 'transporte', 'Envía verdadero o falso');
 const ERROR_ACTIVO = buildError('El valor no es válido', 'activo', 'Envía verdadero o falso');
 const ERROR_ACTIVO_SOLO_ADMIN = buildError(
   'No tienes permiso para activar o desactivar clientes',
@@ -131,6 +132,7 @@ async function listarContadores(req, res) {
 async function crearCliente(req, res) {
   const cuerpo = req.body || {};
   if (cuerpo.dictaminada !== undefined && typeof cuerpo.dictaminada !== 'boolean') return res.status(400).json(ERROR_DICTAMINADA);
+  if (cuerpo.transporte !== undefined && typeof cuerpo.transporte !== 'boolean') return res.status(400).json(ERROR_TRANSPORTE);
   const validacion = validarDatosNuevoCliente({
     nombre: cuerpo.nombre,
     clave: cuerpo.clave,
@@ -149,7 +151,7 @@ async function crearCliente(req, res) {
   }
 
   try {
-    const cliente = await ClienteModel.crearEnCatalogo({ clave, nombre: razonSocial, rfc, email, telefono, dictaminada: cuerpo.dictaminada }, contadores);
+    const cliente = await ClienteModel.crearEnCatalogo({ clave, nombre: razonSocial, rfc, email, telefono, dictaminada: cuerpo.dictaminada, transporte: cuerpo.transporte }, contadores);
     bitacora.registrar('cliente_catalogo_creado', req, { clienteId: cliente.id, contadores: contadores.length });
     return res.status(201).json({ cliente });
   } catch (error) {
@@ -158,7 +160,7 @@ async function crearCliente(req, res) {
 }
 
 /**
- * PATCH /ajustes/clientes/:id — Cambia nombre, clave, RFC, correo, teléfono, si está dictaminada o el estado (este último solo
+ * PATCH /ajustes/clientes/:id — Cambia nombre, clave, RFC, correo, teléfono, si está dictaminada o es de transporte, o el estado (este último solo
  * administrador y usuarios_de_sistema, 403 para los demás); solo se tocan los campos enviados y nunca los contadores.
  * @param {Object} req - Petición Express.
  * @param {Object} res - Respuesta Express.
@@ -175,7 +177,8 @@ async function actualizarCliente(req, res) {
   const enviados = CAMPOS_EDITABLES.filter((campo) => cuerpo[campo] !== undefined);
   if (cuerpo.activo !== undefined && typeof cuerpo.activo !== 'boolean') return res.status(400).json(ERROR_ACTIVO);
   if (cuerpo.dictaminada !== undefined && typeof cuerpo.dictaminada !== 'boolean') return res.status(400).json(ERROR_DICTAMINADA);
-  if (enviados.length === 0 && cuerpo.activo === undefined && cuerpo.dictaminada === undefined) return res.status(400).json(ERROR_SIN_CAMBIOS);
+  if (cuerpo.transporte !== undefined && typeof cuerpo.transporte !== 'boolean') return res.status(400).json(ERROR_TRANSPORTE);
+  if (enviados.length === 0 && cuerpo.activo === undefined && cuerpo.dictaminada === undefined && cuerpo.transporte === undefined) return res.status(400).json(ERROR_SIN_CAMBIOS);
 
   const actual = await ClienteModel.buscarDelCatalogo(id);
   if (!actual) return res.status(404).json(ERROR_NO_ENCONTRADO);
@@ -197,6 +200,7 @@ async function actualizarCliente(req, res) {
   }
   if (cuerpo.activo !== undefined) cambios.activo = cuerpo.activo;
   if (cuerpo.dictaminada !== undefined) cambios.dictaminada = cuerpo.dictaminada;
+  if (cuerpo.transporte !== undefined) cambios.transporte = cuerpo.transporte;
 
   try {
     const cliente = await ClienteModel.actualizarEnCatalogo(id, cambios);

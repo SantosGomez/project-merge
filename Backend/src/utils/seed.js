@@ -1268,6 +1268,17 @@ async function migrarCumplimientos() {
       await query('UPDATE cumplimiento_obligaciones SET dia_limite = ? WHERE nombre = ?', [dia, nombre]);
     }
   }
+  // Rebanada 148: empresas de transporte. `mes_entrega` NULL = cada mes; 1-12 = una vez al año, en ese mes de entrega.
+  if (!(await columnaExiste('clientes', 'transporte'))) {
+    await query('ALTER TABLE clientes ADD COLUMN transporte TINYINT(1) NOT NULL DEFAULT 0 AFTER dictaminada');
+  }
+  if (!(await columnaExiste('cumplimiento_obligaciones', 'mes_entrega'))) {
+    await query('ALTER TABLE cumplimiento_obligaciones ADD COLUMN mes_entrega TINYINT NULL');
+  }
+  // El día y el mes solo se escriben al insertarlas: el seed no pisa lo que el despacho cambie en Ajustes.
+  for (const [nombre, mesEntrega] of [['Estímulos de transporte', null], ['Avisos de transporte', 3]]) {
+    await query('INSERT IGNORE INTO cumplimiento_obligaciones (nombre, dia_limite, mes_entrega) VALUES (?, 17, ?)', [nombre, mesEntrega]);
+  }
 }
 
 // Día 17 del mes siguiente (pagos provisionales, DIOT, retenciones y cuotas del IMSS). Las demás obligaciones quedan

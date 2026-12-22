@@ -466,6 +466,7 @@ describe('GET /clientes/mi-cartera?detalle=1', () => {
       'provisional',
       'rfc',
       'telefono',
+      'transporte', // rebanada 148
     ]);
     assert.strictEqual(porId.get(solo.id).rfc, rfc);
     assert.strictEqual(porId.get(solo.id).email, 'zz_test_d@ejemplo.com');

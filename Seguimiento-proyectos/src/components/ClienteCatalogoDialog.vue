@@ -177,6 +177,21 @@
             </p>
           </div>
 
+          <div class="form-group">
+            <q-toggle
+              v-model="form.transporte"
+              color="primary"
+              label="Empresa de transporte"
+              class="control-touch"
+              aria-describedby="catalogo-cliente-transporte-ayuda"
+              :disable="guardando"
+            />
+            <p id="catalogo-cliente-transporte-ayuda" class="form-help">
+              Se le agregan «Estímulos de transporte», cada mes, y «Avisos de transporte», una vez
+              al año, en marzo.
+            </p>
+          </div>
+
           <div v-if="!esEdicion" class="form-group">
             <label for="catalogo-cliente-contadores" class="form-label"
               >Contadores (opcional)</label
@@ -333,6 +348,7 @@ const form = reactive({
   email: '',
   telefono: '',
   dictaminada: false,
+  transporte: false,
   contadores: [],
 })
 const erroresCampo = reactive({
@@ -354,6 +370,7 @@ const inicial = reactive({
   email: '',
   telefono: '',
   dictaminada: false,
+  transporte: false,
 })
 
 const hayDatosSinGuardar = computed(
@@ -467,6 +484,8 @@ watch(dialogoAbierto, (abierto) => {
   }
   form.dictaminada = props.cliente?.dictaminada ?? false
   inicial.dictaminada = form.dictaminada
+  form.transporte = props.cliente?.transporte ?? false
+  inicial.transporte = form.transporte
   form.contadores = []
   erroresCampo.contadores = null
   errorGeneral.value = ''

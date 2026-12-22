@@ -59,6 +59,9 @@
                 <q-item-label class="obligaciones-cliente__nombre">{{
                   obligacion.nombre
                 }}</q-item-label>
+                <q-item-label v-if="obligacion.mes_entrega" caption>{{
+                  textoDeEntregaAnual(obligacion.mes_entrega)
+                }}</q-item-label>
               </q-item-section>
             </q-item>
           </q-list>
@@ -106,6 +109,7 @@ import {
   obtenerObligaciones,
   obtenerObligacionesDeCliente,
 } from '../services/cumplimientosService.js'
+import { textoDeEntregaAnual } from '../utils/semaforoCumplimiento.js'
 
 /*
  * «Obligaciones del cliente» (rebanada 104a): qué obligaciones fiscales del catálogo le aplican a un cliente.

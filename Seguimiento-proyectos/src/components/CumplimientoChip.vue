@@ -12,14 +12,24 @@
   >
     <span class="cumplimiento-chip__contenido">
       <span class="cumplimiento-chip__estado">{{ etiquetaEstado }}</span>
-      <span v-if="detalle" class="cumplimiento-chip__detalle">{{ detalle }}</span>
+      <span v-if="detalle" class="cumplimiento-chip__detalle">
+        {{ semaforo.etiqueta }}
+        <template v-if="dia"
+          >· <span class="cumplimiento-chip__dia">{{ dia }}</span></template
+        >
+      </span>
     </span>
   </q-btn>
   <q-badge v-else multi-line class="cumplimiento-chip" :class="clases">
     <span v-if="nombre" class="sr-only">{{ nombre }}: </span>
     <span class="cumplimiento-chip__contenido">
       <span class="cumplimiento-chip__estado">{{ etiquetaEstado }}</span>
-      <span v-if="detalle" class="cumplimiento-chip__detalle">{{ detalle }}</span>
+      <span v-if="detalle" class="cumplimiento-chip__detalle">
+        {{ semaforo.etiqueta }}
+        <template v-if="dia"
+          >· <span class="cumplimiento-chip__dia">{{ dia }}</span></template
+        >
+      </span>
     </span>
   </q-badge>
 </template>
@@ -56,15 +66,15 @@ const etiquetaEstado = computed(() => etiquetaEstadoCumplimiento(props.celda.est
 // DD-MM de una fecha de la API (el mes ya lo da el selector del tablero).
 const diaYMes = (fecha) => fechaParaFormulario(fecha).slice(0, 5)
 
+const dia = computed(() => {
+  const { clave } = semaforo.value
+  if (clave === 'neutro' || clave === 'sin-fecha') return ''
+  return diaYMes(clave === 'cumplido' ? props.celda.fecha_cumplimiento : props.celda.fecha_limite)
+})
 const detalle = computed(() => {
   const { clave, etiqueta } = semaforo.value
   if (clave === 'neutro') return ''
-  if (clave === 'cumplido') {
-    const dia = diaYMes(props.celda.fecha_cumplimiento)
-    return dia ? `${etiqueta} · ${dia}` : etiqueta
-  }
-  if (clave === 'sin-fecha') return etiqueta
-  return `${etiqueta} · ${diaYMes(props.celda.fecha_limite)}`
+  return dia.value ? `${etiqueta} · ${dia.value}` : etiqueta
 })
 
 const clases = computed(() => [
@@ -124,6 +134,12 @@ const textoAccesible = computed(() => {
 
 .cumplimiento-chip__detalle {
   font-size: 0.75rem;
+  text-align: left;
+}
+
+/* En una columna angosta la fecha baja completa, sin partirse. */
+.cumplimiento-chip__dia {
+  white-space: nowrap;
 }
 
 .cumplimiento-chip--vencido {

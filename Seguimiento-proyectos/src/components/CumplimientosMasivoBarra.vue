@@ -147,7 +147,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 
 import { aplicarMasivo } from '../services/cumplimientosService.js'
@@ -188,6 +188,14 @@ const aplicando = ref(false)
 
 const opcionesObligacion = computed(() =>
   props.obligaciones.map((obligacion) => ({ value: obligacion.id, label: obligacion.nombre })),
+)
+
+// Al cambiar de mes, una obligación anual elegida puede dejar de existir (148).
+watch(
+  () => props.obligaciones,
+  (lista) => {
+    if (!lista.some((obligacion) => obligacion.id === obligacionId.value)) obligacionId.value = null
+  },
 )
 
 // Casilla de «todos»: marcada si toda la página está marcada, intermedia si solo algunos.

@@ -1,5 +1,5 @@
 const { query } = require('../config/db');
-const { porSeccion } = require('../config/obligaciones');
+const { porSeccion, condicionDeMes } = require('../config/obligaciones');
 
 /**
  * Lo que hace falta para notificar a un cliente sus obligaciones del mes (rebanada 147). Sin observaciones: son internas.
@@ -15,7 +15,7 @@ async function datosParaNotificar(clienteId, periodo) {
             DATE_FORMAT(cu.fecha_limite, '%Y-%m-%d') AS fecha_limite,
             DATE_FORMAT(cu.fecha_cumplimiento, '%Y-%m-%d') AS fecha_cumplimiento
      FROM cliente_obligaciones co
-     JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1
+     JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeMes(periodo)}
      LEFT JOIN cumplimientos cu ON cu.cliente_id = co.cliente_id AND cu.obligacion_id = co.obligacion_id AND cu.periodo = ?
      WHERE co.cliente_id = ? ORDER BY o.id ASC`,
     [periodo, clienteId]

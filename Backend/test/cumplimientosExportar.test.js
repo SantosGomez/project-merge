@@ -141,7 +141,8 @@ describe('GET /cumplimientos/exportar', () => {
     assert.ok(r.body.startsWith(BOM));
     const [encabezado] = leerCsv(r.body);
     assert.deepStrictEqual(encabezado.slice(0, 3), ['Cliente', 'RFC', 'Contador']);
-    const catalogo = (await pedir('contador', '/cumplimientos/obligaciones')).body.obligaciones;
+    // Rebanada 148: las anuales solo salen en su mes, y mayo no es el suyo.
+    const catalogo = (await pedir('contador', '/cumplimientos/obligaciones')).body.obligaciones.filter((o) => !o.mes_entrega);
     assert.strictEqual(encabezado.length, 3 + catalogo.length * 2);
     assert.strictEqual(encabezado[3], catalogo[0].nombre);
     assert.strictEqual(encabezado[4], `${catalogo[0].nombre}: semáforo`);

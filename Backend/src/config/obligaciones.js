@@ -3,7 +3,7 @@
  * `cumplimiento_obligaciones`; aquí solo se dice en qué sección va cada una, en qué orden y si suma los días
  * hábiles por RFC. Una obligación que no esté en la lista sale al final, en «Otros», sin días adicionales y sin pago.
  */
-const SECCIONES = Object.freeze({ fiscal: 'Parte fiscal', seguro_social: 'Seguro social', otros: 'Otros' });
+const SECCIONES = Object.freeze({ fiscal: 'Parte fiscal', seguro_social: 'Seguro social', transporte: 'Transporte', otros: 'Otros' });
 
 const OBLIGACIONES = Object.freeze([
   { nombre: 'Pago provisional de ISR', seccion: 'fiscal', diasPorRfc: true, llevaPago: true },
@@ -12,8 +12,21 @@ const OBLIGACIONES = Object.freeze([
   { nombre: 'DIOT', seccion: 'fiscal', diasPorRfc: true, llevaPago: false },
   { nombre: 'Balanza de comprobación (contabilidad electrónica)', seccion: 'fiscal', diasPorRfc: false, llevaPago: false },
   { nombre: 'Cuotas IMSS (SUA)', seccion: 'seguro_social', diasPorRfc: false, llevaPago: true },
+  { nombre: 'Avisos de transporte', seccion: 'transporte', diasPorRfc: false, llevaPago: false },
+  { nombre: 'Estímulos de transporte', seccion: 'transporte', diasPorRfc: false, llevaPago: false },
   { nombre: 'ISN (impuesto sobre nómina)', seccion: 'otros', diasPorRfc: false, llevaPago: true },
 ]);
+
+/** Rebanada 148: las que se agregan o quitan con el interruptor «Empresa de transporte» del cliente. */
+const OBLIGACIONES_DE_TRANSPORTE = Object.freeze(OBLIGACIONES.filter((o) => o.seccion === 'transporte').map((o) => o.nombre));
+
+/**
+ * Condición SQL sobre `cumplimiento_obligaciones o` (rebanada 148): una obligación anual solo existe en el periodo que
+ * se entrega en su `mes_entrega` (el mes siguiente al periodo).
+ * @param {string} periodo - AAAA-MM ya validado. El mes viaja como entero calculado aquí, no como texto recibido.
+ * @returns {string}
+ */
+const condicionDeMes = (periodo) => `(o.mes_entrega IS NULL OR o.mes_entrega = ${(Number(periodo.slice(5, 7)) % 12) + 1})`;
 
 const posicionDe = (nombre) => {
   const posicion = OBLIGACIONES.findIndex((obligacion) => obligacion.nombre === nombre);
@@ -32,4 +45,4 @@ const llevaPago = (nombre) => OBLIGACIONES[posicionDe(nombre)]?.llevaPago ?? fal
 /** Comparador de filas con `nombre`: el orden de las secciones; lo que empata conserva el orden en que llegó. */
 const porSeccion = (a, b) => posicionDe(a.nombre) - posicionDe(b.nombre);
 
-module.exports = { seccionDe, sumaDiasPorRfc, llevaPago, porSeccion };
+module.exports = { OBLIGACIONES_DE_TRANSPORTE, condicionDeMes, seccionDe, sumaDiasPorRfc, llevaPago, porSeccion };

@@ -2,7 +2,7 @@ const { query, conTransaccion } = require('../config/db');
 const { condicionDeElegibles } = require('./ClienteModel');
 const { fechasDeCorte } = require('../utils/semaforoCumplimiento');
 const { fechaLimiteDeCliente, mesDeTrabajo } = require('../utils/fechaLimiteCumplimiento');
-const { seccionDe, porSeccion } = require('../config/obligaciones');
+const { seccionDe, porSeccion, condicionDeMes } = require('../config/obligaciones');
 
 /**
  * Cumplimientos fiscales (rebanada 104a): catálogo de obligaciones y obligaciones que aplican a cada cliente.
@@ -11,21 +11,25 @@ const { seccionDe, porSeccion } = require('../config/obligaciones');
  */
 
 /**
- * @returns {Promise<Array<{ id: number, nombre: string, seccion: string }>>} Obligaciones activas del catálogo, en el
- *   orden de sus secciones (rebanada 146).
+ * @param {string|null} [periodo] - AAAA-MM: deja solo las que existen en ese periodo (rebanada 148).
+ * @returns {Promise<Array<{ id: number, nombre: string, seccion: string, mes_entrega: number|null }>>} Obligaciones activas
+ *   del catálogo, en el orden de sus secciones (rebanada 146).
  */
-async function listarObligaciones() {
-  const filas = await query('SELECT id, nombre FROM cumplimiento_obligaciones WHERE activo = 1 ORDER BY id ASC');
-  return filas.sort(porSeccion).map((fila) => ({ id: fila.id, nombre: fila.nombre, seccion: seccionDe(fila.nombre) }));
+async function listarObligaciones(periodo = null) {
+  const delMes = periodo ? ` AND ${condicionDeMes(periodo)}` : '';
+  const filas = await query(`SELECT o.id, o.nombre, o.mes_entrega FROM cumplimiento_obligaciones o WHERE o.activo = 1${delMes} ORDER BY o.id ASC`);
+  return filas
+    .sort(porSeccion)
+    .map((fila) => ({ id: fila.id, nombre: fila.nombre, seccion: seccionDe(fila.nombre), mes_entrega: fila.mes_entrega }));
 }
 
 /**
  * Rebanada 121: obligaciones activas con su día límite (día del mes siguiente; null = captura manual), para Ajustes.
- * @returns {Promise<Array<{ id: number, nombre: string, dia_limite: number|null }>>}
+ * @returns {Promise<Array<{ id: number, nombre: string, dia_limite: number|null, mes_entrega: number|null }>>}
  */
 async function listarObligacionesConDia() {
-  const filas = await query('SELECT id, nombre, dia_limite FROM cumplimiento_obligaciones WHERE activo = 1 ORDER BY id ASC');
-  return filas.map((fila) => ({ id: fila.id, nombre: fila.nombre, dia_limite: fila.dia_limite }));
+  const filas = await query('SELECT id, nombre, dia_limite, mes_entrega FROM cumplimiento_obligaciones WHERE activo = 1 ORDER BY id ASC');
+  return filas.map((fila) => ({ id: fila.id, nombre: fila.nombre, dia_limite: fila.dia_limite, mes_entrega: fila.mes_entrega }));
 }
 
 /**
@@ -125,7 +129,7 @@ function condicionDeSemaforo(semaforo, periodo, corte) {
   return {
     sql: `EXISTS (
       SELECT 1 FROM cliente_obligaciones co
-      JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1
+      JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeMes(periodo)}
       JOIN cumplimientos cu ON cu.cliente_id = co.cliente_id AND cu.obligacion_id = co.obligacion_id AND cu.periodo = ?
       WHERE co.cliente_id = clientes.id AND ${CELDA_ABIERTA} AND ${rango})`,
     params: [periodo, ...fechas],
@@ -155,7 +159,7 @@ async function totalesDelTablero(periodo, { condicion, contadorId, corte }) {
        COALESCE(SUM(cu.estado IN ('presentado', 'pagado')), 0) AS cumplidos
      FROM clientes
      JOIN cliente_obligaciones co ON co.cliente_id = clientes.id
-     JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1
+     JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeMes(periodo)}
      LEFT JOIN cumplimientos cu ON cu.cliente_id = co.cliente_id AND cu.obligacion_id = co.obligacion_id AND cu.periodo = ?
      WHERE ${donde}`,
     params
@@ -200,7 +204,7 @@ async function generarCeldasDelMes(periodo, hoy) {
     `SELECT co.cliente_id, co.obligacion_id, o.nombre, o.dia_limite, c.rfc, c.dictaminada
      FROM cliente_obligaciones co
      JOIN clientes c ON c.id = co.cliente_id AND c.activo = 1
-     JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND o.dia_limite IS NOT NULL
+     JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND o.dia_limite IS NOT NULL AND ${condicionDeMes(periodo)}
      LEFT JOIN cumplimientos cu ON cu.cliente_id = co.cliente_id AND cu.obligacion_id = co.obligacion_id AND cu.periodo = ?
      WHERE cu.id IS NULL`,
     [periodo]
@@ -253,7 +257,7 @@ async function listarTablero(periodo, usuario, { q, pagina, limite, contadorId =
   const [{ total }] = await query(`SELECT COUNT(*) AS total FROM clientes WHERE ${donde}`, params);
   // Rebanada 122: con `fecha_limite`, primero la fecha abierta más cercana del mes; sin ninguna, al final; empate por nombre.
   const fechaMasCercana = `(SELECT MIN(cu.fecha_limite) FROM cliente_obligaciones co
-      JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1
+      JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeMes(periodo)}
       JOIN cumplimientos cu ON cu.cliente_id = co.cliente_id AND cu.obligacion_id = co.obligacion_id AND cu.periodo = ?
       WHERE co.cliente_id = clientes.id AND cu.estado IN ('pendiente', 'en_proceso') AND cu.fecha_limite IS NOT NULL)`;
   const ordenSql =
@@ -273,7 +277,7 @@ async function listarTablero(periodo, usuario, { q, pagina, limite, contadorId =
             DATE_FORMAT(cu.fecha_limite, '%Y-%m-%d') AS fecha_limite,
             DATE_FORMAT(cu.fecha_cumplimiento, '%Y-%m-%d') AS fecha_cumplimiento
      FROM cliente_obligaciones co
-     JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1
+     JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeMes(periodo)}
      LEFT JOIN cumplimientos cu ON cu.cliente_id = co.cliente_id AND cu.obligacion_id = co.obligacion_id AND cu.periodo = ?
      WHERE co.cliente_id IN (${marcas})
      ORDER BY o.id ASC`,
@@ -394,7 +398,7 @@ const TOPE_EXPORTACION = 5000;
 async function exportarTablero(periodo, usuario, opciones) {
   const { total, clientes } = await listarTablero(periodo, usuario, { ...opciones, pagina: 1, limite: TOPE_EXPORTACION, conTotales: false });
   if (total > TOPE_EXPORTACION) return { demasiados: true };
-  const obligaciones = await listarObligaciones();
+  const obligaciones = await listarObligaciones(periodo);
   if (clientes.length === 0) return { obligaciones, clientes: [] };
   const marcas = clientes.map(() => '?').join(', ');
   const ids = clientes.map((cliente) => cliente.id);
@@ -429,7 +433,8 @@ async function guardarCelda(clienteId, obligacionId, periodo, datos, usuario) {
   return conTransaccion(async (ejecutar) => {
     if (!(await clienteEnAlcance(clienteId, usuario, ejecutar))) return { fueraDeAlcance: true };
     const asignada = await ejecutar(
-      `SELECT 1 FROM cliente_obligaciones co JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1
+      `SELECT 1 FROM cliente_obligaciones co
+       JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeMes(periodo)}
        WHERE co.cliente_id = ? AND co.obligacion_id = ?`,
       [clienteId, obligacionId]
     );
@@ -475,7 +480,10 @@ async function guardarCelda(clienteId, obligacionId, periodo, datos, usuario) {
  */
 async function guardarMasivo({ periodo, obligacionId, estado, fechaCumplimiento, clienteIds }, usuario) {
   return conTransaccion(async (ejecutar) => {
-    const [obligacion] = await ejecutar('SELECT nombre, dia_limite FROM cumplimiento_obligaciones WHERE id = ? AND activo = 1', [obligacionId]);
+    const [obligacion] = await ejecutar(
+      `SELECT o.nombre, o.dia_limite FROM cumplimiento_obligaciones o WHERE o.id = ? AND o.activo = 1 AND ${condicionDeMes(periodo)}`,
+      [obligacionId]
+    );
     if (!obligacion) return { obligacionInvalida: true };
     const marcas = clienteIds.map(() => '?').join(', ');
     const condicion = condicionDeElegibles(usuario);
