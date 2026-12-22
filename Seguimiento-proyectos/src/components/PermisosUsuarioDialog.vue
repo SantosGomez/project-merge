@@ -168,8 +168,8 @@
                     <q-tooltip>
                       {{
                         esAdministrador
-                          ? 'Una cuenta administradora siempre tiene acceso a Recursos Humanos.'
-                          : 'Activa o quita el acceso de esta persona a Recursos Humanos.'
+                          ? 'Una cuenta administradora siempre tiene acceso a Solicitud de Permisos.'
+                          : 'Activa o quita el acceso de esta persona a Solicitud de Permisos.'
                       }}
                     </q-tooltip>
                   </q-toggle>
@@ -237,11 +237,11 @@
               </p>
               <p v-else-if="modulo.modulo === 'rh'" class="permisos-modulo__nota">
                 <template v-if="esAdministrador">
-                  Es una cuenta administradora: siempre tiene acceso a Recursos Humanos con el rol
-                  RH. Puedes darle otro rol dentro del módulo.
+                  Es una cuenta administradora: siempre tiene acceso a Solicitud de Permisos con el
+                  rol RH. Puedes darle otro rol dentro del módulo.
                 </template>
                 <template v-else-if="!modulo.tieneAcceso">
-                  Sin acceso a Recursos Humanos. Activa «Tiene acceso» para elegir su rol y sus
+                  Sin acceso a Solicitud de Permisos. Activa «Tiene acceso» para elegir su rol y sus
                   secciones.
                 </template>
                 <template v-else>

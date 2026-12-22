@@ -43,7 +43,7 @@ export const DATOS_MODULO = Object.freeze({
     icono: 'verified_user',
   }),
   [MODULOS.rh]: Object.freeze({
-    nombre: 'Recursos Humanos',
+    nombre: 'Solicitud de Permisos',
     descripcion: 'Permisos, vacaciones e incapacidades del equipo',
     icono: 'groups',
   }),

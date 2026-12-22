@@ -19,7 +19,7 @@ const calendario = require('../controllers/rhCalendarioController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 // Recursos Humanos (rebanadas 140 y 141): solicitudes de permiso y vacaciones; 142: incapacidades. Cada ruta pide su sección del módulo `rh`.
-const MENSAJE_SIN_PERMISO = 'Sin permiso sobre Recursos Humanos: pide a un administrador que te dé acceso a esta sección';
+const MENSAJE_SIN_PERMISO = 'Sin permiso sobre Solicitud de Permisos: pide a un administrador que te dé acceso a esta sección';
 const verMisSolicitudes = requierePermiso('rh', 'mis_solicitudes', 'lectura', MENSAJE_SIN_PERMISO);
 const editarMisSolicitudes = requierePermiso('rh', 'mis_solicitudes', 'edicion', MENSAJE_SIN_PERMISO);
 const verAprobaciones = requierePermiso('rh', 'aprobaciones', 'lectura', MENSAJE_SIN_PERMISO);

@@ -13,7 +13,7 @@ export const NOMBRES_MODULO = Object.freeze({
   seguimiento: 'Seguimiento',
   documentos: 'Documentos',
   sat: 'Monitoreo SAT',
-  rh: 'Recursos Humanos',
+  rh: 'Solicitud de Permisos',
 })
 
 /** Módulos cuyo rol es el general de la cuenta: se encienden y apagan sin elegir un rol propio. */

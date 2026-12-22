@@ -18,7 +18,7 @@ const {
  */
 
 /** Nombre del módulo para los mensajes de error. */
-const NOMBRE_DE_MODULO = { seguimiento: 'Seguimiento', sat: 'Monitoreo SAT', rh: 'Recursos Humanos' };
+const NOMBRE_DE_MODULO = { seguimiento: 'Seguimiento', sat: 'Monitoreo SAT', rh: 'Solicitud de Permisos' };
 
 /** Error de validación que se detecta dentro de la transacción (el controlador lo responde con su estado). */
 class ErrorDePermisos extends Error {

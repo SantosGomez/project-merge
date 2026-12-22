@@ -612,7 +612,7 @@ const nombreDelModulo = computed(() =>
     : enSat.value
       ? 'Monitoreo SAT'
       : enRh.value
-        ? 'Recursos Humanos'
+        ? 'Solicitud de Permisos'
         : 'Seguimiento de Proyectos',
 )
 /** Opciones del menú de Recursos Humanos con acceso (formato del dock y de la barra inferior). */

@@ -74,7 +74,7 @@ const CATALOGOS_DEL_SERVIDOR = {
     { id: 1, nombre: 'Contabilidad' },
     { id: 2, nombre: 'Legal' },
     { id: 3, nombre: 'Auditoría' },
-    { id: 4, nombre: 'Recursos Humanos' },
+    { id: 4, nombre: 'Solicitud de Permisos' },
   ],
   contadores: [],
   clientes: [{ id: 1, razonSocial: 'Constructora del Norte', rfc: 'CND010101ABC' }],

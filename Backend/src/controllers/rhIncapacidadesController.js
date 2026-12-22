@@ -62,7 +62,7 @@ async function crear(req, res) {
   if (resultado.motivo === 'sin_acceso') {
     return res
       .status(400)
-      .json(buildError('Esa persona no tiene acceso a Recursos Humanos', 'la incapacidad', 'Elige a alguien de la lista de personas'));
+      .json(buildError('Esa persona no tiene acceso a Solicitud de Permisos', 'la incapacidad', 'Elige a alguien de la lista de personas'));
   }
   if (resultado.motivo === 'traslape') return res.status(409).json(traslape());
   bitacora.registrar('rh_incapacidad_registrada', req, { incapacidad_id: resultado.id, usuario_id: usuarioId, dias: datos.dias });

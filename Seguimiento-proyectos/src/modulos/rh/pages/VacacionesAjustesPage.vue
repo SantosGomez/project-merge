@@ -49,7 +49,7 @@
         :loading="cargando"
         :filter="filtro"
         :pagination="{ rowsPerPage: 10 }"
-        no-data-label="Todavía no hay personas con acceso a Recursos Humanos"
+        no-data-label="Todavía no hay personas con acceso a Solicitud de Permisos"
         no-results-label="No hay personas que coincidan con la búsqueda"
         rows-per-page-label="Filas por página"
         flat

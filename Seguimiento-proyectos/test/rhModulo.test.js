@@ -86,7 +86,7 @@ describe('139: catálogo de Recursos Humanos en el frontend', () => {
   })
 
   it('el módulo y sus secciones tienen nombre legible', () => {
-    assert.equal(NOMBRES_MODULO.rh, 'Recursos Humanos')
+    assert.equal(NOMBRES_MODULO.rh, 'Solicitud de Permisos')
     for (const seccion of Object.keys(CATALOGO.rh.secciones)) {
       assert.notEqual(nombreDeSeccion('rh', seccion), seccion, seccion)
     }
@@ -102,7 +102,7 @@ describe('139: acceso y menú de Recursos Humanos', () => {
     assert.equal(MODULOS.rh, 'rh')
     assert.equal(RUTA_RH, '/rh')
     assert.deepEqual(DATOS_MODULO.rh, {
-      nombre: 'Recursos Humanos',
+      nombre: 'Solicitud de Permisos',
       descripcion: 'Permisos, vacaciones e incapacidades del equipo',
       icono: 'groups',
     })
@@ -208,9 +208,9 @@ describe('139: diálogo «Permisos» con Recursos Humanos', () => {
     })
   })
 
-  it('el chip del directorio dice «Recursos Humanos · Empleado»', () => {
+  it('el chip del directorio dice «Solicitud de Permisos · Empleado»', () => {
     assert.deepEqual(chipsDeModulos({ modulos: [{ modulo: 'rh', rol: 'empleado' }] }), [
-      'Recursos Humanos · Empleado',
+      'Solicitud de Permisos · Empleado',
     ])
   })
 
@@ -286,7 +286,7 @@ describe('139: pantallas, rutas y menú de Recursos Humanos', () => {
       layout,
       /\{ clave: MODULOS\.rh, tieneAcceso: tieneAccesoRh\(session\), destino: RUTA_RH \}/,
     )
-    assert.match(layout, /\? 'Recursos Humanos'/)
+    assert.match(layout, /\? 'Solicitud de Permisos'/)
   })
 
   it('las opciones del menú llevan nombre accesible y el dock las muestra con tooltip', () => {
