@@ -1,5 +1,5 @@
 const { query } = require('../config/db');
-const { generarCeldasDelMes, listarTablero } = require('./CumplimientoModel');
+const { SIN_ASIGNAR, generarCeldasDelMes, listarTablero } = require('./CumplimientoModel');
 const { fechasDeCorte } = require('../utils/semaforoCumplimiento');
 const { condicionDeMes } = require('../config/obligaciones');
 
@@ -66,4 +66,18 @@ async function tableroDePersona(personaId, periodo, opciones) {
   return listarTablero(periodo, TODO_EL_DESPACHO, { ...opciones, contadorId: personaId, conTotales: true });
 }
 
-module.exports = { TODO_EL_DESPACHO, resumenPorPersona, tableroDePersona };
+/**
+ * Tablero del mes con los clientes activos que no lleva ningún contador ni auxiliar (rebanada 154).
+ * @param {string} periodo - AAAA-MM.
+ * @param {{ q: string, pagina: number, limite: number, semaforo: string|null, orden: string }} opciones - Ya validadas.
+ */
+const tableroSinAsignar = (periodo, opciones) =>
+  listarTablero(periodo, TODO_EL_DESPACHO, { ...opciones, contadorId: SIN_ASIGNAR, conTotales: true });
+
+/** Cifras del mes de esos clientes, con las mismas claves que `resumenPorPersona` salvo `capturadas`. */
+async function resumenSinAsignar(periodo) {
+  const { total, totales } = await tableroSinAsignar(periodo, { q: '', pagina: 1, limite: 1, semaforo: null, orden: 'nombre' });
+  return { clientes: total, ...totales };
+}
+
+module.exports = { TODO_EL_DESPACHO, resumenPorPersona, resumenSinAsignar, tableroDePersona, tableroSinAsignar };

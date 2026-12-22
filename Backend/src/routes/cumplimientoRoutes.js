@@ -69,7 +69,7 @@ const CUMPLIMIENTOS_O_DESPACHO = ['cumplimientos', 'resumen_despacho'];
 // GET /cumplimientos/equipo?periodo=AAAA-MM — Cifras del mes por contador y auxiliar (lectura)
 router.get('/equipo', authenticateToken, requierePermiso('seguimiento', CUMPLIMIENTOS_O_DESPACHO, 'lectura'), asyncHandler(resumenDelEquipo));
 
-// GET /cumplimientos/equipo/:usuarioId?periodo=AAAA-MM — Clientes de una persona con sus obligaciones (lectura)
+// GET /cumplimientos/equipo/:usuarioId?periodo=AAAA-MM — Clientes de una persona (o `sin-asignar`) con sus obligaciones (lectura)
 router.get('/equipo/:usuarioId', authenticateToken, requierePermiso('seguimiento', CUMPLIMIENTOS_O_DESPACHO, 'lectura'), asyncHandler(tableroDelEquipo));
 
 // GET /cumplimientos/clientes/:clienteId/notificacion?periodo=AAAA-MM — Vista previa del correo al cliente (edición)

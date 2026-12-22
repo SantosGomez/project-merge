@@ -136,19 +136,41 @@ function condicionDeSemaforo(semaforo, periodo, corte) {
   };
 }
 
+/** Valor de `contadorId` para los clientes que no lleva ningún contador ni auxiliar (rebanada 154). */
+const SIN_ASIGNAR = 'sin-asignar';
+
+/**
+ * Condición de un cliente en la cartera de una persona o, con `SIN_ASIGNAR`, en la de ningún contador ni auxiliar.
+ * @param {number|string} contadorId - Id de la persona o `SIN_ASIGNAR`.
+ */
+function condicionDeCartera(contadorId) {
+  if (contadorId === SIN_ASIGNAR) {
+    return {
+      sql: `NOT EXISTS (SELECT 1 FROM cliente_contador cf JOIN usuarios uf ON uf.id = cf.usuario_id
+        WHERE cf.cliente_id = clientes.id AND uf.rol IN ('auxiliar', 'contador'))`,
+      params: [],
+    };
+  }
+  return {
+    sql: 'EXISTS (SELECT 1 FROM cliente_contador cf WHERE cf.cliente_id = clientes.id AND cf.usuario_id = ?)',
+    params: [contadorId],
+  };
+}
+
 /**
  * Totales del mes por obligación (celdas, no clientes) de los clientes activos del alcance, sin búsqueda ni página.
  * `pendientes` es todo lo que falta cumplir (incluye vencidas, por vencer y sin fecha); no aplica no cuenta en nada.
  * @param {string} periodo - AAAA-MM.
- * @param {{ condicion: { sql: string, params: Array }, contadorId: number|null, corte: { hoy: string, limitePronto: string } }} datos
+ * @param {{ condicion: { sql: string, params: Array }, contadorId: number|string|null, corte: { hoy: string, limitePronto: string } }} datos
  * @returns {Promise<{ vencidos: number, porVencer: number, sinFecha: number, pendientes: number, cumplidos: number }>}
  */
 async function totalesDelTablero(periodo, { condicion, contadorId, corte }) {
   let donde = `clientes.activo = 1 AND ${condicion.sql}`;
   const params = [corte.hoy, corte.hoy, corte.limitePronto, periodo, ...condicion.params];
   if (contadorId !== null) {
-    donde += ' AND EXISTS (SELECT 1 FROM cliente_contador cf WHERE cf.cliente_id = clientes.id AND cf.usuario_id = ?)';
-    params.push(contadorId);
+    const cartera = condicionDeCartera(contadorId);
+    donde += ` AND ${cartera.sql}`;
+    params.push(...cartera.params);
   }
   const [fila] = await query(
     `SELECT
@@ -227,8 +249,8 @@ async function generarCeldasDelMes(periodo, hoy) {
  * activas con la fila del periodo si existe (si no, `pendiente` sin fechas). Un cliente sin obligaciones sale con lista vacía.
  * @param {string} periodo - AAAA-MM ya validado.
  * @param {{ id: number|string, rol: string }} usuario - `req.user`.
- * @param {{ q: string, pagina: number, limite: number, contadorId?: number|null, semaforo?: string|null, conTotales?: boolean, orden?: 'nombre'|'fecha_limite' }} opciones
- *   Ya acotadas y validadas por el controlador (`contadorId` y `conTotales` solo con alcance total).
+ * @param {{ q: string, pagina: number, limite: number, contadorId?: number|string|null, semaforo?: string|null, conTotales?: boolean, orden?: 'nombre'|'fecha_limite' }} opciones
+ *   Ya acotadas y validadas por el controlador (`contadorId`, que puede ser `SIN_ASIGNAR`, y `conTotales` solo con alcance total).
  * @param {Date} [hoy] - Fecha local de hoy (se inyecta en pruebas).
  * @returns {Promise<{ total: number, clientes: Array<Object>, totales?: Object }>}
  */
@@ -239,8 +261,9 @@ async function listarTablero(periodo, usuario, { q, pagina, limite, contadorId =
   let donde = `clientes.activo = 1 AND ${condicion.sql}`;
   const params = [...condicion.params];
   if (contadorId !== null) {
-    donde += ' AND EXISTS (SELECT 1 FROM cliente_contador cf WHERE cf.cliente_id = clientes.id AND cf.usuario_id = ?)';
-    params.push(contadorId);
+    const cartera = condicionDeCartera(contadorId);
+    donde += ` AND ${cartera.sql}`;
+    params.push(...cartera.params);
   }
   if (q) {
     donde += " AND (clientes.nombre LIKE ? OR clientes.clave LIKE ?)";
@@ -546,6 +569,7 @@ async function guardarMasivo({ periodo, obligacionId, estado, fechaCumplimiento,
 }
 
 module.exports = {
+  SIN_ASIGNAR,
   listarContadoresConClientes,
   listarObligaciones,
   listarObligacionesConDia,

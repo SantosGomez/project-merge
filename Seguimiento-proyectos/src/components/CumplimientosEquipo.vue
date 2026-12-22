@@ -44,7 +44,7 @@
       tabindex="-1"
       class="cumplimientos-equipo__titulo"
     >
-      {{ persona ? `Cumplimientos de ${persona.nombre}` : 'Cumplimientos por persona' }}
+      {{ textoDelTitulo }}
     </h2>
 
     <div v-if="cargando" role="status">
@@ -60,10 +60,8 @@
         Las cifras son de los clientes asignados a cada persona. «Capturó» son las obligaciones del
         mes que esa persona guardó, de cualquier cliente. Elige un nombre para ver a sus clientes.
       </p>
-      <div class="cumplimientos-equipo__filtro">
-        <span>Los clientes sin contador ni auxiliar no aparecen en esta lista.</span>
+      <div v-if="veTodos" class="cumplimientos-equipo__filtro">
         <q-btn
-          v-if="veTodos"
           flat
           no-caps
           label="Ver todos los vencidos"
@@ -82,7 +80,7 @@
               padding="4px 0"
               :ripple="false"
               class="persona__nombre control-touch boton-presionable"
-              :aria-label="`Ver los cumplimientos de ${p.nombre}`"
+              :aria-label="`Ver los cumplimientos de ${enFrase(p)}`"
               @click="elegir(p)"
             >
               <span>
@@ -92,7 +90,7 @@
             </q-btn>
             <dl class="persona__cifras">
               <div
-                v-for="cifra in CIFRAS"
+                v-for="cifra in cifrasDe(p)"
                 :key="cifra.clave"
                 class="persona__cifra"
                 :class="p[cifra.clave] > 0 ? cifra.clase : ''"
@@ -111,6 +109,10 @@
 
     <!-- Una persona: sus clientes, solo de consulta. -->
     <template v-else>
+      <p v-if="persona.id === SIN_ASIGNAR" class="cumplimientos-equipo__ayuda">
+        Estos clientes no tienen contador ni auxiliar. Un administrador puede asignarles un contador
+        en Ajustes, pestaña «Clientes».
+      </p>
       <CumplimientosTotales :totales="totales" :activa="semaforo" @seleccionar="filtrar" />
       <div v-if="semaforo" class="cumplimientos-equipo__filtro">
         <span role="status">{{
@@ -130,7 +132,9 @@
         {{
           semaforo
             ? 'No hay clientes con ese filtro en este mes.'
-            : `${persona.nombre} no tiene clientes activos asignados.`
+            : persona.id === SIN_ASIGNAR
+              ? 'Todos los clientes activos tienen contador o auxiliar.'
+              : `${persona.nombre} no tiene clientes activos asignados.`
         }}
       </p>
       <q-card
@@ -208,7 +212,12 @@ import {
   obtenerTableroDePersona,
 } from '../services/cumplimientosService.js'
 import { mesDePeriodo } from '../utils/honorarios.js'
-import { agruparPersonas, desplazarPeriodo, mesDeTrabajo } from '../utils/semaforoCumplimiento.js'
+import {
+  SIN_ASIGNAR,
+  agruparPersonas,
+  desplazarPeriodo,
+  mesDeTrabajo,
+} from '../utils/semaforoCumplimiento.js'
 
 /*
  * Pestaña «Cumplimientos» de «Resumen del despacho» (rebanada 147): las cifras del mes de cada auxiliar y contador, y al
@@ -236,6 +245,8 @@ const MENSAJE_FALLO_LISTA =
 const $q = useQuasar()
 const periodo = ref(mesDeTrabajo())
 const personas = ref([])
+// Cifras de los clientes que no lleva nadie (154); null si el servidor no las manda.
+const sinAsignar = ref(null)
 const persona = ref(null)
 const clientes = ref([])
 const totales = ref(null)
@@ -247,7 +258,13 @@ const errorCarga = ref('')
 const titulo = ref(null)
 
 const mesDeEntrega = computed(() => mesDePeriodo(desplazarPeriodo(periodo.value, 1)).toLowerCase())
-const grupos = computed(() => agruparPersonas(personas.value))
+const grupos = computed(() => agruparPersonas(personas.value, sinAsignar.value))
+// Nadie «captura» como «sin asignar»: esa fila va sin esa cifra.
+const cifrasDe = (p) => CIFRAS.filter((cifra) => p[cifra.clave] !== undefined)
+const enFrase = (p) => (p.id === SIN_ASIGNAR ? 'los clientes sin asignar' : p.nombre)
+const textoDelTitulo = computed(() =>
+  persona.value ? `Cumplimientos de ${enFrase(persona.value)}` : 'Cumplimientos por persona',
+)
 const totalPaginas = computed(() => Math.max(1, Math.ceil(total.value / POR_PAGINA)))
 const textoClientes = (cantidad) =>
   cantidad === 0
@@ -286,9 +303,10 @@ const cargar = async ({ enSilencio = false, mensajeFallo = null } = {}) => {
       total.value = datos.total
       totales.value = datos.totales
     } else {
-      const lista = await obtenerResumenPorPersona(periodo.value)
+      const resumen = await obtenerResumenPorPersona(periodo.value)
       if (esta !== ultimaPeticion) return
-      personas.value = lista
+      personas.value = resumen.personas
+      sinAsignar.value = resumen.sinAsignar
     }
     errorCarga.value = ''
   } catch (fallo) {
@@ -437,6 +455,11 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', alCambiar
   font-weight: 600;
   text-align: left;
   overflow-wrap: anywhere;
+}
+
+/* Quasar centra el contenido del botón: un nombre de dos líneas quedaba centrado. */
+.persona__nombre :deep(.q-btn__content) {
+  text-align: left;
 }
 
 .persona__clientes {

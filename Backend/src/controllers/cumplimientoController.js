@@ -224,28 +224,36 @@ const ERROR_PERSONA = buildError('No se encontró a la persona', 'la persona', '
 /** Los cumplimientos por persona son del administrador y del contador con «Resumen del despacho» (rebanada 147). */
 const veDespacho = async (req) => veTodosLosClientes(req.user) || (await nivelDeDespacho(req)) !== 'sin_acceso';
 
-/** GET /cumplimientos/equipo?periodo=AAAA-MM — Cifras del mes de cada contador y auxiliar (rebanada 147). */
+/**
+ * GET /cumplimientos/equipo?periodo=AAAA-MM — Cifras del mes de cada contador y auxiliar (rebanada 147) y, en
+ * `sin_asignar`, las de los clientes que no lleva ninguno (rebanada 154).
+ */
 async function resumenDelEquipo(req, res) {
   if (!(await veDespacho(req))) return res.status(403).json(ERROR_SOLO_DESPACHO);
   const { periodo } = req.query;
   if (!esMesValido(periodo)) return res.status(400).json(ERROR_PERIODO);
-  return res.status(200).json({ periodo, personas: await CumplimientoEquipoModel.resumenPorPersona(periodo) });
+  const personas = await CumplimientoEquipoModel.resumenPorPersona(periodo);
+  return res.status(200).json({ periodo, personas, sin_asignar: await CumplimientoEquipoModel.resumenSinAsignar(periodo) });
 }
 
 /**
  * GET /cumplimientos/equipo/:usuarioId?periodo=AAAA-MM — Tablero, solo de consulta, con los clientes de la cartera de una
- * persona (rebanada 147). Acepta `q`, `semaforo`, `orden`, `pagina` y `limite` como el tablero del mes.
+ * persona (rebanada 147) o, con `sin-asignar` en lugar del id, los que no lleva nadie (rebanada 154). Acepta `q`, `semaforo`, `orden`, `pagina` y `limite` como el tablero del mes.
  */
 async function tableroDelEquipo(req, res) {
   if (!(await veDespacho(req))) return res.status(403).json(ERROR_SOLO_DESPACHO);
-  const personaId = parseCounterId(req.params.usuarioId);
-  if (personaId === null) return res.status(400).json(ERROR_PERSONA);
+  const sinAsignar = req.params.usuarioId === CumplimientoModel.SIN_ASIGNAR;
+  const personaId = sinAsignar ? null : parseCounterId(req.params.usuarioId);
+  if (!sinAsignar && personaId === null) return res.status(400).json(ERROR_PERSONA);
   const filtros = leerFiltrosTablero(req);
   if (filtros.error) return res.status(filtros.estado).json(filtros.error);
   const { periodo, q, semaforo, orden } = filtros;
   const pagina = acotar(req.query.pagina, 1, Number.MAX_SAFE_INTEGER, 1);
   const limite = acotar(req.query.limite, 1, LIMITE_MAXIMO, LIMITE_POR_OMISION);
-  const tablero = await CumplimientoEquipoModel.tableroDePersona(personaId, periodo, { q, semaforo, orden, pagina, limite });
+  const opciones = { q, semaforo, orden, pagina, limite };
+  const tablero = sinAsignar
+    ? await CumplimientoEquipoModel.tableroSinAsignar(periodo, opciones)
+    : await CumplimientoEquipoModel.tableroDePersona(personaId, periodo, opciones);
   if (!tablero) return res.status(404).json(ERROR_PERSONA);
   return res.status(200).json({ periodo, pagina, limite, ...tablero });
 }

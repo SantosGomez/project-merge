@@ -235,14 +235,18 @@ export const obligacionesDelMes = (obligaciones, periodo) => {
 export const textoDeEntregaAnual = (mesEntrega) =>
   mesEntrega ? `Una vez al año: se entrega en ${MESES[mesEntrega - 1]}` : ''
 
+/** Lo que va en lugar del id de una persona para los clientes que no lleva ningún contador ni auxiliar (154). */
+export const SIN_ASIGNAR = 'sin-asignar'
+
 /**
  * Personas del despacho en dos grupos (rebanada 147): primero los auxiliares, que son a quienes más se da seguimiento.
  * En cada grupo, primero quien tiene más vencidos y luego más por vencer; los empates conservan su orden.
- * Un grupo sin vencidos pasa después del que sí tiene.
+ * Un grupo sin vencidos pasa después del que sí tiene. Los clientes sin asignar, si hay, son un tercer grupo de una fila.
  * @param {Array<{ id: number, nombre: string, rol: string }>} personas - en el orden en que llegan de la API.
+ * @param {{ clientes: number, vencidos: number }|null} [sinAsignar] - cifras de los clientes que no lleva nadie.
  * @returns {Array<{ nombre: string, personas: Array<Object> }>} sin los grupos vacíos.
  */
-export const agruparPersonas = (personas) => {
+export const agruparPersonas = (personas, sinAsignar = null) => {
   const porUrgencia = [...personas].sort(
     (a, b) => b.vencidos - a.vencidos || b.porVencer - a.porVencer,
   )
@@ -251,6 +255,13 @@ export const agruparPersonas = (personas) => {
   return [
     { nombre: 'Auxiliares', personas: porUrgencia.filter((p) => p.rol === 'auxiliar') },
     { nombre: 'Contadores', personas: porUrgencia.filter((p) => p.rol !== 'auxiliar') },
+    {
+      nombre: 'Sin asignar',
+      personas:
+        sinAsignar?.clientes > 0
+          ? [{ ...sinAsignar, id: SIN_ASIGNAR, nombre: 'Clientes sin contador ni auxiliar' }]
+          : [],
+    },
   ]
     .filter((grupo) => grupo.personas.length > 0)
     .sort((a, b) => tieneVencidos(b) - tieneVencidos(a))

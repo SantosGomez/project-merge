@@ -159,6 +159,37 @@ describe('GET /cumplimientos/equipo', () => {
     assert.deepStrictEqual(filtrado.body.clientes.map((c) => c.id), [vencido.id]);
   });
 
+  test('«sin asignar»: clientes activos sin contador ni auxiliar, en el resumen y en su propio tablero', async () => {
+    await fijar('apoyo', 'resumen_despacho', 'lectura');
+    const rutaDetalle = `/cumplimientos/equipo/sin-asignar?periodo=${PERIODO}&limite=100`;
+    const leerCifras = async () => (await pedir('apoyo', 'GET', `/cumplimientos/equipo?periodo=${PERIODO}`)).body.sin_asignar;
+    // La base local puede traer clientes sin asignar: se compara lo que agrega esta prueba.
+    const antes = await leerCifras();
+    const suelto = await clienteCon(null, [0, 1, 2]);
+    await capturar(suelto, 0, 'pendiente', { limite: AYER });
+    await capturar(suelto, 1, 'presentado', { cumplida: AYER });
+    // Quien lo lleva no es contador ni auxiliar: tampoco sale en la lista por persona.
+    const deRecepcion = await clienteCon(cuentas.recepcion.id, [0]);
+    await capturar(deRecepcion, 0, 'pendiente', { limite: AYER });
+    const asignado = await clienteCon(cuentas.auxiliar.id, [0]);
+    await capturar(asignado, 0, 'pendiente', { limite: AYER });
+    await clienteCon(null, [0], { activo: false });
+
+    const despues = await leerCifras();
+    const agregado = Object.fromEntries(Object.keys(despues).map((clave) => [clave, despues[clave] - antes[clave]]));
+    assert.deepStrictEqual(agregado, { clientes: 2, vencidos: 2, porVencer: 0, sinFecha: 1, pendientes: 3, cumplidos: 1 });
+
+    const detalle = await pedir('apoyo', 'GET', `${rutaDetalle}&semaforo=vencido`);
+    assert.strictEqual(detalle.statusCode, 200);
+    const ids = detalle.body.clientes.map((c) => c.id);
+    assert.ok(ids.includes(suelto.id) && ids.includes(deRecepcion.id));
+    assert.ok(!ids.includes(asignado.id));
+    assert.strictEqual(detalle.body.totales.vencidos, despues.vencidos);
+    const todos = await pedir('apoyo', 'GET', rutaDetalle);
+    assert.strictEqual(todos.body.total, despues.clientes);
+    assert.strictEqual((await pedir('contador', 'GET', rutaDetalle)).statusCode, 403);
+  });
+
   test('valida el mes y la persona', async () => {
     assert.strictEqual((await pedir('administrador', 'GET', '/cumplimientos/equipo?periodo=mayo')).statusCode, 400);
     assert.strictEqual((await pedir('administrador', 'GET', `/cumplimientos/equipo/abc?periodo=${PERIODO}`)).statusCode, 400);

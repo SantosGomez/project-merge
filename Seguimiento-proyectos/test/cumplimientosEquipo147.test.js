@@ -21,7 +21,10 @@ describe('servicio', () => {
 
   it('pide las cifras del equipo y el tablero de una persona', async () => {
     const equipo = conRespuesta({ personas: [{ id: 1 }] })
-    assert.deepEqual(await equipo.servicio.obtenerResumenPorPersona('2026-11'), [{ id: 1 }])
+    assert.deepEqual(await equipo.servicio.obtenerResumenPorPersona('2026-11'), {
+      personas: [{ id: 1 }],
+      sinAsignar: null,
+    })
     assert.deepEqual(equipo.pedidos[0], [
       'get',
       '/cumplimientos/equipo',
@@ -88,6 +91,18 @@ describe('agruparPersonas', () => {
       ],
     )
     assert.deepEqual(agruparPersonas([]), [])
+  })
+
+  it('los clientes sin asignar son una fila aparte, solo si hay, y suben si tienen vencidos (154)', () => {
+    const alDia = [{ id: 1, rol: 'contador', vencidos: 0, porVencer: 0 }]
+    const nombres = (sinAsignar) => agruparPersonas(alDia, sinAsignar).map((g) => g.nombre)
+    assert.deepEqual(nombres(null), ['Contadores'])
+    assert.deepEqual(nombres({ clientes: 0, vencidos: 0 }), ['Contadores'])
+    assert.deepEqual(nombres({ clientes: 2, vencidos: 0 }), ['Contadores', 'Sin asignar'])
+    assert.deepEqual(nombres({ clientes: 2, vencidos: 1 }), ['Sin asignar', 'Contadores'])
+    assert.deepEqual(agruparPersonas([], { clientes: 2, vencidos: 1 })[0].personas, [
+      { id: 'sin-asignar', nombre: 'Clientes sin contador ni auxiliar', clientes: 2, vencidos: 1 },
+    ])
   })
 })
 

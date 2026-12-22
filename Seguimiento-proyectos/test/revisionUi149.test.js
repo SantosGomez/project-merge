@@ -59,9 +59,10 @@ describe('pantallas', () => {
     )
   })
 
-  it('Resumen: avisa qué clientes no salen y solo enlaza a quien puede verlos todos', () => {
+  it('Resumen: ya no hay clientes fuera de la lista (154) y solo enlaza a quien puede verlos todos', () => {
     const equipo = leer('../src/components/CumplimientosEquipo.vue')
-    assert.match(equipo, /Los clientes sin contador ni auxiliar no aparecen en esta lista/)
+    assert.doesNotMatch(equipo, /no aparecen en esta lista/)
+    assert.match(equipo, /agruparPersonas\(personas\.value, sinAsignar\.value\)/)
     assert.match(equipo, /v-if="veTodos"[\s\S]*?name: 'cumplimientos'/)
     assert.match(leer('../src/pages/AdminDashboardPage.vue'), /:ve-todos="veCumplimientos"/)
   })

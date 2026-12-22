@@ -181,17 +181,18 @@ export const crearCumplimientosService = (opciones = {}) => {
   /**
    * GET /cumplimientos/equipo (147): cifras del mes de cada contador y auxiliar, para «Resumen del despacho».
    * @param {string} periodo - AAAA-MM.
-   * @returns {Promise<Array<Object>>} personas con `clientes`, `vencidos`, `porVencer`, `pendientes`, `cumplidos` y `capturadas`.
+   * @returns {Promise<{ personas: Array<Object>, sinAsignar: Object|null }>} personas con `clientes`, `vencidos`, `porVencer`,
+   *   `pendientes`, `cumplidos` y `capturadas`; `sinAsignar` (154), lo mismo sin `capturadas`, de los clientes que no lleva nadie.
    */
   const obtenerResumenPorPersona = async (periodo) => {
     const { data } = await api.get('/cumplimientos/equipo', { params: { periodo } })
     if (!Array.isArray(data?.personas)) throw crearErrorInesperado('los cumplimientos del equipo')
-    return data.personas
+    return { personas: data.personas, sinAsignar: data.sin_asignar ?? null }
   }
 
   /**
    * GET /cumplimientos/equipo/:usuarioId (147): clientes de una persona con sus obligaciones del mes, solo de consulta.
-   * @param {number} usuarioId
+   * @param {number|string} usuarioId - id de la persona o `sin-asignar` (154).
    * @param {{ periodo: string, pagina: number, limite: number, semaforo?: string|null }} consulta
    * @returns {Promise<{ total: number, clientes: Object[], totales: Object }>}
    */
