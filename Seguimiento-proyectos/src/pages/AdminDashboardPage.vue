@@ -40,6 +40,9 @@
                 <template v-else>tu equipo (tu contador y los demás auxiliares)</template>
                 en cada estado y selecciona uno para ver sus casos.
               </p>
+              <p v-else-if="pestana === 'cumplimientos'" class="dashboard-page__lead">
+                {{ TEXTO_AYUDA_CUMPLIMIENTOS }}
+              </p>
               <p v-else class="dashboard-page__lead">
                 Revisa el avance de tus auditorías: sus indicadores, en qué fase va cada una y qué
                 vence después. Haz clic en una auditoría para abrir su ficha.
@@ -49,6 +52,9 @@
               <p v-if="pestana === 'casos'" class="dashboard-page__lead">
                 Revisa cuántos casos importantes tiene cada contador en cada estado y selecciona uno
                 para ver sus casos.
+              </p>
+              <p v-else-if="pestana === 'cumplimientos'" class="dashboard-page__lead">
+                {{ TEXTO_AYUDA_CUMPLIMIENTOS }}
               </p>
               <p v-else class="dashboard-page__lead">
                 Revisa el avance de todas las auditorías: sus indicadores, en qué fase va cada una y
@@ -189,6 +195,12 @@
               <q-tab name="casos" icon="assignment" label="Casos"> </q-tab>
               <q-tab v-show="veAuditorias" name="auditorias" icon="fact_check" label="Auditorías">
               </q-tab>
+              <q-tab
+                v-if="veCumplimientosDelEquipo"
+                name="cumplimientos"
+                icon="event_available"
+                label="Cumplimientos"
+              />
             </q-tabs>
 
             <!-- keep-alive: al cambiar de pestaña no se pierde el contador elegido en «Casos» -->
@@ -358,6 +370,14 @@
               <q-tab-panel name="auditorias" class="dashboard-page__panel">
                 <TableroAuditorias ref="tablero" />
               </q-tab-panel>
+
+              <q-tab-panel
+                v-if="veCumplimientosDelEquipo"
+                name="cumplimientos"
+                class="dashboard-page__panel"
+              >
+                <CumplimientosEquipo :puede-notificar="puedeNotificarClientes" />
+              </q-tab-panel>
             </q-tab-panels>
           </div>
         </div>
@@ -441,6 +461,7 @@ import AvisoCumplimientos from '../components/AvisoCumplimientos.vue'
 import AvisoSoloLectura from '../components/AvisoSoloLectura.vue'
 import CaseFormDialog from '../components/CaseFormDialog.vue'
 import CounterCountsRow from '../components/CounterCountsRow.vue'
+import CumplimientosEquipo from '../components/CumplimientosEquipo.vue'
 import DetalleContador from '../components/DetalleContador.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorState from '../components/ErrorState.vue'
@@ -548,10 +569,21 @@ const puedeAsignarAuditoria = computed(
     puedeEditar.value &&
     nivelEn(session, 'seguimiento', 'auditorias') === 'edicion',
 )
-const PESTANAS = ['casos', 'auditorias']
+// Rebanada 147: cumplimientos de cada persona, para el administrador y el contador con «Resumen del despacho».
+const TEXTO_AYUDA_CUMPLIMIENTOS =
+  'Revisa cómo va cada auxiliar y contador con las obligaciones fiscales de sus clientes.'
+const veCumplimientosDelEquipo = computed(() => veCumplimientos.value || veDespacho.value)
+const puedeNotificarClientes = computed(
+  () =>
+    editaDespacho.value ||
+    (session.esAdministrador && nivelEn(session, 'seguimiento', 'cumplimientos') === 'edicion'),
+)
+const PESTANAS = ['casos', 'auditorias', 'cumplimientos']
 const pestana = computed({
   get: () =>
-    PESTANAS.includes(route.query.tab) && (route.query.tab !== 'auditorias' || veAuditorias.value)
+    PESTANAS.includes(route.query.tab) &&
+    (route.query.tab !== 'auditorias' || veAuditorias.value) &&
+    (route.query.tab !== 'cumplimientos' || veCumplimientosDelEquipo.value)
       ? route.query.tab
       : 'casos',
   set: (valor) => router.replace({ query: { ...route.query, tab: valor } }),

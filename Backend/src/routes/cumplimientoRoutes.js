@@ -12,7 +12,10 @@ const {
   guardarMasivo,
   exportarTablero,
   historialDeCelda,
+  resumenDelEquipo,
+  tableroDelEquipo,
 } = require('../controllers/cumplimientoController');
+const { verNotificacion, enviarNotificacion } = require('../controllers/cumplimientoNotificarController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 // Cumplimientos fiscales (rebanada 104a). El alcance por cartera lo aplica el controlador.
@@ -57,6 +60,32 @@ router.put(
   authenticateToken,
   requierePermiso('seguimiento', 'cumplimientos', 'edicion'),
   asyncHandler(guardarObligacionesDelCliente)
+);
+
+// Rebanada 147: «Resumen del despacho» consulta los cumplimientos de cada persona y notifica a cualquier cliente. La sección
+// abre la ruta; el controlador comprueba qué personas y clientes alcanza quien pide.
+const CUMPLIMIENTOS_O_DESPACHO = ['cumplimientos', 'resumen_despacho'];
+
+// GET /cumplimientos/equipo?periodo=AAAA-MM — Cifras del mes por contador y auxiliar (lectura)
+router.get('/equipo', authenticateToken, requierePermiso('seguimiento', CUMPLIMIENTOS_O_DESPACHO, 'lectura'), asyncHandler(resumenDelEquipo));
+
+// GET /cumplimientos/equipo/:usuarioId?periodo=AAAA-MM — Clientes de una persona con sus obligaciones (lectura)
+router.get('/equipo/:usuarioId', authenticateToken, requierePermiso('seguimiento', CUMPLIMIENTOS_O_DESPACHO, 'lectura'), asyncHandler(tableroDelEquipo));
+
+// GET /cumplimientos/clientes/:clienteId/notificacion?periodo=AAAA-MM — Vista previa del correo al cliente (edición)
+router.get(
+  '/clientes/:clienteId/notificacion',
+  authenticateToken,
+  requierePermiso('seguimiento', CUMPLIMIENTOS_O_DESPACHO, 'edicion'),
+  asyncHandler(verNotificacion)
+);
+
+// POST /cumplimientos/clientes/:clienteId/notificacion — Envía el correo al cliente (edición)
+router.post(
+  '/clientes/:clienteId/notificacion',
+  authenticateToken,
+  requierePermiso('seguimiento', CUMPLIMIENTOS_O_DESPACHO, 'edicion'),
+  asyncHandler(enviarNotificacion)
 );
 
 module.exports = router;

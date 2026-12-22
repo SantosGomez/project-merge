@@ -206,6 +206,17 @@ export const agruparPorSeccion = (obligaciones) => {
 }
 
 /**
+ * Personas del despacho en dos grupos (rebanada 147): primero los auxiliares, que son a quienes más se da seguimiento.
+ * @param {Array<{ id: number, nombre: string, rol: string }>} personas - en el orden en que llegan de la API.
+ * @returns {Array<{ nombre: string, personas: Array<Object> }>} sin los grupos vacíos.
+ */
+export const agruparPersonas = (personas) =>
+  [
+    { nombre: 'Auxiliares', personas: personas.filter((p) => p.rol === 'auxiliar') },
+    { nombre: 'Contadores', personas: personas.filter((p) => p.rol !== 'auxiliar') },
+  ].filter((grupo) => grupo.personas.length > 0)
+
+/**
  * Valores del formulario de captura a partir de una celda de la API (fechas como DD-MM-AAAA).
  * @param {{ estado: string, fecha_limite: string|null, fecha_cumplimiento: string|null, observaciones: string|null }} celda
  */

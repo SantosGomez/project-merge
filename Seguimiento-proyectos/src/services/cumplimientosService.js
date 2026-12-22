@@ -178,7 +178,70 @@ export const crearCumplimientosService = (opciones = {}) => {
     return data.historial
   }
 
+  /**
+   * GET /cumplimientos/equipo (147): cifras del mes de cada contador y auxiliar, para «Resumen del despacho».
+   * @param {string} periodo - AAAA-MM.
+   * @returns {Promise<Array<Object>>} personas con `clientes`, `vencidos`, `porVencer`, `pendientes`, `cumplidos` y `capturadas`.
+   */
+  const obtenerResumenPorPersona = async (periodo) => {
+    const { data } = await api.get('/cumplimientos/equipo', { params: { periodo } })
+    if (!Array.isArray(data?.personas)) throw crearErrorInesperado('los cumplimientos del equipo')
+    return data.personas
+  }
+
+  /**
+   * GET /cumplimientos/equipo/:usuarioId (147): clientes de una persona con sus obligaciones del mes, solo de consulta.
+   * @param {number} usuarioId
+   * @param {{ periodo: string, pagina: number, limite: number, semaforo?: string|null }} consulta
+   * @returns {Promise<{ total: number, clientes: Object[], totales: Object }>}
+   */
+  const obtenerTableroDePersona = async (usuarioId, { periodo, pagina, limite, semaforo }) => {
+    const params = { periodo, pagina, limite, ...(semaforo ? { semaforo } : {}) }
+    const { data } = await api.get(`/cumplimientos/equipo/${usuarioId}`, { params })
+    if (!Array.isArray(data?.clientes))
+      throw crearErrorInesperado('los cumplimientos de la persona')
+    return data
+  }
+
+  /**
+   * GET /cumplimientos/clientes/:clienteId/notificacion (147): a qué correo va y qué dice el aviso rápido.
+   * @param {number} clienteId
+   * @param {string} periodo - AAAA-MM.
+   * @param {{ obligacionId: number, motivo: string }} [deUna] - avisar solo de esa obligación (147b).
+   * @returns {Promise<{ correo: string|null, aviso: { tipo: string, asunto: string, mensaje: string, detalles: Object[] }|null }>}
+   */
+  const obtenerNotificacion = async (clienteId, periodo, deUna) => {
+    const { data } = await api.get(`/cumplimientos/clientes/${clienteId}/notificacion`, {
+      params: {
+        periodo,
+        ...(deUna && { obligacion_id: deUna.obligacionId, motivo: deUna.motivo }),
+      },
+    })
+    if (data?.aviso === undefined) throw crearErrorInesperado('el aviso para el cliente')
+    return { correo: data.correo ?? null, aviso: data.aviso }
+  }
+
+  /**
+   * POST /cumplimientos/clientes/:clienteId/notificacion (147): envía el correo; rechaza si no salió.
+   * @param {number} clienteId
+   * @param {Object} datos - `{ periodo, tipo }` o `{ periodo, personalizada: true, asunto, mensaje, incluir_obligaciones, tipo }`;
+   *   ambos aceptan `obligacion_id` y `motivo`.
+   * @returns {Promise<{ enviado: true, correo: string }>} `correo` es la dirección a la que salió.
+   */
+  const enviarNotificacion = async (clienteId, datos) => {
+    const { data } = await api.post(`/cumplimientos/clientes/${clienteId}/notificacion`, datos, {
+      // El servidor contesta en 20 s como máximo: se le espera más para no dejar un envío sin respuesta.
+      timeout: 28000,
+    })
+    if (data?.enviado !== true) throw crearErrorInesperado('el envío del correo')
+    return data
+  }
+
   return {
+    obtenerResumenPorPersona,
+    obtenerTableroDePersona,
+    obtenerNotificacion,
+    enviarNotificacion,
     descargarExportacion,
     obtenerHistorial,
     obtenerObligaciones,
@@ -206,3 +269,7 @@ export const obtenerObligacionesConDia = servicioPorDefecto.obtenerObligacionesC
 export const cambiarDiaLimite = servicioPorDefecto.cambiarDiaLimite
 export const descargarExportacion = servicioPorDefecto.descargarExportacion
 export const obtenerHistorial = servicioPorDefecto.obtenerHistorial
+export const obtenerResumenPorPersona = servicioPorDefecto.obtenerResumenPorPersona
+export const obtenerTableroDePersona = servicioPorDefecto.obtenerTableroDePersona
+export const obtenerNotificacion = servicioPorDefecto.obtenerNotificacion
+export const enviarNotificacion = servicioPorDefecto.enviarNotificacion

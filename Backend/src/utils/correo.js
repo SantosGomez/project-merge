@@ -198,7 +198,7 @@ function armarHtmlAviso({ nombre, categoria, texto, detalles, enlace, textoBoton
     '      <td style="padding: 24px; color: #1e293b; line-height: 1.55;">',
     `        ${etiquetaCategoria}`,
     `        <p style="margin: 0 0 10px 0; font-size: 15px;">Hola, <strong>${escaparHtml(nombre)}</strong>:</p>`,
-    `        <p style="margin: 0 0 12px 0; font-size: 15px; color: #0f172a;">${escaparHtml(texto)}</p>`,
+    `        <p style="margin: 0 0 12px 0; font-size: 15px; color: #0f172a;">${escaparHtml(texto).replace(/\r?\n/g, '<br />')}</p>`,
     `        ${bloqueDetalles}`,
     `        ${bloqueBoton}`,
     '      </td>',

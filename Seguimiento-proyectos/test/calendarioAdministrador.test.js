@@ -497,8 +497,8 @@ describe('rebanada 19: dashboard con calendario principal', () => {
   const pagina = leer('../src/pages/AdminDashboardPage.vue')
   const plantilla = plantillaDe(pagina)
 
-  it('ya no hay pestaña «Calendario»: solo Casos y Auditorías', () => {
-    assert.match(pagina, /PESTANAS = \['casos', 'auditorias'\]/)
+  it('ya no hay pestaña «Calendario»: Casos, Auditorías y Cumplimientos (147)', () => {
+    assert.match(pagina, /PESTANAS = \['casos', 'auditorias', 'cumplimientos'\]/)
     assert.doesNotMatch(plantilla, /<q-tab name="calendario"/)
     assert.doesNotMatch(plantilla, /<q-tab-panel name="calendario"/)
   })

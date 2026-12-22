@@ -305,6 +305,17 @@
                     class="accion-tonal accion-tonal--info control-touch boton-presionable"
                     @click="abrirObligaciones(props.row)"
                   />
+                  <q-btn
+                    v-if="puedeEditar"
+                    flat
+                    no-caps
+                    dense
+                    icon="mail"
+                    label="Notificar"
+                    :aria-label="`Notificar por correo a ${props.row.nombre}`"
+                    class="accion-tonal accion-tonal--info control-touch boton-presionable q-mt-xs"
+                    @click="abrirNotificar(props.row)"
+                  />
                 </template>
                 <template v-else>
                   <CumplimientoChip
@@ -392,6 +403,15 @@
               <q-btn
                 flat
                 no-caps
+                icon="mail"
+                label="Notificar"
+                :aria-label="`Notificar por correo a ${cliente.nombre}`"
+                class="accion-tonal accion-tonal--info control-touch boton-presionable"
+                @click="abrirNotificar(cliente)"
+              />
+              <q-btn
+                flat
+                no-caps
                 icon="tune"
                 label="Obligaciones"
                 :aria-label="`Elegir las obligaciones de ${cliente.nombre}`"
@@ -430,6 +450,11 @@
       :cliente="clienteEnObligaciones"
       @guardado="alGuardarObligaciones"
     />
+    <NotificarClienteDialog
+      v-model="notificarAbierto"
+      :cliente="clienteANotificar"
+      :periodo="periodo"
+    />
   </q-page>
 </template>
 
@@ -443,6 +468,7 @@ import CumplimientoChip from '../components/CumplimientoChip.vue'
 import CumplimientosMasivoBarra from '../components/CumplimientosMasivoBarra.vue'
 import CumplimientosTotales from '../components/CumplimientosTotales.vue'
 import ErrorState from '../components/ErrorState.vue'
+import NotificarClienteDialog from '../components/NotificarClienteDialog.vue'
 import ObligacionesClienteDialog from '../components/ObligacionesClienteDialog.vue'
 import TooltipRecortado from '../components/TooltipRecortado.vue'
 import {
@@ -800,6 +826,15 @@ const abrirObligaciones = (cliente) => {
 const alGuardarObligaciones = () => {
   $q.notify({ type: 'positive', message: 'Obligaciones guardadas.' })
   cargar({ enSilencio: true, mensajeFallo: MENSAJE_FALLO_TRAS_GUARDAR })
+}
+
+// Correo al cliente con sus obligaciones del mes (147).
+const notificarAbierto = ref(false)
+const clienteANotificar = ref(null)
+
+const abrirNotificar = (cliente) => {
+  clienteANotificar.value = cliente
+  notificarAbierto.value = true
 }
 
 // Al volver a la pestaña se relee el mes sin esqueleto, por si cambió una fecha límite o el día.

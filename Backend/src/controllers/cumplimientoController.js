@@ -1,4 +1,6 @@
 const CumplimientoModel = require('../models/CumplimientoModel');
+const CumplimientoEquipoModel = require('../models/CumplimientoEquipoModel');
+const { nivelDeDespacho } = require('../middlewares/permisos');
 const { buildError } = require('../utils/errorUtils');
 const { parseCounterId, esMesValido, validarTextoOpcional } = require('../utils/validationUtils');
 const { formatearFechaISO } = require('../utils/dateUtils');
@@ -212,6 +214,42 @@ async function listarContadores(req, res) {
   return res.status(200).json({ contadores: await CumplimientoModel.listarContadoresConClientes() });
 }
 
+const ERROR_SOLO_DESPACHO = buildError(
+  'No puedes ver los cumplimientos de otras personas',
+  '«Resumen del despacho»',
+  'Pide a un administrador que te dé acceso a esa sección'
+);
+const ERROR_PERSONA = buildError('No se encontró a la persona', 'la persona', 'Actualiza la lista y elige un contador o auxiliar');
+
+/** Los cumplimientos por persona son del administrador y del contador con «Resumen del despacho» (rebanada 147). */
+const veDespacho = async (req) => veTodosLosClientes(req.user) || (await nivelDeDespacho(req)) !== 'sin_acceso';
+
+/** GET /cumplimientos/equipo?periodo=AAAA-MM — Cifras del mes de cada contador y auxiliar (rebanada 147). */
+async function resumenDelEquipo(req, res) {
+  if (!(await veDespacho(req))) return res.status(403).json(ERROR_SOLO_DESPACHO);
+  const { periodo } = req.query;
+  if (!esMesValido(periodo)) return res.status(400).json(ERROR_PERIODO);
+  return res.status(200).json({ periodo, personas: await CumplimientoEquipoModel.resumenPorPersona(periodo) });
+}
+
+/**
+ * GET /cumplimientos/equipo/:usuarioId?periodo=AAAA-MM — Tablero, solo de consulta, con los clientes de la cartera de una
+ * persona (rebanada 147). Acepta `q`, `semaforo`, `orden`, `pagina` y `limite` como el tablero del mes.
+ */
+async function tableroDelEquipo(req, res) {
+  if (!(await veDespacho(req))) return res.status(403).json(ERROR_SOLO_DESPACHO);
+  const personaId = parseCounterId(req.params.usuarioId);
+  if (personaId === null) return res.status(400).json(ERROR_PERSONA);
+  const filtros = leerFiltrosTablero(req);
+  if (filtros.error) return res.status(filtros.estado).json(filtros.error);
+  const { periodo, q, semaforo, orden } = filtros;
+  const pagina = acotar(req.query.pagina, 1, Number.MAX_SAFE_INTEGER, 1);
+  const limite = acotar(req.query.limite, 1, LIMITE_MAXIMO, LIMITE_POR_OMISION);
+  const tablero = await CumplimientoEquipoModel.tableroDePersona(personaId, periodo, { q, semaforo, orden, pagina, limite });
+  if (!tablero) return res.status(404).json(ERROR_PERSONA);
+  return res.status(200).json({ periodo, pagina, limite, ...tablero });
+}
+
 /** PUT /cumplimientos/clientes/:clienteId/obligaciones/:obligacionId/:periodo — Guarda la celda del mes. */
 async function guardarCelda(req, res) {
   const clienteId = parseCounterId(req.params.clienteId);
@@ -375,4 +413,4 @@ async function cambiarDiaLimite(req, res) {
   return res.status(200).json({ obligacion });
 }
 
-module.exports = { listarContadores, listarObligaciones, obligacionesDelCliente, guardarObligacionesDelCliente, tableroDelMes, guardarCelda, guardarMasivo, exportarTablero, historialDeCelda, listarObligacionesConDia, cambiarDiaLimite };
+module.exports = { resumenDelEquipo, tableroDelEquipo, listarContadores, listarObligaciones, obligacionesDelCliente, guardarObligacionesDelCliente, tableroDelMes, guardarCelda, guardarMasivo, exportarTablero, historialDeCelda, listarObligacionesConDia, cambiarDiaLimite };

@@ -545,6 +545,7 @@ module.exports = {
   clienteEnAlcance,
   obligacionesDeCliente,
   reemplazarObligaciones,
+  generarCeldasDelMes,
   listarTablero,
   guardarCelda,
   guardarMasivo,

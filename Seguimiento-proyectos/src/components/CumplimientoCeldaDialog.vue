@@ -175,30 +175,73 @@
           <p v-if="errorGeneral" class="error-banner" role="alert">{{ errorGeneral }}</p>
         </q-card-section>
 
-        <q-card-actions align="right">
+        <q-card-actions align="right" class="cumplimiento-celda__acciones">
           <q-btn
-            flat
+            v-if="puedeNotificarCelda"
+            outline
             no-caps
-            label="Cancelar"
-            class="boton-tonal control-touch boton-presionable"
+            color="dg-acento"
+            icon="mail"
+            label="Notificar"
+            class="cumplimiento-celda__notificar control-touch boton-presionable"
+            aria-haspopup="menu"
             :disable="guardando"
-            @click="cerrar"
-          />
-          <q-btn
-            type="submit"
-            color="primary"
-            unelevated
-            no-caps
-            icon="save"
-            label="Guardar"
-            class="boton-moderno control-touch boton-presionable"
-            :loading="guardando"
-            :disable="guardando"
-          />
+          >
+            <q-menu max-width="300px">
+              <q-list>
+                <q-item-label v-if="hayDatosSinGuardar" header role="status">
+                  El correo usa la fecha límite guardada. Las observaciones nunca se envían.
+                </q-item-label>
+                <q-item
+                  v-for="opcion in MOTIVOS"
+                  :key="opcion.motivo"
+                  v-close-popup
+                  clickable
+                  class="control-touch"
+                  @click="abrirAviso(opcion.motivo)"
+                >
+                  <q-item-section>
+                    <q-item-label>{{ opcion.etiqueta }}</q-item-label>
+                    <q-item-label caption>{{ opcion.ayuda }}</q-item-label>
+                  </q-item-section>
+                </q-item>
+              </q-list>
+            </q-menu>
+          </q-btn>
+          <div class="cumplimiento-celda__principales">
+            <q-btn
+              flat
+              no-caps
+              label="Cancelar"
+              class="boton-tonal control-touch boton-presionable"
+              :disable="guardando"
+              @click="cerrar"
+            />
+            <q-btn
+              type="submit"
+              color="primary"
+              unelevated
+              no-caps
+              icon="save"
+              label="Guardar"
+              class="boton-moderno control-touch boton-presionable"
+              :loading="guardando"
+              :disable="guardando"
+            />
+          </div>
         </q-card-actions>
       </q-form>
     </q-card>
   </q-dialog>
+
+  <!-- Fuera del q-form: Enter o «Enviar correo» no deben guardar el cumplimiento. -->
+  <NotificarClienteDialog
+    v-model="avisoAbierto"
+    :cliente="cliente"
+    :periodo="periodo"
+    :obligacion="obligacionAvisada"
+    :motivo="motivoElegido"
+  />
 </template>
 
 <script setup>
@@ -206,6 +249,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 
 import CumplimientoHistorial from './CumplimientoHistorial.vue'
+import NotificarClienteDialog from './NotificarClienteDialog.vue'
 import { guardarCelda } from '../services/cumplimientosService.js'
 import { diaPermitidoParaCobro, mesDePeriodo } from '../utils/honorarios.js'
 import {
@@ -234,6 +278,19 @@ const props = defineProps({
 
 const emit = defineEmits(['guardado'])
 
+const MOTIVOS = [
+  {
+    motivo: 'informacion',
+    etiqueta: 'Falta información del cliente',
+    ayuda: 'Le pide lo que falta para poder presentarla.',
+  },
+  {
+    motivo: 'aprobacion',
+    etiqueta: 'Falta la aprobación del cliente',
+    ayuda: 'Para presentarla y, si lleva pago, generar la línea de captura.',
+  },
+]
+
 const $q = useQuasar()
 const tarjeta = ref(null)
 
@@ -247,6 +304,20 @@ const formularioInicial = ref('')
 const erroresCampo = ref({})
 const errorGeneral = ref('')
 const guardando = ref(false)
+const avisoAbierto = ref(false)
+const motivoElegido = ref('')
+
+// Cuenta el estado guardado, no el que se está eligiendo: el correo sale con lo que hay en el servidor.
+const puedeNotificarCelda = computed(() =>
+  ['pendiente', 'en_proceso'].includes(props.celda?.estado),
+)
+const obligacionAvisada = computed(
+  () => props.celda && { id: props.celda.obligacion_id, nombre: props.celda.nombre },
+)
+const abrirAviso = (motivo) => {
+  motivoElegido.value = motivo
+  avisoAbierto.value = true
+}
 
 const nombreDelMes = computed(() => (props.periodo ? mesDePeriodo(props.periodo) : ''))
 const pideFechaCumplimiento = computed(() => estaCumplido(form.estado))
@@ -386,6 +457,20 @@ const guardar = async () => {
   margin: 0;
   color: var(--dg-texto-secundario);
   overflow-wrap: anywhere;
+}
+
+.cumplimiento-celda__acciones {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cumplimiento-celda__notificar {
+  margin-right: auto;
+}
+
+.cumplimiento-celda__principales {
+  display: flex;
+  gap: 8px;
 }
 
 /* .form-group, .form-label, .required-mark, .form-help y .error-banner viven en app.scss. */

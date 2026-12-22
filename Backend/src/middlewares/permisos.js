@@ -103,6 +103,21 @@ function requierePermiso(modulo, secciones, nivel, mensaje, opciones = {}) {
 }
 
 /**
+ * Nivel efectivo de una sección de Seguimiento para quien hace la petición. Lee la BD una vez por petición.
+ * @param {Object} req - Petición Express con `req.user` ya verificado.
+ * @param {string} nombre - Sección del catálogo.
+ * @returns {Promise<'sin_acceso'|'lectura'|'edicion'>}
+ */
+async function nivelDeSeccion(req, nombre) {
+  if (!req.detallePermisos) {
+    req.detallePermisos = await detalleDeCuenta({ id: req.user.id, rol: req.user.rol });
+  }
+  const delModulo = req.detallePermisos.modulos.find((m) => m.modulo === 'seguimiento');
+  const seccion = delModulo && delModulo.secciones.find((s) => s.seccion === nombre);
+  return seccion ? seccion.nivel : 'sin_acceso';
+}
+
+/**
  * Nivel de «Resumen del despacho» (rebanada 105) de quien hace la petición. Solo el contador la recibe; para
  * cualquier otro rol (o sin la excepción) es `sin_acceso`. No usar `req.alcance` para esto: con una sección subida
  * por excepción `alcance` es 'propio' y no distingue una sección de otra. Lee la BD una vez por petición.
@@ -110,13 +125,7 @@ function requierePermiso(modulo, secciones, nivel, mensaje, opciones = {}) {
  * @returns {Promise<'sin_acceso'|'lectura'|'edicion'>}
  */
 async function nivelDeDespacho(req) {
-  if (req.user.rol !== 'contador') return 'sin_acceso';
-  if (!req.detallePermisos) {
-    req.detallePermisos = await detalleDeCuenta({ id: req.user.id, rol: req.user.rol });
-  }
-  const delModulo = req.detallePermisos.modulos.find((m) => m.modulo === 'seguimiento');
-  const seccion = delModulo && delModulo.secciones.find((s) => s.seccion === 'resumen_despacho');
-  return seccion ? seccion.nivel : 'sin_acceso';
+  return req.user.rol === 'contador' ? nivelDeSeccion(req, 'resumen_despacho') : 'sin_acceso';
 }
 
-module.exports = { requierePermiso, alcanceDe, nivelDeDespacho };
+module.exports = { requierePermiso, alcanceDe, nivelDeDespacho, nivelDeSeccion };

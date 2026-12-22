@@ -249,6 +249,11 @@ const MATRIZ = [
   // 124: exportar CSV e historial por celda; sin parámetros ambos dan 400
   ['GET', '/cumplimientos/exportar', [ADMIN, CONTADOR]],
   ['GET', '/cumplimientos/historial', [ADMIN, CONTADOR]],
+  // rebanada 147: por persona, el administrador (el contador solo con «Resumen del despacho»); notificar, quien edita.
+  ['GET', '/cumplimientos/equipo', [ADMIN]],
+  ['GET', '/cumplimientos/equipo/:x', [ADMIN]],
+  ['GET', '/cumplimientos/clientes/:x/notificacion', [ADMIN, CONTADOR]],
+  ['POST', '/cumplimientos/clientes/:x/notificacion', [ADMIN, CONTADOR], {}],
   // Recursos Humanos (rebanada 140): por rol solo el administrador (rol `rh` por su cuenta); los demás necesitan el módulo
   // (lo prueba rhSolicitudes.test.js). Cuerpo vacío: el POST y el resolver dan 400, cancelar un id inexistente da 404 y el
   // listado sin estado da 400.
