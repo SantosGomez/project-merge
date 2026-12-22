@@ -70,7 +70,7 @@ const MINIMOS = {
   'empresasDeTransporte.test.js': 14,
   'fechaLimiteCumplimiento.test.js': 11,
   'semaforoCumplimientoParidad.test.js': 3,
-  'consolidarClientesRepetidos.test.js': 22,
+  'consolidarClientesRepetidos.test.js': 25,
   'actividadesMes.test.js': 14,
   'adminVeEquiposYCampana.test.js': 4,
   'appCors.test.js': 4,

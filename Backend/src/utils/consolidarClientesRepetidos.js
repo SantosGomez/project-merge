@@ -187,10 +187,65 @@ async function verificarPlanVigente(ejec, grupos, desactivar) {
   }
 }
 
+// Columnas de una celda de `cumplimientos` con sus fechas en texto y `capturada`: si alguien la trabajó. No basta con
+// `actualizado_por`, porque queda en NULL al borrar la cuenta de quien la capturó.
+const COLUMNAS_DE_CELDA = `cu.id, cu.obligacion_id, cu.periodo, cu.estado, NULLIF(cu.observaciones, '') AS observaciones,
+  DATE_FORMAT(cu.fecha_limite, '%Y-%m-%d') AS fecha_limite,
+  DATE_FORMAT(cu.fecha_cumplimiento, '%Y-%m-%d') AS fecha_cumplimiento,
+  (cu.actualizado_por IS NOT NULL OR cu.estado <> 'pendiente' OR cu.fecha_cumplimiento IS NOT NULL
+    OR COALESCE(cu.observaciones, '') <> '' OR EXISTS (
+      SELECT 1 FROM cumplimientos_historial h
+      WHERE h.cliente_id = cu.cliente_id AND h.obligacion_id = cu.obligacion_id AND h.periodo = cu.periodo
+    )) AS capturada`;
+const CAMPOS_DE_CELDA = ['estado', 'fecha_limite', 'fecha_cumplimiento', 'observaciones'];
+
+/**
+ * Rebanada 150: pasa al conservado las obligaciones, las celdas y el historial de la variante, que si no se borrarían en
+ * cascada con ella. Si los dos tienen la misma obligación y mes, gana la celda capturada sobre la automática; si las dos
+ * están capturadas (o ninguna), queda la del conservado. El historial de ambos se conserva siempre.
+ * @returns {Promise<Object[]>} Conflictos: celdas capturadas en los dos y distintas, con la que quedó y la descartada.
+ */
+async function moverCumplimientos(ejec, destinoId, fuenteId) {
+  await ejec(
+    `INSERT IGNORE INTO cliente_obligaciones (cliente_id, obligacion_id)
+     SELECT ?, obligacion_id FROM cliente_obligaciones WHERE cliente_id = ?`,
+    [destinoId, fuenteId]
+  );
+
+  // Antes de mover el historial: `capturada` depende de a qué cliente pertenece.
+  const leerCeldas = (clienteId) =>
+    ejec(`SELECT ${COLUMNAS_DE_CELDA} FROM cumplimientos cu WHERE cu.cliente_id = ? FOR UPDATE`, [clienteId]);
+  const claveDe = (celda) => `${celda.obligacion_id}|${celda.periodo}`;
+  const delDestino = new Map((await leerCeldas(destinoId)).map((celda) => [claveDe(celda), celda]));
+  const conflictos = [];
+  for (const fuente of await leerCeldas(fuenteId)) {
+    const destino = delDestino.get(claveDe(fuente));
+    if (!destino) continue;
+    const ganaFuente = Number(fuente.capturada) === 1 && Number(destino.capturada) !== 1;
+    await ejec('DELETE FROM cumplimientos WHERE id = ?', [ganaFuente ? destino.id : fuente.id]);
+    const ambasCapturadas = Number(fuente.capturada) === 1 && Number(destino.capturada) === 1;
+    if (ambasCapturadas && CAMPOS_DE_CELDA.some((campo) => fuente[campo] !== destino[campo])) {
+      const datosDe = (celda) => Object.fromEntries(CAMPOS_DE_CELDA.map((campo) => [campo, celda[campo]]));
+      conflictos.push({
+        conservar: destinoId,
+        fuente: fuenteId,
+        obligacion_id: fuente.obligacion_id,
+        periodo: fuente.periodo,
+        conservada: datosDe(destino),
+        descartada: datosDe(fuente),
+      });
+    }
+  }
+  // Fusionar no es una captura: se conserva la fecha del último cambio real.
+  await ejec('UPDATE cumplimientos SET cliente_id = ?, actualizado_en = actualizado_en WHERE cliente_id = ?', [destinoId, fuenteId]);
+  await ejec('UPDATE cumplimientos_historial SET cliente_id = ? WHERE cliente_id = ?', [destinoId, fuenteId]);
+  return conflictos;
+}
+
 /**
  * Mueve a la fila conservada lo que apuntaba a la fila que se fusiona.
- * @returns {Promise<string[]>} Campos de contacto de la variante que se descartaron porque el conservado
- *   ya tenía otro valor (se avisan en la bitácora al terminar).
+ * @returns {Promise<{ campos: string[], conflictos: Object[] }>} `campos`: los de contacto de la variante que se
+ *   descartaron porque el conservado ya tenía otro valor; `conflictos`: ver `moverCumplimientos`. Se avisan al terminar.
  */
 async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreCanonico) {
   await ejec(
@@ -247,6 +302,7 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
   for (const tabla of ['registros_tiempo', 'documentos', 'cliente_doc_requeridos', 'honorarios']) {
     await ejec(`UPDATE ${tabla} SET cliente_id = ? WHERE cliente_id = ?`, [destinoId, fuenteId]);
   }
+  const conflictos = await moverCumplimientos(ejec, destinoId, fuenteId);
   // Rebanada 63d: lo ligado por `cliente_id` se mueve por id (con la copia del nombre al día); el texto solo
   // se reescribe en las filas sin ligar, que aún se relacionan con el cliente por nombre.
   await ejec('UPDATE casos SET cliente_id = ?, cliente = ? WHERE cliente_id = ?', [destinoId, nombreCanonico, fuenteId]);
@@ -303,7 +359,7 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
       }
     }
   }
-  return descartados;
+  return { campos: descartados, conflictos };
 }
 
 /**
@@ -314,7 +370,8 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
  * @param {boolean} [todoElCatalogo] - Para aplicar sin `limitarA` hay que pedirlo de forma explícita.
  * @param {boolean} [permitirFaltantes] - Para aplicar aunque algún nombre de la lista no exista en el
  *   catálogo (por omisión se aborta: sería señal de base equivocada o de un nombre mal escrito).
- * @returns {Promise<Object>} El plan ejecutado (los grupos que el usuario aprobó).
+ * @returns {Promise<Object>} El plan ejecutado (los grupos que el usuario aprobó) y `conflictos`, los cumplimientos
+ *   capturados que se descartaron.
  */
 async function consolidarClientes({
   canonicos = NOMBRES_CANONICOS,
@@ -378,6 +435,7 @@ async function consolidarClientes({
   }
 
   const descartes = [];
+  const conflictos = [];
   await conTransaccion(async (ejec) => {
     await verificarPlanVigente(ejec, aprobados, desactivarAprobados);
     for (const grupo of aprobados) {
@@ -385,7 +443,8 @@ async function consolidarClientes({
       // Primero se fusionan y borran las variantes: así el renombrado no choca con `uq_clientes_nombre`
       // (su colación no distingue mayúsculas, y una variante en minúsculas aún existiría).
       for (const fuente of grupo.fusionar) {
-        const campos = await moverReferencias(ejec, destinoId, fuente.id, fuente.nombre, grupo.canonico);
+        const { campos, conflictos: nuevos } = await moverReferencias(ejec, destinoId, fuente.id, fuente.nombre, grupo.canonico);
+        conflictos.push(...nuevos);
         if (campos.length > 0) descartes.push({ conservar: destinoId, fuente: fuente.id, campos });
       }
       // En los repetidos de clientes fuera de la lista el que queda conserva su nombre y su estado.
@@ -447,8 +506,17 @@ async function consolidarClientes({
       'warn'
     );
   }
+  // Sin las observaciones: son texto libre y solo salen en la consola de quien corre el script.
+  for (const { conservar, fuente, obligacion_id, periodo, conservada, descartada } of conflictos) {
+    registrar(
+      'consolidar_clientes_cumplimiento_descartado',
+      null,
+      { conservar, fuente, obligacion_id, periodo, estado_conservado: conservada.estado, estado_descartado: descartada.estado },
+      'warn'
+    );
+  }
 
-  return { ...plan, grupos: aprobados, desactivar: desactivarAprobados };
+  return { ...plan, grupos: aprobados, desactivar: desactivarAprobados, conflictos };
 }
 
 async function main() {

@@ -655,6 +655,141 @@ describe('rebanada 56e: consolidar clientes repetidos', () => {
     });
   });
 
+  describe('rebanada 150: los cumplimientos de la variante no se pierden', () => {
+    const PERIODO = '2026-05';
+    const nombresUsados = [];
+    const crearPar = async (etiqueta) => {
+      const canonicoPar = `ZZ TEST ${etiqueta} ${SUFIJO} SA DE CV`;
+      const variantePar = `zz test ${etiqueta.toLowerCase()} ${SUFIJO}, S.A. de C.V.`;
+      nombresUsados.push(canonicoPar, variantePar);
+      const ids = [];
+      for (const nombre of [canonicoPar, variantePar]) {
+        ids.push((await query('INSERT INTO clientes (usuario_id, nombre, activo, creado_en) VALUES (NULL, ?, 1, NOW())', [nombre])).insertId);
+      }
+      return { canonicoPar, conservar: ids[0], fusionar: ids[1] };
+    };
+    const obligaciones = async (cuantas) =>
+      (await query('SELECT id FROM cumplimiento_obligaciones ORDER BY id LIMIT ?', [cuantas])).map((fila) => fila.id);
+    const asignar = (clienteId, obligacionId) =>
+      query('INSERT INTO cliente_obligaciones (cliente_id, obligacion_id) VALUES (?, ?)', [clienteId, obligacionId]);
+    const insertarCelda = async (clienteId, obligacionId, { periodo = PERIODO, estado = 'pendiente', observaciones = null, usuarioId = null, fechaCumplimiento = null } = {}) =>
+      (
+        await query(
+          `INSERT INTO cumplimientos (cliente_id, obligacion_id, periodo, estado, fecha_limite, observaciones, actualizado_por, fecha_cumplimiento, actualizado_en)
+           VALUES (?, ?, ?, ?, '2026-06-17', ?, ?, ?, '2026-05-20 10:00:00')`,
+          [clienteId, obligacionId, periodo, estado, observaciones, usuarioId, fechaCumplimiento]
+        )
+      ).insertId;
+    const insertarHistorial = async (clienteId, obligacionId, usuarioId, estado, periodo = PERIODO) =>
+      (
+        await query(
+          `INSERT INTO cumplimientos_historial (cliente_id, obligacion_id, periodo, usuario_id, origen, estado_nuevo)
+           VALUES (?, ?, ?, ?, 'celda', ?)`,
+          [clienteId, obligacionId, periodo, usuarioId, estado]
+        )
+      ).insertId;
+    const fusionarPar = ({ canonicoPar, conservar, fusionar }) =>
+      consolidarClientes({ canonicos: [canonicoPar], aplicar: true, aprobar: async () => true, limitarA: [conservar, fusionar] });
+
+    after(async () => {
+      if (nombresUsados.length === 0) return;
+      await query(`DELETE FROM clientes WHERE nombre IN (${nombresUsados.map(() => '?').join(', ')})`, nombresUsados);
+    });
+
+    test('sin conflicto, las obligaciones, las celdas y el historial pasan al conservado', async () => {
+      const contador = await crearUsuarioDePrueba('contador');
+      const par = await crearPar('CUMPLE');
+      const [comun, soloVariante] = await obligaciones(2);
+      await asignar(par.conservar, comun);
+      await asignar(par.fusionar, comun);
+      await asignar(par.fusionar, soloVariante);
+      const celda = await insertarCelda(par.fusionar, soloVariante, {
+        estado: 'presentado',
+        observaciones: 'zz_test_ acuse',
+        usuarioId: contador.id,
+      });
+      const cambio = await insertarHistorial(par.fusionar, soloVariante, contador.id, 'presentado');
+
+      await fusionarPar(par);
+
+      const asignadas = await query('SELECT obligacion_id FROM cliente_obligaciones WHERE cliente_id = ? ORDER BY obligacion_id', [par.conservar]);
+      const celdas = await query("SELECT cliente_id, estado, observaciones, actualizado_por, DATE_FORMAT(actualizado_en, '%Y-%m-%d %H:%i:%s') AS actualizado_en FROM cumplimientos WHERE id = ?", [celda]);
+      const historial = await query('SELECT cliente_id FROM cumplimientos_historial WHERE id = ?', [cambio]);
+      assert.deepStrictEqual(
+        { asignadas: asignadas.map((fila) => fila.obligacion_id), celdas: celdas.map((fila) => ({ ...fila })), historial: historial.map((fila) => fila.cliente_id) },
+        {
+          asignadas: [comun, soloVariante],
+          celdas: [{ cliente_id: par.conservar, estado: 'presentado', observaciones: 'zz_test_ acuse', actualizado_por: contador.id, actualizado_en: '2026-05-20 10:00:00' }],
+          historial: [par.conservar],
+        }
+      );
+    });
+
+    test('con la misma obligación y mes gana la celda capturada; si lo están las dos, la del conservado, y se informa', async () => {
+      const contador = await crearUsuarioDePrueba('contador');
+      const par = await crearPar('CONFLICTO');
+      const [obligacion] = await obligaciones(1);
+      await asignar(par.conservar, obligacion);
+      await asignar(par.fusionar, obligacion);
+      const usuarioId = contador.id;
+      // [periodo, celda del conservado, celda de la variante, quién debe quedar]
+      const casos = [
+        ['2026-01', {}, { estado: 'presentado', usuarioId }, 'variante'],
+        ['2026-02', { estado: 'pagado', usuarioId }, {}, 'conservado'],
+        ['2026-03', {}, {}, 'conservado'],
+        ['2026-04', { estado: 'pagado', usuarioId }, { estado: 'en_proceso', observaciones: 'zz_test_ nota', usuarioId }, 'conservado'],
+        ['2026-05', { estado: 'pagado', usuarioId }, { estado: 'pagado', usuarioId }, 'conservado'],
+        // Capturadas por una cuenta que ya se borró: `actualizado_por` queda en NULL.
+        ['2026-06', {}, { estado: 'presentado' }, 'variante'],
+        ['2026-07', {}, { observaciones: 'zz_test_ sin cuenta' }, 'variante'],
+        ['2026-09', {}, { fechaCumplimiento: '2026-10-05' }, 'variante'],
+        ['2026-10', {}, { usuarioId }, 'variante'],
+      ];
+      const esperadas = [];
+      for (const [periodo, propia, ajena, gana] of casos) {
+        const idPropia = await insertarCelda(par.conservar, obligacion, { periodo, ...propia });
+        const idAjena = await insertarCelda(par.fusionar, obligacion, { periodo, ...ajena });
+        esperadas.push([periodo, gana === 'variante' ? idAjena : idPropia]);
+      }
+      // Solo el historial dice que alguien la trabajó (la regresó a pendiente y su cuenta se borró).
+      await insertarCelda(par.conservar, obligacion, { periodo: '2026-08' });
+      const regresada = await insertarCelda(par.fusionar, obligacion, { periodo: '2026-08' });
+      esperadas.push(['2026-08', regresada]);
+      const cambios = [
+        await insertarHistorial(par.fusionar, obligacion, null, 'pendiente', '2026-08'),
+        await insertarHistorial(par.conservar, obligacion, usuarioId, 'pagado', '2026-04'),
+        await insertarHistorial(par.fusionar, obligacion, usuarioId, 'en_proceso', '2026-04'),
+      ];
+
+      const lineas = [];
+      const restaurar = configurarSalida((linea) => lineas.push(linea));
+      let resultado;
+      try {
+        resultado = await fusionarPar(par);
+      } finally {
+        restaurar();
+      }
+
+      const celdas = await query('SELECT id, periodo FROM cumplimientos WHERE cliente_id = ? ORDER BY periodo', [par.conservar]);
+      assert.deepStrictEqual(celdas.map((fila) => [fila.periodo, fila.id]), esperadas.sort());
+      const historial = await query('SELECT id FROM cumplimientos_historial WHERE cliente_id = ? ORDER BY id', [par.conservar]);
+      assert.deepStrictEqual(historial.map((fila) => Number(fila.id)), cambios.map(Number), 'el historial de los dos se conserva');
+      assert.deepStrictEqual(resultado.conflictos, [
+        {
+          conservar: par.conservar,
+          fuente: par.fusionar,
+          obligacion_id: obligacion,
+          periodo: '2026-04',
+          conservada: { estado: 'pagado', fecha_limite: '2026-06-17', fecha_cumplimiento: null, observaciones: null },
+          descartada: { estado: 'en_proceso', fecha_limite: '2026-06-17', fecha_cumplimiento: null, observaciones: 'zz_test_ nota' },
+        },
+      ]);
+      const avisos = lineas.map(String).filter((linea) => linea.includes('consolidar_clientes_cumplimiento_descartado'));
+      assert.strictEqual(avisos.length, 1, 'el conflicto queda en la bitácora');
+      assert.ok(!avisos[0].includes('zz_test_ nota'), 'la bitácora no lleva las observaciones');
+    });
+  });
+
   test('correrlo otra vez no cambia nada', async () => {
     const plan = await consolidarClientes({
       canonicos: [canonico],

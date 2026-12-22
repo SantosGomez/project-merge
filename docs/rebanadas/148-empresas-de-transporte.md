@@ -41,5 +41,5 @@
 
 - El despacho debe confirmar que los avisos vencen el 17 de marzo y no otro día de ese mes (se cambia en Ajustes → Obligaciones).
 - Al publicar: marcar a mano las empresas de transporte. Los estímulos del mes por entregar aparecerán vencidos si ya pasó el día 17.
-- Previo a esta rebanada: `consolidarClientesRepetidos` no traslada `cliente_obligaciones` ni `cumplimientos` del cliente que se borra. Resolverlo antes de volver a usarlo.
+- Previo a esta rebanada: `consolidarClientesRepetidos` no traslada `cliente_obligaciones` ni `cumplimientos` del cliente que se borra. Resuelto en la rebanada 150.
 - Un cliente que solo tenga «Avisos» dirá «Sin obligaciones asignadas» fuera de febrero.
