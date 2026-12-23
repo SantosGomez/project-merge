@@ -76,6 +76,7 @@
       :mini="menuCompacto"
       :mini-to-overlay="!menuFijado"
       :mini-width="96"
+      :no-mini-animation="!esEscritorio"
       @mouseenter="alEntrarCursor"
       @mouseleave="alSalirCursor"
       @focusin="alEntrarFoco"

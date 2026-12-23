@@ -32,6 +32,12 @@ describe('Movimiento del menú lateral', () => {
     )
   })
 
+  it('en el celular no corre la animación del modo compacto', () => {
+    // Quasar la lanza al cambiar `mini` aunque en celular no aplique: pone los textos en una sola
+    // línea durante 150 ms y la lista de módulos se ensancha y regresa.
+    assert.match(drawerTag, /:no-mini-animation="!esEscritorio"/)
+  })
+
   it('q-drawer no lleva transition-show/transition-hide (no son props de QDrawer)', () => {
     assert.doesNotMatch(drawerTag, /transition-(show|hide)=/)
   })
