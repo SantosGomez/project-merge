@@ -4,8 +4,46 @@ const { resumenDeSaldo, minimoDeLey } = require('../utils/rhVacaciones');
 
 /** Solicitudes de permiso de Recursos Humanos (rebanada 140). */
 
-/** Cuentas (alias `u`) con acceso al módulo: administradores o con fila `rh` en `usuario_modulos`. La usan vacaciones e incapacidades. */
-const CONDICION_ACCESO_RH = `(u.rol = 'administrador' OR EXISTS (SELECT 1 FROM usuario_modulos m WHERE m.usuario_id = u.id AND m.modulo = 'rh'))`;
+/** Condición: la cuenta `alias` tiene acceso al módulo (es administrador o tiene fila `rh` en `usuario_modulos`). */
+const condicionDeAcceso = (alias) =>
+  `(${alias}.rol = 'administrador' OR EXISTS (SELECT 1 FROM usuario_modulos m WHERE m.usuario_id = ${alias}.id AND m.modulo = 'rh'))`;
+
+/** La misma para cuentas con alias `u`. La usan vacaciones e incapacidades. */
+const CONDICION_ACCESO_RH = condicionDeAcceso('u');
+
+/*
+ * Áreas y encargado (rebanada 163). Estas tres definiciones son el único lugar de la regla; todo lo demás las usa.
+ */
+
+/** Área efectiva de la cuenta `u`: la escrita; si no tiene, la de la clave que le toca por su rol; si no, ninguna. */
+const AREA_EFECTIVA = `COALESCE(u.area, (SELECT ac.nombre FROM rh_areas ac WHERE ac.clave =
+    CASE WHEN u.rol IN ('contador', 'auxiliar') THEN 'contabilidad' WHEN u.rol = 'usuarios_de_sistema' THEN 'sistemas' END))`;
+
+/**
+ * ¿`persona` es encargada de alguna área? Entonces no tiene encargado automático y sus solicitudes las aprueba un
+ * administrador. Se calcula al consultar, no se guarda.
+ */
+const esEncargadaDeArea = (persona) => `EXISTS (SELECT 1 FROM rh_areas x WHERE x.encargado_id = ${persona})`;
+
+/**
+ * Una fila por cuenta: área efectiva y encargado. El efectivo es el que RH eligió a mano y, si no, el automático:
+ * ninguno para una encargada de área; el contador al que apoya (el de menor id); el encargado de su área. Nunca uno
+ * mismo. El acceso al módulo del que resulta se revisa aparte: si no lo tiene, no se salta al siguiente.
+ */
+const PERSONAS = `(SELECT t.id, t.area_efectiva, t.requiere_administrador, t.automatico_id, t.automatico_origen,
+    COALESCE(t.manual_id, t.automatico_id) AS encargado_id,
+    IF(t.manual_id IS NULL, t.automatico_origen, 'manual') AS origen
+  FROM (SELECT u.id, NULLIF(u.encargado_id, u.id) AS manual_id, ${AREA_EFECTIVA} AS area_efectiva,
+      ${esEncargadaDeArea('u.id')} AS requiere_administrador,
+      CASE WHEN ${esEncargadaDeArea('u.id')} THEN NULL
+        ELSE COALESCE(c.contador_id, NULLIF(a.encargado_id, u.id)) END AS automatico_id,
+      CASE WHEN ${esEncargadaDeArea('u.id')} THEN NULL
+        WHEN c.contador_id IS NOT NULL THEN 'contador'
+        WHEN NULLIF(a.encargado_id, u.id) IS NOT NULL THEN 'area' END AS automatico_origen
+    FROM usuarios u
+    LEFT JOIN (SELECT auxiliar_id, MIN(contador_id) AS contador_id FROM contador_auxiliar
+                WHERE contador_id <> auxiliar_id GROUP BY auxiliar_id) c ON c.auxiliar_id = u.id
+    LEFT JOIN rh_areas a ON a.nombre = ${AREA_EFECTIVA}) t)`;
 
 // Fechas y horas como las usa la API: DATE → AAAA-MM-DD, TIME → HH:MM, DATETIME en hora local.
 const COLUMNAS = `
@@ -31,11 +69,18 @@ const ESPERA_AL_ENCARGADO = "s.estado = 'pendiente' AND s.encargado_id IS NOT NU
 /** Consulta de solicitudes como las devuelve la API, con los nombres de las personas y en qué paso está. */
 const SELECCION = `SELECT ${COLUMNAS},
     CASE WHEN ${ESPERA_AL_ENCARGADO} THEN 'encargado' WHEN s.estado = 'pendiente' THEN 'rh' END AS paso,
-    u.nombre AS nombre_solicitante, u.area, e.nombre AS nombre_encargado, r.nombre AS nombre_resuelto_por
+    u.nombre AS nombre_solicitante, ${AREA_EFECTIVA} AS area, ${esEncargadaDeArea('s.usuario_id')} AS requiere_administrador,
+    e.nombre AS nombre_encargado, r.nombre AS nombre_resuelto_por
   FROM rh_solicitudes s
   JOIN usuarios u ON u.id = s.usuario_id
   LEFT JOIN usuarios e ON e.id = s.encargado_id
   LEFT JOIN usuarios r ON r.id = s.resuelto_por`;
+
+const comoSolicitud = (fila) => ({ ...fila, requiere_administrador: Boolean(Number(fila.requiere_administrador)) });
+
+/** Ejecuta `SELECCION` con su condición y orden. */
+const seleccionar = async (resto, params, ejecutar = query) =>
+  (await ejecutar(`${SELECCION} ${resto}`, params)).map(comoSolicitud);
 
 /**
  * @param {number} id - Solicitud.
@@ -43,13 +88,13 @@ const SELECCION = `SELECT ${COLUMNAS},
  * @returns {Promise<Object|null>} La solicitud con los nombres de quien la pidió, su encargado y quien la resolvió.
  */
 async function buscarPorId(id, ejecutar = query) {
-  const [fila] = await ejecutar(`${SELECCION} WHERE s.id = ?`, [id]);
+  const [fila] = await seleccionar('WHERE s.id = ?', [id], ejecutar);
   return fila ?? null;
 }
 
 /** Solicitudes de una persona, de la más reciente a la más antigua. */
 async function listarDeUsuario(usuarioId) {
-  return query(`${SELECCION} WHERE s.usuario_id = ? ORDER BY s.id DESC`, [usuarioId]);
+  return seleccionar('WHERE s.usuario_id = ? ORDER BY s.id DESC', [usuarioId]);
 }
 
 /**
@@ -58,10 +103,7 @@ async function listarDeUsuario(usuarioId) {
  */
 async function listarParaAprobar(vista) {
   const pendientes = vista === 'pendiente';
-  return query(
-    `${SELECCION} WHERE s.estado ${pendientes ? "= 'pendiente'" : "<> 'pendiente'"}
-      ORDER BY s.id ${pendientes ? 'ASC' : 'DESC'}`
-  );
+  return seleccionar(`WHERE s.estado ${pendientes ? "= 'pendiente'" : "<> 'pendiente'"} ORDER BY s.id ${pendientes ? 'ASC' : 'DESC'}`);
 }
 
 /**
@@ -71,17 +113,16 @@ async function listarParaAprobar(vista) {
  */
 async function listarDeEquipo(encargadoId, vista) {
   const pendientes = vista === 'pendiente';
-  return query(
-    `${SELECCION} WHERE s.encargado_id = ? AND ${pendientes ? '' : 'NOT '}(${ESPERA_AL_ENCARGADO})
-      ORDER BY s.id ${pendientes ? 'ASC' : 'DESC'}`,
+  return seleccionar(
+    `WHERE s.encargado_id = ? AND ${pendientes ? '' : 'NOT '}(${ESPERA_AL_ENCARGADO}) ORDER BY s.id ${pendientes ? 'ASC' : 'DESC'}`,
     [encargadoId]
   );
 }
 
-/** ¿Tiene personas asignadas o alguna solicitud a su cargo? */
+/** ¿Es el encargado efectivo de alguien o tiene alguna solicitud a su cargo? */
 async function esEncargado(usuarioId) {
   const [fila] = await query(
-    `SELECT EXISTS (SELECT 1 FROM usuarios WHERE encargado_id = ?)
+    `SELECT EXISTS (SELECT 1 FROM usuarios u JOIN ${PERSONAS} p ON p.id = u.id WHERE p.encargado_id = ? AND ${CONDICION_ACCESO_RH})
          OR EXISTS (SELECT 1 FROM rh_solicitudes WHERE encargado_id = ?) AS es`,
     [usuarioId, usuarioId]
   );
@@ -94,11 +135,42 @@ async function tieneAccesoRh(usuarioId, ejecutar = query) {
   return filas.length > 0;
 }
 
-/** Encargado que se copia en una solicitud nueva: el de la persona si sigue con acceso al módulo; si no, null. */
+/** Encargado que se copia en una solicitud nueva: el efectivo si tiene acceso al módulo; si no, null (va a RH). */
 async function encargadoVigente(usuarioId, ejecutar) {
-  const [persona] = await ejecutar('SELECT encargado_id FROM usuarios WHERE id = ?', [usuarioId]);
-  const id = persona?.encargado_id ?? null;
-  return id !== null && id !== Number(usuarioId) && (await tieneAccesoRh(id, ejecutar)) ? id : null;
+  const [fila] = await ejecutar(
+    `SELECT u.id FROM ${PERSONAS} p JOIN usuarios u ON u.id = p.encargado_id WHERE p.id = ? AND ${CONDICION_ACCESO_RH}`,
+    [usuarioId]
+  );
+  return fila?.id ?? null;
+}
+
+/**
+ * Lo que ve cada quien de los equipos (rebanada 163): su encargado y la gente a su cargo, sin fechas ni saldos.
+ * @returns {Promise<{ encargado: { nombre: string }|null, requiere_administrador: boolean, personas: Array }>}
+ */
+async function equipoDe(usuarioId) {
+  const [yo] = await query(
+    `SELECT p.requiere_administrador, e.nombre, ${condicionDeAcceso('e')} AS con_acceso
+       FROM ${PERSONAS} p LEFT JOIN usuarios e ON e.id = p.encargado_id
+      WHERE p.id = ?`,
+    [usuarioId]
+  );
+  const personas = await query(
+    `SELECT u.id, u.nombre, p.area_efectiva AS area FROM usuarios u JOIN ${PERSONAS} p ON p.id = u.id
+      WHERE p.encargado_id = ? AND ${CONDICION_ACCESO_RH}
+      ORDER BY u.nombre`,
+    [usuarioId]
+  );
+  return {
+    encargado: Number(yo?.con_acceso) ? { nombre: yo.nombre } : null,
+    requiere_administrador: Boolean(Number(yo?.requiere_administrador)),
+    personas: personas.map((p) => ({ id: p.id, nombre: p.nombre, area: p.area })),
+  };
+}
+
+/** Cuentas con rol general administrador (quienes aprueban a las encargadas de área). */
+async function idsDeAdministradores() {
+  return (await query("SELECT id FROM usuarios WHERE rol = 'administrador'")).map((f) => f.id);
 }
 
 /** Cuentas con el rol `rh` del módulo (el administrador lo tiene si la tabla no le da otro). */
@@ -112,35 +184,20 @@ async function idsDeRecursosHumanos() {
 }
 
 /**
- * Lo que lleva el pase de un permiso (rebanada 161): la solicitud, el nombre y el área guardados al aprobarse (si es
- * de antes, los actuales) y sus firmas. Es la única consulta que devuelve las imágenes.
+ * Lo que lleva el pase de un permiso (rebanada 161): la solicitud y el nombre y el área guardados al aprobarse (si es
+ * de antes, los actuales).
  * @returns {Promise<Object|null>}
  */
 async function buscarPase(id) {
   const solicitud = await buscarPorId(id);
   if (!solicitud) return null;
   const [guardado] = await query('SELECT pase_nombre, pase_area FROM rh_solicitudes WHERE id = ?', [id]);
-  const firmas = await query(
-    `SELECT paso, nombre, DATE_FORMAT(firmado_en, '%Y-%m-%d %H:%i:%s') AS firmado_en, imagen
-       FROM rh_firmas WHERE solicitud_id = ? ORDER BY paso`,
-    [id]
-  );
   const { nombre_solicitante: nombreActual, area: areaActual, ...datos } = solicitud;
   return {
     ...datos,
     nombre: guardado.pase_nombre ?? nombreActual,
     area: guardado.pase_nombre === null ? areaActual : guardado.pase_area,
-    firmas: firmas.map((f) => ({ ...f, imagen: `data:image/png;base64,${f.imagen.toString('base64')}` })),
   };
-}
-
-/** Guarda la firma de un paso (rebanada 160); el nombre se copia de la cuenta que firma. */
-async function guardarFirma(ejecutar, solicitudId, paso, usuarioId, imagen, firmadoEn) {
-  await ejecutar(
-    `INSERT INTO rh_firmas (solicitud_id, paso, usuario_id, nombre, imagen, firmado_en)
-     SELECT ?, ?, id, nombre, ?, ? FROM usuarios WHERE id = ?`,
-    [solicitudId, paso, imagen, firmadoEn, usuarioId]
-  );
 }
 
 /**
@@ -148,15 +205,12 @@ async function guardarFirma(ejecutar, solicitudId, paso, usuarioId, imagen, firm
  * Bloquea la fila de la cuenta durante la revisión para que dos peticiones iguales a la vez no pasen las dos.
  * Dos solicitudes se traslapan si comparten algún día y, cuando ambas son por horas, también las horas
  * (las horas contiguas, como 9-11 y 11-12, no se traslapan). Un permiso de día completo choca con cualquiera de ese día.
- * @param {Buffer|null} firma - PNG de la firma del empleado; se guarda en la misma transacción.
- * @param {string} firmadoEn - Fecha y hora local de la firma.
- * @returns {Promise<{ id: number }|{ motivo: 'traslape'|'sin_firma' }>} El traslape se revisa antes que la firma.
+ * @returns {Promise<number|null>} id de la solicitud creada, o null si hay traslape.
  */
-async function crearSinTraslape(usuarioId, datos, firma, firmadoEn) {
+async function crearSinTraslape(usuarioId, datos) {
   return conTransaccion(async (ejecutar) => {
     await ejecutar('SELECT id FROM usuarios WHERE id = ? FOR UPDATE', [usuarioId]);
-    if (await hayChoque(ejecutar, usuarioId, datos)) return { motivo: 'traslape' };
-    if (!firma) return { motivo: 'sin_firma' };
+    if (await hayChoque(ejecutar, usuarioId, datos)) return null;
     const resultado = await ejecutar(
       `INSERT INTO rh_solicitudes (usuario_id, encargado_id, fecha_inicio, fecha_fin, hora_inicio, hora_fin, motivo,
          tipo_motivo, reposicion_fecha, reposicion_hora_inicio, reposicion_hora_fin)
@@ -175,8 +229,7 @@ async function crearSinTraslape(usuarioId, datos, firma, firmadoEn) {
         datos.reposicion_hora_fin,
       ]
     );
-    await guardarFirma(ejecutar, resultado.insertId, 'empleado', usuarioId, firma, firmadoEn);
-    return { id: resultado.insertId };
+    return resultado.insertId;
   });
 }
 
@@ -253,20 +306,19 @@ async function crearVacacionesSinTraslape(usuarioId, datos, hoy) {
  */
 async function listarEmpleadosConSaldo(hoy) {
   const personas = await query(
-    `SELECT u.id, u.nombre, DATE_FORMAT(u.fecha_ingreso, '%Y-%m-%d') AS fecha_ingreso,
-            u.area, u.encargado_id, e.nombre AS nombre_encargado
+    `SELECT u.id, u.nombre, DATE_FORMAT(u.fecha_ingreso, '%Y-%m-%d') AS fecha_ingreso, u.area, u.encargado_id,
+            p.area_efectiva, p.requiere_administrador,
+            p.encargado_id AS efectivo_id, p.origen, e.nombre AS efectivo_nombre, ${condicionDeAcceso('e')} AS efectivo_acceso,
+            p.automatico_id, p.automatico_origen, au.nombre AS automatico_nombre, ${condicionDeAcceso('au')} AS automatico_acceso
        FROM usuarios u
-       LEFT JOIN usuarios e ON e.id = u.encargado_id
+       JOIN ${PERSONAS} p ON p.id = u.id
+       LEFT JOIN usuarios e ON e.id = p.encargado_id
+       LEFT JOIN usuarios au ON au.id = p.automatico_id
       WHERE ${CONDICION_ACCESO_RH}
       ORDER BY u.nombre`
   );
-  // Sugerencia de encargado: el contador al que apoya, si también tiene acceso al módulo.
-  const contadores = await query(
-    `SELECT ca.auxiliar_id, u.id, u.nombre FROM contador_auxiliar ca
-       JOIN usuarios u ON u.id = ca.contador_id
-      WHERE ${CONDICION_ACCESO_RH}
-      ORDER BY u.nombre`
-  );
+  const comoEncargado = (id, nombre, origen, acceso) =>
+    id === null ? null : { id, nombre, origen, con_acceso: Boolean(Number(acceso)) };
   const solicitudes = await query(SOLICITUDES_CON_SALDO.replace('SELECT id,', 'SELECT id, usuario_id,'));
   const politica = await leerPolitica();
   return personas.map((p) => {
@@ -276,14 +328,16 @@ async function listarEmpleadosConSaldo(hoy) {
       solicitudes: solicitudes.filter((f) => f.usuario_id === p.id).map((f) => ({ ...f, dias_habiles: Number(f.dias_habiles) })),
       politica,
     });
-    const contador = p.encargado_id === null ? contadores.find((c) => c.auxiliar_id === p.id) : undefined;
     return {
       id: p.id,
       nombre: p.nombre,
       area: p.area,
+      area_efectiva: p.area_efectiva,
       encargado_id: p.encargado_id,
-      nombre_encargado: p.nombre_encargado,
-      encargado_sugerido: contador ? { id: contador.id, nombre: contador.nombre } : null,
+      encargado: comoEncargado(p.efectivo_id, p.efectivo_nombre, p.origen, p.efectivo_acceso),
+      // Quién resultaría sin elegirlo a mano: el diálogo lo dice junto a «Automático».
+      encargado_automatico: comoEncargado(p.automatico_id, p.automatico_nombre, p.automatico_origen, p.automatico_acceso),
+      requiere_administrador: Boolean(Number(p.requiere_administrador)),
       fecha_ingreso: p.fecha_ingreso,
       anios_cumplidos: saldo.anios_cumplidos,
       ganados: saldo.ganados,
@@ -310,9 +364,85 @@ async function fijarFechaDeIngreso(usuarioId, fechaIngreso, hoy) {
   });
 }
 
-/** Guarda el área y el encargado de una persona (rebanadas 156 y 157). No toca las solicitudes ya hechas. */
+/**
+ * Guarda el área y el encargado de una persona (rebanadas 156, 157 y 163). No toca las solicitudes ya hechas. El área
+ * debe estar en `rh_areas` y se guarda con el nombre que tiene ahí; se bloquea para que no la borren a la vez.
+ * @returns {Promise<boolean>} false si el área no existe.
+ */
 async function fijarDatosDePersona(usuarioId, area, encargadoId) {
-  await query('UPDATE usuarios SET area = ?, encargado_id = ? WHERE id = ?', [area, encargadoId, usuarioId]);
+  return conTransaccion(async (ejecutar) => {
+    let nombre = null;
+    if (area !== null) {
+      const [fila] = await ejecutar('SELECT nombre FROM rh_areas WHERE nombre = ? FOR UPDATE', [area]);
+      if (!fila) return false;
+      nombre = fila.nombre;
+    }
+    await ejecutar('UPDATE usuarios SET area = ?, encargado_id = ? WHERE id = ?', [nombre, encargadoId, usuarioId]);
+    return true;
+  });
+}
+
+/** Áreas con su encargado y cuántas personas con acceso al módulo caen en cada una (por su área efectiva). */
+async function listarAreas() {
+  const filas = await query(
+    `SELECT ar.id, ar.nombre, ar.clave, ar.encargado_id, e.nombre AS nombre_encargado,
+            ${condicionDeAcceso('e')} AS encargado_con_acceso, COALESCE(n.personas, 0) AS personas
+       FROM rh_areas ar
+       LEFT JOIN usuarios e ON e.id = ar.encargado_id
+       LEFT JOIN (SELECT p.area_efectiva, COUNT(*) AS personas FROM usuarios u JOIN ${PERSONAS} p ON p.id = u.id
+                   WHERE ${CONDICION_ACCESO_RH} GROUP BY p.area_efectiva) n ON n.area_efectiva = ar.nombre
+      ORDER BY ar.nombre`
+  );
+  return filas.map((a) => ({ ...a, encargado_con_acceso: Boolean(Number(a.encargado_con_acceso)), personas: Number(a.personas) }));
+}
+
+const esRepetido = (error) => error.code === 'ER_DUP_ENTRY';
+
+/** @returns {Promise<number|null>} id del área creada, o null si el nombre ya existe. */
+async function crearArea(nombre, encargadoId) {
+  try {
+    return (await query('INSERT INTO rh_areas (nombre, encargado_id) VALUES (?, ?)', [nombre, encargadoId])).insertId;
+  } catch (error) {
+    if (esRepetido(error)) return null;
+    throw error;
+  }
+}
+
+/**
+ * Cambia nombre y encargado de un área; el nombre nuevo pasa también a las cuentas que la tenían escrita.
+ * @returns {Promise<'ok'|'no_existe'|'repetida'>}
+ */
+async function editarArea(id, nombre, encargadoId) {
+  try {
+    return await conTransaccion(async (ejecutar) => {
+      const [anterior] = await ejecutar('SELECT nombre FROM rh_areas WHERE id = ? FOR UPDATE', [id]);
+      if (!anterior) return 'no_existe';
+      await ejecutar('UPDATE rh_areas SET nombre = ?, encargado_id = ? WHERE id = ?', [nombre, encargadoId, id]);
+      await ejecutar('UPDATE usuarios SET area = ? WHERE area = ?', [nombre, anterior.nombre]);
+      return 'ok';
+    });
+  } catch (error) {
+    if (esRepetido(error)) return 'repetida';
+    throw error;
+  }
+}
+
+/**
+ * No se borran las áreas con clave ni las de alguna persona con acceso al módulo. A quien ya no lo tiene se le quita el
+ * área: no sale en la lista de personas y Recursos Humanos no podría cambiársela.
+ * @returns {Promise<'ok'|'no_existe'|'con_clave'|'en_uso'>}
+ */
+async function borrarArea(id) {
+  return conTransaccion(async (ejecutar) => {
+    const [area] = await ejecutar('SELECT nombre, clave FROM rh_areas WHERE id = ? FOR UPDATE', [id]);
+    if (!area) return 'no_existe';
+    if (area.clave !== null) return 'con_clave';
+    const enUso = await ejecutar(`SELECT u.id FROM usuarios u WHERE u.area = ? AND ${CONDICION_ACCESO_RH} LIMIT 1`, [area.nombre]);
+    if (enUso.length > 0) return 'en_uso';
+    await ejecutar('UPDATE usuarios SET area = NULL WHERE area = ?', [area.nombre]);
+    await ejecutar('DELETE FROM rh_areas WHERE id = ?', [id]);
+    return 'ok';
+  });
 }
 
 /** Tramos de la política con el mínimo de ley de cada uno. */
@@ -339,20 +469,15 @@ async function cancelarPendiente(id, usuarioId) {
 }
 
 /**
- * Visto bueno del encargado sin resolver (la solicitud sigue pendiente en RH). UPDATE condicional; la firma (si la
- * lleva) se guarda en la misma transacción.
+ * Visto bueno del encargado sin resolver (la solicitud sigue pendiente en RH). UPDATE condicional.
  * @returns {Promise<boolean>} false si ya no esperaba su respuesta.
  */
-async function darVistoBueno(id, encargadoId, fechaHora, firma = null) {
-  return conTransaccion(async (ejecutar) => {
-    const r = await ejecutar(
-      `UPDATE rh_solicitudes s SET s.encargado_resuelto_en = ? WHERE s.id = ? AND s.encargado_id = ? AND ${ESPERA_AL_ENCARGADO}`,
-      [fechaHora, id, encargadoId]
-    );
-    if (r.affectedRows !== 1) return false;
-    if (firma) await guardarFirma(ejecutar, id, 'encargado', encargadoId, firma, fechaHora);
-    return true;
-  });
+async function darVistoBueno(id, encargadoId, fechaHora) {
+  const r = await query(
+    `UPDATE rh_solicitudes s SET s.encargado_resuelto_en = ? WHERE s.id = ? AND s.encargado_id = ? AND ${ESPERA_AL_ENCARGADO}`,
+    [fechaHora, id, encargadoId]
+  );
+  return r.affectedRows === 1;
 }
 
 /**
@@ -388,38 +513,30 @@ async function cambiarEncargado(id, encargadoId) {
  * @param {string|null} motivoRechazo - Solo al rechazar.
  * @param {string} resueltoEn - Fecha y hora local (AAAA-MM-DD HH:mm:ss).
  * Si espera al encargado, solo la resuelve él mismo, y entonces su aprobación vale también como visto bueno.
- * @param {Buffer|null} [firma] - Al aprobar un permiso: se guarda como `rh` y, si esperaba a su encargado, también
- *   como `encargado`, en la misma transacción.
+ * La de una encargada de área solo la resuelve un administrador.
  * @returns {Promise<boolean>} true si la cambió; false si ya no estaba pendiente o espera a otra persona.
  */
-async function resolverPendiente(id, resueltoPor, estado, motivoRechazo, resueltoEn, firma = null) {
+async function resolverPendiente(id, resueltoPor, estado, motivoRechazo, resueltoEn) {
   return conTransaccion(async (ejecutar) => {
-    // Bloqueada antes de cambiarla: hay que saber si todavía esperaba a su encargado para firmar también ese paso.
-    const [antes] = await ejecutar(
-      `SELECT (${ESPERA_AL_ENCARGADO}) AS esperaba FROM rh_solicitudes s WHERE s.id = ? FOR UPDATE`,
-      [id]
-    );
     const r = await ejecutar(
       `UPDATE rh_solicitudes
         SET estado = ?, resuelto_por = ?, resuelto_en = ?, motivo_rechazo = ?,
             encargado_resuelto_en = IF(encargado_id = ? AND encargado_resuelto_en IS NULL AND ? = 'aprobada', ?, encargado_resuelto_en)
       WHERE id = ? AND estado = 'pendiente'
-        AND (encargado_id IS NULL OR encargado_resuelto_en IS NOT NULL OR encargado_id = ?)`,
-      [estado, resueltoPor, resueltoEn, motivoRechazo, resueltoPor, estado, resueltoEn, id, resueltoPor]
+        AND (encargado_id IS NULL OR encargado_resuelto_en IS NOT NULL OR encargado_id = ?)
+        AND (NOT ${esEncargadaDeArea('rh_solicitudes.usuario_id')}
+          OR EXISTS (SELECT 1 FROM usuarios r WHERE r.id = ? AND r.rol = 'administrador'))`,
+      [estado, resueltoPor, resueltoEn, motivoRechazo, resueltoPor, estado, resueltoEn, id, resueltoPor, resueltoPor]
     );
     if (r.affectedRows !== 1) return false;
     if (estado === 'aprobada') {
       // Rebanada 161: copia del nombre y el área en el momento en que el permiso queda aprobado.
       await ejecutar(
         `UPDATE rh_solicitudes s JOIN usuarios u ON u.id = s.usuario_id
-            SET s.pase_nombre = u.nombre, s.pase_area = u.area
+            SET s.pase_nombre = u.nombre, s.pase_area = ${AREA_EFECTIVA}
           WHERE s.id = ? AND s.tipo = 'permiso'`,
         [id]
       );
-    }
-    if (firma) {
-      if (Number(antes.esperaba)) await guardarFirma(ejecutar, id, 'encargado', resueltoPor, firma, resueltoEn);
-      await guardarFirma(ejecutar, id, 'rh', resueltoPor, firma, resueltoEn);
     }
     return true;
   });
@@ -435,6 +552,12 @@ module.exports = {
   esEncargado,
   tieneAccesoRh,
   idsDeRecursosHumanos,
+  idsDeAdministradores,
+  equipoDe,
+  listarAreas,
+  crearArea,
+  editarArea,
+  borrarArea,
   darVistoBueno,
   rechazarComoEncargado,
   cambiarEncargado,

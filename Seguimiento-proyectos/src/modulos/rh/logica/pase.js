@@ -12,22 +12,11 @@ export const puedeDescargarPase = (solicitud) =>
 const constancia = (verbo, quien, cuando) =>
   cuando ? `${verbo}${quien ? ` por ${quien}` : ''} el ${fechaParaFormulario(cuando)}` : ''
 
-/** Una línea de firma; con firma guardada (rebanada 161) dice quién firmó y cuándo, y lleva su imagen. */
-const lineaDeFirma = (titulo, firma, verbo, sinFirma) =>
-  firma
-    ? {
-        titulo,
-        constancia: constancia(verbo, firma.nombre, firma.firmado_en),
-        imagen: firma.imagen,
-      }
-    : { titulo, constancia: sinFirma }
-
 /**
- * @param {Object} solicitud - El pase de la API (o una solicitud, sin firmas).
- * @returns {Object} Todo lo que se pinta en el pase; lo que falta sale como «—».
+ * @param {Object} solicitud - El pase de la API (o una solicitud).
+ * @returns {Object} Todo lo que se pinta en el pase, en texto; lo que falta sale como «—».
  */
 export const datosDelPase = (solicitud) => {
-  const firmaDe = (paso) => solicitud.firmas?.find((f) => f.paso === paso)
   const porHoras = !!solicitud.hora_inicio
   const {
     reposicion_fecha: dia,
@@ -56,26 +45,17 @@ export const datosDelPase = (solicitud) => {
         }
       : null,
     firmas: [
-      lineaDeFirma(
-        'Empleado',
-        firmaDe('empleado'),
-        'Solicitada',
-        constancia('Solicitada', '', solicitud.creado_en),
-      ),
-      lineaDeFirma(
-        'Encargado de área',
-        firmaDe('encargado'),
-        'Autorizada',
-        solicitud.nombre_encargado
+      { titulo: 'Empleado', constancia: constancia('Solicitada', '', solicitud.creado_en) },
+      {
+        titulo: 'Encargado de área',
+        constancia: solicitud.nombre_encargado
           ? constancia('Autorizada', solicitud.nombre_encargado, solicitud.encargado_resuelto_en)
           : '',
-      ),
-      lineaDeFirma(
-        'Encargado de RRHH',
-        firmaDe('rh'),
-        'Autorizada',
-        constancia('Autorizada', solicitud.nombre_resuelto_por, solicitud.resuelto_en),
-      ),
+      },
+      {
+        titulo: 'Encargado de RRHH',
+        constancia: constancia('Autorizada', solicitud.nombre_resuelto_por, solicitud.resuelto_en),
+      },
     ],
   }
 }

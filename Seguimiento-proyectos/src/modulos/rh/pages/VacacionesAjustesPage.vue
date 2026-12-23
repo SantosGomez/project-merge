@@ -2,8 +2,8 @@
   <q-page class="rh-pagina">
     <p class="rh-pagina__lead">
       <template v-if="puedeEditar">
-        Captura la fecha de ingreso, el área y el encargado de cada persona, y ajusta los días de
-        vacaciones por antigüedad.
+        Captura la fecha de ingreso y el área de cada persona, define quién está a cargo de cada
+        área y ajusta los días de vacaciones por antigüedad.
       </template>
       <template v-else
         >Consulta los datos de cada persona y los días por antigüedad. Solo puedes verlos.</template
@@ -15,12 +15,16 @@
       v-model="pestana"
       no-caps
       inline-label
+      mobile-arrows
+      outside-arrows
       align="left"
       active-color="primary"
       indicator-color="primary"
       class="rh-pagina__pestanas"
     >
       <q-tab name="personas" icon="badge" label="Personas" />
+      <q-tab name="equipos" icon="groups" label="Equipos" />
+      <q-tab name="areas" icon="domain" label="Áreas" />
       <q-tab name="politica" icon="rule" label="Días por antigüedad" />
     </q-tabs>
 
@@ -63,15 +67,23 @@
               <TooltipRecortado>{{ fila.row.nombre }}</TooltipRecortado>
             </span>
             <!-- Área y encargado van bajo el nombre: como columnas desbordarían la tabla. -->
-            <span v-if="fila.row.area" class="rh-tabla__dato">Área: {{ fila.row.area }}</span>
-            <span v-if="fila.row.encargado_id" class="rh-tabla__dato">
-              Encargado: {{ fila.row.nombre_encargado }}
-              <template v-if="encargadoSinAcceso(fila.row.encargado_id, empleados)">
-                (sin acceso al módulo: elige otro)
+            <span v-if="fila.row.area_efectiva" class="rh-tabla__dato">
+              Área: {{ fila.row.area_efectiva }}
+            </span>
+            <span v-if="fila.row.encargado" class="rh-tabla__dato">
+              {{ textoDeEncargado(fila.row.encargado) }}
+              <template v-if="!fila.row.encargado.con_acceso">
+                (sin acceso al módulo: sus solicitudes van directo a Recursos Humanos)
               </template>
             </span>
-            <span v-else class="rh-tabla__dato rh-tabla__falta">
+            <span
+              v-else-if="!fila.row.requiere_administrador"
+              class="rh-tabla__dato rh-tabla__falta"
+            >
               <q-icon name="person_off" size="16px" aria-hidden="true" /> Sin encargado
+            </span>
+            <span v-if="fila.row.requiere_administrador" class="rh-tabla__dato">
+              La aprueba un administrador
             </span>
           </q-td>
         </template>
@@ -104,6 +116,17 @@
         </template>
       </q-table>
     </q-card>
+
+    <EquiposRh v-else-if="pestana === 'equipos'" :empleados="empleados" :cargando="cargando" />
+
+    <AreasRh
+      v-else-if="pestana === 'areas'"
+      :areas="areas"
+      :personas="empleados"
+      :cargando="cargando"
+      :puede-editar="puedeEditar"
+      @cambio="cargar(true)"
+    />
 
     <q-card v-else flat bordered class="rh-pagina__tarjeta">
       <q-card-section>
@@ -148,6 +171,7 @@
       v-model="dialogoIngreso"
       :empleado="empleadoEditado"
       :personas="empleados"
+      :areas="areas"
       @guardada="cargar(true)"
     />
 
@@ -225,9 +249,16 @@ import { useQuasar } from 'quasar'
 
 import ErrorState from '../../../components/ErrorState.vue'
 import TooltipRecortado from '../../../components/TooltipRecortado.vue'
+import AreasRh from '../components/AreasRh.vue'
+import EquiposRh from '../components/EquiposRh.vue'
 import FechaIngresoDialog from '../components/FechaIngresoDialog.vue'
-import { encargadoSinAcceso } from '../logica/encargado.js'
-import { fijarTramo, listarEmpleados, listarPolitica } from '../../../services/rhService.js'
+import { textoDeEncargado } from '../logica/encargado.js'
+import {
+  fijarTramo,
+  listarAreas,
+  listarEmpleados,
+  listarPolitica,
+} from '../../../services/rhService.js'
 import { useSessionStore } from '../../../stores/session.js'
 import { fechaParaFormulario } from '../../../utils/fechasCaso.js'
 import { nivelEn } from '../../../utils/permisos.js'
@@ -240,9 +271,9 @@ import {
 } from '../logica/vacaciones.js'
 
 /*
- * Recursos Humanos · Ajustes de vacaciones (rebanadas 141, 156 y 157): fecha de ingreso, área y encargado de
- * cada persona, y días de vacaciones por antigüedad (nunca menos que la ley). Con nivel «lectura» solo se consulta. Recarga en
- * silencio al volver a la pestaña del navegador.
+ * Recursos Humanos · Ajustes de vacaciones (rebanadas 141, 156, 157 y 163): fecha de ingreso, área y encargado de
+ * cada persona, equipos, áreas y días de vacaciones por antigüedad (nunca menos que la ley). Con nivel «lectura» solo
+ * se consulta. Recarga en silencio al volver a la pestaña del navegador.
  */
 const $q = useQuasar()
 const session = useSessionStore()
@@ -251,6 +282,7 @@ const puedeEditar = computed(() => nivelEn(session, 'rh', 'vacaciones_ajustes') 
 const pestana = ref('personas')
 const empleados = ref([])
 const politica = ref([])
+const areas = ref([])
 const cargando = ref(true)
 const errorCarga = ref(null)
 const filtro = ref('')
@@ -328,7 +360,7 @@ const columnasPolitica = [
 // Solo vale la respuesta de la última lectura.
 let ultimaLectura = 0
 
-/** Lee las dos listas. En silencio un fallo no reemplaza lo que ya se ve. */
+/** Lee las tres listas. En silencio un fallo no reemplaza lo que ya se ve. */
 const cargar = async (silencioso = false) => {
   const esta = ++ultimaLectura
   if (silencioso !== true) {
@@ -336,10 +368,15 @@ const cargar = async (silencioso = false) => {
     errorCarga.value = null
   }
   try {
-    const [personas, tramos] = await Promise.all([listarEmpleados(), listarPolitica()])
+    const [personas, tramos, lasAreas] = await Promise.all([
+      listarEmpleados(),
+      listarPolitica(),
+      listarAreas(),
+    ])
     if (esta !== ultimaLectura) return
     empleados.value = personas
     politica.value = tramos
+    areas.value = lasAreas
     errorCarga.value = null
   } catch (error) {
     if (esta !== ultimaLectura) return

@@ -270,6 +270,12 @@ const MATRIZ = [
   ['PATCH', '/rh/solicitudes/:x/visto-bueno', [ADMIN], {}],
   ['PATCH', '/rh/solicitudes/:x/encargado', [ADMIN], {}],
   ['PATCH', '/rh/vacaciones/empleados/:x/datos', [ADMIN], {}],
+  // 163: equipos y áreas. Cuerpo vacío: agregar y editar dan 400; borrar un id que no existe da 404
+  ['GET', '/rh/equipo', [ADMIN]],
+  ['GET', '/rh/areas', [ADMIN]],
+  ['POST', '/rh/areas', [ADMIN], {}],
+  ['PATCH', '/rh/areas/:x', [ADMIN], {}],
+  ['DELETE', '/rh/areas/:x', [ADMIN]],
   // 141: vacaciones. Cuerpo vacío: la fecha de ingreso da 400 y el tramo de política da 404 (un id que no existe)
   ['GET', '/rh/vacaciones/saldo', [ADMIN]],
   ['GET', '/rh/vacaciones/empleados', [ADMIN]],

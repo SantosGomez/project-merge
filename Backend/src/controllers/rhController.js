@@ -8,7 +8,6 @@ const { validarSolicitudDePermiso, textoDelPeriodo, MOTIVO_MAXIMO } = require('.
 const { validarSolicitudDeVacaciones, minimoDeLey, DIAS_MAXIMOS_POR_ANIO } = require('../utils/rhVacaciones');
 const { parseFechaInicio } = require('../utils/dateUtils');
 const { nivelDeSeccion } = require('../middlewares/permisos');
-const { decodificarFirmaPng } = require('../modulos/documentos/logica/almacenamiento.mjs');
 
 /** Solicitudes de permiso de Recursos Humanos (rebanada 140). */
 
@@ -17,17 +16,6 @@ const RUTA_POR_AUTORIZAR = '/rh/mis-solicitudes?tab=autorizar';
 const RUTA_APROBACIONES = '/rh/aprobaciones';
 const AREA_MAXIMA = 80;
 const LARGO_MAXIMO_AVISO = 500;
-// Tope propio de la firma (data URL): cabe de sobra en el cuerpo de 100 kb.
-const FIRMA_MAXIMA = 60_000;
-
-/** Bytes del PNG de `firma`, o null si falta, no es un PNG en data URL o pasa del tope. */
-function leerFirma(req) {
-  const valor = req.body?.firma;
-  return typeof valor === 'string' && valor.length <= FIRMA_MAXIMA ? decodificarFirmaPng(valor) : null;
-}
-
-const sinFirma = () =>
-  buildError('Falta tu firma o no se pudo leer', 'la firma', 'Límpiala, dibújala otra vez y vuelve a enviar');
 
 const noEncontrada = () =>
   buildError('No se encontró la solicitud', 'tu lista de solicitudes', 'Revisa que siga en la lista y vuelve a intentarlo');
@@ -57,11 +45,30 @@ async function avisar(req, usuarioId, mensaje, ruta) {
 const avisarAlEncargado = (req, solicitud) =>
   avisar(req, solicitud.encargado_id, `${solicitud.nombre_solicitante} pide tu visto bueno: ${periodoDe(solicitud)}.`, RUTA_POR_AUTORIZAR);
 
-/** Avisa a Recursos Humanos, menos a quien la pidió y a quien la acaba de autorizar. */
+/** A quién le falta aprobarla: la de una encargada de área, a un administrador. */
+const quienFalta = (solicitud) => (solicitud.requiere_administrador ? 'un administrador' : 'Recursos Humanos');
+
+/** Administradores con acceso a «Aprobaciones». */
+async function idsDeAdministradoresQueAprueban() {
+  const ids = [];
+  for (const id of await RhModel.idsDeAdministradores()) {
+    const nivel = await nivelDeSeccion({ user: { id, rol: 'administrador' } }, 'aprobaciones', 'rh');
+    if (nivel !== 'sin_acceso') ids.push(id);
+  }
+  return ids;
+}
+
+/**
+ * Avisa a Recursos Humanos (o solo a los administradores si es de una encargada de área), menos a quien la pidió y a
+ * quien la acaba de autorizar.
+ */
 async function avisarARecursosHumanos(req, solicitud, autorizo = null) {
   try {
-    const mensaje = `${solicitud.nombre_solicitante}: ${periodoDe(solicitud)}. Falta la aprobación de Recursos Humanos.`;
-    for (const id of await RhModel.idsDeRecursosHumanos()) {
+    const mensaje = `${solicitud.nombre_solicitante}: ${periodoDe(solicitud)}. Falta la aprobación de ${quienFalta(solicitud)}.`;
+    const destinatarios = solicitud.requiere_administrador
+      ? await idsDeAdministradoresQueAprueban()
+      : await RhModel.idsDeRecursosHumanos();
+    for (const id of destinatarios) {
       if (id !== solicitud.usuario_id && id !== autorizo) await avisar(req, id, mensaje, RUTA_APROBACIONES);
     }
   } catch (error) {
@@ -130,9 +137,8 @@ async function crear(req, res) {
   }
   const { error, datos } = validarSolicitudDePermiso(req.body);
   if (error) return res.status(400).json(error);
-  const { id, motivo } = await RhModel.crearSinTraslape(req.user.id, datos, leerFirma(req), formatLocalDate(nowLocal()));
-  if (motivo === 'sin_firma') return res.status(400).json(sinFirma());
-  if (motivo === 'traslape') {
+  const id = await RhModel.crearSinTraslape(req.user.id, datos);
+  if (id === null) {
     return res
       .status(409)
       .json(
@@ -166,11 +172,11 @@ async function cancelar(req, res) {
 }
 
 /**
- * GET /rh/solicitudes/:id/pase — El pase de un permiso aprobado, con sus firmas (rebanada 161). Lo ven quien lo pidió,
- * su encargado guardado y quien consulta «Aprobaciones».
+ * GET /rh/solicitudes/:id/pase — El pase de un permiso aprobado (rebanada 161). Lo ven quien lo pidió, su encargado
+ * guardado y quien consulta «Aprobaciones».
  */
 async function verPase(req, res) {
-  // Lleva firmas y datos personales: el navegador no lo guarda.
+  // Lleva datos personales: el navegador no lo guarda.
   res.set('Cache-Control', 'no-store');
   const yo = Number(req.user.id);
   const id = idDeLaRuta(req);
@@ -281,6 +287,18 @@ async function resolver(req, res) {
       );
   }
 
+  if (existente.requiere_administrador && req.user.rol !== 'administrador') {
+    return res
+      .status(403)
+      .json(
+        buildError(
+          'La pidió una persona encargada de área',
+          'la aprobación',
+          'Pide a un administrador que la apruebe o la rechace'
+        )
+      );
+  }
+
   if (existente.paso === 'encargado' && existente.encargado_id !== Number(req.user.id)) {
     return res
       .status(409)
@@ -292,14 +310,10 @@ async function resolver(req, res) {
         )
       );
   }
-  if (existente.estado !== 'pendiente') return res.status(409).json(yaResuelta());
   if (decision === 'aprobar' && (await faltaSaldo(existente))) return res.status(409).json(sinSaldoAlAprobar());
-  const conFirma = decision === 'aprobar' && existente.tipo === 'permiso';
-  const firma = conFirma ? leerFirma(req) : null;
-  if (conFirma && !firma) return res.status(400).json(sinFirma());
 
   const estado = decision === 'aprobar' ? 'aprobada' : 'rechazada';
-  const cambio = await RhModel.resolverPendiente(id, req.user.id, estado, motivoRechazo, formatLocalDate(nowLocal()), firma);
+  const cambio = await RhModel.resolverPendiente(id, req.user.id, estado, motivoRechazo, formatLocalDate(nowLocal()));
   if (!cambio) return res.status(409).json(yaResuelta());
   const solicitud = await RhModel.buscarPorId(id);
   bitacora.registrar('rh_solicitud_resuelta', req, { solicitud_id: id, resultado: estado });
@@ -325,18 +339,18 @@ async function darVistoBueno(req, res) {
   if (existente.paso !== 'encargado') return res.status(409).json(yaNoEsperaAlEncargado());
 
   const ahora = formatLocalDate(nowLocal());
-  const esRh = (await nivelDeSeccion(req, 'aprobaciones', 'rh')) === 'edicion';
+  // La de una encargada de área solo la aprueba de una vez un administrador; los demás dan el visto bueno.
+  const esRh =
+    (!existente.requiere_administrador || req.user.rol === 'administrador') &&
+    (await nivelDeSeccion(req, 'aprobaciones', 'rh')) === 'edicion';
   let cambio;
   if (decision === 'rechazar') {
     cambio = await RhModel.rechazarComoEncargado(id, yo, motivoRechazo, ahora);
+  } else if (esRh) {
+    if (await faltaSaldo(existente)) return res.status(409).json(sinSaldoAlAprobar());
+    cambio = await RhModel.resolverPendiente(id, yo, 'aprobada', null, ahora);
   } else {
-    if (esRh && (await faltaSaldo(existente))) return res.status(409).json(sinSaldoAlAprobar());
-    const conFirma = existente.tipo === 'permiso';
-    const firma = conFirma ? leerFirma(req) : null;
-    if (conFirma && !firma) return res.status(400).json(sinFirma());
-    cambio = esRh
-      ? await RhModel.resolverPendiente(id, yo, 'aprobada', null, ahora, firma)
-      : await RhModel.darVistoBueno(id, yo, ahora, firma);
+    cambio = await RhModel.darVistoBueno(id, yo, ahora);
   }
   if (!cambio) return res.status(409).json(yaNoEsperaAlEncargado());
 
@@ -346,7 +360,7 @@ async function darVistoBueno(req, res) {
     await avisar(
       req,
       solicitud.usuario_id,
-      `${solicitud.nombre_encargado} autorizó tu solicitud (${periodoDe(solicitud)}). Falta la aprobación de Recursos Humanos.`,
+      `${solicitud.nombre_encargado} autorizó tu solicitud (${periodoDe(solicitud)}). Falta la aprobación de ${quienFalta(solicitud)}.`,
       RUTA_DEL_AVISO
     );
     await avisarARecursosHumanos(req, solicitud, yo);
@@ -401,7 +415,7 @@ async function fijarDatosDePersona(req, res) {
   const cuerpo = req.body && typeof req.body === 'object' ? req.body : {};
   // Los dos campos son obligatorios (null para borrar): así uno que falte no borra nada sin querer.
   if (cuerpo.area !== null && typeof cuerpo.area !== 'string') {
-    return res.status(400).json(buildError('El área no es válida', 'sus datos', 'Escribe el área o déjala vacía'));
+    return res.status(400).json(buildError('El área no es válida', 'sus datos', 'Elige un área de la lista o ninguna'));
   }
   const area = cuerpo.area?.trim() || null;
   if (area && [...area].length > AREA_MAXIMA) {
@@ -419,9 +433,16 @@ async function fijarDatosDePersona(req, res) {
         )
       );
   }
-  await RhModel.fijarDatosDePersona(id, area, encargadoId);
+  if (!(await RhModel.fijarDatosDePersona(id, area, encargadoId))) {
+    return res.status(400).json(buildError('Esa área no existe', 'sus datos', 'Elige un área de la lista o ninguna'));
+  }
   bitacora.registrar('rh_datos_persona', req, { usuario_id: id, encargado_id: encargadoId });
   return res.json({ mensaje: 'Datos guardados' });
+}
+
+/** GET /rh/equipo — Mi encargado y la gente a mi cargo (lectura de «Mis solicitudes», rebanada 163). */
+async function verEquipo(req, res) {
+  return res.json(await RhModel.equipoDe(req.user.id));
 }
 
 /** GET /rh/vacaciones/saldo — Saldo de vacaciones de quien consulta (lectura de «Mis solicitudes»). */
@@ -516,6 +537,7 @@ module.exports = {
   cancelar,
   listarParaAprobar,
   listarDeMiEquipo,
+  verEquipo,
   resolver,
   darVistoBueno,
   cambiarEncargado,

@@ -12,12 +12,9 @@ const { seedDatabase } = require('../src/utils/seed');
 const { formatearFechaISO } = require('../src/utils/dateUtils');
 
 /**
- * Rebanada 161: el pase de un permiso aprobado, con sus firmas, guardado en el sistema.
+ * Rebanadas 161 y 162: el pase de un permiso aprobado, guardado en el sistema (se firma a mano).
  * Requiere MariaDB en marcha (XAMPP, puerto 3306). Solo crea y borra datos `zz_test_`.
  */
-
-const CABECERA_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-const firma = (marca) => `data:image/png;base64,${Buffer.concat([CABECERA_PNG, Buffer.alloc(20, marca)]).toString('base64')}`;
 
 let servidor;
 const cuentas = {};
@@ -34,11 +31,13 @@ function enDias(dias) {
 let diaLibre = 200;
 const permiso = () => {
   const dia = enDias((diaLibre += 1));
-  return { fecha_inicio: dia, fecha_fin: dia, tipo_motivo: 'salud', motivo: 'zz_test_ pase', firma: firma(1) };
+  return { fecha_inicio: dia, fecha_fin: dia, tipo_motivo: 'salud', motivo: 'zz_test_ pase' };
 };
 
 async function nuevaCuenta(clave, rolGeneral, rolRh, excepciones = {}) {
   cuentas[clave] = await crearUsuarioDePrueba(rolGeneral);
+  // Área sin encargado: el que RH ponga en «Contabilidad fiscal» de esta base no cambia la prueba.
+  await query("UPDATE usuarios SET area = 'zz_test_sin_encargado' WHERE id = ?", [cuentas[clave].id]);
   if (rolRh) {
     await query(
       "INSERT INTO usuario_modulos (usuario_id, modulo, rol) VALUES (?, 'rh', ?) ON DUPLICATE KEY UPDATE rol = VALUES(rol)",
@@ -64,19 +63,16 @@ async function crear(quien, cuerpo = permiso()) {
   return r.body.solicitud.id;
 }
 
-async function ok(quien, id, ruta, marca) {
-  const r = await pedir(quien, 'PATCH', `/rh/solicitudes/${id}/${ruta}`, {
-    decision: 'aprobar',
-    ...(marca ? { firma: firma(marca) } : {}),
-  });
+async function ok(quien, id, ruta) {
+  const r = await pedir(quien, 'PATCH', `/rh/solicitudes/${id}/${ruta}`, { decision: 'aprobar' });
   assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
 }
 
 /** Permiso de Ana aprobado por su encargado y por RH. */
 async function aprobado(cuerpo) {
   const id = await crear('ana', cuerpo);
-  await ok('jefe', id, 'visto-bueno', 2);
-  await ok('rh', id, 'resolver', 3);
+  await ok('jefe', id, 'visto-bueno');
+  await ok('rh', id, 'resolver');
   return id;
 }
 
@@ -103,7 +99,7 @@ after(async () => {
 });
 
 describe('el pase de un permiso aprobado', () => {
-  test('trae los datos, el nombre, el área y las tres firmas, sin caché', async () => {
+  test('trae los datos, el nombre y el área, sin firmas y sin caché', async () => {
     await query("UPDATE usuarios SET area = 'zz_test_ Contabilidad' WHERE id = ?", [cuentas.ana.id]);
     const cuerpo = permiso();
     const id = await aprobado(cuerpo);
@@ -115,15 +111,7 @@ describe('el pase de un permiso aprobado', () => {
       [p.id, p.fecha_inicio, p.motivo, p.tipo_motivo, p.estado, p.nombre, p.area, p.nombre_encargado, p.nombre_resuelto_por],
       [id, cuerpo.fecha_inicio, 'zz_test_ pase', 'salud', 'aprobada', cuentas.ana.nombre, 'zz_test_ Contabilidad', cuentas.jefe.nombre, cuentas.rh.nombre],
     );
-    assert.deepStrictEqual(
-      p.firmas.map((f) => [f.paso, f.nombre, f.imagen]),
-      [
-        ['empleado', cuentas.ana.nombre, firma(1)],
-        ['encargado', cuentas.jefe.nombre, firma(2)],
-        ['rh', cuentas.rh.nombre, firma(3)],
-      ],
-    );
-    for (const f of p.firmas) assert.match(f.firmado_en, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+    assert.strictEqual('firmas' in p, false);
   });
 
   test('lo ven quien lo pidió, su encargado y quien consulta Aprobaciones; a los demás, 404 como uno inexistente', async () => {
@@ -140,30 +128,25 @@ describe('el pase de un permiso aprobado', () => {
     assert.strictEqual((await pase('cerrada', id)).statusCode, 403);
   });
 
-  test('sin encargado salen la firma del empleado y la de RH', async () => {
+  test('sin encargado el pase no nombra a ninguno', async () => {
     const id = await crear('beto');
-    await ok('rh', id, 'resolver', 3);
+    await ok('rh', id, 'resolver');
     const r = await pase('beto', id);
-    assert.deepStrictEqual(r.body.pase.firmas.map((f) => f.paso), ['empleado', 'rh']);
+    assert.deepStrictEqual([r.body.pase.nombre_encargado, r.body.pase.encargado_resuelto_en], [null, null]);
   });
 
-  test('el encargado que también es RH sale en los dos espacios, y el nombre y el área quedan guardados', async () => {
+  test('el encargado que también es RH sale en los dos pasos, y el nombre y el área quedan guardados', async () => {
     await fijarEncargado('beto', 'jefeRh');
     await query("UPDATE usuarios SET area = 'zz_test_ Nóminas' WHERE id = ?", [cuentas.beto.id]);
     try {
-      for (const [ruta, marca] of [['visto-bueno', 2], ['resolver', 3]]) {
+      for (const ruta of ['visto-bueno', 'resolver']) {
         const id = await crear('beto');
-        await ok('jefeRh', id, ruta, marca);
+        await ok('jefeRh', id, ruta);
         const [guardado] = await query('SELECT pase_nombre, pase_area FROM rh_solicitudes WHERE id = ?', [id]);
         assert.deepStrictEqual([guardado.pase_nombre, guardado.pase_area], [cuentas.beto.nombre, 'zz_test_ Nóminas']);
-        const r = await pase('beto', id);
-        assert.deepStrictEqual(
-          r.body.pase.firmas.slice(1).map((f) => [f.paso, f.nombre, f.imagen]),
-          [
-            ['encargado', cuentas.jefeRh.nombre, firma(marca)],
-            ['rh', cuentas.jefeRh.nombre, firma(marca)],
-          ],
-        );
+        const { pase: p } = (await pase('beto', id)).body;
+        assert.deepStrictEqual([p.nombre_encargado, p.nombre_resuelto_por], [cuentas.jefeRh.nombre, cuentas.jefeRh.nombre]);
+        assert.ok(p.encargado_resuelto_en && p.resuelto_en);
       }
     } finally {
       await fijarEncargado('beto', null);
@@ -182,7 +165,9 @@ describe('el pase de un permiso aprobado', () => {
         return [nombre, area];
       };
       assert.deepStrictEqual(await leer(conArea), [cuentas.ana.nombre, 'zz_test_ Fiscal']);
-      assert.deepStrictEqual(await leer(sinArea), [cuentas.ana.nombre, null]);
+      // 163: sin área escrita, una auxiliar es de la de contadores y auxiliares.
+      const [contabilidad] = await query("SELECT nombre FROM rh_areas WHERE clave = 'contabilidad'");
+      assert.deepStrictEqual(await leer(sinArea), [cuentas.ana.nombre, contabilidad.nombre]);
       await query('UPDATE rh_solicitudes SET pase_nombre = NULL, pase_area = NULL WHERE id = ?', [conArea]);
       assert.deepStrictEqual(await leer(conArea), ['zz_test_ otro nombre', 'zz_test_ otra']);
     } finally {
@@ -250,7 +235,7 @@ describe('cuentas y migración', () => {
     assert.deepStrictEqual(await reglaDeLaLlave(), ['RESTRICT']);
     await seedDatabase({ cuentasDemo: false });
     assert.deepStrictEqual(await reglaDeLaLlave(), ['RESTRICT']);
-    assert.strictEqual((await pase('ana', id)).body.pase.firmas.length, 3);
+    assert.strictEqual((await pase('ana', id)).statusCode, 200);
     const columnas = await query(
       `SELECT CONCAT(COLUMN_NAME, ' ', COLUMN_TYPE, ' ', IS_NULLABLE) AS c FROM information_schema.COLUMNS
         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'rh_solicitudes' AND COLUMN_NAME LIKE 'pase\\_%' ORDER BY c`,

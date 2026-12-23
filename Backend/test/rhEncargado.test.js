@@ -22,6 +22,9 @@ const bitacora = require('../src/utils/bitacoraSeguridad');
 let servidor;
 const cuentas = {};
 const tokens = {};
+let areasConClave = [];
+/** Áreas de prueba que se pueden elegir en los datos de la persona (rebanada 163). */
+const AREA_LARGA = 'zz_test_' + 'x'.repeat(72);
 
 const pedir = (quien, metodo, ruta, cuerpo) => peticion(servidor.puerto, metodo, ruta, cuerpo, tokens[quien]);
 
@@ -30,14 +33,11 @@ function enDias(dias) {
   return formatearFechaISO(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + dias));
 }
 
-/** Firma mínima (rebanada 160): el backend solo revisa que sea un PNG en data URL. */
-const FIRMA = `data:image/png;base64,${Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]).toString('base64')}`;
-
 /** Cada permiso usa un día distinto, para que no se traslapen. */
 let diaLibre = 100;
 const permiso = () => {
   const dia = enDias((diaLibre += 1));
-  return { fecha_inicio: dia, fecha_fin: dia, tipo_motivo: 'salud', motivo: 'Descripción reservada', firma: FIRMA };
+  return { fecha_inicio: dia, fecha_fin: dia, tipo_motivo: 'salud', motivo: 'Descripción reservada' };
 };
 
 const darRolRh = (id, rol) =>
@@ -63,9 +63,9 @@ async function crear(quien, cuerpo = permiso()) {
 }
 
 const visto = (quien, id, decision = 'aprobar', motivo) =>
-  pedir(quien, 'PATCH', `/rh/solicitudes/${id}/visto-bueno`, { decision, motivo_rechazo: motivo, firma: FIRMA });
+  pedir(quien, 'PATCH', `/rh/solicitudes/${id}/visto-bueno`, { decision, motivo_rechazo: motivo });
 const resolver = (quien, id, decision = 'aprobar', motivo) =>
-  pedir(quien, 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision, motivo_rechazo: motivo, firma: FIRMA });
+  pedir(quien, 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision, motivo_rechazo: motivo });
 const cambiarEncargado = (quien, id, encargadoId) =>
   pedir(quien, 'PATCH', `/rh/solicitudes/${id}/encargado`, { encargado_id: encargadoId });
 const guardarDatos = (quien, persona, cuerpo) =>
@@ -102,9 +102,14 @@ before(async () => {
   await nuevaCuenta('beto', 'auxiliar', 'empleado');
   await nuevaCuenta('sinModulo', 'contador', null);
   await fijarEncargado('ana', 'jefe');
+  // 163: estas pruebas parten de áreas sin encargado; el que hubiera se devuelve al terminar.
+  areasConClave = await query('SELECT id, encargado_id FROM rh_areas WHERE clave IS NOT NULL');
+  await query('UPDATE rh_areas SET encargado_id = NULL WHERE clave IS NOT NULL');
+  await query("INSERT INTO rh_areas (nombre) VALUES ('zz_test_nominas'), (?), ('zz_test_privada')", [AREA_LARGA]);
 });
 
 after(async () => {
+  for (const a of areasConClave) await query('UPDATE rh_areas SET encargado_id = ? WHERE id = ?', [a.encargado_id, a.id]);
   for (const c of Object.values(cuentas)) {
     await query('DELETE FROM rh_solicitudes WHERE usuario_id = ?', [c.id]);
   }
@@ -159,7 +164,7 @@ describe('migración (156 y 157)', () => {
 
 describe('crear con encargado', () => {
   test('copia el encargado, trae área y nombres, y avisa solo al encargado', async () => {
-    await query("UPDATE usuarios SET area = 'Fiscal' WHERE id = ?", [cuentas.ana.id]);
+    await query("UPDATE usuarios SET area = 'zz_test_fiscal' WHERE id = ?", [cuentas.ana.id]);
     let s;
     const avisos = await avisosDe(async () => {
       s = await crear('ana');
@@ -169,7 +174,7 @@ describe('crear con encargado', () => {
     assert.strictEqual(s.nombre_encargado, cuentas.jefe.nombre);
     assert.strictEqual(s.encargado_resuelto_en, null);
     assert.strictEqual(s.nombre_solicitante, cuentas.ana.nombre);
-    assert.strictEqual(s.area, 'Fiscal');
+    assert.strictEqual(s.area, 'zz_test_fiscal');
     assert.deepStrictEqual(destinatarios(avisos), ['jefe']);
     assert.strictEqual(avisos[0].ruta, '/rh/mis-solicitudes?tab=autorizar');
     assert.doesNotMatch(avisos[0].mensaje, /Descripción reservada|salud/i);
@@ -183,7 +188,7 @@ describe('crear con encargado', () => {
       const vista = r.body.solicitudes.find((x) => x.id === s.id);
       assert.deepStrictEqual(
         [vista.paso, vista.area, vista.nombre_solicitante, vista.nombre_encargado],
-        ['encargado', 'Fiscal', cuentas.ana.nombre, cuentas.jefe.nombre],
+        ['encargado', 'zz_test_fiscal', cuentas.ana.nombre, cuentas.jefe.nombre],
         ruta,
       );
     }
@@ -458,11 +463,11 @@ describe('cambiar el encargado de una solicitud', () => {
 describe('datos de la persona', () => {
   test('RH guarda área y encargado; las solicitudes ya hechas no cambian', async () => {
     const s = await crear('ana');
-    const r = await guardarDatos('rh', 'ana', { area: '  Nóminas  ', encargado_id: cuentas.otroJefe.id });
+    const r = await guardarDatos('rh', 'ana', { area: '  zz_test_nominas  ', encargado_id: cuentas.otroJefe.id });
     assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
     assert.ok(r.body.mensaje);
     const [persona] = await query('SELECT area, encargado_id FROM usuarios WHERE id = ?', [cuentas.ana.id]);
-    assert.deepStrictEqual({ ...persona }, { area: 'Nóminas', encargado_id: cuentas.otroJefe.id });
+    assert.deepStrictEqual({ ...persona }, { area: 'zz_test_nominas', encargado_id: cuentas.otroJefe.id });
     assert.strictEqual((await fila(s.id)).encargado_id, cuentas.jefe.id);
 
     assert.strictEqual((await guardarDatos('rh', 'ana', { area: '   ', encargado_id: null })).statusCode, 200);
@@ -486,10 +491,10 @@ describe('datos de la persona', () => {
     }
     assert.strictEqual((await guardarDatos('rh', 'sinModulo', { area: null, encargado_id: null })).statusCode, 404);
     assert.strictEqual((await guardarDatos('ana', 'ana', { area: null, encargado_id: null })).statusCode, 403);
-    assert.strictEqual((await guardarDatos('rh', 'ana', { area: 'x'.repeat(80), encargado_id: cuentas.jefe.id })).statusCode, 200);
+    assert.strictEqual((await guardarDatos('rh', 'ana', { area: AREA_LARGA, encargado_id: cuentas.jefe.id })).statusCode, 200);
   });
 
-  test('la lista de personas trae área, encargado y el sugerido solo si falta', async () => {
+  test('la lista de personas trae el área y el encargado que resulta, con su origen', async () => {
     await query('INSERT INTO contador_auxiliar (contador_id, auxiliar_id, asignado_en) VALUES (?, ?, NOW()), (?, ?, NOW())', [
       cuentas.otroJefe.id,
       cuentas.beto.id,
@@ -501,17 +506,26 @@ describe('datos de la persona', () => {
       return (clave) => r.body.empleados.find((e) => e.id === cuentas[clave].id);
     };
     let de = await lista();
-    assert.strictEqual(de('ana').area, 'x'.repeat(80));
+    assert.strictEqual(de('ana').area, AREA_LARGA);
     assert.strictEqual(de('ana').encargado_id, cuentas.jefe.id);
-    assert.strictEqual(de('ana').nombre_encargado, cuentas.jefe.nombre);
-    assert.strictEqual(de('ana').encargado_sugerido, null);
-    assert.deepStrictEqual(de('beto').encargado_sugerido, { id: cuentas.otroJefe.id, nombre: cuentas.otroJefe.nombre });
+    assert.deepStrictEqual(de('ana').encargado, {
+      id: cuentas.jefe.id,
+      nombre: cuentas.jefe.nombre,
+      origen: 'manual',
+      con_acceso: true,
+    });
+    assert.deepStrictEqual(de('beto').encargado, {
+      id: cuentas.otroJefe.id,
+      nombre: cuentas.otroJefe.nombre,
+      origen: 'contador',
+      con_acceso: true,
+    });
     assert.strictEqual(de('beto').encargado_id, null);
 
     await query("DELETE FROM usuario_modulos WHERE usuario_id = ? AND modulo = 'rh'", [cuentas.otroJefe.id]);
     try {
       de = await lista();
-      assert.strictEqual(de('beto').encargado_sugerido, null);
+      assert.strictEqual(de('beto').encargado.con_acceso, false);
     } finally {
       await darRolRh(cuentas.otroJefe.id, 'empleado');
     }
@@ -526,7 +540,7 @@ describe('bitácora', () => {
       const s = await crear('ana');
       await cambiarEncargado('rh', s.id, cuentas.otroJefe.id);
       await visto('otroJefe', s.id, 'rechazar', 'Razón privada');
-      await guardarDatos('rh', 'ana', { area: 'Área privada', encargado_id: cuentas.jefe.id });
+      await guardarDatos('rh', 'ana', { area: 'zz_test_privada', encargado_id: cuentas.jefe.id });
     } finally {
       restaurar();
     }
@@ -534,6 +548,6 @@ describe('bitácora', () => {
     for (const evento of ['rh_visto_bueno', 'rh_encargado_cambiado', 'rh_datos_persona']) {
       assert.match(texto, new RegExp(evento));
     }
-    assert.doesNotMatch(texto, /Descripción reservada|Razón privada|Área privada|salud/);
+    assert.doesNotMatch(texto, /Descripción reservada|Razón privada|zz_test_privada|salud/);
   });
 });

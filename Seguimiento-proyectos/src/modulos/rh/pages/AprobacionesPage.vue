@@ -54,7 +54,10 @@
         <SolicitudRhItem :solicitud="solicitud" mostrar-solicitante>
           <template v-if="puedeEditar && solicitud.estado === 'pendiente'" #acciones>
             <p v-if="esSolicitudPropia(solicitud, session.id)" class="rh-pagina__propia">
-              Es tu solicitud. Otra persona de RH debe resolverla.
+              <template v-if="solicitud.requiere_administrador">
+                Es tu solicitud. Un administrador debe resolverla.
+              </template>
+              <template v-else>Es tu solicitud. Otra persona de RH debe resolverla.</template>
             </p>
             <p v-if="textoDeSaldo(solicitud)" class="rh-pagina__saldo">
               {{ textoDeSaldo(solicitud) }}
@@ -109,14 +112,6 @@
       </li>
     </ul>
 
-    <FirmarSolicitudDialog
-      v-model="dialogoFirma"
-      titulo="¿Aprobar esta solicitud?"
-      :mensaje="paraFirmar.mensaje"
-      :enviar="paraFirmar.enviar"
-      boton="Firmar y aprobar"
-      @resuelta="alResolver"
-    />
     <RechazarSolicitudDialog
       v-model="dialogoRechazo"
       :solicitud="solicitudARechazar"
@@ -138,7 +133,6 @@ import { useQuasar } from 'quasar'
 import EmptyState from '../../../components/EmptyState.vue'
 import ErrorState from '../../../components/ErrorState.vue'
 import CambiarEncargadoDialog from '../components/CambiarEncargadoDialog.vue'
-import FirmarSolicitudDialog from '../components/FirmarSolicitudDialog.vue'
 import RechazarSolicitudDialog from '../components/RechazarSolicitudDialog.vue'
 import SolicitudRhItem from '../components/SolicitudRhItem.vue'
 import {
@@ -174,8 +168,6 @@ const errorCarga = ref(null)
 const resolviendo = ref(null)
 const dialogoRechazo = ref(false)
 const solicitudARechazar = ref(null)
-const dialogoFirma = ref(false)
-const paraFirmar = ref({ mensaje: '', enviar: null })
 const dialogoEncargado = ref(false)
 const solicitudAReasignar = ref(null)
 const mensajeError = computed(() => errorCarga.value?.mensaje ?? 'las solicitudes.')
@@ -211,9 +203,12 @@ const cargar = async (silencioso = false) => {
   }
 }
 
-/** Nadie resuelve la propia, y lo que espera a su encargado solo lo resuelve ese encargado. */
+/**
+ * Nadie resuelve la propia; lo que espera a su encargado solo lo resuelve ese encargado, y lo de una encargada de
+ * área, solo un administrador (la ficha dice entonces «Espera a un administrador»).
+ */
 const puedoResolver = (solicitud) =>
-  !esSolicitudPropia(solicitud, session.id) && puedeResolverEnRh(solicitud, session.id)
+  !esSolicitudPropia(solicitud, session.id) && puedeResolverEnRh(solicitud, session.id, session.rol)
 
 const textoDeSaldo = (solicitud) =>
   solicitud.tipo === 'vacaciones' && !esSolicitudPropia(solicitud, session.id)
@@ -225,21 +220,16 @@ watch(pestana, () => {
   cargar()
 })
 
-/** `firma` solo va en los permisos (rebanada 160); en vacaciones no se envía. */
-const enviarAprobacion = async (solicitud, firma) => {
-  await resolverSolicitud(solicitud.id, { decision: 'aprobar', firma })
-  $q.notify({
-    type: 'positive',
-    message: 'La solicitud se aprobó y se avisó a la persona.',
-    timeout: 4000,
-  })
-}
-
 const aprobar = async (solicitud) => {
   if (resolviendo.value !== null) return
   resolviendo.value = solicitud.id
   try {
-    await enviarAprobacion(solicitud)
+    await resolverSolicitud(solicitud.id, { decision: 'aprobar' })
+    $q.notify({
+      type: 'positive',
+      message: 'La solicitud se aprobó y se avisó a la persona.',
+      timeout: 4000,
+    })
   } catch (error) {
     $q.notify({
       type: 'negative',
@@ -259,18 +249,12 @@ const pedirAprobacion = (solicitud) => {
     solicitud.tipo === 'vacaciones'
       ? ['Se aprobarán las vacaciones', textoDiasHabiles(solicitud.dias_habiles ?? 0)]
       : ['Se aprobará el permiso', resumenDeHoras(solicitud).toLowerCase()]
-  const mensaje = `${queEs} de ${solicitud.nombre_solicitante}: ${resumenDePeriodo(solicitud)} (${detalle}). Esa persona recibirá un aviso. No se puede deshacer.`
-  if (solicitud.tipo !== 'vacaciones') {
-    paraFirmar.value = { mensaje, enviar: (firma) => enviarAprobacion(solicitud, firma) }
-    dialogoFirma.value = true
-    return
-  }
   $q.dialog({
     transitionShow: 'dialogo-entra',
     transitionHide: 'dialogo-sale',
     transitionDuration: 220,
     title: '¿Aprobar esta solicitud?',
-    message: mensaje,
+    message: `${queEs} de ${solicitud.nombre_solicitante}: ${resumenDePeriodo(solicitud)} (${detalle}). Esa persona recibirá un aviso. No se puede deshacer.`,
     cancel: {
       label: 'Volver',
       flat: true,

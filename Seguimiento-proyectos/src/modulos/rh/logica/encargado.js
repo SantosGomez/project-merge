@@ -1,5 +1,5 @@
-// Visto bueno del encargado (rebanada 157): a quién espera cada solicitud, datos de la persona y lista de
-// encargados. Funciones puras, sin Vue ni Quasar.
+// Visto bueno del encargado (rebanadas 157 y 163): a quién espera cada solicitud, datos de la persona, equipos y
+// áreas. Funciones puras, sin Vue ni Quasar. Quién es el encargado de cada quien lo decide el servidor.
 
 import { fechaParaFormulario } from '../../../utils/fechasCaso.js'
 import { validarFechaIngreso } from './vacaciones.js'
@@ -17,9 +17,13 @@ export const DIRECTO_A_RH = Object.freeze({
  * @param {Object} solicitud - Solicitud de la API (con `paso`).
  * @returns {string} A quién espera, o vacío si ya terminó.
  */
-export const textoDeEspera = ({ paso, nombre_encargado: encargado }) => {
+export const textoDeEspera = (solicitud) => {
+  const { paso, nombre_encargado: encargado } = solicitud
   if (paso === 'encargado') return `Espera a ${encargado ?? 'su encargado'}`
-  return paso === 'rh' ? 'Espera a Recursos Humanos' : ''
+  if (paso !== 'rh') return ''
+  return solicitud.requiere_administrador
+    ? 'Espera a un administrador'
+    : 'Espera a Recursos Humanos'
 }
 
 /**
@@ -33,9 +37,13 @@ export const textoDeVistoBueno = (solicitud) => {
   return `Autorizada por ${encargado} el ${fechaParaFormulario(cuando)}`
 }
 
-/** ¿Puede Recursos Humanos resolverla ya? Mientras espera al encargado, solo ese encargado. */
-export const puedeResolverEnRh = (solicitud, usuarioId) =>
-  solicitud.paso !== 'encargado' || Number(solicitud.encargado_id) === Number(usuarioId)
+/**
+ * ¿Puede Recursos Humanos resolverla ya? Mientras espera al encargado, solo ese encargado; la de una encargada de
+ * área, solo un administrador (rol general).
+ */
+export const puedeResolverEnRh = (solicitud, usuarioId, rol) =>
+  (!solicitud.requiere_administrador || rol === 'administrador') &&
+  (solicitud.paso !== 'encargado' || Number(solicitud.encargado_id) === Number(usuarioId))
 
 /**
  * Aviso al enviar una solicitud nueva: dice a quién le llegó.
@@ -45,7 +53,10 @@ export const puedeResolverEnRh = (solicitud, usuarioId) =>
  */
 export const textoDeEnvio = (solicitud, { vacaciones = false } = {}) => {
   const queSeEnvio = vacaciones ? 'Tus vacaciones se enviaron' : 'Tu solicitud se envió'
-  if (solicitud?.paso !== 'encargado') return `${queSeEnvio} a Recursos Humanos.`
+  if (solicitud?.paso !== 'encargado') {
+    const destino = solicitud?.requiere_administrador ? 'un administrador' : 'Recursos Humanos'
+    return `${queSeEnvio} a ${destino}.`
+  }
   const autorice = vacaciones ? 'las autorice' : 'la autorice'
   return `${queSeEnvio} a ${solicitud.nombre_encargado ?? 'tu encargado'} para que ${autorice}.`
 }
@@ -110,3 +121,100 @@ export const hayCambiosEnPersona = (actual, inicial) =>
   String(actual.fecha ?? '').trim() !== String(inicial.fecha ?? '').trim() ||
   areaLimpia(actual.area) !== areaLimpia(inicial.area) ||
   (actual.encargado_id ?? null) !== (inicial.encargado_id ?? null)
+
+const ORIGENES = { manual: 'elegido por RH', contador: 'por su contador', area: 'por su área' }
+
+/**
+ * @param {{ nombre: string, origen: string }|null} encargado - Como lo devuelve la lista de personas.
+ * @returns {string} «Encargado: Ana · por su área» o «Sin encargado».
+ */
+export const textoDeEncargado = (encargado) =>
+  encargado ? `Encargado: ${encargado.nombre} · ${ORIGENES[encargado.origen]}` : 'Sin encargado'
+
+/**
+ * Quién resulta al elegir «Automático» en los datos de una persona. Lo calcula el servidor con el área guardada; si se
+ * cambió en el diálogo, se sabrá al guardar.
+ * @param {Object} persona - De `GET /rh/vacaciones/empleados`.
+ * @param {string} areaElegida - Área del diálogo (vacía si ninguna).
+ */
+export const textoDeAutomatico = (persona, areaElegida) => {
+  if (persona?.requiere_administrador) {
+    return 'Automático: ninguno, porque es encargada de área; sus solicitudes las aprueba un administrador.'
+  }
+  const automatico = persona?.encargado_automatico
+  // El contador al que apoya gana al área: cambiarla no lo mueve.
+  if (automatico?.origen !== 'contador' && areaElegida !== (persona?.area ?? '')) {
+    return 'Cambiaste el área: quién resulta se verá al guardar.'
+  }
+  if (!automatico)
+    return 'Automático: sin encargado; sus solicitudes van directo a Recursos Humanos.'
+  const aviso = automatico.con_acceso
+    ? ''
+    : ' No tiene acceso a este módulo: sus solicitudes van directo a Recursos Humanos.'
+  return `Automático: ${automatico.nombre}, ${ORIGENES[automatico.origen]}.${aviso}`
+}
+
+/** Línea de «Mis solicitudes» sobre quién autoriza (respuesta de `GET /rh/equipo`). */
+export const textoDeMiEncargado = ({ encargado, requiere_administrador: requiere }) => {
+  if (encargado) return `Tu encargado: ${encargado.nombre}`
+  return requiere
+    ? 'Tus solicitudes las aprueba un administrador.'
+    : 'Tus solicitudes van directo a Recursos Humanos.'
+}
+
+const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, 'es')
+
+/**
+ * Las personas del módulo por encargado.
+ * @param {Array<Object>} empleados - De `GET /rh/vacaciones/empleados`.
+ * @returns {{ equipos: Array<{ id: number, nombre: string, conAcceso: boolean, personas: Array }>, sinEncargado: Array,
+ *   encargadasDeArea: Array }} Las encargadas de área van aparte y, con encargado elegido a mano, también en su equipo.
+ */
+export const agruparEquipos = (empleados) => {
+  const equipos = new Map()
+  const sinEncargado = []
+  const encargadasDeArea = []
+  for (const { id, nombre, area_efectiva: area, encargado, ...resto } of empleados) {
+    const persona = { id, nombre, area: area ?? null }
+    if (resto.requiere_administrador) encargadasDeArea.push(persona)
+    if (encargado) {
+      if (!equipos.has(encargado.id)) {
+        equipos.set(encargado.id, {
+          id: encargado.id,
+          nombre: encargado.nombre,
+          conAcceso: encargado.con_acceso,
+          personas: [],
+        })
+      }
+      equipos.get(encargado.id).personas.push(persona)
+    } else if (!resto.requiere_administrador) {
+      sinEncargado.push(persona)
+    }
+  }
+  return { equipos: [...equipos.values()].sort(porNombre), sinEncargado, encargadasDeArea }
+}
+
+/** Busca por persona o por encargado: con el encargado se ve su equipo completo. */
+export const filtrarEquipos = (grupos, texto) => {
+  const buscado = sinAcentos(texto ?? '').trim()
+  if (!buscado) return grupos
+  const coincide = ({ nombre }) => sinAcentos(nombre).includes(buscado)
+  return {
+    equipos: grupos.equipos
+      .map((e) => (coincide(e) ? e : { ...e, personas: e.personas.filter(coincide) }))
+      .filter((e) => e.personas.length > 0),
+    sinEncargado: grupos.sinEncargado.filter(coincide),
+    encargadasDeArea: grupos.encargadasDeArea.filter(coincide),
+  }
+}
+
+/** @param {{ nombre: string, encargado_id: number|null }} form - Del diálogo de un área. */
+export const validarArea = (form) => {
+  const nombre = String(form.nombre ?? '').trim()
+  let error = ''
+  if (!nombre) error = 'Escribe el nombre del área.'
+  else if ([...nombre].length > AREA_MAXIMA) {
+    error = `El nombre es muy largo: resúmelo en ${AREA_MAXIMA} letras o menos.`
+  }
+  return { valido: !error, error, nombre, encargado_id: form.encargado_id ?? null }
+}

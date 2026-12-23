@@ -71,15 +71,18 @@
 
           <div class="form-group">
             <label for="persona-area" class="form-label">Área</label>
-            <q-input
+            <q-select
               v-model="area"
               for="persona-area"
-              type="text"
-              :maxlength="AREA_MAXIMA"
-              autocomplete="off"
+              :options="opcionesDeArea"
+              emit-value
+              map-options
               outlined
               dense
               class="input-moderno"
+              transition-show="jump-down"
+              transition-hide="jump-up"
+              :transition-duration="180"
               :error="!!errores.area"
               :error-message="errores.area"
               :disable="guardando"
@@ -90,35 +93,14 @@
           <div class="form-group">
             <label for="persona-encargado" class="form-label">Encargado</label>
             <SelectorPersona
-              v-model="encargado"
+              :model-value="encargado ?? AUTOMATICO"
               id-campo="persona-encargado"
               :opciones="opciones"
               :error="errores.encargado"
               :disable="guardando"
-              @update:model-value="errores.encargado = ''"
+              @update:model-value="elegirEncargado"
             />
-            <div class="ingreso-form__encargado-acciones">
-              <q-btn
-                v-if="sugerido && encargado === null"
-                flat
-                no-caps
-                icon="person_add"
-                :label="`Usar a ${sugerido.nombre}`"
-                class="boton-tonal control-touch boton-presionable ingreso-form__sugerencia"
-                :disable="guardando"
-                @click="encargado = sugerido.id"
-              />
-              <q-btn
-                v-if="encargado !== null"
-                flat
-                no-caps
-                icon="person_off"
-                label="Dejar sin encargado"
-                class="control-touch boton-presionable"
-                :disable="guardando"
-                @click="quitarEncargado"
-              />
-            </div>
+            <p v-if="encargado === null" class="ingreso-form__help">{{ textoAutomatico }}</p>
           </div>
 
           <p v-if="errorGeneral" class="error-banner" role="alert">{{ errorGeneral }}</p>
@@ -156,10 +138,10 @@ import { useQuasar } from 'quasar'
 import SelectorPersona from './SelectorPersona.vue'
 import { FECHA_INGRESO_MINIMA } from '../logica/vacaciones.js'
 import {
-  AREA_MAXIMA,
   encargadoSinAcceso,
   hayCambiosEnPersona,
   opcionesDePersonas,
+  textoDeAutomatico,
   validarDatosDePersona,
 } from '../logica/encargado.js'
 import { fijarIngreso, guardarDatosPersona } from '../../../services/rhService.js'
@@ -167,14 +149,19 @@ import { fechaParaFormulario } from '../../../utils/fechasCaso.js'
 
 /*
  * Datos de una persona: fecha de ingreso (DD-MM-AAAA; la API usa AAAA-MM-DD), área y encargado (rebanadas 141,
- * 156 y 157). La sugerencia de encargado nunca se guarda sola. Al guardar avisa con `guardada`.
+ * 156, 157 y 163). El área se elige de la lista; el encargado es «Automático» salvo que RH elija a una persona.
+ * Al guardar avisa con `guardada`.
  */
+// Valor de «Automático» en el selector: se guarda como `encargado_id` null.
+const AUTOMATICO = 'auto'
 const dialogoAbierto = defineModel({ type: Boolean, default: false })
 const props = defineProps({
-  /** Persona a editar: { id, nombre, fecha_ingreso, area, encargado_id, nombre_encargado, encargado_sugerido }. */
+  /** Persona a editar, como la devuelve `GET /rh/vacaciones/empleados`. */
   empleado: { type: Object, default: null },
   /** Todas las personas del módulo, para elegir encargado. */
   personas: { type: Array, default: () => [] },
+  /** Áreas de `GET /rh/areas`. */
+  areas: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['guardada'])
 
@@ -190,15 +177,33 @@ const guardando = ref(false)
 
 const actual = () => ({ fecha: fecha.value, area: area.value, encargado_id: encargado.value })
 const hayCambios = computed(() => hayCambiosEnPersona(actual(), inicial.value))
-const sugerido = computed(() => props.empleado?.encargado_sugerido ?? null)
+const textoAutomatico = computed(() => textoDeAutomatico(props.empleado, area.value))
 
-// Nadie es su propio encargado. El actual se muestra aunque ya no esté en la lista.
+// Nadie es su propio encargado. El elegido antes se muestra aunque ya no esté en la lista.
 const opciones = computed(() => {
   const lista = opcionesDePersonas(props.personas, [props.empleado?.id])
-  const { encargado_id: id, nombre_encargado: nombre } = props.empleado ?? {}
-  if (id != null && !lista.some((o) => o.value === id)) lista.push({ value: id, label: nombre })
-  return lista
+  const id = props.empleado?.encargado_id
+  if (id != null && !lista.some((o) => o.value === id)) {
+    lista.push({ value: id, label: props.empleado.encargado?.nombre ?? 'Sin acceso al módulo' })
+  }
+  return [{ value: AUTOMATICO, label: 'Automático' }, ...lista]
 })
+
+// La escrita se muestra aunque la lista aún no haya llegado. Sin área escrita cuenta la de su rol.
+const opcionesDeArea = computed(() => {
+  const nombres = props.areas.map((a) => a.nombre)
+  const escrita = props.empleado?.area
+  if (escrita && !nombres.includes(escrita)) nombres.push(escrita)
+  return [
+    { value: '', label: 'Automática (según su rol)' },
+    ...nombres.map((n) => ({ value: n, label: n })),
+  ]
+})
+
+const elegirEncargado = (valor) => {
+  encargado.value = valor === AUTOMATICO ? null : valor
+  errores.value.encargado = ''
+}
 
 // q-date entrega AAAA/MM/DD: de 1950 a hoy.
 const diaPermitido = (dia) => {
@@ -211,7 +216,7 @@ const diaPermitido = (dia) => {
 // Sin acceso al módulo no puede autorizar y el servidor lo rechaza: hay que elegir a otra persona o a nadie.
 const errorDeEncargado = () =>
   encargadoSinAcceso(encargado.value, props.personas)
-    ? 'Esa persona ya no tiene acceso a este módulo. Elige a otra o deja sin encargado.'
+    ? 'Esa persona ya no tiene acceso a este módulo. Elige a otra o «Automático».'
     : ''
 
 watch(dialogoAbierto, (abierto) => {
@@ -228,11 +233,6 @@ watch(dialogoAbierto, (abierto) => {
   errores.value = { fecha: '', area: '', encargado: errorDeEncargado() }
   errorGeneral.value = ''
 })
-
-const quitarEncargado = () => {
-  encargado.value = null
-  errores.value.encargado = ''
-}
 
 const pedirDescartar = () => {
   if (guardando.value) return
@@ -349,19 +349,6 @@ const guardar = async () => {
   color: var(--dg-texto);
   font-size: 1.15rem;
   line-height: 1.25;
-}
-
-.ingreso-form__encargado-acciones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-/* Un nombre largo se parte en vez de ensanchar el diálogo. */
-.ingreso-form__sugerencia {
-  max-width: 100%;
-  overflow-wrap: anywhere;
 }
 
 .ingreso-form__help {

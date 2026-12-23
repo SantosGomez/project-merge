@@ -4,7 +4,10 @@
       Solicitudes de las personas a tu cargo.
       {{
         puedeAprobarEnRh
-          ? 'Como también apruebas en Recursos Humanos, lo que autorices queda aprobado de una vez.'
+          ? 'Como también apruebas en Recursos Humanos, lo que autorices queda aprobado de una vez' +
+            (session.rol === 'administrador'
+              ? '.'
+              : ', salvo lo de una encargada de área, que aprueba un administrador.')
           : 'Lo que autorices pasa a Recursos Humanos para su aprobación.'
       }}
     </template>
@@ -54,15 +57,6 @@
     </li>
   </ul>
 
-  <FirmarSolicitudDialog
-    v-model="dialogoFirma"
-    titulo="¿Autorizar esta solicitud?"
-    :mensaje="paraFirmar.mensaje"
-    :enviar="paraFirmar.enviar"
-    boton="Firmar y autorizar"
-    @resuelta="emit('cambio')"
-  />
-
   <RechazarSolicitudDialog
     v-model="dialogoRechazo"
     :solicitud="solicitudARechazar"
@@ -75,7 +69,6 @@
 import { computed, ref } from 'vue'
 import { useQuasar } from 'quasar'
 
-import FirmarSolicitudDialog from './FirmarSolicitudDialog.vue'
 import RechazarSolicitudDialog from './RechazarSolicitudDialog.vue'
 import SolicitudRhItem from './SolicitudRhItem.vue'
 import { resumenDeHoras, resumenDePeriodo } from '../logica/solicitudes.js'
@@ -99,30 +92,30 @@ const $q = useQuasar()
 const session = useSessionStore()
 const puedeAprobarEnRh = computed(() => nivelEn(session, 'rh', 'aprobaciones') === 'edicion')
 
+/** ¿Su autorización la deja aprobada? La de una encargada de área, solo si es administrador. */
+const quedaAprobada = (solicitud) =>
+  puedeAprobarEnRh.value && (!solicitud.requiere_administrador || session.rol === 'administrador')
+
 const autorizando = ref(null)
 const dialogoRechazo = ref(false)
 const solicitudARechazar = ref(null)
-const dialogoFirma = ref(false)
-const paraFirmar = ref({ mensaje: '', enviar: null })
 
-/** `firma` solo va en los permisos (rebanada 160); en vacaciones no se envía. */
-const enviarAutorizacion = async (solicitud, firma) => {
-  const resultado = await darVistoBueno(solicitud.id, { decision: 'aprobar', firma })
-  $q.notify({
-    type: 'positive',
-    message:
-      resultado?.estado === 'aprobada'
-        ? 'La solicitud quedó aprobada y se avisó a la persona.'
-        : 'Autorizaste la solicitud. Ahora la revisa Recursos Humanos.',
-    timeout: 4000,
-  })
-}
+const quienSigue = (solicitud) =>
+  solicitud.requiere_administrador ? 'un administrador' : 'Recursos Humanos'
 
 const autorizar = async (solicitud) => {
   if (autorizando.value !== null) return
   autorizando.value = solicitud.id
   try {
-    await enviarAutorizacion(solicitud)
+    const resultado = await darVistoBueno(solicitud.id, { decision: 'aprobar' })
+    $q.notify({
+      type: 'positive',
+      message:
+        resultado?.estado === 'aprobada'
+          ? 'La solicitud quedó aprobada y se avisó a la persona.'
+          : `Autorizaste la solicitud. Ahora la revisa ${quienSigue(solicitud)}.`,
+      timeout: 4000,
+    })
   } catch (error) {
     $q.notify({
       type: 'negative',
@@ -142,21 +135,15 @@ const pedirAutorizacion = (solicitud) => {
       ? textoDiasHabiles(solicitud.dias_habiles ?? 0)
       : resumenDeHoras(solicitud).toLowerCase()
   const queEs = solicitud.tipo === 'vacaciones' ? 'Vacaciones' : 'Permiso'
-  const despues = puedeAprobarEnRh.value
+  const despues = quedaAprobada(solicitud)
     ? 'Quedará aprobada de una vez'
-    : 'Después la revisa Recursos Humanos'
-  const mensaje = `${queEs} de ${solicitud.nombre_solicitante}: ${resumenDePeriodo(solicitud)} (${detalle}). ${despues}. No se puede deshacer.`
-  if (solicitud.tipo !== 'vacaciones') {
-    paraFirmar.value = { mensaje, enviar: (firma) => enviarAutorizacion(solicitud, firma) }
-    dialogoFirma.value = true
-    return
-  }
+    : `Después la revisa ${quienSigue(solicitud)}`
   $q.dialog({
     transitionShow: 'dialogo-entra',
     transitionHide: 'dialogo-sale',
     transitionDuration: 220,
     title: '¿Autorizar esta solicitud?',
-    message: mensaje,
+    message: `${queEs} de ${solicitud.nombre_solicitante}: ${resumenDePeriodo(solicitud)} (${detalle}). ${despues}. No se puede deshacer.`,
     cancel: {
       label: 'Volver',
       flat: true,

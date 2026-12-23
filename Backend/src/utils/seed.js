@@ -1201,21 +1201,6 @@ async function migrarRh() {
       'ALTER TABLE rh_solicitudes ADD CONSTRAINT fk_rh_solicitudes_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE RESTRICT'
     );
   }
-  // Rebanada 160: firma dibujada en cada paso de un permiso. `nombre` es copia de quien firmó (la cuenta puede borrarse).
-  await query(`
-    CREATE TABLE IF NOT EXISTS rh_firmas (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      solicitud_id INT NOT NULL,
-      paso ENUM('empleado','encargado','rh') NOT NULL,
-      usuario_id INT NULL,
-      nombre VARCHAR(150) NOT NULL,
-      imagen MEDIUMBLOB NOT NULL,
-      firmado_en DATETIME NOT NULL,
-      UNIQUE KEY uq_rh_firmas_solicitud_paso (solicitud_id, paso),
-      CONSTRAINT fk_rh_firmas_solicitud FOREIGN KEY (solicitud_id) REFERENCES rh_solicitudes(id) ON DELETE CASCADE,
-      CONSTRAINT fk_rh_firmas_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
-  `);
   // Días de vacaciones por año de servicio (LFT art. 76, reforma 2023); RH puede subirlos, nunca bajarlos del mínimo de ley.
   await query(`
     CREATE TABLE IF NOT EXISTS rh_vacaciones_politica (
@@ -1248,6 +1233,30 @@ async function migrarRh() {
       CONSTRAINT fk_rh_incapacidades_registrado_por FOREIGN KEY (registrado_por) REFERENCES usuarios(id) ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
   `);
+
+  // Rebanada 163: áreas con su encargado. `usuarios.area` sigue siendo el nombre. `clave` marca el área que toca por rol
+  // a quien no tiene una escrita (ver RhModel).
+  await query(`
+    CREATE TABLE IF NOT EXISTS rh_areas (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      nombre VARCHAR(80) NOT NULL UNIQUE,
+      encargado_id INT NULL,
+      clave VARCHAR(20) NULL UNIQUE,
+      CONSTRAINT fk_rh_areas_encargado FOREIGN KEY (encargado_id) REFERENCES usuarios(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
+  // Las iniciales se siembran una sola vez (con la tabla vacía): así no reviven las que RH borre o renombre.
+  const [{ total }] = await query('SELECT COUNT(*) AS total FROM rh_areas');
+  if (Number(total) === 0) {
+    await query(
+      `INSERT IGNORE INTO rh_areas (nombre, clave) VALUES ('Contabilidad fiscal', 'contabilidad'), ('Sistemas', 'sistemas'),
+         ('Seguro social', NULL), ('Limpieza', NULL), ('Mantenimiento', NULL)`
+    );
+  }
+  // Las áreas que ya estaban escritas en las cuentas quedan en la lista.
+  await query(
+    "INSERT IGNORE INTO rh_areas (nombre) SELECT DISTINCT TRIM(area) FROM usuarios WHERE area IS NOT NULL AND TRIM(area) <> ''"
+  );
 }
 
 /**

@@ -212,14 +212,13 @@ describe('157: pantallas', () => {
     assert.equal(encargadoSinAcceso(7, [{ id: 3 }]), true)
     assert.equal(encargadoSinAcceso(3, [{ id: '3' }]), false)
     assert.equal(encargadoSinAcceso(null, []), false)
-    assert.match(ajustes, /encargadoSinAcceso\(fila\.row\.encargado_id, empleados\)/)
+    assert.match(ajustes, /!fila\.row\.encargado\.con_acceso/)
     assert.match(persona, /cambioDatos && errorDeEncargado\(\)/)
   })
 
-  it('el diálogo de la persona captura área y encargado y la sugerencia no se guarda sola', () => {
+  it('el diálogo de la persona captura área y encargado', () => {
     assert.match(persona, /<label for="persona-area"/)
     assert.match(persona, /for="persona-encargado"/)
-    assert.match(persona, /Usar a \$\{sugerido\.nombre\}/)
     assert.match(persona, /guardarDatosPersona/)
     assert.match(persona, /enfocarPrimerError/)
     assert.match(ajustes, /label="Personas"/)

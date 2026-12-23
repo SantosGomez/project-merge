@@ -100,20 +100,17 @@
 
           <div class="pase__firmas">
             <div v-for="firma in datos.firmas" :key="firma.titulo" class="pase__firma">
-              <div class="pase__espacio">
-                <img
-                  v-if="firma.imagen"
-                  :src="firma.imagen"
-                  :alt="`Firma: ${firma.titulo}`"
-                  class="pase__trazo"
-                />
-              </div>
+              <div class="pase__espacio" />
               <div class="pase__linea" />
               <p class="pase__firma-titulo">{{ firma.titulo }}</p>
               <p class="pase__constancia">{{ firma.constancia }}</p>
             </div>
           </div>
         </div>
+      </q-card-section>
+
+      <q-card-section v-if="datos" class="pase__aviso">
+        Descárgalo, imprímelo y fírmenlo a mano. El original va al expediente.
       </q-card-section>
 
       <q-card-actions align="right">
@@ -129,7 +126,7 @@
           no-caps
           unelevated
           icon="download"
-          label="Descargar"
+          label="Descargar PDF"
           class="boton-moderno control-touch boton-presionable"
           :loading="generando"
           :disable="!datos || generando"
@@ -150,8 +147,8 @@ import { datosDelPase } from '../logica/pase.js'
 import { obtenerPase } from '../../../services/rhService.js'
 
 /*
- * Botón «Ver pase» de un permiso aprobado (rebanadas 156 y 161): muestra el pase guardado, con sus firmas, en el
- * orden del formato en papel, y lo descarga en PDF tamaño carta. Las firmas se piden solo al abrirlo.
+ * Botón «Ver pase» de un permiso aprobado (rebanadas 156, 161 y 162): muestra el pase guardado en el orden del formato
+ * en papel y lo descarga en PDF tamaño carta, con espacio en blanco para firmarlo a mano. El pase se pide al abrirlo.
  */
 const props = defineProps({
   /** Solicitud como la devuelve la API. */
@@ -190,11 +187,12 @@ const descargar = async () => {
   if (generando.value) return
   generando.value = true
   try {
-    // Sin fuentes, logo ni firmas cargados el PDF saldría incompleto.
+    // Sin fuentes ni logo cargados el PDF saldría incompleto.
     await document.fonts?.ready?.catch(() => {})
-    await Promise.all(
-      [...hoja.value.querySelectorAll('img')].map((img) => img.decode?.().catch(() => {})),
-    )
+    await hoja.value
+      .querySelector('img')
+      ?.decode?.()
+      .catch(() => {})
     // html2pdf clona la hoja con el ancho de la carta, así que la pantalla del celular no cambia el PDF.
     await html2pdf()
       .from(hoja.value)
@@ -227,7 +225,7 @@ const descargar = async () => {
 }
 
 .pase-dialogo__cuerpo {
-  max-height: 70vh;
+  max-height: 60vh;
   overflow-y: auto;
   padding: 0;
 }
@@ -361,19 +359,9 @@ const descargar = async () => {
   text-align: center;
 }
 
+/* Espacio en blanco para firmar a mano. */
 .pase__espacio {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
   height: 20mm;
-}
-
-/* Sin `object-fit` (html2canvas no lo soporta): con los dos tamaños en automático y topes, guarda su proporción. */
-.pase__trazo {
-  max-width: 100%;
-  max-height: 20mm;
-  width: auto;
-  height: auto;
 }
 
 .pase__linea {
@@ -391,5 +379,10 @@ const descargar = async () => {
   margin: 1mm 0 0;
   color: var(--dg-texto-secundario);
   font-size: 9pt;
+}
+
+.pase__aviso {
+  border-top: 1px solid var(--dg-borde);
+  color: var(--dg-texto-secundario);
 }
 </style>

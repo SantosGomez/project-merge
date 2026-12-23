@@ -10,6 +10,7 @@ const {
   listarParaAprobar,
   resolver,
   listarDeMiEquipo,
+  verEquipo,
   darVistoBueno,
   cambiarEncargado,
   fijarDatosDePersona,
@@ -19,6 +20,7 @@ const {
   listarPolitica,
   fijarTramo,
 } = require('../controllers/rhController');
+const areas = require('../controllers/rhAreasController');
 const incapacidades = require('../controllers/rhIncapacidadesController');
 const calendario = require('../controllers/rhCalendarioController');
 const { asyncHandler } = require('../utils/asyncHandler');
@@ -64,6 +66,18 @@ router.patch('/solicitudes/:id/visto-bueno', authenticateToken, editarMisSolicit
 
 // PATCH /rh/solicitudes/:id/encargado — RH cambia o quita al encargado (edición de Aprobaciones)
 router.patch('/solicitudes/:id/encargado', authenticateToken, editarAprobaciones, asyncHandler(cambiarEncargado));
+
+// Áreas y equipos (rebanada 163)
+// GET /rh/equipo — Mi encargado y la gente a mi cargo (lectura de Mis solicitudes)
+router.get('/equipo', authenticateToken, verMisSolicitudes, asyncHandler(verEquipo));
+
+// GET /rh/areas — Áreas con su encargado (lectura de Ajustes de vacaciones)
+router.get('/areas', authenticateToken, verVacacionesAjustes, asyncHandler(areas.listar));
+
+// POST /rh/areas, PATCH y DELETE /rh/areas/:id — Agregar, editar y borrar (edición)
+router.post('/areas', authenticateToken, editarVacacionesAjustes, asyncHandler(areas.crear));
+router.patch('/areas/:id', authenticateToken, editarVacacionesAjustes, asyncHandler(areas.editar));
+router.delete('/areas/:id', authenticateToken, editarVacacionesAjustes, asyncHandler(areas.borrar));
 
 // Vacaciones (rebanada 141)
 // GET /rh/vacaciones/saldo — Saldo propio (lectura de Mis solicitudes)

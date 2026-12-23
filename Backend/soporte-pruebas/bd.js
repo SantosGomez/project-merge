@@ -219,6 +219,9 @@ async function limpiarDatosDePrueba() {
     await query(`DELETE FROM usuarios WHERE id IN (${marcas})`, idsUsuarios);
   }
 
+  // Áreas de prueba de Recursos Humanos (rebanada 163), también las que la migración copia de `usuarios.area`.
+  await query("DELETE FROM rh_areas WHERE nombre LIKE 'zz\\_test\\_%'");
+
   // Avisos que nombran a cuentas de prueba y llegaron a cuentas ajenas a este proceso
   // (p. ej. a los administradores cuando un contador de prueba cambia su equipo).
   await query("DELETE FROM notificaciones WHERE mensaje LIKE '%zz\\_test\\_%'");

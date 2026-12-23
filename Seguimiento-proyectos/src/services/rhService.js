@@ -52,13 +52,13 @@ export const crearRhService = (opciones = {}) => {
   }
 
   /**
-   * GET /rh/solicitudes/:id/pase: el pase de un permiso aprobado, con las imágenes de las firmas.
+   * GET /rh/solicitudes/:id/pase: el pase de un permiso aprobado.
    * @param {number|string} id
    * @returns {Promise<Object>}
    */
   const obtenerPase = async (id) => {
     const { data } = await api.get(`/rh/solicitudes/${id}/pase`)
-    if (!Array.isArray(data?.pase?.firmas)) throw crearErrorInesperado('el pase de salida')
+    if (!data?.pase?.id) throw crearErrorInesperado('el pase de salida')
     return data.pase
   }
 
@@ -124,6 +124,44 @@ export const crearRhService = (opciones = {}) => {
    */
   const guardarDatosPersona = async (id, datos) => {
     const { data } = await api.patch(`/rh/vacaciones/empleados/${id}/datos`, datos)
+    return data
+  }
+
+  /**
+   * GET /rh/equipo: mi encargado y las personas a mi cargo.
+   * @returns {Promise<{ encargado: Object|null, requiere_administrador: boolean, personas: Array<Object> }>}
+   */
+  const obtenerEquipo = async () => {
+    const { data } = await api.get('/rh/equipo')
+    if (!Array.isArray(data?.personas)) throw crearErrorInesperado('tu equipo')
+    return data
+  }
+
+  /**
+   * GET /rh/areas: áreas con su encargado y cuántas personas tiene cada una.
+   * @returns {Promise<Array<Object>>}
+   */
+  const listarAreas = async () => {
+    const { data } = await api.get('/rh/areas')
+    if (!Array.isArray(data?.areas)) throw crearErrorInesperado('las áreas')
+    return data.areas
+  }
+
+  /** POST /rh/areas. @param {{ nombre: string, encargado_id: number|null }} area */
+  const crearArea = async (area) => {
+    const { data } = await api.post('/rh/areas', area)
+    return data
+  }
+
+  /** PATCH /rh/areas/:id. */
+  const editarArea = async (id, area) => {
+    const { data } = await api.patch(`/rh/areas/${id}`, area)
+    return data
+  }
+
+  /** DELETE /rh/areas/:id. */
+  const borrarArea = async (id) => {
+    const { data } = await api.delete(`/rh/areas/${id}`)
     return data
   }
 
@@ -259,6 +297,11 @@ export const crearRhService = (opciones = {}) => {
     darVistoBueno,
     cambiarEncargado,
     guardarDatosPersona,
+    obtenerEquipo,
+    listarAreas,
+    crearArea,
+    editarArea,
+    borrarArea,
     obtenerSaldo,
     listarEmpleados,
     fijarIngreso,
@@ -280,6 +323,11 @@ export const darVistoBueno = servicioPorDefecto.darVistoBueno
 export const cambiarEncargado = servicioPorDefecto.cambiarEncargado
 export const guardarDatosPersona = servicioPorDefecto.guardarDatosPersona
 export const obtenerSaldo = servicioPorDefecto.obtenerSaldo
+export const obtenerEquipo = servicioPorDefecto.obtenerEquipo
+export const listarAreas = servicioPorDefecto.listarAreas
+export const crearArea = servicioPorDefecto.crearArea
+export const editarArea = servicioPorDefecto.editarArea
+export const borrarArea = servicioPorDefecto.borrarArea
 export const listarEmpleados = servicioPorDefecto.listarEmpleados
 export const fijarIngreso = servicioPorDefecto.fijarIngreso
 export const listarPolitica = servicioPorDefecto.listarPolitica

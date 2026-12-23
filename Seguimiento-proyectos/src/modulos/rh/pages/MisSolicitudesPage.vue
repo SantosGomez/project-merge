@@ -5,14 +5,37 @@
       :model-value="vista"
       no-caps
       align="left"
+      mobile-arrows
+      outside-arrows
       active-color="primary"
       indicator-color="primary"
       class="rh-pagina__pestanas"
       @update:model-value="cambiarVista"
     >
       <q-tab name="mias" label="Mis solicitudes" />
-      <q-tab name="autorizar" :label="etiquetaPorAutorizar" />
+      <q-tab
+        v-if="equipo.esEncargado || errorEquipo"
+        name="autorizar"
+        :label="etiquetaPorAutorizar"
+      />
+      <q-tab v-if="miGente.length > 0" name="equipo" label="Mi equipo" />
     </q-tabs>
+
+    <template v-if="vista === 'equipo'">
+      <p class="rh-pagina__lead rh-pagina__lead--equipo">
+        Las personas cuyas solicitudes autorizas. Si falta alguien, avisa a Recursos Humanos.
+      </p>
+      <q-card flat bordered class="rh-pagina__equipo">
+        <q-list separator aria-label="Mi equipo">
+          <q-item v-for="persona in miGente" :key="persona.id">
+            <q-item-section class="rh-pagina__persona">
+              <q-item-label>{{ persona.nombre }}</q-item-label>
+              <q-item-label caption>{{ persona.area ?? 'Sin área' }}</q-item-label>
+            </q-item-section>
+          </q-item>
+        </q-list>
+      </q-card>
+    </template>
 
     <template v-if="vista === 'autorizar'">
       <ErrorState
@@ -32,11 +55,15 @@
     <div v-if="vista === 'mias'" class="rh-pagina__cabecera">
       <p class="rh-pagina__lead">
         Aquí ves tus solicitudes y su estado.
-        <template v-if="puedeEditar">
-          Si tienes un encargado asignado, la autoriza primero y después Recursos Humanos la aprueba
-          o rechaza; te avisamos con una notificación.
+        <template v-if="!puedeEditar">Solo puedes consultarlas.</template>
+        <template v-else-if="mio?.requiere_administrador"
+          >Te avisamos con una notificación.</template
+        >
+        <template v-else>
+          Si tienes un encargado, la autoriza primero y después Recursos Humanos la aprueba o
+          rechaza; te avisamos con una notificación.
         </template>
-        <template v-else>Solo puedes consultarlas.</template>
+        <span v-if="mio" class="rh-pagina__encargado">{{ textoDeMiEncargado(mio) }}</span>
       </p>
       <div v-if="puedeEditar" class="rh-pagina__botones">
         <q-btn
@@ -146,18 +173,20 @@ import {
   cancelarSolicitud,
   listarMias,
   listarMiEquipo,
+  obtenerEquipo,
   obtenerSaldo,
 } from '../../../services/rhService.js'
 import { useSessionStore } from '../../../stores/session.js'
 import { nivelEn } from '../../../utils/permisos.js'
 import { usarAvisoDeCampana } from '../../../utils/usarAvisoDeCampana.js'
 import { resumenDePeriodo } from '../logica/solicitudes.js'
+import { textoDeMiEncargado } from '../logica/encargado.js'
 
 /*
  * Recursos Humanos · Mis solicitudes (rebanadas 140 y 141): mi saldo de vacaciones, lista de mis permisos y
  * vacaciones con su estado, «Pedir permiso», «Pedir vacaciones» y «Cancelar solicitud» (solo las pendientes).
- * Quien es encargado de alguien ve además la pestaña «Por autorizar» (157, `?tab=autorizar`). Recarga en silencio
- * al volver a la pestaña.
+ * Quien es encargado de alguien ve además «Por autorizar» (157, `?tab=autorizar`) y «Mi equipo» (163, `?tab=equipo`,
+ * solo lectura). Recarga en silencio al volver a la pestaña.
  */
 const $q = useQuasar()
 const session = useSessionStore()
@@ -178,19 +207,26 @@ const equipo = ref({ esEncargado: false, pendientes: [], historial: [] })
 const errorEquipo = ref(false)
 let equipoLeido = false
 
+// Mi encargado y mi gente (rebanada 163); null mientras no se lee.
+const mio = ref(null)
+const miGente = computed(() => mio.value?.personas ?? [])
+
 // Si no se pudo leer y se pidió «Por autorizar», se muestra el fallo en vez de ignorar la petición.
-const vista = computed(() =>
-  route.query.tab === 'autorizar' && (equipo.value.esEncargado || errorEquipo.value)
-    ? 'autorizar'
-    : 'mias',
+const vista = computed(() => {
+  if (route.query.tab === 'autorizar' && (equipo.value.esEncargado || errorEquipo.value)) {
+    return 'autorizar'
+  }
+  return route.query.tab === 'equipo' && miGente.value.length > 0 ? 'equipo' : 'mias'
+})
+const mostrarPestanas = computed(
+  () => equipo.value.esEncargado || miGente.value.length > 0 || vista.value === 'autorizar',
 )
-const mostrarPestanas = computed(() => equipo.value.esEncargado || vista.value === 'autorizar')
 const etiquetaPorAutorizar = computed(() => {
   const cuantas = equipo.value.pendientes.length
   return cuantas > 0 ? `Por autorizar (${cuantas})` : 'Por autorizar'
 })
 const cambiarVista = (nueva) =>
-  router.replace({ query: { ...route.query, tab: nueva === 'autorizar' ? nueva : undefined } })
+  router.replace({ query: { ...route.query, tab: nueva === 'mias' ? undefined : nueva } })
 
 const mensajeError = computed(() => errorCarga.value?.mensaje ?? 'tus solicitudes.')
 
@@ -215,6 +251,12 @@ const cargarEquipo = async (lectura) => {
   }
 }
 
+/** Es un complemento: si falla, se conserva lo leído y la página se ve sin él. */
+const cargarMio = async (lectura) => {
+  const leido = await obtenerEquipo().catch(() => null)
+  if (leido && lectura === ultimaLectura) mio.value = leido
+}
+
 /** Lee la lista. En silencio (al volver a la pestaña) un fallo no reemplaza lo que ya se ve. */
 const cargar = async (silencioso = false) => {
   const esta = ++ultimaLectura
@@ -224,6 +266,7 @@ const cargar = async (silencioso = false) => {
   }
   try {
     cargarEquipo(esta)
+    cargarMio(esta)
     // El saldo es un complemento: si falla, la lista se ve igual y solo se oculta la tarjeta.
     const [lista, saldoLeido] = await Promise.all([
       listarMias(),
@@ -310,7 +353,9 @@ onBeforeUnmount(() => {
 
 <style scoped lang="scss">
 .rh-pagina {
+  width: 100%;
   max-width: 820px;
+  min-width: 0;
   margin: 0 auto;
   padding: 20px;
 }
@@ -331,6 +376,27 @@ onBeforeUnmount(() => {
   margin: 0;
   min-width: 0;
   color: var(--dg-texto-secundario);
+}
+
+.rh-pagina__encargado {
+  display: block;
+  margin-top: 4px;
+  font-weight: 600;
+  color: var(--dg-texto);
+  overflow-wrap: anywhere;
+}
+
+.rh-pagina__lead--equipo {
+  margin-bottom: 12px;
+}
+
+.rh-pagina__equipo {
+  border-radius: 12px;
+}
+
+.rh-pagina__persona {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .rh-pagina__botones {

@@ -47,6 +47,8 @@ async function fijarIngreso(clave, fecha) {
 
 async function nuevaCuenta(clave, rolGeneral, rolRh) {
   cuentas[clave] = await crearUsuarioDePrueba(rolGeneral);
+  // Área sin encargado: el que RH ponga en «Contabilidad fiscal» de esta base no cambia la prueba.
+  await query("UPDATE usuarios SET area = 'zz_test_sin_encargado' WHERE id = ?", [cuentas[clave].id]);
   if (rolRh) {
     await query(
       "INSERT INTO usuario_modulos (usuario_id, modulo, rol) VALUES (?, 'rh', ?) ON DUPLICATE KEY UPDATE rol = VALUES(rol)",
@@ -320,7 +322,6 @@ describe('pedir vacaciones', () => {
       fecha_fin: iso(lunes(8)),
       tipo_motivo: 'personal',
       motivo: 'Trámite',
-      firma: `data:image/png;base64,${Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]).toString('base64')}`,
     });
     assert.strictEqual(r.statusCode, 201);
     assert.strictEqual(r.body.solicitud.tipo, 'permiso');
