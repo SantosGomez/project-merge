@@ -95,6 +95,8 @@ const dialogoAbierto = defineModel({ type: Boolean, default: false })
 const props = defineProps({
   /** Solicitud que se va a rechazar. */
   solicitud: { type: Object, default: null },
+  /** Función del servicio que envía el rechazo: la de Recursos Humanos o la del visto bueno del encargado. */
+  enviar: { type: Function, default: resolverSolicitud },
 })
 const emit = defineEmits(['resuelta'])
 
@@ -171,7 +173,7 @@ const guardar = async () => {
   }
   guardando.value = true
   try {
-    const resuelta = await resolverSolicitud(props.solicitud.id, {
+    const resuelta = await props.enviar(props.solicitud.id, {
       decision: 'rechazar',
       motivo_rechazo: texto,
     })
@@ -185,7 +187,7 @@ const guardar = async () => {
   } catch (error) {
     errorGeneral.value = error?.mensaje ?? 'No se pudo rechazar la solicitud. Intenta de nuevo.'
     // Si ya la resolvió o canceló otra persona, la lista debe actualizarse.
-    if (error?.codigoHttp === 409) emit('resuelta', null)
+    if (error?.codigoHttp === 409 || error?.codigoHttp === 404) emit('resuelta', null)
   } finally {
     guardando.value = false
   }

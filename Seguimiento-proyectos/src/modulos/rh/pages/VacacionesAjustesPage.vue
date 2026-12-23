@@ -2,10 +2,11 @@
   <q-page class="rh-pagina">
     <p class="rh-pagina__lead">
       <template v-if="puedeEditar">
-        Captura la fecha de ingreso de cada persona y ajusta los días de vacaciones por antigüedad.
+        Captura la fecha de ingreso, el área y el encargado de cada persona, y ajusta los días de
+        vacaciones por antigüedad.
       </template>
       <template v-else
-        >Consulta las fechas de ingreso y los días por antigüedad. Solo puedes verlos.</template
+        >Consulta los datos de cada persona y los días por antigüedad. Solo puedes verlos.</template
       >
       {{ AVISO_DIAS_HABILES }}
     </p>
@@ -19,13 +20,13 @@
       indicator-color="primary"
       class="rh-pagina__pestanas"
     >
-      <q-tab name="ingreso" icon="badge" label="Fecha de ingreso" />
+      <q-tab name="personas" icon="badge" label="Personas" />
       <q-tab name="politica" icon="rule" label="Días por antigüedad" />
     </q-tabs>
 
     <ErrorState v-if="errorCarga" :detail="mensajeError" @retry="cargar" />
 
-    <q-card v-else-if="pestana === 'ingreso'" flat bordered class="rh-pagina__tarjeta">
+    <q-card v-else-if="pestana === 'personas'" flat bordered class="rh-pagina__tarjeta">
       <q-card-section>
         <q-input
           v-model="filtro"
@@ -61,6 +62,17 @@
               {{ fila.row.nombre }}
               <TooltipRecortado>{{ fila.row.nombre }}</TooltipRecortado>
             </span>
+            <!-- Área y encargado van bajo el nombre: como columnas desbordarían la tabla. -->
+            <span v-if="fila.row.area" class="rh-tabla__dato">Área: {{ fila.row.area }}</span>
+            <span v-if="fila.row.encargado_id" class="rh-tabla__dato">
+              Encargado: {{ fila.row.nombre_encargado }}
+              <template v-if="encargadoSinAcceso(fila.row.encargado_id, empleados)">
+                (sin acceso al módulo: elige otro)
+              </template>
+            </span>
+            <span v-else class="rh-tabla__dato rh-tabla__falta">
+              <q-icon name="person_off" size="16px" aria-hidden="true" /> Sin encargado
+            </span>
           </q-td>
         </template>
         <template #body-cell-fecha_ingreso="fila">
@@ -83,10 +95,10 @@
               icon="edit"
               color="primary"
               class="control-touch"
-              :aria-label="`Editar la fecha de ingreso de ${fila.row.nombre}`"
+              :aria-label="`Editar los datos de ${fila.row.nombre}`"
               @click="editarIngreso(fila.row)"
             >
-              <q-tooltip>Editar fecha de ingreso</q-tooltip>
+              <q-tooltip>Editar ingreso, área y encargado</q-tooltip>
             </q-btn>
           </q-td>
         </template>
@@ -135,6 +147,7 @@
     <FechaIngresoDialog
       v-model="dialogoIngreso"
       :empleado="empleadoEditado"
+      :personas="empleados"
       @guardada="cargar(true)"
     />
 
@@ -213,6 +226,7 @@ import { useQuasar } from 'quasar'
 import ErrorState from '../../../components/ErrorState.vue'
 import TooltipRecortado from '../../../components/TooltipRecortado.vue'
 import FechaIngresoDialog from '../components/FechaIngresoDialog.vue'
+import { encargadoSinAcceso } from '../logica/encargado.js'
 import { fijarTramo, listarEmpleados, listarPolitica } from '../../../services/rhService.js'
 import { useSessionStore } from '../../../stores/session.js'
 import { fechaParaFormulario } from '../../../utils/fechasCaso.js'
@@ -226,15 +240,15 @@ import {
 } from '../logica/vacaciones.js'
 
 /*
- * Recursos Humanos · Ajustes de vacaciones (rebanada 141): fecha de ingreso de cada persona y días de
- * vacaciones por antigüedad (nunca menos que la ley). Con nivel «lectura» solo se consulta. Recarga en
+ * Recursos Humanos · Ajustes de vacaciones (rebanadas 141, 156 y 157): fecha de ingreso, área y encargado de
+ * cada persona, y días de vacaciones por antigüedad (nunca menos que la ley). Con nivel «lectura» solo se consulta. Recarga en
  * silencio al volver a la pestaña del navegador.
  */
 const $q = useQuasar()
 const session = useSessionStore()
 const puedeEditar = computed(() => nivelEn(session, 'rh', 'vacaciones_ajustes') === 'edicion')
 
-const pestana = ref('ingreso')
+const pestana = ref('personas')
 const empleados = ref([])
 const politica = ref([])
 const cargando = ref(true)
@@ -468,6 +482,20 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
+.rh-tabla__dato {
+  display: block;
+  max-width: 220px;
+  font-size: 0.8rem;
+  color: var(--dg-texto-tenue);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.rh-tabla__dato.rh-tabla__falta {
+  display: flex;
+  color: var(--dg-aviso-texto);
+}
+
 .rh-tabla__falta {
   display: inline-flex;
   align-items: center;
@@ -501,6 +529,10 @@ onBeforeUnmount(() => {
     padding: 12px;
   }
 
+  .rh-tabla__dato {
+    max-width: 120px;
+  }
+
   .rh-tabla__recortado {
     max-width: 120px;
     white-space: normal;
@@ -515,6 +547,7 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 400px) {
+  .rh-tabla__dato,
   .rh-tabla__recortado {
     max-width: 84px;
   }

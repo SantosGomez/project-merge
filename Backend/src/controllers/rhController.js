@@ -7,10 +7,14 @@ const { formatLocalDate, nowLocal } = require('../utils/dateUtils');
 const { validarSolicitudDePermiso, textoDelPeriodo, MOTIVO_MAXIMO } = require('../utils/rhSolicitudes');
 const { validarSolicitudDeVacaciones, minimoDeLey, DIAS_MAXIMOS_POR_ANIO } = require('../utils/rhVacaciones');
 const { parseFechaInicio } = require('../utils/dateUtils');
+const { nivelDeSeccion } = require('../middlewares/permisos');
 
 /** Solicitudes de permiso de Recursos Humanos (rebanada 140). */
 
 const RUTA_DEL_AVISO = '/rh/mis-solicitudes';
+const RUTA_POR_AUTORIZAR = '/rh/mis-solicitudes?tab=autorizar';
+const RUTA_APROBACIONES = '/rh/aprobaciones';
+const AREA_MAXIMA = 80;
 const LARGO_MAXIMO_AVISO = 500;
 
 const noEncontrada = () =>
@@ -18,6 +22,48 @@ const noEncontrada = () =>
 
 /** Id de la ruta como entero positivo, o null (se responde 404 sin distinguir de una solicitud ajena). */
 const idDeLaRuta = (req) => (/^\d{1,10}$/.test(req.params.id) ? Number(req.params.id) : null);
+
+/** Valor de `estado` en las listas, o respuesta 400. */
+const vistaPedida = (req) => (['pendiente', 'historial'].includes(req.query.estado) ? req.query.estado : null);
+
+const sinVista = (sobre) => buildError('Falta indicar qué solicitudes ver', sobre, 'Pide «pendiente» o «historial»');
+
+const esIdOpcional = (valor) => valor === null || (Number.isInteger(valor) && valor > 0);
+
+const periodoDe = (s) => `${s.tipo === 'vacaciones' ? 'vacaciones' : 'permiso'} del ${textoDelPeriodo(s)}`;
+
+/** Deja un aviso; un fallo se registra y no deshace nada. Nunca lleva el tipo de motivo ni la descripción. */
+async function avisar(req, usuarioId, mensaje, ruta) {
+  try {
+    await NotificacionModel.crear({ usuarioId, casoId: null, mensaje: mensaje.slice(0, LARGO_MAXIMO_AVISO), ruta });
+    eventos.enviarAUsuario(usuarioId, 'aviso-nuevo', { casoId: null });
+  } catch (error) {
+    bitacora.registrarError(error, req);
+  }
+}
+
+const avisarAlEncargado = (req, solicitud) =>
+  avisar(req, solicitud.encargado_id, `${solicitud.nombre_solicitante} pide tu visto bueno: ${periodoDe(solicitud)}.`, RUTA_POR_AUTORIZAR);
+
+/** Avisa a Recursos Humanos, menos a quien la pidió y a quien la acaba de autorizar. */
+async function avisarARecursosHumanos(req, solicitud, autorizo = null) {
+  try {
+    const mensaje = `${solicitud.nombre_solicitante}: ${periodoDe(solicitud)}. Falta la aprobación de Recursos Humanos.`;
+    for (const id of await RhModel.idsDeRecursosHumanos()) {
+      if (id !== solicitud.usuario_id && id !== autorizo) await avisar(req, id, mensaje, RUTA_APROBACIONES);
+    }
+  } catch (error) {
+    bitacora.registrarError(error, req);
+  }
+}
+
+/** Responde 201 con la solicitud recién creada y avisa a quien le toca autorizarla. */
+async function responderCreada(req, res, id) {
+  const solicitud = await RhModel.buscarPorId(id);
+  if (solicitud.encargado_id) await avisarAlEncargado(req, solicitud);
+  else await avisarARecursosHumanos(req, solicitud);
+  return res.status(201).json({ solicitud });
+}
 
 /** GET /rh/solicitudes/mias — Las solicitudes de quien consulta (lectura de «Mis solicitudes»). */
 async function listarMias(req, res) {
@@ -58,7 +104,7 @@ async function crearVacaciones(req, res) {
     return res.status(400).json(sinSaldo(datos.dias_habiles, resultado.disponibles));
   }
   bitacora.registrar('rh_solicitud_creada', req, { solicitud_id: resultado.id, tipo: 'vacaciones', dias_habiles: datos.dias_habiles });
-  return res.status(201).json({ solicitud: await RhModel.buscarPorId(resultado.id) });
+  return responderCreada(req, res, resultado.id);
 }
 
 /** POST /rh/solicitudes — Crea una solicitud de permiso o de vacaciones a nombre de quien la pide (edición de «Mis solicitudes»). */
@@ -85,7 +131,7 @@ async function crear(req, res) {
       );
   }
   bitacora.registrar('rh_solicitud_creada', req, { solicitud_id: id, por_horas: datos.hora_inicio !== null });
-  return res.status(201).json({ solicitud: await RhModel.buscarPorId(id) });
+  return responderCreada(req, res, id);
 }
 
 /** PATCH /rh/solicitudes/:id/cancelar — El dueño cancela una solicitud que sigue pendiente (edición de «Mis solicitudes»). */
@@ -108,59 +154,81 @@ async function cancelar(req, res) {
 
 /** GET /rh/solicitudes?estado=pendiente|historial — Solicitudes de todos (lectura de «Aprobaciones»). */
 async function listarParaAprobar(req, res) {
-  const { estado } = req.query;
-  if (estado !== 'pendiente' && estado !== 'historial') {
-    return res
-      .status(400)
-      .json(buildError('Falta indicar qué solicitudes ver', 'la lista de aprobaciones', 'Pide «pendiente» o «historial»'));
-  }
-  return res.json({ solicitudes: await RhModel.listarParaAprobar(estado) });
+  const vista = vistaPedida(req);
+  if (!vista) return res.status(400).json(sinVista('la lista de aprobaciones'));
+  return res.json({ solicitudes: await RhModel.listarParaAprobar(vista) });
+}
+
+/** GET /rh/solicitudes/mi-equipo?estado=pendiente|historial — Las de quienes consulta como encargado (rebanada 157). */
+async function listarDeMiEquipo(req, res) {
+  const vista = vistaPedida(req);
+  if (!vista) return res.status(400).json(sinVista('las solicitudes por autorizar'));
+  const [solicitudes, esEncargado] = await Promise.all([
+    RhModel.listarDeEquipo(req.user.id, vista),
+    RhModel.esEncargado(req.user.id),
+  ]);
+  return res.json({ solicitudes, es_encargado: esEncargado });
 }
 
 /** Avisa al solicitante del resultado; un fallo se registra y no deshace la resolución. */
 async function avisarResolucion(req, solicitud) {
-  try {
-    const periodo = textoDelPeriodo(solicitud);
-    const vacaciones = solicitud.tipo === 'vacaciones';
-    const sujeto = vacaciones ? `Tus vacaciones del ${periodo} fueron` : `Tu permiso del ${periodo} fue`;
-    const mensaje =
-      solicitud.estado === 'aprobada'
-        ? `${sujeto} ${vacaciones ? 'aprobadas' : 'aprobado'}.`
-        : `${sujeto} ${vacaciones ? 'rechazadas' : 'rechazado'}. Motivo: ${solicitud.motivo_rechazo}`;
-    await NotificacionModel.crear({
-      usuarioId: solicitud.usuario_id,
-      casoId: null,
-      mensaje: mensaje.slice(0, LARGO_MAXIMO_AVISO),
-      ruta: RUTA_DEL_AVISO,
-    });
-    eventos.enviarAUsuario(solicitud.usuario_id, 'aviso-nuevo', { casoId: null });
-  } catch (error) {
-    bitacora.registrarError(error, req);
-  }
+  const periodo = textoDelPeriodo(solicitud);
+  const vacaciones = solicitud.tipo === 'vacaciones';
+  const sujeto = vacaciones ? `Tus vacaciones del ${periodo} fueron` : `Tu permiso del ${periodo} fue`;
+  const mensaje =
+    solicitud.estado === 'aprobada'
+      ? `${sujeto} ${vacaciones ? 'aprobadas' : 'aprobado'}.`
+      : `${sujeto} ${vacaciones ? 'rechazadas' : 'rechazado'}. Motivo: ${solicitud.motivo_rechazo}`;
+  await avisar(req, solicitud.usuario_id, mensaje, RUTA_DEL_AVISO);
 }
 
-/** PATCH /rh/solicitudes/:id/resolver — RH aprueba o rechaza una solicitud pendiente (edición de «Aprobaciones»). */
-async function resolver(req, res) {
+/**
+ * Lee `decision` y `motivo_rechazo` del cuerpo (lo comparten RH y el encargado).
+ * @returns {{ error: { mensaje: string } }|{ decision: 'aprobar'|'rechazar', motivoRechazo: string|null }}
+ */
+function leerDecision(req) {
   const cuerpo = req.body && typeof req.body === 'object' ? req.body : {};
   const { decision } = cuerpo;
   if (decision !== 'aprobar' && decision !== 'rechazar') {
-    return res
-      .status(400)
-      .json(buildError('La decisión no es válida', 'la solicitud', 'Elige aprobar o rechazar'));
+    return { error: buildError('La decisión no es válida', 'la solicitud', 'Elige aprobar o rechazar') };
   }
+  if (decision === 'aprobar') return { decision, motivoRechazo: null };
   const motivoRechazo = typeof cuerpo.motivo_rechazo === 'string' ? cuerpo.motivo_rechazo.trim() : '';
-  if (decision === 'rechazar') {
-    if (!motivoRechazo) {
-      return res
-        .status(400)
-        .json(buildError('Falta el motivo del rechazo', 'la solicitud', 'Explica por qué se rechaza para que la persona lo vea'));
-    }
-    if (motivoRechazo.length > MOTIVO_MAXIMO) {
-      return res
-        .status(400)
-        .json(buildError('El motivo del rechazo es muy largo', 'la solicitud', `Resúmelo en ${MOTIVO_MAXIMO} letras o menos`));
-    }
+  if (!motivoRechazo) {
+    return { error: buildError('Falta el motivo del rechazo', 'la solicitud', 'Explica por qué se rechaza para que la persona lo vea') };
   }
+  if (motivoRechazo.length > MOTIVO_MAXIMO) {
+    return { error: buildError('El motivo del rechazo es muy largo', 'la solicitud', `Resúmelo en ${MOTIVO_MAXIMO} letras o menos`) };
+  }
+  return { decision, motivoRechazo };
+}
+
+/**
+ * Al aprobar vacaciones se vuelve a revisar el saldo (la política o la fecha de ingreso pudieron cambiar). Las
+ * pendientes de la persona ya lo reservaban, así que normalmente alcanza.
+ */
+async function faltaSaldo(solicitud) {
+  if (solicitud.tipo !== 'vacaciones' || solicitud.estado !== 'pendiente') return false;
+  return (await RhModel.saldoDeVacaciones(solicitud.usuario_id, nowLocal())).sin_cubrir > 0;
+}
+
+const sinSaldoAlAprobar = () =>
+  buildError(
+    'Ya no alcanza el saldo de vacaciones de la persona',
+    'la aprobación',
+    'Rechaza la solicitud o revisa su fecha de ingreso en Ajustes de vacaciones'
+  );
+
+const yaResuelta = () =>
+  buildError('La solicitud ya se resolvió o se canceló', 'la aprobación', 'Actualiza la lista para ver su estado actual');
+
+const yaNoEsperaAlEncargado = () =>
+  buildError('La solicitud ya no espera el visto bueno del encargado', 'la solicitud', 'Actualiza la lista para ver su estado actual');
+
+/** PATCH /rh/solicitudes/:id/resolver — RH aprueba o rechaza una solicitud pendiente (edición de «Aprobaciones»). */
+async function resolver(req, res) {
+  const { error, decision, motivoRechazo } = leerDecision(req);
+  if (error) return res.status(400).json(error);
 
   const id = idDeLaRuta(req);
   const existente = id === null ? null : await RhModel.buscarPorId(id);
@@ -177,40 +245,140 @@ async function resolver(req, res) {
       );
   }
 
-  // Al aprobar vacaciones se vuelve a revisar el saldo (la política o la fecha de ingreso pudieron cambiar). Las
-  // pendientes de la persona ya lo reservaban, así que normalmente alcanza.
-  if (decision === 'aprobar' && existente.tipo === 'vacaciones' && existente.estado === 'pendiente') {
-    const saldo = await RhModel.saldoDeVacaciones(existente.usuario_id, nowLocal());
-    if (saldo.sin_cubrir > 0) {
-      return res
-        .status(409)
-        .json(
-          buildError(
-            'Ya no alcanza el saldo de vacaciones de la persona',
-            'la aprobación',
-            'Rechaza la solicitud o revisa su fecha de ingreso en Ajustes de vacaciones'
-          )
-        );
-    }
-  }
-
-  const estado = decision === 'aprobar' ? 'aprobada' : 'rechazada';
-  const cambio = await RhModel.resolverPendiente(
-    id,
-    req.user.id,
-    estado,
-    decision === 'rechazar' ? motivoRechazo : null,
-    formatLocalDate(nowLocal())
-  );
-  if (!cambio) {
+  if (existente.paso === 'encargado' && existente.encargado_id !== Number(req.user.id)) {
     return res
       .status(409)
-      .json(buildError('La solicitud ya se resolvió o se canceló', 'la aprobación', 'Actualiza la lista para ver su estado actual'));
+      .json(
+        buildError(
+          `La solicitud todavía espera el visto bueno de ${existente.nombre_encargado}`,
+          'la aprobación',
+          'Espera su respuesta o usa «Cambiar encargado»'
+        )
+      );
   }
+  if (decision === 'aprobar' && (await faltaSaldo(existente))) return res.status(409).json(sinSaldoAlAprobar());
+
+  const estado = decision === 'aprobar' ? 'aprobada' : 'rechazada';
+  const cambio = await RhModel.resolverPendiente(id, req.user.id, estado, motivoRechazo, formatLocalDate(nowLocal()));
+  if (!cambio) return res.status(409).json(yaResuelta());
   const solicitud = await RhModel.buscarPorId(id);
   bitacora.registrar('rh_solicitud_resuelta', req, { solicitud_id: id, resultado: estado });
   await avisarResolucion(req, solicitud);
   return res.json({ solicitud });
+}
+
+/**
+ * PATCH /rh/solicitudes/:id/visto-bueno — El encargado guardado autoriza o rechaza (edición de «Mis solicitudes»).
+ * Si además tiene edición en «Aprobaciones», al autorizar queda aprobada de una vez.
+ */
+async function darVistoBueno(req, res) {
+  const { error, decision, motivoRechazo } = leerDecision(req);
+  if (error) return res.status(400).json(error);
+
+  const yo = Number(req.user.id);
+  const id = idDeLaRuta(req);
+  const existente = id === null ? null : await RhModel.buscarPorId(id);
+  // Quien no es su encargado recibe lo mismo que con una inexistente: no se revela que existe.
+  if (!existente || existente.encargado_id !== yo || existente.usuario_id === yo) {
+    return res.status(404).json(noEncontrada());
+  }
+  if (existente.paso !== 'encargado') return res.status(409).json(yaNoEsperaAlEncargado());
+
+  const ahora = formatLocalDate(nowLocal());
+  const esRh = (await nivelDeSeccion(req, 'aprobaciones', 'rh')) === 'edicion';
+  let cambio;
+  if (decision === 'rechazar') {
+    cambio = await RhModel.rechazarComoEncargado(id, yo, motivoRechazo, ahora);
+  } else if (esRh) {
+    if (await faltaSaldo(existente)) return res.status(409).json(sinSaldoAlAprobar());
+    cambio = await RhModel.resolverPendiente(id, yo, 'aprobada', null, ahora);
+  } else {
+    cambio = await RhModel.darVistoBueno(id, yo, ahora);
+  }
+  if (!cambio) return res.status(409).json(yaNoEsperaAlEncargado());
+
+  bitacora.registrar('rh_visto_bueno', req, { solicitud_id: id, decision });
+  const solicitud = await RhModel.buscarPorId(id);
+  if (solicitud.paso === 'rh') {
+    await avisar(
+      req,
+      solicitud.usuario_id,
+      `${solicitud.nombre_encargado} autorizó tu solicitud (${periodoDe(solicitud)}). Falta la aprobación de Recursos Humanos.`,
+      RUTA_DEL_AVISO
+    );
+    await avisarARecursosHumanos(req, solicitud, yo);
+  } else {
+    await avisarResolucion(req, solicitud);
+  }
+  return res.json({ solicitud });
+}
+
+/** PATCH /rh/solicitudes/:id/encargado — RH cambia o quita a quien debe dar el visto bueno (edición de «Aprobaciones»). */
+async function cambiarEncargado(req, res) {
+  const nuevo = req.body && typeof req.body === 'object' ? req.body.encargado_id : undefined;
+  const encargadoInvalido = () =>
+    buildError('Esa persona no puede ser el encargado', 'la solicitud', 'Elige otra persona con acceso a Solicitud de Permisos');
+  if (!esIdOpcional(nuevo)) return res.status(400).json(encargadoInvalido());
+
+  const id = idDeLaRuta(req);
+  const existente = id === null ? null : await RhModel.buscarPorId(id);
+  if (!existente) return res.status(404).json(noEncontrada());
+  if (existente.usuario_id === Number(req.user.id)) {
+    return res
+      .status(403)
+      .json(
+        buildError(
+          'No puedes cambiar el encargado de tu propia solicitud',
+          'las aprobaciones',
+          'Pide a otra persona de Recursos Humanos que lo haga'
+        )
+      );
+  }
+  if (existente.paso !== 'encargado') return res.status(409).json(yaNoEsperaAlEncargado());
+  if (nuevo !== null && (nuevo === existente.usuario_id || !(await RhModel.tieneAccesoRh(nuevo)))) {
+    return res.status(400).json(encargadoInvalido());
+  }
+  if (!(await RhModel.cambiarEncargado(id, nuevo))) return res.status(409).json(yaNoEsperaAlEncargado());
+
+  bitacora.registrar('rh_encargado_cambiado', req, { solicitud_id: id, encargado_id: nuevo });
+  const solicitud = await RhModel.buscarPorId(id);
+  if (nuevo === null) await avisarARecursosHumanos(req, solicitud);
+  else await avisarAlEncargado(req, solicitud);
+  return res.json({ solicitud });
+}
+
+/** PATCH /rh/vacaciones/empleados/:id/datos — RH captura el área y el encargado (edición de «Ajustes de vacaciones»). */
+async function fijarDatosDePersona(req, res) {
+  const id = idDeLaRuta(req);
+  if (id === null || !(await RhModel.tieneAccesoRh(id))) {
+    return res
+      .status(404)
+      .json(buildError('No se encontró a la persona', 'sus datos', 'Actualiza la lista y vuelve a intentarlo'));
+  }
+  const cuerpo = req.body && typeof req.body === 'object' ? req.body : {};
+  // Los dos campos son obligatorios (null para borrar): así uno que falte no borra nada sin querer.
+  if (cuerpo.area !== null && typeof cuerpo.area !== 'string') {
+    return res.status(400).json(buildError('El área no es válida', 'sus datos', 'Escribe el área o déjala vacía'));
+  }
+  const area = cuerpo.area?.trim() || null;
+  if (area && [...area].length > AREA_MAXIMA) {
+    return res.status(400).json(buildError('El área es muy larga', 'sus datos', `Resúmela en ${AREA_MAXIMA} letras o menos`));
+  }
+  const encargadoId = cuerpo.encargado_id;
+  if (!esIdOpcional(encargadoId) || encargadoId === id || (encargadoId !== null && !(await RhModel.tieneAccesoRh(encargadoId)))) {
+    return res
+      .status(400)
+      .json(
+        buildError(
+          'Esa persona no puede ser el encargado',
+          'sus datos',
+          'Elige a otra persona con acceso a Solicitud de Permisos o ninguna'
+        )
+      );
+  }
+  await RhModel.fijarDatosDePersona(id, area, encargadoId);
+  bitacora.registrar('rh_datos_persona', req, { usuario_id: id, encargado_id: encargadoId });
+  return res.json({ mensaje: 'Datos guardados' });
 }
 
 /** GET /rh/vacaciones/saldo — Saldo de vacaciones de quien consulta (lectura de «Mis solicitudes»). */
@@ -303,7 +471,11 @@ module.exports = {
   crear,
   cancelar,
   listarParaAprobar,
+  listarDeMiEquipo,
   resolver,
+  darVistoBueno,
+  cambiarEncargado,
+  fijarDatosDePersona,
   saldoPropio,
   listarEmpleados,
   fijarIngreso,

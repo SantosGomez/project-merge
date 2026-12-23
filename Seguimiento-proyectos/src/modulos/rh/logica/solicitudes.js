@@ -30,6 +30,14 @@ export const OPCIONES_TIPO_PERMISO = Object.freeze([
   { value: 'horas', label: 'Por horas' },
 ])
 
+/** Tipos de motivo del pase de salida (igual que el backend). */
+export const OPCIONES_MOTIVO = Object.freeze([
+  { value: 'personal', label: 'Personal' },
+  { value: 'salud', label: 'Salud' },
+  { value: 'particular', label: 'Particular' },
+  { value: 'comision', label: 'Comisión' },
+])
+
 const FORMATO_HORA = /^([01]\d|2[0-3]):[0-5]\d$/
 const rellenar = (n) => String(n).padStart(2, '0')
 
@@ -62,6 +70,42 @@ export const resumenDeHoras = ({ hora_inicio: inicio, hora_fin: fin }) =>
   inicio ? `de ${inicio} a ${fin}` : 'Día completo'
 
 /**
+ * @param {string|null} [tipo] - Valor guardado.
+ * @returns {string} Etiqueta del motivo, o vacío en las solicitudes que no lo tienen.
+ */
+export const etiquetaDeMotivo = (tipo) => OPCIONES_MOTIVO.find((o) => o.value === tipo)?.label ?? ''
+
+const minutosDe = (hora) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3))
+
+/**
+ * @param {string} inicio - HH:MM.
+ * @param {string} fin - HH:MM.
+ * @returns {string} «2 h 30 min», o vacío si las horas no están completas o el fin no es posterior.
+ */
+export const textoDeDuracion = (inicio, fin) => {
+  if (!FORMATO_HORA.test(inicio ?? '') || !FORMATO_HORA.test(fin ?? '')) return ''
+  const total = minutosDe(fin) - minutosDe(inicio)
+  if (total <= 0) return ''
+  const horas = Math.floor(total / 60)
+  const minutos = total % 60
+  return [horas ? `${horas} h` : '', minutos ? `${minutos} min` : ''].filter(Boolean).join(' ')
+}
+
+/**
+ * Reposición de horas: «23-12-2026 de 17:00 a 19:30 (2 h 30 min)».
+ * @param {Object} solicitud - Solicitud de la API.
+ * @returns {string} Vacío si no hay reposición.
+ */
+export const resumenDeReposicion = ({
+  reposicion_fecha: fecha,
+  reposicion_hora_inicio: inicio,
+  reposicion_hora_fin: fin,
+}) =>
+  fecha
+    ? `${fechaParaFormulario(fecha)} de ${inicio} a ${fin} (${textoDeDuracion(inicio, fin)})`
+    : ''
+
+/**
  * Quién resolvió y cuándo, solo en las aprobadas y rechazadas.
  * @param {Object} solicitud - Solicitud de la API.
  * @returns {string} Por ejemplo «Aprobada por Lucía el 21-12-2026»; vacío si no se resolvió.
@@ -80,7 +124,12 @@ export const formularioVacio = () => ({
   fecha_fin: '',
   hora_inicio: '',
   hora_fin: '',
+  tipo_motivo: '',
   motivo: '',
+  reponer: false,
+  reposicion_fecha: '',
+  reposicion_hora_inicio: '',
+  reposicion_hora_fin: '',
 })
 
 /**
@@ -88,9 +137,20 @@ export const formularioVacio = () => ({
  * @returns {boolean} true si la persona ya escribió o eligió algo (el motivo solo con espacios no cuenta).
  */
 export const hayDatosSinGuardar = (form) =>
-  ['fecha_inicio', 'fecha_fin', 'hora_inicio', 'hora_fin'].some((c) =>
-    String(form[c] ?? '').trim(),
-  ) || String(form.motivo ?? '').trim() !== ''
+  [
+    'fecha_inicio',
+    'fecha_fin',
+    'hora_inicio',
+    'hora_fin',
+    'tipo_motivo',
+    'motivo',
+    'reposicion_fecha',
+    'reposicion_hora_inicio',
+    'reposicion_hora_fin',
+  ].some((c) => String(form[c] ?? '').trim()) || form.reponer === true
+
+/** ¿Se envía y se revisa la reposición? Solo en permisos por horas con el interruptor activado. */
+const conReposicion = (form) => form.modo === 'horas' && form.reponer === true
 
 /**
  * Primer día que se puede pedir: hoy menos 30 días (AAAA-MM-DD).
@@ -105,7 +165,7 @@ export const fechaMinimaDePermiso = (hoy = new Date()) => {
 /**
  * Cuerpo de POST /rh/solicitudes a partir del formulario ya validado.
  * @param {Object} form - Formulario de permiso.
- * @returns {{ fecha_inicio: string, fecha_fin: string, hora_inicio: string|null, hora_fin: string|null, motivo: string }}
+ * @returns {Object} Fechas AAAA-MM-DD, horas, `tipo_motivo`, `motivo` y, solo si se repone, los campos `reposicion_*`.
  */
 export const cuerpoDeSolicitud = (form) => {
   const inicio = fechaADominioBackend(form.fecha_inicio)
@@ -115,7 +175,29 @@ export const cuerpoDeSolicitud = (form) => {
     fecha_fin: porHoras ? inicio : fechaADominioBackend(form.fecha_fin),
     hora_inicio: porHoras ? form.hora_inicio : null,
     hora_fin: porHoras ? form.hora_fin : null,
+    tipo_motivo: form.tipo_motivo,
     motivo: String(form.motivo ?? '').trim(),
+    ...(conReposicion(form) && {
+      reposicion_fecha: fechaADominioBackend(form.reposicion_fecha),
+      reposicion_hora_inicio: form.reposicion_hora_inicio,
+      reposicion_hora_fin: form.reposicion_hora_fin,
+    }),
+  }
+}
+
+/** Revisa un par de horas HH:MM y anota el error en el campo que corresponda. */
+const validarHoras = (form, errores, campoInicio, campoFin) => {
+  const inicio = String(form[campoInicio] ?? '').trim()
+  const fin = String(form[campoFin] ?? '').trim()
+  if (!inicio) errores[campoInicio] = 'Elige la hora de inicio.'
+  else if (!FORMATO_HORA.test(inicio)) {
+    errores[campoInicio] = 'Escribe la hora en formato HH:MM de 24 horas, por ejemplo 09:00.'
+  }
+  if (!fin) errores[campoFin] = 'Elige la hora de fin.'
+  else if (!FORMATO_HORA.test(fin)) {
+    errores[campoFin] = 'Escribe la hora en formato HH:MM de 24 horas, por ejemplo 11:00.'
+  } else if (!errores[campoInicio] && fin <= inicio) {
+    errores[campoFin] = 'La hora de fin debe ser posterior a la de inicio.'
   }
 }
 
@@ -144,25 +226,41 @@ export const validarFormularioPermiso = (form, hoy = new Date()) => {
       errores.fecha_fin = 'El último día debe ser igual o posterior al primero.'
     }
   } else {
-    const horaInicio = String(form.hora_inicio ?? '').trim()
-    const horaFin = String(form.hora_fin ?? '').trim()
-    if (!horaInicio) errores.hora_inicio = 'Elige la hora de inicio.'
-    else if (!FORMATO_HORA.test(horaInicio)) {
-      errores.hora_inicio = 'Escribe la hora en formato HH:MM de 24 horas, por ejemplo 09:00.'
+    validarHoras(form, errores, 'hora_inicio', 'hora_fin')
+  }
+
+  if (conReposicion(form)) {
+    const dia = fechaADominioBackend(form.reposicion_fecha)
+    if (!dia) {
+      errores.reposicion_fecha =
+        'Escribe un día real con el formato DD-MM-AAAA, por ejemplo 23-12-2026.'
     }
-    if (!horaFin) errores.hora_fin = 'Elige la hora de fin.'
-    else if (!FORMATO_HORA.test(horaFin)) {
-      errores.hora_fin = 'Escribe la hora en formato HH:MM de 24 horas, por ejemplo 11:00.'
-    } else if (!errores.hora_inicio && horaFin <= horaInicio) {
-      errores.hora_fin = 'La hora de fin debe ser posterior a la de inicio.'
+    validarHoras(form, errores, 'reposicion_hora_inicio', 'reposicion_hora_fin')
+    const horasCompletas = [
+      'hora_inicio',
+      'hora_fin',
+      'reposicion_hora_inicio',
+      'reposicion_hora_fin',
+    ].every((c) => !errores[c])
+    if (
+      dia &&
+      dia === inicio &&
+      horasCompletas &&
+      form.reposicion_hora_inicio < form.hora_fin &&
+      form.reposicion_hora_fin > form.hora_inicio
+    ) {
+      errores.reposicion_hora_inicio =
+        'Las horas repuestas se enciman con las del permiso. Elige otro horario u otro día.'
     }
   }
 
+  if (!etiquetaDeMotivo(form.tipo_motivo)) errores.tipo_motivo = 'Elige el motivo del permiso.'
+
   const motivo = String(form.motivo ?? '').trim()
   if (!motivo)
-    errores.motivo = 'Escribe el motivo del permiso para que Recursos Humanos lo entienda.'
+    errores.motivo = 'Describe el motivo del permiso para que Recursos Humanos lo entienda.'
   else if (motivo.length > MOTIVO_MAXIMO) {
-    errores.motivo = `El motivo es muy largo: resúmelo en ${MOTIVO_MAXIMO} letras o menos.`
+    errores.motivo = `La descripción es muy larga: resúmela en ${MOTIVO_MAXIMO} letras o menos.`
   }
 
   const valido = Object.keys(errores).length === 0

@@ -632,6 +632,7 @@ async function migrarJuntas() {
   `);
 
   await migrarAvisosDeJuntas();
+  await migrarRutaDeAvisos();
   await migrarJuntasPrivadas();
 }
 
@@ -663,6 +664,14 @@ async function migrarAvisosDeJuntas() {
       'ALTER TABLE notificaciones ADD CONSTRAINT fk_notificaciones_junta FOREIGN KEY (junta_id) REFERENCES juntas(id) ON DELETE CASCADE'
     );
   }
+}
+
+/**
+ * Rebanada 158: agrega `notificaciones.ruta` (NULL), la pantalla que abre el aviso al tocarlo en la campana.
+ * Es idempotente; los avisos anteriores quedan sin ruta y siguen sin enlace.
+ */
+async function migrarRutaDeAvisos() {
+  await query('ALTER TABLE notificaciones ADD COLUMN IF NOT EXISTS ruta VARCHAR(255) NULL AFTER mensaje');
 }
 
 /**
@@ -1139,6 +1148,35 @@ async function migrarRh() {
   if (!(await columnaExiste('rh_solicitudes', 'dias_habiles'))) {
     await query('ALTER TABLE rh_solicitudes ADD COLUMN dias_habiles INT NULL');
   }
+  // Rebanada 155: tipo de motivo del pase de salida y reposición de horas. NULL en vacaciones y en lo anterior.
+  for (const [columna, definicion] of [
+    ['tipo_motivo', "ENUM('personal','salud','particular','comision') NULL"],
+    ['reposicion_fecha', 'DATE NULL'],
+    ['reposicion_hora_inicio', 'TIME NULL'],
+    ['reposicion_hora_fin', 'TIME NULL'],
+  ]) {
+    if (!(await columnaExiste('rh_solicitudes', columna))) {
+      await query(`ALTER TABLE rh_solicitudes ADD COLUMN ${columna} ${definicion}`);
+    }
+  }
+  // Rebanadas 156 y 157: área de la persona, su encargado y el visto bueno de este en cada solicitud. La solicitud
+  // guarda una copia del encargado; sin ella (lo anterior) va directo a RH. Si se borra el encargado, queda en NULL.
+  for (const [tabla, columna, definicion] of [
+    ['usuarios', 'area', 'VARCHAR(80) NULL'],
+    ['usuarios', 'encargado_id', 'INT NULL'],
+    ['rh_solicitudes', 'encargado_id', 'INT NULL'],
+    ['rh_solicitudes', 'encargado_resuelto_en', 'DATETIME NULL'],
+  ]) {
+    if (!(await columnaExiste(tabla, columna))) {
+      await query(`ALTER TABLE ${tabla} ADD COLUMN ${columna} ${definicion}`);
+    }
+  }
+  await query(
+    'ALTER TABLE usuarios ADD FOREIGN KEY IF NOT EXISTS fk_usuarios_encargado (encargado_id) REFERENCES usuarios(id) ON DELETE SET NULL'
+  );
+  await query(
+    'ALTER TABLE rh_solicitudes ADD FOREIGN KEY IF NOT EXISTS fk_rh_solicitudes_encargado (encargado_id) REFERENCES usuarios(id) ON DELETE SET NULL'
+  );
   // Días de vacaciones por año de servicio (LFT art. 76, reforma 2023); RH puede subirlos, nunca bajarlos del mínimo de ley.
   await query(`
     CREATE TABLE IF NOT EXISTS rh_vacaciones_politica (

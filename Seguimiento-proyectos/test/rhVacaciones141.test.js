@@ -274,7 +274,7 @@ describe('141: pantallas', () => {
   })
 
   it('Ajustes tiene las dos pestañas, QTable sin desborde y recarga en silencio', () => {
-    assert.match(ajustes, /label="Fecha de ingreso"/)
+    assert.match(ajustes, /label="Personas"/)
     assert.match(ajustes, /label="Días por antigüedad"/)
     assert.match(ajustes, /<q-table/)
     assert.match(ajustes, /no-data-label/)

@@ -275,6 +275,7 @@ describe('pedir vacaciones', () => {
     const r = await pedir('beto', 'POST', '/rh/solicitudes', {
       fecha_inicio: iso(lunes(1)),
       fecha_fin: iso(lunes(1)),
+      tipo_motivo: 'salud',
       motivo: 'Cita',
     });
     assert.strictEqual(r.statusCode, 409);
@@ -317,6 +318,7 @@ describe('pedir vacaciones', () => {
     const r = await pedir('carla', 'POST', '/rh/solicitudes', {
       fecha_inicio: iso(lunes(8)),
       fecha_fin: iso(lunes(8)),
+      tipo_motivo: 'personal',
       motivo: 'Trámite',
     });
     assert.strictEqual(r.statusCode, 201);

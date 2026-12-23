@@ -103,16 +103,17 @@ function requierePermiso(modulo, secciones, nivel, mensaje, opciones = {}) {
 }
 
 /**
- * Nivel efectivo de una sección de Seguimiento para quien hace la petición. Lee la BD una vez por petición.
+ * Nivel efectivo de una sección (por omisión, de Seguimiento) para quien hace la petición. Lee la BD una vez por petición.
  * @param {Object} req - Petición Express con `req.user` ya verificado.
  * @param {string} nombre - Sección del catálogo.
+ * @param {string} [modulo='seguimiento'] - Módulo de la sección.
  * @returns {Promise<'sin_acceso'|'lectura'|'edicion'>}
  */
-async function nivelDeSeccion(req, nombre) {
+async function nivelDeSeccion(req, nombre, modulo = 'seguimiento') {
   if (!req.detallePermisos) {
     req.detallePermisos = await detalleDeCuenta({ id: req.user.id, rol: req.user.rol });
   }
-  const delModulo = req.detallePermisos.modulos.find((m) => m.modulo === 'seguimiento');
+  const delModulo = req.detallePermisos.modulos.find((m) => m.modulo === modulo);
   const seccion = delModulo && delModulo.secciones.find((s) => s.seccion === nombre);
   return seccion ? seccion.nivel : 'sin_acceso';
 }

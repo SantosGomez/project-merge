@@ -73,6 +73,50 @@ export const crearRhService = (opciones = {}) => {
   }
 
   /**
+   * GET /rh/solicitudes/mi-equipo?estado=...: solicitudes de las que soy el encargado.
+   * @param {'pendiente'|'historial'} estado
+   * @returns {Promise<{ solicitudes: Array<Object>, es_encargado: boolean }>}
+   */
+  const listarMiEquipo = async (estado) => {
+    const { data } = await api.get('/rh/solicitudes/mi-equipo', { params: { estado } })
+    const solicitudes = comoLista(data, 'las solicitudes de tu equipo')
+    return { solicitudes, es_encargado: data.es_encargado === true }
+  }
+
+  /**
+   * PATCH /rh/solicitudes/:id/visto-bueno: autoriza o rechaza como encargado.
+   * @param {number|string} id
+   * @param {{ decision: 'aprobar'|'rechazar', motivo_rechazo?: string }} cuerpo
+   * @returns {Promise<Object|null>} la solicitud, si la respuesta la trae.
+   */
+  const darVistoBueno = async (id, cuerpo) => {
+    const { data } = await api.patch(`/rh/solicitudes/${id}/visto-bueno`, cuerpo)
+    return data?.solicitud ?? null
+  }
+
+  /**
+   * PATCH /rh/solicitudes/:id/encargado: cambia quién debe autorizar; null la pasa directo a Recursos Humanos.
+   * @param {number|string} id
+   * @param {number|null} encargadoId
+   */
+  const cambiarEncargado = async (id, encargadoId) => {
+    const { data } = await api.patch(`/rh/solicitudes/${id}/encargado`, {
+      encargado_id: encargadoId,
+    })
+    return data
+  }
+
+  /**
+   * PATCH /rh/vacaciones/empleados/:id/datos: área y encargado de una persona.
+   * @param {number|string} id
+   * @param {{ area: string|null, encargado_id: number|null }} datos
+   */
+  const guardarDatosPersona = async (id, datos) => {
+    const { data } = await api.patch(`/rh/vacaciones/empleados/${id}/datos`, datos)
+    return data
+  }
+
+  /**
    * GET /rh/vacaciones/saldo: mi saldo de vacaciones.
    * @returns {Promise<Object>} ganados, tomados, pendientes, disponibles, fecha de ingreso y próximo aniversario.
    */
@@ -199,6 +243,10 @@ export const crearRhService = (opciones = {}) => {
     cancelarSolicitud,
     listarParaAprobar,
     resolverSolicitud,
+    listarMiEquipo,
+    darVistoBueno,
+    cambiarEncargado,
+    guardarDatosPersona,
     obtenerSaldo,
     listarEmpleados,
     fijarIngreso,
@@ -214,6 +262,10 @@ export const crearSolicitud = servicioPorDefecto.crearSolicitud
 export const cancelarSolicitud = servicioPorDefecto.cancelarSolicitud
 export const listarParaAprobar = servicioPorDefecto.listarParaAprobar
 export const resolverSolicitud = servicioPorDefecto.resolverSolicitud
+export const listarMiEquipo = servicioPorDefecto.listarMiEquipo
+export const darVistoBueno = servicioPorDefecto.darVistoBueno
+export const cambiarEncargado = servicioPorDefecto.cambiarEncargado
+export const guardarDatosPersona = servicioPorDefecto.guardarDatosPersona
 export const obtenerSaldo = servicioPorDefecto.obtenerSaldo
 export const listarEmpleados = servicioPorDefecto.listarEmpleados
 export const fijarIngreso = servicioPorDefecto.fijarIngreso

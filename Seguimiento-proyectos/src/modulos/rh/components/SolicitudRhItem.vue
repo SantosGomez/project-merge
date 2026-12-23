@@ -12,7 +12,7 @@
         </p>
         <p v-if="!esVacaciones" class="solicitud-rh__horas">
           <q-icon name="schedule" size="18px" aria-hidden="true" />
-          <span>{{ resumenDeHoras(solicitud) }}</span>
+          <span>{{ resumenDeHoras(solicitud) }}{{ duracion ? ` (${duracion})` : '' }}</span>
         </p>
       </div>
       <q-chip
@@ -24,9 +24,17 @@
     </q-card-section>
 
     <q-card-section class="solicitud-rh__cuerpo">
-      <template v-if="solicitud.motivo">
+      <template v-if="motivoElegido">
         <p class="solicitud-rh__etiqueta">Motivo</p>
+        <p class="solicitud-rh__texto">{{ motivoElegido }}</p>
+      </template>
+      <template v-if="solicitud.motivo">
+        <p class="solicitud-rh__etiqueta">{{ esVacaciones ? 'Motivo' : 'Descripción' }}</p>
         <p class="solicitud-rh__texto">{{ solicitud.motivo }}</p>
+      </template>
+      <template v-if="reposicion">
+        <p class="solicitud-rh__etiqueta">Reposición de horas</p>
+        <p class="solicitud-rh__texto">{{ reposicion }}</p>
       </template>
       <template v-if="solicitud.estado === 'rechazada' && solicitud.motivo_rechazo">
         <p class="solicitud-rh__etiqueta">Motivo del rechazo</p>
@@ -34,10 +42,16 @@
           {{ solicitud.motivo_rechazo }}
         </p>
       </template>
+      <p v-if="vistoBueno" class="solicitud-rh__resolucion">{{ vistoBueno }}</p>
+      <p v-if="espera" class="solicitud-rh__espera">
+        <q-icon name="hourglass_top" size="18px" aria-hidden="true" />
+        <span>{{ espera }}</span>
+      </p>
       <p v-if="resolucion" class="solicitud-rh__resolucion">{{ resolucion }}</p>
     </q-card-section>
 
-    <q-card-actions v-if="$slots.acciones" class="solicitud-rh__acciones">
+    <q-card-actions v-if="$slots.acciones || conPase" class="solicitud-rh__acciones">
+      <PaseSalidaImprimir v-if="conPase" :solicitud="solicitud" />
       <slot name="acciones" />
     </q-card-actions>
   </q-card>
@@ -48,17 +62,23 @@ import { computed } from 'vue'
 
 import {
   CLASE_DE_ESTADO,
+  etiquetaDeMotivo,
   etiquetaEstadoSolicitud,
   resumenDeHoras,
   resumenDePeriodo,
+  resumenDeReposicion,
+  textoDeDuracion,
   textoDeResolucion,
 } from '../logica/solicitudes.js'
+import { textoDeEspera, textoDeVistoBueno } from '../logica/encargado.js'
+import { puedeDescargarPase } from '../logica/pase.js'
+import PaseSalidaImprimir from './PaseSalidaImprimir.vue'
 import { etiquetaTipoSolicitud, textoDiasHabiles } from '../logica/vacaciones.js'
 
 /*
- * Una solicitud de permiso o de vacaciones: fechas, horario, motivo y estado (texto visible en la etiqueta). Con
- * `mostrarSolicitante` también dice de quién es (pantalla de Aprobaciones). Los botones van en la
- * ranura `acciones`.
+ * Una solicitud de permiso o de vacaciones: fechas, horario, motivo, descripción, reposición y estado (texto visible en la etiqueta). Con
+ * `mostrarSolicitante` también dice de quién es (pantalla de Aprobaciones). Dice a quién espera y quién dio el
+ * visto bueno; en los permisos aprobados ofrece «Descargar pase». Los demás botones van en la ranura `acciones`.
  */
 const props = defineProps({
   /** Solicitud como la devuelve la API. */
@@ -68,7 +88,15 @@ const props = defineProps({
 })
 
 const resolucion = computed(() => textoDeResolucion(props.solicitud))
+const vistoBueno = computed(() => textoDeVistoBueno(props.solicitud))
+const espera = computed(() => textoDeEspera(props.solicitud))
+const conPase = computed(() => puedeDescargarPase(props.solicitud))
 const esVacaciones = computed(() => props.solicitud.tipo === 'vacaciones')
+const motivoElegido = computed(() => etiquetaDeMotivo(props.solicitud.tipo_motivo))
+const duracion = computed(() =>
+  textoDeDuracion(props.solicitud.hora_inicio, props.solicitud.hora_fin),
+)
+const reposicion = computed(() => resumenDeReposicion(props.solicitud))
 // «Vacaciones · 5 días hábiles» o «Permiso».
 const textoDelTipo = computed(() => {
   const tipo = etiquetaTipoSolicitud(props.solicitud.tipo)
@@ -192,6 +220,17 @@ const etiquetaAccesible = computed(() => {
   margin: 10px 0 0;
   font-size: 0.85rem;
   color: var(--dg-texto-tenue);
+  overflow-wrap: anywhere;
+}
+
+.solicitud-rh__espera {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  font-weight: 600;
+  color: var(--dg-texto-secundario);
+  overflow-wrap: anywhere;
 }
 
 .solicitud-rh__acciones {

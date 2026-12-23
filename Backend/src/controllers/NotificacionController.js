@@ -20,6 +20,7 @@ async function listarMisNotificaciones(req, res) {
     junta_id: fila.junta_id,
     junta_inicio: fila.junta_inicio ? formatLocalDate(fila.junta_inicio) : null,
     mensaje: fila.mensaje,
+    ruta: fila.ruta,
     leida: Boolean(fila.leida),
     creado_en: formatLocalDate(fila.creado_en),
   }));

@@ -8,6 +8,10 @@ const {
   cancelar,
   listarParaAprobar,
   resolver,
+  listarDeMiEquipo,
+  darVistoBueno,
+  cambiarEncargado,
+  fijarDatosDePersona,
   saldoPropio,
   listarEmpleados,
   fijarIngreso,
@@ -45,6 +49,16 @@ router.get('/solicitudes', authenticateToken, verAprobaciones, asyncHandler(list
 // PATCH /rh/solicitudes/:id/resolver — Aprobar o rechazar (edición de Aprobaciones)
 router.patch('/solicitudes/:id/resolver', authenticateToken, editarAprobaciones, asyncHandler(resolver));
 
+// Visto bueno del encargado (rebanada 157)
+// GET /rh/solicitudes/mi-equipo?estado=pendiente|historial — Las de quien consulta como encargado (lectura de Mis solicitudes)
+router.get('/solicitudes/mi-equipo', authenticateToken, verMisSolicitudes, asyncHandler(listarDeMiEquipo));
+
+// PATCH /rh/solicitudes/:id/visto-bueno — El encargado autoriza o rechaza (edición de Mis solicitudes)
+router.patch('/solicitudes/:id/visto-bueno', authenticateToken, editarMisSolicitudes, asyncHandler(darVistoBueno));
+
+// PATCH /rh/solicitudes/:id/encargado — RH cambia o quita al encargado (edición de Aprobaciones)
+router.patch('/solicitudes/:id/encargado', authenticateToken, editarAprobaciones, asyncHandler(cambiarEncargado));
+
 // Vacaciones (rebanada 141)
 // GET /rh/vacaciones/saldo — Saldo propio (lectura de Mis solicitudes)
 router.get('/vacaciones/saldo', authenticateToken, verMisSolicitudes, asyncHandler(saldoPropio));
@@ -54,6 +68,9 @@ router.get('/vacaciones/empleados', authenticateToken, verVacacionesAjustes, asy
 
 // PATCH /rh/vacaciones/empleados/:id/ingreso — Capturar o limpiar la fecha de ingreso (edición)
 router.patch('/vacaciones/empleados/:id/ingreso', authenticateToken, editarVacacionesAjustes, asyncHandler(fijarIngreso));
+
+// PATCH /rh/vacaciones/empleados/:id/datos — Capturar área y encargado (edición)
+router.patch('/vacaciones/empleados/:id/datos', authenticateToken, editarVacacionesAjustes, asyncHandler(fijarDatosDePersona));
 
 // GET /rh/vacaciones/politica — Días por antigüedad (lectura)
 router.get('/vacaciones/politica', authenticateToken, verVacacionesAjustes, asyncHandler(listarPolitica));

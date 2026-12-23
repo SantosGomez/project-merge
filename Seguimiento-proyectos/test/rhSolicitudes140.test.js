@@ -35,6 +35,7 @@ const completo = (extra = {}) => ({
   modo: 'dia',
   fecha_inicio: '22-12-2026',
   fecha_fin: '22-12-2026',
+  tipo_motivo: 'personal',
   motivo: 'Trámite personal',
   ...extra,
 })
@@ -133,6 +134,7 @@ describe('140: validación del formulario de permiso', () => {
       fecha_fin: '2026-12-24',
       hora_inicio: null,
       hora_fin: null,
+      tipo_motivo: 'personal',
       motivo: 'Mudanza',
     })
     assert.deepEqual(cuerpoDeSolicitud(completo()).hora_inicio, null)
@@ -146,6 +148,7 @@ describe('140: validación del formulario de permiso', () => {
       fecha_fin: '2026-12-22',
       hora_inicio: '09:00',
       hora_fin: '11:00',
+      tipo_motivo: 'personal',
       motivo: 'Trámite personal',
     })
   })

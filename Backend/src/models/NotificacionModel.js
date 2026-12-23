@@ -24,13 +24,13 @@ const LIMITE_LISTA = 30;
  * sin esperar el envío (un fallo del push nunca rompe ni retrasa quien avisa).
  * @param {{ usuarioId: number, casoId: number|null, juntaId?: number|null, mensaje: string, ruta?: string }} datos
  *   `juntaId` enlaza el aviso con una junta (y se borra con ella); sin él queda en NULL.
- *   `ruta` es la pantalla que abre el push; sin ella se deduce del caso o la junta.
+ *   `ruta` es la pantalla que abre el aviso; sin ella el push la deduce del caso o la junta.
  * @param {Function} [ejecutar] - `query` o la función de una transacción (`conTransaccion`).
  */
 async function crear({ usuarioId, casoId, juntaId = null, mensaje, ruta }, ejecutar = query) {
   await ejecutar(
-    'INSERT INTO notificaciones (usuario_id, caso_id, junta_id, mensaje, leida, creado_en) VALUES (?, ?, ?, ?, 0, ?)',
-    [usuarioId, casoId, juntaId, mensaje, formatLocalDate(nowLocal())]
+    'INSERT INTO notificaciones (usuario_id, caso_id, junta_id, mensaje, ruta, leida, creado_en) VALUES (?, ?, ?, ?, ?, 0, ?)',
+    [usuarioId, casoId, juntaId, mensaje, ruta || null, formatLocalDate(nowLocal())]
   );
   void enviarPush(usuarioId, { titulo: TITULO_PUSH, cuerpo: mensaje, url: rutaDelAviso({ ruta, casoId, juntaId }) });
 }
@@ -38,13 +38,13 @@ async function crear({ usuarioId, casoId, juntaId = null, mensaje, ruta }, ejecu
 /**
  * Avisos de una cuenta, del más reciente al más antiguo.
  * @param {number} usuarioId - cuenta destinataria.
- * @returns {Promise<Array<{ id: number, caso_id: number|null, junta_id: number|null, junta_inicio: Date|null, mensaje: string, leida: number, creado_en: Date }>>}
+ * @returns {Promise<Array<{ id: number, caso_id: number|null, junta_id: number|null, junta_inicio: Date|null, mensaje: string, ruta: string|null, leida: number, creado_en: Date }>>}
  *   `junta_id` y `junta_inicio` salen solo si la cuenta organiza la junta o sigue invitada
  *   (quien fue quitado de la junta recibe null y su aviso queda sin enlace).
  */
 async function listarDeUsuario(usuarioId) {
   return query(
-    `SELECT n.id, n.caso_id, j.id AS junta_id, j.inicio AS junta_inicio, n.mensaje, n.leida, n.creado_en
+    `SELECT n.id, n.caso_id, j.id AS junta_id, j.inicio AS junta_inicio, n.mensaje, n.ruta, n.leida, n.creado_en
        FROM notificaciones n
        LEFT JOIN juntas j ON j.id = n.junta_id
         AND (j.creado_por = n.usuario_id

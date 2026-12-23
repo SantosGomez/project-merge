@@ -293,7 +293,7 @@ describe('respuestas a invitaciones y avisos de juntas', () => {
     assert.strictEqual(aviso.junta_inicio, '2031-05-12 09:00:00');
     assert.deepStrictEqual(
       Object.keys(aviso).sort(),
-      ['caso_id', 'creado_en', 'id', 'junta_id', 'junta_inicio', 'leida', 'mensaje']
+      ['caso_id', 'creado_en', 'id', 'junta_id', 'junta_inicio', 'leida', 'mensaje', 'ruta']
     );
     await api('contador1', 'DELETE', `/juntas/${junta.id}`);
     const despues = await api('contador2', 'GET', '/notificaciones');

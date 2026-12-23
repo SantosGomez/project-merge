@@ -262,6 +262,12 @@ const MATRIZ = [
   ['PATCH', '/rh/solicitudes/:x/cancelar', [ADMIN], {}],
   ['GET', '/rh/solicitudes', [ADMIN]],
   ['PATCH', '/rh/solicitudes/:x/resolver', [ADMIN], {}],
+  // 157: visto bueno del encargado. Cuerpo vacío: visto bueno, encargado y datos dan 400 (datos, 404 si la persona no existe);
+  // mi equipo sin estado da 400
+  ['GET', '/rh/solicitudes/mi-equipo', [ADMIN]],
+  ['PATCH', '/rh/solicitudes/:x/visto-bueno', [ADMIN], {}],
+  ['PATCH', '/rh/solicitudes/:x/encargado', [ADMIN], {}],
+  ['PATCH', '/rh/vacaciones/empleados/:x/datos', [ADMIN], {}],
   // 141: vacaciones. Cuerpo vacío: la fecha de ingreso da 400 y el tramo de política da 404 (un id que no existe)
   ['GET', '/rh/vacaciones/saldo', [ADMIN]],
   ['GET', '/rh/vacaciones/empleados', [ADMIN]],

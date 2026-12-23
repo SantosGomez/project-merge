@@ -32,6 +32,7 @@ function enDias(dias) {
 const diaCompleto = (inicio, fin = inicio, motivo = 'Trámite personal') => ({
   fecha_inicio: inicio,
   fecha_fin: fin,
+  tipo_motivo: 'personal',
   motivo,
 });
 const porHoras = (dia, horaInicio, horaFin, motivo = 'Cita médica') => ({
@@ -39,7 +40,14 @@ const porHoras = (dia, horaInicio, horaFin, motivo = 'Cita médica') => ({
   fecha_fin: dia,
   hora_inicio: horaInicio,
   hora_fin: horaFin,
+  tipo_motivo: 'salud',
   motivo,
+});
+const conReposicion = (cuerpo, fecha, horaInicio, horaFin) => ({
+  ...cuerpo,
+  reposicion_fecha: fecha,
+  reposicion_hora_inicio: horaInicio,
+  reposicion_hora_fin: horaFin,
 });
 
 async function darRolRh(usuarioId, rol) {
@@ -158,12 +166,12 @@ describe('crear una solicitud', () => {
     ]);
     const invalidos = {
       'motivo vacío': diaCompleto(enDias(40), enDias(40), '   '),
-      'sin motivo': { fecha_inicio: enDias(40), fecha_fin: enDias(40) },
+      'sin motivo': { fecha_inicio: enDias(40), fecha_fin: enDias(40), tipo_motivo: 'personal' },
       'motivo de más de 500 letras': diaCompleto(enDias(40), enDias(40), 'x'.repeat(501)),
       'fecha_fin anterior al inicio': diaCompleto(enDias(41), enDias(40)),
       'fecha inexistente': diaCompleto('2026-02-31'),
       'fecha en otro formato': diaCompleto('31-12-2027'),
-      'sin fechas': { motivo: 'Algo' },
+      'sin fechas': { motivo: 'Algo', tipo_motivo: 'personal' },
       'horas en varios días': { ...porHoras(enDias(40), '09:00', '10:00'), fecha_fin: enDias(41) },
       'solo hora de inicio': { ...diaCompleto(enDias(40)), hora_inicio: '09:00' },
       'solo hora de fin': { ...diaCompleto(enDias(40)), hora_fin: '10:00' },
@@ -187,6 +195,125 @@ describe('crear una solicitud', () => {
   test('se acepta un inicio de hace 30 días, pero no uno de hace 31', async () => {
     const r = await pedir('beto', 'POST', '/rh/solicitudes', diaCompleto(enDias(-30)));
     assert.strictEqual(r.statusCode, 201);
+  });
+});
+
+describe('tipo de motivo y reposición de horas (rebanada 155)', () => {
+  test('el tipo de motivo es obligatorio y solo admite los cuatro del pase en papel', async () => {
+    const sin = diaCompleto(enDias(240));
+    delete sin.tipo_motivo;
+    for (const tipo of [undefined, null, '', 'vacaciones', 'Salud', 1, ['salud']]) {
+      const r = await pedir('beto', 'POST', '/rh/solicitudes', { ...sin, tipo_motivo: tipo });
+      assert.strictEqual(r.statusCode, 400, String(tipo));
+      assert.match(r.body.mensaje, /motivo/i);
+    }
+    for (const [i, tipo] of ['personal', 'salud', 'particular', 'comision'].entries()) {
+      const r = await pedir('beto', 'POST', '/rh/solicitudes', { ...sin, ...diaCompleto(enDias(241 + i)), tipo_motivo: tipo });
+      assert.strictEqual(r.statusCode, 201, tipo);
+      assert.strictEqual(r.body.solicitud.tipo_motivo, tipo);
+    }
+  });
+
+  test('un permiso por horas guarda la reposición y la devuelve en todos los GET', async () => {
+    const dia = enDias(250);
+    const id = await crear('ana', conReposicion(porHoras(dia, '09:00', '11:00'), enDias(248), '17:00', '18:30'));
+    const esperado = {
+      tipo_motivo: 'salud',
+      reposicion_fecha: enDias(248),
+      reposicion_hora_inicio: '17:00',
+      reposicion_hora_fin: '18:30',
+    };
+    const campos = (s) => Object.fromEntries(Object.keys(esperado).map((c) => [c, s[c]]));
+    const mias = await pedir('ana', 'GET', '/rh/solicitudes/mias');
+    assert.deepStrictEqual(campos(mias.body.solicitudes.find((s) => s.id === id)), esperado);
+    const pendientes = await pedir('rh', 'GET', '/rh/solicitudes?estado=pendiente');
+    assert.deepStrictEqual(campos(pendientes.body.solicitudes.find((s) => s.id === id)), esperado);
+  });
+
+  test('sin reposición (ausente, null o vacía) los tres campos quedan en null', async () => {
+    for (const [i, vacio] of [undefined, null, ''].entries()) {
+      const r = await pedir('ana', 'POST', '/rh/solicitudes', conReposicion(porHoras(enDias(251 + i), '09:00', '10:00'), vacio, vacio, vacio));
+      assert.strictEqual(r.statusCode, 201, String(vacio));
+      assert.strictEqual(r.body.solicitud.reposicion_fecha, null);
+      assert.strictEqual(r.body.solicitud.reposicion_hora_inicio, null);
+      assert.strictEqual(r.body.solicitud.reposicion_hora_fin, null);
+    }
+  });
+
+  test('una reposición incompleta, no válida, traslapada o en día completo da 400', async () => {
+    const dia = enDias(260);
+    const base = porHoras(dia, '09:00', '11:00');
+    const otro = enDias(261);
+    const invalidas = {
+      'solo la fecha': conReposicion(base, otro),
+      'sin fecha': conReposicion(base, '', '17:00', '18:00'),
+      'sin hora de fin': conReposicion(base, otro, '17:00', ''),
+      'fecha inexistente': conReposicion(base, '2027-02-31', '17:00', '18:00'),
+      'fecha en otro formato': conReposicion(base, '31-12-2027', '17:00', '18:00'),
+      'hora con formato incorrecto': conReposicion(base, otro, '5pm', '18:00'),
+      'hora inexistente': conReposicion(base, otro, '17:00', '24:00'),
+      'fin igual al inicio': conReposicion(base, otro, '17:00', '17:00'),
+      'fin antes del inicio': conReposicion(base, otro, '18:00', '17:00'),
+      'traslape al inicio': conReposicion(base, dia, '08:00', '09:30'),
+      'traslape al final': conReposicion(base, dia, '10:30', '12:00'),
+      'dentro del permiso': conReposicion(base, dia, '09:30', '10:00'),
+      'en día completo': conReposicion(diaCompleto(dia), otro, '17:00', '18:00'),
+      'en día completo, incompleta': conReposicion(diaCompleto(dia), otro),
+    };
+    for (const [nombre, cuerpo] of Object.entries(invalidas)) {
+      const r = await pedir('ana', 'POST', '/rh/solicitudes', cuerpo);
+      assert.strictEqual(r.statusCode, 400, nombre);
+      assert.match(r.body.mensaje, /reposici|reponer|repuestas/i, nombre);
+    }
+    const [{ n }] = await query('SELECT COUNT(*) AS n FROM rh_solicitudes WHERE usuario_id = ? AND fecha_inicio = ?', [cuentas.ana.id, dia]);
+    assert.strictEqual(Number(n), 0);
+  });
+
+  test('la reposición contigua al permiso el mismo día se acepta, antes o después', async () => {
+    for (const [i, [ini, fin]] of [['07:00', '09:00'], ['11:00', '12:00']].entries()) {
+      const dia = enDias(262 + i);
+      const r = await pedir('ana', 'POST', '/rh/solicitudes', conReposicion(porHoras(dia, '09:00', '11:00'), dia, ini, fin));
+      assert.strictEqual(r.statusCode, 201, ini);
+    }
+  });
+
+  test('las vacaciones no guardan tipo de motivo ni reposición', async () => {
+    await query("UPDATE usuarios SET fecha_ingreso = DATE_SUB(CURDATE(), INTERVAL 2 YEAR) WHERE id = ?", [cuentas.ana.id]);
+    const d = new Date();
+    d.setDate(d.getDate() + 28 + ((8 - d.getDay()) % 7));
+    const lunes = formatearFechaISO(d);
+    const r = await pedir('ana', 'POST', '/rh/solicitudes', {
+      ...conReposicion({ fecha_inicio: lunes, fecha_fin: lunes }, lunes, '17:00', '18:00'),
+      tipo: 'vacaciones',
+      tipo_motivo: 'salud',
+    });
+    assert.strictEqual(r.statusCode, 201, JSON.stringify(r.body));
+    assert.strictEqual(r.body.solicitud.tipo_motivo, null);
+    assert.strictEqual(r.body.solicitud.reposicion_fecha, null);
+  });
+
+  test('el tipo de motivo y la reposición no salen en bitácora, avisos, calendario ni ausencias de juntas', async () => {
+    const dia = enDias(270);
+    const reposicion = enDias(299);
+    const lineas = [];
+    const restaurar = bitacora.configurarSalida((l) => lineas.push(l));
+    try {
+      const id = await crear('ana', conReposicion(porHoras(dia, '09:00', '11:00'), reposicion, '17:45', '19:45'));
+      await pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar' });
+    } finally {
+      restaurar();
+    }
+    const avisos = await query('SELECT mensaje FROM notificaciones WHERE usuario_id = ?', [cuentas.ana.id]);
+    const calendario = await pedir('rh', 'GET', `/rh/calendario?mes=${dia.slice(0, 7)}`);
+    const juntas = await pedir('administrador', 'GET', `/juntas/ausencias?desde=${dia}&hasta=${reposicion}`);
+    assert.strictEqual(calendario.statusCode, 200, JSON.stringify(calendario.body));
+    assert.strictEqual(juntas.statusCode, 200, JSON.stringify(juntas.body));
+    assert.ok(JSON.stringify(calendario.body).includes(dia), 'el permiso aprobado sí sale en el calendario');
+    assert.ok(JSON.stringify(juntas.body).includes(dia), 'el permiso aprobado sí sale en las ausencias');
+    const texto = lineas.join('\n') + JSON.stringify([avisos, calendario.body, juntas.body]);
+    for (const prohibido of ['tipo_motivo', 'reposicion', 'salud', '17:45', '19:45', reposicion.split('-').reverse().join('-')]) {
+      assert.ok(!texto.includes(prohibido), prohibido);
+    }
   });
 });
 

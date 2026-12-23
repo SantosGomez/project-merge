@@ -15,30 +15,41 @@ const COLUMNAS = `
   TIME_FORMAT(s.hora_inicio, '%H:%i') AS hora_inicio,
   TIME_FORMAT(s.hora_fin, '%H:%i') AS hora_fin,
   s.dias_habiles, s.motivo, s.estado, s.resuelto_por,
+  s.tipo_motivo,
+  DATE_FORMAT(s.reposicion_fecha, '%Y-%m-%d') AS reposicion_fecha,
+  TIME_FORMAT(s.reposicion_hora_inicio, '%H:%i') AS reposicion_hora_inicio,
+  TIME_FORMAT(s.reposicion_hora_fin, '%H:%i') AS reposicion_hora_fin,
   DATE_FORMAT(s.resuelto_en, '%Y-%m-%d %H:%i:%s') AS resuelto_en,
   s.motivo_rechazo,
-  DATE_FORMAT(s.creado_en, '%Y-%m-%d %H:%i:%s') AS creado_en`;
+  DATE_FORMAT(s.creado_en, '%Y-%m-%d %H:%i:%s') AS creado_en,
+  s.encargado_id,
+  DATE_FORMAT(s.encargado_resuelto_en, '%Y-%m-%d %H:%i:%s') AS encargado_resuelto_en`;
+
+/** Condición (alias `s`): pendiente y sin la respuesta de su encargado. */
+const ESPERA_AL_ENCARGADO = "s.estado = 'pendiente' AND s.encargado_id IS NOT NULL AND s.encargado_resuelto_en IS NULL";
+
+/** Consulta de solicitudes como las devuelve la API, con los nombres de las personas y en qué paso está. */
+const SELECCION = `SELECT ${COLUMNAS},
+    CASE WHEN ${ESPERA_AL_ENCARGADO} THEN 'encargado' WHEN s.estado = 'pendiente' THEN 'rh' END AS paso,
+    u.nombre AS nombre_solicitante, u.area, e.nombre AS nombre_encargado, r.nombre AS nombre_resuelto_por
+  FROM rh_solicitudes s
+  JOIN usuarios u ON u.id = s.usuario_id
+  LEFT JOIN usuarios e ON e.id = s.encargado_id
+  LEFT JOIN usuarios r ON r.id = s.resuelto_por`;
 
 /**
  * @param {number} id - Solicitud.
  * @param {Function} [ejecutar] - `query` o el ejecutor de una transacción.
- * @returns {Promise<Object|null>} La solicitud con el nombre de quien la pidió y de quien la resolvió.
+ * @returns {Promise<Object|null>} La solicitud con los nombres de quien la pidió, su encargado y quien la resolvió.
  */
 async function buscarPorId(id, ejecutar = query) {
-  const [fila] = await ejecutar(
-    `SELECT ${COLUMNAS}, u.nombre AS nombre_solicitante, r.nombre AS nombre_resuelto_por
-       FROM rh_solicitudes s
-       JOIN usuarios u ON u.id = s.usuario_id
-       LEFT JOIN usuarios r ON r.id = s.resuelto_por
-      WHERE s.id = ?`,
-    [id]
-  );
+  const [fila] = await ejecutar(`${SELECCION} WHERE s.id = ?`, [id]);
   return fila ?? null;
 }
 
 /** Solicitudes de una persona, de la más reciente a la más antigua. */
 async function listarDeUsuario(usuarioId) {
-  return query(`SELECT ${COLUMNAS} FROM rh_solicitudes s WHERE s.usuario_id = ? ORDER BY s.id DESC`, [usuarioId]);
+  return query(`${SELECCION} WHERE s.usuario_id = ? ORDER BY s.id DESC`, [usuarioId]);
 }
 
 /**
@@ -48,13 +59,56 @@ async function listarDeUsuario(usuarioId) {
 async function listarParaAprobar(vista) {
   const pendientes = vista === 'pendiente';
   return query(
-    `SELECT ${COLUMNAS}, u.nombre AS nombre_solicitante, r.nombre AS nombre_resuelto_por
-       FROM rh_solicitudes s
-       JOIN usuarios u ON u.id = s.usuario_id
-       LEFT JOIN usuarios r ON r.id = s.resuelto_por
-      WHERE s.estado ${pendientes ? "= 'pendiente'" : "<> 'pendiente'"}
+    `${SELECCION} WHERE s.estado ${pendientes ? "= 'pendiente'" : "<> 'pendiente'"}
       ORDER BY s.id ${pendientes ? 'ASC' : 'DESC'}`
   );
+}
+
+/**
+ * Solicitudes cuyo encargado guardado es `encargadoId` (rebanada 157).
+ * @param {'pendiente'|'historial'} vista - `pendiente`: esperan su respuesta, las más antiguas primero; `historial`: las
+ *   demás, las más recientes primero.
+ */
+async function listarDeEquipo(encargadoId, vista) {
+  const pendientes = vista === 'pendiente';
+  return query(
+    `${SELECCION} WHERE s.encargado_id = ? AND ${pendientes ? '' : 'NOT '}(${ESPERA_AL_ENCARGADO})
+      ORDER BY s.id ${pendientes ? 'ASC' : 'DESC'}`,
+    [encargadoId]
+  );
+}
+
+/** ¿Tiene personas asignadas o alguna solicitud a su cargo? */
+async function esEncargado(usuarioId) {
+  const [fila] = await query(
+    `SELECT EXISTS (SELECT 1 FROM usuarios WHERE encargado_id = ?)
+         OR EXISTS (SELECT 1 FROM rh_solicitudes WHERE encargado_id = ?) AS es`,
+    [usuarioId, usuarioId]
+  );
+  return Boolean(Number(fila.es));
+}
+
+/** ¿La cuenta existe y tiene acceso al módulo? */
+async function tieneAccesoRh(usuarioId, ejecutar = query) {
+  const filas = await ejecutar(`SELECT u.id FROM usuarios u WHERE u.id = ? AND ${CONDICION_ACCESO_RH}`, [usuarioId]);
+  return filas.length > 0;
+}
+
+/** Encargado que se copia en una solicitud nueva: el de la persona si sigue con acceso al módulo; si no, null. */
+async function encargadoVigente(usuarioId, ejecutar) {
+  const [persona] = await ejecutar('SELECT encargado_id FROM usuarios WHERE id = ?', [usuarioId]);
+  const id = persona?.encargado_id ?? null;
+  return id !== null && id !== Number(usuarioId) && (await tieneAccesoRh(id, ejecutar)) ? id : null;
+}
+
+/** Cuentas con el rol `rh` del módulo (el administrador lo tiene si la tabla no le da otro). */
+async function idsDeRecursosHumanos() {
+  const filas = await query(
+    `SELECT u.id FROM usuarios u
+       LEFT JOIN usuario_modulos m ON m.usuario_id = u.id AND m.modulo = 'rh'
+      WHERE m.rol = 'rh' OR (u.rol = 'administrador' AND m.usuario_id IS NULL)`
+  );
+  return filas.map((f) => f.id);
 }
 
 /**
@@ -69,9 +123,22 @@ async function crearSinTraslape(usuarioId, datos) {
     await ejecutar('SELECT id FROM usuarios WHERE id = ? FOR UPDATE', [usuarioId]);
     if (await hayChoque(ejecutar, usuarioId, datos)) return null;
     const resultado = await ejecutar(
-      `INSERT INTO rh_solicitudes (usuario_id, fecha_inicio, fecha_fin, hora_inicio, hora_fin, motivo)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [usuarioId, datos.fecha_inicio, datos.fecha_fin, datos.hora_inicio, datos.hora_fin, datos.motivo]
+      `INSERT INTO rh_solicitudes (usuario_id, encargado_id, fecha_inicio, fecha_fin, hora_inicio, hora_fin, motivo,
+         tipo_motivo, reposicion_fecha, reposicion_hora_inicio, reposicion_hora_fin)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        usuarioId,
+        await encargadoVigente(usuarioId, ejecutar),
+        datos.fecha_inicio,
+        datos.fecha_fin,
+        datos.hora_inicio,
+        datos.hora_fin,
+        datos.motivo,
+        datos.tipo_motivo,
+        datos.reposicion_fecha,
+        datos.reposicion_hora_inicio,
+        datos.reposicion_hora_fin,
+      ]
     );
     return resultado.insertId;
   });
@@ -136,9 +203,9 @@ async function crearVacacionesSinTraslape(usuarioId, datos, hoy) {
     const conNueva = await saldoDeVacaciones(usuarioId, hoy, ejecutar, { agregar: [nueva] });
     if (conNueva.sin_cubrir > 0) return { motivo: 'saldo', disponibles: Math.max(datos.dias_habiles - conNueva.sin_cubrir, 0) };
     const resultado = await ejecutar(
-      `INSERT INTO rh_solicitudes (usuario_id, tipo, fecha_inicio, fecha_fin, motivo, dias_habiles)
-       VALUES (?, 'vacaciones', ?, ?, ?, ?)`,
-      [usuarioId, datos.fecha_inicio, datos.fecha_fin, datos.motivo, datos.dias_habiles]
+      `INSERT INTO rh_solicitudes (usuario_id, encargado_id, tipo, fecha_inicio, fecha_fin, motivo, dias_habiles)
+       VALUES (?, ?, 'vacaciones', ?, ?, ?, ?)`,
+      [usuarioId, await encargadoVigente(usuarioId, ejecutar), datos.fecha_inicio, datos.fecha_fin, datos.motivo, datos.dias_habiles]
     );
     return { id: resultado.insertId };
   });
@@ -150,8 +217,17 @@ async function crearVacacionesSinTraslape(usuarioId, datos, hoy) {
  */
 async function listarEmpleadosConSaldo(hoy) {
   const personas = await query(
-    `SELECT u.id, u.nombre, DATE_FORMAT(u.fecha_ingreso, '%Y-%m-%d') AS fecha_ingreso
+    `SELECT u.id, u.nombre, DATE_FORMAT(u.fecha_ingreso, '%Y-%m-%d') AS fecha_ingreso,
+            u.area, u.encargado_id, e.nombre AS nombre_encargado
        FROM usuarios u
+       LEFT JOIN usuarios e ON e.id = u.encargado_id
+      WHERE ${CONDICION_ACCESO_RH}
+      ORDER BY u.nombre`
+  );
+  // Sugerencia de encargado: el contador al que apoya, si también tiene acceso al módulo.
+  const contadores = await query(
+    `SELECT ca.auxiliar_id, u.id, u.nombre FROM contador_auxiliar ca
+       JOIN usuarios u ON u.id = ca.contador_id
       WHERE ${CONDICION_ACCESO_RH}
       ORDER BY u.nombre`
   );
@@ -164,9 +240,14 @@ async function listarEmpleadosConSaldo(hoy) {
       solicitudes: solicitudes.filter((f) => f.usuario_id === p.id).map((f) => ({ ...f, dias_habiles: Number(f.dias_habiles) })),
       politica,
     });
+    const contador = p.encargado_id === null ? contadores.find((c) => c.auxiliar_id === p.id) : undefined;
     return {
       id: p.id,
       nombre: p.nombre,
+      area: p.area,
+      encargado_id: p.encargado_id,
+      nombre_encargado: p.nombre_encargado,
+      encargado_sugerido: contador ? { id: contador.id, nombre: contador.nombre } : null,
       fecha_ingreso: p.fecha_ingreso,
       anios_cumplidos: saldo.anios_cumplidos,
       ganados: saldo.ganados,
@@ -193,6 +274,11 @@ async function fijarFechaDeIngreso(usuarioId, fechaIngreso, hoy) {
   });
 }
 
+/** Guarda el área y el encargado de una persona (rebanadas 156 y 157). No toca las solicitudes ya hechas. */
+async function fijarDatosDePersona(usuarioId, area, encargadoId) {
+  await query('UPDATE usuarios SET area = ?, encargado_id = ? WHERE id = ?', [area, encargadoId, usuarioId]);
+}
+
 /** Tramos de la política con el mínimo de ley de cada uno. */
 async function listarPolitica() {
   return (await leerPolitica()).map((t) => ({ anios_desde: t.anios_desde, dias: t.dias, minimo_ley: minimoDeLey(t.anios_desde) }));
@@ -217,20 +303,60 @@ async function cancelarPendiente(id, usuarioId) {
 }
 
 /**
+ * Visto bueno del encargado sin resolver (la solicitud sigue pendiente en RH). UPDATE condicional.
+ * @returns {Promise<boolean>} false si ya no esperaba su respuesta.
+ */
+async function darVistoBueno(id, encargadoId, fechaHora) {
+  const r = await query(
+    `UPDATE rh_solicitudes s SET s.encargado_resuelto_en = ? WHERE s.id = ? AND s.encargado_id = ? AND ${ESPERA_AL_ENCARGADO}`,
+    [fechaHora, id, encargadoId]
+  );
+  return r.affectedRows === 1;
+}
+
+/**
+ * Rechazo del encargado. UPDATE condicional.
+ * @returns {Promise<boolean>} false si ya no esperaba su respuesta.
+ */
+async function rechazarComoEncargado(id, encargadoId, motivoRechazo, fechaHora) {
+  const r = await query(
+    `UPDATE rh_solicitudes s SET s.estado = 'rechazada', s.resuelto_por = ?, s.resuelto_en = ?, s.motivo_rechazo = ?
+      WHERE s.id = ? AND s.encargado_id = ? AND ${ESPERA_AL_ENCARGADO}`,
+    [encargadoId, fechaHora, motivoRechazo, id, encargadoId]
+  );
+  return r.affectedRows === 1;
+}
+
+/**
+ * Cambia (o quita) el encargado de una solicitud que todavía espera su respuesta. UPDATE condicional.
+ * @returns {Promise<boolean>} false si ya no la esperaba.
+ */
+async function cambiarEncargado(id, encargadoId) {
+  const r = await query(`UPDATE rh_solicitudes s SET s.encargado_id = ? WHERE s.id = ? AND ${ESPERA_AL_ENCARGADO}`, [
+    encargadoId,
+    id,
+  ]);
+  return r.affectedRows === 1;
+}
+
+/**
  * Resuelve una solicitud pendiente (UPDATE condicional: solo una de dos resoluciones simultáneas la cambia).
  * @param {number} id - Solicitud.
  * @param {number} resueltoPor - Quien resuelve.
  * @param {'aprobada'|'rechazada'} estado - Resultado.
  * @param {string|null} motivoRechazo - Solo al rechazar.
  * @param {string} resueltoEn - Fecha y hora local (AAAA-MM-DD HH:mm:ss).
- * @returns {Promise<boolean>} true si la cambió; false si ya no estaba pendiente.
+ * Si espera al encargado, solo la resuelve él mismo, y entonces su aprobación vale también como visto bueno.
+ * @returns {Promise<boolean>} true si la cambió; false si ya no estaba pendiente o espera a otra persona.
  */
 async function resolverPendiente(id, resueltoPor, estado, motivoRechazo, resueltoEn) {
   const r = await query(
     `UPDATE rh_solicitudes
-        SET estado = ?, resuelto_por = ?, resuelto_en = ?, motivo_rechazo = ?
-      WHERE id = ? AND estado = 'pendiente'`,
-    [estado, resueltoPor, resueltoEn, motivoRechazo, id]
+        SET estado = ?, resuelto_por = ?, resuelto_en = ?, motivo_rechazo = ?,
+            encargado_resuelto_en = IF(encargado_id = ? AND encargado_resuelto_en IS NULL AND ? = 'aprobada', ?, encargado_resuelto_en)
+      WHERE id = ? AND estado = 'pendiente'
+        AND (encargado_id IS NULL OR encargado_resuelto_en IS NOT NULL OR encargado_id = ?)`,
+    [estado, resueltoPor, resueltoEn, motivoRechazo, resueltoPor, estado, resueltoEn, id, resueltoPor]
   );
   return r.affectedRows === 1;
 }
@@ -240,6 +366,14 @@ module.exports = {
   buscarPorId,
   listarDeUsuario,
   listarParaAprobar,
+  listarDeEquipo,
+  esEncargado,
+  tieneAccesoRh,
+  idsDeRecursosHumanos,
+  darVistoBueno,
+  rechazarComoEncargado,
+  cambiarEncargado,
+  fijarDatosDePersona,
   crearSinTraslape,
   cancelarPendiente,
   resolverPendiente,

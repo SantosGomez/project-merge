@@ -15,7 +15,7 @@
       :label="noLeidas > 9 ? '9+' : noLeidas"
     />
     <q-tooltip
-      >Avisos sobre tus casos y juntas, por ejemplo una invitación o un cambio de
+      >Avisos sobre tus casos, juntas y solicitudes, por ejemplo una invitación o un cambio de
       prioridad.</q-tooltip
     >
 
@@ -73,7 +73,7 @@
         >
           <q-item-section avatar>
             <q-icon
-              :name="aviso.juntaId ? 'event' : 'flag'"
+              :name="iconoDeAviso(aviso)"
               :color="aviso.leida ? 'dg-texto-tenue' : 'dg-acento'"
               aria-hidden="true"
             />
@@ -88,7 +88,7 @@
               caption
               class="campana-avisos__enlace"
             >
-              {{ aviso.juntaId ? 'Toca para ver la junta' : 'Toca para ver el caso' }}
+              {{ textoDelEnlace(aviso) }}
             </q-item-label>
           </q-item-section>
         </q-item>
@@ -105,7 +105,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { eventos } from '../services/eventosService.js'
 import { getNotificaciones, marcarLeidas } from '../services/notificacionService.js'
 import { useSessionStore } from '../stores/session.js'
-import { destinoDeAviso } from '../utils/avisos.js'
+import { destinoDeAviso, iconoDeAviso, textoDelEnlace } from '../utils/avisos.js'
 import { crearNotificadorNavegador, mensajeDeActivacion } from '../utils/notificacionesNavegador.js'
 import { crearNotificadorPush } from '../utils/notificacionesPush.js'
 
@@ -138,7 +138,7 @@ const error = ref('')
 // Hasta la primera respuesta no se sabe si hay avisos: se dice que está cargando.
 const cargado = ref(false)
 
-/** Lleva al caso o junta del aviso; los avisos sin destino no navegan. */
+/** Lleva al caso, junta o solicitudes del aviso; los avisos sin destino no navegan. */
 const irAlCaso = (aviso) => {
   const destino = destinoDeAviso(aviso, session.rol)
   if (destino) router.push(destino)

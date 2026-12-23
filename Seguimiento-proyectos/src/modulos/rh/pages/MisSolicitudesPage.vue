@@ -1,10 +1,40 @@
 <template>
   <q-page class="rh-pagina">
-    <div class="rh-pagina__cabecera">
+    <q-tabs
+      v-if="mostrarPestanas"
+      :model-value="vista"
+      no-caps
+      align="left"
+      active-color="primary"
+      indicator-color="primary"
+      class="rh-pagina__pestanas"
+      @update:model-value="cambiarVista"
+    >
+      <q-tab name="mias" label="Mis solicitudes" />
+      <q-tab name="autorizar" :label="etiquetaPorAutorizar" />
+    </q-tabs>
+
+    <template v-if="vista === 'autorizar'">
+      <ErrorState
+        v-if="errorEquipo"
+        detail="las solicitudes por autorizar."
+        @retry="cargar(true)"
+      />
+      <PorAutorizar
+        v-else
+        :pendientes="equipo.pendientes"
+        :historial="equipo.historial"
+        :puede-editar="puedeEditar"
+        @cambio="cargar(true)"
+      />
+    </template>
+
+    <div v-if="vista === 'mias'" class="rh-pagina__cabecera">
       <p class="rh-pagina__lead">
         Aquí ves tus solicitudes y su estado.
         <template v-if="puedeEditar">
-          Recursos Humanos aprueba o rechaza cada una y te avisamos con una notificación.
+          Si tienes un encargado asignado, la autoriza primero y después Recursos Humanos la aprueba
+          o rechaza; te avisamos con una notificación.
         </template>
         <template v-else>Solo puedes consultarlas.</template>
       </p>
@@ -31,62 +61,64 @@
         />
       </div>
     </div>
-    <p v-if="puedeEditar && saldo && !saldo.fecha_ingreso" class="rh-pagina__sin-ingreso">
-      «Pedir vacaciones» no está disponible porque RH aún no captura tu fecha de ingreso.
-    </p>
-    <p
-      v-else-if="puedeEditar && !saldo && !cargando && !errorCarga"
-      class="rh-pagina__sin-ingreso"
-      role="status"
-    >
-      «Pedir vacaciones» no está disponible porque no pudimos consultar tu saldo. Recarga la página
-      para intentarlo de nuevo.
-    </p>
+    <template v-if="vista === 'mias'">
+      <p v-if="puedeEditar && saldo && !saldo.fecha_ingreso" class="rh-pagina__sin-ingreso">
+        «Pedir vacaciones» no está disponible porque RH aún no captura tu fecha de ingreso.
+      </p>
+      <p
+        v-else-if="puedeEditar && !saldo && !cargando && !errorCarga"
+        class="rh-pagina__sin-ingreso"
+        role="status"
+      >
+        «Pedir vacaciones» no está disponible porque no pudimos consultar tu saldo. Recarga la
+        página para intentarlo de nuevo.
+      </p>
 
-    <SaldoVacacionesCard v-if="saldo" :saldo="saldo" class="rh-pagina__saldo" />
+      <SaldoVacacionesCard v-if="saldo" :saldo="saldo" class="rh-pagina__saldo" />
 
-    <div
-      v-if="cargando"
-      class="rh-pagina__lista"
-      aria-busy="true"
-      aria-label="Cargando tus solicitudes"
-    >
-      <q-skeleton v-for="n in 3" :key="n" type="rect" height="120px" />
-    </div>
+      <div
+        v-if="cargando"
+        class="rh-pagina__lista"
+        aria-busy="true"
+        aria-label="Cargando tus solicitudes"
+      >
+        <q-skeleton v-for="n in 3" :key="n" type="rect" height="120px" />
+      </div>
 
-    <ErrorState v-else-if="errorCarga" :detail="mensajeError" @retry="cargar" />
+      <ErrorState v-else-if="errorCarga" :detail="mensajeError" @retry="cargar" />
 
-    <EmptyState
-      v-else-if="solicitudes.length === 0"
-      title="Todavía no tienes solicitudes"
-      :message="
-        puedeEditar
-          ? 'Cuando pidas un permiso, aparecerá aquí con su estado.'
-          : 'Cuando haya solicitudes tuyas, aparecerán aquí con su estado.'
-      "
-      :action-label="puedeEditar ? 'Pedir permiso' : ''"
-      @action="dialogoAbierto = true"
-    />
+      <EmptyState
+        v-else-if="solicitudes.length === 0"
+        title="Todavía no tienes solicitudes"
+        :message="
+          puedeEditar
+            ? 'Cuando pidas un permiso, aparecerá aquí con su estado.'
+            : 'Cuando haya solicitudes tuyas, aparecerán aquí con su estado.'
+        "
+        :action-label="puedeEditar ? 'Pedir permiso' : ''"
+        @action="dialogoAbierto = true"
+      />
 
-    <ul v-else class="rh-pagina__lista" aria-label="Tus solicitudes">
-      <li v-for="solicitud in solicitudes" :key="solicitud.id">
-        <SolicitudRhItem :solicitud="solicitud">
-          <template v-if="puedeEditar && solicitud.estado === 'pendiente'" #acciones>
-            <q-btn
-              flat
-              no-caps
-              icon="cancel"
-              label="Cancelar solicitud"
-              color="dg-error"
-              class="control-touch boton-presionable"
-              :disable="cancelando === solicitud.id"
-              :loading="cancelando === solicitud.id"
-              @click="pedirCancelar(solicitud)"
-            />
-          </template>
-        </SolicitudRhItem>
-      </li>
-    </ul>
+      <ul v-else class="rh-pagina__lista" aria-label="Tus solicitudes">
+        <li v-for="solicitud in solicitudes" :key="solicitud.id">
+          <SolicitudRhItem :solicitud="solicitud">
+            <template v-if="puedeEditar && solicitud.estado === 'pendiente'" #acciones>
+              <q-btn
+                flat
+                no-caps
+                icon="cancel"
+                label="Cancelar solicitud"
+                color="dg-error"
+                class="control-touch boton-presionable"
+                :disable="cancelando === solicitud.id"
+                :loading="cancelando === solicitud.id"
+                @click="pedirCancelar(solicitud)"
+              />
+            </template>
+          </SolicitudRhItem>
+        </li>
+      </ul>
+    </template>
 
     <SolicitudPermisoDialog v-model="dialogoAbierto" @creada="cargar(true)" />
     <SolicitudVacacionesDialog
@@ -99,23 +131,33 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
+import { useRoute, useRouter } from 'vue-router'
 
 import EmptyState from '../../../components/EmptyState.vue'
+import PorAutorizar from '../components/PorAutorizar.vue'
 import ErrorState from '../../../components/ErrorState.vue'
 import SolicitudPermisoDialog from '../components/SolicitudPermisoDialog.vue'
 import SaldoVacacionesCard from '../components/SaldoVacacionesCard.vue'
 import SolicitudRhItem from '../components/SolicitudRhItem.vue'
 import SolicitudVacacionesDialog from '../components/SolicitudVacacionesDialog.vue'
-import { cancelarSolicitud, listarMias, obtenerSaldo } from '../../../services/rhService.js'
+import {
+  cancelarSolicitud,
+  listarMias,
+  listarMiEquipo,
+  obtenerSaldo,
+} from '../../../services/rhService.js'
 import { useSessionStore } from '../../../stores/session.js'
 import { nivelEn } from '../../../utils/permisos.js'
+import { usarAvisoDeCampana } from '../composables/usarAvisoDeCampana.js'
 import { resumenDePeriodo } from '../logica/solicitudes.js'
 
 /*
  * Recursos Humanos · Mis solicitudes (rebanadas 140 y 141): mi saldo de vacaciones, lista de mis permisos y
- * vacaciones con su estado, «Pedir permiso», «Pedir vacaciones» y «Cancelar solicitud» (solo las pendientes). Recarga en silencio al volver a la pestaña.
+ * vacaciones con su estado, «Pedir permiso», «Pedir vacaciones» y «Cancelar solicitud» (solo las pendientes).
+ * Quien es encargado de alguien ve además la pestaña «Por autorizar» (157, `?tab=autorizar`). Recarga en silencio
+ * al volver a la pestaña.
  */
 const $q = useQuasar()
 const session = useSessionStore()
@@ -128,10 +170,50 @@ const dialogoAbierto = ref(false)
 const dialogoVacaciones = ref(false)
 const saldo = ref(null)
 const cancelando = ref(null)
+const route = useRoute()
+const router = useRouter()
+
+// Lo de mi equipo (rebanada 157). El historial solo se pide si soy encargado.
+const equipo = ref({ esEncargado: false, pendientes: [], historial: [] })
+const errorEquipo = ref(false)
+let equipoLeido = false
+
+// Si no se pudo leer y se pidió «Por autorizar», se muestra el fallo en vez de ignorar la petición.
+const vista = computed(() =>
+  route.query.tab === 'autorizar' && (equipo.value.esEncargado || errorEquipo.value)
+    ? 'autorizar'
+    : 'mias',
+)
+const mostrarPestanas = computed(() => equipo.value.esEncargado || vista.value === 'autorizar')
+const etiquetaPorAutorizar = computed(() => {
+  const cuantas = equipo.value.pendientes.length
+  return cuantas > 0 ? `Por autorizar (${cuantas})` : 'Por autorizar'
+})
+const cambiarVista = (nueva) =>
+  router.replace({ query: { ...route.query, tab: nueva === 'autorizar' ? nueva : undefined } })
+
 const mensajeError = computed(() => errorCarga.value?.mensaje ?? 'tus solicitudes.')
 
 // Solo vale la respuesta de la última lectura.
 let ultimaLectura = 0
+
+const cargarEquipo = async (lectura) => {
+  try {
+    const pendientes = await listarMiEquipo('pendiente')
+    const historial = pendientes.es_encargado ? (await listarMiEquipo('historial')).solicitudes : []
+    if (lectura !== ultimaLectura) return
+    equipo.value = {
+      esEncargado: pendientes.es_encargado,
+      pendientes: pendientes.solicitudes,
+      historial,
+    }
+    equipoLeido = true
+    errorEquipo.value = false
+  } catch {
+    // Si ya se había leído, se conserva lo que se ve.
+    if (lectura === ultimaLectura && !equipoLeido) errorEquipo.value = true
+  }
+}
 
 /** Lee la lista. En silencio (al volver a la pestaña) un fallo no reemplaza lo que ya se ve. */
 const cargar = async (silencioso = false) => {
@@ -141,6 +223,7 @@ const cargar = async (silencioso = false) => {
     errorCarga.value = null
   }
   try {
+    cargarEquipo(esta)
     // El saldo es un complemento: si falla, la lista se ve igual y solo se oculta la tarjeta.
     const [lista, saldoLeido] = await Promise.all([
       listarMias(),
@@ -184,7 +267,7 @@ const pedirCancelar = (solicitud) => {
     transitionHide: 'dialogo-sale',
     transitionDuration: 220,
     title: '¿Cancelar esta solicitud?',
-    message: `Se cancelará tu ${solicitud.tipo === 'vacaciones' ? 'solicitud de vacaciones' : 'permiso'} del ${resumenDePeriodo(solicitud)} y Recursos Humanos ya no lo verá como pendiente. No se puede deshacer.`,
+    message: `Se cancelará tu ${solicitud.tipo === 'vacaciones' ? 'solicitud de vacaciones' : 'permiso'} del ${resumenDePeriodo(solicitud)} y ya no quedará pendiente de autorización. No se puede deshacer.`,
     cancel: {
       label: 'Mantener solicitud',
       flat: true,
@@ -201,6 +284,14 @@ const pedirCancelar = (solicitud) => {
     focus: 'cancel',
   }).onOk(() => cancelar(solicitud))
 }
+
+// Al entrar a «Por autorizar» (también desde un aviso estando ya aquí) se relee.
+watch(
+  () => route.query.tab,
+  () => cargar(true),
+)
+
+usarAvisoDeCampana(() => cargar(true))
 
 const alCambiarVisibilidad = () => {
   if (document.visibilityState === 'visible') cargar(true)
@@ -222,6 +313,10 @@ onBeforeUnmount(() => {
   max-width: 820px;
   margin: 0 auto;
   padding: 20px;
+}
+
+.rh-pagina__pestanas {
+  margin-bottom: 16px;
 }
 
 .rh-pagina__cabecera {

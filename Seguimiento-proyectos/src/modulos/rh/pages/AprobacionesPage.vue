@@ -2,7 +2,8 @@
   <q-page class="rh-pagina">
     <p class="rh-pagina__lead">
       <template v-if="puedeEditar">
-        Aprueba o rechaza las solicitudes del equipo. Quien la pidió recibe un aviso con tu
+        Aprueba o rechaza las solicitudes del equipo. Las que esperan a su encargado se ven aquí,
+        pero solo puedes resolverlas cuando las autorice. Quien la pidió recibe un aviso con tu
         decisión. No puedes resolver tus propias solicitudes.
       </template>
       <template v-else>Consulta las solicitudes del equipo. Solo puedes verlas.</template>
@@ -59,7 +60,7 @@
               {{ textoDeSaldo(solicitud) }}
             </p>
             <q-btn
-              v-if="!esSolicitudPropia(solicitud, session.id)"
+              v-if="puedoResolver(solicitud)"
               color="dg-exito"
               icon="check"
               label="Aprobar"
@@ -71,7 +72,7 @@
               @click="pedirAprobacion(solicitud)"
             />
             <q-btn
-              v-if="!esSolicitudPropia(solicitud, session.id)"
+              v-if="puedoResolver(solicitud)"
               flat
               color="dg-error"
               icon="block"
@@ -80,6 +81,16 @@
               class="control-touch boton-presionable"
               :disable="resolviendo !== null"
               @click="pedirRechazo(solicitud)"
+            />
+            <q-btn
+              v-if="solicitud.paso === 'encargado' && !esSolicitudPropia(solicitud, session.id)"
+              flat
+              icon="manage_accounts"
+              label="Cambiar encargado"
+              no-caps
+              class="boton-tonal control-touch boton-presionable"
+              :disable="resolviendo !== null"
+              @click="pedirCambioDeEncargado(solicitud)"
             />
             <q-btn
               v-if="veCalendario"
@@ -103,6 +114,12 @@
       :solicitud="solicitudARechazar"
       @resuelta="alResolver"
     />
+    <CambiarEncargadoDialog
+      v-model="dialogoEncargado"
+      :solicitud="solicitudAReasignar"
+      :personas="empleados"
+      @cambiado="alResolver"
+    />
   </q-page>
 </template>
 
@@ -112,6 +129,7 @@ import { useQuasar } from 'quasar'
 
 import EmptyState from '../../../components/EmptyState.vue'
 import ErrorState from '../../../components/ErrorState.vue'
+import CambiarEncargadoDialog from '../components/CambiarEncargadoDialog.vue'
 import RechazarSolicitudDialog from '../components/RechazarSolicitudDialog.vue'
 import SolicitudRhItem from '../components/SolicitudRhItem.vue'
 import {
@@ -119,14 +137,17 @@ import {
   listarParaAprobar,
   resolverSolicitud,
 } from '../../../services/rhService.js'
+import { usarAvisoDeCampana } from '../composables/usarAvisoDeCampana.js'
 import { esSolicitudPropia, resumenDeHoras, resumenDePeriodo } from '../logica/solicitudes.js'
 import { textoDeSaldoAlAprobar, textoDiasHabiles } from '../logica/vacaciones.js'
+import { puedeResolverEnRh } from '../logica/encargado.js'
 import { useSessionStore } from '../../../stores/session.js'
 import { nivelEn } from '../../../utils/permisos.js'
 
 /*
- * Recursos Humanos · Aprobaciones (rebanada 140): pestañas «Pendientes» e «Historial». Solo RH aprueba o
- * rechaza; el rechazo pide motivo. Recarga en silencio al volver a la pestaña del navegador.
+ * Recursos Humanos · Aprobaciones (rebanadas 140 y 157): pestañas «Pendientes» e «Historial». Lo que espera a
+ * su encargado no se resuelve aquí (salvo que sea quien consulta), pero se puede cambiar de encargado; el rechazo
+ * pide motivo. Recarga en silencio al volver a la pestaña del navegador.
  */
 const $q = useQuasar()
 const session = useSessionStore()
@@ -144,6 +165,8 @@ const errorCarga = ref(null)
 const resolviendo = ref(null)
 const dialogoRechazo = ref(false)
 const solicitudARechazar = ref(null)
+const dialogoEncargado = ref(false)
+const solicitudAReasignar = ref(null)
 const mensajeError = computed(() => errorCarga.value?.mensaje ?? 'las solicitudes.')
 
 // Solo vale la respuesta de la última lectura (al cambiar de pestaña puede haber una vieja en camino).
@@ -176,6 +199,10 @@ const cargar = async (silencioso = false) => {
     if (esta === ultimaLectura) cargando.value = false
   }
 }
+
+/** Nadie resuelve la propia, y lo que espera a su encargado solo lo resuelve ese encargado. */
+const puedoResolver = (solicitud) =>
+  !esSolicitudPropia(solicitud, session.id) && puedeResolverEnRh(solicitud, session.id)
 
 const textoDeSaldo = (solicitud) =>
   solicitud.tipo === 'vacaciones' && !esSolicitudPropia(solicitud, session.id)
@@ -244,7 +271,18 @@ const pedirRechazo = (solicitud) => {
   dialogoRechazo.value = true
 }
 
+const pedirCambioDeEncargado = (solicitud) => {
+  solicitudAReasignar.value = solicitud
+  dialogoEncargado.value = true
+}
+
 const alResolver = () => cargar(true)
+
+// El aviso es de una solicitud pendiente: si se está en «Historial», cambiar de pestaña ya relee.
+usarAvisoDeCampana(() => {
+  if (pestana.value === 'pendiente') cargar(true)
+  else pestana.value = 'pendiente'
+})
 
 const alCambiarVisibilidad = () => {
   if (document.visibilityState === 'visible') cargar(true)

@@ -19,8 +19,9 @@
         <q-card-section>
           <h2 id="vacaciones-titulo" class="vacaciones-form__title">Pedir vacaciones</h2>
           <p class="vacaciones-form__help">
-            Tienes {{ textoDiasDisponibles }}. {{ AVISO_DIAS_HABILES }} Recursos Humanos las
-            aprobará o las rechazará y te avisaremos. Los campos con * son obligatorios.
+            Tienes {{ textoDiasDisponibles }}. {{ AVISO_DIAS_HABILES }} Si tienes un encargado
+            asignado, las autoriza primero; después Recursos Humanos las aprueba o rechaza y te
+            avisaremos. Los campos con * son obligatorios.
           </p>
         </q-card-section>
 
@@ -133,6 +134,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 
 import { MOTIVO_MAXIMO } from '../logica/solicitudes.js'
+import { textoDeEnvio } from '../logica/encargado.js'
 import {
   AVISO_DIAS_HABILES,
   fechaMinimaDeVacaciones,
@@ -286,7 +288,7 @@ const guardar = async () => {
     dialogoAbierto.value = false
     $q.notify({
       type: 'positive',
-      message: 'Tus vacaciones se enviaron a Recursos Humanos.',
+      message: textoDeEnvio(solicitud, { vacaciones: true }),
       timeout: 4000,
     })
     emit('creada', solicitud)
