@@ -4,6 +4,7 @@ const { authenticateToken } = require('../middlewares/authMiddleware');
 const { requierePermiso } = require('../middlewares/permisos');
 const {
   listarMias,
+  verPase,
   crear,
   cancelar,
   listarParaAprobar,
@@ -36,6 +37,11 @@ const verCalendario = requierePermiso('rh', 'calendario_ausencias', 'lectura', M
 
 // GET /rh/solicitudes/mias — Las solicitudes de quien consulta (lectura)
 router.get('/solicitudes/mias', authenticateToken, verMisSolicitudes, asyncHandler(listarMias));
+
+// GET /rh/solicitudes/:id/pase — Pase de un permiso aprobado (lectura de Mis solicitudes o de Aprobaciones; quién ve
+// cuál, en el controlador)
+const verPases = requierePermiso('rh', ['mis_solicitudes', 'aprobaciones'], 'lectura', MENSAJE_SIN_PERMISO);
+router.get('/solicitudes/:id/pase', authenticateToken, verPases, asyncHandler(verPase));
 
 // POST /rh/solicitudes — Pedir un permiso (edición)
 router.post('/solicitudes', authenticateToken, editarMisSolicitudes, asyncHandler(crear));

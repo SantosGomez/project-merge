@@ -1115,7 +1115,8 @@ async function migrarSat() {
  * Rebanadas 140, 141 y 142: Recursos Humanos. Idempotente y sin borrar datos.
  * - `rh_solicitudes`: solicitudes de permiso (por día completo o por horas) de cada persona. `tipo` queda abierto
  *   para las vacaciones (141). Las horas van juntas o ambas NULL; el permiso por horas es de un solo día.
- *   Se borran con su cuenta (CASCADE); si se borra quien resolvió, solo se pierde ese dato (SET NULL).
+ *   No se puede borrar una cuenta con solicitudes (RESTRICT, rebanada 161): el pase se conserva. Si se borra quien
+ *   resolvió, solo se pierde ese dato (SET NULL).
  */
 async function migrarRh() {
   await query(`
@@ -1136,7 +1137,7 @@ async function migrarRh() {
       actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       KEY idx_rh_solicitudes_usuario_estado (usuario_id, estado),
       KEY idx_rh_solicitudes_estado_creado (estado, creado_en),
-      CONSTRAINT fk_rh_solicitudes_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+      CONSTRAINT fk_rh_solicitudes_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE RESTRICT,
       CONSTRAINT fk_rh_solicitudes_resuelto_por FOREIGN KEY (resuelto_por) REFERENCES usuarios(id) ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
   `);
@@ -1177,6 +1178,44 @@ async function migrarRh() {
   await query(
     'ALTER TABLE rh_solicitudes ADD FOREIGN KEY IF NOT EXISTS fk_rh_solicitudes_encargado (encargado_id) REFERENCES usuarios(id) ON DELETE SET NULL'
   );
+  // Rebanada 161: nombre y área de la persona tal como estaban al aprobarse el permiso (el pase no cambia después).
+  for (const [columna, definicion] of [
+    ['pase_nombre', 'VARCHAR(150) NULL'],
+    ['pase_area', 'VARCHAR(80) NULL'],
+  ]) {
+    if (!(await columnaExiste('rh_solicitudes', columna))) {
+      await query(`ALTER TABLE rh_solicitudes ADD COLUMN ${columna} ${definicion}`);
+    }
+  }
+  // 161: la llave de la persona pasa de CASCADE a RESTRICT. MariaDB no la cambia en un solo ALTER; si el proceso se
+  // cortó entre los dos, el siguiente arranque la vuelve a crear.
+  const [llave] = await query(
+    `SELECT DELETE_RULE AS regla FROM information_schema.REFERENTIAL_CONSTRAINTS
+      WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'rh_solicitudes' AND CONSTRAINT_NAME = 'fk_rh_solicitudes_usuario'`
+  );
+  if (llave?.regla === 'CASCADE') {
+    await query('ALTER TABLE rh_solicitudes DROP FOREIGN KEY fk_rh_solicitudes_usuario');
+  }
+  if (!llave || llave.regla === 'CASCADE') {
+    await query(
+      'ALTER TABLE rh_solicitudes ADD CONSTRAINT fk_rh_solicitudes_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE RESTRICT'
+    );
+  }
+  // Rebanada 160: firma dibujada en cada paso de un permiso. `nombre` es copia de quien firmó (la cuenta puede borrarse).
+  await query(`
+    CREATE TABLE IF NOT EXISTS rh_firmas (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      solicitud_id INT NOT NULL,
+      paso ENUM('empleado','encargado','rh') NOT NULL,
+      usuario_id INT NULL,
+      nombre VARCHAR(150) NOT NULL,
+      imagen MEDIUMBLOB NOT NULL,
+      firmado_en DATETIME NOT NULL,
+      UNIQUE KEY uq_rh_firmas_solicitud_paso (solicitud_id, paso),
+      CONSTRAINT fk_rh_firmas_solicitud FOREIGN KEY (solicitud_id) REFERENCES rh_solicitudes(id) ON DELETE CASCADE,
+      CONSTRAINT fk_rh_firmas_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
   // Días de vacaciones por año de servicio (LFT art. 76, reforma 2023); RH puede subirlos, nunca bajarlos del mínimo de ley.
   await query(`
     CREATE TABLE IF NOT EXISTS rh_vacaciones_politica (

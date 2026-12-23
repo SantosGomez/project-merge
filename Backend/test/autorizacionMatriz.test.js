@@ -258,6 +258,8 @@ const MATRIZ = [
   // (lo prueba rhSolicitudes.test.js). Cuerpo vacío: el POST y el resolver dan 400, cancelar un id inexistente da 404 y el
   // listado sin estado da 400.
   ['GET', '/rh/solicitudes/mias', [ADMIN]],
+  // 161: un id que no existe da 404
+  ['GET', '/rh/solicitudes/:x/pase', [ADMIN]],
   ['POST', '/rh/solicitudes', [ADMIN], {}],
   ['PATCH', '/rh/solicitudes/:x/cancelar', [ADMIN], {}],
   ['GET', '/rh/solicitudes', [ADMIN]],

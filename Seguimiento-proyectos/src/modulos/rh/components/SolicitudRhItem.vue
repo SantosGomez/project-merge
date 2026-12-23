@@ -78,7 +78,7 @@ import { etiquetaTipoSolicitud, textoDiasHabiles } from '../logica/vacaciones.js
 /*
  * Una solicitud de permiso o de vacaciones: fechas, horario, motivo, descripción, reposición y estado (texto visible en la etiqueta). Con
  * `mostrarSolicitante` también dice de quién es (pantalla de Aprobaciones). Dice a quién espera y quién dio el
- * visto bueno; en los permisos aprobados ofrece «Descargar pase». Los demás botones van en la ranura `acciones`.
+ * visto bueno; en los permisos aprobados ofrece «Ver pase». Los demás botones van en la ranura `acciones`.
  */
 const props = defineProps({
   /** Solicitud como la devuelve la API. */

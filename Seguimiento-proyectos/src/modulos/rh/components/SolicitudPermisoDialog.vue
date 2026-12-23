@@ -335,6 +335,14 @@
             </p>
           </template>
 
+          <FirmaRecuadro
+            ref="recuadroFirma"
+            v-model:vacia="firmaVacia"
+            :error="errorFirma"
+            :disable="guardando"
+            @firmando="errorFirma = ''"
+          />
+
           <p v-if="errorGeneral" class="error-banner" role="alert">{{ errorGeneral }}</p>
         </q-card-section>
 
@@ -368,6 +376,7 @@
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 
+import FirmaRecuadro from './FirmaRecuadro.vue'
 import {
   MOTIVO_MAXIMO,
   OPCIONES_MOTIVO,
@@ -423,9 +432,12 @@ const form = reactive(formularioVacio())
 const erroresCampo = reactive({})
 const errorGeneral = ref('')
 const guardando = ref(false)
+const recuadroFirma = ref(null)
+const firmaVacia = ref(true)
+const errorFirma = ref('')
 
 const porHoras = computed(() => form.modo === 'horas')
-const hayCambios = computed(() => hayDatosSinGuardar(form))
+const hayCambios = computed(() => hayDatosSinGuardar(form) || !firmaVacia.value)
 const tiempoDeAusencia = computed(() => textoDeDuracion(form.hora_inicio, form.hora_fin))
 const tiempoAReponer = computed(() =>
   textoDeDuracion(form.reposicion_hora_inicio, form.reposicion_hora_fin),
@@ -444,6 +456,8 @@ watch(dialogoAbierto, (abierto) => {
   Object.assign(form, formularioVacio())
   for (const campo of Object.keys(erroresCampo)) delete erroresCampo[campo]
   errorGeneral.value = ''
+  firmaVacia.value = true
+  errorFirma.value = ''
 })
 
 // Al pasar a «Por horas» o volver, se limpian los errores de los campos que cambian.
@@ -517,10 +531,11 @@ const enfocarPrimerCampo = () => {
 /** Lleva la vista y el foco al primer campo con error (en celular puede estar fuera de la pantalla). */
 const enfocarPrimerError = () =>
   nextTick(() => {
-    const campo = tarjeta.value?.$el?.querySelector('.q-field--error')
+    // La firma va al final: solo es el primer error si los campos de arriba están bien.
+    const campo = tarjeta.value?.$el?.querySelector('.q-field--error, .firma-recuadro--error')
     if (!campo) return
     campo.scrollIntoView({ block: 'center' })
-    campo.querySelector('input, textarea')?.focus({ preventScroll: true })
+    campo.querySelector('input, textarea, canvas')?.focus({ preventScroll: true })
   })
 
 const guardar = async () => {
@@ -538,13 +553,14 @@ const guardar = async () => {
   ]) {
     erroresCampo[campo] = errores[campo] ?? null
   }
-  if (!valido) {
+  errorFirma.value = firmaVacia.value ? 'Dibuja tu firma para enviar la solicitud.' : ''
+  if (!valido || firmaVacia.value) {
     enfocarPrimerError()
     return
   }
   guardando.value = true
   try {
-    const solicitud = await crearSolicitud(cuerpo)
+    const solicitud = await crearSolicitud({ ...cuerpo, firma: recuadroFirma.value.leer() })
     dialogoAbierto.value = false
     $q.notify({
       type: 'positive',

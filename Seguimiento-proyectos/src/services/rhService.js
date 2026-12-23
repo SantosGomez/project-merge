@@ -52,6 +52,17 @@ export const crearRhService = (opciones = {}) => {
   }
 
   /**
+   * GET /rh/solicitudes/:id/pase: el pase de un permiso aprobado, con las imágenes de las firmas.
+   * @param {number|string} id
+   * @returns {Promise<Object>}
+   */
+  const obtenerPase = async (id) => {
+    const { data } = await api.get(`/rh/solicitudes/${id}/pase`)
+    if (!Array.isArray(data?.pase?.firmas)) throw crearErrorInesperado('el pase de salida')
+    return data.pase
+  }
+
+  /**
    * GET /rh/solicitudes?estado=...: solicitudes de todos para Recursos Humanos.
    * @param {'pendiente'|'historial'} estado
    * @returns {Promise<Array<Object>>}
@@ -233,6 +244,7 @@ export const crearRhService = (opciones = {}) => {
   }
 
   return {
+    obtenerPase,
     listarAusencias,
     listarIncapacidades,
     listarPersonasIncapacidades,
@@ -257,6 +269,7 @@ export const crearRhService = (opciones = {}) => {
 
 const servicioPorDefecto = crearRhService()
 
+export const obtenerPase = servicioPorDefecto.obtenerPase
 export const listarMias = servicioPorDefecto.listarMias
 export const crearSolicitud = servicioPorDefecto.crearSolicitud
 export const cancelarSolicitud = servicioPorDefecto.cancelarSolicitud

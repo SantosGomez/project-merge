@@ -320,6 +320,7 @@ describe('pedir vacaciones', () => {
       fecha_fin: iso(lunes(8)),
       tipo_motivo: 'personal',
       motivo: 'Trámite',
+      firma: `data:image/png;base64,${Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]).toString('base64')}`,
     });
     assert.strictEqual(r.statusCode, 201);
     assert.strictEqual(r.body.solicitud.tipo, 'permiso');

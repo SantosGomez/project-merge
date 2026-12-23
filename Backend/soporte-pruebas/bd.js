@@ -214,6 +214,8 @@ async function limpiarDatosDePrueba() {
          AND (c.nombre LIKE 'zz\\_test\\_%' OR c.clave LIKE 'zz\\_test%')`,
     );
     await query(`DELETE FROM sesiones WHERE usuario_id IN (${marcas})`, idsUsuarios);
+    // Una cuenta con solicitudes de RH no se puede borrar (rebanada 161): las solicitudes van antes.
+    await query(`DELETE FROM rh_solicitudes WHERE usuario_id IN (${marcas})`, idsUsuarios);
     await query(`DELETE FROM usuarios WHERE id IN (${marcas})`, idsUsuarios);
   }
 

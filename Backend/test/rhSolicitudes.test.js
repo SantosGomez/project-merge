@@ -29,11 +29,15 @@ function enDias(dias) {
   return formatearFechaISO(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + dias));
 }
 
+/** Firma mínima (rebanada 160): el backend solo revisa que sea un PNG en data URL. */
+const FIRMA = `data:image/png;base64,${Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]).toString('base64')}`;
+
 const diaCompleto = (inicio, fin = inicio, motivo = 'Trámite personal') => ({
   fecha_inicio: inicio,
   fecha_fin: fin,
   tipo_motivo: 'personal',
   motivo,
+  firma: FIRMA,
 });
 const porHoras = (dia, horaInicio, horaFin, motivo = 'Cita médica') => ({
   fecha_inicio: dia,
@@ -42,6 +46,7 @@ const porHoras = (dia, horaInicio, horaFin, motivo = 'Cita médica') => ({
   hora_fin: horaFin,
   tipo_motivo: 'salud',
   motivo,
+  firma: FIRMA,
 });
 const conReposicion = (cuerpo, fecha, horaInicio, horaFin) => ({
   ...cuerpo,
@@ -97,7 +102,7 @@ describe('permisos por rol', () => {
     assert.strictEqual((await pedir('sinModulo', 'PATCH', '/rh/solicitudes/1/cancelar', {})).statusCode, 403);
     assert.strictEqual((await pedir('sinModulo', 'GET', '/rh/solicitudes?estado=pendiente')).statusCode, 403);
     assert.strictEqual(
-      (await pedir('sinModulo', 'PATCH', '/rh/solicitudes/1/resolver', { decision: 'aprobar' })).statusCode,
+      (await pedir('sinModulo', 'PATCH', '/rh/solicitudes/1/resolver', { decision: 'aprobar', firma: FIRMA })).statusCode,
       403,
     );
   });
@@ -105,7 +110,7 @@ describe('permisos por rol', () => {
   test('el empleado no ve las aprobaciones ni resuelve; RH y el administrador sí', async () => {
     const id = await crear('ana', diaCompleto(enDias(200)));
     assert.strictEqual((await pedir('ana', 'GET', '/rh/solicitudes?estado=pendiente')).statusCode, 403);
-    const r = await pedir('ana', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar' });
+    const r = await pedir('ana', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar', firma: FIRMA });
     assert.strictEqual(r.statusCode, 403);
     const [fila] = await query('SELECT estado FROM rh_solicitudes WHERE id = ?', [id]);
     assert.strictEqual(fila.estado, 'pendiente');
@@ -299,7 +304,7 @@ describe('tipo de motivo y reposición de horas (rebanada 155)', () => {
     const restaurar = bitacora.configurarSalida((l) => lineas.push(l));
     try {
       const id = await crear('ana', conReposicion(porHoras(dia, '09:00', '11:00'), reposicion, '17:45', '19:45'));
-      await pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar' });
+      await pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar', firma: FIRMA });
     } finally {
       restaurar();
     }
@@ -367,7 +372,7 @@ describe('traslapes con solicitudes pendientes o aprobadas del mismo usuario', (
   test('una aprobada sigue estorbando', async () => {
     const dia = enDias(90);
     const id = await crear('ana', diaCompleto(dia));
-    assert.strictEqual((await pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar' })).statusCode, 200);
+    assert.strictEqual((await pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar', firma: FIRMA })).statusCode, 200);
     assert.strictEqual((await pedir('ana', 'POST', '/rh/solicitudes', diaCompleto(dia))).statusCode, 409);
   });
 
@@ -428,7 +433,7 @@ describe('cancelar', () => {
 
   test('una ya resuelta o ya cancelada da 409', async () => {
     const aprobada = await crear('ana', diaCompleto(enDias(130)));
-    await pedir('rh', 'PATCH', `/rh/solicitudes/${aprobada}/resolver`, { decision: 'aprobar' });
+    await pedir('rh', 'PATCH', `/rh/solicitudes/${aprobada}/resolver`, { decision: 'aprobar', firma: FIRMA });
     assert.strictEqual((await pedir('ana', 'PATCH', `/rh/solicitudes/${aprobada}/cancelar`, {})).statusCode, 409);
     const cancelada = await crear('ana', diaCompleto(enDias(131)));
     await pedir('ana', 'PATCH', `/rh/solicitudes/${cancelada}/cancelar`, {});
@@ -449,7 +454,7 @@ describe('aprobaciones', () => {
     const deAna = pendientes.body.solicitudes.find((s) => s.id === primera);
     assert.strictEqual(deAna.nombre_solicitante, cuentas.ana.nombre);
 
-    await pedir('rh', 'PATCH', `/rh/solicitudes/${primera}/resolver`, { decision: 'aprobar' });
+    await pedir('rh', 'PATCH', `/rh/solicitudes/${primera}/resolver`, { decision: 'aprobar', firma: FIRMA });
     await pedir('beto', 'PATCH', `/rh/solicitudes/${segunda}/cancelar`, {});
     const historial = await pedir('administrador', 'GET', '/rh/solicitudes?estado=historial');
     assert.strictEqual(historial.statusCode, 200);
@@ -463,7 +468,7 @@ describe('aprobaciones', () => {
 
   test('aprobar guarda quién y cuándo, y avisa al solicitante', async () => {
     const id = await crear('ana', diaCompleto(enDias(150), enDias(152)));
-    const r = await pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar' });
+    const r = await pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar', firma: FIRMA });
     assert.strictEqual(r.statusCode, 200);
     assert.strictEqual(r.body.solicitud.estado, 'aprobada');
     const [fila] = await query('SELECT estado, resuelto_por, resuelto_en, motivo_rechazo FROM rh_solicitudes WHERE id = ?', [id]);
@@ -503,23 +508,23 @@ describe('aprobaciones', () => {
     const id = await crear('ana', diaCompleto(enDias(165)));
     assert.strictEqual((await pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'quizá' })).statusCode, 400);
     assert.strictEqual((await pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, {})).statusCode, 400);
-    assert.strictEqual((await pedir('rh', 'PATCH', '/rh/solicitudes/99999999/resolver', { decision: 'aprobar' })).statusCode, 404);
+    assert.strictEqual((await pedir('rh', 'PATCH', '/rh/solicitudes/99999999/resolver', { decision: 'aprobar', firma: FIRMA })).statusCode, 404);
   });
 
   test('una ya resuelta o cancelada da 409', async () => {
     const id = await crear('ana', diaCompleto(enDias(170)));
-    assert.strictEqual((await pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar' })).statusCode, 200);
+    assert.strictEqual((await pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar', firma: FIRMA })).statusCode, 200);
     assert.strictEqual((await pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'rechazar', motivo_rechazo: 'Tarde' })).statusCode, 409);
     const cancelada = await crear('ana', diaCompleto(enDias(171)));
     await pedir('ana', 'PATCH', `/rh/solicitudes/${cancelada}/cancelar`, {});
-    assert.strictEqual((await pedir('rh', 'PATCH', `/rh/solicitudes/${cancelada}/resolver`, { decision: 'aprobar' })).statusCode, 409);
+    assert.strictEqual((await pedir('rh', 'PATCH', `/rh/solicitudes/${cancelada}/resolver`, { decision: 'aprobar', firma: FIRMA })).statusCode, 409);
   });
 
   test('dos resoluciones al mismo tiempo: una gana, la otra recibe 409 y solo hay un aviso', async () => {
     const id = await crear('ana', diaCompleto(enDias(180)));
     const antes = await query('SELECT COUNT(*) AS n FROM notificaciones WHERE usuario_id = ?', [cuentas.ana.id]);
     const [a, b] = await Promise.all([
-      pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar' }),
+      pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar', firma: FIRMA }),
       pedir('administrador', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'rechazar', motivo_rechazo: 'No procede' }),
     ]);
     assert.deepStrictEqual([a.statusCode, b.statusCode].sort(), [200, 409]);
@@ -533,7 +538,7 @@ describe('aprobaciones', () => {
   test('nadie resuelve su propia solicitud, aunque sea de RH o administrador', async () => {
     for (const quien of ['rh', 'administrador']) {
       const id = await crear(quien, diaCompleto(enDias(190 + (quien === 'rh' ? 0 : 3))));
-      const r = await pedir(quien, 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar' });
+      const r = await pedir(quien, 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar', firma: FIRMA });
       assert.strictEqual(r.statusCode, 403, quien);
       assert.match(r.body.mensaje, /propia solicitud/);
       const [fila] = await query('SELECT estado FROM rh_solicitudes WHERE id = ?', [id]);
@@ -543,7 +548,7 @@ describe('aprobaciones', () => {
 
   test('otra persona de RH sí puede resolver la solicitud del administrador', async () => {
     const id = await crear('administrador', diaCompleto(enDias(196)));
-    const r = await pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar' });
+    const r = await pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar', firma: FIRMA });
     assert.strictEqual(r.statusCode, 200);
   });
 
@@ -555,7 +560,7 @@ describe('aprobaciones', () => {
       throw new Error('falla simulada');
     });
     try {
-      const r = await pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar' });
+      const r = await pedir('rh', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar', firma: FIRMA });
       assert.strictEqual(r.statusCode, 200);
       assert.strictEqual(simulacro.mock.callCount(), 1);
     } finally {

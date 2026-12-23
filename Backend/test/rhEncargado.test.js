@@ -30,11 +30,14 @@ function enDias(dias) {
   return formatearFechaISO(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + dias));
 }
 
+/** Firma mínima (rebanada 160): el backend solo revisa que sea un PNG en data URL. */
+const FIRMA = `data:image/png;base64,${Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]).toString('base64')}`;
+
 /** Cada permiso usa un día distinto, para que no se traslapen. */
 let diaLibre = 100;
 const permiso = () => {
   const dia = enDias((diaLibre += 1));
-  return { fecha_inicio: dia, fecha_fin: dia, tipo_motivo: 'salud', motivo: 'Descripción reservada' };
+  return { fecha_inicio: dia, fecha_fin: dia, tipo_motivo: 'salud', motivo: 'Descripción reservada', firma: FIRMA };
 };
 
 const darRolRh = (id, rol) =>
@@ -60,9 +63,9 @@ async function crear(quien, cuerpo = permiso()) {
 }
 
 const visto = (quien, id, decision = 'aprobar', motivo) =>
-  pedir(quien, 'PATCH', `/rh/solicitudes/${id}/visto-bueno`, { decision, motivo_rechazo: motivo });
+  pedir(quien, 'PATCH', `/rh/solicitudes/${id}/visto-bueno`, { decision, motivo_rechazo: motivo, firma: FIRMA });
 const resolver = (quien, id, decision = 'aprobar', motivo) =>
-  pedir(quien, 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision, motivo_rechazo: motivo });
+  pedir(quien, 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision, motivo_rechazo: motivo, firma: FIRMA });
 const cambiarEncargado = (quien, id, encargadoId) =>
   pedir(quien, 'PATCH', `/rh/solicitudes/${id}/encargado`, { encargado_id: encargadoId });
 const guardarDatos = (quien, persona, cuerpo) =>

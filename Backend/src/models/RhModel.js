@@ -112,16 +112,51 @@ async function idsDeRecursosHumanos() {
 }
 
 /**
+ * Lo que lleva el pase de un permiso (rebanada 161): la solicitud, el nombre y el área guardados al aprobarse (si es
+ * de antes, los actuales) y sus firmas. Es la única consulta que devuelve las imágenes.
+ * @returns {Promise<Object|null>}
+ */
+async function buscarPase(id) {
+  const solicitud = await buscarPorId(id);
+  if (!solicitud) return null;
+  const [guardado] = await query('SELECT pase_nombre, pase_area FROM rh_solicitudes WHERE id = ?', [id]);
+  const firmas = await query(
+    `SELECT paso, nombre, DATE_FORMAT(firmado_en, '%Y-%m-%d %H:%i:%s') AS firmado_en, imagen
+       FROM rh_firmas WHERE solicitud_id = ? ORDER BY paso`,
+    [id]
+  );
+  const { nombre_solicitante: nombreActual, area: areaActual, ...datos } = solicitud;
+  return {
+    ...datos,
+    nombre: guardado.pase_nombre ?? nombreActual,
+    area: guardado.pase_nombre === null ? areaActual : guardado.pase_area,
+    firmas: firmas.map((f) => ({ ...f, imagen: `data:image/png;base64,${f.imagen.toString('base64')}` })),
+  };
+}
+
+/** Guarda la firma de un paso (rebanada 160); el nombre se copia de la cuenta que firma. */
+async function guardarFirma(ejecutar, solicitudId, paso, usuarioId, imagen, firmadoEn) {
+  await ejecutar(
+    `INSERT INTO rh_firmas (solicitud_id, paso, usuario_id, nombre, imagen, firmado_en)
+     SELECT ?, ?, id, nombre, ?, ? FROM usuarios WHERE id = ?`,
+    [solicitudId, paso, imagen, firmadoEn, usuarioId]
+  );
+}
+
+/**
  * Guarda una solicitud si no se traslapa con otra pendiente o aprobada de la misma persona.
  * Bloquea la fila de la cuenta durante la revisión para que dos peticiones iguales a la vez no pasen las dos.
  * Dos solicitudes se traslapan si comparten algún día y, cuando ambas son por horas, también las horas
  * (las horas contiguas, como 9-11 y 11-12, no se traslapan). Un permiso de día completo choca con cualquiera de ese día.
- * @returns {Promise<number|null>} id de la solicitud creada, o null si hay traslape.
+ * @param {Buffer|null} firma - PNG de la firma del empleado; se guarda en la misma transacción.
+ * @param {string} firmadoEn - Fecha y hora local de la firma.
+ * @returns {Promise<{ id: number }|{ motivo: 'traslape'|'sin_firma' }>} El traslape se revisa antes que la firma.
  */
-async function crearSinTraslape(usuarioId, datos) {
+async function crearSinTraslape(usuarioId, datos, firma, firmadoEn) {
   return conTransaccion(async (ejecutar) => {
     await ejecutar('SELECT id FROM usuarios WHERE id = ? FOR UPDATE', [usuarioId]);
-    if (await hayChoque(ejecutar, usuarioId, datos)) return null;
+    if (await hayChoque(ejecutar, usuarioId, datos)) return { motivo: 'traslape' };
+    if (!firma) return { motivo: 'sin_firma' };
     const resultado = await ejecutar(
       `INSERT INTO rh_solicitudes (usuario_id, encargado_id, fecha_inicio, fecha_fin, hora_inicio, hora_fin, motivo,
          tipo_motivo, reposicion_fecha, reposicion_hora_inicio, reposicion_hora_fin)
@@ -140,7 +175,8 @@ async function crearSinTraslape(usuarioId, datos) {
         datos.reposicion_hora_fin,
       ]
     );
-    return resultado.insertId;
+    await guardarFirma(ejecutar, resultado.insertId, 'empleado', usuarioId, firma, firmadoEn);
+    return { id: resultado.insertId };
   });
 }
 
@@ -303,15 +339,20 @@ async function cancelarPendiente(id, usuarioId) {
 }
 
 /**
- * Visto bueno del encargado sin resolver (la solicitud sigue pendiente en RH). UPDATE condicional.
+ * Visto bueno del encargado sin resolver (la solicitud sigue pendiente en RH). UPDATE condicional; la firma (si la
+ * lleva) se guarda en la misma transacción.
  * @returns {Promise<boolean>} false si ya no esperaba su respuesta.
  */
-async function darVistoBueno(id, encargadoId, fechaHora) {
-  const r = await query(
-    `UPDATE rh_solicitudes s SET s.encargado_resuelto_en = ? WHERE s.id = ? AND s.encargado_id = ? AND ${ESPERA_AL_ENCARGADO}`,
-    [fechaHora, id, encargadoId]
-  );
-  return r.affectedRows === 1;
+async function darVistoBueno(id, encargadoId, fechaHora, firma = null) {
+  return conTransaccion(async (ejecutar) => {
+    const r = await ejecutar(
+      `UPDATE rh_solicitudes s SET s.encargado_resuelto_en = ? WHERE s.id = ? AND s.encargado_id = ? AND ${ESPERA_AL_ENCARGADO}`,
+      [fechaHora, id, encargadoId]
+    );
+    if (r.affectedRows !== 1) return false;
+    if (firma) await guardarFirma(ejecutar, id, 'encargado', encargadoId, firma, fechaHora);
+    return true;
+  });
 }
 
 /**
@@ -347,23 +388,47 @@ async function cambiarEncargado(id, encargadoId) {
  * @param {string|null} motivoRechazo - Solo al rechazar.
  * @param {string} resueltoEn - Fecha y hora local (AAAA-MM-DD HH:mm:ss).
  * Si espera al encargado, solo la resuelve él mismo, y entonces su aprobación vale también como visto bueno.
+ * @param {Buffer|null} [firma] - Al aprobar un permiso: se guarda como `rh` y, si esperaba a su encargado, también
+ *   como `encargado`, en la misma transacción.
  * @returns {Promise<boolean>} true si la cambió; false si ya no estaba pendiente o espera a otra persona.
  */
-async function resolverPendiente(id, resueltoPor, estado, motivoRechazo, resueltoEn) {
-  const r = await query(
-    `UPDATE rh_solicitudes
+async function resolverPendiente(id, resueltoPor, estado, motivoRechazo, resueltoEn, firma = null) {
+  return conTransaccion(async (ejecutar) => {
+    // Bloqueada antes de cambiarla: hay que saber si todavía esperaba a su encargado para firmar también ese paso.
+    const [antes] = await ejecutar(
+      `SELECT (${ESPERA_AL_ENCARGADO}) AS esperaba FROM rh_solicitudes s WHERE s.id = ? FOR UPDATE`,
+      [id]
+    );
+    const r = await ejecutar(
+      `UPDATE rh_solicitudes
         SET estado = ?, resuelto_por = ?, resuelto_en = ?, motivo_rechazo = ?,
             encargado_resuelto_en = IF(encargado_id = ? AND encargado_resuelto_en IS NULL AND ? = 'aprobada', ?, encargado_resuelto_en)
       WHERE id = ? AND estado = 'pendiente'
         AND (encargado_id IS NULL OR encargado_resuelto_en IS NOT NULL OR encargado_id = ?)`,
-    [estado, resueltoPor, resueltoEn, motivoRechazo, resueltoPor, estado, resueltoEn, id, resueltoPor]
-  );
-  return r.affectedRows === 1;
+      [estado, resueltoPor, resueltoEn, motivoRechazo, resueltoPor, estado, resueltoEn, id, resueltoPor]
+    );
+    if (r.affectedRows !== 1) return false;
+    if (estado === 'aprobada') {
+      // Rebanada 161: copia del nombre y el área en el momento en que el permiso queda aprobado.
+      await ejecutar(
+        `UPDATE rh_solicitudes s JOIN usuarios u ON u.id = s.usuario_id
+            SET s.pase_nombre = u.nombre, s.pase_area = u.area
+          WHERE s.id = ? AND s.tipo = 'permiso'`,
+        [id]
+      );
+    }
+    if (firma) {
+      if (Number(antes.esperaba)) await guardarFirma(ejecutar, id, 'encargado', resueltoPor, firma, resueltoEn);
+      await guardarFirma(ejecutar, id, 'rh', resueltoPor, firma, resueltoEn);
+    }
+    return true;
+  });
 }
 
 module.exports = {
   CONDICION_ACCESO_RH,
   buscarPorId,
+  buscarPase,
   listarDeUsuario,
   listarParaAprobar,
   listarDeEquipo,

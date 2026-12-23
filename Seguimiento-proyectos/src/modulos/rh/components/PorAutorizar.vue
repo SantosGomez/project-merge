@@ -54,6 +54,15 @@
     </li>
   </ul>
 
+  <FirmarSolicitudDialog
+    v-model="dialogoFirma"
+    titulo="¿Autorizar esta solicitud?"
+    :mensaje="paraFirmar.mensaje"
+    :enviar="paraFirmar.enviar"
+    boton="Firmar y autorizar"
+    @resuelta="emit('cambio')"
+  />
+
   <RechazarSolicitudDialog
     v-model="dialogoRechazo"
     :solicitud="solicitudARechazar"
@@ -66,6 +75,7 @@
 import { computed, ref } from 'vue'
 import { useQuasar } from 'quasar'
 
+import FirmarSolicitudDialog from './FirmarSolicitudDialog.vue'
 import RechazarSolicitudDialog from './RechazarSolicitudDialog.vue'
 import SolicitudRhItem from './SolicitudRhItem.vue'
 import { resumenDeHoras, resumenDePeriodo } from '../logica/solicitudes.js'
@@ -92,20 +102,27 @@ const puedeAprobarEnRh = computed(() => nivelEn(session, 'rh', 'aprobaciones') =
 const autorizando = ref(null)
 const dialogoRechazo = ref(false)
 const solicitudARechazar = ref(null)
+const dialogoFirma = ref(false)
+const paraFirmar = ref({ mensaje: '', enviar: null })
+
+/** `firma` solo va en los permisos (rebanada 160); en vacaciones no se envía. */
+const enviarAutorizacion = async (solicitud, firma) => {
+  const resultado = await darVistoBueno(solicitud.id, { decision: 'aprobar', firma })
+  $q.notify({
+    type: 'positive',
+    message:
+      resultado?.estado === 'aprobada'
+        ? 'La solicitud quedó aprobada y se avisó a la persona.'
+        : 'Autorizaste la solicitud. Ahora la revisa Recursos Humanos.',
+    timeout: 4000,
+  })
+}
 
 const autorizar = async (solicitud) => {
   if (autorizando.value !== null) return
   autorizando.value = solicitud.id
   try {
-    const resultado = await darVistoBueno(solicitud.id, { decision: 'aprobar' })
-    $q.notify({
-      type: 'positive',
-      message:
-        resultado?.estado === 'aprobada'
-          ? 'La solicitud quedó aprobada y se avisó a la persona.'
-          : 'Autorizaste la solicitud. Ahora la revisa Recursos Humanos.',
-      timeout: 4000,
-    })
+    await enviarAutorizacion(solicitud)
   } catch (error) {
     $q.notify({
       type: 'negative',
@@ -128,12 +145,18 @@ const pedirAutorizacion = (solicitud) => {
   const despues = puedeAprobarEnRh.value
     ? 'Quedará aprobada de una vez'
     : 'Después la revisa Recursos Humanos'
+  const mensaje = `${queEs} de ${solicitud.nombre_solicitante}: ${resumenDePeriodo(solicitud)} (${detalle}). ${despues}. No se puede deshacer.`
+  if (solicitud.tipo !== 'vacaciones') {
+    paraFirmar.value = { mensaje, enviar: (firma) => enviarAutorizacion(solicitud, firma) }
+    dialogoFirma.value = true
+    return
+  }
   $q.dialog({
     transitionShow: 'dialogo-entra',
     transitionHide: 'dialogo-sale',
     transitionDuration: 220,
     title: '¿Autorizar esta solicitud?',
-    message: `${queEs} de ${solicitud.nombre_solicitante}: ${resumenDePeriodo(solicitud)} (${detalle}). ${despues}. No se puede deshacer.`,
+    message: mensaje,
     cancel: {
       label: 'Volver',
       flat: true,

@@ -109,6 +109,14 @@
       </li>
     </ul>
 
+    <FirmarSolicitudDialog
+      v-model="dialogoFirma"
+      titulo="¿Aprobar esta solicitud?"
+      :mensaje="paraFirmar.mensaje"
+      :enviar="paraFirmar.enviar"
+      boton="Firmar y aprobar"
+      @resuelta="alResolver"
+    />
     <RechazarSolicitudDialog
       v-model="dialogoRechazo"
       :solicitud="solicitudARechazar"
@@ -130,6 +138,7 @@ import { useQuasar } from 'quasar'
 import EmptyState from '../../../components/EmptyState.vue'
 import ErrorState from '../../../components/ErrorState.vue'
 import CambiarEncargadoDialog from '../components/CambiarEncargadoDialog.vue'
+import FirmarSolicitudDialog from '../components/FirmarSolicitudDialog.vue'
 import RechazarSolicitudDialog from '../components/RechazarSolicitudDialog.vue'
 import SolicitudRhItem from '../components/SolicitudRhItem.vue'
 import {
@@ -165,6 +174,8 @@ const errorCarga = ref(null)
 const resolviendo = ref(null)
 const dialogoRechazo = ref(false)
 const solicitudARechazar = ref(null)
+const dialogoFirma = ref(false)
+const paraFirmar = ref({ mensaje: '', enviar: null })
 const dialogoEncargado = ref(false)
 const solicitudAReasignar = ref(null)
 const mensajeError = computed(() => errorCarga.value?.mensaje ?? 'las solicitudes.')
@@ -214,16 +225,21 @@ watch(pestana, () => {
   cargar()
 })
 
+/** `firma` solo va en los permisos (rebanada 160); en vacaciones no se envía. */
+const enviarAprobacion = async (solicitud, firma) => {
+  await resolverSolicitud(solicitud.id, { decision: 'aprobar', firma })
+  $q.notify({
+    type: 'positive',
+    message: 'La solicitud se aprobó y se avisó a la persona.',
+    timeout: 4000,
+  })
+}
+
 const aprobar = async (solicitud) => {
   if (resolviendo.value !== null) return
   resolviendo.value = solicitud.id
   try {
-    await resolverSolicitud(solicitud.id, { decision: 'aprobar' })
-    $q.notify({
-      type: 'positive',
-      message: 'La solicitud se aprobó y se avisó a la persona.',
-      timeout: 4000,
-    })
+    await enviarAprobacion(solicitud)
   } catch (error) {
     $q.notify({
       type: 'negative',
@@ -243,12 +259,18 @@ const pedirAprobacion = (solicitud) => {
     solicitud.tipo === 'vacaciones'
       ? ['Se aprobarán las vacaciones', textoDiasHabiles(solicitud.dias_habiles ?? 0)]
       : ['Se aprobará el permiso', resumenDeHoras(solicitud).toLowerCase()]
+  const mensaje = `${queEs} de ${solicitud.nombre_solicitante}: ${resumenDePeriodo(solicitud)} (${detalle}). Esa persona recibirá un aviso. No se puede deshacer.`
+  if (solicitud.tipo !== 'vacaciones') {
+    paraFirmar.value = { mensaje, enviar: (firma) => enviarAprobacion(solicitud, firma) }
+    dialogoFirma.value = true
+    return
+  }
   $q.dialog({
     transitionShow: 'dialogo-entra',
     transitionHide: 'dialogo-sale',
     transitionDuration: 220,
     title: '¿Aprobar esta solicitud?',
-    message: `${queEs} de ${solicitud.nombre_solicitante}: ${resumenDePeriodo(solicitud)} (${detalle}). Esa persona recibirá un aviso. No se puede deshacer.`,
+    message: mensaje,
     cancel: {
       label: 'Volver',
       flat: true,

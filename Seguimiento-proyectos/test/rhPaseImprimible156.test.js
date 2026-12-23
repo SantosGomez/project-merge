@@ -117,13 +117,13 @@ describe('156: componente e integración', () => {
   const pase = leer('../src/modulos/rh/components/PaseSalidaImprimir.vue')
   const item = leer('../src/modulos/rh/components/SolicitudRhItem.vue')
 
-  it('usa html2pdf estático, tamaño carta, el logo y monta la hoja solo al generar', () => {
+  it('usa html2pdf estático, tamaño carta y el logo, y monta la hoja solo con el pase cargado', () => {
     assert.match(pase, /^import html2pdf from 'html2pdf\.js'/m)
     assert.doesNotMatch(pase, /await import\(/)
     assert.match(pase, /format: 'letter'/)
     assert.match(pase, /logos\/PNG\/DELGROW_LOGO-OF\.png/)
-    assert.match(pase, /<Teleport v-if="generando" to="body">/)
-    assert.match(pase, /label="Descargar pase"/)
+    assert.match(pase, /<div v-else-if="datos" ref="hoja" class="pase">/)
+    assert.match(pase, /label="Ver pase"/)
     assert.match(pase, />Pase de salida</)
     assert.doesNotMatch(pase, /#[0-9a-fA-F]{3,8}\b/)
   })
