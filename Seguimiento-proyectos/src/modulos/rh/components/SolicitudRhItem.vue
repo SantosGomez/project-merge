@@ -35,6 +35,16 @@
       <template v-if="reposicion">
         <p class="solicitud-rh__etiqueta">Reposición de horas</p>
         <p class="solicitud-rh__texto">{{ reposicion }}</p>
+        <template v-if="confirmacion">
+          <CasillaReposicion
+            v-if="confirmaReposicion"
+            :solicitud-id="solicitud.id"
+            :cumplida="confirmacion.cumplida"
+            :disponible="confirmacion.disponible"
+            @cambio="emit('cambio')"
+          />
+          <p class="solicitud-rh__confirmacion">{{ confirmacion.texto }}</p>
+        </template>
       </template>
       <template v-if="solicitud.estado === 'rechazada' && solicitud.motivo_rechazo">
         <p class="solicitud-rh__etiqueta">Motivo del rechazo</p>
@@ -62,6 +72,7 @@ import { computed } from 'vue'
 
 import {
   CLASE_DE_ESTADO,
+  confirmacionDeReposicion,
   etiquetaDeMotivo,
   etiquetaEstadoSolicitud,
   resumenDeHoras,
@@ -72,20 +83,24 @@ import {
 } from '../logica/solicitudes.js'
 import { textoDeEspera, textoDeVistoBueno } from '../logica/encargado.js'
 import { puedeDescargarPase } from '../logica/pase.js'
+import CasillaReposicion from './CasillaReposicion.vue'
 import PaseSalidaImprimir from './PaseSalidaImprimir.vue'
 import { etiquetaTipoSolicitud, textoDiasHabiles } from '../logica/vacaciones.js'
 
 /*
  * Una solicitud de permiso o de vacaciones: fechas, horario, motivo, descripción, reposición y estado (texto visible en la etiqueta). Con
  * `mostrarSolicitante` también dice de quién es (pantalla de Aprobaciones). Dice a quién espera y quién dio el
- * visto bueno; en los permisos aprobados ofrece «Ver pase». Los demás botones van en la ranura `acciones`.
+ * visto bueno, y si se repusieron las horas (con `confirmaReposicion`, con su casilla); en los permisos aprobados ofrece «Ver pase». Los demás botones van en la ranura `acciones`.
  */
 const props = defineProps({
   /** Solicitud como la devuelve la API. */
   solicitud: { type: Object, required: true },
   /** Muestra el nombre de quien la pidió. */
   mostrarSolicitante: { type: Boolean, default: false },
+  /** Muestra la casilla «Sí repuso las horas». */
+  confirmaReposicion: { type: Boolean, default: false },
 })
+const emit = defineEmits(['cambio'])
 
 const resolucion = computed(() => textoDeResolucion(props.solicitud))
 const vistoBueno = computed(() => textoDeVistoBueno(props.solicitud))
@@ -97,6 +112,7 @@ const duracion = computed(() =>
   textoDeDuracion(props.solicitud.hora_inicio, props.solicitud.hora_fin),
 )
 const reposicion = computed(() => resumenDeReposicion(props.solicitud))
+const confirmacion = computed(() => confirmacionDeReposicion(props.solicitud))
 // «Vacaciones · 5 días hábiles» o «Permiso».
 const textoDelTipo = computed(() => {
   const tipo = etiquetaTipoSolicitud(props.solicitud.tipo)
@@ -209,6 +225,13 @@ const etiquetaAccesible = computed(() => {
   margin: 0;
   color: var(--dg-texto);
   white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.solicitud-rh__confirmacion {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: var(--dg-texto-secundario);
   overflow-wrap: anywhere;
 }
 

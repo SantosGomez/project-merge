@@ -118,6 +118,17 @@ export const crearRhService = (opciones = {}) => {
   }
 
   /**
+   * PATCH /rh/solicitudes/:id/reposicion: confirma (o quita) que la persona repuso las horas.
+   * @param {number|string} id
+   * @param {boolean} cumplida
+   * @returns {Promise<Object>} la solicitud.
+   */
+  const confirmarReposicion = async (id, cumplida) => {
+    const { data } = await api.patch(`/rh/solicitudes/${id}/reposicion`, { cumplida })
+    return comoSolicitud(data)
+  }
+
+  /**
    * PATCH /rh/vacaciones/empleados/:id/datos: área y encargado de una persona.
    * @param {number|string} id
    * @param {{ area: string|null, encargado_id: number|null }} datos
@@ -296,6 +307,7 @@ export const crearRhService = (opciones = {}) => {
     listarMiEquipo,
     darVistoBueno,
     cambiarEncargado,
+    confirmarReposicion,
     guardarDatosPersona,
     obtenerEquipo,
     listarAreas,
@@ -321,6 +333,7 @@ export const resolverSolicitud = servicioPorDefecto.resolverSolicitud
 export const listarMiEquipo = servicioPorDefecto.listarMiEquipo
 export const darVistoBueno = servicioPorDefecto.darVistoBueno
 export const cambiarEncargado = servicioPorDefecto.cambiarEncargado
+export const confirmarReposicion = servicioPorDefecto.confirmarReposicion
 export const guardarDatosPersona = servicioPorDefecto.guardarDatosPersona
 export const obtenerSaldo = servicioPorDefecto.obtenerSaldo
 export const obtenerEquipo = servicioPorDefecto.obtenerEquipo

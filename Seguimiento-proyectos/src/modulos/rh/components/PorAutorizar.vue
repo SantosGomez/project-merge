@@ -53,7 +53,12 @@
   </p>
   <ul v-else class="por-autorizar__lista" aria-label="Historial de mi equipo">
     <li v-for="solicitud in historial" :key="solicitud.id">
-      <SolicitudRhItem :solicitud="solicitud" mostrar-solicitante />
+      <SolicitudRhItem
+        :solicitud="solicitud"
+        mostrar-solicitante
+        :confirma-reposicion="puedeEditar"
+        @cambio="emit('cambio')"
+      />
     </li>
   </ul>
 

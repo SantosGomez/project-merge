@@ -57,6 +57,7 @@ const COLUMNAS = `
   DATE_FORMAT(s.reposicion_fecha, '%Y-%m-%d') AS reposicion_fecha,
   TIME_FORMAT(s.reposicion_hora_inicio, '%H:%i') AS reposicion_hora_inicio,
   TIME_FORMAT(s.reposicion_hora_fin, '%H:%i') AS reposicion_hora_fin,
+  DATE_FORMAT(s.reposicion_confirmada_en, '%Y-%m-%d %H:%i:%s') AS reposicion_confirmada_en,
   DATE_FORMAT(s.resuelto_en, '%Y-%m-%d %H:%i:%s') AS resuelto_en,
   s.motivo_rechazo,
   DATE_FORMAT(s.creado_en, '%Y-%m-%d %H:%i:%s') AS creado_en,
@@ -70,11 +71,12 @@ const ESPERA_AL_ENCARGADO = "s.estado = 'pendiente' AND s.encargado_id IS NOT NU
 const SELECCION = `SELECT ${COLUMNAS},
     CASE WHEN ${ESPERA_AL_ENCARGADO} THEN 'encargado' WHEN s.estado = 'pendiente' THEN 'rh' END AS paso,
     u.nombre AS nombre_solicitante, ${AREA_EFECTIVA} AS area, ${esEncargadaDeArea('s.usuario_id')} AS requiere_administrador,
-    e.nombre AS nombre_encargado, r.nombre AS nombre_resuelto_por
+    e.nombre AS nombre_encargado, r.nombre AS nombre_resuelto_por, c.nombre AS nombre_reposicion_confirmada_por
   FROM rh_solicitudes s
   JOIN usuarios u ON u.id = s.usuario_id
   LEFT JOIN usuarios e ON e.id = s.encargado_id
-  LEFT JOIN usuarios r ON r.id = s.resuelto_por`;
+  LEFT JOIN usuarios r ON r.id = s.resuelto_por
+  LEFT JOIN usuarios c ON c.id = s.reposicion_confirmada_por`;
 
 const comoSolicitud = (fila) => ({ ...fila, requiere_administrador: Boolean(Number(fila.requiere_administrador)) });
 
@@ -542,6 +544,21 @@ async function resolverPendiente(id, resueltoPor, estado, motivoRechazo, resuelt
   });
 }
 
+/**
+ * Marca o quita la confirmación de que se repusieron las horas de un permiso aprobado (rebanada 164). UPDATE condicional.
+ * @param {boolean} cumplida - true la marca; false la quita.
+ * @returns {Promise<boolean>} false si ya estaba así.
+ */
+async function confirmarReposicion(id, cumplida, quien, fechaHora) {
+  const r = await query(
+    `UPDATE rh_solicitudes SET reposicion_confirmada_por = ?, reposicion_confirmada_en = ?
+      WHERE id = ? AND estado = 'aprobada' AND reposicion_fecha IS NOT NULL
+        AND reposicion_confirmada_en IS ${cumplida ? '' : 'NOT '}NULL`,
+    [cumplida ? quien : null, cumplida ? fechaHora : null, id]
+  );
+  return r.affectedRows === 1;
+}
+
 module.exports = {
   CONDICION_ACCESO_RH,
   buscarPorId,
@@ -565,6 +582,7 @@ module.exports = {
   crearSinTraslape,
   cancelarPendiente,
   resolverPendiente,
+  confirmarReposicion,
   saldoDeVacaciones,
   crearVacacionesSinTraslape,
   listarEmpleadosConSaldo,

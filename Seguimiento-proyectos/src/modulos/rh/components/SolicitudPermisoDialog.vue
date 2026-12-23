@@ -333,6 +333,9 @@
             <p class="permiso-form__total" aria-live="polite">
               Tiempo a reponer: <strong>{{ tiempoAReponer || '—' }}</strong>
             </p>
+            <p class="permiso-form__nota">
+              Tu encargado o Recursos Humanos confirmará que repusiste las horas.
+            </p>
           </template>
 
           <p v-if="errorGeneral" class="error-banner" role="alert">{{ errorGeneral }}</p>
@@ -587,6 +590,12 @@ const guardar = async () => {
   color: var(--dg-texto-tenue);
   font-size: 0.85rem;
   line-height: 1.45;
+}
+
+.permiso-form__nota {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: var(--dg-texto-secundario);
 }
 
 .permiso-form__total {

@@ -13,6 +13,7 @@ const {
   verEquipo,
   darVistoBueno,
   cambiarEncargado,
+  confirmarReposicion,
   fijarDatosDePersona,
   saldoPropio,
   listarEmpleados,
@@ -66,6 +67,11 @@ router.patch('/solicitudes/:id/visto-bueno', authenticateToken, editarMisSolicit
 
 // PATCH /rh/solicitudes/:id/encargado — RH cambia o quita al encargado (edición de Aprobaciones)
 router.patch('/solicitudes/:id/encargado', authenticateToken, editarAprobaciones, asyncHandler(cambiarEncargado));
+
+// PATCH /rh/solicitudes/:id/reposicion — Confirmar que se repusieron las horas (rebanada 164): el encargado, con edición
+// de Mis solicitudes, o RH, con edición de Aprobaciones; quién puede con cuál, en el controlador
+const editarReposicion = requierePermiso('rh', ['mis_solicitudes', 'aprobaciones'], 'edicion', MENSAJE_SIN_PERMISO);
+router.patch('/solicitudes/:id/reposicion', authenticateToken, editarReposicion, asyncHandler(confirmarReposicion));
 
 // Áreas y equipos (rebanada 163)
 // GET /rh/equipo — Mi encargado y la gente a mi cargo (lectura de Mis solicitudes)

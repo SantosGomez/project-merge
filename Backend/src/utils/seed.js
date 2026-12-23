@@ -1187,6 +1187,18 @@ async function migrarRh() {
       await query(`ALTER TABLE rh_solicitudes ADD COLUMN ${columna} ${definicion}`);
     }
   }
+  // Rebanada 164: quién confirmó que se repusieron las horas y cuándo. Si se borra esa cuenta, la fecha se conserva.
+  for (const [columna, definicion] of [
+    ['reposicion_confirmada_por', 'INT NULL'],
+    ['reposicion_confirmada_en', 'DATETIME NULL'],
+  ]) {
+    if (!(await columnaExiste('rh_solicitudes', columna))) {
+      await query(`ALTER TABLE rh_solicitudes ADD COLUMN ${columna} ${definicion}`);
+    }
+  }
+  await query(
+    'ALTER TABLE rh_solicitudes ADD FOREIGN KEY IF NOT EXISTS fk_rh_solicitudes_reposicion (reposicion_confirmada_por) REFERENCES usuarios(id) ON DELETE SET NULL'
+  );
   // 161: la llave de la persona pasa de CASCADE a RESTRICT. MariaDB no la cambia en un solo ALTER; si el proceso se
   // cortó entre los dos, el siguiente arranque la vuelve a crear.
   const [llave] = await query(

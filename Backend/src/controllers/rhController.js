@@ -3,7 +3,7 @@ const NotificacionModel = require('../models/NotificacionModel');
 const { buildError } = require('../utils/errorUtils');
 const bitacora = require('../utils/bitacoraSeguridad');
 const { eventos } = require('../utils/eventos');
-const { formatLocalDate, nowLocal } = require('../utils/dateUtils');
+const { formatLocalDate, formatearFechaISO, nowLocal } = require('../utils/dateUtils');
 const { validarSolicitudDePermiso, textoDelPeriodo, MOTIVO_MAXIMO } = require('../utils/rhSolicitudes');
 const { validarSolicitudDeVacaciones, minimoDeLey, DIAS_MAXIMOS_POR_ANIO } = require('../utils/rhVacaciones');
 const { parseFechaInicio } = require('../utils/dateUtils');
@@ -404,6 +404,51 @@ async function cambiarEncargado(req, res) {
   return res.json({ solicitud });
 }
 
+/**
+ * PATCH /rh/solicitudes/:id/reposicion — Confirma (o quita) que la persona repuso las horas (rebanada 164). Puede su
+ * encargado guardado con edición en «Mis solicitudes» o quien tiene edición en «Aprobaciones»; nadie la suya.
+ */
+async function confirmarReposicion(req, res) {
+  const cumplida = req.body && typeof req.body === 'object' ? req.body.cumplida : undefined;
+  if (typeof cumplida !== 'boolean') {
+    return res.status(400).json(buildError('Falta indicar si se repusieron las horas', 'la reposición', 'Marca o desmarca la casilla'));
+  }
+  const yo = Number(req.user.id);
+  const id = idDeLaRuta(req);
+  const existente = id === null ? null : await RhModel.buscarPorId(id);
+  const esRh = (await nivelDeSeccion(req, 'aprobaciones', 'rh')) === 'edicion';
+  const esSuEncargado =
+    existente?.encargado_id === yo && (await nivelDeSeccion(req, 'mis_solicitudes', 'rh')) === 'edicion';
+  if (!existente || (!esRh && (!esSuEncargado || existente.usuario_id === yo))) {
+    return res.status(404).json(noEncontrada());
+  }
+  if (existente.usuario_id === yo) {
+    return res
+      .status(403)
+      .json(
+        buildError('No puedes confirmar tu propia reposición', 'las aprobaciones', 'Pide a tu encargado o a otra persona de Recursos Humanos que lo haga')
+      );
+  }
+  if (existente.estado !== 'aprobada' || !existente.reposicion_fecha) {
+    return res
+      .status(409)
+      .json(buildError('Solo se confirma en permisos aprobados con horas por reponer', 'la reposición', 'Actualiza la lista para ver su estado actual'));
+  }
+  const ahora = nowLocal();
+  if (cumplida && existente.reposicion_fecha > formatearFechaISO(ahora)) {
+    return res
+      .status(409)
+      .json(buildError('Todavía no llega el día en que repone las horas', 'la reposición', 'Márcala ese día o después'));
+  }
+  if (!(await RhModel.confirmarReposicion(id, cumplida, yo, formatLocalDate(ahora)))) {
+    return res
+      .status(409)
+      .json(buildError('Otra persona ya cambió esta casilla', 'la reposición', 'Actualiza la lista para ver su estado actual'));
+  }
+  bitacora.registrar('rh_reposicion', req, { solicitud_id: id, cumplida });
+  return res.json({ solicitud: await RhModel.buscarPorId(id) });
+}
+
 /** PATCH /rh/vacaciones/empleados/:id/datos — RH captura el área y el encargado (edición de «Ajustes de vacaciones»). */
 async function fijarDatosDePersona(req, res) {
   const id = idDeLaRuta(req);
@@ -541,6 +586,7 @@ module.exports = {
   resolver,
   darVistoBueno,
   cambiarEncargado,
+  confirmarReposicion,
   fijarDatosDePersona,
   saldoPropio,
   listarEmpleados,

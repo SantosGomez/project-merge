@@ -106,6 +106,36 @@ export const resumenDeReposicion = ({
     : ''
 
 /**
+ * En qué va la reposición de un permiso aprobado (rebanada 164).
+ * @param {Object} solicitud - Solicitud de la API.
+ * @param {Date} [hoy] - Hoy en hora local (inyectable en pruebas).
+ * @returns {{ cumplida: boolean, disponible: boolean, texto: string }|null} null si no hay nada que confirmar;
+ *   `disponible` es falso antes del día en que se reponen las horas.
+ */
+export const confirmacionDeReposicion = (solicitud, hoy = new Date()) => {
+  const { estado, reposicion_fecha: dia, reposicion_confirmada_en: cuando } = solicitud
+  if (estado !== 'aprobada' || !dia) return null
+  if (cuando) {
+    const quien = solicitud.nombre_reposicion_confirmada_por
+    const confirmo = quien ? `Lo confirmó ${quien}` : 'Se confirmó'
+    return {
+      cumplida: true,
+      disponible: true,
+      texto: `Horas repuestas. ${confirmo} el ${fechaParaFormulario(cuando)}.`,
+    }
+  }
+  const hoyIso = `${hoy.getFullYear()}-${rellenar(hoy.getMonth() + 1)}-${rellenar(hoy.getDate())}`
+  const disponible = dia <= hoyIso
+  return {
+    cumplida: false,
+    disponible,
+    texto: disponible
+      ? 'Falta confirmar que se repusieron las horas.'
+      : `Se podrá confirmar desde el ${fechaParaFormulario(dia)}.`,
+  }
+}
+
+/**
  * Quién resolvió y cuándo, solo en las aprobadas y rechazadas.
  * @param {Object} solicitud - Solicitud de la API.
  * @returns {string} Por ejemplo «Aprobada por Lucía el 21-12-2026»; vacío si no se resolvió.

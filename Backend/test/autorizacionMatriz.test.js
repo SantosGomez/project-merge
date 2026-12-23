@@ -269,6 +269,8 @@ const MATRIZ = [
   ['GET', '/rh/solicitudes/mi-equipo', [ADMIN]],
   ['PATCH', '/rh/solicitudes/:x/visto-bueno', [ADMIN], {}],
   ['PATCH', '/rh/solicitudes/:x/encargado', [ADMIN], {}],
+  // 164: horas repuestas. Cuerpo vacío: 400
+  ['PATCH', '/rh/solicitudes/:x/reposicion', [ADMIN], {}],
   ['PATCH', '/rh/vacaciones/empleados/:x/datos', [ADMIN], {}],
   // 163: equipos y áreas. Cuerpo vacío: agregar y editar dan 400; borrar un id que no existe da 404
   ['GET', '/rh/equipo', [ADMIN]],

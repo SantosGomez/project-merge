@@ -51,7 +51,12 @@
       :aria-label="pestana === 'pendiente' ? 'Solicitudes pendientes' : 'Historial de solicitudes'"
     >
       <li v-for="solicitud in solicitudes" :key="solicitud.id">
-        <SolicitudRhItem :solicitud="solicitud" mostrar-solicitante>
+        <SolicitudRhItem
+          :solicitud="solicitud"
+          mostrar-solicitante
+          :confirma-reposicion="puedeEditar && !esSolicitudPropia(solicitud, session.id)"
+          @cambio="cargar(true)"
+        >
           <template v-if="puedeEditar && solicitud.estado === 'pendiente'" #acciones>
             <p v-if="esSolicitudPropia(solicitud, session.id)" class="rh-pagina__propia">
               <template v-if="solicitud.requiere_administrador">
