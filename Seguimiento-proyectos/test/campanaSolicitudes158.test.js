@@ -25,13 +25,12 @@ describe('158: destino de un aviso de una solicitud', () => {
     })
   })
 
-  it('no enlaza rutas de otros módulos ni externas, ni los avisos viejos sin ruta', () => {
+  it('no enlaza rutas desconocidas ni externas, ni los avisos viejos sin ruta', () => {
     for (const ruta of [
       null,
       undefined,
       '',
-      '/auditorias/3?chat=1',
-      '/proyectos',
+      '/ajustes',
       '/rhotro',
       '//rh/x',
       'https://ejemplo.com/rh/x',

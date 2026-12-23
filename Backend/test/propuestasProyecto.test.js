@@ -60,7 +60,7 @@ const vaciarProyectos = () =>
   ).then(() => query("DELETE FROM proyectos WHERE nombre LIKE 'zz\\_test\\_%'"));
 
 const avisosDe = (quien) =>
-  query('SELECT mensaje FROM notificaciones WHERE usuario_id = ? ORDER BY id ASC', [cuentas[quien].id]);
+  query('SELECT mensaje, ruta FROM notificaciones WHERE usuario_id = ? ORDER BY id ASC', [cuentas[quien].id]);
 
 before(async () => {
   await prepararBaseDeDatos();
@@ -583,6 +583,8 @@ describe('largo del aviso', () => {
     const mensaje = avisos[avisos.length - 1].mensaje;
     assert.ok(mensaje.length <= 500, `mide ${mensaje.length}`);
     assert.match(mensaje, /rechaz/i);
+    // «Mis propuestas» está en la pestaña «Mis actividades», no en «Mis casos» (159).
+    assert.strictEqual(avisos[avisos.length - 1].ruta, '/contador/casos?tab=actividades');
     assert.ok(mensaje.endsWith('…'), 'el motivo largo se recorta con «…», no lo corta la base');
     assert.ok(mensaje.includes(nombre), 'el nombre va completo');
     await vaciarProyectos();

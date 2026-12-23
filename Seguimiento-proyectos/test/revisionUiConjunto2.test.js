@@ -169,10 +169,10 @@ describe('Revisión de UI 2: pendientes (rebanada 41)', () => {
     assert.equal(dashboard.match(/cargarResumen\(\{ silencioso: true \}\)/g)?.length, 6)
   })
 
-  it('la ficha quita ?chat=1 después de abrir el chat', () => {
+  it('la ficha quita ?chat=1 y luego abre el chat (159: al revés, Quasar lo cerraba)', () => {
     assert.match(
       pagina('AuditoriaFichaPage'),
-      /if \(!chat\) return\s+chatAbierto\.value = true\s+const resto = \{ \.\.\.route\.query \}\s+delete resto\.chat\s+router\.replace\(\{ query: resto \}\)/,
+      /if \(!chat\) return\s+const resto = \{ \.\.\.route\.query \}\s+delete resto\.chat\s+await router\.replace\(\{ query: resto \}\)\s+await nextTick\(\)\s+chatAbierto\.value = true/,
     )
   })
 

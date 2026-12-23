@@ -150,7 +150,7 @@ import {
 } from '../../../services/rhService.js'
 import { useSessionStore } from '../../../stores/session.js'
 import { nivelEn } from '../../../utils/permisos.js'
-import { usarAvisoDeCampana } from '../composables/usarAvisoDeCampana.js'
+import { usarAvisoDeCampana } from '../../../utils/usarAvisoDeCampana.js'
 import { resumenDePeriodo } from '../logica/solicitudes.js'
 
 /*

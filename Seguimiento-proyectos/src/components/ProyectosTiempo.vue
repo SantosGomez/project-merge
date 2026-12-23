@@ -101,7 +101,9 @@
     <template v-if="propuestas.length > 0">
       <q-separator />
       <q-card-section class="proyectos-tiempo__subcabecera">
-        <h3 id="mis-propuestas-titulo" class="proyectos-tiempo__subtitulo">Mis propuestas</h3>
+        <h3 id="mis-propuestas-titulo" ref="tituloPropuestas" class="proyectos-tiempo__subtitulo">
+          Mis propuestas
+        </h3>
         <p class="proyectos-tiempo__ayuda">
           Lo que has propuesto a gerencia y cómo va cada propuesta.
         </p>
@@ -151,8 +153,9 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
+import { useRoute } from 'vue-router'
 
 import ErrorState from './ErrorState.vue'
 import ProponerProyectoDialog from './ProponerProyectoDialog.vue'
@@ -167,6 +170,7 @@ import {
   formatearCronometro,
   formatearDuracion,
 } from '../utils/actividades.js'
+import { usarAvisoDeCampana } from '../utils/usarAvisoDeCampana.js'
 
 /*
  * Tarjeta «Proyectos especiales» de la lista del mes: los proyectos activos con el tiempo propio del mes,
@@ -256,17 +260,32 @@ watch(
   () => cargar({ silencioso: true }),
 )
 
+const releer = () => {
+  cargar({ silencioso: true })
+  return cargarPropuestas({ silencioso: true })
+}
+
+// Al llegar desde un aviso de la campana (159), «Mis propuestas» se pone a la vista: queda debajo de la jornada.
+const tituloPropuestas = ref(null)
+const vieneDeUnAviso = Boolean(useRoute().query.aviso)
+const mostrarPropuestas = async () => {
+  await nextTick()
+  tituloPropuestas.value?.scrollIntoView({ block: 'center' })
+}
+usarAvisoDeCampana(async () => {
+  await releer()
+  mostrarPropuestas()
+})
+
 const alVolverALaVentana = () => {
-  if (document.visibilityState === 'visible') {
-    cargar({ silencioso: true })
-    cargarPropuestas({ silencioso: true })
-  }
+  if (document.visibilityState === 'visible') releer()
 }
 onMounted(async () => {
   document.addEventListener('visibilitychange', alVolverALaVentana)
   // Primero se sabe si está encendido; las propuestas solo se piden si lo está.
   await cargar()
   await cargarPropuestas()
+  if (vieneDeUnAviso) mostrarPropuestas()
 })
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', alVolverALaVentana))
 

@@ -19,7 +19,8 @@ const CAMPOS_OBLIGATORIOS_EN_ALTA = ['nombre', 'responsable_id', 'fecha_inicio']
 // Lo único que envía quien propone: el responsable es él mismo y el estado lo fija el servidor.
 const CAMPOS_DE_UNA_PROPUESTA = ['nombre', 'descripcion', 'cliente_id', 'fecha_inicio'];
 const RUTA_DEL_AVISO_A_GERENCIA = '/proyectos';
-const RUTA_DEL_AVISO_A_QUIEN_PROPONE = '/contador/casos';
+// «Mis propuestas» está en la pestaña «Mis actividades» de «Mis casos».
+const RUTA_DEL_AVISO_A_QUIEN_PROPONE = '/contador/casos?tab=actividades';
 
 const ERROR_NO_ENCONTRADO = buildError('No se encontró el proyecto', 'proyectos', 'Actualiza la lista y elige un proyecto que exista');
 const ERROR_ID = buildError('El identificador no es válido', 'el proyecto', 'Actualiza la lista y elige un proyecto');

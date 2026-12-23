@@ -226,7 +226,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 
@@ -286,15 +286,17 @@ const dialogoEdicionAbierto = ref(false)
 const chatAbierto = ref(false)
 
 // Desde el aviso «Ver mensajes» se llega con ?chat=1: la ficha abre el chat directamente y quita
-// el parámetro, así recargar no lo reabre y un segundo «Ver mensajes» sí lo abre.
+// el parámetro, así recargar no lo reabre y un segundo «Ver mensajes» sí lo abre. Primero se quita y luego se abre:
+// Quasar cierra un diálogo abierto cuando cambia la dirección (159).
 watch(
   () => route.query.chat,
-  (chat) => {
+  async (chat) => {
     if (!chat) return
-    chatAbierto.value = true
     const resto = { ...route.query }
     delete resto.chat
-    router.replace({ query: resto })
+    await router.replace({ query: resto })
+    await nextTick()
+    chatAbierto.value = true
   },
   { immediate: true },
 )

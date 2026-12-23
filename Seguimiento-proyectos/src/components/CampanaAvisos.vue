@@ -15,8 +15,8 @@
       :label="noLeidas > 9 ? '9+' : noLeidas"
     />
     <q-tooltip
-      >Avisos sobre tus casos, juntas y solicitudes, por ejemplo una invitación o un cambio de
-      prioridad.</q-tooltip
+      >Avisos sobre tus casos, juntas, auditorías, proyectos y solicitudes, por ejemplo una
+      invitación o un cambio de prioridad.</q-tooltip
     >
 
     <q-menu
@@ -138,7 +138,7 @@ const error = ref('')
 // Hasta la primera respuesta no se sabe si hay avisos: se dice que está cargando.
 const cargado = ref(false)
 
-/** Lleva al caso, junta o solicitudes del aviso; los avisos sin destino no navegan. */
+/** Lleva a la pantalla del aviso (caso, junta, chat, proyectos o solicitudes); los avisos sin destino no navegan. */
 const irAlCaso = (aviso) => {
   const destino = destinoDeAviso(aviso, session.rol)
   if (destino) router.push(destino)

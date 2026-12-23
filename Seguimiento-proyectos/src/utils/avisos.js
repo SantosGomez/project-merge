@@ -9,20 +9,39 @@ const ROLES_CALENDARIO = [
 
 const tiene = (id) => id !== null && id !== undefined && id !== ''
 
-/** Un aviso de una solicitud (permisos y vacaciones) trae la ruta de su pantalla, dentro de `/rh/`. */
-const esDeSolicitud = (aviso) =>
-  !tiene(aviso?.juntaId) && !tiene(aviso?.casoId) && String(aviso?.ruta ?? '').startsWith('/rh/')
+/**
+ * Pantallas que la campana abre con la `ruta` que guardó el servidor; una ruta que no está aquí no se enlaza.
+ * `relee`: la pantalla atiende `?aviso=` (`usarAvisoDeCampana`) para actualizarse aunque ya esté abierta. La ficha de
+ * auditoría no lo necesita: atiende `?chat=1` cada vez que llega.
+ */
+const PANTALLAS = [
+  { patron: /^\/rh\//, texto: 'las solicitudes', icono: 'assignment_ind', relee: true },
+  { patron: /^\/auditorias\/\d+(\?|$)/, texto: 'los mensajes', icono: 'forum', relee: false },
+  { patron: /^\/proyectos(\?|$)/, texto: 'los proyectos', icono: 'folder_special', relee: true },
+  {
+    patron: /^\/contador\/casos(\?|$)/,
+    texto: 'tus propuestas',
+    icono: 'folder_special',
+    relee: true,
+  },
+]
+
+/** Pantalla de un aviso que no es de una junta ni de un caso; sin ruta conocida, undefined. */
+const pantallaDe = (aviso) =>
+  tiene(aviso?.juntaId) || tiene(aviso?.casoId)
+    ? undefined
+    : PANTALLAS.find(({ patron }) => patron.test(aviso?.ruta ?? ''))
 
 /** Texto del enlace de un aviso que sí tiene destino. */
 export const textoDelEnlace = (aviso) => {
   if (tiene(aviso?.juntaId)) return 'Toca para ver la junta'
-  return esDeSolicitud(aviso) ? 'Toca para ver las solicitudes' : 'Toca para ver el caso'
+  return `Toca para ver ${pantallaDe(aviso)?.texto ?? 'el caso'}`
 }
 
 /** Icono de un aviso según a qué se refiere. */
 export const iconoDeAviso = (aviso) => {
   if (tiene(aviso?.juntaId)) return 'event'
-  return esDeSolicitud(aviso) ? 'assignment_ind' : 'flag'
+  return pantallaDe(aviso)?.icono ?? 'flag'
 }
 
 /**
@@ -30,10 +49,10 @@ export const iconoDeAviso = (aviso) => {
  * - Aviso de una junta: «Juntas» en el periodo de la junta (`?fecha=`) y con su ficha abierta
  *   (`?juntaId=`), para los 4 roles del calendario.
  * - Aviso de un caso: el contador va a «Mis casos» con el caso indicado (`?casoId=`), que la pantalla
- *   pone a la vista y resalta. Solo contadores y auxiliares reciben avisos de casos; sin caso (p. ej.
- *   chat de auditoría) o en otro rol no hay enlace.
- * - Aviso de una solicitud: la pantalla de «Solicitud de Permisos» que guardó el servidor (`ruta`), con
- *   `?aviso=` para que relea aunque ya esté abierta. Las rutas de otros módulos aún no se enlazan.
+ *   pone a la vista y resalta. Solo contadores y auxiliares reciben avisos de casos; en otro rol no hay
+ *   enlace.
+ * - Aviso de una solicitud, del chat de una auditoría o de un proyecto: la pantalla que guardó el servidor
+ *   (`ruta`), si está en `PANTALLAS`.
  * No se arrastra la consulta de la pantalla actual: un filtro previo podría ocultar el caso.
  * @param {{ casoId?: number|string|null, juntaId?: number|string|null, juntaInicio?: string|null, ruta?: string }} aviso - aviso de `notificacionService`.
  * @param {string} rol - rol de la sesión.
@@ -49,12 +68,12 @@ export const destinoDeAviso = (aviso, rol) => {
       query: fecha ? { fecha, juntaId: String(juntaId) } : { juntaId: String(juntaId) },
     }
   }
-  if (esDeSolicitud(aviso)) {
+  const pantalla = pantallaDe(aviso)
+  if (pantalla) {
     const { pathname, searchParams } = new URL(aviso.ruta, 'http://app.local')
-    return {
-      path: pathname,
-      query: { ...Object.fromEntries(searchParams), aviso: String(aviso.id) },
-    }
+    const query = Object.fromEntries(searchParams)
+    if (pantalla.relee) query.aviso = String(aviso.id)
+    return { path: pathname, query }
   }
   const casoId = aviso?.casoId
   if (!tiene(casoId) || !['contador', 'auxiliar'].includes(rol)) {

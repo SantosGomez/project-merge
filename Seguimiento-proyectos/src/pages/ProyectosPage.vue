@@ -370,6 +370,7 @@ import { aprobar, listar } from '../services/proyectoService.js'
 import { useSessionStore } from '../stores/session.js'
 import { fechaParaFormulario } from '../utils/fechasCaso.js'
 import { nivelEn } from '../utils/permisos.js'
+import { usarAvisoDeCampana } from '../utils/usarAvisoDeCampana.js'
 
 /*
  * «Proyectos especiales» (128): catálogo de proyectos con su responsable y sus fechas. Con nivel `edicion` se crean y
@@ -525,6 +526,12 @@ const quitarFiltros = () => {
   busqueda.value = ''
   filtroEstado.value = ''
 }
+
+// Tocar un aviso de la campana estando ya aquí (159): sin filtros, para que la propuesta nueva quede a la vista.
+usarAvisoDeCampana(() => {
+  quitarFiltros()
+  cargar({ enSilencio: true })
+})
 
 // Alta y edición: sin proyecto es alta.
 const dialogoAbierto = ref(false)

@@ -137,7 +137,7 @@ import {
   listarParaAprobar,
   resolverSolicitud,
 } from '../../../services/rhService.js'
-import { usarAvisoDeCampana } from '../composables/usarAvisoDeCampana.js'
+import { usarAvisoDeCampana } from '../../../utils/usarAvisoDeCampana.js'
 import { esSolicitudPropia, resumenDeHoras, resumenDePeriodo } from '../logica/solicitudes.js'
 import { textoDeSaldoAlAprobar, textoDiasHabiles } from '../logica/vacaciones.js'
 import { puedeResolverEnRh } from '../logica/encargado.js'

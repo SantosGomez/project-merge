@@ -67,6 +67,7 @@ async function testAvisoEnLaCampanaParaLosContadoresAsignados() {
   assert.ok(aviso.mensaje.length <= 200, 'el texto del mensaje va recortado');
   assert.match(aviso.mensaje, /…»$/);
   assert.strictEqual(aviso.leida, false);
+  assert.strictEqual(aviso.ruta, `/auditorias/${compartida.id}?chat=1`);
   assert.strictEqual((await avisosDe(tokenContador)).length, antesContador, 'quien escribe no recibe aviso');
   assert.strictEqual((await avisosDe(tokenAdmin)).length, antesAdmin, 'el administrador no recibe aviso del chat');
 
