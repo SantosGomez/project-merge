@@ -213,8 +213,14 @@ async function pdfVigente(rfc, tipo, usuario = null) {
   return leerArchivoSeguro(filas[0].archivo);
 }
 
+/** Condición SQL: `r` es el primer intento de su día que obtuvo ese documento (las demás corridas repiten el mismo archivo). */
+const primerIntentoDelDia = (columna) => `(r.${columna} IS NOT NULL AND NOT EXISTS (
+          SELECT 1 FROM sat_revisiones p
+           WHERE p.rfc = r.rfc AND p.${columna} IS NOT NULL
+             AND p.fecha_revision >= DATE(r.fecha_revision) AND p.fecha_revision < r.fecha_revision))`;
+
 /**
- * Historial de revisiones con PDFs disponibles para un RFC (ordenado de la más reciente a la más antigua).
+ * Historial de un RFC, de la revisión más reciente a la más antigua: por día, el primer intento que obtuvo cada documento.
  * @returns {Promise<Object[]>}
  */
 async function historialDeCliente(rfc, usuario = null) {
@@ -224,9 +230,9 @@ async function historialDeCliente(rfc, usuario = null) {
        FROM sat_revisiones r
        LEFT JOIN clientes c ON c.id = r.cliente_id
       WHERE r.rfc = ? ${filtro.sql}
-        AND (r.csf_archivo IS NOT NULL OR r.opinion_archivo IS NOT NULL)
+        AND (${primerIntentoDelDia(TIPOS_PDF.csf.columna)} OR ${primerIntentoDelDia(TIPOS_PDF['32d'].columna)})
       ORDER BY r.fecha_revision DESC
-      LIMIT 60`,
+      LIMIT 1000`,
     [rfc, ...filtro.params]
   );
   const hoy = new Date();

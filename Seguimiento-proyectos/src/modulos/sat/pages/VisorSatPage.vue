@@ -26,7 +26,11 @@
     />
     <q-inner-loading :showing="cargandoClientes && !errorResumen" label="Cargando clientes…" />
 
-    <div v-if="!errorResumen && !cargandoClientes" class="visor-sat__layout">
+    <div
+      v-if="!errorResumen && !cargandoClientes"
+      class="visor-sat__layout"
+      :class="{ 'visor-sat__layout--con-historial': historialAlLado }"
+    >
       <!-- Lista de clientes en escritorio -->
       <q-card flat bordered class="visor-sat__lista-card gt-sm">
         <q-card-section class="q-pb-sm">
@@ -116,19 +120,16 @@
               ]"
             />
 
-            <q-select
-              v-model="revisionSeleccionada"
-              :options="opcionesHistorial"
-              emit-value
-              map-options
-              outlined
-              dense
-              label="Revisión / fecha"
-              class="visor-sat__fecha-select"
-              :loading="cargandoHistorial"
-              :disable="!rfcSeleccionado || opcionesHistorial.length === 0"
-              transition-show="jump-down"
-              transition-hide="jump-up"
+            <q-btn
+              v-if="!historialAlLado"
+              outline
+              no-caps
+              color="dg-acento"
+              icon="history"
+              label="Historial"
+              class="control-touch boton-presionable"
+              :disable="filasHistorial.length === 0"
+              @click="mostrarHistorial = true"
             />
 
             <div v-if="!esMovil" class="visor-sat__acciones">
@@ -221,13 +222,42 @@
 
           <iframe
             v-else-if="pdfUrl"
-            :src="pdfUrl"
+            :src="`${pdfUrl}#navpanes=0&view=FitH`"
             title="Visor de documento PDF del SAT"
             class="visor-sat__iframe"
           />
         </div>
       </q-card>
+
+      <q-card v-if="historialAlLado" flat bordered class="visor-sat__historial">
+        <HistorialSat
+          :filas="filasHistorial"
+          :seleccionada="idSeleccionado"
+          :cargando="cargandoHistorial"
+          @elegir="revisionSeleccionada = $event"
+        />
+      </q-card>
     </div>
+
+    <!-- Donde no caben tres columnas, la misma lista se abre con «Historial» -->
+    <q-dialog
+      v-if="!historialAlLado"
+      v-model="mostrarHistorial"
+      transition-show="dialogo-entra"
+      transition-hide="dialogo-sale"
+      transition-duration="220"
+      aria-label="Historial"
+    >
+      <q-card class="visor-sat__historial visor-sat__historial--dialogo">
+        <HistorialSat
+          :filas="filasHistorial"
+          :seleccionada="idSeleccionado"
+          :cargando="cargandoHistorial"
+          con-cierre
+          @elegir="elegirEnDialogo"
+        />
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>
 
@@ -237,6 +267,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 
 import ErrorState from '../../../components/ErrorState.vue'
+import HistorialSat from '../components/HistorialSat.vue'
 import {
   TIPOS_PDF,
   obtenerHistorialCliente,
@@ -244,7 +275,7 @@ import {
   obtenerPdfDeRevision,
   obtenerResumen,
 } from '../../../services/satService.js'
-import { primerIntentoDelDia } from '../logica/historialVisor.js'
+import { historialConCambios } from '../logica/historialVisor.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -311,17 +342,27 @@ const filtrarMovil = (val, update) => {
   })
 }
 
-const opcionesHistorial = computed(() => {
-  const claveTiene = tipoSeleccionado.value === 'constancia' ? 'tieneConstancia' : 'tieneOpinion'
-  const items = [{ label: 'Más reciente (vigente)', value: 'vigente' }]
-  for (const rev of primerIntentoDelDia(historial.value, claveTiene)) {
-    items.push({
-      label: formatearFecha(rev.fechaRevision),
-      value: rev.id,
-    })
-  }
-  return items
-})
+const filasHistorial = computed(() =>
+  historialConCambios(
+    historial.value,
+    tipoSeleccionado.value === 'constancia' ? 'tieneConstancia' : 'tieneOpinion',
+  ),
+)
+
+// Sin elegir fecha se ve la vigente, que es la primera de la lista.
+const idSeleccionado = computed(() =>
+  revisionSeleccionada.value === 'vigente'
+    ? (filasHistorial.value[0]?.id ?? null)
+    : revisionSeleccionada.value,
+)
+
+// Lista de clientes, PDF e historial solo caben juntos desde 1280 px.
+const historialAlLado = computed(() => $q.screen.width >= 1280)
+const mostrarHistorial = ref(false)
+const elegirEnDialogo = (id) => {
+  revisionSeleccionada.value = id
+  mostrarHistorial.value = false
+}
 
 const clienteActual = computed(
   () => clientes.value.find((c) => c.rfc === rfcSeleccionado.value) ?? null,
@@ -351,11 +392,11 @@ const tituloDocumento = computed(() =>
     : 'Opinión del cumplimiento 32-D',
 )
 
-const textoRevision = computed(
-  () =>
-    opcionesHistorial.value.find((o) => o.value === revisionSeleccionada.value)?.label ??
-    'Más reciente (vigente)',
-)
+const textoRevision = computed(() => {
+  const fila = filasHistorial.value.find((f) => f.id === idSeleccionado.value)
+  if (!fila) return 'Más reciente'
+  return formatearFecha(fila.fechaRevision)
+})
 
 const sincronizarUrl = () => {
   if (!rfcSeleccionado.value) return
@@ -498,9 +539,10 @@ onBeforeUnmount(liberarPdfUrl)
 
 <style scoped lang="scss">
 .visor-sat {
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 20px;
+  /* Alto de las tres columnas: lo que queda de pantalla bajo los encabezados. */
+  --visor-alto: max(520px, calc(100vh - 172px));
+
+  padding: 12px 20px;
 }
 
 .visor-sat__encabezado {
@@ -509,7 +551,7 @@ onBeforeUnmount(liberarPdfUrl)
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .visor-sat__titulo {
@@ -535,7 +577,7 @@ onBeforeUnmount(liberarPdfUrl)
   display: flex;
   flex-direction: column;
   border-radius: 12px;
-  max-height: 75vh;
+  max-height: var(--visor-alto);
 }
 
 .visor-sat__lista {
@@ -557,7 +599,7 @@ onBeforeUnmount(liberarPdfUrl)
   display: flex;
   flex-direction: column;
   border-radius: 12px;
-  min-height: 75vh;
+  height: var(--visor-alto);
 }
 
 .visor-sat__barra {
@@ -586,8 +628,21 @@ onBeforeUnmount(liberarPdfUrl)
   border-radius: 8px;
 }
 
-.visor-sat__fecha-select {
-  min-width: 220px;
+.visor-sat__layout--con-historial {
+  grid-template-columns: clamp(250px, 17vw, 330px) minmax(0, 1fr) 260px;
+}
+
+.visor-sat__historial {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  max-height: var(--visor-alto);
+}
+
+.visor-sat__historial--dialogo {
+  width: 420px;
+  max-width: 96vw;
+  max-height: 85vh;
 }
 
 .visor-sat__acciones {
@@ -600,15 +655,14 @@ onBeforeUnmount(liberarPdfUrl)
 .visor-sat__marco-contenedor {
   position: relative;
   flex: 1 1 auto;
-  min-height: 62vh;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
 .visor-sat__iframe {
+  flex: 1 1 auto;
   width: 100%;
-  height: 100%;
-  min-height: 62vh;
   border: 0;
   border-radius: 0 0 12px 12px;
 }
@@ -641,8 +695,17 @@ onBeforeUnmount(liberarPdfUrl)
 }
 
 @media (max-width: 1023px) {
+  /* En una columna el alto lo da el contenido; el PDF conserva casi toda la pantalla. */
+  .visor-sat__contenido {
+    height: auto;
+  }
+
   .visor-sat__marco-contenedor {
     min-height: 40vh;
+  }
+
+  .visor-sat__iframe {
+    min-height: 70vh;
   }
 
   .visor-sat {

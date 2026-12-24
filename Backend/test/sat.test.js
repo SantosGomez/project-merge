@@ -375,6 +375,41 @@ describe('SAT: consulta y permisos', () => {
   });
 });
 
+describe('SAT: historial del visor (177)', () => {
+  const RFC_H = 'ZZT050505EE5';
+  const insertar = (fecha, csf, opinion) =>
+    query('INSERT INTO sat_revisiones (rfc, nombre, fecha_revision, csf_ok, opinion_ok, csf_archivo, opinion_archivo) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+      RFC_H,
+      'zz_test historial',
+      fecha,
+      csf ? 1 : 0,
+      opinion ? 1 : 0,
+      csf ? 'zz/csf.pdf' : null,
+      opinion ? 'zz/32d.pdf' : null,
+    ]);
+  const historial = async () =>
+    (await peticion(servidor.puerto, 'GET', `/sat/clientes/${RFC_H}/revisiones`, undefined, tokenAdmin)).body.revisiones;
+
+  test('manda el primer intento del día de cada documento, no todas las corridas', async () => {
+    await insertar('2026-01-05 07:00:00', false, false);
+    await insertar('2026-01-05 10:30:00', true, false);
+    await insertar('2026-01-05 13:30:00', true, true);
+    await insertar('2026-01-05 16:00:00', true, true);
+    await insertar('2026-01-06 07:00:00', true, true);
+    await insertar('2026-01-06 10:30:00', true, true);
+    const horas = (await historial()).map((x) => fechaLocal(new Date(String(x.fechaRevision).replace(' ', 'T'))));
+    assert.deepStrictEqual(horas, ['2026-01-06 07:00:00', '2026-01-05 13:30:00', '2026-01-05 10:30:00']);
+  });
+
+  test('llega más allá de 60 corridas', async () => {
+    for (let i = 0; i < 70; i += 1) {
+      const d = new Date(2025, 0, 1 + i, 7, 0, 0);
+      await insertar(fechaLocal(d), true, true);
+    }
+    assert.strictEqual((await historial()).length, 73);
+  });
+});
+
 describe('SAT: importación desde el navegador (con sesión)', () => {
   const importar = (revisiones, token = tokenAdmin) =>
     peticion(servidor.puerto, 'POST', '/sat/importar/revisiones', { revisiones }, token);
