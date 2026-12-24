@@ -41,39 +41,20 @@
           </p>
 
           <div class="cliente-cartera__fila">
-            <div v-if="!esEdicion" class="form-group cliente-cartera__clave">
-              <label for="cliente-cartera-clave" class="form-label"
-                >Clave de carpeta <span aria-hidden="true" class="required-mark">*</span></label
-              >
-              <q-input
-                for="cliente-cartera-clave"
-                v-model="form.clave"
-                type="text"
-                placeholder="Ej. 0001"
-                maxlength="4"
-                autocomplete="off"
-                outlined
-                dense
-                class="input-moderno"
-                input-class="cliente-cartera__mayusculas"
-                aria-required="true"
-                aria-describedby="cliente-cartera-clave-ayuda"
-                :error="!!erroresCampo.clave"
-                :error-message="erroresCampo.clave"
-                @update:model-value="erroresCampo.clave = null"
-              >
-                <template #prepend><q-icon name="folder_shared" aria-hidden="true" /></template>
-              </q-input>
-              <p id="cliente-cartera-clave-ayuda" class="form-help">
-                Hasta 4 caracteres, sin espacios. Después solo la cambia un administrador.
-              </p>
-            </div>
-            <div v-else class="form-group cliente-cartera__clave">
+            <div class="form-group cliente-cartera__clave">
               <span class="form-label">Clave de carpeta</span>
               <p class="cliente-cartera__clave-fija">
-                {{ cliente?.clave ?? 'Sin clave todavía' }}
+                {{
+                  esEdicion ? (cliente?.clave ?? 'Sin clave todavía') : 'Se asigna sola al guardar'
+                }}
               </p>
-              <p class="form-help">Solo un administrador puede cambiarla.</p>
+              <p class="form-help">
+                {{
+                  esEdicion
+                    ? 'Solo un administrador puede cambiarla.'
+                    : 'Es la siguiente clave libre del despacho.'
+                }}
+              </p>
             </div>
 
             <div class="form-group cliente-cartera__rfc">
@@ -244,7 +225,7 @@ import { crearClientePropio, editarClientePropio } from '../services/carteraServ
 
 /*
  * Alta y edición de un cliente de la cartera propia (Mi perfil, rebanada 100). Los campos son los de la tabla
- * `clientes`: la clave solo se captura al crear; al editar es de solo lectura y no viaja. Al editar solo se
+ * `clientes`: la clave la asigna el servidor al crear (rebanada 168) y aquí nunca se escribe. Al editar solo se
  * envía lo que cambió. Emite `guardado` con el cliente y si fue edición.
  */
 const dialogoAbierto = defineModel({ type: Boolean, default: false })
@@ -260,9 +241,8 @@ const $q = useQuasar()
 const tarjeta = ref(null)
 const esEdicion = computed(() => props.cliente !== null)
 
-const CAMPOS = ['clave', 'nombre', 'rfc', 'email', 'telefono']
+const CAMPOS = ['nombre', 'rfc', 'email', 'telefono']
 const form = reactive({
-  clave: '',
   nombre: '',
   rfc: '',
   email: '',
@@ -270,13 +250,12 @@ const form = reactive({
   dictaminada: false,
   transporte: false,
 })
-const erroresCampo = reactive({ clave: null, nombre: null, rfc: null, email: null, telefono: null })
+const erroresCampo = reactive({ nombre: null, rfc: null, email: null, telefono: null })
 const errorGeneral = ref('')
 const guardando = ref(false)
 
 // Lo que había al abrir: sirve para saber si hay algo sin guardar.
 const inicial = reactive({
-  clave: '',
   nombre: '',
   rfc: '',
   email: '',
@@ -328,7 +307,7 @@ const cerrar = () => {
 const enfocarPrimerCampo = () => {
   nextTick(() =>
     document
-      .getElementById(esEdicion.value ? 'cliente-cartera-rfc' : 'cliente-cartera-clave')
+      .getElementById(esEdicion.value ? 'cliente-cartera-rfc' : 'cliente-cartera-nombre')
       ?.focus(),
   )
 }
@@ -373,8 +352,7 @@ const guardar = async () => {
   if (guardando.value) return
   errorGeneral.value = ''
 
-  // Un cliente provisional sin clave se edita sin asignársela: la clave solo la pone administración.
-  const { valido, errores } = validarClienteCatalogo(form, { claveObligatoria: !esEdicion.value })
+  const { valido, errores } = validarClienteCatalogo(form, { claveObligatoria: false })
   for (const campo of CAMPOS) erroresCampo[campo] = errores[campo] ?? null
   if (!valido) {
     enfocarPrimerError()

@@ -35,20 +35,23 @@
           <div class="catalogo-cliente__fila">
             <div class="form-group catalogo-cliente__clave">
               <label for="catalogo-cliente-clave" class="form-label"
-                >Clave de carpeta <span aria-hidden="true" class="required-mark">*</span></label
+                >Clave de carpeta {{ claveObligatoria ? '' : '(opcional)'
+                }}<span v-if="claveObligatoria" aria-hidden="true" class="required-mark"
+                  >*</span
+                ></label
               >
               <q-input
                 for="catalogo-cliente-clave"
                 v-model="form.clave"
                 type="text"
-                placeholder="Ej. 0001"
+                :placeholder="esEdicion ? 'Ej. 0001' : 'Automática'"
                 maxlength="4"
                 autocomplete="off"
                 outlined
                 dense
                 class="input-moderno"
                 input-class="catalogo-cliente__mayusculas"
-                aria-required="true"
+                :aria-required="claveObligatoria"
                 aria-describedby="catalogo-cliente-clave-ayuda"
                 :error="!!erroresCampo.clave"
                 :error-message="erroresCampo.clave"
@@ -60,7 +63,11 @@
                 </q-tooltip>
               </q-input>
               <p id="catalogo-cliente-clave-ayuda" class="form-help">
-                Hasta 4 caracteres, sin espacios.
+                {{
+                  esEdicion
+                    ? 'Hasta 4 caracteres, sin espacios.'
+                    : 'Déjala vacía y se asigna sola al guardar. Si escribes otra: hasta 4 caracteres, sin espacios.'
+                }}
               </p>
             </div>
 
@@ -373,6 +380,8 @@ const inicial = reactive({
   transporte: false,
 })
 
+// En el alta, vacía se asigna sola (rebanada 168); al editar, quien ya tenía clave no puede quedarse sin ella.
+const claveObligatoria = computed(() => inicial.clave !== '')
 const hayDatosSinGuardar = computed(
   () =>
     Object.keys(cambiosDeCliente(inicial, form)).length > 0 ||
@@ -462,7 +471,11 @@ const cerrar = () => {
 }
 
 const enfocarPrimerCampo = () => {
-  nextTick(() => document.getElementById('catalogo-cliente-clave')?.focus())
+  nextTick(() =>
+    document
+      .getElementById(esEdicion.value ? 'catalogo-cliente-clave' : 'catalogo-cliente-nombre')
+      ?.focus(),
+  )
 }
 
 /** Lleva la vista y el foco al primer campo con error (en celular puede estar fuera de la pantalla). */
@@ -510,9 +523,8 @@ const guardar = async () => {
   if (guardando.value) return
   errorGeneral.value = ''
 
-  // Un cliente antiguo sin clave se puede editar sin asignársela; si ya tenía, no puede quedar vacía.
   const { valido, errores } = validarClienteCatalogo(form, {
-    claveObligatoria: !esEdicion.value || inicial.clave !== '',
+    claveObligatoria: claveObligatoria.value,
   })
   for (const campo of CAMPOS) erroresCampo[campo] = errores[campo] ?? null
   if (!valido) {

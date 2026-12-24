@@ -125,7 +125,7 @@ async function listarContadores(req, res) {
 
 /**
  * POST /ajustes/clientes — Da de alta un cliente del catálogo con sus contadores (opcional).
- * La clave de carpeta es obligatoria; el primer contador de la lista queda como principal.
+ * Sin clave de carpeta se asigna la siguiente libre (rebanada 168); el primer contador de la lista queda como principal.
  * @param {Object} req - Petición Express.
  * @param {Object} res - Respuesta Express.
  */
@@ -142,7 +142,6 @@ async function crearCliente(req, res) {
   });
   if (validacion.error) return res.status(400).json(errorDeDato(validacion));
   const { razonSocial, clave, rfc, email, telefono } = validacion.datos;
-  if (clave === null) return res.status(400).json(ERROR_CLAVE_OBLIGATORIA);
 
   const contadores = cuerpo.contadores === undefined ? [] : leerListaDeContadores(cuerpo.contadores);
   if (contadores === null) return res.status(400).json(ERROR_LISTA_CONTADORES);
@@ -151,7 +150,11 @@ async function crearCliente(req, res) {
   }
 
   try {
-    const cliente = await ClienteModel.crearEnCatalogo({ clave, nombre: razonSocial, rfc, email, telefono, dictaminada: cuerpo.dictaminada, transporte: cuerpo.transporte }, contadores);
+    const datos = { nombre: razonSocial, rfc, email, telefono, dictaminada: cuerpo.dictaminada, transporte: cuerpo.transporte };
+    const cliente =
+      clave === null
+        ? await ClienteModel.crearConClaveAutomatica(datos, contadores)
+        : await ClienteModel.crearEnCatalogo({ ...datos, clave }, contadores);
     bitacora.registrar('cliente_catalogo_creado', req, { clienteId: cliente.id, contadores: contadores.length });
     return res.status(201).json({ cliente });
   } catch (error) {

@@ -569,7 +569,10 @@ const alGuardarCliente = (cliente, fueEdicion) => {
   $q.notify({
     type: 'positive',
     message: fueEdicion ? 'Cambios guardados' : 'Cliente agregado',
-    caption: cliente?.nombre,
+    caption:
+      !fueEdicion && cliente?.clave
+        ? `${cliente.nombre} · Clave ${cliente.clave}`
+        : cliente?.nombre,
   })
   cargar({ silencioso: true })
 }

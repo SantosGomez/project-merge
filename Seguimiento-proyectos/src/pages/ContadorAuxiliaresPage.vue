@@ -827,7 +827,7 @@ const alGuardarCliente = async (cliente, fueEdicion) => {
     type: 'positive',
     message: fueEdicion
       ? `Se guardaron los datos de «${cliente.nombre}».`
-      : `Se agregó «${cliente.nombre}» a tu cartera.`,
+      : `Se agregó «${cliente.nombre}» a tu cartera con la clave ${cliente.clave}.`,
   })
   await recargarCarteraEnSilencio()
 }

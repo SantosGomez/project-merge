@@ -128,10 +128,8 @@ describe('quién puede recibir la sección «cartera_clientes»', () => {
 describe('POST /clientes/propio', () => {
   test('el contador con «edicion» crea el cliente completo, en su cartera y visible en el catálogo', async () => {
     await fijar('contador', 'edicion');
-    const clave = claveNueva();
     const nombre = nombreNuevo('alta propia');
     const r = await pedir('contador', 'POST', '/clientes/propio', {
-      clave,
       nombre,
       rfc: ' zzt010101ab1 ',
       email: 'zz_test_cliente@ejemplo.com',
@@ -140,7 +138,8 @@ describe('POST /clientes/propio', () => {
     assert.strictEqual(r.statusCode, 201, JSON.stringify(r.body));
     const id = r.body.cliente.id;
     const fila = await filaDe(id);
-    assert.strictEqual(fila.clave, clave);
+    const { clave } = fila;
+    assert.match(clave, /^\d{4}$/, 'la clave se asigna sola (rebanada 168)');
     assert.strictEqual(fila.nombre, nombre);
     assert.strictEqual(fila.rfc, 'ZZT010101AB1');
     assert.strictEqual(Number(fila.provisional), 0);
@@ -172,12 +171,9 @@ describe('POST /clientes/propio', () => {
     assert.match(r.body.mensaje, / sobre .+: .+/);
   });
 
-  test('la clave es obligatoria y el nombre también (400 en tres partes)', async () => {
+  test('el nombre es obligatorio (400 en tres partes)', async () => {
     await fijar('contador', 'edicion');
-    const sinClave = await pedir('contador', 'POST', '/clientes/propio', { nombre: nombreNuevo('sin clave') });
-    assert.strictEqual(sinClave.statusCode, 400);
-    assert.match(sinClave.body.mensaje, / sobre clave: .+/);
-    const sinNombre = await pedir('contador', 'POST', '/clientes/propio', { clave: claveNueva() });
+    const sinNombre = await pedir('contador', 'POST', '/clientes/propio', {});
     assert.strictEqual(sinNombre.statusCode, 400);
     assert.match(sinNombre.body.mensaje, / sobre nombre: .+/);
   });
@@ -188,23 +184,11 @@ describe('POST /clientes/propio', () => {
       ['rfc', 'no-es-rfc'],
       ['email', 'correo-malo'],
       ['telefono', '1'.repeat(21)],
-      ['clave', 'ABCDE'],
     ]) {
       const cuerpo = { clave: claveNueva(), nombre: nombreNuevo('formato'), [campo]: valor };
       const r = await pedir('contador', 'POST', '/clientes/propio', cuerpo);
       assert.strictEqual(r.statusCode, 400, campo);
     }
-  });
-
-  test('clave repetida: 400 «ya existe»', async () => {
-    await fijar('contador', 'edicion');
-    const clave = claveNueva();
-    const primero = await pedir('contador', 'POST', '/clientes/propio', { clave, nombre: nombreNuevo('clave uno') });
-    assert.strictEqual(primero.statusCode, 201, JSON.stringify(primero.body));
-    const repetido = await pedir('contador', 'POST', '/clientes/propio', { clave, nombre: nombreNuevo('clave dos') });
-    assert.strictEqual(repetido.statusCode, 400);
-    assert.match(repetido.body.mensaje, /ya existe/i);
-    assert.match(repetido.body.mensaje, / sobre clave: .+/);
   });
 
   test('RFC repetido: 400 «ya existe» y no se crea el cliente', async () => {

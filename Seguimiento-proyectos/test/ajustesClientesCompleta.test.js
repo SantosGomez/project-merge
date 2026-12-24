@@ -402,6 +402,13 @@ describe('Ajustes clientes: diálogo de alta y edición', () => {
     assert.doesNotMatch(dialogo, /v-model="form\.(activo|direccion|contacto|notas)"/)
   })
 
+  it('en el alta la clave es opcional: vacía se asigna sola; al editar, quien ya tenía no la pierde', () => {
+    const dialogo = leer('../src/components/ClienteCatalogoDialog.vue')
+    assert.match(dialogo, /claveObligatoria = computed\(\(\) => inicial\.clave !== ''\)/)
+    assert.match(dialogo, /Déjala vacía y se asigna sola/)
+    assert.match(leer('../src/components/AjustesClientes.vue'), /Clave \$\{cliente\.clave\}/)
+  })
+
   it('la clave se escribe en mayúsculas y clave, RFC y contadores conservan su tooltip', () => {
     const dialogo = leer('../src/components/ClienteCatalogoDialog.vue')
     assert.match(dialogo, /uppercase/)

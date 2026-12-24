@@ -86,11 +86,14 @@ export const crearCarteraService = (opciones = {}) => {
 
   /**
    * POST /clientes/propio: da de alta un cliente completo en la cartera propia (solo contador con el permiso).
-   * @param {{ clave: string, nombre: string, rfc?: string, email?: string, telefono?: string }} datos
-   * @returns {Promise<Object>} el cliente creado.
+   * La clave no viaja: la asigna el servidor (rebanada 168).
+   * @param {{ nombre: string, rfc?: string, email?: string, telefono?: string }} datos
+   * @returns {Promise<Object>} el cliente creado, con su clave.
    */
   const crearClientePropio = async (datos) => {
-    const { data } = await api.post('/clientes/propio', limpiarDatosDeCliente(datos))
+    const cuerpo = limpiarDatosDeCliente(datos)
+    delete cuerpo.clave
+    const { data } = await api.post('/clientes/propio', cuerpo)
     if (!data?.cliente) throw crearErrorInesperado('el cliente creado')
     return data.cliente
   }

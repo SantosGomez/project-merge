@@ -111,7 +111,7 @@ describe('carteraService: alta y edición propias', () => {
     ])
   })
 
-  it('crearClientePropio envía POST /clientes/propio con los datos limpios y devuelve el cliente', async () => {
+  it('crearClientePropio envía POST /clientes/propio con los datos limpios, sin la clave, y devuelve el cliente', async () => {
     const cliente = { id: 7, nombre: 'Ácme' }
     const api = crearApiFalsa(() => ({ data: { cliente } }))
     const resultado = await crearCarteraService({ api }).crearClientePropio({
@@ -127,7 +127,6 @@ describe('carteraService: alta y edición propias', () => {
         metodo: 'post',
         url: '/clientes/propio',
         cuerpo: {
-          clave: 'AB1',
           nombre: 'Ácme',
           rfc: 'ABC010101XY1',
           email: null,
@@ -177,10 +176,20 @@ describe('ClienteCarteraDialog.vue', () => {
     assert.match(plantilla, /aria-hidden="true" class="required-mark"/)
   })
 
-  it('la clave se captura al crear y al editar es de solo lectura', () => {
-    const plantilla = plantillaDe(leer(archivo))
-    assert.match(plantilla, /v-if="!esEdicion"[\s\S]*for="cliente-cartera-clave"/)
-    assert.match(plantilla, /v-else[\s\S]*Clave de carpeta/)
+  it('la clave no se escribe: al crear se avisa que se asigna sola y al editar es de solo lectura', () => {
+    const fuente = leer(archivo)
+    const plantilla = plantillaDe(fuente)
+    assert.doesNotMatch(fuente, /form\.clave|cliente-cartera-clave"/)
+    assert.match(plantilla, /Clave de carpeta/)
+    assert.match(plantilla, /Se asigna sola al guardar/)
+    assert.match(plantilla, /Solo un administrador puede cambiarla/)
+  })
+
+  it('al agregar un cliente se dice qué clave le tocó', () => {
+    assert.match(
+      leer('../src/pages/ContadorAuxiliaresPage.vue'),
+      /con la clave \$\{cliente\.clave\}/,
+    )
   })
 
   it('avisa cuando otros contadores llevan el cliente', () => {

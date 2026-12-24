@@ -195,7 +195,7 @@ export const crearAjustesService = (opciones = {}) => {
 
   /**
    * POST /ajustes/clientes: da de alta un cliente; el primero de `contadores` queda como principal.
-   * @param {{ clave: string, nombre: string, rfc?: string, email?: string, telefono?: string,
+   * @param {{ clave?: string, nombre: string, rfc?: string, email?: string, telefono?: string,
    * contadores?: number[] }} datos
    * @returns {Promise<Object>} el cliente creado.
    */

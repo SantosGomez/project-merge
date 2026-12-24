@@ -209,8 +209,6 @@ describe('escrituras de Ajustes > Clientes (rebanada 56a)', () => {
     test('datos inválidos: 400 en tres partes y no se crea nada', async () => {
       const antes = await totalClientes();
       const casos = [
-        ['sin clave', { clave: undefined }],
-        ['clave vacía', { clave: '   ' }],
         ['clave de más de 4 caracteres', { clave: 'ABCDE' }],
         ['clave con espacios', { clave: 'A B' }],
         ['sin nombre', { nombre: undefined }],
@@ -236,10 +234,8 @@ describe('escrituras de Ajustes > Clientes (rebanada 56a)', () => {
       assert.strictEqual(await totalClientes(), antes, 'ninguna alta inválida crea un cliente');
     });
 
-    test('el mensaje de una clave ausente nombra la clave', async () => {
-      const cuerpo = altaValida();
-      delete cuerpo.clave;
-      const respuesta = await pedir('POST', '/ajustes/clientes', tokens.administrador, cuerpo);
+    test('el mensaje de una clave mal escrita nombra la clave', async () => {
+      const respuesta = await pedir('POST', '/ajustes/clientes', tokens.administrador, altaValida({ clave: 'ABCDE' }));
       assert.match(respuesta.body.mensaje, /sobre (la )?clave/i);
     });
 

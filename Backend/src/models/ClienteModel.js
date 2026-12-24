@@ -4,6 +4,7 @@ const { query, conTransaccion } = require('../config/db');
 const { agregarContador, quitarContador, reemplazarContadores, contadoresDe, SQL_PRINCIPAL_DE_C } = require('./ClienteContadorModel');
 const { formatLocalDate, nowLocal } = require('../utils/dateUtils');
 const { buildError } = require('../utils/errorUtils');
+const { siguienteClave, clavesDeCarpetas } = require('../utils/claveCliente');
 
 /**
  * Clientes propios de cada contador o auxiliar («Mi trabajo > Mis actividades»).
@@ -219,6 +220,30 @@ async function crearEnCatalogo({ clave, nombre, rfc, email, telefono, dictaminad
   }
 }
 
+// Dos altas simultáneas pueden calcular la misma clave: el índice único rechaza a una, que toma la siguiente.
+const INTENTOS_DE_CLAVE = 10;
+const CHOQUES_DE_CLAVE = ['CLAVE_REPETIDA', 'ER_LOCK_DEADLOCK'];
+
+/**
+ * Da de alta un cliente en el catálogo con la siguiente clave de carpeta libre (rebanada 168).
+ * @param {Object} datos - Los de `crearEnCatalogo`, sin `clave`.
+ * @param {number[]} [contadores] - Ids de las cuentas contador, sin repetir.
+ * @returns {Promise<Object>} El cliente creado, con su clave.
+ * @throws {Error} NOMBRE_REPETIDO.
+ */
+async function crearConClaveAutomatica(datos, contadores = []) {
+  const deCarpetas = await clavesDeCarpetas();
+  for (let intento = 1; ; intento += 1) {
+    const filas = await query('SELECT clave FROM clientes WHERE clave IS NOT NULL');
+    const clave = siguienteClave([...deCarpetas, ...filas.map((fila) => fila.clave)]);
+    try {
+      return await crearEnCatalogo({ ...datos, clave }, contadores);
+    } catch (error) {
+      if (intento === INTENTOS_DE_CLAVE || !CHOQUES_DE_CLAVE.includes(error.codigo || error.code)) throw error;
+    }
+  }
+}
+
 /**
  * Cambia solo los campos recibidos de un cliente del catálogo (no toca a los contadores).
  * @param {number} id - Id del cliente.
@@ -320,15 +345,16 @@ async function exigirRfcLibre(rfc, idPropio) {
 }
 
 /**
- * Alta de un cliente desde la cartera propia (rebanada 100): nace completo y queda en la cartera de quien lo crea.
- * @param {{ clave: string, nombre: string, rfc: string|null, email: string|null, telefono: string|null, dictaminada?: boolean, transporte?: boolean }} datos - Ya validados.
+ * Alta de un cliente desde la cartera propia (rebanada 100): nace completo, con clave automática, y queda en la
+ * cartera de quien lo crea.
+ * @param {{ nombre: string, rfc: string|null, email: string|null, telefono: string|null, dictaminada?: boolean, transporte?: boolean }} datos - Ya validados.
  * @param {number} usuarioId - Contador que lo da de alta.
  * @returns {Promise<Object>} El cliente creado (forma de `buscarDelCatalogo`).
- * @throws {Error} RFC_REPETIDO, NOMBRE_REPETIDO o CLAVE_REPETIDA.
+ * @throws {Error} RFC_REPETIDO o NOMBRE_REPETIDO.
  */
 async function crearEnCartera(datos, usuarioId) {
   await exigirRfcLibre(datos.rfc, 0);
-  return crearEnCatalogo(datos, [usuarioId]);
+  return crearConClaveAutomatica(datos, [usuarioId]);
 }
 
 /**
@@ -638,6 +664,7 @@ module.exports = {
   buscarDeUsuario,
   buscarDelCatalogo,
   crearEnCatalogo,
+  crearConClaveAutomatica,
   actualizarEnCatalogo,
   crearEnCartera,
   actualizarDeCartera,

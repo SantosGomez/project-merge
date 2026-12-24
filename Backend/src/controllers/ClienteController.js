@@ -188,11 +188,6 @@ const ERROR_ROL_SIN_CARTERA = buildError(
   'cartera de clientes',
   'Pide a un administrador que revise tus permisos'
 );
-const ERROR_CLAVE_OBLIGATORIA = buildError(
-  'Falta la clave de carpeta del cliente',
-  'clave',
-  'Escribe una clave de 1 a 4 caracteres sin espacios'
-);
 const ERROR_SIN_CAMBIOS = buildError(
   'No se envió ningún dato para cambiar',
   'cliente solicitado',
@@ -233,8 +228,9 @@ function responderRepetido(error, res) {
 
 /**
  * POST /clientes/propio — Un contador con el permiso «Modificar mi cartera de clientes» da de alta un cliente
- * completo (con clave) que queda en su cartera (rebanada 100).
- * @param {Object} req - Petición Express con `{ clave, nombre, rfc?, email?, telefono? }`.
+ * completo que queda en su cartera (rebanada 100). La clave de carpeta la asigna el servidor (rebanada 168): si la
+ * petición trae una, no se toma en cuenta.
+ * @param {Object} req - Petición Express con `{ nombre, rfc?, email?, telefono? }`.
  * @param {Object} res - Respuesta Express.
  */
 async function crearClientePropio(req, res) {
@@ -245,18 +241,16 @@ async function crearClientePropio(req, res) {
   if (cuerpo.transporte !== undefined && typeof cuerpo.transporte !== 'boolean') return res.status(400).json(ERROR_TRANSPORTE);
   const validacion = validarDatosNuevoCliente({
     nombre: cuerpo.nombre,
-    clave: cuerpo.clave,
     rfc: cuerpo.rfc,
     email: cuerpo.email,
     telefono: cuerpo.telefono,
   });
   if (validacion.error) return res.status(400).json(errorDeDato(validacion));
-  const { razonSocial, clave, rfc, email, telefono } = validacion.datos;
-  if (clave === null) return res.status(400).json(ERROR_CLAVE_OBLIGATORIA);
+  const { razonSocial, rfc, email, telefono } = validacion.datos;
 
   try {
     const cliente = await ClienteModel.crearEnCartera(
-      { clave, nombre: razonSocial, rfc, email, telefono, dictaminada: cuerpo.dictaminada, transporte: cuerpo.transporte },
+      { nombre: razonSocial, rfc, email, telefono, dictaminada: cuerpo.dictaminada, transporte: cuerpo.transporte },
       Number(req.user.id)
     );
     bitacora.registrar('cliente_creado_propio', req, { clienteId: cliente.id });
