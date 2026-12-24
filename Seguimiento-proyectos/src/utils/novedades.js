@@ -24,6 +24,48 @@ export const GRUPOS = [
  */
 export const NOVEDADES = [
   {
+    version: '2.5.0',
+    fecha: '2026-12-24',
+    titulo: 'Descargas del SAT y clientes más completos',
+    items: [
+      {
+        modulo: 'sat',
+        seccion: 'monitoreo',
+        titulo: 'Descargar del SAT ahora',
+        descripcion:
+          'Si puedes editar Monitoreo SAT, pide la descarga sin esperar al horario. La PC del despacho la recoge en unos 5 minutos, de lunes a viernes de 7:00 a 19:00.',
+      },
+      {
+        modulo: 'sat',
+        seccion: 'efirma',
+        titulo: 'La e.firma se descarga sola',
+        descripcion:
+          'Al quedar «Registrada», su constancia y su opinión 32-D se descargan sin que hagas nada más.',
+      },
+      {
+        modulo: 'seguimiento',
+        seccion: ['cartera_clientes', 'clientes_ajustes'],
+        titulo: 'Formulario de clientes por secciones',
+        descripcion:
+          'Los datos van más ordenados, indicas si es persona física o moral y la clave de carpeta se asigna sola.',
+      },
+      {
+        modulo: 'seguimiento',
+        seccion: 'cumplimientos',
+        titulo: 'Clientes anuales',
+        descripcion:
+          'Indica el día y el mes de entrega de un cliente anual; en Cumplimientos sale solo en ese mes.',
+      },
+      {
+        modulo: 'seguimiento',
+        seccion: 'cumplimientos',
+        titulo: 'Varios correos y WhatsApp por cliente',
+        descripcion:
+          'Con «Notificar» puedes avisar a varios contactos. WhatsApp abre el mensaje escrito para que tú lo envíes.',
+      },
+    ],
+  },
+  {
     version: '2.4.1',
     fecha: '2026-12-24',
     titulo: 'Novedades para Recursos Humanos',
