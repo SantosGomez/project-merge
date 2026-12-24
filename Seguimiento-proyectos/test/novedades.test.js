@@ -1,7 +1,9 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 
 import {
+  GRUPOS,
   NOVEDADES,
   VERSION_ACTUAL,
   compararVersiones,
@@ -158,6 +160,40 @@ describe('novedadesParaMostrar', () => {
     )
     assert.equal(rh.items.length, 5)
     assert.equal(grupoRh(sesion(['seguimiento'])), undefined)
+  })
+
+  it('2.4.1: sale solo a Recursos Humanos', () => {
+    const v241 = NOVEDADES.filter((v) => v.version === '2.4.1')
+    const rh = sesion(['rh'], { rh: { aprobaciones: 'edicion', vacaciones_ajustes: 'edicion' } })
+    assert.deepEqual(titulos(novedadesParaMostrar(rh, '2.4.0', v241)), [
+      'Importar kardex',
+      'Confirmar horas repuestas',
+    ])
+    const empleado = sesion(['seguimiento', 'rh'], {
+      rh: { mis_solicitudes: 'edicion', calendario_ausencias: 'lectura', reposiciones: 'edicion' },
+    })
+    assert.deepEqual(novedadesParaMostrar(empleado, '2.4.0', v241), [])
+  })
+
+  it('quien nunca vio nada recibe la más reciente que tenga algo para ella', () => {
+    const soloRh = {
+      version: '2.2.1',
+      fecha: '2026-12-21',
+      titulo: 'Solo RH',
+      items: [{ modulo: 'rh', titulo: 'RH 2.2.1', descripcion: 'd' }],
+    }
+    const versiones = (s) => novedadesParaMostrar(s, null, [soloRh, ...LISTA]).map((v) => v.version)
+    assert.deepEqual(versiones(sesion(['seguimiento'])), ['2.2.0'])
+    assert.deepEqual(versiones(sesion(['rh'])), ['2.2.1'])
+  })
+
+  it('el popup tiene un icono para cada grupo', () => {
+    const popup = readFileSync(
+      new URL('../src/components/NovedadesDialog.vue', import.meta.url),
+      'utf8',
+    )
+    const iconos = popup.match(/ICONO_DE_GRUPO = \{([^}]*)\}/)[1]
+    for (const { modulo } of GRUPOS) assert.match(iconos, new RegExp(`\\b${modulo}:`))
   })
 
   it('una versión sin nada visible para la persona se omite', () => {

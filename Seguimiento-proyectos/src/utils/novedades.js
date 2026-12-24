@@ -24,6 +24,27 @@ export const GRUPOS = [
  */
 export const NOVEDADES = [
   {
+    version: '2.4.1',
+    fecha: '2026-12-24',
+    titulo: 'Novedades para Recursos Humanos',
+    items: [
+      {
+        modulo: 'rh',
+        seccion: 'vacaciones_ajustes',
+        titulo: 'Importar kardex',
+        descripcion:
+          'En Ajustes de vacaciones → Personas, sube el kardex de CONTPAQi en PDF o Excel. Se llenan la fecha de ingreso y las vacaciones tomadas; las revisas antes de guardar.',
+      },
+      {
+        modulo: 'rh',
+        seccion: 'aprobaciones',
+        titulo: 'Confirmar horas repuestas',
+        descripcion:
+          'Un administrador puede dar permiso a otra persona, por ejemplo recepción, para que confirme quién ya repuso sus horas.',
+      },
+    ],
+  },
+  {
     version: '2.4.0',
     fecha: '2026-12-23',
     titulo: 'Solicitud de Permisos y Cumplimientos más completos',
@@ -240,7 +261,7 @@ const leToca = (sesion, item) => {
 
 /**
  * Novedades que debe ver la persona: las versiones posteriores a la última que vio (sin historial,
- * solo la más reciente), con las novedades de sus módulos y secciones, agrupadas por módulo.
+ * solo la más reciente que tenga algo para ella), con las novedades de sus módulos y secciones, agrupadas por módulo.
  * Una versión sin nada visible para ella se omite.
  * @param {{ modulos?: Array, permisos?: Object }|null} sesion - store de sesión.
  * @param {string|null} ultimaVista - última versión que vio, o null si ninguna.
@@ -251,9 +272,9 @@ const leToca = (sesion, item) => {
 export const novedadesParaMostrar = (sesion, ultimaVista, lista = NOVEDADES) => {
   const pendientes = ultimaVista
     ? lista.filter((v) => compararVersiones(v.version, ultimaVista) > 0)
-    : lista.slice(0, 1)
+    : lista
 
-  return pendientes
+  const visibles = pendientes
     .map((v) => ({
       version: v.version,
       fecha: v.fecha,
@@ -264,4 +285,5 @@ export const novedadesParaMostrar = (sesion, ultimaVista, lista = NOVEDADES) => 
       })).filter((g) => g.items.length > 0),
     }))
     .filter((v) => v.grupos.length > 0)
+  return ultimaVista ? visibles : visibles.slice(0, 1)
 }
