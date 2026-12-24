@@ -32,16 +32,28 @@
 
     <q-card v-else-if="pestana === 'personas'" flat bordered class="rh-pagina__tarjeta">
       <q-card-section>
-        <q-input
-          v-model="filtro"
-          dense
-          outlined
-          clearable
-          label="Buscar persona"
-          class="input-moderno rh-pagina__buscar"
-        >
-          <template #prepend><q-icon name="search" aria-hidden="true" /></template>
-        </q-input>
+        <div class="rh-pagina__herramientas">
+          <q-input
+            v-model="filtro"
+            dense
+            outlined
+            clearable
+            label="Buscar persona"
+            class="input-moderno rh-pagina__buscar"
+          >
+            <template #prepend><q-icon name="search" aria-hidden="true" /></template>
+          </q-input>
+          <q-btn
+            v-if="puedeEditar"
+            flat
+            no-caps
+            icon="upload_file"
+            label="Importar kardex"
+            class="boton-tonal control-touch boton-presionable"
+            :disable="cargando"
+            @click="dialogoImportar = true"
+          />
+        </div>
         <p v-if="sinFecha > 0" class="rh-pagina__aviso">
           <q-icon name="warning" size="18px" aria-hidden="true" />
           {{ textoSinFecha }}
@@ -187,6 +199,13 @@
       @cambio="cargar(true)"
     />
 
+    <ImportarKardexDialog
+      v-if="dialogoImportarUsado"
+      v-model="dialogoImportar"
+      :personas="empleados"
+      @importado="cargar(true)"
+    />
+
     <FechaIngresoDialog
       v-model="dialogoIngreso"
       :empleado="empleadoEditado"
@@ -264,7 +283,15 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue'
 import { useQuasar } from 'quasar'
 
 import ErrorState from '../../../components/ErrorState.vue'
@@ -314,6 +341,16 @@ const empleadoEditado = ref(null)
 
 const dialogoKardex = ref(false)
 const personaDelKardex = ref(null)
+
+// Se carga al abrirlo la primera vez: los lectores de PDF y Excel pesan.
+const ImportarKardexDialog = defineAsyncComponent(
+  () => import('../components/ImportarKardexDialog.vue'),
+)
+const dialogoImportar = ref(false)
+const dialogoImportarUsado = ref(false)
+watch(dialogoImportar, (abierto) => {
+  if (abierto) dialogoImportarUsado.value = true
+})
 
 const dialogoTramo = ref(false)
 const tramoEditado = ref(null)
@@ -527,7 +564,16 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
+.rh-pagina__herramientas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
 .rh-pagina__buscar {
+  flex: 1 1 220px;
   max-width: 360px;
 }
 

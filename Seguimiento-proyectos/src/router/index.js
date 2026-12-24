@@ -274,6 +274,13 @@ const routes = [
         'vacaciones_ajustes',
         'Ajustes de vacaciones',
       ),
+      rutaRh(
+        'horas-repuestas',
+        'rh-horas-repuestas',
+        () => import('../modulos/rh/pages/HorasRepuestasPage.vue'),
+        'reposiciones',
+        'Horas repuestas',
+      ),
       {
         path: 'juntas',
         name: 'juntas',

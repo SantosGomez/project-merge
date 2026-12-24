@@ -369,3 +369,104 @@ describe('cambiar la fecha de ingreso con vacaciones ya registradas', () => {
     assert.strictEqual((await cambiarIngreso(posterior)).statusCode, 200);
   });
 });
+
+// Rebanada 167: importar el kardex de CONTPAQi ya leído en el navegador.
+describe('importar un kardex', () => {
+  const importar = (clave, cuerpo, quien = 'rh') =>
+    pedir(quien, 'POST', kardexDe(clave), { ensayo: false, reemplazar_ingreso: false, fecha_ingreso: INGRESO, registros: [], ...cuerpo });
+  const ingresoDe = async (clave) =>
+    (await query("SELECT DATE_FORMAT(fecha_ingreso, '%Y-%m-%d') AS f FROM usuarios WHERE id = ?", [cuentas[clave].id]))[0].f;
+  const registrosDe = (clave) =>
+    query("SELECT id FROM rh_solicitudes WHERE usuario_id = ? AND registro_anterior = 1 AND estado = 'aprobada'", [cuentas[clave].id]);
+  const resultados = (r) => r.body.registros.map((x) => x.resultado);
+
+  before(async () => {
+    for (const clave of ['importada', 'importada2', 'importada3']) await nuevaCuenta(clave, 'auxiliar', 'empleado');
+  });
+
+  test('el ensayo dice qué pasaría y no guarda nada', async () => {
+    const r = await importar('importada', { ensayo: true, registros: [registro(20), registro(10, 3)] });
+    assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
+    assert.deepStrictEqual(resultados(r), ['nuevo', 'nuevo']);
+    assert.deepStrictEqual(r.body.ingreso, { anterior: null, final: INGRESO });
+    assert.strictEqual(r.body.totales.tomadas, 8);
+    assert.strictEqual(await ingresoDe('importada'), null);
+    assert.strictEqual((await registrosDe('importada')).length, 0);
+  });
+
+  test('guarda el ingreso y las vacaciones, en cualquier orden; el resultado es el del ensayo', async () => {
+    const registros = [registro(10, 3), registro(20)];
+    const ensayo = await importar('importada', { ensayo: true, registros });
+    const eventos = await conBitacora(async () => {
+      const r = await importar('importada', { registros });
+      assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
+      assert.deepStrictEqual(r.body.totales, ensayo.body.totales);
+    });
+    assert.strictEqual(await ingresoDe('importada'), INGRESO);
+    assert.strictEqual((await registrosDe('importada')).length, 2);
+    assert.strictEqual((await kardex('importada')).totales.tomadas, 8);
+    const evento = eventos.find((e) => e.evento === 'rh_kardex_importado');
+    assert.deepStrictEqual(evento.extra, { usuario_id: cuentas.importada.id, nuevos: 2, cambio_ingreso: true });
+  });
+
+  test('importarlo otra vez no duplica nada', async () => {
+    const r = await importar('importada', { registros: [registro(20), registro(10, 3)] });
+    assert.deepStrictEqual(resultados(r), ['ya_estaba', 'ya_estaba']);
+    assert.strictEqual((await registrosDe('importada')).length, 2);
+  });
+
+  test('un ingreso distinto del capturado solo se cambia si se pide', async () => {
+    const otro = iso(dia(-4, 0, -1));
+    const sinPedir = await importar('importada', { fecha_ingreso: otro });
+    assert.deepStrictEqual(sinPedir.body.ingreso, { anterior: INGRESO, final: INGRESO });
+    assert.strictEqual(await ingresoDe('importada'), INGRESO);
+    const pedido = await importar('importada', { fecha_ingreso: otro, reemplazar_ingreso: true });
+    assert.deepStrictEqual(pedido.body.ingreso, { anterior: INGRESO, final: otro });
+    assert.strictEqual(await ingresoDe('importada'), otro);
+  });
+
+  test('lo que no se puede registrar se devuelve con su motivo y lo demás entra', async () => {
+    const lunes = lunesDe(dia(0, 0, 14));
+    const futura = { fecha_inicio: iso(lunes), fecha_fin: iso(lunes), dias: 1 };
+    const antes = { fecha_inicio: iso(dia(-5)), fecha_fin: iso(dia(-5, 0, 6)), dias: 1 };
+    const r = await importar('importada2', { registros: [futura, antes, registro(10), registro(10, 2), registro(8, 5, { dias: 9 })] });
+    assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
+    assert.deepStrictEqual(resultados(r), ['rechazado', 'rechazado', 'nuevo', 'rechazado', 'rechazado']);
+    for (const x of r.body.registros) assert.strictEqual(Boolean(x.mensaje), x.resultado === 'rechazado');
+    assert.strictEqual((await registrosDe('importada2')).length, 1);
+  });
+
+  test('si el ingreso nuevo choca con lo registrado, 409 y no se guarda nada', async () => {
+    const r = await importar('importada2', { fecha_ingreso: iso(dia(0, 0, -1)), reemplazar_ingreso: true, registros: [registro(30)] });
+    assert.strictEqual(r.statusCode, 409);
+    assert.strictEqual(await ingresoDe('importada2'), INGRESO);
+    assert.strictEqual((await registrosDe('importada2')).length, 1);
+  });
+
+  test('datos que no son un kardex, 400', async () => {
+    const malos = [
+      { fecha_ingreso: '14/12/2020' },
+      { fecha_ingreso: null },
+      { fecha_ingreso: iso(dia(0, 0, 1)) },
+      { registros: null },
+      { registros: [null] },
+      { registros: Array.from({ length: 401 }, () => registro(10)) },
+      { ensayo: undefined },
+      { reemplazar_ingreso: 'true' },
+    ];
+    for (const malo of malos) assert.strictEqual((await importar('importada3', malo)).statusCode, 400, JSON.stringify(malo).slice(0, 80));
+    assert.strictEqual(await ingresoDe('importada3'), null);
+  });
+
+  test('nadie importa el suyo; sin edición o sin la persona, no se puede', async () => {
+    assert.strictEqual((await importar('rh', {})).statusCode, 403);
+    assert.strictEqual((await importar('importada3', {}, 'importada')).statusCode, 403);
+    const r = await pedir('rh', 'POST', '/rh/vacaciones/empleados/999999999/kardex', {
+      ensayo: true,
+      reemplazar_ingreso: false,
+      fecha_ingreso: INGRESO,
+      registros: [],
+    });
+    assert.strictEqual(r.statusCode, 404);
+  });
+});

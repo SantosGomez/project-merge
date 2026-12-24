@@ -329,11 +329,41 @@ function validarRegistroAnterior(cuerpo, hoy = new Date()) {
   return { datos: { fecha_inicio: c.fecha_inicio, fecha_fin: c.fecha_fin, dias_habiles: c.dias } };
 }
 
+/** Tope de renglones de un kardex importado: más que de sobra para una vida laboral. */
+const REGISTROS_MAXIMOS = 400;
+const kardexInvalido = (queOcurrio, queHacer) => ({ error: buildError(queOcurrio, 'el kardex importado', queHacer) });
+
+/**
+ * Valida la forma de POST /rh/vacaciones/empleados/:id/kardex (rebanada 167). Cada registro se revisa después, uno por
+ * uno, con `validarRegistroAnterior`: el que no sirve no detiene a los demás.
+ * @returns {{ error: { mensaje: string } }|{ datos: { ensayo: boolean, reemplazarIngreso: boolean, fechaIngreso: string, registros: Object[] } }}
+ */
+function validarKardexImportado(cuerpo, hoy = new Date()) {
+  const c = cuerpo && typeof cuerpo === 'object' ? cuerpo : {};
+  if (typeof c.ensayo !== 'boolean' || typeof c.reemplazar_ingreso !== 'boolean') {
+    return kardexInvalido('Falta indicar cómo importarlo', 'Envía ensayo y reemplazar_ingreso como true o false');
+  }
+  const ingreso = fechaIsoReal(c.fecha_ingreso);
+  if (!ingreso || ingreso.getFullYear() < 1950 || c.fecha_ingreso > formatearFechaISO(hoy)) {
+    return kardexInvalido('La fecha de ingreso no es válida', 'Revisa que el kardex traiga una fecha real, de 1950 a hoy');
+  }
+  if (!Array.isArray(c.registros) || c.registros.some((r) => !r || typeof r !== 'object')) {
+    return kardexInvalido('Las vacaciones tomadas no se entienden', 'Vuelve a elegir el archivo del kardex');
+  }
+  if (c.registros.length > REGISTROS_MAXIMOS) {
+    return kardexInvalido('Tiene demasiados renglones', `Importa un kardex de ${REGISTROS_MAXIMOS} vacaciones o menos`);
+  }
+  return {
+    datos: { ensayo: c.ensayo, reemplazarIngreso: c.reemplazar_ingreso, fechaIngreso: c.fecha_ingreso, registros: c.registros },
+  };
+}
+
 module.exports = {
   TABLA_LFT,
   antiguedad,
   kardexDeVacaciones,
   validarRegistroAnterior,
+  validarKardexImportado,
   DIAS_MAXIMOS_POR_ANIO,
   aniosCumplidos,
   diasDelAnio,

@@ -126,6 +126,22 @@ async function listarDeEquipo(encargadoId, vista) {
   );
 }
 
+/**
+ * Permisos aprobados con horas por reponer, de todos menos los de quien consulta (rebanada 166).
+ * @param {number} usuarioId - Quien consulta: la propia no la confirma nadie.
+ * @param {'pendiente'|'historial'} vista - `pendiente`: sin confirmar, el día de reposición más antiguo primero;
+ *   `historial`: confirmados, los más recientes primero.
+ */
+async function listarReposiciones(usuarioId, vista) {
+  const pendientes = vista === 'pendiente';
+  return seleccionar(
+    `WHERE s.estado = 'aprobada' AND s.reposicion_fecha IS NOT NULL AND s.usuario_id <> ? AND ${SIN_REGISTROS_ANTERIORES}
+       AND s.reposicion_confirmada_en IS ${pendientes ? '' : 'NOT '}NULL
+     ORDER BY ${pendientes ? 's.reposicion_fecha, s.id' : 's.reposicion_confirmada_en DESC, s.id DESC'}`,
+    [usuarioId]
+  );
+}
+
 /** ¿Es el encargado efectivo de alguien o tiene alguna solicitud a su cargo? */
 async function esEncargado(usuarioId) {
   const [fila] = await query(
@@ -286,15 +302,16 @@ async function saldoDeVacaciones(usuarioId, hoy, ejecutar = query, cambio = {}) 
 
 /**
  * Kardex de una persona a `hoy` (rebanada 165), con los mismos datos que su saldo.
+ * @param {Function} [ejecutar] - `query` o el ejecutor de una transacción.
  * @returns {Promise<Object|null>} null si la cuenta no existe.
  */
-async function kardexDe(usuarioId, hoy) {
-  const [persona] = await query(
+async function kardexDe(usuarioId, hoy, ejecutar = query) {
+  const [persona] = await ejecutar(
     "SELECT id, nombre, DATE_FORMAT(fecha_ingreso, '%Y-%m-%d') AS fecha_ingreso FROM usuarios WHERE id = ?",
     [usuarioId]
   );
   if (!persona) return null;
-  const filas = await query(`${SOLICITUDES_CON_SALDO} AND usuario_id = ?`, [usuarioId]);
+  const filas = await ejecutar(`${SOLICITUDES_CON_SALDO} AND usuario_id = ?`, [usuarioId]);
   const ingreso = persona.fecha_ingreso ? parseFechaInicio(persona.fecha_ingreso) : null;
   // La antigüedad se cuenta a la fecha, sin la hora.
   const dia = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
@@ -307,7 +324,7 @@ async function kardexDe(usuarioId, hoy) {
       fechaIngreso: ingreso,
       hoy: dia,
       solicitudes: filas.map((f) => ({ ...f, dias_habiles: Number(f.dias_habiles) })),
-      politica: await leerPolitica(),
+      politica: await leerPolitica(ejecutar),
     }),
   };
 }
@@ -319,20 +336,86 @@ async function kardexDe(usuarioId, hoy) {
 async function crearRegistroAnterior(usuarioId, datos, capturadoPor, fechaHora, hoy) {
   return conTransaccion(async (ejecutar) => {
     await ejecutar('SELECT id FROM usuarios WHERE id = ? FOR UPDATE', [usuarioId]);
-    const nuevo = { fecha_inicio: datos.fecha_inicio, dias_habiles: datos.dias_habiles, estado: 'aprobada' };
-    const saldo = await saldoDeVacaciones(usuarioId, hoy, ejecutar, { agregar: [nuevo] });
-    if (!saldo.fecha_ingreso) return { motivo: 'sin_ingreso' };
-    if (datos.fecha_inicio < saldo.fecha_ingreso) return { motivo: 'antes_del_ingreso' };
-    if (await hayChoque(ejecutar, usuarioId, { ...datos, hora_inicio: null, hora_fin: null })) return { motivo: 'traslape' };
-    if (saldo.sin_cubrir > 0) return { motivo: 'saldo' };
-    const resultado = await ejecutar(
-      `INSERT INTO rh_solicitudes
-         (usuario_id, tipo, fecha_inicio, fecha_fin, motivo, dias_habiles, estado, resuelto_por, resuelto_en, registro_anterior)
-       VALUES (?, 'vacaciones', ?, ?, '', ?, 'aprobada', ?, ?, 1)`,
-      [usuarioId, datos.fecha_inicio, datos.fecha_fin, datos.dias_habiles, capturadoPor, fechaHora]
-    );
-    return { id: resultado.insertId };
+    return agregarRegistroAnterior(ejecutar, usuarioId, datos, capturadoPor, fechaHora, hoy);
   });
+}
+
+/** Lo que hace `crearRegistroAnterior`, dentro de una transacción que ya bloqueó la cuenta. */
+async function agregarRegistroAnterior(ejecutar, usuarioId, datos, capturadoPor, fechaHora, hoy) {
+  const nuevo = { fecha_inicio: datos.fecha_inicio, dias_habiles: datos.dias_habiles, estado: 'aprobada' };
+  const saldo = await saldoDeVacaciones(usuarioId, hoy, ejecutar, { agregar: [nuevo] });
+  if (!saldo.fecha_ingreso) return { motivo: 'sin_ingreso' };
+  if (datos.fecha_inicio < saldo.fecha_ingreso) return { motivo: 'antes_del_ingreso' };
+  if (await hayChoque(ejecutar, usuarioId, { ...datos, hora_inicio: null, hora_fin: null })) return { motivo: 'traslape' };
+  if (saldo.sin_cubrir > 0) return { motivo: 'saldo' };
+  const resultado = await ejecutar(
+    `INSERT INTO rh_solicitudes
+       (usuario_id, tipo, fecha_inicio, fecha_fin, motivo, dias_habiles, estado, resuelto_por, resuelto_en, registro_anterior)
+     VALUES (?, 'vacaciones', ?, ?, '', ?, 'aprobada', ?, ?, 1)`,
+    [usuarioId, datos.fecha_inicio, datos.fecha_fin, datos.dias_habiles, capturadoPor, fechaHora]
+  );
+  return { id: resultado.insertId };
+}
+
+/** Señal para deshacer la transacción de un ensayo sin que cuente como error. */
+const DESHACER_ENSAYO = Symbol('ensayo');
+
+/**
+ * Importa un kardex (rebanada 167): fecha de ingreso y vacaciones ya tomadas, todo bajo el bloqueo de la cuenta. Un
+ * ensayo hace lo mismo y lo deshace, así lo que se revisa es lo que se guarda.
+ * @param {number} usuarioId - Persona.
+ * @param {{ ensayo: boolean, reemplazarIngreso: boolean, fechaIngreso: string, registros: Array<{ datos: Object }|{ mensaje: string }> }} importacion -
+ *   Cada registro ya validado, o el mensaje de por qué no sirve.
+ * @returns {Promise<{ motivo: 'vacaciones_antes'|'saldo_negativo' }|{ ingreso: Object, registros: Array, totales: Object }>}
+ *   `registros` conserva el orden recibido: `nuevo`, `ya_estaba` o `rechazado` (con `motivo` o `mensaje`).
+ */
+async function importarKardex(usuarioId, importacion, capturadoPor, fechaHora, hoy) {
+  let resultado;
+  try {
+    await conTransaccion(async (ejecutar) => {
+      const [persona] = await ejecutar(
+        "SELECT DATE_FORMAT(fecha_ingreso, '%Y-%m-%d') AS fecha_ingreso FROM usuarios WHERE id = ? FOR UPDATE",
+        [usuarioId]
+      );
+      const anterior = persona.fecha_ingreso;
+      const final = anterior && !importacion.reemplazarIngreso ? anterior : importacion.fechaIngreso;
+      if (final !== anterior) {
+        const cambio = await cambiarFechaDeIngreso(ejecutar, usuarioId, final, hoy);
+        if (cambio !== 'ok') {
+          resultado = { motivo: cambio };
+          return;
+        }
+      }
+      const registros = [...importacion.registros];
+      // Del más antiguo al más reciente: cada uno se descuenta del periodo que le toca.
+      const enOrden = registros
+        .map((registro, i) => ({ i, datos: registro.datos }))
+        .filter((r) => r.datos)
+        .sort((a, b) => a.datos.fecha_inicio.localeCompare(b.datos.fecha_inicio));
+      for (const { i, datos } of enOrden) {
+        const [igual] = await ejecutar(
+          `${SOLICITUDES_CON_SALDO} AND usuario_id = ? AND estado = 'aprobada' AND fecha_inicio = ? AND fecha_fin = ? AND dias_habiles = ? LIMIT 1`,
+          [usuarioId, datos.fecha_inicio, datos.fecha_fin, datos.dias_habiles]
+        );
+        if (igual) {
+          registros[i] = { resultado: 'ya_estaba' };
+          continue;
+        }
+        const { motivo } = await agregarRegistroAnterior(ejecutar, usuarioId, datos, capturadoPor, fechaHora, hoy);
+        registros[i] = motivo ? { resultado: 'rechazado', motivo } : { resultado: 'nuevo' };
+      }
+      const { totales } = await kardexDe(usuarioId, hoy, ejecutar);
+      resultado = {
+        ingreso: { anterior, final },
+        registros: registros.map((r) => (r.resultado ? r : { resultado: 'rechazado', mensaje: r.mensaje })),
+        totales,
+      };
+      if (importacion.ensayo) throw DESHACER_ENSAYO;
+    });
+  } catch (error) {
+    if (error !== DESHACER_ENSAYO) throw error;
+  }
+  return resultado;
 }
 
 /** El registro anterior con ese id (de quién es y en qué estado está), o null. */
@@ -435,15 +518,20 @@ async function fijarFechaDeIngreso(usuarioId, fechaIngreso, hoy) {
   return conTransaccion(async (ejecutar) => {
     const bloqueada = await ejecutar('SELECT id FROM usuarios WHERE id = ? FOR UPDATE', [usuarioId]);
     if (bloqueada.length === 0) return 'no_existe';
-    if (fechaIngreso) {
-      const anteriores = await ejecutar(`${SOLICITUDES_CON_SALDO} AND usuario_id = ? AND fecha_inicio < ? LIMIT 1`, [usuarioId, fechaIngreso]);
-      if (anteriores.length > 0) return 'vacaciones_antes';
-    }
-    const saldo = await saldoDeVacaciones(usuarioId, hoy, ejecutar, { fechaIngreso });
-    if (saldo.sin_cubrir > 0) return 'saldo_negativo';
-    await ejecutar('UPDATE usuarios SET fecha_ingreso = ? WHERE id = ?', [fechaIngreso, usuarioId]);
-    return 'ok';
+    return cambiarFechaDeIngreso(ejecutar, usuarioId, fechaIngreso, hoy);
   });
+}
+
+/** Lo que hace `fijarFechaDeIngreso`, dentro de una transacción que ya bloqueó la cuenta. */
+async function cambiarFechaDeIngreso(ejecutar, usuarioId, fechaIngreso, hoy) {
+  if (fechaIngreso) {
+    const anteriores = await ejecutar(`${SOLICITUDES_CON_SALDO} AND usuario_id = ? AND fecha_inicio < ? LIMIT 1`, [usuarioId, fechaIngreso]);
+    if (anteriores.length > 0) return 'vacaciones_antes';
+  }
+  const saldo = await saldoDeVacaciones(usuarioId, hoy, ejecutar, { fechaIngreso });
+  if (saldo.sin_cubrir > 0) return 'saldo_negativo';
+  await ejecutar('UPDATE usuarios SET fecha_ingreso = ? WHERE id = ?', [fechaIngreso, usuarioId]);
+  return 'ok';
 }
 
 /**
@@ -646,6 +734,7 @@ module.exports = {
   listarDeUsuario,
   listarParaAprobar,
   listarDeEquipo,
+  listarReposiciones,
   esEncargado,
   tieneAccesoRh,
   idsDeRecursosHumanos,
@@ -668,6 +757,7 @@ module.exports = {
   listarEmpleadosConSaldo,
   kardexDe,
   crearRegistroAnterior,
+  importarKardex,
   buscarRegistroAnterior,
   anularRegistroAnterior,
   fijarFechaDeIngreso,

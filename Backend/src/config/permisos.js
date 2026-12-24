@@ -92,6 +92,9 @@ const CATALOGO = {
       incapacidades: { rh: 'edicion' },
       calendario_ausencias: { rh: 'lectura', empleado: 'lectura' },
       vacaciones_ajustes: { rh: 'edicion' },
+      // Rebanada 166: confirmar que se repusieron las horas, sin poder aprobar. Ningún rol la tiene por omisión: el rol
+      // `rh` ya lo hace desde «Aprobaciones»; un empleado la recibe por excepción (la única útil es «edicion»).
+      reposiciones: {},
     },
   },
 };
@@ -126,6 +129,7 @@ const ROLES_QUE_PUEDEN_RECIBIR = {
     aprobaciones: ['rh'],
     incapacidades: ['rh'],
     vacaciones_ajustes: ['rh'],
+    reposiciones: ['empleado'],
   },
 };
 
@@ -135,6 +139,7 @@ const ROLES_QUE_PUEDEN_RECIBIR = {
  */
 const SOLO_EDICION = {
   seguimiento: ['honorarios'],
+  rh: ['reposiciones'],
 };
 
 /**
@@ -167,6 +172,7 @@ const NOMBRE_SECCION_RESTRINGIDA = {
   aprobaciones: 'Aprobaciones',
   incapacidades: 'Incapacidades',
   vacaciones_ajustes: 'Ajustes de vacaciones',
+  reposiciones: 'Confirmar horas repuestas',
 };
 const ROL_EN_PLURAL = {
   administrador: 'administradores',
@@ -175,6 +181,7 @@ const ROL_EN_PLURAL = {
   administrativo: 'administrativos',
   usuarios_de_sistema: 'usuarios de sistema',
   rh: 'personal de Recursos Humanos',
+  empleado: 'empleados',
 };
 
 /**

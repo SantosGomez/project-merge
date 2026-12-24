@@ -132,6 +132,11 @@ const SECCIONES = Object.freeze({
       nombre: 'Ajustes de vacaciones',
       ayuda: 'Días de vacaciones y sus reglas. Solo personal de Recursos Humanos.',
     },
+    reposiciones: {
+      nombre: 'Confirmar horas repuestas',
+      ayuda:
+        'Marcar quién ya repuso las horas de su permiso, sin aprobar solicitudes ni ver el motivo.',
+    },
   },
 })
 
@@ -169,6 +174,9 @@ export const opcionesDeNivel = (modulo, rol, seccion, nivelActual) => {
  * @returns {string} Texto, o cadena vacía si la sección no necesita nota.
  */
 export const notaDeSeccion = (modulo, rol, seccion) => {
+  if (modulo === 'rh' && seccion === 'reposiciones' && rol === 'rh') {
+    return 'Con este rol ya se confirman las horas en el historial de «Aprobaciones»; no necesita este permiso.'
+  }
   if (!puedeRecibirSeccion(modulo, rol, seccion)) {
     const nivelDelRol = nivelPorOmision(modulo, rol, seccion)
     if (nivelDelRol !== 'sin_acceso') {

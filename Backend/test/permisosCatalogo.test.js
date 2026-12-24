@@ -193,6 +193,7 @@ describe('catálogo de permisos por sección', () => {
       'incapacidades',
       'calendario_ausencias',
       'vacaciones_ajustes',
+      'reposiciones',
     ]);
     assert.deepStrictEqual(CATALOGO.rh.roles, ['rh', 'empleado']);
     const esperado = {
@@ -202,6 +203,7 @@ describe('catálogo de permisos por sección', () => {
         incapacidades: 'edicion',
         calendario_ausencias: 'lectura',
         vacaciones_ajustes: 'edicion',
+        reposiciones: 'sin_acceso',
       },
       empleado: {
         mis_solicitudes: 'edicion',
@@ -209,6 +211,7 @@ describe('catálogo de permisos por sección', () => {
         incapacidades: 'sin_acceso',
         calendario_ausencias: 'lectura',
         vacaciones_ajustes: 'sin_acceso',
+        reposiciones: 'sin_acceso',
       },
     };
     for (const [rol, secciones] of Object.entries(esperado)) {
@@ -226,6 +229,9 @@ describe('catálogo de permisos por sección', () => {
     for (const seccion of ['mis_solicitudes', 'calendario_ausencias']) {
       assert.strictEqual(puedeRecibirSeccion('rh', 'empleado', seccion), true, seccion);
     }
+    // 166: «Confirmar horas repuestas» es para quien no aprueba; el rol rh ya lo hace desde «Aprobaciones».
+    assert.strictEqual(puedeRecibirSeccion('rh', 'empleado', 'reposiciones'), true);
+    assert.strictEqual(puedeRecibirSeccion('rh', 'rh', 'reposiciones'), false);
     assert.strictEqual(quienesPuedenRecibir('rh', 'aprobaciones'), 'personal de Recursos Humanos');
     assert.strictEqual(nombreSeccionRestringida('aprobaciones'), 'Aprobaciones');
   });
@@ -242,11 +248,11 @@ describe('catálogo de permisos por sección', () => {
 describe('secciones que solo admiten sin acceso o edición (119)', () => {
   test('solo «Honorarios» no admite lectura; el resto sí', () => {
     const { SOLO_EDICION, admiteLectura } = require('../src/config/permisos');
-    assert.deepStrictEqual(SOLO_EDICION, { seguimiento: ['honorarios'] });
+    assert.deepStrictEqual(SOLO_EDICION, { seguimiento: ['honorarios'], rh: ['reposiciones'] });
     assert.strictEqual(admiteLectura('seguimiento', 'honorarios'), false);
     for (const modulo of Object.keys(CATALOGO)) {
       for (const seccion of seccionesDe(modulo)) {
-        if (modulo === 'seguimiento' && seccion === 'honorarios') continue;
+        if (SOLO_EDICION[modulo]?.includes(seccion)) continue;
         assert.strictEqual(admiteLectura(modulo, seccion), true, `${modulo}/${seccion}`);
       }
     }

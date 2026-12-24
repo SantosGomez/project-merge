@@ -92,6 +92,8 @@ export const CATALOGO = {
       incapacidades: { rh: 'edicion' },
       calendario_ausencias: { rh: 'lectura', empleado: 'lectura' },
       vacaciones_ajustes: { rh: 'edicion' },
+      // Rebanada 166: ningún rol la tiene por omisión; un empleado la recibe por excepción.
+      reposiciones: {},
     },
   },
 }
@@ -134,6 +136,7 @@ export const ROLES_QUE_PUEDEN_RECIBIR = {
     aprobaciones: ['rh'],
     incapacidades: ['rh'],
     vacaciones_ajustes: ['rh'],
+    reposiciones: ['empleado'],
   },
 }
 
@@ -143,6 +146,7 @@ export const ROLES_QUE_PUEDEN_RECIBIR = {
  */
 export const SOLO_EDICION = {
   seguimiento: ['honorarios'],
+  rh: ['reposiciones'],
 }
 
 /** `false` si la sección no admite el nivel «lectura». */
@@ -155,6 +159,7 @@ const ROL_EN_PLURAL = {
   administrativo: 'administrativos',
   usuarios_de_sistema: 'usuarios de sistema',
   rh: 'personal de Recursos Humanos',
+  empleado: 'empleados',
 }
 
 /** Texto con quiénes pueden tener una sección restringida, p. ej. «administradores y contadores». */

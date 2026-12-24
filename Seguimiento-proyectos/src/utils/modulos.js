@@ -162,6 +162,15 @@ export const SECCIONES_RH = Object.freeze(
       'tune',
       'Ir a los ajustes de vacaciones',
     ],
+    [
+      'reposiciones',
+      'rh-horas-repuestas',
+      '/rh/horas-repuestas',
+      'Horas repuestas',
+      'Confirmar quién ya las repuso',
+      'more_time',
+      'Ir a horas repuestas',
+    ],
   ].map(([seccion, ruta, path, nombre, descripcion, icono, ariaLabel]) =>
     Object.freeze({ seccion, ruta, path, nombre, descripcion, icono, ariaLabel }),
   ),

@@ -31,12 +31,12 @@ describe('119: catálogo de secciones que solo admiten sin acceso o edición', (
     }
   })
 
-  it('solo «Honorarios» deja de admitir lectura; las demás secciones la siguen admitiendo', () => {
-    assert.deepEqual(SOLO_EDICION, { seguimiento: ['honorarios'] })
+  it('solo «Honorarios» y «Confirmar horas repuestas» no admiten lectura; las demás secciones la siguen admitiendo', () => {
+    assert.deepEqual(SOLO_EDICION, { seguimiento: ['honorarios'], rh: ['reposiciones'] })
     assert.equal(admiteLectura('seguimiento', 'honorarios'), false)
     for (const modulo of Object.keys(CATALOGO)) {
       for (const seccion of seccionesDe(modulo)) {
-        if (modulo === 'seguimiento' && seccion === 'honorarios') continue
+        if (SOLO_EDICION[modulo]?.includes(seccion)) continue
         assert.equal(admiteLectura(modulo, seccion), true, `${modulo}/${seccion}`)
       }
     }

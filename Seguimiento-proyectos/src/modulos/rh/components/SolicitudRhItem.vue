@@ -99,13 +99,15 @@ const props = defineProps({
   mostrarSolicitante: { type: Boolean, default: false },
   /** Muestra la casilla «Sí repuso las horas». */
   confirmaReposicion: { type: Boolean, default: false },
+  /** Oculta «Ver pase» a quien no puede abrirlo. */
+  sinPase: { type: Boolean, default: false },
 })
 const emit = defineEmits(['cambio'])
 
 const resolucion = computed(() => textoDeResolucion(props.solicitud))
 const vistoBueno = computed(() => textoDeVistoBueno(props.solicitud))
 const espera = computed(() => textoDeEspera(props.solicitud))
-const conPase = computed(() => puedeDescargarPase(props.solicitud))
+const conPase = computed(() => !props.sinPase && puedeDescargarPase(props.solicitud))
 const esVacaciones = computed(() => props.solicitud.tipo === 'vacaciones')
 const motivoElegido = computed(() => etiquetaDeMotivo(props.solicitud.tipo_motivo))
 const duracion = computed(() =>

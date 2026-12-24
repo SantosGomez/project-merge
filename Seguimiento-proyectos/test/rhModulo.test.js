@@ -52,6 +52,7 @@ const COMO_RH = {
   incapacidades: 'edicion',
   calendario_ausencias: 'lectura',
   vacaciones_ajustes: 'edicion',
+  reposiciones: 'sin_acceso',
 }
 const COMO_EMPLEADO = {
   mis_solicitudes: 'edicion',
@@ -59,6 +60,7 @@ const COMO_EMPLEADO = {
   incapacidades: 'sin_acceso',
   calendario_ausencias: 'lectura',
   vacaciones_ajustes: 'sin_acceso',
+  reposiciones: 'sin_acceso',
 }
 
 describe('139: catálogo de Recursos Humanos en el frontend', () => {
@@ -194,7 +196,7 @@ describe('139: diálogo «Permisos» con Recursos Humanos', () => {
     const cuerpo = cuerpoParaGuardar(original, form)
     assert.equal(cuerpo.modulos[0].modulo, 'rh')
     assert.equal(cuerpo.modulos[0].rol, 'rh')
-    assert.equal(cuerpo.modulos[0].secciones.length, 5)
+    assert.equal(cuerpo.modulos[0].secciones.length, 6)
   })
 
   it('quitar el acceso manda rol null; sin acceso y sin cambios no manda nada', () => {

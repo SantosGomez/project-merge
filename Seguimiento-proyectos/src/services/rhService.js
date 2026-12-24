@@ -129,6 +129,16 @@ export const crearRhService = (opciones = {}) => {
   }
 
   /**
+   * GET /rh/reposiciones?estado=...: permisos aprobados con horas por reponer, sin su motivo.
+   * @param {'pendiente'|'historial'} estado - por confirmar o ya confirmadas.
+   * @returns {Promise<Array<Object>>}
+   */
+  const listarReposiciones = async (estado) => {
+    const { data } = await api.get('/rh/reposiciones', { params: { estado } })
+    return comoLista(data, 'las horas por reponer')
+  }
+
+  /**
    * PATCH /rh/vacaciones/empleados/:id/datos: área y encargado de una persona.
    * @param {number|string} id
    * @param {{ area: string|null, encargado_id: number|null }} datos
@@ -228,6 +238,19 @@ export const crearRhService = (opciones = {}) => {
    */
   const registrarHistorial = async (id, cuerpo) => {
     const { data } = await api.post(`/rh/vacaciones/empleados/${id}/historial`, cuerpo)
+    return data
+  }
+
+  /**
+   * POST /rh/vacaciones/empleados/:id/kardex: importa un kardex ya leído; con `ensayo: true` solo dice qué pasaría.
+   * @param {number|string} id - Persona.
+   * @param {{ ensayo: boolean, reemplazar_ingreso: boolean, fecha_ingreso: string, registros: Array<Object> }} cuerpo
+   * @returns {Promise<{ ingreso: Object, registros: Array<Object>, totales: Object }>}
+   */
+  const importarKardex = async (id, cuerpo) => {
+    const { data } = await api.post(`/rh/vacaciones/empleados/${id}/kardex`, cuerpo)
+    if (!Array.isArray(data?.registros) || !data.ingreso || !data.totales)
+      throw crearErrorInesperado('el kardex importado')
     return data
   }
 
@@ -336,6 +359,7 @@ export const crearRhService = (opciones = {}) => {
     darVistoBueno,
     cambiarEncargado,
     confirmarReposicion,
+    listarReposiciones,
     guardarDatosPersona,
     obtenerEquipo,
     listarAreas,
@@ -345,6 +369,7 @@ export const crearRhService = (opciones = {}) => {
     obtenerSaldo,
     obtenerKardex,
     registrarHistorial,
+    importarKardex,
     anularHistorial,
     listarEmpleados,
     fijarIngreso,
@@ -365,10 +390,12 @@ export const listarMiEquipo = servicioPorDefecto.listarMiEquipo
 export const darVistoBueno = servicioPorDefecto.darVistoBueno
 export const cambiarEncargado = servicioPorDefecto.cambiarEncargado
 export const confirmarReposicion = servicioPorDefecto.confirmarReposicion
+export const listarReposiciones = servicioPorDefecto.listarReposiciones
 export const guardarDatosPersona = servicioPorDefecto.guardarDatosPersona
 export const obtenerSaldo = servicioPorDefecto.obtenerSaldo
 export const obtenerKardex = servicioPorDefecto.obtenerKardex
 export const registrarHistorial = servicioPorDefecto.registrarHistorial
+export const importarKardex = servicioPorDefecto.importarKardex
 export const anularHistorial = servicioPorDefecto.anularHistorial
 export const obtenerEquipo = servicioPorDefecto.obtenerEquipo
 export const listarAreas = servicioPorDefecto.listarAreas

@@ -149,6 +149,93 @@ describe('quién confirma', () => {
   });
 });
 
+// Rebanada 166: «Confirmar horas repuestas», que un empleado del módulo recibe por excepción en Ajustes.
+describe('con el permiso «Confirmar horas repuestas»', () => {
+  const lista = (quien, estado) => pedir(quien, 'GET', `/rh/reposiciones?estado=${estado}`);
+  const ids = (r) => r.body.solicitudes.map((s) => s.id);
+
+  before(async () => {
+    await nuevaCuenta('recepcion', 'recepcionista', 'empleado');
+  });
+
+  test('sin el permiso no abre la lista ni confirma; al quitarlo, tampoco', async () => {
+    const id = await guardar('ana');
+    assert.strictEqual((await lista('recepcion', 'pendiente')).statusCode, 403);
+    assert.strictEqual((await marcar('recepcion', id)).statusCode, 404);
+    await conNivel('recepcion', 'reposiciones', 'edicion');
+    assert.strictEqual((await lista('recepcion', 'pendiente')).statusCode, 200);
+    await sinExcepciones('recepcion');
+    assert.strictEqual((await lista('recepcion', 'pendiente')).statusCode, 403);
+    assert.strictEqual((await marcar('recepcion', id)).statusCode, 404);
+  });
+
+  test('confirma y desmarca la de cualquiera, y la solicitud pasa de una lista a la otra', async () => {
+    await conNivel('recepcion', 'reposiciones', 'edicion');
+    const id = await guardar('ana');
+    assert.ok(ids(await lista('recepcion', 'pendiente')).includes(id));
+    assert.ok(!ids(await lista('recepcion', 'historial')).includes(id));
+
+    const r = await marcar('recepcion', id);
+    assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
+    assert.strictEqual((await fila(id)).reposicion_confirmada_por, cuentas.recepcion.id);
+    assert.ok(!ids(await lista('recepcion', 'pendiente')).includes(id));
+    assert.ok(ids(await lista('recepcion', 'historial')).includes(id));
+
+    assert.strictEqual((await marcar('recepcion', id, false)).statusCode, 200);
+    assert.strictEqual((await fila(id)).reposicion_confirmada_en, null);
+  });
+
+  test('basta ese permiso aunque no tenga «Mis solicitudes»', async () => {
+    await conNivel('recepcion', 'reposiciones', 'edicion');
+    await conNivel('recepcion', 'mis_solicitudes', 'sin_acceso');
+    try {
+      assert.strictEqual((await marcar('recepcion', await guardar('ana'))).statusCode, 200);
+    } finally {
+      await sinExcepciones('recepcion');
+    }
+  });
+
+  test('solo salen permisos aprobados con horas por reponer; lo demás responde como inexistente', async () => {
+    await conNivel('recepcion', 'reposiciones', 'edicion');
+    const fuera = [await guardar('ana', { repone: null })];
+    for (const estado of ['pendiente', 'rechazada', 'cancelada']) fuera.push(await guardar('ana', { estado }));
+    const vistas = [...ids(await lista('recepcion', 'pendiente')), ...ids(await lista('recepcion', 'historial'))];
+    for (const id of fuera) {
+      assert.ok(!vistas.includes(id));
+      assert.strictEqual((await marcar('recepcion', id)).statusCode, 404);
+    }
+  });
+
+  test('la propia no sale ni se puede confirmar', async () => {
+    await conNivel('recepcion', 'reposiciones', 'edicion');
+    const id = await guardar('recepcion');
+    assert.ok(!ids(await lista('recepcion', 'pendiente')).includes(id));
+    assert.strictEqual((await marcar('recepcion', id)).statusCode, 403);
+    assert.strictEqual((await fila(id)).reposicion_confirmada_en, null);
+  });
+
+  test('nunca recibe el motivo ni la descripción del permiso, ni en la lista ni al confirmar', async () => {
+    await conNivel('recepcion', 'reposiciones', 'edicion');
+    const id = await guardar('ana');
+    const enLista = (await lista('recepcion', 'pendiente')).body.solicitudes.find((s) => s.id === id);
+    const alConfirmar = (await marcar('recepcion', id)).body.solicitud;
+    for (const s of [enLista, alConfirmar]) {
+      assert.strictEqual(s.nombre_solicitante, cuentas.ana.nombre);
+      assert.strictEqual(s.reposicion_hora_inicio, '17:00');
+      for (const campo of ['motivo', 'tipo_motivo', 'motivo_rechazo']) assert.ok(!(campo in s), campo);
+    }
+  });
+
+  test('no abre las aprobaciones ni el pase, y un estado desconocido da 400', async () => {
+    await conNivel('recepcion', 'reposiciones', 'edicion');
+    const id = await guardar('ana');
+    assert.strictEqual((await pedir('recepcion', 'GET', '/rh/solicitudes?estado=historial')).statusCode, 403);
+    assert.strictEqual((await pedir('recepcion', 'PATCH', `/rh/solicitudes/${id}/resolver`, { decision: 'aprobar' })).statusCode, 403);
+    assert.strictEqual((await pedir('recepcion', 'GET', `/rh/solicitudes/${id}/pase`)).statusCode, 404);
+    assert.strictEqual((await lista('recepcion', 'todas')).statusCode, 400);
+  });
+});
+
 describe('cuándo se puede', () => {
   test('antes del día de la reposición, 409; ese día y después, sí', async () => {
     const manana = await guardar('ana', { repone: enDias(1) });

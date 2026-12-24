@@ -271,6 +271,8 @@ const MATRIZ = [
   ['PATCH', '/rh/solicitudes/:x/encargado', [ADMIN], {}],
   // 164: horas repuestas. Cuerpo vacío: 400
   ['PATCH', '/rh/solicitudes/:x/reposicion', [ADMIN], {}],
+  // El administrador confirma desde «Aprobaciones»: esta sección solo se da por excepción a un empleado (rebanada 166)
+  ['GET', '/rh/reposiciones', []],
   ['PATCH', '/rh/vacaciones/empleados/:x/datos', [ADMIN], {}],
   // 163: equipos y áreas. Cuerpo vacío: agregar y editar dan 400; borrar un id que no existe da 404
   ['GET', '/rh/equipo', [ADMIN]],
@@ -286,6 +288,7 @@ const MATRIZ = [
   ['GET', '/rh/vacaciones/kardex', [ADMIN]],
   ['GET', '/rh/vacaciones/empleados/:x/kardex', [ADMIN]],
   ['POST', '/rh/vacaciones/empleados/:x/historial', [ADMIN], {}],
+  ['POST', '/rh/vacaciones/empleados/:x/kardex', [ADMIN], {}],
   ['PATCH', '/rh/vacaciones/historial/:x/anular', [ADMIN], {}],
   ['GET', '/rh/vacaciones/politica', [ADMIN]],
   ['PATCH', '/rh/vacaciones/politica/:x', [ADMIN], {}],

@@ -2,10 +2,10 @@ const RhModel = require('../models/RhModel');
 const { buildError } = require('../utils/errorUtils');
 const bitacora = require('../utils/bitacoraSeguridad');
 const { formatLocalDate, nowLocal } = require('../utils/dateUtils');
-const { validarRegistroAnterior } = require('../utils/rhVacaciones');
+const { validarRegistroAnterior, validarKardexImportado } = require('../utils/rhVacaciones');
 const { nivelDeSeccion } = require('../middlewares/permisos');
 
-/** Kardex de vacaciones e historial anterior al sistema (rebanada 165). */
+/** Kardex de vacaciones, historial anterior al sistema (rebanada 165) e importación del kardex (rebanada 167). */
 
 /** Id de la ruta como entero positivo, o null. */
 const idDeLaRuta = (req) => (/^\d{1,10}$/.test(req.params.id) ? Number(req.params.id) : null);
@@ -79,6 +79,61 @@ async function registrar(req, res) {
   return res.status(201).json({ id: resultado.id });
 }
 
+/** Por qué no se puede poner la fecha de ingreso del kardex. */
+const INGRESO_RECHAZADO = {
+  vacaciones_antes: [
+    'La persona tiene vacaciones registradas antes de la fecha de ingreso del kardex',
+    'Revisa que sea la persona correcta y corrige primero esas vacaciones',
+  ],
+  saldo_negativo: [
+    'Con la fecha de ingreso del kardex, sus vacaciones ya registradas no caben',
+    'Revisa que sea la persona correcta y su kardex en el sistema',
+  ],
+};
+
+/**
+ * POST /rh/vacaciones/empleados/:id/kardex — Importar la fecha de ingreso y las vacaciones de un kardex que ya leyó el
+ * navegador (edición de «Ajustes de vacaciones»). Con `ensayo: true` responde lo mismo sin guardar.
+ */
+async function importar(req, res) {
+  if (idDeLaRuta(req) === Number(req.user.id)) {
+    return res
+      .status(403)
+      .json(buildError('No puedes importar tu propio kardex', 'las vacaciones', 'Pide a otra persona de Recursos Humanos que lo haga'));
+  }
+  const id = await personaDeLaRuta(req);
+  if (id === null) return res.status(404).json(sinPersona());
+  const ahora = nowLocal();
+  const { error, datos } = validarKardexImportado(req.body, ahora);
+  if (error) return res.status(400).json(error);
+  const registros = datos.registros.map((registro) => {
+    const revisado = validarRegistroAnterior(registro, ahora);
+    return revisado.error ? { mensaje: revisado.error.mensaje } : { datos: revisado.datos };
+  });
+  const resultado = await RhModel.importarKardex(id, { ...datos, registros }, req.user.id, formatLocalDate(ahora), ahora);
+  if (resultado.motivo) {
+    const [queOcurrio, queHacer] = INGRESO_RECHAZADO[resultado.motivo];
+    return res.status(409).json(buildError(queOcurrio, 'el kardex importado', queHacer));
+  }
+  if (!datos.ensayo) {
+    bitacora.registrar('rh_kardex_importado', req, {
+      usuario_id: id,
+      nuevos: resultado.registros.filter((r) => r.resultado === 'nuevo').length,
+      cambio_ingreso: resultado.ingreso.anterior !== resultado.ingreso.final,
+    });
+  }
+  return res.json({
+    ensayo: datos.ensayo,
+    ingreso: resultado.ingreso,
+    registros: resultado.registros.map(({ resultado: que, motivo, mensaje }) =>
+      que === 'rechazado'
+        ? { resultado: que, mensaje: mensaje ?? buildError(RECHAZOS[motivo][1], 'el historial de vacaciones', RECHAZOS[motivo][2]).mensaje }
+        : { resultado: que }
+    ),
+    totales: resultado.totales,
+  });
+}
+
 /** PATCH /rh/vacaciones/historial/:id/anular — Anula un registro anterior (edición de «Ajustes de vacaciones»). */
 async function anular(req, res) {
   const id = idDeLaRuta(req);
@@ -106,4 +161,4 @@ async function anular(req, res) {
   return res.json({ ok: true });
 }
 
-module.exports = { verPropio, verDePersona, registrar, anular };
+module.exports = { verPropio, verDePersona, registrar, importar, anular };

@@ -14,6 +14,7 @@ const {
   darVistoBueno,
   cambiarEncargado,
   confirmarReposicion,
+  listarReposiciones,
   fijarDatosDePersona,
   saldoPropio,
   listarEmpleados,
@@ -69,9 +70,14 @@ router.patch('/solicitudes/:id/visto-bueno', authenticateToken, editarMisSolicit
 // PATCH /rh/solicitudes/:id/encargado — RH cambia o quita al encargado (edición de Aprobaciones)
 router.patch('/solicitudes/:id/encargado', authenticateToken, editarAprobaciones, asyncHandler(cambiarEncargado));
 
+// GET /rh/reposiciones?estado=pendiente|historial — Permisos con horas por reponer (edición de Confirmar horas repuestas, rebanada 166)
+const confirmarHoras = requierePermiso('rh', 'reposiciones', 'edicion', MENSAJE_SIN_PERMISO);
+router.get('/reposiciones', authenticateToken, confirmarHoras, asyncHandler(listarReposiciones));
+
 // PATCH /rh/solicitudes/:id/reposicion — Confirmar que se repusieron las horas (rebanada 164): el encargado, con edición
-// de Mis solicitudes, o RH, con edición de Aprobaciones; quién puede con cuál, en el controlador
-const editarReposicion = requierePermiso('rh', ['mis_solicitudes', 'aprobaciones'], 'edicion', MENSAJE_SIN_PERMISO);
+// de Mis solicitudes; RH, con edición de Aprobaciones, o quien tiene Confirmar horas repuestas; quién puede con cuál, en
+// el controlador
+const editarReposicion = requierePermiso('rh', ['mis_solicitudes', 'aprobaciones', 'reposiciones'], 'edicion', MENSAJE_SIN_PERMISO);
 router.patch('/solicitudes/:id/reposicion', authenticateToken, editarReposicion, asyncHandler(confirmarReposicion));
 
 // Áreas y equipos (rebanada 163)
@@ -114,6 +120,9 @@ router.get('/vacaciones/empleados/:id/kardex', authenticateToken, verVacacionesA
 
 // POST /rh/vacaciones/empleados/:id/historial — Registrar vacaciones ya tomadas (edición)
 router.post('/vacaciones/empleados/:id/historial', authenticateToken, editarVacacionesAjustes, asyncHandler(kardex.registrar));
+
+// POST /rh/vacaciones/empleados/:id/kardex — Importar un kardex leído en el navegador, con ensayo (edición, rebanada 167)
+router.post('/vacaciones/empleados/:id/kardex', authenticateToken, editarVacacionesAjustes, asyncHandler(kardex.importar));
 
 // PATCH /rh/vacaciones/historial/:id/anular — Anular un registro anterior (edición)
 router.patch('/vacaciones/historial/:id/anular', authenticateToken, editarVacacionesAjustes, asyncHandler(kardex.anular));

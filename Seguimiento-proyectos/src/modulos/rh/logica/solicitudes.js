@@ -142,6 +142,8 @@ export const confirmacionDeReposicion = (solicitud, hoy = new Date()) => {
  */
 export const textoDeResolucion = (solicitud) => {
   if (solicitud.estado !== 'aprobada' && solicitud.estado !== 'rechazada') return ''
+  // Sin quién ni cuándo («Horas repuestas») solo repetiría la etiqueta del estado.
+  if (!solicitud.nombre_resuelto_por && !solicitud.resuelto_en) return ''
   const quien = solicitud.nombre_resuelto_por ? ` por ${solicitud.nombre_resuelto_por}` : ''
   const cuando = solicitud.resuelto_en ? ` el ${fechaParaFormulario(solicitud.resuelto_en)}` : ''
   return `${etiquetaEstadoSolicitud(solicitud.estado)}${quien}${cuando}`

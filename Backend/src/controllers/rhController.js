@@ -404,9 +404,37 @@ async function cambiarEncargado(req, res) {
   return res.json({ solicitud });
 }
 
+/** Lo que ve quien solo confirma horas (rebanada 166): sin el motivo ni la descripción, que pueden ser de salud. */
+const CAMPOS_DE_REPOSICION = [
+  'id',
+  'usuario_id',
+  'nombre_solicitante',
+  'tipo',
+  'estado',
+  'fecha_inicio',
+  'fecha_fin',
+  'hora_inicio',
+  'hora_fin',
+  'reposicion_fecha',
+  'reposicion_hora_inicio',
+  'reposicion_hora_fin',
+  'reposicion_confirmada_en',
+  'nombre_reposicion_confirmada_por',
+];
+const soloReposicion = (solicitud) => Object.fromEntries(CAMPOS_DE_REPOSICION.map((campo) => [campo, solicitud[campo]]));
+
+/** GET /rh/reposiciones?estado=pendiente|historial — Horas por confirmar o ya confirmadas (edición de «Confirmar horas repuestas»). */
+async function listarReposiciones(req, res) {
+  const vista = vistaPedida(req);
+  if (!vista) return res.status(400).json(sinVista('las horas por reponer'));
+  const solicitudes = await RhModel.listarReposiciones(Number(req.user.id), vista);
+  return res.json({ solicitudes: solicitudes.map(soloReposicion) });
+}
+
 /**
  * PATCH /rh/solicitudes/:id/reposicion — Confirma (o quita) que la persona repuso las horas (rebanada 164). Puede su
- * encargado guardado con edición en «Mis solicitudes» o quien tiene edición en «Aprobaciones»; nadie la suya.
+ * encargado guardado con edición en «Mis solicitudes», quien tiene edición en «Aprobaciones» o quien tiene «Confirmar
+ * horas repuestas» (rebanada 166: solo las que salen en su lista); nadie la suya.
  */
 async function confirmarReposicion(req, res) {
   const cumplida = req.body && typeof req.body === 'object' ? req.body.cumplida : undefined;
@@ -419,7 +447,11 @@ async function confirmarReposicion(req, res) {
   const esRh = (await nivelDeSeccion(req, 'aprobaciones', 'rh')) === 'edicion';
   const esSuEncargado =
     existente?.encargado_id === yo && (await nivelDeSeccion(req, 'mis_solicitudes', 'rh')) === 'edicion';
-  if (!existente || (!esRh && (!esSuEncargado || existente.usuario_id === yo))) {
+  const soloConfirma =
+    existente?.estado === 'aprobada' &&
+    Boolean(existente.reposicion_fecha) &&
+    (await nivelDeSeccion(req, 'reposiciones', 'rh')) === 'edicion';
+  if (!existente || (!esRh && !soloConfirma && (!esSuEncargado || existente.usuario_id === yo))) {
     return res.status(404).json(noEncontrada());
   }
   if (existente.usuario_id === yo) {
@@ -446,7 +478,8 @@ async function confirmarReposicion(req, res) {
       .json(buildError('Otra persona ya cambió esta casilla', 'la reposición', 'Actualiza la lista para ver su estado actual'));
   }
   bitacora.registrar('rh_reposicion', req, { solicitud_id: id, cumplida });
-  return res.json({ solicitud: await RhModel.buscarPorId(id) });
+  const solicitud = await RhModel.buscarPorId(id);
+  return res.json({ solicitud: esRh || esSuEncargado ? solicitud : soloReposicion(solicitud) });
 }
 
 /** PATCH /rh/vacaciones/empleados/:id/datos — RH captura el área y el encargado (edición de «Ajustes de vacaciones»). */
@@ -598,6 +631,7 @@ module.exports = {
   darVistoBueno,
   cambiarEncargado,
   confirmarReposicion,
+  listarReposiciones,
   fijarDatosDePersona,
   saldoPropio,
   listarEmpleados,
