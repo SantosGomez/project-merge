@@ -163,7 +163,8 @@ describe('fecha de ingreso', () => {
     assert.strictEqual(s.anios_cumplidos, 5);
     // Con periodos anuales los de 1 a 3 años atrás ya caducaron (18 meses): solo siguen vigentes el 4 y el 5.
     assert.strictEqual(s.ganados, 18 + 20);
-    assert.strictEqual(s.caducados, 12 + 14 + 16);
+    // El año 1 trae 6 días si su aniversario es anterior a 2023 (rebanada 165): depende del día en que corra.
+    assert.strictEqual(s.caducados, (hace(4) < '2023-01-01' ? 6 : 12) + 14 + 16);
     assert.strictEqual(s.disponibles, 38);
     assert.strictEqual(s.periodos.length, 5);
     assert.strictEqual(s.proximo_aniversario.dias, 22);

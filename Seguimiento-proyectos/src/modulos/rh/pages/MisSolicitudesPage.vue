@@ -101,7 +101,12 @@
         página para intentarlo de nuevo.
       </p>
 
-      <SaldoVacacionesCard v-if="saldo" :saldo="saldo" class="rh-pagina__saldo" />
+      <SaldoVacacionesCard
+        v-if="saldo"
+        :saldo="saldo"
+        class="rh-pagina__saldo"
+        @ver-kardex="dialogoKardex = true"
+      />
 
       <div
         v-if="cargando"
@@ -148,6 +153,7 @@
     </template>
 
     <SolicitudPermisoDialog v-model="dialogoAbierto" @creada="cargar(true)" />
+    <KardexVacacionesDialog v-model="dialogoKardex" />
     <SolicitudVacacionesDialog
       v-model="dialogoVacaciones"
       :disponibles="saldo?.disponibles ?? 0"
@@ -165,6 +171,7 @@ import { useRoute, useRouter } from 'vue-router'
 import EmptyState from '../../../components/EmptyState.vue'
 import PorAutorizar from '../components/PorAutorizar.vue'
 import ErrorState from '../../../components/ErrorState.vue'
+import KardexVacacionesDialog from '../components/KardexVacacionesDialog.vue'
 import SolicitudPermisoDialog from '../components/SolicitudPermisoDialog.vue'
 import SaldoVacacionesCard from '../components/SaldoVacacionesCard.vue'
 import SolicitudRhItem from '../components/SolicitudRhItem.vue'
@@ -197,6 +204,7 @@ const cargando = ref(true)
 const errorCarga = ref(null)
 const dialogoAbierto = ref(false)
 const dialogoVacaciones = ref(false)
+const dialogoKardex = ref(false)
 const saldo = ref(null)
 const cancelando = ref(null)
 const route = useRoute()

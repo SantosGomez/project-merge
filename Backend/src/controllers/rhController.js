@@ -530,6 +530,17 @@ async function fijarIngreso(req, res) {
       .status(404)
       .json(buildError('No se encontró a la persona', 'la fecha de ingreso', 'Actualiza la lista y vuelve a intentarlo'));
   }
+  if (resultado === 'vacaciones_antes') {
+    return res
+      .status(409)
+      .json(
+        buildError(
+          'La persona tiene vacaciones registradas antes de esa fecha',
+          'la fecha de ingreso',
+          'Revisa su kardex y corrige primero esas vacaciones, o elige una fecha anterior'
+        )
+      );
+  }
   if (resultado === 'saldo_negativo') {
     return res
       .status(409)

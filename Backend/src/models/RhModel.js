@@ -1,6 +1,6 @@
 const { query, conTransaccion } = require('../config/db');
-const { parseFechaInicio } = require('../utils/dateUtils');
-const { resumenDeSaldo, minimoDeLey } = require('../utils/rhVacaciones');
+const { parseFechaInicio, formatearFechaISO } = require('../utils/dateUtils');
+const { resumenDeSaldo, kardexDeVacaciones, antiguedad, minimoDeLey } = require('../utils/rhVacaciones');
 
 /** Solicitudes de permiso de Recursos Humanos (rebanada 140). */
 
@@ -94,9 +94,12 @@ async function buscarPorId(id, ejecutar = query) {
   return fila ?? null;
 }
 
+/** Las listas de solicitudes no muestran el historial capturado por RH (rebanada 165): se ve en el kardex. */
+const SIN_REGISTROS_ANTERIORES = 's.registro_anterior = 0';
+
 /** Solicitudes de una persona, de la más reciente a la más antigua. */
 async function listarDeUsuario(usuarioId) {
-  return seleccionar('WHERE s.usuario_id = ? ORDER BY s.id DESC', [usuarioId]);
+  return seleccionar(`WHERE s.usuario_id = ? AND ${SIN_REGISTROS_ANTERIORES} ORDER BY s.id DESC`, [usuarioId]);
 }
 
 /**
@@ -105,7 +108,8 @@ async function listarDeUsuario(usuarioId) {
  */
 async function listarParaAprobar(vista) {
   const pendientes = vista === 'pendiente';
-  return seleccionar(`WHERE s.estado ${pendientes ? "= 'pendiente'" : "<> 'pendiente'"} ORDER BY s.id ${pendientes ? 'ASC' : 'DESC'}`);
+  const estado = pendientes ? "= 'pendiente'" : "<> 'pendiente'";
+  return seleccionar(`WHERE s.estado ${estado} AND ${SIN_REGISTROS_ANTERIORES} ORDER BY s.id ${pendientes ? 'ASC' : 'DESC'}`);
 }
 
 /**
@@ -116,7 +120,8 @@ async function listarParaAprobar(vista) {
 async function listarDeEquipo(encargadoId, vista) {
   const pendientes = vista === 'pendiente';
   return seleccionar(
-    `WHERE s.encargado_id = ? AND ${pendientes ? '' : 'NOT '}(${ESPERA_AL_ENCARGADO}) ORDER BY s.id ${pendientes ? 'ASC' : 'DESC'}`,
+    `WHERE s.encargado_id = ? AND ${SIN_REGISTROS_ANTERIORES} AND ${pendientes ? '' : 'NOT '}(${ESPERA_AL_ENCARGADO})
+     ORDER BY s.id ${pendientes ? 'ASC' : 'DESC'}`,
     [encargadoId]
   );
 }
@@ -254,7 +259,8 @@ async function leerPolitica(ejecutar = query) {
 }
 
 /** Solicitudes de vacaciones que reservan saldo (pendientes y aprobadas), con su fecha de inicio, para repartirlas por periodo. */
-const SOLICITUDES_CON_SALDO = `SELECT id, DATE_FORMAT(fecha_inicio, '%Y-%m-%d') AS fecha_inicio, dias_habiles, estado FROM rh_solicitudes
+const SOLICITUDES_CON_SALDO = `SELECT id, DATE_FORMAT(fecha_inicio, '%Y-%m-%d') AS fecha_inicio,
+    DATE_FORMAT(fecha_fin, '%Y-%m-%d') AS fecha_fin, dias_habiles, estado, registro_anterior FROM rh_solicitudes
   WHERE tipo = 'vacaciones' AND estado IN ('pendiente', 'aprobada')`;
 
 /**
@@ -276,6 +282,75 @@ async function saldoDeVacaciones(usuarioId, hoy, ejecutar = query, cambio = {}) 
     solicitudes: [...solicitudes.map((f) => ({ ...f, dias_habiles: Number(f.dias_habiles) })), ...(cambio.agregar ?? [])],
     politica: await leerPolitica(ejecutar),
   });
+}
+
+/**
+ * Kardex de una persona a `hoy` (rebanada 165), con los mismos datos que su saldo.
+ * @returns {Promise<Object|null>} null si la cuenta no existe.
+ */
+async function kardexDe(usuarioId, hoy) {
+  const [persona] = await query(
+    "SELECT id, nombre, DATE_FORMAT(fecha_ingreso, '%Y-%m-%d') AS fecha_ingreso FROM usuarios WHERE id = ?",
+    [usuarioId]
+  );
+  if (!persona) return null;
+  const filas = await query(`${SOLICITUDES_CON_SALDO} AND usuario_id = ?`, [usuarioId]);
+  const ingreso = persona.fecha_ingreso ? parseFechaInicio(persona.fecha_ingreso) : null;
+  // La antigüedad se cuenta a la fecha, sin la hora.
+  const dia = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  return {
+    persona: { id: persona.id, nombre: persona.nombre },
+    fecha_ingreso: persona.fecha_ingreso,
+    antiguedad: ingreso ? antiguedad(ingreso, dia) : null,
+    al: formatearFechaISO(dia),
+    ...kardexDeVacaciones({
+      fechaIngreso: ingreso,
+      hoy: dia,
+      solicitudes: filas.map((f) => ({ ...f, dias_habiles: Number(f.dias_habiles) })),
+      politica: await leerPolitica(),
+    }),
+  };
+}
+
+/**
+ * Guarda vacaciones ya tomadas como aprobadas (rebanada 165), bajo el bloqueo de la cuenta.
+ * @returns {Promise<{ id: number }|{ motivo: 'sin_ingreso'|'antes_del_ingreso'|'traslape'|'saldo' }>}
+ */
+async function crearRegistroAnterior(usuarioId, datos, capturadoPor, fechaHora, hoy) {
+  return conTransaccion(async (ejecutar) => {
+    await ejecutar('SELECT id FROM usuarios WHERE id = ? FOR UPDATE', [usuarioId]);
+    const nuevo = { fecha_inicio: datos.fecha_inicio, dias_habiles: datos.dias_habiles, estado: 'aprobada' };
+    const saldo = await saldoDeVacaciones(usuarioId, hoy, ejecutar, { agregar: [nuevo] });
+    if (!saldo.fecha_ingreso) return { motivo: 'sin_ingreso' };
+    if (datos.fecha_inicio < saldo.fecha_ingreso) return { motivo: 'antes_del_ingreso' };
+    if (await hayChoque(ejecutar, usuarioId, { ...datos, hora_inicio: null, hora_fin: null })) return { motivo: 'traslape' };
+    if (saldo.sin_cubrir > 0) return { motivo: 'saldo' };
+    const resultado = await ejecutar(
+      `INSERT INTO rh_solicitudes
+         (usuario_id, tipo, fecha_inicio, fecha_fin, motivo, dias_habiles, estado, resuelto_por, resuelto_en, registro_anterior)
+       VALUES (?, 'vacaciones', ?, ?, '', ?, 'aprobada', ?, ?, 1)`,
+      [usuarioId, datos.fecha_inicio, datos.fecha_fin, datos.dias_habiles, capturadoPor, fechaHora]
+    );
+    return { id: resultado.insertId };
+  });
+}
+
+/** El registro anterior con ese id (de quién es y en qué estado está), o null. */
+async function buscarRegistroAnterior(id) {
+  const [fila] = await query('SELECT usuario_id, estado FROM rh_solicitudes WHERE id = ? AND registro_anterior = 1', [id]);
+  return fila ?? null;
+}
+
+/**
+ * Anula un registro anterior: queda cancelado, no se borra. UPDATE condicional.
+ * @returns {Promise<boolean>} false si ya estaba anulado.
+ */
+async function anularRegistroAnterior(id) {
+  const r = await query(
+    "UPDATE rh_solicitudes SET estado = 'cancelada' WHERE id = ? AND registro_anterior = 1 AND estado = 'aprobada'",
+    [id]
+  );
+  return r.affectedRows === 1;
 }
 
 /**
@@ -352,13 +427,18 @@ async function listarEmpleadosConSaldo(hoy) {
 }
 
 /**
- * Fija o limpia la fecha de ingreso. Bajo el bloqueo de la cuenta revisa que todas sus solicitudes sigan cabiendo.
- * @returns {Promise<'ok'|'no_existe'|'saldo_negativo'>}
+ * Fija o limpia la fecha de ingreso. Bajo el bloqueo de la cuenta revisa que ninguna de sus vacaciones empiece antes y
+ * que todas sigan cabiendo.
+ * @returns {Promise<'ok'|'no_existe'|'vacaciones_antes'|'saldo_negativo'>}
  */
 async function fijarFechaDeIngreso(usuarioId, fechaIngreso, hoy) {
   return conTransaccion(async (ejecutar) => {
     const bloqueada = await ejecutar('SELECT id FROM usuarios WHERE id = ? FOR UPDATE', [usuarioId]);
     if (bloqueada.length === 0) return 'no_existe';
+    if (fechaIngreso) {
+      const anteriores = await ejecutar(`${SOLICITUDES_CON_SALDO} AND usuario_id = ? AND fecha_inicio < ? LIMIT 1`, [usuarioId, fechaIngreso]);
+      if (anteriores.length > 0) return 'vacaciones_antes';
+    }
     const saldo = await saldoDeVacaciones(usuarioId, hoy, ejecutar, { fechaIngreso });
     if (saldo.sin_cubrir > 0) return 'saldo_negativo';
     await ejecutar('UPDATE usuarios SET fecha_ingreso = ? WHERE id = ?', [fechaIngreso, usuarioId]);
@@ -586,6 +666,10 @@ module.exports = {
   saldoDeVacaciones,
   crearVacacionesSinTraslape,
   listarEmpleadosConSaldo,
+  kardexDe,
+  crearRegistroAnterior,
+  buscarRegistroAnterior,
+  anularRegistroAnterior,
   fijarFechaDeIngreso,
   listarPolitica,
   fijarDiasDeTramo,

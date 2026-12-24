@@ -22,6 +22,7 @@ const {
   fijarTramo,
 } = require('../controllers/rhController');
 const areas = require('../controllers/rhAreasController');
+const kardex = require('../controllers/rhKardexController');
 const incapacidades = require('../controllers/rhIncapacidadesController');
 const calendario = require('../controllers/rhCalendarioController');
 const { asyncHandler } = require('../utils/asyncHandler');
@@ -103,6 +104,19 @@ router.get('/vacaciones/politica', authenticateToken, verVacacionesAjustes, asyn
 
 // PATCH /rh/vacaciones/politica/:anios_desde — Cambiar los días de un tramo (edición)
 router.patch('/vacaciones/politica/:anios_desde', authenticateToken, editarVacacionesAjustes, asyncHandler(fijarTramo));
+
+// Kardex e historial anterior (rebanada 165)
+// GET /rh/vacaciones/kardex — El propio (lectura de Mis solicitudes)
+router.get('/vacaciones/kardex', authenticateToken, verMisSolicitudes, asyncHandler(kardex.verPropio));
+
+// GET /rh/vacaciones/empleados/:id/kardex — El de una persona (lectura de Ajustes de vacaciones)
+router.get('/vacaciones/empleados/:id/kardex', authenticateToken, verVacacionesAjustes, asyncHandler(kardex.verDePersona));
+
+// POST /rh/vacaciones/empleados/:id/historial — Registrar vacaciones ya tomadas (edición)
+router.post('/vacaciones/empleados/:id/historial', authenticateToken, editarVacacionesAjustes, asyncHandler(kardex.registrar));
+
+// PATCH /rh/vacaciones/historial/:id/anular — Anular un registro anterior (edición)
+router.patch('/vacaciones/historial/:id/anular', authenticateToken, editarVacacionesAjustes, asyncHandler(kardex.anular));
 
 // Incapacidades (rebanada 142): las registra solo RH, sin aprobación y sin borrado
 // GET /rh/incapacidades?usuario_id=&anio= — Lista (lectura de Incapacidades)

@@ -1199,6 +1199,10 @@ async function migrarRh() {
   await query(
     'ALTER TABLE rh_solicitudes ADD FOREIGN KEY IF NOT EXISTS fk_rh_solicitudes_reposicion (reposicion_confirmada_por) REFERENCES usuarios(id) ON DELETE SET NULL'
   );
+  // Rebanada 165: vacaciones tomadas antes de usar el sistema, capturadas por RH.
+  if (!(await columnaExiste('rh_solicitudes', 'registro_anterior'))) {
+    await query('ALTER TABLE rh_solicitudes ADD COLUMN registro_anterior TINYINT(1) NOT NULL DEFAULT 0');
+  }
   // 161: la llave de la persona pasa de CASCADE a RESTRICT. MariaDB no la cambia en un solo ALTER; si el proceso se
   // cortó entre los dos, el siguiente arranque la vuelve a crear.
   const [llave] = await query(

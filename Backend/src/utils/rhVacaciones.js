@@ -50,6 +50,12 @@ function minimoDeLey(aniosDesde) {
   return tramo ? tramo.dias : null;
 }
 
+/** Los aniversarios anteriores a esta fecha usan la tabla de la ley de entonces (rebanada 165). */
+const INICIO_DE_LA_LEY_ACTUAL = '2023-01-01';
+
+/** Días del año de servicio `anios` con la ley anterior a 2023: 6, 8, 10, 12; 14 del 5 al 9 y 2 más cada 5 años. */
+const diasAntesDe2023 = (anios) => (anios <= 4 ? 4 + 2 * anios : 14 + 2 * Math.floor((anios - 5) / 5));
+
 /** Meses que dura un periodo después de su aniversario: 6 para concederlas (LFT art. 81) y 1 año de prescripción (art. 516). */
 const MESES_DE_VIGENCIA = 18;
 
@@ -73,7 +79,8 @@ function periodosDeServicio(ingreso, hoy, politica = TABLA_LFT) {
     const desde = aniversario(ingreso, numero);
     periodos.push({
       numero,
-      dias: diasDelAnio(numero, politica),
+      // La política del despacho no cambia lo anterior a la ley actual.
+      dias: formatearFechaISO(desde) < INICIO_DE_LA_LEY_ACTUAL ? diasAntesDe2023(numero) : diasDelAnio(numero, politica),
       desde: formatearFechaISO(desde),
       caduca: formatearFechaISO(sumarMeses(desde, MESES_DE_VIGENCIA)),
     });
@@ -172,6 +179,83 @@ function resumenDeSaldo({ fechaIngreso, hoy, solicitudes, politica = TABLA_LFT }
   };
 }
 
+const DIA_EN_MS = 24 * 60 * 60 * 1000;
+/** Días de calendario de `desde` a `hasta` (redondeado: un cambio de horario no cuenta). */
+const diasEntre = (desde, hasta) => Math.round((hasta - desde) / DIA_EN_MS);
+const aDosDecimales = (numero) => Math.round(numero * 100) / 100;
+
+/** Tiempo desde el ingreso en años, meses y días cumplidos. */
+function antiguedad(ingreso, hoy) {
+  const anios = aniosCumplidos(ingreso, hoy);
+  const base = aniversario(ingreso, anios);
+  let meses = 0;
+  while (sumarMeses(base, meses + 1) <= hoy) meses += 1;
+  return { anios, meses, dias: diasEntre(sumarMeses(base, meses), hoy) };
+}
+
+/** Días del año de servicio en curso que ya van corridos (contando hoy), sin poder pedirse. */
+function proporcionDelAnio(ingreso, hoy, politica) {
+  const anios = aniosCumplidos(ingreso, hoy);
+  const desde = aniversario(ingreso, anios);
+  const hasta = aniversario(ingreso, anios + 1);
+  const dias = proximoAniversario(ingreso, hoy, politica).dias;
+  return aDosDecimales((dias * (diasEntre(desde, hoy) + 1)) / diasEntre(desde, hasta));
+}
+
+/** Orden de los renglones de un mismo día. */
+const ORDEN_DEL_DIA = { ingreso: 0, aniversario: 1, vencidos: 2, vacaciones: 3 };
+
+/**
+ * Kardex de vacaciones (rebanada 165): los mismos datos y el mismo reparto que `resumenDeSaldo`, renglón por renglón.
+ * Siempre `totales.saldo - totales.pendientes === totales.disponibles`.
+ * @param {Object} datos - Como `resumenDeSaldo`; cada solicitud trae además `fecha_fin` y `registro_anterior`.
+ * @returns {{ renglones: Array, totales: Object, informativos: { proporcion: number|null, prima_estimada: number|null } }}
+ */
+function kardexDeVacaciones({ fechaIngreso, hoy, solicitudes, politica = TABLA_LFT }) {
+  const resumen = resumenDeSaldo({ fechaIngreso, hoy, solicitudes, politica });
+  const conDerecho = resumen.periodos.reduce((total, p) => total + p.dias, 0);
+  const totales = {
+    con_derecho: conDerecho,
+    tomadas: resumen.tomados,
+    vencidos: resumen.caducados,
+    saldo: conDerecho - resumen.tomados - resumen.caducados,
+    pendientes: resumen.pendientes,
+    disponibles: resumen.disponibles,
+  };
+  if (!fechaIngreso) return { renglones: [], totales, informativos: { proporcion: null, prima_estimada: null } };
+
+  const renglones = [{ tipo: 'ingreso', fecha: resumen.fecha_ingreso }];
+  for (const p of resumen.periodos) {
+    renglones.push({ tipo: 'aniversario', fecha: p.desde, numero: p.numero, con_derecho: p.dias, vigencia: p.caduca });
+    const sinTomar = p.vigente ? 0 : p.dias - p.tomados - p.pendientes;
+    if (sinTomar > 0) renglones.push({ tipo: 'vencidos', fecha: p.caduca, numero: p.numero, dias: sinTomar });
+  }
+  for (const s of solicitudes) {
+    if (s.estado !== 'aprobada') continue;
+    renglones.push({
+      tipo: 'vacaciones',
+      fecha: s.fecha_inicio,
+      id: s.id,
+      fecha_inicio: s.fecha_inicio,
+      fecha_fin: s.fecha_fin,
+      tomadas: s.dias_habiles,
+      registro_anterior: Boolean(s.registro_anterior),
+    });
+  }
+  renglones.sort((a, b) => a.fecha.localeCompare(b.fecha) || ORDEN_DEL_DIA[a.tipo] - ORDEN_DEL_DIA[b.tipo] || (a.id ?? 0) - (b.id ?? 0));
+  let saldo = 0;
+  for (const renglon of renglones) {
+    if (renglon.tipo === 'aniversario') saldo += renglon.con_derecho;
+    if (renglon.tipo === 'vencidos') saldo -= renglon.dias;
+    if (renglon.tipo === 'vacaciones') saldo -= renglon.tomadas;
+    renglon.saldo = saldo;
+  }
+
+  const proporcion = proporcionDelAnio(fechaIngreso, hoy, politica);
+  const prima = aDosDecimales(Math.max(0, 0.25 * (totales.disponibles + proporcion)));
+  return { renglones, totales, informativos: { proporcion, prima_estimada: prima } };
+}
+
 const datoInvalido = (queOcurrio, queHacer) => buildError(queOcurrio, 'la solicitud de vacaciones', queHacer);
 const fechaIsoReal = (valor) => (typeof valor === 'string' && FECHA_ISO.test(valor) ? parseFechaInicio(valor) : null);
 const vacio = (v) => v === undefined || v === null || v === '';
@@ -219,8 +303,37 @@ function validarSolicitudDeVacaciones(cuerpo, hoy = new Date()) {
   };
 }
 
+const registroInvalido = (queOcurrio, queHacer) => ({ error: buildError(queOcurrio, 'el historial de vacaciones', queHacer) });
+
+/**
+ * Valida el cuerpo de POST /rh/vacaciones/empleados/:id/historial: vacaciones ya tomadas (terminan a más tardar hoy).
+ * `dias` son los días hábiles del rango o menos (un festivo). No aplica el límite de días atrás de las solicitudes.
+ * @returns {{ error: { mensaje: string } }|{ datos: { fecha_inicio: string, fecha_fin: string, dias_habiles: number } }}
+ */
+function validarRegistroAnterior(cuerpo, hoy = new Date()) {
+  const c = cuerpo && typeof cuerpo === 'object' ? cuerpo : {};
+  const inicio = fechaIsoReal(c.fecha_inicio);
+  const fin = fechaIsoReal(c.fecha_fin);
+  if (!inicio || !fin) return registroInvalido('Las fechas no son válidas', 'Envía fecha_inicio y fecha_fin como AAAA-MM-DD');
+  if (fin < inicio) return registroInvalido('La fecha final es anterior a la inicial', 'Elige una fecha final igual o posterior');
+  if (formatearFechaISO(fin) > formatearFechaISO(hoy)) {
+    return registroInvalido('La fecha final todavía no pasa', 'Registra solo vacaciones ya tomadas, de hoy o antes');
+  }
+  const habiles = contarDiasHabiles(inicio, fin);
+  if (habiles === 0) {
+    return registroInvalido('Ese rango no tiene ningún día hábil', 'Elige fechas que incluyan al menos un día de lunes a viernes');
+  }
+  if (!Number.isInteger(c.dias) || c.dias < 1 || c.dias > habiles) {
+    return registroInvalido('Los días tomados no son válidos', `Escribe un número entero de 1 a ${habiles}, los días hábiles del rango`);
+  }
+  return { datos: { fecha_inicio: c.fecha_inicio, fecha_fin: c.fecha_fin, dias_habiles: c.dias } };
+}
+
 module.exports = {
   TABLA_LFT,
+  antiguedad,
+  kardexDeVacaciones,
+  validarRegistroAnterior,
   DIAS_MAXIMOS_POR_ANIO,
   aniosCumplidos,
   diasDelAnio,

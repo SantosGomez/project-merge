@@ -99,19 +99,33 @@
         </template>
         <template #body-cell-acciones="fila">
           <q-td :props="fila" auto-width>
-            <q-btn
-              v-if="puedeEditar"
-              flat
-              round
-              dense
-              icon="edit"
-              color="primary"
-              class="control-touch"
-              :aria-label="`Editar los datos de ${fila.row.nombre}`"
-              @click="editarIngreso(fila.row)"
-            >
-              <q-tooltip>Editar ingreso, área y encargado</q-tooltip>
-            </q-btn>
+            <div class="rh-tabla__acciones">
+              <q-btn
+                flat
+                round
+                dense
+                icon="receipt_long"
+                color="primary"
+                class="control-touch"
+                :aria-label="`Ver kardex de ${fila.row.nombre}`"
+                @click="verKardex(fila.row)"
+              >
+                <q-tooltip>Ver kardex</q-tooltip>
+              </q-btn>
+              <q-btn
+                v-if="puedeEditar"
+                flat
+                round
+                dense
+                icon="edit"
+                color="primary"
+                class="control-touch"
+                :aria-label="`Editar los datos de ${fila.row.nombre}`"
+                @click="editarIngreso(fila.row)"
+              >
+                <q-tooltip>Editar ingreso, área y encargado</q-tooltip>
+              </q-btn>
+            </div>
           </q-td>
         </template>
       </q-table>
@@ -166,6 +180,12 @@
         </template>
       </q-table>
     </q-card>
+
+    <KardexVacacionesDialog
+      v-model="dialogoKardex"
+      :persona="personaDelKardex"
+      @cambio="cargar(true)"
+    />
 
     <FechaIngresoDialog
       v-model="dialogoIngreso"
@@ -252,6 +272,7 @@ import TooltipRecortado from '../../../components/TooltipRecortado.vue'
 import AreasRh from '../components/AreasRh.vue'
 import EquiposRh from '../components/EquiposRh.vue'
 import FechaIngresoDialog from '../components/FechaIngresoDialog.vue'
+import KardexVacacionesDialog from '../components/KardexVacacionesDialog.vue'
 import { textoDeEncargado } from '../logica/encargado.js'
 import {
   fijarTramo,
@@ -290,6 +311,9 @@ const mensajeError = computed(() => errorCarga.value?.mensaje ?? 'los ajustes de
 
 const dialogoIngreso = ref(false)
 const empleadoEditado = ref(null)
+
+const dialogoKardex = ref(false)
+const personaDelKardex = ref(null)
 
 const dialogoTramo = ref(false)
 const tramoEditado = ref(null)
@@ -389,6 +413,11 @@ const cargar = async (silencioso = false) => {
 const editarIngreso = (empleado) => {
   empleadoEditado.value = empleado
   dialogoIngreso.value = true
+}
+
+const verKardex = (empleado) => {
+  personaDelKardex.value = empleado
+  dialogoKardex.value = true
 }
 
 const editarTramo = (tramo) => {
@@ -511,6 +540,11 @@ onBeforeUnmount(() => {
   color: var(--dg-aviso-texto);
 }
 
+.rh-tabla__acciones {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .rh-tabla__recortado {
   display: block;
   max-width: 220px;
@@ -561,6 +595,14 @@ onBeforeUnmount(() => {
   line-height: 1.45;
 }
 
+/* Con dos botones por fila la tabla desbordaría en tableta. */
+@media (max-width: 1100px) {
+  .rh-tabla__recortado,
+  .rh-tabla__dato {
+    max-width: 190px;
+  }
+}
+
 @media (max-width: 599px) {
   .rh-pagina {
     padding: 12px;
@@ -587,6 +629,12 @@ onBeforeUnmount(() => {
   .rh-tabla__dato,
   .rh-tabla__recortado {
     max-width: 84px;
+  }
+
+  /* Los dos botones van uno bajo el otro: en fila la tabla desbordaría. */
+  .rh-tabla__acciones {
+    flex-direction: column;
+    align-items: flex-end;
   }
 }
 </style>

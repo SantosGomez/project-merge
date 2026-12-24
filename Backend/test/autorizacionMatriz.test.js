@@ -282,6 +282,11 @@ const MATRIZ = [
   ['GET', '/rh/vacaciones/saldo', [ADMIN]],
   ['GET', '/rh/vacaciones/empleados', [ADMIN]],
   ['PATCH', '/rh/vacaciones/empleados/:x/ingreso', [ADMIN], {}],
+  // 165: kardex e historial anterior (el detalle, en rhKardex.test.js)
+  ['GET', '/rh/vacaciones/kardex', [ADMIN]],
+  ['GET', '/rh/vacaciones/empleados/:x/kardex', [ADMIN]],
+  ['POST', '/rh/vacaciones/empleados/:x/historial', [ADMIN], {}],
+  ['PATCH', '/rh/vacaciones/historial/:x/anular', [ADMIN], {}],
   ['GET', '/rh/vacaciones/politica', [ADMIN]],
   ['PATCH', '/rh/vacaciones/politica/:x', [ADMIN], {}],
   // 142: incapacidades. Cuerpo vacío: el POST da 400 (falta la persona) y el PATCH de un id que no existe da 404

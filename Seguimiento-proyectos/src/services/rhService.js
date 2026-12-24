@@ -210,6 +210,34 @@ export const crearRhService = (opciones = {}) => {
   }
 
   /**
+   * GET /rh/vacaciones/kardex (el mío) o /rh/vacaciones/empleados/:id/kardex (el de una persona).
+   * @param {number|string} [id] - Sin id, el propio.
+   * @returns {Promise<Object>}
+   */
+  const obtenerKardex = async (id) => {
+    const url = id == null ? '/rh/vacaciones/kardex' : `/rh/vacaciones/empleados/${id}/kardex`
+    const { data } = await api.get(url)
+    if (!Array.isArray(data?.kardex?.renglones)) throw crearErrorInesperado('el kardex')
+    return data.kardex
+  }
+
+  /**
+   * POST /rh/vacaciones/empleados/:id/historial: registra vacaciones ya tomadas.
+   * @param {number|string} id - Persona.
+   * @param {{ fecha_inicio: string, fecha_fin: string, dias: number }} cuerpo
+   */
+  const registrarHistorial = async (id, cuerpo) => {
+    const { data } = await api.post(`/rh/vacaciones/empleados/${id}/historial`, cuerpo)
+    return data
+  }
+
+  /** PATCH /rh/vacaciones/historial/:id/anular. */
+  const anularHistorial = async (id) => {
+    const { data } = await api.patch(`/rh/vacaciones/historial/${id}/anular`, {})
+    return data
+  }
+
+  /**
    * GET /rh/vacaciones/politica: días por antigüedad con el mínimo de ley.
    * @returns {Promise<Array<{ anios_desde: number, dias: number, minimo_ley: number }>>}
    */
@@ -315,6 +343,9 @@ export const crearRhService = (opciones = {}) => {
     editarArea,
     borrarArea,
     obtenerSaldo,
+    obtenerKardex,
+    registrarHistorial,
+    anularHistorial,
     listarEmpleados,
     fijarIngreso,
     listarPolitica,
@@ -336,6 +367,9 @@ export const cambiarEncargado = servicioPorDefecto.cambiarEncargado
 export const confirmarReposicion = servicioPorDefecto.confirmarReposicion
 export const guardarDatosPersona = servicioPorDefecto.guardarDatosPersona
 export const obtenerSaldo = servicioPorDefecto.obtenerSaldo
+export const obtenerKardex = servicioPorDefecto.obtenerKardex
+export const registrarHistorial = servicioPorDefecto.registrarHistorial
+export const anularHistorial = servicioPorDefecto.anularHistorial
 export const obtenerEquipo = servicioPorDefecto.obtenerEquipo
 export const listarAreas = servicioPorDefecto.listarAreas
 export const crearArea = servicioPorDefecto.crearArea

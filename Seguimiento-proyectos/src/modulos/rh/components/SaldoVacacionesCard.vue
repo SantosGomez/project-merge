@@ -1,7 +1,18 @@
 <template>
   <q-card flat bordered class="saldo-vacaciones" aria-labelledby="saldo-vacaciones-titulo">
     <q-card-section>
-      <h2 id="saldo-vacaciones-titulo" class="saldo-vacaciones__titulo">Mis vacaciones</h2>
+      <div class="saldo-vacaciones__cabecera">
+        <h2 id="saldo-vacaciones-titulo" class="saldo-vacaciones__titulo">Mis vacaciones</h2>
+        <q-btn
+          flat
+          no-caps
+          color="primary"
+          icon="receipt_long"
+          label="Ver kardex"
+          class="control-touch boton-presionable"
+          @click="$emit('ver-kardex')"
+        />
+      </div>
 
       <template v-if="saldo && saldo.fecha_ingreso">
         <dl class="saldo-vacaciones__cifras">
@@ -72,6 +83,7 @@ import {
  * Tarjeta «Mis vacaciones»: te corresponden (periodos vigentes), tomadas, pendientes y disponibles (días hábiles),
  * el desglose por periodo anual y el próximo aniversario. Sin fecha de ingreso explica por qué no hay saldo.
  */
+defineEmits(['ver-kardex'])
 const props = defineProps({
   /** Saldo como lo devuelve GET /rh/vacaciones/saldo; null mientras carga. */
   saldo: { type: Object, default: null },
@@ -94,8 +106,17 @@ const caducados = computed(() => (props.saldo.periodos ?? []).filter((p) => !p.v
   min-width: 0;
 }
 
+.saldo-vacaciones__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
 .saldo-vacaciones__titulo {
-  margin: 0 0 12px;
+  margin: 0;
   font-size: 1.1rem;
   line-height: 1.25;
   color: var(--dg-texto);
