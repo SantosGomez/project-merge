@@ -244,6 +244,7 @@ import {
   obtenerPdfDeRevision,
   obtenerResumen,
 } from '../../../services/satService.js'
+import { primerIntentoDelDia } from '../logica/historialVisor.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -313,8 +314,7 @@ const filtrarMovil = (val, update) => {
 const opcionesHistorial = computed(() => {
   const claveTiene = tipoSeleccionado.value === 'constancia' ? 'tieneConstancia' : 'tieneOpinion'
   const items = [{ label: 'Más reciente (vigente)', value: 'vigente' }]
-  for (const rev of historial.value) {
-    if (!rev[claveTiene]) continue
+  for (const rev of primerIntentoDelDia(historial.value, claveTiene)) {
     items.push({
       label: formatearFecha(rev.fechaRevision),
       value: rev.id,
