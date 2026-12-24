@@ -2,7 +2,7 @@ name: seguimiento-proyectos
 
 services:
   db:
-    image: mariadb:11.4
+    image: mariadb:11.4.14
     restart: unless-stopped
     environment:
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Defina DB_ROOT_PASSWORD en .env}
