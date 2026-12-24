@@ -9,6 +9,8 @@ Cada corrida (la tarea «DelGrow - Monitoreo SAT buzon» la lanza cada 5 minutos
   3. Descifra cada una en memoria y la registra con `gestionar_motor.py registrar-efirma`, pasando los datos
      por stdin (nunca por argumentos, disco ni salida).
   4. Reporta el resultado (POST /sat/buzon/solicitudes/:id/resultado); el servidor borra entonces el paquete.
+  5. Pregunta si hay una orden de descarga (GET /sat/buzon/orden, rebanada 174). Si la hay y el motor está
+     libre, reporta que la inicia y lanza la tarea «DelGrow - Monitoreo SAT reintentos» (POST /sat/buzon/orden/resultado).
 
 FORMATO DE CIFRADO (lo que hace el navegador, 133d, con WebCrypto; todo en base64 estándar):
   - llave_publica: PEM SPKI RSA-3072 (GET /sat/efirma/llave-publica). En WebCrypto se importa con
@@ -22,12 +24,12 @@ FORMATO DE CIFRADO (lo que hace el navegador, 133d, con WebCrypto; todo en base6
 
 Seguridad: nunca imprime contraseñas, llaves ni contenido; el motor se alimenta por stdin. La clave de envío
 (SAT_API_KEY) y la dirección (DELGROWFLOW_URL) vienen del entorno (los pone recoger_buzon.bat desde
-envio.local.cmd). No modifica nada de motor/.
+envio.local.cmd). No modifica nada de motor/ ni las tareas programadas: solo lee su estado y las inicia.
 
 Uso (con el Python del motor: motor\\.venv\\Scripts\\python.exe):
   python recoger_buzon.py
   python recoger_buzon.py --rotar-llave
-  python recoger_buzon.py --servicio-llaves OtroServicio --registrador ruta\\otro.py   (pruebas)
+  python recoger_buzon.py --servicio-llaves OtroServicio --registrador ruta\\otro.py --lanzador ruta\\falso.py   (pruebas)
 """
 
 import argparse
@@ -59,6 +61,12 @@ MAX_POR_CORRIDA = 4
 
 MENSAJE_PAQUETE = "No se pudo abrir el paquete; vuelve a subir la e.firma"
 MENSAJE_GENERICO = "No se pudo registrar la e.firma en el equipo del motor. Avisa a sistemas."
+
+# Orden de descarga (rebanada 174). Nada de lo que manda el servidor entra en la línea de comandos.
+TAREA_REINTENTOS = "DelGrow - Monitoreo SAT reintentos"
+TAREA_DIARIA = "DelGrow - Monitoreo SAT diario"
+MENSAJE_LANZADA = "Descarga iniciada en la PC del despacho"
+MENSAJE_NO_LANZADA = "No se pudo iniciar la descarga en la PC del despacho. Avisa a sistemas."
 
 # (fragmento del error del motor, mensaje para el contador)
 TRADUCCIONES = [
@@ -247,11 +255,78 @@ def procesar(base, clave, privada, solicitud, registrador):
     return ok
 
 
+# ---------------------------------------------------------------------------------------- orden de descarga
+
+def ejecutar_powershell(comando, lanzador=None):
+    """Devuelve (salió bien, salida). `lanzador` es un script que sustituye a PowerShell en las pruebas."""
+    programa = [sys.executable, str(lanzador)] if lanzador else ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command"]
+    try:
+        r = subprocess.run([*programa, comando], capture_output=True, text=True, errors="replace", timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return False, ""
+    return r.returncode == 0, r.stdout.strip()
+
+
+def candado_del_motor():
+    """True si el candado del motor dice que hay una corrida en marcha (también las lanzadas a mano)."""
+    try:
+        carpeta = str(AQUI / "motor" / "app")
+        if carpeta not in sys.path:
+            sys.path.insert(0, carpeta)
+        import comun
+        import rutas
+
+        return rutas.candado_activo(rutas.Rutas(comun.carpeta_salida(comun.cargar_config()))) is not None
+    except Exception:  # sin poder leerlo queda el estado de las tareas
+        return False
+
+
+def hay_corrida_en_marcha(lanzador):
+    if candado_del_motor():
+        return True
+    # `schtasks` responde traducido; el objeto de PowerShell no.
+    return any(
+        ejecutar_powershell(f"(Get-ScheduledTask -TaskName '{tarea}' -ErrorAction Stop).State", lanzador) == (True, "Running")
+        for tarea in (TAREA_REINTENTOS, TAREA_DIARIA)
+    )
+
+
+def atender_orden(base, clave, lanzador):
+    """Si hay una orden pendiente y el motor está libre, lo reporta y lanza los reintentos. Devuelve el código de salida."""
+    codigo, cuerpo = llamar(base, clave, "GET", "/sat/buzon/orden")
+    if codigo == 404:  # el servidor aún no tiene esta versión
+        return 0
+    if codigo != 200:
+        print(f"El servidor respondió {codigo} al pedir la orden de descarga.")
+        return 1
+    orden = cuerpo.get("orden") if isinstance(cuerpo, dict) else None
+    if not orden:
+        return 0
+    if hay_corrida_en_marcha(lanzador):
+        print("Hay una descarga en marcha: la orden queda para la siguiente vuelta.")
+        return 0
+
+    def reportar(ok, mensaje):
+        return llamar(base, clave, "POST", "/sat/buzon/orden/resultado", {"id": orden["id"], "ok": ok, "mensaje": mensaje})[0]
+
+    # Se reporta antes de lanzar: si hoy no falta nada, los resultados llegan en un segundo y cierran la orden.
+    codigo = reportar(True, MENSAJE_LANZADA)
+    if codigo != 200:
+        print(f"No se inició la descarga: el servidor respondió {codigo} al reportar la orden.")
+        return 0
+    ok, _ = ejecutar_powershell(f"Start-ScheduledTask -TaskName '{TAREA_REINTENTOS}' -ErrorAction Stop", lanzador)
+    if not ok:
+        reportar(False, MENSAJE_NO_LANZADA)
+    print(f"Orden de descarga: {MENSAJE_LANZADA if ok else MENSAJE_NO_LANZADA}")
+    return 0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description="Recoge e.firmas del buzón de Delgrow Flow y las registra en el motor.")
     p.add_argument("--rotar-llave", action="store_true", help="genera otro par de llaves y sube la pública")
     p.add_argument("--servicio-llaves", default=os.environ.get("BUZON_SERVICIO_LLAVES") or SERVICIO_POR_OMISION)
     p.add_argument("--registrador", default=str(AQUI / "gestionar_motor.py"), help="script que registra (pruebas)")
+    p.add_argument("--lanzador", help="script que sustituye a PowerShell (pruebas)")
     args = p.parse_args(argv)
 
     base = (os.environ.get("DELGROWFLOW_URL") or "").rstrip("/")
@@ -267,10 +342,10 @@ def main(argv=None):
             return 1
         for solicitud in pendientes[:MAX_POR_CORRIDA]:
             procesar(base, clave, privada, solicitud, args.registrador)
+        return atender_orden(base, clave, args.lanzador)
     except ErrorDeRed as e:
         print(str(e))
         return 1
-    return 0
 
 
 if __name__ == "__main__":

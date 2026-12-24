@@ -132,6 +132,20 @@ export const crearSatService = (opciones = {}) => {
     return data
   }
 
+  /** GET /sat/descarga/orden: la última orden de descarga, o null si nunca se ha pedido. */
+  const obtenerOrdenDescarga = async () => {
+    const { data } = await api.get('/sat/descarga/orden')
+    if (data?.orden === undefined) throw crearErrorInesperado('la orden de descarga')
+    return data.orden
+  }
+
+  /** POST /sat/descarga/orden: pide a la PC del motor que descargue lo que falta de hoy. */
+  const ordenarDescarga = async () => {
+    const { data } = await api.post('/sat/descarga/orden', {})
+    if (!data?.orden) throw crearErrorInesperado('la orden de descarga')
+    return data.orden
+  }
+
   /** GET /sat/efirma/llave-publica: llave (PEM) con la que el navegador cifra la e.firma. */
   const obtenerLlavePublicaEfirma = async () => {
     const { data } = await api.get('/sat/efirma/llave-publica')
@@ -172,6 +186,8 @@ export const crearSatService = (opciones = {}) => {
     eliminarClienteMotor,
     ejecutarMotor,
     detenerMotor,
+    obtenerOrdenDescarga,
+    ordenarDescarga,
     obtenerLlavePublicaEfirma,
     crearSolicitudEfirma,
     listarSolicitudesEfirma,
@@ -194,6 +210,8 @@ export const actualizarClienteMotor = servicioPorDefecto.actualizarClienteMotor
 export const eliminarClienteMotor = servicioPorDefecto.eliminarClienteMotor
 export const ejecutarMotor = servicioPorDefecto.ejecutarMotor
 export const detenerMotor = servicioPorDefecto.detenerMotor
+export const obtenerOrdenDescarga = servicioPorDefecto.obtenerOrdenDescarga
+export const ordenarDescarga = servicioPorDefecto.ordenarDescarga
 export const obtenerLlavePublicaEfirma = servicioPorDefecto.obtenerLlavePublicaEfirma
 export const crearSolicitudEfirma = servicioPorDefecto.crearSolicitudEfirma
 export const listarSolicitudesEfirma = servicioPorDefecto.listarSolicitudesEfirma

@@ -76,7 +76,7 @@ CAMBIOS EN LA VERSIÓN 1.7 (Opinión 32-D)
     espera hasta 2 min. Si falla con dos clientes seguidos, deja las demás opiniones para después
     en lugar de insistir (cada intento fallido tardaba hasta 1.5 min).
   » Reintentos automáticos a las 10:30 y 13:30 (nueva tarea de Windows «DelGrow - Monitoreo SAT
-    reintentos»): solo piden lo que faltó ese día. Solo muestran ventana si hay una alerta real.
+    reintentos»): solo piden lo que faltó ese día. No muestran ventana: así envían los resultados sin esperar.
   » La bitácora anota la prueba de red (DNS, conexión y respuesta del portal) y la deja en
     _Diagnostico\AAAAMMDD\red_32d.txt: así se ve si el SAT no contestaba.
   » El navegador usa un perfil fijo (como el de una persona) en lugar de uno nuevo cada vez, y el

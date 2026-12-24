@@ -1,6 +1,7 @@
 const SatModel = require('../models/SatModel');
 const { buildError } = require('../utils/errorUtils');
 const bitacora = require('../utils/bitacoraSeguridad');
+const { terminarOrden } = require('./satOrdenController');
 
 /**
  * Controladores de /sat (rebanada 105). La recepción (clave del programa) y la consulta (sesión) comparten
@@ -87,6 +88,8 @@ async function recibirRevisiones(req, res) {
   const guardadas = [];
   for (const revision of normalizadas) guardadas.push(await SatModel.guardarRevision(revision));
   bitacora.registrar('sat_revisiones_recibidas', req, { total: guardadas.length });
+  // Solo el envío del programa (sin sesión) termina la orden de descarga; la importación desde el navegador, no.
+  if (!req.user) await terminarOrden(req);
   return res.status(200).json({ revisiones: guardadas });
 }
 

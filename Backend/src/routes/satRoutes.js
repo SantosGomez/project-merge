@@ -29,6 +29,7 @@ const {
   listarPendientes,
   recibirResultado,
 } = require('../controllers/satBuzonController');
+const { crearOrden, obtenerOrden, ordenParaMotor, resultadoOrden } = require('../controllers/satOrdenController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 // Monitoreo SAT (rebanada 105). Va montado antes del parser global de 100 kb: lleva sus propios parsers
@@ -85,6 +86,12 @@ router.delete('/efirma/solicitudes/:id', authenticateToken, editarEfirma, asyncH
 // Rebanada 133c: la PC del motor recoge las pendientes y reporta el resultado (solo con la clave, sin sesión).
 router.get('/buzon/pendientes', requiereClaveSat, asyncHandler(listarPendientes));
 router.post('/buzon/solicitudes/:id/resultado', requiereClaveSat, express.json({ limit: '16kb' }), asyncHandler(recibirResultado));
+
+// Rebanada 174: orden de descarga para un servidor sin motor. La pide la sesión y la recoge la PC del motor.
+router.get('/descarga/orden', authenticateToken, editarMonitoreo, asyncHandler(obtenerOrden));
+router.post('/descarga/orden', authenticateToken, editarMonitoreo, asyncHandler(crearOrden));
+router.get('/buzon/orden', requiereClaveSat, asyncHandler(ordenParaMotor));
+router.post('/buzon/orden/resultado', requiereClaveSat, express.json({ limit: '16kb' }), asyncHandler(resultadoOrden));
 
 // Administración y ejecución del motor local de Python desde la app web (edición)
 router.get('/motor/estado', authenticateToken, editarMonitoreo, asyncHandler(obtenerEstado));

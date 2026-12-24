@@ -1,5 +1,6 @@
 const assert = require('node:assert');
 const http = require('node:http');
+const os = require('node:os');
 const path = require('node:path');
 const { describe, test, before, after, mock } = require('node:test');
 const jwt = require('jsonwebtoken');
@@ -24,6 +25,9 @@ const ClienteModel = require('../src/models/ClienteModel');
  * Matriz de autorización rol × endpoint y acceso a recursos ajenos (S5).
  * Requiere MariaDB en marcha (XAMPP, puerto 3306). Solo crea y borra datos `zz_test_`.
  */
+
+// La matriz pide `/sat/motor/ejecutar` como administrador: sin esto arrancaría el motor real con los clientes reales.
+process.env.SAT_HERRAMIENTAS_DIR = path.join(os.tmpdir(), 'zz_test_sat_inexistente');
 
 const ADMIN = 'administrador';
 const CONTADOR = 'contador';
@@ -244,6 +248,9 @@ const MATRIZ = [
   ['GET', '/sat/efirma/solicitudes', [ADMIN]],
   ['POST', '/sat/efirma/solicitudes', [ADMIN], {}],
   ['DELETE', '/sat/efirma/solicitudes/:x', [ADMIN]],
+  // 174: orden de descarga para un servidor sin motor; con ids de prueba el POST da 201 o 409
+  ['GET', '/sat/descarga/orden', [ADMIN]],
+  ['POST', '/sat/descarga/orden', [ADMIN], {}],
   // 123: edición masiva; con cuerpo vacío el periodo no es válido y da 400
   ['POST', '/cumplimientos/masivo', [ADMIN, CONTADOR], {}],
   // 124: exportar CSV e historial por celda; sin parámetros ambos dan 400
@@ -316,6 +323,9 @@ const SIN_TOKEN = [
   // 133c: la PC del motor recoge y reporta con la clave del programa, no con sesión
   ['GET', '/sat/buzon/pendientes'],
   ['POST', '/sat/buzon/solicitudes/:id/resultado'],
+  // 174: la PC del motor recoge la orden de descarga y reporta
+  ['GET', '/sat/buzon/orden'],
+  ['POST', '/sat/buzon/orden/resultado'],
 ];
 // Endpoints que dejan pasar a quien aún debe crear su contraseña.
 const PERMITEN_CAMBIO_PENDIENTE = [
@@ -356,8 +366,11 @@ function llamarEndpoint([metodo, ruta, , cuerpo], token, usuario) {
 
 const consultar = async (sql, params) => query(sql, params);
 
+let ordenDeDescargaAnterior; // el POST de la matriz crea una orden: se repone la que había
+
 before(async () => {
   await prepararBaseDeDatos();
+  [ordenDeDescargaAnterior] = await query("SELECT valor FROM sat_ajustes WHERE clave = 'orden_descarga'");
   servidor = await iniciarServidor();
   for (const rol of TODOS) {
     cuentas[rol] = await crearUsuarioDePrueba(rol);
@@ -379,6 +392,10 @@ before(async () => {
 
 after(async () => {
   await servidor.cerrar();
+  await query("DELETE FROM sat_ajustes WHERE clave = 'orden_descarga'");
+  if (ordenDeDescargaAnterior) {
+    await query("INSERT INTO sat_ajustes (clave, valor) VALUES ('orden_descarga', ?)", [ordenDeDescargaAnterior.valor]);
+  }
   await limpiarDatosDePrueba();
   await cerrarBaseDeDatos();
 });

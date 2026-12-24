@@ -229,6 +229,123 @@ class ReporteYLlaveTest(PruebaConLlaveEnKeyring):
         self.assertEqual(proc.call_count, recoger_buzon.MAX_POR_CORRIDA)
 
 
+TAREA_REINTENTOS = "DelGrow - Monitoreo SAT reintentos"
+TAREA_DIARIA = "DelGrow - Monitoreo SAT diario"
+ORDEN = {"id": "zz_test_orden'; Remove-Item x"}
+
+
+class OrdenDeDescargaTest(unittest.TestCase):
+    """PowerShell va simulado: nunca se consulta ni se lanza una tarea real."""
+
+    def setUp(self):
+        self.salida = Path(tempfile.mkdtemp(prefix="zz_test_salida_"))
+        self.addCleanup(shutil.rmtree, self.salida, True)
+        self.comandos = []
+        self.reportes = []
+        self.pasos = []
+        self.corriendo = None
+        self.falla_al_lanzar = False
+
+    def powershell(self, argumentos, **_):
+        self.assertEqual(argumentos[0], "powershell.exe")
+        comando = argumentos[-1]
+        self.comandos.append(comando)
+        if comando.startswith("Start-ScheduledTask"):
+            self.pasos.append("lanzar")
+            return subprocess.CompletedProcess(argumentos, 1 if self.falla_al_lanzar else 0, "", "")
+        estado = "Running" if self.corriendo and f"'{self.corriendo}'" in comando else "Ready"
+        return subprocess.CompletedProcess(argumentos, 0, estado + "\r\n", "")
+
+    def atender(self, respuesta=(200, {"orden": ORDEN}), al_reportar=(200, {})):
+        def llamar(base, clave, metodo, ruta, cuerpo=None):
+            if metodo == "POST":
+                self.reportes.append((ruta, cuerpo))
+                self.pasos.append("reportar")
+                return al_reportar
+            self.assertEqual(ruta, "/sat/buzon/orden")
+            return respuesta
+
+        salida = io.StringIO()
+        with mock.patch.dict(os.environ, {"DELGROWSAT_SALIDA": str(self.salida)}), redirect_stdout(salida), \
+                mock.patch.object(recoger_buzon, "llamar", side_effect=llamar), \
+                mock.patch.object(recoger_buzon.subprocess, "run", side_effect=self.powershell):
+            codigo = recoger_buzon.atender_orden("http://x", "k", None)
+        return codigo, salida.getvalue()
+
+    def lanzamientos(self):
+        return [c for c in self.comandos if c.startswith("Start-ScheduledTask")]
+
+    def test_un_servidor_sin_esta_version_responde_404_y_no_pasa_nada(self):
+        self.assertEqual(self.atender((404, {"mensaje": "no"})), (0, ""))
+        self.assertEqual((self.comandos, self.reportes), ([], []))
+
+    def test_sin_orden_no_consulta_tareas(self):
+        self.assertEqual(self.atender((200, {"orden": None}))[0], 0)
+        self.assertEqual((self.comandos, self.reportes), ([], []))
+
+    def test_con_orden_lanza_los_reintentos_y_reporta_ok(self):
+        self.assertEqual(self.atender()[0], 0)
+        self.assertEqual(self.lanzamientos(), [f"Start-ScheduledTask -TaskName '{TAREA_REINTENTOS}' -ErrorAction Stop"])
+        ruta, cuerpo = self.reportes[0]
+        self.assertEqual(ruta, "/sat/buzon/orden/resultado")
+        self.assertEqual((cuerpo["id"], cuerpo["ok"]), (ORDEN["id"], True))
+        self.assertTrue(cuerpo["mensaje"])
+        self.assertEqual(self.pasos, ["reportar", "lanzar"], "se reporta antes: los resultados pueden llegar en un segundo")
+        self.assertFalse(any(ORDEN["id"] in c for c in self.comandos), "nada del servidor en la línea de comandos")
+
+    def test_con_una_tarea_del_motor_corriendo_no_lanza_ni_reporta(self):
+        for tarea in (TAREA_REINTENTOS, TAREA_DIARIA):
+            self.corriendo = tarea
+            self.assertEqual(self.atender()[0], 0)
+            self.assertEqual((self.lanzamientos(), self.reportes), ([], []), tarea)
+
+    def test_con_el_candado_del_motor_vigente_no_lanza_ni_reporta(self):
+        sys.path.insert(0, str(AQUI / "motor" / "app"))
+        import rutas
+        rutas.tomar_candado(rutas.Rutas(self.salida), "zz_test")
+        self.assertEqual(self.atender()[0], 0)
+        self.assertEqual((self.lanzamientos(), self.reportes), ([], []))
+
+    def test_si_no_se_puede_lanzar_reporta_el_fallo(self):
+        self.falla_al_lanzar = True
+        self.atender()
+        cuerpo = self.reportes[-1][1]
+        self.assertFalse(cuerpo["ok"])
+        self.assertIn("Avisa a sistemas", cuerpo["mensaje"])
+
+    def test_si_no_hay_powershell_reporta_el_fallo(self):
+        self.powershell = mock.Mock(side_effect=OSError("no está"))
+        self.atender()
+        self.assertFalse(self.reportes[-1][1]["ok"])
+
+    def test_si_el_servidor_no_acepta_el_reporte_no_lanza(self):
+        self.assertEqual(self.atender(al_reportar=(409, {}))[0], 0)
+        self.assertEqual(self.lanzamientos(), [])
+
+    def test_los_reintentos_no_abren_ventana_que_frene_el_envio(self):
+        lineas = {n: (AQUI / "motor" / n).read_text(encoding="utf-8") for n in ("ejecutar_reintento.bat", "ejecutar_diario.bat")}
+        self.assertRegex(lineas["ejecutar_reintento.bat"], r"sat_diario\.py --pendientes --sin-segunda-vuelta --sin-ventana\s")
+        self.assertNotIn("--sin-ventana", lineas["ejecutar_diario.bat"], "la corrida diaria conserva su aviso")
+
+    def test_main_atiende_la_orden_despues_de_las_solicitudes(self):
+        llamadas = []
+        entorno = {"DELGROWFLOW_URL": "http://x", "SAT_API_KEY": "k"}
+        with mock.patch.dict(os.environ, entorno), mock.patch.object(recoger_buzon, "asegurar_llave", return_value=object()), \
+                mock.patch.object(recoger_buzon, "llamar", return_value=(200, [{"id": 1}])), \
+                mock.patch.object(recoger_buzon, "procesar", side_effect=lambda *a: llamadas.append("solicitud")), \
+                mock.patch.object(recoger_buzon, "atender_orden", side_effect=lambda *a: llamadas.append("orden") or 0):
+            self.assertEqual(recoger_buzon.main([]), 0)
+        self.assertEqual(llamadas, ["solicitud", "orden"])
+
+
+LANZADOR_FALSO = r"""
+import os, sys
+with open(os.environ["FALSO_TAREAS"], "a", encoding="utf-8") as f:
+    f.write(sys.argv[1] + "\n")
+print("Ready")
+"""
+
+
 # Script de apoyo (JS) que levanta el backend local con la base de pruebas, crea una cuenta zz_test_ y atiende
 # órdenes por stdin: «fila ID» (estado y campos en NULL), «cifrar» (con WebCrypto, como el navegador) y «reiniciar».
 AYUDANTE_JS = r"""
@@ -244,7 +361,11 @@ const cargar = (m) => require(path.join(BACK, m));
   const { query } = cargar('src/config/db');
   await bd.prepararBaseDeDatos();
   const previa = (await query("SELECT valor FROM sat_ajustes WHERE clave = 'llave_publica_buzon'"))[0];
-  const limpiarSolicitudes = () => query("DELETE FROM sat_solicitudes_efirma WHERE rfc LIKE 'ZZT%'");
+  const ordenPrevia = (await query("SELECT valor FROM sat_ajustes WHERE clave = 'orden_descarga'"))[0];
+  const limpiarSolicitudes = async () => {
+    await query("DELETE FROM sat_solicitudes_efirma WHERE rfc LIKE 'ZZT%'");
+    await query("DELETE FROM sat_ajustes WHERE clave = 'orden_descarga'");
+  };
   await limpiarSolicitudes();
   await query("UPDATE clientes SET rfc = NULL WHERE rfc LIKE 'ZZT%'");
   await query("DELETE FROM sat_ajustes WHERE clave = 'llave_publica_buzon'");
@@ -282,6 +403,7 @@ const cargar = (m) => require(path.join(BACK, m));
     await limpiarSolicitudes();
     await query("DELETE FROM sat_ajustes WHERE clave = 'llave_publica_buzon'");
     if (previa) await query("INSERT INTO sat_ajustes (clave, valor) VALUES ('llave_publica_buzon', ?)", [previa.valor]);
+    if (ordenPrevia) await query("INSERT INTO sat_ajustes (clave, valor) VALUES ('orden_descarga', ?)", [ordenPrevia.valor]);
     await servidor.cerrar();
     await bd.limpiarDatosDePrueba();
     await bd.cerrarBaseDeDatos();
@@ -329,6 +451,9 @@ class FlujoCompletoTest(unittest.TestCase):
         ayudante.write_text(AYUDANTE_JS, encoding="utf-8")
         cls.registrador = cls.temporal / "registrador_falso.py"
         cls.registrador.write_text(REGISTRADOR_FALSO, encoding="utf-8")
+        cls.lanzador = cls.temporal / "lanzador_falso.py"
+        cls.lanzador.write_text(LANZADOR_FALSO, encoding="utf-8")
+        cls.tareas = cls.temporal / "tareas.txt"
         cls.nodo = subprocess.Popen(
             ["node", str(ayudante), str(BACKEND), CLAVE_PRUEBA, RFC_PRUEBA],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8", cwd=str(BACKEND),
@@ -382,10 +507,11 @@ class FlujoCompletoTest(unittest.TestCase):
 
     def recoger(self, *extra, modo="ok", esperado=None):
         entorno = {**os.environ, "DELGROWFLOW_URL": self.base, "SAT_API_KEY": CLAVE_PRUEBA,
-                   "FALSO_MODO": modo, "FALSO_ESPERADO": json.dumps(esperado or {}), "PYTHONUTF8": "1"}
+                   "FALSO_MODO": modo, "FALSO_ESPERADO": json.dumps(esperado or {}), "PYTHONUTF8": "1",
+                   "FALSO_TAREAS": str(self.tareas), "DELGROWSAT_SALIDA": str(self.temporal / "salida")}
         return subprocess.run(
             [sys.executable, str(AQUI / "recoger_buzon.py"), "--servicio-llaves", SERVICIO_PRUEBA,
-             "--registrador", str(self.registrador), *extra],
+             "--registrador", str(self.registrador), "--lanzador", str(self.lanzador), *extra],
             env=entorno, capture_output=True, text=True, encoding="utf-8", timeout=180,
         )
 
@@ -418,6 +544,16 @@ class FlujoCompletoTest(unittest.TestCase):
         otra = self.recoger(esperado=esperado)
         self.assertNotIn("Solicitud", otra.stdout)
         self.assertEqual(self.http("GET", "/sat/buzon/pendientes", con_sesion=False), [])
+
+    def test_la_efirma_registrada_se_descarga_sola(self):
+        self.recoger()
+        self.subir_solicitud()
+        self.tareas.unlink(missing_ok=True)
+        r = self.recoger()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn(f"Start-ScheduledTask -TaskName '{TAREA_REINTENTOS}'", self.tareas.read_text(encoding="utf-8"))
+        orden = self.http("GET", "/sat/descarga/orden")["orden"]
+        self.assertEqual((orden["estado"], orden["origen"]), ("en_curso", "efirma"))
 
     def test_contrasena_incorrecta_queda_en_error_con_mensaje_comprensible(self):
         self.recoger()

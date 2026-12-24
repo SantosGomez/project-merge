@@ -35,6 +35,7 @@ let tokenAdmin;
 let tokenContador;
 let claveAnterior;
 let llaveAnterior; // fila previa de sat_ajustes (o undefined si no había)
+let ordenAnterior; // registrar una e.firma crea la orden de descarga (rebanada 174): se repone la que había
 let pem3072;
 let par3072;
 
@@ -53,6 +54,7 @@ before(async () => {
   await query("DELETE FROM sat_solicitudes_efirma WHERE rfc LIKE 'ZZT%'");
   await query("UPDATE clientes SET rfc = NULL WHERE rfc LIKE 'ZZT%'");
   llaveAnterior = await guardada();
+  ordenAnterior = (await query("SELECT valor FROM sat_ajustes WHERE clave = 'orden_descarga'"))[0];
   await query("DELETE FROM sat_ajustes WHERE clave = 'llave_publica_buzon'");
   servidor = await iniciarServidor();
   admin = await crearUsuarioDePrueba('administrador');
@@ -66,6 +68,8 @@ before(async () => {
 after(async () => {
   await servidor.cerrar();
   await query("DELETE FROM sat_solicitudes_efirma WHERE rfc LIKE 'ZZT%'");
+  await query("DELETE FROM sat_ajustes WHERE clave = 'orden_descarga'");
+  if (ordenAnterior) await query("INSERT INTO sat_ajustes (clave, valor) VALUES ('orden_descarga', ?)", [ordenAnterior.valor]);
   await query("DELETE FROM sat_ajustes WHERE clave = 'llave_publica_buzon'");
   if (llaveAnterior !== undefined) {
     await query("INSERT INTO sat_ajustes (clave, valor) VALUES ('llave_publica_buzon', ?)", [llaveAnterior]);
@@ -550,11 +554,11 @@ describe('Buzón SAT: subir, consultar y cancelar solicitudes de e.firma', () =>
       assert.strictEqual(r.body.rfc_completado, true);
       assert.strictEqual(r.body.nombre_cliente, libre.nombre);
       assert.strictEqual(await rfcDe(libre.id), RFC);
+      assert.strictEqual((await query('SELECT tipo_persona FROM clientes WHERE id = ?', [libre.id]))[0].tipo_persona, 'moral');
       const fila = await filaDe(r.body.id);
       assert.strictEqual(fila.cliente_id, libre.id);
       assert.strictEqual(fila.nombre_cliente, libre.nombre);
       const evento = eventos.find((e) => e.evento === 'sat_cliente_rfc_completado');
-      assert.strictEqual((await query('SELECT tipo_persona FROM clientes WHERE id = ?', [libre.id]))[0].tipo_persona, 'moral');
       assert.ok(evento);
       assert.strictEqual(evento.cliente_id, libre.id);
       assert.strictEqual(evento.rfc, RFC);

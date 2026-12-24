@@ -4,6 +4,7 @@ const { buildError } = require('../utils/errorUtils');
 const bitacora = require('../utils/bitacoraSeguridad');
 const ClienteModel = require('../models/ClienteModel');
 const { leerCertificado } = require('../utils/certificadoSat');
+const { pedirPorEfirma } = require('./satOrdenController');
 
 /** Buzón cifrado de e.firma (rebanada 133a): llave pública de la PC del motor. */
 
@@ -276,6 +277,8 @@ async function recibirResultado(req, res) {
     return res.status(409).json(buildError('La solicitud ya no está pendiente', SOBRE_SOLICITUD, 'No hace falta reportarla de nuevo'));
   }
   bitacora.registrar('sat_efirma_procesada', req, { solicitud_id: id, rfc: solicitud.rfc, ok });
+  // Rebanada 174: la e.firma recién registrada se descarga sola.
+  if (ok) await pedirPorEfirma(solicitud.usuario_id, req);
   return res.json({ mensaje: 'Resultado guardado' });
 }
 

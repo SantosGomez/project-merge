@@ -89,11 +89,24 @@
             class="control-touch boton-presionable"
             :to="{ name: 'sat-visor' }"
           />
+          <!-- Sin motor aquí, se deja una orden que recoge la PC del despacho (rebanada 174) -->
+          <q-btn
+            v-if="mostrarBotonOrden"
+            unelevated
+            no-caps
+            color="dg-acento"
+            icon="cloud_download"
+            label="Descargar del SAT ahora"
+            class="control-touch boton-presionable"
+            :loading="ordenando"
+            :disable="ordenActiva(orden) || importando"
+            @click="confirmarOrden"
+          />
           <!-- Sin motor en este servidor (producción en Docker), los resultados se cargan desde la carpeta -->
           <q-btn
             v-if="!motorEstado.disponible"
-            :unelevated="!motorEstado.disponible"
-            :outline="motorEstado.disponible"
+            :unelevated="!mostrarBotonOrden"
+            :outline="mostrarBotonOrden"
             no-caps
             color="dg-acento"
             icon="folder_open"
@@ -120,8 +133,8 @@
             {{ session.esAdministrador ? 'Solicitudes de e.firma' : 'Mis solicitudes de e.firma' }}
           </h3>
           <p class="text-dg-texto-secundario q-ma-none">
-            La e.firma que subes se cifra en tu navegador y la registra el equipo que descarga del
-            SAT en unos minutos.
+            La e.firma que subes se cifra en tu navegador, la registra en unos minutos el equipo que
+            descarga del SAT y, al registrarse, se descarga sola.
           </p>
         </div>
         <q-btn
@@ -437,7 +450,9 @@ import {
   listarClientesMotor,
   listarSolicitudesEfirma,
   obtenerEstadoMotor,
+  obtenerOrdenDescarga,
   obtenerResumen,
+  ordenarDescarga,
 } from '../../../services/satService.js'
 import {
   buscarPdf,
@@ -454,6 +469,12 @@ import {
   sinRevisionReciente,
   tieneAlerta,
 } from '../logica/urgenciaSat.js'
+import {
+  MENSAJE_CONFIRMAR_ORDEN,
+  ordenActiva,
+  puedeOrdenarDescarga,
+  textoOrden,
+} from '../logica/ordenDescarga.js'
 import { hayCifradoDisponible } from '../logica/cifrarEfirma.js'
 import {
   esPendiente,
@@ -486,6 +507,8 @@ const motorEstado = ref({
 // «Registrar e.firma» (133d): solo donde no hay motor en el servidor (producción) y con la sección «efirma».
 const cifradoDisponible = hayCifradoDisponible()
 const motorConsultado = ref(false)
+// Solo si la consulta respondió: sin saber si hay motor aquí no se ofrece dejar una orden que nadie recogería.
+const motorConocido = ref(false)
 const puedeRegistrarEfirma = computed(() =>
   reglaRegistrarEfirma({
     permisoEfirma: tieneNivel(session, 'sat', 'efirma', 'edicion'),
@@ -494,6 +517,17 @@ const puedeRegistrarEfirma = computed(() =>
     motorDisponible: motorEstado.value.disponible,
   }),
 )
+const mostrarBotonOrden = computed(() =>
+  puedeOrdenarDescarga({
+    puedeEditar: puedeEditar.value,
+    motorConocido: motorConocido.value,
+    motorDisponible: motorEstado.value.disponible,
+  }),
+)
+const orden = ref(null)
+const ordenando = ref(false)
+let temporizadorOrden = null
+let desmontado = false
 const puedeLeerSolicitudes = computed(() => tieneNivel(session, 'sat', 'efirma', 'lectura'))
 const mostrarSolicitudDialog = ref(false)
 const solicitudes = ref([])
@@ -734,6 +768,9 @@ const textoEstadoCarga = computed(() => {
       'Ejecuta la descarga automática del SAT para actualizar constancias y opiniones 32-D.'
     )
   }
+  if (orden.value) return textoOrden(orden.value)
+  if (mostrarBotonOrden.value)
+    return 'Pide la descarga a la PC del despacho, o elige la carpeta con los resultados si ya los tienes.'
   return `Elige la carpeta donde el programa de descarga deja sus resultados (la que contiene «Clientes» y «Resúmenes»). Se cargan los últimos ${DIAS_POR_OMISION} días.`
 })
 
@@ -856,6 +893,7 @@ const consultarEstadoMotor = async () => {
     const mensajeAnterior = motorEstado.value.ultimoMensaje
     const estado = await obtenerEstadoMotor()
     motorEstado.value = estado
+    motorConocido.value = true
     if (estado.enCurso) {
       if (!temporizadorMotor) {
         temporizadorMotor = setInterval(consultarEstadoMotor, 2500)
@@ -901,6 +939,63 @@ const iniciarDescarga = async (opciones = {}) => {
     })
   }
 }
+
+const detenerPollingOrden = () => {
+  clearInterval(temporizadorOrden)
+  temporizadorOrden = null
+}
+
+// Consulta cada 15 s mientras la orden está en espera o descargando.
+const vigilarOrden = () => {
+  if (desmontado || !ordenActiva(orden.value)) detenerPollingOrden()
+  else if (!temporizadorOrden) temporizadorOrden = setInterval(consultarOrden, 15000)
+}
+
+const consultarOrden = async () => {
+  if (!mostrarBotonOrden.value) return
+  const estabaActiva = ordenActiva(orden.value)
+  try {
+    orden.value = await obtenerOrdenDescarga()
+  } catch {
+    // Un fallo al consultar no borra lo que se ve; la siguiente vuelta lo intenta otra vez.
+    return
+  }
+  vigilarOrden()
+  if (estabaActiva && orden.value?.estado === 'terminada') await cargar({ silencioso: true })
+}
+
+watch(mostrarBotonOrden, consultarOrden)
+
+const pedirDescarga = async () => {
+  if (ordenando.value) return
+  ordenando.value = true
+  try {
+    orden.value = await ordenarDescarga()
+    vigilarOrden()
+  } catch (error) {
+    $q.notify({
+      type: 'negative',
+      message: error.mensaje || error.message || 'No se pudo pedir la descarga del SAT.',
+    })
+    consultarOrden()
+  } finally {
+    ordenando.value = false
+  }
+}
+
+const confirmarOrden = () =>
+  $q
+    .dialog({
+      title: '¿Descargar del SAT ahora?',
+      message: MENSAJE_CONFIRMAR_ORDEN,
+      persistent: true,
+      transitionShow: 'dialogo-entra',
+      transitionHide: 'dialogo-sale',
+      transitionDuration: 220,
+      ok: { label: 'Descargar', color: 'dg-acento', unelevated: true, noCaps: true },
+      cancel: { label: 'Cancelar', color: 'dg-acento', flat: true, noCaps: true },
+    })
+    .onOk(pedirDescarga)
 
 // Antes de una corrida completa se dice cuántos clientes se revisarán: cada uno consulta el SAT de verdad.
 const confirmandoDescarga = ref(false)
@@ -1035,6 +1130,7 @@ const alVolverALaPestana = () => {
     cargar({ silencioso: true })
     consultarEstadoMotor()
     cargarSolicitudes({ silencioso: true })
+    consultarOrden()
   }
 }
 
@@ -1045,6 +1141,8 @@ onMounted(() => {
   document.addEventListener('visibilitychange', alVolverALaPestana)
 })
 onBeforeUnmount(() => {
+  desmontado = true
+  detenerPollingOrden()
   detenerPollingMotor()
   clearInterval(temporizadorReloj)
   document.removeEventListener('visibilitychange', alVolverALaPestana)
