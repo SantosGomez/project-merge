@@ -12,16 +12,105 @@ export const GRUPOS = [
   { modulo: 'seguimiento', etiqueta: 'Seguimiento contable' },
   { modulo: 'documentos', etiqueta: 'Recepción de documentos' },
   { modulo: 'sat', etiqueta: 'Monitoreo SAT' },
+  { modulo: 'rh', etiqueta: 'Solicitud de Permisos' },
 ]
 
 /**
  * Versiones del sistema, de la más nueva a la más vieja.
- * `modulo`: 'general' (todos), 'seguimiento', 'documentos' o 'sat'. `seccion` (opcional): sección del módulo
- * (ver permisosCatalogo.js); si va, se necesita al menos nivel de lectura en ella.
+ * `modulo`: 'general' (todos), 'seguimiento', 'documentos', 'sat' o 'rh'. `seccion` (opcional): sección del módulo
+ * (ver permisosCatalogo.js), o lista de secciones; si va, se necesita al menos nivel de lectura en una de ellas.
  * `imagenes` (opcional): capturas que solo usa el correo de novedades (Backend/src/utils/enviarNovedades.js); son archivos de
  * Backend/src/assets/novedades/<versión>/. El popup las ignora.
  */
 export const NOVEDADES = [
+  {
+    version: '2.4.0',
+    fecha: '2026-12-23',
+    titulo: 'Solicitud de Permisos y Cumplimientos más completos',
+    items: [
+      {
+        modulo: 'general',
+        titulo: 'La campana te lleva al lugar',
+        descripcion:
+          'Toca un aviso de una solicitud o del chat de una auditoría y se abre su pantalla.',
+      },
+      {
+        modulo: 'seguimiento',
+        titulo: 'Ausencias en «Mi Calendario»',
+        descripcion:
+          'Las vacaciones, permisos e incapacidades aprobados aparecen en el calendario. Según tus permisos, ves el detalle o solo «Ausente».',
+      },
+      {
+        modulo: 'seguimiento',
+        seccion: 'cumplimientos',
+        titulo: 'Cumplimientos por secciones',
+        descripcion:
+          'Las obligaciones están separadas en Parte fiscal, Seguro social, Transporte y Otros. La pantalla abre en el mes anterior, que es el que se entrega ahora.',
+      },
+      {
+        modulo: 'seguimiento',
+        seccion: 'cumplimientos',
+        titulo: 'Fechas límite según el RFC',
+        descripcion:
+          'ISR, IVA, retenciones y DIOT ya suman los días hábiles que le tocan a cada cliente. Si es empresa dictaminada, márcalo en sus datos y no se suman.',
+      },
+      {
+        modulo: 'seguimiento',
+        seccion: 'cumplimientos',
+        titulo: 'Empresas de transporte',
+        descripcion:
+          'Marca al cliente como «Empresa de transporte» y se le agregan los estímulos, cada mes, y los avisos, una vez al año.',
+      },
+      {
+        modulo: 'seguimiento',
+        seccion: 'cumplimientos',
+        titulo: 'Notificar al cliente',
+        descripcion:
+          'Con «Notificar» le envías por correo lo que tiene pendiente o la confirmación de que está al corriente. Puedes editar el texto antes de enviarlo. El cliente debe tener un correo registrado.',
+      },
+      {
+        modulo: 'seguimiento',
+        seccion: ['resumen_equipo', 'resumen_despacho'],
+        titulo: 'Resumen del despacho',
+        descripcion:
+          'Así se llama ahora «Resumen del equipo». Su nueva pestaña «Cumplimientos» muestra el avance de cada persona y los clientes sin asignar.',
+      },
+      {
+        modulo: 'rh',
+        seccion: 'mis_solicitudes',
+        titulo: 'Pide permisos y vacaciones',
+        descripcion:
+          'En «Mis solicitudes» pides un permiso por día o por horas, o tus vacaciones, y ves en qué paso va. Primero autoriza tu encargado y después aprueba Recursos Humanos.',
+      },
+      {
+        modulo: 'rh',
+        seccion: 'mis_solicitudes',
+        titulo: 'Pase de salida',
+        descripcion: 'Con «Ver pase» descargas el PDF para imprimirlo y firmarlo en papel.',
+      },
+      {
+        modulo: 'rh',
+        seccion: 'mis_solicitudes',
+        titulo: 'Tus vacaciones',
+        descripcion:
+          'Consulta tus días disponibles, cuándo vencen y tu kardex, que también puedes descargar en PDF. Si algo no coincide, avisa a Recursos Humanos.',
+      },
+      {
+        modulo: 'rh',
+        seccion: 'mis_solicitudes',
+        titulo: 'Si tienes gente a cargo',
+        descripcion:
+          'En «Por autorizar» autorizas o rechazas sus solicitudes y confirmas si repusieron las horas.',
+      },
+      {
+        modulo: 'rh',
+        seccion: 'aprobaciones',
+        titulo: 'Para Recursos Humanos',
+        descripcion:
+          'Aprueba solicitudes, registra incapacidades y administra áreas, encargados, fechas de ingreso y vacaciones anteriores.',
+      },
+    ],
+  },
   {
     version: '2.3.1',
     fecha: '2026-12-18',
@@ -144,7 +233,9 @@ export const compararVersiones = (a, b) => {
 const leToca = (sesion, item) => {
   if (item.modulo === 'general') return true
   if (!(sesion?.modulos ?? []).some((m) => m.modulo === item.modulo)) return false
-  return item.seccion ? tieneNivel(sesion, item.modulo, item.seccion, 'lectura') : true
+  return item.seccion
+    ? [item.seccion].flat().some((s) => tieneNivel(sesion, item.modulo, s, 'lectura'))
+    : true
 }
 
 /**

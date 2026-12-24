@@ -70,7 +70,7 @@ describe('catálogo real de novedades', () => {
       assert.ok(version.items.length > 0)
       for (const item of version.items) {
         assert.ok(
-          ['general', 'seguimiento', 'documentos', 'sat'].includes(item.modulo),
+          ['general', 'seguimiento', 'documentos', 'sat', 'rh'].includes(item.modulo),
           item.titulo,
         )
         assert.ok(item.titulo && item.descripcion)
@@ -120,6 +120,44 @@ describe('novedadesParaMostrar', () => {
     assert.ok(titulos(novedadesParaMostrar(lectura, '2.0.0', LISTA)).includes('Proyectos 2.1'))
     const sinDato = sesion(['seguimiento'])
     assert.ok(!titulos(novedadesParaMostrar(sinDato, '2.0.0', LISTA)).includes('Proyectos 2.1'))
+  })
+
+  it('con varias secciones basta tener acceso a una, y no se repite', () => {
+    const lista = [
+      {
+        ...LISTA[0],
+        items: [
+          {
+            modulo: 'seguimiento',
+            seccion: ['resumen_equipo', 'resumen_despacho'],
+            titulo: 'Resumen',
+            descripcion: 'd',
+          },
+        ],
+      },
+    ]
+    const con = (seguimiento) =>
+      titulos(novedadesParaMostrar(sesion(['seguimiento'], { seguimiento }), null, lista))
+    assert.deepEqual(con({ resumen_equipo: 'edicion' }), ['Resumen'])
+    assert.deepEqual(con({ resumen_despacho: 'lectura' }), ['Resumen'])
+    assert.deepEqual(con({ resumen_equipo: 'edicion', resumen_despacho: 'edicion' }), ['Resumen'])
+    assert.deepEqual(con({}), [])
+  })
+
+  it('2.4.0: «Solicitud de Permisos» sale solo a quien tiene el módulo, y lo de RH solo a RH', () => {
+    const v240 = NOVEDADES.filter((v) => v.version === '2.4.0')
+    const grupoRh = (s) =>
+      novedadesParaMostrar(s, null, v240)
+        .flatMap((v) => v.grupos)
+        .find((g) => g.modulo === 'rh')
+    const empleado = grupoRh(sesion(['rh'], { rh: { mis_solicitudes: 'edicion' } }))
+    assert.equal(empleado.etiqueta, 'Solicitud de Permisos')
+    assert.equal(empleado.items.length, 4)
+    const rh = grupoRh(
+      sesion(['rh'], { rh: { mis_solicitudes: 'edicion', aprobaciones: 'edicion' } }),
+    )
+    assert.equal(rh.items.length, 5)
+    assert.equal(grupoRh(sesion(['seguimiento'])), undefined)
   })
 
   it('una versión sin nada visible para la persona se omite', () => {
