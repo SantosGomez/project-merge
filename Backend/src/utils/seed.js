@@ -4,6 +4,7 @@ const { formatearFechaISO, calcularFechaVencimiento } = require('../utils/dateUt
 const { hashPassword } = require('../utils/passwordUtils');
 const UserModel = require('../models/UserModel');
 const { registrar } = require('./bitacoraSeguridad');
+const { tipoDeRfc } = require('./datosCliente');
 const { TIPOS_DOCUMENTO, TIPOS_DOCUMENTO_ANTERIORES } = require('../config/tiposDocumento');
 
 // Cuentas demo del seed, solo para desarrollo y pruebas: se crean únicamente con SEED_CUENTAS_DEMO=true.
@@ -1377,6 +1378,30 @@ async function migrarCumplimientos() {
   if (!(await columnaExiste('cumplimiento_obligaciones', 'mes_entrega'))) {
     await query('ALTER TABLE cumplimiento_obligaciones ADD COLUMN mes_entrega TINYINT NULL');
   }
+  // Rebanada 170: persona física o moral (NULL = sin definir). Al crear la columna se llena con lo que dice cada RFC.
+  if (!(await columnaExiste('clientes', 'tipo_persona'))) {
+    await query("ALTER TABLE clientes ADD COLUMN tipo_persona ENUM('fisica','moral') NULL AFTER rfc");
+    for (const { id, rfc } of await query('SELECT id, rfc FROM clientes WHERE rfc IS NOT NULL')) {
+      const tipo = tipoDeRfc(rfc);
+      if (tipo) await query('UPDATE clientes SET tipo_persona = ? WHERE id = ?', [tipo, id]);
+    }
+  }
+  // Rebanada 171: mes y día de entrega de un cliente anual; los dos en NULL = mensual.
+  await query('ALTER TABLE clientes ADD COLUMN IF NOT EXISTS anual_mes TINYINT NULL, ADD COLUMN IF NOT EXISTS anual_dia TINYINT NULL');
+  // Rebanada 172: correos y números de WhatsApp adicionales; los principales siguen en `clientes`.
+  await query(`
+    CREATE TABLE IF NOT EXISTS cliente_contactos (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      cliente_id INT NOT NULL,
+      tipo ENUM('correo','whatsapp') NOT NULL,
+      valor VARCHAR(150) NOT NULL,
+      nombre VARCHAR(80) NULL,
+      recibe_avisos TINYINT(1) NOT NULL DEFAULT 1,
+      orden TINYINT NOT NULL DEFAULT 0,
+      UNIQUE KEY uq_cliente_contactos_valor (cliente_id, tipo, valor),
+      CONSTRAINT fk_cliente_contactos_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
   // El día y el mes solo se escriben al insertarlas: el seed no pisa lo que el despacho cambie en Ajustes.
   for (const [nombre, mesEntrega] of [['Estímulos de transporte', null], ['Avisos de transporte', 3]]) {
     await query('INSERT IGNORE INTO cumplimiento_obligaciones (nombre, dia_limite, mes_entrega) VALUES (?, 17, ?)', [nombre, mesEntrega]);

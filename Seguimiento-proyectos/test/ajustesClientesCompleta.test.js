@@ -371,7 +371,9 @@ describe('Ajustes clientes: tabla con acciones por rol', () => {
 describe('Ajustes clientes: diálogo de alta y edición', () => {
   it('existe y sigue el patrón de diálogo de formulario de la app', () => {
     assert.ok(existsSync(ruta('../src/components/ClienteCatalogoDialog.vue')))
-    const dialogo = leer('../src/components/ClienteCatalogoDialog.vue')
+    const dialogo =
+      leer('../src/components/ClienteCatalogoDialog.vue') +
+      leer('../src/components/ClienteFormulario.vue')
     assert.match(dialogo, /<q-dialog/)
     assert.match(dialogo, /:persistent="guardando \|\| hayDatosSinGuardar"/)
     assert.match(dialogo, /@shake="pedirDescartar"/)
@@ -389,11 +391,17 @@ describe('Ajustes clientes: diálogo de alta y edición', () => {
   })
 
   it('tiene solo los campos de la tabla clientes, cada uno con label for, y asterisco aria-hidden', () => {
-    const dialogo = leer('../src/components/ClienteCatalogoDialog.vue')
-    for (const campo of ['clave', 'nombre', 'rfc', 'email', 'telefono']) {
-      assert.match(dialogo, new RegExp(`for="catalogo-cliente-${campo}"`), campo)
-      assert.match(dialogo, new RegExp(`v-model="form\\.${campo}"`), campo)
+    // Desde la rebanada 169 los campos comunes a Ajustes y a la cartera viven en ClienteFormulario.
+    const formulario = leer('../src/components/ClienteFormulario.vue')
+    const propio = leer('../src/components/ClienteCatalogoDialog.vue')
+    assert.match(propio, /<ClienteFormulario[\s\S]*prefijo="catalogo-cliente"/)
+    assert.match(propio, /<label for="catalogo-cliente-clave"/)
+    assert.match(propio, /v-model="form\.clave"/)
+    for (const campo of ['nombre', 'rfc', 'email', 'telefono']) {
+      assert.ok(formulario.includes(`<label :for="\`\${prefijo}-${campo}\`"`), campo)
+      assert.match(formulario, new RegExp(`v-model="form\\.${campo}"\\s+:for=`), campo)
     }
+    const dialogo = propio + formulario
     assert.match(dialogo, /aria-hidden="true" class="required-mark">\*/)
     assert.match(dialogo, /maxlength="4"/)
     assert.match(dialogo, /maxlength="150"/)
@@ -404,15 +412,15 @@ describe('Ajustes clientes: diálogo de alta y edición', () => {
 
   it('en el alta la clave es opcional: vacía se asigna sola; al editar, quien ya tenía no la pierde', () => {
     const dialogo = leer('../src/components/ClienteCatalogoDialog.vue')
-    assert.match(dialogo, /claveObligatoria = computed\(\(\) => inicial\.clave !== ''\)/)
+    assert.match(dialogo, /claveObligatoria = computed\(\(\) => inicial\.value\.clave !== ''\)/)
     assert.match(dialogo, /Déjala vacía y se asigna sola/)
     assert.match(leer('../src/components/AjustesClientes.vue'), /Clave \$\{cliente\.clave\}/)
   })
 
-  it('la clave se escribe en mayúsculas y clave, RFC y contadores conservan su tooltip', () => {
+  it('la clave se escribe en mayúsculas y la clave conserva su tooltip (RFC y contadores ya llevan su ayuda a la vista)', () => {
     const dialogo = leer('../src/components/ClienteCatalogoDialog.vue')
     assert.match(dialogo, /uppercase/)
-    assert.equal((dialogo.match(/<q-tooltip/g) ?? []).length, 3)
+    assert.equal((dialogo.match(/<q-tooltip/g) ?? []).length, 1)
   })
 
   it('en el alta ofrece contadores (opcional) con selección múltiple, chips y «Principal»', () => {
@@ -420,7 +428,8 @@ describe('Ajustes clientes: diálogo de alta y edición', () => {
     assert.match(dialogo, /<q-select/)
     assert.match(dialogo, /multiple/)
     assert.match(dialogo, /use-chips/)
-    assert.match(dialogo, /v-if="!esEdicion"/)
+    assert.match(dialogo, /:con-contadores="!esEdicion"/)
+    assert.match(dialogo, /v-if="!esEdicion" #contadores/)
     assert.match(dialogo, /Principal/)
     assert.match(dialogo, /EXPLICACION_PRINCIPAL/)
     assert.match(dialogo, /listarContadoresElegibles/)

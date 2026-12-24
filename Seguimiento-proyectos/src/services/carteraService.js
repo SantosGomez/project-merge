@@ -1,22 +1,8 @@
 // Servicio de cartera propia de clientes (/clientes/mi-cartera, /clientes/catalogo, /clientes/vinculos).
 // Sin Vue, sin Quasar y sin stores; la api se puede inyectar en pruebas.
 
+import { limpiarDatos } from './ajustesService.js'
 import { api as apiPorDefecto, crearErrorInesperado } from './api.js'
-
-const recortar = (valor) => String(valor ?? '').trim()
-/** Un dato opcional vacío viaja como null. */
-const opcional = (valor) => recortar(valor) || null
-
-/** Datos del formulario ya limpios, como los guarda el backend (clave y RFC en mayúsculas). */
-const limpiarDatosDeCliente = (datos) => ({
-  clave: recortar(datos.clave).toUpperCase(),
-  nombre: recortar(datos.nombre),
-  rfc: opcional(datos.rfc)?.toUpperCase() ?? null,
-  email: opcional(datos.email),
-  telefono: opcional(datos.telefono),
-  ...(datos.dictaminada === undefined ? {} : { dictaminada: Boolean(datos.dictaminada) }),
-  ...(datos.transporte === undefined ? {} : { transporte: Boolean(datos.transporte) }),
-})
 
 /**
  * Crea el servicio de cartera propia con api inyectable.
@@ -91,7 +77,7 @@ export const crearCarteraService = (opciones = {}) => {
    * @returns {Promise<Object>} el cliente creado, con su clave.
    */
   const crearClientePropio = async (datos) => {
-    const cuerpo = limpiarDatosDeCliente(datos)
+    const cuerpo = limpiarDatos(datos)
     delete cuerpo.clave
     const { data } = await api.post('/clientes/propio', cuerpo)
     if (!data?.cliente) throw crearErrorInesperado('el cliente creado')

@@ -442,14 +442,17 @@ describe('GET /clientes/mi-cartera?detalle=1', () => {
     assert.deepStrictEqual(Object.keys(porId.get(solo.id)).sort(), [
       'activo',
       'clave',
+      'contactos', // rebanada 172
       'dictaminada',
       'email',
+      'entrega_anual', // rebanada 171
       'id',
       'nombre',
       'otros_contadores',
       'provisional',
       'rfc',
       'telefono',
+      'tipo_persona', // rebanada 170
       'transporte', // rebanada 148
     ]);
     assert.strictEqual(porId.get(solo.id).rfc, rfc);

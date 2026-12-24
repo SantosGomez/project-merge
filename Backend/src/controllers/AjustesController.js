@@ -1,6 +1,7 @@
 const ClienteModel = require('../models/ClienteModel');
 const ClienteContadorModel = require('../models/ClienteContadorModel');
 const { buildError } = require('../utils/errorUtils');
+const { ERROR_TIPO_NO_COINCIDE, leerDatosAdicionales } = require('../utils/datosCliente');
 const { parseCounterId } = require('../utils/validationUtils');
 const bitacora = require('../utils/bitacoraSeguridad');
 // Las reglas de los datos del cliente son las del alta de Documentos (ESM; Node lo carga con require()).
@@ -35,8 +36,6 @@ const ERROR_CLAVE_OBLIGATORIA = buildError(
   'clave',
   'Escribe una clave de 1 a 4 caracteres sin espacios'
 );
-const ERROR_DICTAMINADA = buildError('El valor no es válido', 'dictaminada', 'Envía verdadero o falso');
-const ERROR_TRANSPORTE = buildError('El valor no es válido', 'transporte', 'Envía verdadero o falso');
 const ERROR_ACTIVO = buildError('El valor no es válido', 'activo', 'Envía verdadero o falso');
 const ERROR_ACTIVO_SOLO_ADMIN = buildError(
   'No tienes permiso para activar o desactivar clientes',
@@ -100,6 +99,7 @@ function leerListaDeContadores(valor) {
 function responderErrorDeModelo(error, res) {
   if (error.codigo === 'NOMBRE_REPETIDO') return res.status(409).json(ERROR_NOMBRE_REPETIDO);
   if (error.codigo === 'CLAVE_REPETIDA') return res.status(409).json(ERROR_CLAVE_REPETIDA);
+  if (error.codigo === 'TIPO_NO_COINCIDE') return res.status(400).json(ERROR_TIPO_NO_COINCIDE);
   throw error;
 }
 
@@ -131,8 +131,8 @@ async function listarContadores(req, res) {
  */
 async function crearCliente(req, res) {
   const cuerpo = req.body || {};
-  if (cuerpo.dictaminada !== undefined && typeof cuerpo.dictaminada !== 'boolean') return res.status(400).json(ERROR_DICTAMINADA);
-  if (cuerpo.transporte !== undefined && typeof cuerpo.transporte !== 'boolean') return res.status(400).json(ERROR_TRANSPORTE);
+  const adicionales = leerDatosAdicionales(cuerpo);
+  if (adicionales.error) return res.status(400).json(adicionales.error);
   const validacion = validarDatosNuevoCliente({
     nombre: cuerpo.nombre,
     clave: cuerpo.clave,
@@ -150,7 +150,7 @@ async function crearCliente(req, res) {
   }
 
   try {
-    const datos = { nombre: razonSocial, rfc, email, telefono, dictaminada: cuerpo.dictaminada, transporte: cuerpo.transporte };
+    const datos = { nombre: razonSocial, rfc, email, telefono, ...adicionales.datos };
     const cliente =
       clave === null
         ? await ClienteModel.crearConClaveAutomatica(datos, contadores)
@@ -163,7 +163,7 @@ async function crearCliente(req, res) {
 }
 
 /**
- * PATCH /ajustes/clientes/:id — Cambia nombre, clave, RFC, correo, teléfono, si está dictaminada o es de transporte, o el estado (este último solo
+ * PATCH /ajustes/clientes/:id — Cambia nombre, clave, RFC, correo, teléfono, los datos adicionales (`utils/datosCliente.js`) o el estado (este último solo
  * administrador y usuarios_de_sistema, 403 para los demás); solo se tocan los campos enviados y nunca los contadores.
  * @param {Object} req - Petición Express.
  * @param {Object} res - Respuesta Express.
@@ -179,9 +179,9 @@ async function actualizarCliente(req, res) {
   }
   const enviados = CAMPOS_EDITABLES.filter((campo) => cuerpo[campo] !== undefined);
   if (cuerpo.activo !== undefined && typeof cuerpo.activo !== 'boolean') return res.status(400).json(ERROR_ACTIVO);
-  if (cuerpo.dictaminada !== undefined && typeof cuerpo.dictaminada !== 'boolean') return res.status(400).json(ERROR_DICTAMINADA);
-  if (cuerpo.transporte !== undefined && typeof cuerpo.transporte !== 'boolean') return res.status(400).json(ERROR_TRANSPORTE);
-  if (enviados.length === 0 && cuerpo.activo === undefined && cuerpo.dictaminada === undefined && cuerpo.transporte === undefined) return res.status(400).json(ERROR_SIN_CAMBIOS);
+  const adicionales = leerDatosAdicionales(cuerpo);
+  if (adicionales.error) return res.status(400).json(adicionales.error);
+  if (enviados.length === 0 && cuerpo.activo === undefined && Object.keys(adicionales.datos).length === 0) return res.status(400).json(ERROR_SIN_CAMBIOS);
 
   const actual = await ClienteModel.buscarDelCatalogo(id);
   if (!actual) return res.status(404).json(ERROR_NO_ENCONTRADO);
@@ -197,13 +197,11 @@ async function actualizarCliente(req, res) {
   if (validacion.error) return res.status(400).json(errorDeDato(validacion));
   if (cuerpo.clave !== undefined && validacion.datos.clave === null) return res.status(400).json(ERROR_CLAVE_OBLIGATORIA);
 
-  const cambios = {};
+  const cambios = { ...adicionales.datos };
   for (const campo of enviados) {
     cambios[campo] = validacion.datos[campo === 'nombre' ? 'razonSocial' : campo];
   }
   if (cuerpo.activo !== undefined) cambios.activo = cuerpo.activo;
-  if (cuerpo.dictaminada !== undefined) cambios.dictaminada = cuerpo.dictaminada;
-  if (cuerpo.transporte !== undefined) cambios.transporte = cuerpo.transporte;
 
   try {
     const cliente = await ClienteModel.actualizarEnCatalogo(id, cambios);

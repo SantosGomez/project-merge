@@ -205,11 +205,11 @@ export const crearCumplimientosService = (opciones = {}) => {
   }
 
   /**
-   * GET /cumplimientos/clientes/:clienteId/notificacion (147): a qué correo va y qué dice el aviso rápido.
+   * GET /cumplimientos/clientes/:clienteId/notificacion (147): a qué correos y números puede ir y qué dice el aviso rápido.
    * @param {number} clienteId
    * @param {string} periodo - AAAA-MM.
    * @param {{ obligacionId: number, motivo: string }} [deUna] - avisar solo de esa obligación (147b).
-   * @returns {Promise<{ correo: string|null, aviso: { tipo: string, asunto: string, mensaje: string, detalles: Object[] }|null }>}
+   * @returns {Promise<{ correos: Object[], whatsapps: Object[], aviso: { tipo: string, asunto: string, mensaje: string, detalles: Object[] }|null }>}
    */
   const obtenerNotificacion = async (clienteId, periodo, deUna) => {
     const { data } = await api.get(`/cumplimientos/clientes/${clienteId}/notificacion`, {
@@ -219,15 +219,15 @@ export const crearCumplimientosService = (opciones = {}) => {
       },
     })
     if (data?.aviso === undefined) throw crearErrorInesperado('el aviso para el cliente')
-    return { correo: data.correo ?? null, aviso: data.aviso }
+    return { correos: data.correos ?? [], whatsapps: data.whatsapps ?? [], aviso: data.aviso }
   }
 
   /**
-   * POST /cumplimientos/clientes/:clienteId/notificacion (147): envía el correo; rechaza si no salió.
+   * POST /cumplimientos/clientes/:clienteId/notificacion (147): envía el correo a cada destinatario (173); rechaza si ninguno salió.
    * @param {number} clienteId
    * @param {Object} datos - `{ periodo, tipo }` o `{ periodo, personalizada: true, asunto, mensaje, incluir_obligaciones, tipo }`;
-   *   ambos aceptan `obligacion_id` y `motivo`.
-   * @returns {Promise<{ enviado: true, correo: string }>} `correo` es la dirección a la que salió.
+   *   ambos aceptan `obligacion_id` y `motivo`, y llevan `correos` con los elegidos.
+   * @returns {Promise<{ enviado: true, resultados: Array<{ correo: string, estado: string }> }>} `estado`: enviado, fallido o sin_confirmar.
    */
   const enviarNotificacion = async (clienteId, datos) => {
     const { data } = await api.post(`/cumplimientos/clientes/${clienteId}/notificacion`, datos, {

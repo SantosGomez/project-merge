@@ -55,7 +55,7 @@ describe('Cumplimientos', () => {
 
   it('17: sin correo, quien puede abre los clientes de Ajustes', () => {
     const aviso = leer('components/NotificarClienteDialog.vue')
-    assert.match(aviso, /v-if="!correo && veClientesDeAjustes"/)
+    assert.match(aviso, /v-if="correos\.length === 0 && veClientesDeAjustes"/)
     assert.match(aviso, /name: 'ajustes', query: \{ tab: 'clientes' \}/)
     assert.match(aviso, /pestanasDeAjustes\(session\)\.clientes/)
   })

@@ -3,7 +3,11 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-import { cambiosDeCliente, crearAjustesService } from '../src/services/ajustesService.js'
+import {
+  cambiosDeCliente,
+  crearAjustesService,
+  formularioDeCliente,
+} from '../src/services/ajustesService.js'
 import { crearCarteraService } from '../src/services/carteraService.js'
 import { obligacionesDelMes, textoDeEntregaAnual } from '../src/utils/semaforoCumplimiento.js'
 
@@ -61,15 +65,19 @@ describe('«Empresa de transporte» al guardar un cliente', () => {
 
   it('los dos diálogos de cliente traen el interruptor, con su ayuda', () => {
     for (const archivo of ['ClienteCatalogoDialog', 'ClienteCarteraDialog']) {
-      const fuente = leer(`../src/components/${archivo}.vue`)
-      assert.match(fuente, /<q-toggle\s+v-model="form\.transporte"/)
-      assert.match(fuente, /label="Empresa de transporte"/)
-      assert.match(
-        fuente.replace(/\s+/g, ' '),
-        /Se le agregan «Estímulos de transporte», cada mes, y «Avisos de transporte», una vez al año, en marzo\./,
-      )
-      assert.match(fuente, /form\.transporte = props\.cliente\?\.transporte \?\? false/)
+      const dialogo = leer(`../src/components/${archivo}.vue`)
+      assert.match(dialogo, /<ClienteFormulario/)
+      assert.match(dialogo, /Object\.assign\(form, formularioDeCliente\(props\.cliente\)\)/)
     }
+    const fuente = leer('../src/components/ClienteFormulario.vue')
+    assert.match(fuente, /<q-toggle\s+v-model="form\.transporte"/)
+    assert.match(fuente, /label="Empresa de transporte"/)
+    assert.match(
+      fuente.replace(/\s+/g, ' '),
+      /Se le agregan «Estímulos de transporte», cada mes, y «Avisos de transporte», una vez al año, en marzo\./,
+    )
+    assert.equal(formularioDeCliente({ transporte: true }).transporte, true)
+    assert.equal(formularioDeCliente(null).transporte, false)
   })
 })
 

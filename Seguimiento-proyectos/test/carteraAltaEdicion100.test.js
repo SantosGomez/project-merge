@@ -171,9 +171,10 @@ describe('ClienteCarteraDialog.vue', () => {
     assert.match(fuente, /¿Descartar los cambios\?/)
     assert.match(plantilla, /transition-show="dialogo-entra"/)
     assert.match(plantilla, /transition-hide="dialogo-sale"/)
-    assert.match(plantilla, /<label for="cliente-cartera-nombre"/)
-    assert.match(plantilla, /for="cliente-cartera-nombre"/)
-    assert.match(plantilla, /aria-hidden="true" class="required-mark"/)
+    assert.match(plantilla, /<ClienteFormulario[\s\S]*prefijo="cliente-cartera"/)
+    const formulario = plantillaDe(leer('../src/components/ClienteFormulario.vue'))
+    assert.ok(formulario.includes('<label :for="`${prefijo}-nombre`"'))
+    assert.match(formulario, /aria-hidden="true" class="required-mark"/)
   })
 
   it('la clave no se escribe: al crear se avisa que se asigna sola y al editar es de solo lectura', () => {

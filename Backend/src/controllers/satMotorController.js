@@ -6,6 +6,7 @@ const { claveDelEnviador } = require('../config/sat');
 const bitacora = require('../utils/bitacoraSeguridad');
 const ClienteModel = require('../models/ClienteModel');
 const { query } = require('../config/db');
+const { tipoDeRfc } = require('../utils/datosCliente');
 
 /**
  * Controlador para administrar y ejecutar el motor local de Python (herramientas/sat) desde la app web.
@@ -258,7 +259,7 @@ async function registrarCliente(req, res) {
     const rfcCert = String(json.cliente.rfc).trim().toUpperCase();
     const rfcCat = String(clienteElegido.rfc || '').trim().toUpperCase();
     if (!rfcCat) {
-      await query('UPDATE clientes SET rfc = ? WHERE id = ? AND (rfc IS NULL OR rfc = "")', [rfcCert, clienteElegido.id]);
+      await query('UPDATE clientes SET rfc = ?, tipo_persona = COALESCE(?, tipo_persona) WHERE id = ? AND (rfc IS NULL OR rfc = "")', [rfcCert, tipoDeRfc(rfcCert), clienteElegido.id]);
     }
   }
   bitacora.registrar('sat_motor_cliente_registrado', req, { rfc: json.cliente?.rfc, clienteId: clienteElegido?.id ?? null });

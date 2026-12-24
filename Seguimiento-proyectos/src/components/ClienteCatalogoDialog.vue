@@ -6,200 +6,70 @@
     transition-hide="dialogo-sale"
     :transition-duration="220"
     aria-labelledby="catalogo-cliente-titulo"
-    @show="enfocarPrimerCampo"
+    @show="formulario.enfocarPrimerCampo()"
     @shake="pedirDescartar"
   >
-    <q-card ref="tarjeta" class="catalogo-cliente">
-      <q-form
-        class="catalogo-cliente__form"
-        novalidate
-        :aria-label="
-          esEdicion ? 'Formulario para editar un cliente' : 'Formulario de nuevo cliente'
+    <q-card class="catalogo-cliente">
+      <ClienteFormulario
+        ref="formulario"
+        :form="form"
+        :errores="erroresCampo"
+        prefijo="catalogo-cliente"
+        :es-edicion="esEdicion"
+        :guardando="guardando"
+        :con-contadores="!esEdicion"
+        :ayuda="
+          esEdicion
+            ? 'Corrige los datos del cliente. Los campos con * son obligatorios.'
+            : 'Registra un cliente en el catálogo del despacho. Los campos con * son obligatorios.'
         "
-        @submit="guardar"
+        ayuda-rfc="12 caracteres (empresa) o 13 (persona física)."
+        :error-general="errorGeneral"
+        :validar="validar"
+        @guardar="guardar"
+        @cancelar="cerrar"
       >
-        <q-card-section>
-          <h2 id="catalogo-cliente-titulo" class="catalogo-cliente__titulo">
-            {{ esEdicion ? 'Editar datos del cliente' : 'Nuevo cliente' }}
-          </h2>
-          <p class="catalogo-cliente__ayuda">
-            {{
-              esEdicion
-                ? 'Corrige los datos del cliente. Los campos con * son obligatorios.'
-                : 'Registra un cliente en el catálogo del despacho. Los campos con * son obligatorios.'
-            }}
-          </p>
-        </q-card-section>
-
-        <q-card-section class="catalogo-cliente__cuerpo">
-          <div class="catalogo-cliente__fila">
-            <div class="form-group catalogo-cliente__clave">
-              <label for="catalogo-cliente-clave" class="form-label"
-                >Clave de carpeta {{ claveObligatoria ? '' : '(opcional)'
-                }}<span v-if="claveObligatoria" aria-hidden="true" class="required-mark"
-                  >*</span
-                ></label
-              >
-              <q-input
-                for="catalogo-cliente-clave"
-                v-model="form.clave"
-                type="text"
-                :placeholder="esEdicion ? 'Ej. 0001' : 'Automática'"
-                maxlength="4"
-                autocomplete="off"
-                outlined
-                dense
-                class="input-moderno"
-                input-class="catalogo-cliente__mayusculas"
-                :aria-required="claveObligatoria"
-                aria-describedby="catalogo-cliente-clave-ayuda"
-                :error="!!erroresCampo.clave"
-                :error-message="erroresCampo.clave"
-                @update:model-value="erroresCampo.clave = null"
-              >
-                <template #prepend><q-icon name="folder_shared" aria-hidden="true" /></template>
-                <q-tooltip v-if="!erroresCampo.clave" anchor="top middle" self="bottom middle">
-                  Clave corta que identifica la carpeta del cliente. Se guarda en mayúsculas.
-                </q-tooltip>
-              </q-input>
-              <p id="catalogo-cliente-clave-ayuda" class="form-help">
-                {{
-                  esEdicion
-                    ? 'Hasta 4 caracteres, sin espacios.'
-                    : 'Déjala vacía y se asigna sola al guardar. Si escribes otra: hasta 4 caracteres, sin espacios.'
-                }}
-              </p>
-            </div>
-
-            <div class="form-group catalogo-cliente__rfc">
-              <label for="catalogo-cliente-rfc" class="form-label">RFC (opcional)</label>
-              <q-input
-                for="catalogo-cliente-rfc"
-                v-model="form.rfc"
-                type="text"
-                placeholder="ABC010101XY1"
-                maxlength="14"
-                autocomplete="off"
-                outlined
-                dense
-                class="input-moderno"
-                input-class="catalogo-cliente__mayusculas"
-                aria-describedby="catalogo-cliente-rfc-ayuda"
-                :error="!!erroresCampo.rfc"
-                :error-message="erroresCampo.rfc"
-                @update:model-value="erroresCampo.rfc = null"
-              >
-                <template #prepend><q-icon name="badge" aria-hidden="true" /></template>
-                <q-tooltip v-if="!erroresCampo.rfc" anchor="top middle" self="bottom middle">
-                  RFC del cliente: 12 caracteres si es empresa o 13 si es persona física.
-                </q-tooltip>
-              </q-input>
-              <p id="catalogo-cliente-rfc-ayuda" class="form-help">
-                12 caracteres (empresa) o 13 (persona física).
-              </p>
-            </div>
-          </div>
-
+        <template #clave>
           <div class="form-group">
-            <label for="catalogo-cliente-nombre" class="form-label"
-              >Razón social <span aria-hidden="true" class="required-mark">*</span></label
+            <label for="catalogo-cliente-clave" class="form-label"
+              >Clave de carpeta {{ claveObligatoria ? '' : '(opcional)'
+              }}<span v-if="claveObligatoria" aria-hidden="true" class="required-mark"
+                >*</span
+              ></label
             >
             <q-input
-              for="catalogo-cliente-nombre"
-              v-model="form.nombre"
+              for="catalogo-cliente-clave"
+              v-model="form.clave"
               type="text"
-              placeholder="Nombre del cliente o de la empresa"
-              maxlength="151"
+              :placeholder="esEdicion ? 'Ej. 0001' : 'Automática'"
+              maxlength="4"
               autocomplete="off"
               outlined
               dense
               class="input-moderno"
-              aria-required="true"
-              aria-describedby="catalogo-cliente-nombre-ayuda"
-              :error="!!erroresCampo.nombre"
-              :error-message="erroresCampo.nombre"
-              @update:model-value="erroresCampo.nombre = null"
+              input-class="catalogo-cliente__mayusculas"
+              :aria-required="claveObligatoria"
+              aria-describedby="catalogo-cliente-clave-ayuda"
+              :error="!!erroresCampo.clave"
+              :error-message="erroresCampo.clave"
+              @update:model-value="erroresCampo.clave = null"
             >
-              <template #prepend><q-icon name="business" aria-hidden="true" /></template>
+              <template #prepend><q-icon name="folder_shared" aria-hidden="true" /></template>
+              <q-tooltip v-if="!erroresCampo.clave" anchor="top middle" self="bottom middle">
+                Clave corta que identifica la carpeta del cliente. Se guarda en mayúsculas.
+              </q-tooltip>
             </q-input>
-            <p id="catalogo-cliente-nombre-ayuda" class="form-help">
-              Máximo 150 caracteres. No puede repetir el nombre de otro cliente del despacho.
+            <p id="catalogo-cliente-clave-ayuda" class="form-help">
+              {{
+                esEdicion
+                  ? 'Hasta 4 caracteres, sin espacios.'
+                  : 'Déjala vacía y se asigna sola al guardar. Si escribes otra: hasta 4 caracteres, sin espacios.'
+              }}
             </p>
           </div>
-
-          <div class="catalogo-cliente__fila">
-            <div class="form-group catalogo-cliente__correo">
-              <label for="catalogo-cliente-email" class="form-label">Correo (opcional)</label>
-              <q-input
-                for="catalogo-cliente-email"
-                v-model="form.email"
-                type="email"
-                placeholder="contacto@empresa.com"
-                maxlength="150"
-                autocomplete="off"
-                outlined
-                dense
-                class="input-moderno"
-                :error="!!erroresCampo.email"
-                :error-message="erroresCampo.email"
-                @update:model-value="erroresCampo.email = null"
-              >
-                <template #prepend><q-icon name="mail" aria-hidden="true" /></template>
-              </q-input>
-            </div>
-
-            <div class="form-group catalogo-cliente__telefono">
-              <label for="catalogo-cliente-telefono" class="form-label">Teléfono (opcional)</label>
-              <q-input
-                for="catalogo-cliente-telefono"
-                v-model="form.telefono"
-                type="tel"
-                placeholder="55 1234 5678"
-                maxlength="21"
-                autocomplete="off"
-                outlined
-                dense
-                class="input-moderno"
-                :error="!!erroresCampo.telefono"
-                :error-message="erroresCampo.telefono"
-                @update:model-value="erroresCampo.telefono = null"
-              >
-                <template #prepend><q-icon name="phone" aria-hidden="true" /></template>
-              </q-input>
-            </div>
-          </div>
-
+        </template>
+        <template v-if="!esEdicion" #contadores>
           <div class="form-group">
-            <q-toggle
-              v-model="form.dictaminada"
-              color="primary"
-              label="Empresa dictaminada"
-              class="control-touch"
-              aria-describedby="catalogo-cliente-dictaminada-ayuda"
-              :disable="guardando"
-            />
-            <p id="catalogo-cliente-dictaminada-ayuda" class="form-help">
-              Actívalo si sus estados financieros se dictaminan. En Cumplimientos no se le suman los
-              días adicionales por RFC.
-            </p>
-          </div>
-
-          <div class="form-group">
-            <q-toggle
-              v-model="form.transporte"
-              color="primary"
-              label="Empresa de transporte"
-              class="control-touch"
-              aria-describedby="catalogo-cliente-transporte-ayuda"
-              :disable="guardando"
-            />
-            <p id="catalogo-cliente-transporte-ayuda" class="form-help">
-              Se le agregan «Estímulos de transporte», cada mes, y «Avisos de transporte», una vez
-              al año, en marzo.
-            </p>
-          </div>
-
-          <div v-if="!esEdicion" class="form-group">
             <label for="catalogo-cliente-contadores" class="form-label"
               >Contadores (opcional)</label
             >
@@ -254,12 +124,10 @@
                   </q-item-section>
                 </q-item>
               </template>
-              <q-tooltip v-if="!erroresCampo.contadores" anchor="top middle" self="bottom middle">
-                Elige quién lleva a este cliente. Puedes dejarlo vacío y asignarlos después.
-              </q-tooltip>
             </q-select>
             <p id="catalogo-cliente-contadores-ayuda" class="form-help">
-              {{ EXPLICACION_PRINCIPAL }} Elige primero a quien será el principal.
+              {{ EXPLICACION_PRINCIPAL }} Elige primero a quien será el principal. Puedes dejarlo
+              vacío y asignarlos después.
             </p>
             <p v-if="errorContadores" class="error-banner" role="alert">
               {{ errorContadores.mensaje ?? 'No se pudo cargar la lista de contadores.' }}
@@ -279,43 +147,17 @@
               <span>{{ avisoPrincipal }}</span>
             </p>
           </div>
-
-          <p v-if="errorGeneral" class="error-banner" role="alert">{{ errorGeneral }}</p>
-        </q-card-section>
-
-        <q-card-actions align="right">
-          <q-btn
-            flat
-            no-caps
-            label="Cancelar"
-            color="primary"
-            class="control-touch boton-presionable"
-            :disable="guardando"
-            @click="cerrar"
-          >
-          </q-btn>
-          <q-btn
-            type="submit"
-            color="primary"
-            :label="esEdicion ? 'Guardar cambios' : 'Agregar cliente'"
-            :icon="esEdicion ? 'save' : 'add_business'"
-            no-caps
-            unelevated
-            class="control-touch boton-presionable"
-            :loading="guardando"
-            :disable="guardando"
-          >
-          </q-btn>
-        </q-card-actions>
-      </q-form>
+        </template>
+      </ClienteFormulario>
     </q-card>
   </q-dialog>
 </template>
 
 <script setup>
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 
+import ClienteFormulario from './ClienteFormulario.vue'
 import {
   EXPLICACION_PRINCIPAL,
   avisoPrincipalSinRolDocumentos,
@@ -325,6 +167,8 @@ import {
   editarCliente,
   listarContadoresElegibles,
   opcionesDeContadores,
+  erroresVacios,
+  formularioDeCliente,
   validarClienteCatalogo,
 } from '../services/ajustesService.js'
 
@@ -344,47 +188,22 @@ const props = defineProps({
 const emit = defineEmits(['guardado'])
 
 const $q = useQuasar()
-const tarjeta = ref(null)
+const formulario = ref(null)
 const esEdicion = computed(() => props.cliente !== null)
 
-const CAMPOS = ['clave', 'nombre', 'rfc', 'email', 'telefono']
-const form = reactive({
-  clave: '',
-  nombre: '',
-  rfc: '',
-  email: '',
-  telefono: '',
-  dictaminada: false,
-  transporte: false,
-  contadores: [],
-})
-const erroresCampo = reactive({
-  clave: null,
-  nombre: null,
-  rfc: null,
-  email: null,
-  telefono: null,
-  contadores: null,
-})
+const form = reactive({ ...formularioDeCliente(null), contadores: [] })
+const erroresCampo = reactive(erroresVacios())
 const errorGeneral = ref('')
 const guardando = ref(false)
 
 // Lo que había al abrir: sirve para saber si hay algo sin guardar (también al editar).
-const inicial = reactive({
-  clave: '',
-  nombre: '',
-  rfc: '',
-  email: '',
-  telefono: '',
-  dictaminada: false,
-  transporte: false,
-})
+const inicial = ref(formularioDeCliente(null))
 
 // En el alta, vacía se asigna sola (rebanada 168); al editar, quien ya tenía clave no puede quedarse sin ella.
-const claveObligatoria = computed(() => inicial.clave !== '')
+const claveObligatoria = computed(() => inicial.value.clave !== '')
 const hayDatosSinGuardar = computed(
   () =>
-    Object.keys(cambiosDeCliente(inicial, form)).length > 0 ||
+    Object.keys(cambiosDeCliente(inicial.value, form)).length > 0 ||
     (!esEdicion.value && form.contadores.length > 0),
 )
 
@@ -470,37 +289,13 @@ const cerrar = () => {
   else dialogoAbierto.value = false
 }
 
-const enfocarPrimerCampo = () => {
-  nextTick(() =>
-    document
-      .getElementById(esEdicion.value ? 'catalogo-cliente-clave' : 'catalogo-cliente-nombre')
-      ?.focus(),
-  )
-}
-
-/** Lleva la vista y el foco al primer campo con error (en celular puede estar fuera de la pantalla). */
-const enfocarPrimerError = () =>
-  nextTick(() => {
-    const campo = tarjeta.value?.$el?.querySelector('.q-field--error')
-    if (!campo) return
-    campo.scrollIntoView({ block: 'center' })
-    campo.querySelector('input, textarea, [tabindex="0"]')?.focus({ preventScroll: true })
-  })
-
 // Cada apertura empieza con los datos del cliente (o vacía) y sin errores de la vez anterior.
 watch(dialogoAbierto, (abierto) => {
   if (!abierto) return
-  for (const campo of CAMPOS) {
-    form[campo] = props.cliente?.[campo] ?? ''
-    inicial[campo] = form[campo]
-    erroresCampo[campo] = null
-  }
-  form.dictaminada = props.cliente?.dictaminada ?? false
-  inicial.dictaminada = form.dictaminada
-  form.transporte = props.cliente?.transporte ?? false
-  inicial.transporte = form.transporte
+  inicial.value = formularioDeCliente(props.cliente)
+  Object.assign(form, formularioDeCliente(props.cliente))
+  Object.assign(erroresCampo, erroresVacios())
   form.contadores = []
-  erroresCampo.contadores = null
   errorGeneral.value = ''
   errorContadores.value = null
   filtro.value = ''
@@ -513,27 +308,25 @@ const mostrarErrorDeGuardado = (fallo) => {
   const campo = campoDeErrorCliente(mensaje)
   if (campo) {
     erroresCampo[campo] = mensaje
-    enfocarPrimerError()
+    formulario.value.enfocarPrimerError()
   } else {
     errorGeneral.value = mensaje
   }
 }
 
+const validar = () =>
+  validarClienteCatalogo(form, {
+    claveObligatoria: claveObligatoria.value,
+    tipoObligatorio: !esEdicion.value,
+  }).errores
+
+/** El formulario ya validó todo. */
 const guardar = async () => {
   if (guardando.value) return
   errorGeneral.value = ''
 
-  const { valido, errores } = validarClienteCatalogo(form, {
-    claveObligatoria: claveObligatoria.value,
-  })
-  for (const campo of CAMPOS) erroresCampo[campo] = errores[campo] ?? null
-  if (!valido) {
-    enfocarPrimerError()
-    return
-  }
-
   // Al editar, solo viaja lo que cambió; sin cambios no hay nada que guardar.
-  const cambios = esEdicion.value ? cambiosDeCliente(inicial, form) : null
+  const cambios = esEdicion.value ? cambiosDeCliente(inicial.value, form) : null
   if (esEdicion.value && Object.keys(cambios).length === 0) {
     dialogoAbierto.value = false
     return
@@ -543,7 +336,7 @@ const guardar = async () => {
   try {
     const cliente = esEdicion.value
       ? await editarCliente(props.cliente.id, cambios)
-      : await crearCliente({ ...form, contadores: form.contadores })
+      : await crearCliente(form)
     dialogoAbierto.value = false
     emit('guardado', cliente, esEdicion.value)
   } catch (fallo) {
@@ -557,47 +350,9 @@ const guardar = async () => {
 <style scoped>
 .catalogo-cliente {
   width: 100%;
-  max-width: 560px;
+  max-width: 640px;
   min-width: 0;
   border-radius: 12px;
-}
-
-.catalogo-cliente__form,
-.catalogo-cliente__cuerpo {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-.catalogo-cliente__titulo {
-  margin: 0 0 6px;
-  color: var(--dg-texto);
-  font-size: 1.15rem;
-  line-height: 1.25;
-}
-
-.catalogo-cliente__ayuda {
-  margin: 0;
-  color: var(--dg-texto-tenue);
-  font-size: 0.85rem;
-  line-height: 1.45;
-}
-
-/* Dos campos por fila en pantallas anchas; en el celular, uno bajo otro. */
-.catalogo-cliente__fila {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.catalogo-cliente__fila > * {
-  flex: 1 1 200px;
-  min-width: 0;
-}
-
-.catalogo-cliente__clave {
-  flex: 1 1 160px;
 }
 
 .catalogo-cliente :deep(.catalogo-cliente__mayusculas) {
@@ -622,6 +377,4 @@ const guardar = async () => {
   font-size: 0.85rem;
   line-height: 1.45;
 }
-
-/* .form-group, .form-label, .required-mark, .form-help y .error-banner viven en app.scss. */
 </style>

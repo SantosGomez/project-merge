@@ -16,6 +16,7 @@
 const { query, pool, conTransaccion } = require('../config/db');
 const { normalizarRazonSocial } = require('./importarDocumentos');
 const { registrar } = require('./bitacoraSeguridad');
+const { tipoDeRfc } = require('./datosCliente');
 const { agregarObligacionesDeTransporte } = require('../models/ClienteModel');
 const { recalcularFechasDeCliente } = require('../models/CumplimientoFechaModel');
 
@@ -356,19 +357,29 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
   const borradores = await moverBorradores(ejec, destinoId, fuenteId);
 
   const leerDatos = async (id) =>
-    (await ejec('SELECT clave, rfc, email, telefono, dictaminada, transporte, grupo_id FROM clientes WHERE id = ?', [id]))[0];
+    (await ejec('SELECT clave, rfc, email, telefono, dictaminada, transporte, grupo_id, tipo_persona, anual_mes, anual_dia FROM clientes WHERE id = ?', [id]))[0];
   const datosDestino = await leerDatos(destinoId);
   const datosFuente = await leerDatos(fuenteId);
   // Rebanada 151: el RFC y «dictaminada» con los que queda el conservado deciden la fecha límite de sus celdas automáticas.
   // Se corrigen antes de moverlas, mientras se sabe con qué datos se calculó cada una.
   if (datosDestino && datosFuente) {
+    // Rebanada 171: gana la entrega anual del conservado; si es mensual, hereda la de la variante.
+    const anual = datosDestino.anual_mes ? datosDestino : datosFuente;
     const final = {
       rfc: datosDestino.rfc || datosFuente.rfc,
       dictaminada: Math.max(datosDestino.dictaminada, datosFuente.dictaminada),
+      anual_mes: anual.anual_mes,
+      anual_dia: anual.anual_dia,
     };
     await recalcularFechasDeCliente(ejec, destinoId, datosDestino, final);
     await recalcularFechasDeCliente(ejec, fuenteId, datosFuente, final);
   }
+  // Rebanada 172: el conservado recibe los contactos adicionales que no tenga ya.
+  await ejec(
+    `INSERT IGNORE INTO cliente_contactos (cliente_id, tipo, valor, nombre, recibe_avisos, orden)
+     SELECT ?, tipo, valor, nombre, recibe_avisos, orden + 10 FROM cliente_contactos WHERE cliente_id = ?`,
+    [destinoId, fuenteId]
+  );
   const conflictos = await moverCumplimientos(ejec, destinoId, fuenteId);
   // Rebanada 63d: lo ligado por `cliente_id` se mueve por id (con la copia del nombre al día); el texto solo
   // se reescribe en las filas sin ligar, que aún se relacionan con el cliente por nombre.
@@ -392,6 +403,9 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
     await ejec(
       `UPDATE clientes SET
          clave = COALESCE(NULLIF(clave, ''), NULLIF(?, '')),
+         tipo_persona = COALESCE(?, tipo_persona, ?),
+         anual_dia = IF(anual_mes IS NULL, ?, anual_dia),
+         anual_mes = COALESCE(anual_mes, ?),
          rfc = COALESCE(NULLIF(rfc, ''), NULLIF(?, '')),
          email = COALESCE(NULLIF(email, ''), NULLIF(?, '')),
          telefono = COALESCE(NULLIF(telefono, ''), NULLIF(?, '')),
@@ -401,6 +415,10 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
        WHERE id = ?`,
       [
         datosFuente.clave ?? '',
+        tipoDeRfc(datosDestino?.rfc || datosFuente.rfc),
+        datosFuente.tipo_persona,
+        datosFuente.anual_dia,
+        datosFuente.anual_mes,
         datosFuente.rfc ?? '',
         datosFuente.email ?? '',
         datosFuente.telefono ?? '',
@@ -417,7 +435,7 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
   }
   const descartados = [];
   if (datosFuente && datosDestino) {
-    for (const campo of ['clave', 'rfc', 'email', 'telefono', 'grupo_id']) {
+    for (const campo of ['clave', 'rfc', 'email', 'telefono', 'grupo_id', 'anual_mes']) {
       const propio = datosDestino[campo];
       const ajeno = datosFuente[campo];
       if (propio && ajeno && String(propio).toLowerCase() !== String(ajeno).toLowerCase()) {

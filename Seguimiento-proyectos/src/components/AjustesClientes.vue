@@ -116,6 +116,13 @@
         </q-td>
       </template>
 
+      <template #body-cell-rfc="props">
+        <q-td :props="props">
+          {{ props.value }}
+          <div class="ajustes-clientes__tipo">{{ props.row.tipoTexto }}</div>
+        </q-td>
+      </template>
+
       <template #body-cell-contador="props">
         <q-td :props="props">
           <q-tooltip>{{ props.row.contadoresTexto }}</q-tooltip>
@@ -267,6 +274,10 @@
                 {{ props.row.rfcTexto }}
               </p>
               <p class="ajustes-clientes__tarjeta-linea">
+                <span class="ajustes-clientes__tarjeta-etiqueta">Tipo:</span>
+                {{ props.row.tipoTexto }}
+              </p>
+              <p class="ajustes-clientes__tarjeta-linea">
                 <span class="ajustes-clientes__tarjeta-etiqueta">Contadores:</span>
                 {{ props.row.contadoresTexto }}
               </p>
@@ -360,6 +371,7 @@ import EmptyState from './EmptyState.vue'
 import ErrorState from './ErrorState.vue'
 import GruposClientesDialog from './GruposClientesDialog.vue'
 import { editarCliente, listarClientes } from '../services/ajustesService.js'
+import { ETIQUETA_TIPO_PERSONA, textoDeEntrega } from '../utils/datosCliente.js'
 import { useSessionStore } from '../stores/session.js'
 import {
   puedeAgregarClientes,
@@ -425,6 +437,12 @@ const aFila = (cliente) => {
     claveTexto: cliente.clave || 'Sin clave',
     nombre: cliente.nombre,
     rfcTexto: cliente.rfc || 'Sin RFC',
+    tipoTexto: [
+      ETIQUETA_TIPO_PERSONA[cliente.tipo_persona] ?? 'Tipo de persona sin definir',
+      cliente.entrega_anual && `Anual, ${textoDeEntrega(cliente.entrega_anual)}`,
+    ]
+      .filter(Boolean)
+      .join(' · '),
     contador: cliente.contador_nombre || 'Sin contador',
     otrosContadores: Math.max(contadores.length - 1, 0),
     contadoresTexto:
@@ -774,5 +792,10 @@ onMounted(cargar)
   margin: 0;
   color: var(--dg-texto-tenue);
   font-size: 0.95rem;
+}
+
+.ajustes-clientes__tipo {
+  color: var(--dg-texto-secundario);
+  font-size: 0.8rem;
 }
 </style>

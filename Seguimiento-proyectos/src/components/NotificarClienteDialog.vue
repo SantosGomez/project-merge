@@ -30,15 +30,37 @@
           />
 
           <template v-else>
-            <p v-if="correo" class="notificar-cliente__correo">
-              Se enviará a <strong>{{ correo }}</strong>
-            </p>
+            <fieldset v-if="correos.length > 0" class="notificar-cliente__destinos">
+              <legend class="form-label">Correos</legend>
+              <p v-if="correos.length > 1" class="form-help">
+                Cada quien recibe su propio correo y no ve a los demás.
+              </p>
+              <div v-for="uno in correos" :key="uno.valor" class="notificar-cliente__destino">
+                <q-checkbox
+                  v-model="elegidos"
+                  :val="uno.valor"
+                  class="control-touch"
+                  :disable="enviando || resultados[uno.valor] === 'enviado'"
+                >
+                  <span class="notificar-cliente__valor">{{ uno.valor }}</span>
+                  <span class="notificar-cliente__de"> · {{ deQuien(uno) }}</span>
+                </q-checkbox>
+                <span
+                  v-if="resultados[uno.valor]"
+                  class="notificar-cliente__resultado"
+                  :class="RESULTADOS[resultados[uno.valor]].clase"
+                >
+                  <q-icon :name="RESULTADOS[resultados[uno.valor]].icono" aria-hidden="true" />
+                  {{ RESULTADOS[resultados[uno.valor]].texto }}
+                </span>
+              </div>
+            </fieldset>
             <p v-else class="error-banner" role="alert">
               Este cliente no tiene un correo válido registrado. Agrégalo en los datos del cliente
-              para poder notificarlo.
+              para poder notificarlo por correo.
             </p>
             <q-btn
-              v-if="!correo && veClientesDeAjustes"
+              v-if="correos.length === 0 && veClientesDeAjustes"
               flat
               no-caps
               icon="business"
@@ -131,6 +153,41 @@
               </template>
             </template>
 
+            <section
+              v-if="whatsapps.length > 0"
+              class="notificar-cliente__destinos"
+              aria-labelledby="notificar-whatsapp"
+            >
+              <h3 id="notificar-whatsapp" class="form-label notificar-cliente__subtitulo">
+                WhatsApp
+              </h3>
+              <p class="form-help">
+                Se abre WhatsApp con este mensaje ya escrito y tú lo envías desde ahí.
+              </p>
+              <div
+                v-for="uno in whatsapps"
+                :key="uno.valor"
+                class="notificar-cliente__destino notificar-cliente__destino--whatsapp"
+              >
+                <span>
+                  <span class="notificar-cliente__valor">{{ uno.valor }}</span>
+                  <span class="notificar-cliente__de"> · {{ deQuien(uno) }}</span>
+                </span>
+                <q-btn
+                  flat
+                  no-caps
+                  icon="chat"
+                  label="Abrir WhatsApp"
+                  :aria-label="`Abrir WhatsApp con ${uno.valor}`"
+                  class="accion-tonal accion-tonal--exito control-touch boton-presionable"
+                  :href="textoWhatsapp ? enlaceDeWhatsapp(uno.valor, textoWhatsapp) : undefined"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  :disable="!textoWhatsapp"
+                />
+              </div>
+            </section>
+
             <p v-if="errorGeneral" class="error-banner" role="alert">{{ errorGeneral }}</p>
           </template>
         </q-card-section>
@@ -150,7 +207,7 @@
             unelevated
             no-caps
             icon="send"
-            label="Enviar correo"
+            :label="etiquetaEnviar"
             class="boton-moderno control-touch boton-presionable"
             :loading="enviando"
             :disable="!puedeEnviar"
@@ -168,13 +225,15 @@ import { useQuasar } from 'quasar'
 import ErrorState from './ErrorState.vue'
 import { enviarNotificacion, obtenerNotificacion } from '../services/cumplimientosService.js'
 import { useSessionStore } from '../stores/session.js'
+import { enlaceDeWhatsapp, textoParaWhatsapp } from '../utils/datosCliente.js'
 import { mesDePeriodo } from '../utils/honorarios.js'
 import { pestanasDeAjustes } from '../utils/modulos.js'
 
 /*
  * Notificar por correo a un cliente sus cumplimientos del mes (rebanada 147). «Rápida» envía el aviso que arma el
  * servidor según el estado (lo pendiente, o lo ya cumplido); «Personalizada» parte de ese texto y se puede editar.
- * Siempre se ve a qué correo va y qué dice antes de enviar. Con `obligacion` y `motivo` (147b) el aviso es de un
+ * Siempre se ve a qué correos va y qué dice antes de enviar; si alguno falla, se reintenta solo ese (173). WhatsApp se
+ * abre con el mensaje escrito y lo envía la persona: aquí nunca se da por enviado. Con `obligacion` y `motivo` (147b) el aviso es de un
  * solo cumplimiento.
  */
 const dialogoAbierto = defineModel({ type: Boolean, default: false })
@@ -198,6 +257,15 @@ const TITULOS = {
   informacion: 'Notificar: falta información del cliente',
   aprobacion: 'Notificar: falta la aprobación del cliente',
 }
+const RESULTADOS = {
+  enviado: { texto: 'Enviado', icono: 'check_circle', clase: 'text-dg-exito' },
+  fallido: { texto: 'No salió', icono: 'error', clase: 'text-dg-error' },
+  sin_confirmar: {
+    texto: 'No sabemos si salió',
+    icono: 'help',
+    clase: 'text-dg-texto-secundario',
+  },
+}
 const MAX_ASUNTO = 150
 const MAX_MENSAJE = 2000
 
@@ -206,7 +274,11 @@ const session = useSessionStore()
 const veClientesDeAjustes = computed(() => pestanasDeAjustes(session).clientes)
 const tarjeta = ref(null)
 const modo = ref('rapida')
-const correo = ref(null)
+const correos = ref([])
+const whatsapps = ref([])
+const elegidos = ref([])
+/** Qué pasó con cada correo en el último intento: `{ correo: estado }`. */
+const resultados = ref({})
 const aviso = ref(null)
 const cargando = ref(false)
 const errorCarga = ref('')
@@ -246,9 +318,23 @@ const puedeEnviar = computed(
     !cargando.value &&
     !errorCarga.value &&
     !enviando.value &&
-    correo.value !== null &&
+    elegidos.value.length > 0 &&
     (modo.value === 'personalizada' || aviso.value !== null),
 )
+
+const deQuien = (contacto) => contacto.nombre ?? (contacto.principal ? 'principal' : 'adicional')
+const etiquetaEnviar = computed(() => {
+  if (elegidos.value.some((valor) => resultados.value[valor] === 'fallido')) return 'Reintentar'
+  return elegidos.value.length > 1 ? `Enviar ${elegidos.value.length} correos` : 'Enviar correo'
+})
+/** El mismo mensaje del correo, según el tipo elegido; vacío si no hay nada escrito. */
+const textoWhatsapp = computed(() => {
+  const rapida = modo.value === 'rapida'
+  const mensaje = rapida ? aviso.value?.mensaje : form.mensaje
+  if (!mensaje?.trim()) return ''
+  const detalles = rapida || form.incluirObligaciones ? aviso.value?.detalles : []
+  return textoParaWhatsapp({ cliente: props.cliente.nombre, mensaje, detalles })
+})
 
 const quitarError = (campo) => {
   erroresCampo.value = { ...erroresCampo.value, [campo]: '' }
@@ -277,7 +363,14 @@ const cargar = async ({ conservarTexto = false } = {}) => {
       props.obligacion && { obligacionId: props.obligacion.id, motivo: props.motivo },
     )
     if (esta !== ultimaPeticion) return
-    correo.value = datos.correo
+    correos.value = datos.correos
+    whatsapps.value = datos.whatsapps
+    // Al releer se respeta lo ya elegido que siga siendo del cliente, y nunca se repite a quien ya lo recibió.
+    const porEnviar = datos.correos.filter(({ valor }) => resultados.value[valor] !== 'enviado')
+    const siguen = porEnviar.filter(({ valor }) => elegidos.value.includes(valor))
+    elegidos.value = (siguen.length > 0 ? siguen : porEnviar.filter((c) => c.marcado)).map(
+      ({ valor }) => valor,
+    )
     aviso.value = datos.aviso
     if (!conservarTexto) {
       form.asunto = datos.aviso?.asunto ?? ''
@@ -300,7 +393,10 @@ watch(dialogoAbierto, (abierto) => {
   }
   modo.value = 'rapida'
   formularioInicial.value = ''
-  correo.value = null
+  correos.value = []
+  whatsapps.value = []
+  elegidos.value = []
+  resultados.value = {}
   aviso.value = null
   errorGeneral.value = ''
   erroresCampo.value = {}
@@ -344,6 +440,12 @@ const cerrar = () => {
   else dialogoAbierto.value = false
 }
 
+/** Anota qué pasó con cada correo y deja elegidos solo los que no salieron. */
+const anotarResultados = (lista) => {
+  for (const { correo, estado } of lista) resultados.value[correo] = estado
+  elegidos.value = lista.filter(({ estado }) => estado === 'fallido').map(({ correo }) => correo)
+}
+
 const enviar = async () => {
   if (!puedeEnviar.value) return
   errorGeneral.value = ''
@@ -365,6 +467,7 @@ const enviar = async () => {
       personalizada
         ? {
             periodo: props.periodo,
+            correos: elegidos.value,
             ...deUna(),
             personalizada: true,
             asunto: form.asunto,
@@ -373,15 +476,36 @@ const enviar = async () => {
             incluir_obligaciones: form.incluirObligaciones && aviso.value !== null,
             tipo: aviso.value?.tipo,
           }
-        : { periodo: props.periodo, ...deUna(), tipo: aviso.value.tipo },
+        : {
+            periodo: props.periodo,
+            correos: elegidos.value,
+            ...deUna(),
+            tipo: aviso.value.tipo,
+          },
     )
-    dialogoAbierto.value = false
-    $q.notify({ type: 'positive', message: `Correo enviado a ${enviado.correo}.` })
+    anotarResultados(enviado.resultados)
+    const estados = enviado.resultados.map(({ estado }) => estado)
+    if (estados.every((estado) => estado === 'enviado')) {
+      dialogoAbierto.value = false
+      $q.notify({
+        type: 'positive',
+        message:
+          estados.length === 1
+            ? `Correo enviado a ${enviado.resultados[0].correo}.`
+            : `Se enviaron ${estados.length} correos.`,
+      })
+    } else {
+      errorGeneral.value = estados.includes('fallido')
+        ? 'Algunos correos no salieron. Revisa cuáles y pulsa «Reintentar» para enviarles solo a ellos.'
+        : 'No sabemos si salieron todos los correos. Confirma con el cliente antes de enviarlos otra vez.'
+      enfocarPrimerError()
+    }
   } catch (fallo) {
     const campo = fallo?.datos?.campo
     if (campo && campo in form) {
       erroresCampo.value = { ...erroresCampo.value, [campo]: fallo.mensaje }
     } else {
+      if (fallo?.datos?.resultados) anotarResultados(fallo.datos.resultados)
       // Sin respuesta del servidor no se sabe si el correo salió: no se invita a reenviar a ciegas.
       errorGeneral.value =
         fallo?.codigoHttp == null
@@ -419,11 +543,51 @@ const enviar = async () => {
   line-height: 1.25;
 }
 
-.notificar-cliente__contexto,
-.notificar-cliente__correo {
+.notificar-cliente__contexto {
   margin: 0;
   color: var(--dg-texto-secundario);
   overflow-wrap: anywhere;
+}
+
+.notificar-cliente__destinos {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.notificar-cliente__subtitulo {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.notificar-cliente__destino {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+
+.notificar-cliente__destino--whatsapp {
+  margin-top: 8px;
+}
+
+.notificar-cliente__valor {
+  color: var(--dg-texto);
+  overflow-wrap: anywhere;
+}
+
+.notificar-cliente__de {
+  color: var(--dg-texto-secundario);
+}
+
+.notificar-cliente__resultado {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 .notificar-cliente__modos {

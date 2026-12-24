@@ -1,4 +1,5 @@
 const { query, pool, validarParametros } = require('../config/db');
+const { tipoDeRfc } = require('../utils/datosCliente');
 
 /** Buzón de e.firma (rebanada 133): ajustes de la PC del motor. */
 
@@ -111,7 +112,7 @@ async function crearSolicitudSiNoHayPendiente({
     await conexion.beginTransaction();
     try {
       // UPDATE condicional: solo si el cliente sigue sin RFC (otro RFC pudo llegar por otro candado).
-      const [u] = await conexion.query("UPDATE clientes SET rfc = ? WHERE id = ? AND (rfc IS NULL OR REGEXP_REPLACE(rfc, '[[:space:]]+', '') = '')", [rfc, clienteId]);
+      const [u] = await conexion.query("UPDATE clientes SET rfc = ?, tipo_persona = COALESCE(?, tipo_persona) WHERE id = ? AND (rfc IS NULL OR REGEXP_REPLACE(rfc, '[[:space:]]+', '') = '')", [rfc, tipoDeRfc(rfc), clienteId]);
       if (u.affectedRows === 0) {
         await conexion.rollback();
         const [[actual]] = await conexion.query('SELECT rfc FROM clientes WHERE id = ?', [clienteId]);

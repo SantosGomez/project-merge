@@ -554,6 +554,7 @@ describe('Buzón SAT: subir, consultar y cancelar solicitudes de e.firma', () =>
       assert.strictEqual(fila.cliente_id, libre.id);
       assert.strictEqual(fila.nombre_cliente, libre.nombre);
       const evento = eventos.find((e) => e.evento === 'sat_cliente_rfc_completado');
+      assert.strictEqual((await query('SELECT tipo_persona FROM clientes WHERE id = ?', [libre.id]))[0].tipo_persona, 'moral');
       assert.ok(evento);
       assert.strictEqual(evento.cliente_id, libre.id);
       assert.strictEqual(evento.rfc, RFC);

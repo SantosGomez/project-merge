@@ -356,6 +356,106 @@ describe('Notificación al cliente', () => {
   });
 });
 
+describe('Notificar a varios contactos (173)', () => {
+  const PRINCIPAL = 'zz_test_cliente@ejemplo.com';
+  const PAGOS = 'zz_test_pagos@ejemplo.com';
+  const SOCIO = 'zz_test_socio@ejemplo.com';
+
+  async function clienteConContactos() {
+    const cliente = await clienteCon(cuentas.contador.id, [0]);
+    await query("UPDATE clientes SET telefono = '55 1111 2222' WHERE id = ?", [cliente.id]);
+    const contactos = [
+      ['correo', PAGOS, 'Pagos', 1],
+      ['correo', SOCIO, null, 0],
+      ['correo', PRINCIPAL.toUpperCase(), null, 1],
+      ['whatsapp', '+525533334444', 'Dueño', 1],
+      ['whatsapp', '+525511112222', null, 1],
+    ];
+    for (const [orden, contacto] of contactos.entries()) {
+      await query('INSERT INTO cliente_contactos (cliente_id, tipo, valor, nombre, recibe_avisos, orden) VALUES (?, ?, ?, ?, ?, ?)', [
+        cliente.id,
+        ...contacto,
+        orden,
+      ]);
+    }
+    return cliente;
+  }
+
+  test('la vista previa lista los contactos sin repetir y dice cuáles van marcados', async () => {
+    const { body } = await verAviso('contador', await clienteConContactos());
+    assert.deepStrictEqual(body.correos, [
+      { valor: PRINCIPAL, nombre: null, principal: true, marcado: true },
+      { valor: PAGOS, nombre: 'Pagos', principal: false, marcado: true },
+      { valor: SOCIO, nombre: null, principal: false, marcado: false },
+    ]);
+    assert.deepStrictEqual(body.whatsapps, [
+      { valor: '+525511112222', nombre: null, principal: true, marcado: true },
+      { valor: '+525533334444', nombre: 'Dueño', principal: false, marcado: true },
+    ]);
+  });
+
+  test('cada quien recibe su propio correo y nadie ve a los demás', async () => {
+    const r = await notificar('contador', await clienteConContactos(), { tipo: 'pendientes', correos: [PRINCIPAL, PAGOS, PAGOS] });
+    assert.strictEqual(r.statusCode, 200);
+    assert.deepStrictEqual(r.body.resultados, [
+      { correo: PRINCIPAL, estado: 'enviado' },
+      { correo: PAGOS, estado: 'enviado' },
+    ]);
+    assert.deepStrictEqual(enviados.map((e) => e.to).sort(), [PRINCIPAL, PAGOS].sort());
+    for (const correo of enviados) assert.ok(!correo.cc && !correo.bcc);
+  });
+
+  test('sin elegir destinatarios va solo al principal; ajenos dan 409 y listas vacías 400', async () => {
+    const cliente = await clienteConContactos();
+    assert.strictEqual((await notificar('contador', cliente, { tipo: 'pendientes', correos: [PRINCIPAL, 'ajeno@ejemplo.com'] })).statusCode, 409);
+    for (const correos of [[], 'texto', [5]]) {
+      assert.strictEqual((await notificar('contador', cliente, { tipo: 'pendientes', correos })).statusCode, 400);
+    }
+    assert.strictEqual(enviados.length, 0);
+    assert.strictEqual((await notificar('contador', cliente, { tipo: 'pendientes' })).statusCode, 200);
+    assert.deepStrictEqual(enviados.map((e) => e.to), [PRINCIPAL]);
+  });
+
+  test('un cliente sin correo principal puede avisarse a un contacto adicional', async () => {
+    const cliente = await clienteConContactos();
+    await query('UPDATE clientes SET email = NULL WHERE id = ?', [cliente.id]);
+    assert.strictEqual((await notificar('contador', cliente, { tipo: 'pendientes' })).statusCode, 400);
+    assert.strictEqual((await notificar('contador', cliente, { tipo: 'pendientes', correos: [PAGOS] })).statusCode, 200);
+  });
+
+  test('si uno falla y otro sale lo dice por correo; la bitácora solo guarda cantidades', async () => {
+    const cliente = await clienteConContactos();
+    const restaurarOtro = configurarCorreoPrueba({
+      async sendMail(opciones) {
+        if (opciones.to === PAGOS) throw new Error('buzón lleno');
+        if (opciones.to === SOCIO) return new Promise(() => {});
+        enviados.push(opciones);
+      },
+    });
+    const original = limites.envioMs;
+    limites.envioMs = 50;
+    const lineas = [];
+    const restaurar = configurarSalida((linea) => lineas.push(linea));
+    try {
+      const mixto = await notificar('contador', cliente, { tipo: 'pendientes', correos: [PAGOS, PRINCIPAL, SOCIO] });
+      assert.strictEqual(mixto.statusCode, 200);
+      assert.strictEqual(mixto.body.correo, PRINCIPAL);
+      assert.deepStrictEqual(mixto.body.resultados.map((x) => x.estado), ['fallido', 'enviado', 'sin_confirmar']);
+      const ninguno = await notificar('contador', cliente, { tipo: 'pendientes', correos: [PAGOS] });
+      assert.strictEqual(ninguno.statusCode, 502);
+      assert.deepStrictEqual(ninguno.body.resultados, [{ correo: PAGOS, estado: 'fallido' }]);
+      assert.strictEqual((await notificar('contador', cliente, { tipo: 'pendientes', correos: [PAGOS, SOCIO] })).statusCode, 504);
+    } finally {
+      restaurar();
+      restaurarOtro();
+      limites.envioMs = original;
+    }
+    const linea = lineas.find((l) => l.includes('"cumplimiento_notificado"'));
+    assert.match(linea, /"enviados":1,"fallidos":1,"sinConfirmar":1/);
+    assert.ok(!lineas.filter((l) => l.includes('cumplimiento_')).some((l) => l.includes('@ejemplo.com')));
+  });
+});
+
 describe('Notificación de un solo cumplimiento (147b)', () => {
   const posicionDe = (nombre) => obligaciones.findIndex((o) => o.nombre === nombre);
   const verUna = (quien, cliente, posicion, motivo) =>

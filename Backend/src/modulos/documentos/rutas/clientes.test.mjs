@@ -9,6 +9,9 @@ const FILA_CLIENTE = {
   nombre: 'Acme S.A.',
   email: 'contacto@ejemplo.com',
   telefono: '5512345678',
+  tipo_persona: 'moral',
+  anual_mes: 3,
+  anual_dia: 31,
   activo: 1,
   creado_en: new Date(2026, 0, 5, 9, 30, 15),
   usuario_id: 7,
@@ -16,13 +19,14 @@ const FILA_CLIENTE = {
 };
 
 describe('rutaConsultarCliente', () => {
-  const poolExpediente = ({ cliente = FILA_CLIENTE, total = 0, recepciones = [] } = {}) => {
+  const poolExpediente = ({ cliente = FILA_CLIENTE, total = 0, recepciones = [], contactos = [] } = {}) => {
     const llamadas = [];
     return {
       llamadas,
       query: async (sql, params = []) => {
         llamadas.push({ sql, params });
         if (sql.includes('FROM clientes')) return [cliente ? [cliente] : []];
+        if (sql.includes('FROM cliente_contactos')) return [contactos];
         if (sql.includes('COUNT(*)')) return [[{ total }]];
         if (sql.includes('FROM documentos')) return [recepciones];
         return [[]];
@@ -51,7 +55,8 @@ describe('rutaConsultarCliente', () => {
       { id: 2, folio: 'F-2', tipo: 'Factura', periodo: '2026-10', fechaRecepcion: new Date(2026, 9, 8, 10, 0, 0), estado: 'EN_PROCESO' },
       { id: 1, folio: 'F-1', tipo: 'Nómina', periodo: '2026-09', fechaRecepcion: new Date(2026, 8, 2, 8, 5, 0), estado: 'RECEPCIONADO' }
     ];
-    const pool = poolExpediente({ total: 25, recepciones });
+    const contactos = [{ tipo: 'correo', valor: 'pagos@ejemplo.com', nombre: 'Pagos' }];
+    const pool = poolExpediente({ total: 25, recepciones, contactos });
     const r = await rutaConsultarCliente(pool, 5);
 
     assert.strictEqual(r.status, 200);
@@ -62,6 +67,9 @@ describe('rutaConsultarCliente', () => {
       razonSocial: 'Acme S.A.',
       email: 'contacto@ejemplo.com',
       telefono: '5512345678',
+      tipoPersona: 'moral',
+      entregaAnual: '03-31',
+      contactos,
       contadorId: 7,
       contador: 'CP Ana',
       contadores: [],

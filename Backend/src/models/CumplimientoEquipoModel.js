@@ -1,7 +1,7 @@
 const { query } = require('../config/db');
 const { SIN_ASIGNAR, generarCeldasDelMes, listarTablero } = require('./CumplimientoModel');
 const { fechasDeCorte } = require('../utils/semaforoCumplimiento');
-const { condicionDeMes } = require('../config/obligaciones');
+const { condicionDeCelda } = require('../config/obligaciones');
 
 /**
  * Cumplimientos por persona para «Resumen del despacho» (rebanada 147). Cada cliente cuenta para las personas que lo
@@ -38,7 +38,7 @@ async function resumenPorPersona(periodo, hoy = new Date()) {
      LEFT JOIN cliente_contador cc ON cc.usuario_id = u.id
      LEFT JOIN clientes c ON c.id = cc.cliente_id AND c.activo = 1
      LEFT JOIN cliente_obligaciones co ON co.cliente_id = c.id
-     LEFT JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeMes(periodo)}
+     LEFT JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeCelda(periodo)}
      LEFT JOIN cumplimientos cu ON cu.cliente_id = co.cliente_id AND cu.obligacion_id = o.id AND cu.periodo = ?
      WHERE u.rol IN ('auxiliar', 'contador')
      GROUP BY u.id, u.nombre, u.rol

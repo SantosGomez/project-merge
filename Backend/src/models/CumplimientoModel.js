@@ -2,7 +2,8 @@ const { query, conTransaccion } = require('../config/db');
 const { condicionDeElegibles } = require('./ClienteModel');
 const { fechasDeCorte } = require('../utils/semaforoCumplimiento');
 const { fechaLimiteDeCliente, mesDeTrabajo } = require('../utils/fechaLimiteCumplimiento');
-const { seccionDe, porSeccion, condicionDeMes } = require('../config/obligaciones');
+const { entregaAnualDe } = require('../utils/datosCliente');
+const { seccionDe, porSeccion, condicionDeMes, condicionDeCelda } = require('../config/obligaciones');
 
 /**
  * Cumplimientos fiscales (rebanada 104a): catálogo de obligaciones y obligaciones que aplican a cada cliente.
@@ -129,7 +130,7 @@ function condicionDeSemaforo(semaforo, periodo, corte) {
   return {
     sql: `EXISTS (
       SELECT 1 FROM cliente_obligaciones co
-      JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeMes(periodo)}
+      JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeCelda(periodo)}
       JOIN cumplimientos cu ON cu.cliente_id = co.cliente_id AND cu.obligacion_id = co.obligacion_id AND cu.periodo = ?
       WHERE co.cliente_id = clientes.id AND ${CELDA_ABIERTA} AND ${rango})`,
     params: [periodo, ...fechas],
@@ -181,7 +182,7 @@ async function totalesDelTablero(periodo, { condicion, contadorId, corte }) {
        COALESCE(SUM(cu.estado IN ('presentado', 'pagado')), 0) AS cumplidos
      FROM clientes
      JOIN cliente_obligaciones co ON co.cliente_id = clientes.id
-     JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeMes(periodo)}
+     JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeCelda(periodo)}
      LEFT JOIN cumplimientos cu ON cu.cliente_id = co.cliente_id AND cu.obligacion_id = co.obligacion_id AND cu.periodo = ?
      WHERE ${donde}`,
     params
@@ -213,8 +214,8 @@ const CELDAS_POR_INSERCION = 500;
 /**
  * Rebanadas 120 y 146: crea las celdas que faltan del mes de trabajo (el anterior al de hoy) con la fecha límite
  * propuesta para cada cliente, para que los totales y los avisos cuenten lo vencido sin esperar a que alguien capture
- * cada celda. Solo toca las obligaciones con `dia_limite` y los clientes activos (`INSERT IGNORE` sobre la llave única:
- * repetible y sin tocar lo que ya existe). Si después cambia el RFC o «dictaminada», la fecha se corrige al guardar el
+ * cada celda. Solo toca las que tienen fecha (`dia_limite` o cliente anual) y los clientes activos (`INSERT IGNORE` sobre la llave única:
+ * repetible y sin tocar lo que ya existe). Si después cambia el RFC, «dictaminada» o la entrega anual, la fecha se corrige al guardar el
  * cliente (`CumplimientoFechaModel`).
  * En otros meses no hace nada, para no llenar de pendientes los meses anteriores a Cumplimientos.
  * @param {string} periodo - AAAA-MM del tablero.
@@ -223,10 +224,10 @@ const CELDAS_POR_INSERCION = 500;
 async function generarCeldasDelMes(periodo, hoy) {
   if (periodo !== mesDeTrabajo(hoy)) return;
   const filas = await query(
-    `SELECT co.cliente_id, co.obligacion_id, o.nombre, o.dia_limite, c.rfc, c.dictaminada
+    `SELECT co.cliente_id, co.obligacion_id, o.nombre, o.dia_limite, o.mes_entrega, c.rfc, c.dictaminada, c.anual_mes, c.anual_dia
      FROM cliente_obligaciones co
      JOIN clientes c ON c.id = co.cliente_id AND c.activo = 1
-     JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND o.dia_limite IS NOT NULL AND ${condicionDeMes(periodo)}
+     JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeCelda(periodo)}
      LEFT JOIN cumplimientos cu ON cu.cliente_id = co.cliente_id AND cu.obligacion_id = co.obligacion_id AND cu.periodo = ?
      WHERE cu.id IS NULL`,
     [periodo]
@@ -280,7 +281,7 @@ async function listarTablero(periodo, usuario, { q, pagina, limite, contadorId =
   const [{ total }] = await query(`SELECT COUNT(*) AS total FROM clientes WHERE ${donde}`, params);
   // Rebanada 122: con `fecha_limite`, primero la fecha abierta más cercana del mes; sin ninguna, al final; empate por nombre.
   const fechaMasCercana = `(SELECT MIN(cu.fecha_limite) FROM cliente_obligaciones co
-      JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeMes(periodo)}
+      JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeCelda(periodo)}
       JOIN cumplimientos cu ON cu.cliente_id = co.cliente_id AND cu.obligacion_id = co.obligacion_id AND cu.periodo = ?
       WHERE co.cliente_id = clientes.id AND cu.estado IN ('pendiente', 'en_proceso') AND cu.fecha_limite IS NOT NULL)`;
   const ordenSql =
@@ -289,7 +290,7 @@ async function listarTablero(periodo, usuario, { q, pagina, limite, contadorId =
       : 'nombre ASC, id ASC';
   const paramsOrden = orden === 'fecha_limite' ? [periodo, periodo] : [];
   const clientes = await query(
-    `SELECT id, clave, nombre, dictaminada FROM clientes WHERE ${donde} ORDER BY ${ordenSql} LIMIT ? OFFSET ?`,
+    `SELECT id, clave, nombre, dictaminada, anual_mes, anual_dia FROM clientes WHERE ${donde} ORDER BY ${ordenSql} LIMIT ? OFFSET ?`,
     [...params, ...paramsOrden, limite, (pagina - 1) * limite]
   );
   if (clientes.length === 0) return incluirTotales({ total: Number(total), clientes: [] });
@@ -300,7 +301,7 @@ async function listarTablero(periodo, usuario, { q, pagina, limite, contadorId =
             DATE_FORMAT(cu.fecha_limite, '%Y-%m-%d') AS fecha_limite,
             DATE_FORMAT(cu.fecha_cumplimiento, '%Y-%m-%d') AS fecha_cumplimiento
      FROM cliente_obligaciones co
-     JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeMes(periodo)}
+     JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeCelda(periodo)}
      LEFT JOIN cumplimientos cu ON cu.cliente_id = co.cliente_id AND cu.obligacion_id = co.obligacion_id AND cu.periodo = ?
      WHERE co.cliente_id IN (${marcas})
      ORDER BY o.id ASC`,
@@ -314,6 +315,7 @@ async function listarTablero(periodo, usuario, { q, pagina, limite, contadorId =
       clave: cliente.clave,
       nombre: cliente.nombre,
       dictaminada: Boolean(cliente.dictaminada),
+      entrega_anual: entregaAnualDe(cliente),
       obligaciones: celdas
         .filter((celda) => celda.cliente_id === cliente.id)
         .map((celda) => aCelda({ ...celda, periodo })),
@@ -457,7 +459,7 @@ async function guardarCelda(clienteId, obligacionId, periodo, datos, usuario) {
     if (!(await clienteEnAlcance(clienteId, usuario, ejecutar))) return { fueraDeAlcance: true };
     const asignada = await ejecutar(
       `SELECT 1 FROM cliente_obligaciones co
-       JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeMes(periodo)}
+       JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeCelda(periodo)}
        WHERE co.cliente_id = ? AND co.obligacion_id = ?`,
       [clienteId, obligacionId]
     );
@@ -504,21 +506,26 @@ async function guardarCelda(clienteId, obligacionId, periodo, datos, usuario) {
 async function guardarMasivo({ periodo, obligacionId, estado, fechaCumplimiento, clienteIds }, usuario) {
   return conTransaccion(async (ejecutar) => {
     const [obligacion] = await ejecutar(
-      `SELECT o.nombre, o.dia_limite FROM cumplimiento_obligaciones o WHERE o.id = ? AND o.activo = 1 AND ${condicionDeMes(periodo)}`,
+      `SELECT o.nombre, o.dia_limite, o.mes_entrega FROM cumplimiento_obligaciones o WHERE o.id = ? AND o.activo = 1 AND ${condicionDeMes(periodo)}`,
       [obligacionId]
     );
     if (!obligacion) return { obligacionInvalida: true };
     const marcas = clienteIds.map(() => '?').join(', ');
     const condicion = condicionDeElegibles(usuario);
-    const enAlcance = await ejecutar(`SELECT id, rfc, dictaminada FROM clientes WHERE activo = 1 AND id IN (${marcas}) AND ${condicion.sql}`, [
+    const enAlcance = await ejecutar(`SELECT id, rfc, dictaminada, anual_mes, anual_dia FROM clientes WHERE activo = 1 AND id IN (${marcas}) AND ${condicion.sql}`, [
       ...clienteIds,
       ...condicion.params,
     ]);
     const clientesEnAlcance = new Map(enAlcance.map((fila) => [Number(fila.id), fila]));
     const asignados = new Set(
-      (await ejecutar(`SELECT cliente_id FROM cliente_obligaciones WHERE obligacion_id = ? AND cliente_id IN (${marcas})`, [obligacionId, ...clienteIds])).map(
-        (fila) => Number(fila.cliente_id)
-      )
+      (
+        await ejecutar(
+          `SELECT co.cliente_id FROM cliente_obligaciones co
+           JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND ${condicionDeCelda(periodo)}
+           WHERE co.obligacion_id = ? AND co.cliente_id IN (${marcas})`,
+          [obligacionId, ...clienteIds]
+        )
+      ).map((fila) => Number(fila.cliente_id))
     );
     // Rebanada 124: lo guardado antes, para escribir en el historial solo lo que cambia.
     const previas = new Map(

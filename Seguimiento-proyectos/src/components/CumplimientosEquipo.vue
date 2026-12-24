@@ -169,7 +169,7 @@
         </q-card-section>
         <q-card-section class="q-pt-none">
           <p v-if="cliente.obligaciones.length === 0" class="cumplimientos-equipo__clave">
-            Sin obligaciones asignadas
+            {{ textoSinObligaciones(cliente, periodo) }}
           </p>
           <ul v-else class="cumplimientos-equipo__obligaciones">
             <li v-for="celda in cliente.obligaciones" :key="celda.obligacion_id">
@@ -211,6 +211,7 @@ import {
   obtenerResumenPorPersona,
   obtenerTableroDePersona,
 } from '../services/cumplimientosService.js'
+import { textoSinObligaciones } from '../utils/datosCliente.js'
 import { mesDePeriodo } from '../utils/honorarios.js'
 import {
   SIN_ASIGNAR,

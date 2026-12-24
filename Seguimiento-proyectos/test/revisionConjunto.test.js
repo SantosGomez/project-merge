@@ -198,6 +198,8 @@ describe('Rebanada 58: respuesta táctil en los archivos revisados', () => {
     '../src/pages/JuntasPage.vue',
     '../src/components/AjustesClientes.vue',
     '../src/components/ClienteCatalogoDialog.vue',
+    '../src/components/ClienteFormulario.vue',
+    '../src/components/ClienteContactos.vue',
     '../src/components/ContadoresClienteDialog.vue',
     '../src/components/CalendarioJuntas.vue',
     '../src/components/AuditoriasTabla.vue',

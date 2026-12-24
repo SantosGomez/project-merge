@@ -48,7 +48,7 @@
 
         <template v-else-if="expediente">
           <q-list separator class="datos-cliente">
-            <q-item v-for="dato in datos" :key="dato.etiqueta">
+            <q-item v-for="dato in datos" :key="`${dato.etiqueta} ${dato.valor}`">
               <q-item-section avatar>
                 <q-icon :name="dato.icono" color="primary" aria-hidden="true" />
               </q-item-section>
@@ -137,6 +137,7 @@ import { obtenerExpedienteCliente } from '@/modulos/documentos/servicios/api.js'
 import { mensajeParaUsuario } from '@/modulos/documentos/servicios/cliente.js'
 import { estiloDeEstadoDocumento } from '@/modulos/documentos/composables/estadoDocumentoVista.js'
 import { formatearFecha, formatearPeriodo } from '@/modulos/documentos/composables/fechas.js'
+import { ETIQUETA_TIPO_PERSONA, textoDeEntrega } from '@/utils/datosCliente.js'
 import { useSessionStore } from '@/stores/session.js'
 import { puedeEditarClientes } from '@/utils/modulos.js'
 
@@ -163,8 +164,23 @@ const datos = computed(() => {
     { etiqueta: 'Razón social', icono: 'business', valor: c.razonSocial },
     { etiqueta: 'Clave de carpeta', icono: 'folder_shared', valor: c.clave || SIN_CAPTURAR },
     { etiqueta: 'RFC', icono: 'badge', valor: c.rfc || SIN_CAPTURAR },
+    {
+      etiqueta: 'Tipo de persona',
+      icono: 'person_outline',
+      valor: ETIQUETA_TIPO_PERSONA[c.tipoPersona] ?? 'Sin definir',
+    },
     { etiqueta: 'Correo', icono: 'mail', valor: c.email || SIN_CAPTURAR },
     { etiqueta: 'Teléfono', icono: 'phone', valor: c.telefono || SIN_CAPTURAR },
+    ...(c.contactos ?? []).map(({ tipo, valor, nombre }) => ({
+      etiqueta: `${tipo === 'correo' ? 'Correo adicional' : 'WhatsApp'}${nombre ? ` (${nombre})` : ''}`,
+      icono: tipo === 'correo' ? 'mail' : 'chat',
+      valor,
+    })),
+    {
+      etiqueta: 'Entrega de obligaciones',
+      icono: 'event_repeat',
+      valor: c.entregaAnual ? `Anual, el ${textoDeEntrega(c.entregaAnual)}` : 'Mensual',
+    },
     { etiqueta: 'Contador asignado', icono: 'person', valor: c.contador || SIN_CAPTURAR },
     { etiqueta: 'Estado', icono: 'toggle_on', valor: c.activo ? 'Activo' : 'Inactivo' },
     {

@@ -6,6 +6,7 @@ import { clientePropio, documentoPropio } from '../logica/alcance.mjs';
 import { createRequire } from 'node:module';
 
 // El modelo de contadores es CommonJS: provee la subconsulta del contador principal.
+const { entregaAnualDe } = createRequire(import.meta.url)('../../../utils/datosCliente.js');
 const { SQL_PRINCIPAL_DE_C } = createRequire(import.meta.url)(
   '../../../models/ClienteContadorModel.js'
 );
@@ -273,10 +274,18 @@ function respuestaDeFallo(error) {
   return { status: 500, body: { error: 'INTERNO', mensaje: mensajeDeFallo('OTRO') } };
 }
 
+/** Correos y números de WhatsApp adicionales del cliente (rebanada 172). */
+async function leerContactos(pool, idCliente) {
+  const [filas] = await pool.query('SELECT tipo, valor, nombre FROM cliente_contactos WHERE cliente_id = ? ORDER BY orden ASC, id ASC', [
+    idCliente
+  ]);
+  return filas;
+}
+
 /** Lee un cliente con el nombre de su contador; `null` si no existe. */
 async function leerCliente(pool, idCliente) {
   const [filas] = await pool.query(
-    `SELECT c.id, c.clave, c.rfc, c.nombre, c.email, c.telefono, c.activo, c.creado_en,
+    `SELECT c.id, c.clave, c.rfc, c.nombre, c.email, c.telefono, c.tipo_persona, c.anual_mes, c.anual_dia, c.activo, c.creado_en,
             ${SQL_PRINCIPAL_DE_C} AS usuario_id, u.nombre AS contador
      FROM clientes c
      LEFT JOIN usuarios u ON u.id = ${SQL_PRINCIPAL_DE_C}
@@ -294,6 +303,9 @@ async function leerCliente(pool, idCliente) {
     razonSocial: fila.nombre,
     email: fila.email ?? null,
     telefono: fila.telefono ?? null,
+    tipoPersona: fila.tipo_persona ?? null,
+    entregaAnual: entregaAnualDe(fila),
+    contactos: await leerContactos(pool, idCliente),
     contadorId: fila.usuario_id ?? null,
     contador: fila.contador ?? null,
     contadores: (await contadoresPorCliente(pool, idCliente)).get(idCliente) || [],

@@ -16,7 +16,6 @@ const bitacora = require('../utils/bitacoraSeguridad');
 
 const MAX_ASUNTO = 150;
 const MAX_MENSAJE = 2000;
-const CORREO_VALIDO = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
 
 const ERROR_CLIENTE = buildError('No se encontró el cliente', 'el cliente', 'Actualiza la lista y elige un cliente');
 const ERROR_PERIODO = buildError('El mes no es válido', 'el periodo', 'Elige un mes con el formato AAAA-MM, por ejemplo 2026-05');
@@ -34,6 +33,12 @@ const ERROR_SIN_CORREO = buildError(
   'El cliente no tiene un correo válido registrado',
   'el correo del cliente',
   'Agrégalo en los datos del cliente y vuelve a intentarlo'
+);
+const ERROR_DESTINATARIOS = buildError('La lista de correos no es válida', 'los destinatarios', 'Elige al menos un correo del cliente');
+const ERROR_DESTINATARIO_CAMBIO = buildError(
+  'Uno de los correos elegidos ya no es del cliente',
+  'los destinatarios',
+  'Revisa la lista actualizada y vuelve a enviar el aviso'
 );
 const ERROR_NADA_QUE_AVISAR = buildError(
   'El cliente no tiene obligaciones que avisar en este mes',
@@ -102,15 +107,35 @@ async function prepararAviso(req, { periodo, obligacion_id: idRecibido, motivo }
   return { clienteId, datos, porObligacion, aviso: armarAvisoDeObligacion(periodo, obligacion, porObligacion.motivo) };
 }
 
+/** @returns {string|null} El correo principal del cliente, si es válido. */
+const correoPrincipal = (datos) => datos.correos.find((c) => c.principal)?.valor ?? null;
+
 /**
- * GET /cumplimientos/clientes/:clienteId/notificacion?periodo=AAAA-MM[&obligacion_id&motivo] — Vista previa: a qué correo
- * va y qué dice el aviso rápido (`aviso` es null si no hay nada que avisar; `correo`, si falta o no es válido).
+ * Correos a los que se envía. Sin `correos` en el cuerpo va solo al principal; con ellos, todos deben ser del cliente.
+ * @returns {{ estado: number, error: Object }|{ destinatarios: string[] }}
+ */
+function leerDestinatarios(pedidos, datos) {
+  if (pedidos === undefined) {
+    const principal = correoPrincipal(datos);
+    return principal ? { destinatarios: [principal] } : { estado: 400, error: ERROR_SIN_CORREO };
+  }
+  if (!Array.isArray(pedidos) || pedidos.length === 0 || pedidos.some((correo) => typeof correo !== 'string')) {
+    return { estado: 400, error: ERROR_DESTINATARIOS };
+  }
+  const delCliente = new Set(datos.correos.map((c) => c.valor));
+  if (pedidos.some((correo) => !delCliente.has(correo))) return { estado: 409, error: ERROR_DESTINATARIO_CAMBIO };
+  return { destinatarios: [...new Set(pedidos)] };
+}
+
+/**
+ * GET /cumplimientos/clientes/:clienteId/notificacion?periodo=AAAA-MM[&obligacion_id&motivo] — Vista previa: a qué correos
+ * puede ir, los números de WhatsApp y qué dice el aviso rápido (`aviso` es null si no hay nada que avisar).
  */
 async function verNotificacion(req, res) {
   const preparado = await prepararAviso(req, req.query);
   if (preparado.error) return res.status(preparado.estado).json(preparado.error);
   const { datos, aviso } = preparado;
-  return res.status(200).json({ correo: datos.email && CORREO_VALIDO.test(datos.email) ? datos.email : null, aviso });
+  return res.status(200).json({ correo: correoPrincipal(datos), correos: datos.correos, whatsapps: datos.whatsapps, aviso });
 }
 
 /** Lee la notificación personalizada del cuerpo. @returns {{ asunto: string, mensaje: string }|{ error: Object }} */
@@ -130,7 +155,8 @@ function leerPersonalizada({ asunto, mensaje }) {
  * POST /cumplimientos/clientes/:clienteId/notificacion — Envía el correo. Cuerpo: `{ periodo, tipo }` para el aviso rápido
  * (`tipo` es el que se mostró en la vista previa: si ya cambió responde 409), o `{ periodo, personalizada: true, asunto,
  * mensaje, incluir_obligaciones, tipo }` (`tipo` solo cuenta si incluye las obligaciones). Ambos aceptan `obligacion_id`
- * y `motivo`. Solo responde 200 si el servidor de correo aceptó el envío.
+ * y `motivo`, y `correos` con los destinatarios elegidos (rebanada 173). A cada uno le llega su propio correo: nadie ve a
+ * los demás. Responde 200 si al menos uno salió; `resultados` dice qué pasó con cada correo, también en los errores.
  */
 async function enviarNotificacion(req, res) {
   const cuerpo = req.body || {};
@@ -151,28 +177,40 @@ async function enviarNotificacion(req, res) {
     if (!aviso) return porObligacion ? res.status(409).json(ERROR_CAMBIO) : res.status(400).json(ERROR_NADA_QUE_AVISAR);
     if (cuerpo.tipo !== aviso.tipo) return res.status(409).json(ERROR_CAMBIO);
   }
-  if (!datos.email || !CORREO_VALIDO.test(datos.email)) return res.status(400).json(ERROR_SIN_CORREO);
+  const { destinatarios, estado, error } = leerDestinatarios(cuerpo.correos, datos);
+  if (error) return res.status(estado).json(error);
 
-  const envio = enviarCorreoExterno({
-    para: datos.email,
-    nombre: datos.nombre,
-    asunto: contenido.asunto,
-    categoria: 'Cumplimientos',
-    texto: contenido.mensaje,
-    detalles: contenido.detalles,
-  });
-  const { enviados, motivo, sinConfirmar } = await esperarEnvio(envio);
+  const envios = await Promise.all(
+    destinatarios.map(async (correo) => {
+      const envio = enviarCorreoExterno({
+        para: correo,
+        nombre: datos.nombre,
+        asunto: contenido.asunto,
+        categoria: 'Cumplimientos',
+        texto: contenido.mensaje,
+        detalles: contenido.detalles,
+      });
+      const { enviados, motivo, sinConfirmar } = await esperarEnvio(envio);
+      return { correo, estado: sinConfirmar ? 'sin_confirmar' : enviados === 1 ? 'enviado' : 'fallido', causa: motivo };
+    })
+  );
+  const resultados = envios.map(({ correo, estado: resultado }) => ({ correo, estado: resultado }));
+  const cuantos = (resultado) => resultados.filter((r) => r.estado === resultado).length;
   const registro = { clienteId, periodo: cuerpo.periodo, tipo: personalizada ? 'personalizada' : aviso.tipo, ...porObligacion };
-  if (sinConfirmar) {
-    bitacora.registrar('cumplimiento_notificacion_sin_confirmar', req, registro);
-    return res.status(504).json(ERROR_SIN_CONFIRMAR);
+  // En la bitácora van cantidades, nunca las direcciones.
+  if (destinatarios.length > 1) {
+    Object.assign(registro, { enviados: cuantos('enviado'), fallidos: cuantos('fallido'), sinConfirmar: cuantos('sin_confirmar') });
   }
-  if (enviados !== 1) {
-    bitacora.registrar('cumplimiento_notificacion_fallida', req, { ...registro, causa: motivo || 'desconocido' });
-    return res.status(502).json(ERROR_ENVIO);
+  if (cuantos('enviado') === 0 && cuantos('sin_confirmar') > 0) {
+    bitacora.registrar('cumplimiento_notificacion_sin_confirmar', req, registro);
+    return res.status(504).json({ ...ERROR_SIN_CONFIRMAR, resultados });
+  }
+  if (cuantos('enviado') === 0) {
+    bitacora.registrar('cumplimiento_notificacion_fallida', req, { ...registro, causa: envios[0].causa || 'desconocido' });
+    return res.status(502).json({ ...ERROR_ENVIO, resultados });
   }
   bitacora.registrar('cumplimiento_notificado', req, registro);
-  return res.status(200).json({ enviado: true, correo: datos.email });
+  return res.status(200).json({ enviado: true, correo: resultados.find((r) => r.estado === 'enviado').correo, resultados });
 }
 
 module.exports = { verNotificacion, enviarNotificacion, limites };

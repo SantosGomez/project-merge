@@ -290,7 +290,7 @@
                     Dictaminada
                   </div>
                   <div v-if="props.row.obligaciones.length === 0" class="cumplimientos-page__sin">
-                    Sin obligaciones asignadas
+                    {{ textoSinObligaciones(props.row, periodo) }}
                   </div>
                 </template>
                 <template v-else-if="col.name === 'acciones'">
@@ -389,7 +389,7 @@
               </p>
               <p v-if="cliente.dictaminada" class="cumplimientos-page__clave">Dictaminada</p>
               <p v-if="cliente.obligaciones.length === 0" class="cumplimientos-page__sin">
-                Sin obligaciones asignadas
+                {{ textoSinObligaciones(cliente, periodo) }}
               </p>
               <template v-else>
                 <section
@@ -493,6 +493,7 @@ import {
 } from '../services/cumplimientosService.js'
 import { nombreArchivoCsv } from '../utils/cumplimientosHistorial.js'
 import { useSessionStore } from '../stores/session.js'
+import { textoSinObligaciones } from '../utils/datosCliente.js'
 import { mesDePeriodo } from '../utils/honorarios.js'
 import { nivelEn } from '../utils/permisos.js'
 import {

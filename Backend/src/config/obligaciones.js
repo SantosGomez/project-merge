@@ -20,13 +20,28 @@ const OBLIGACIONES = Object.freeze([
 /** Rebanada 148: las que se agregan o quitan con el interruptor «Empresa de transporte» del cliente. */
 const OBLIGACIONES_DE_TRANSPORTE = Object.freeze(OBLIGACIONES.filter((o) => o.seccion === 'transporte').map((o) => o.nombre));
 
+/** @param {string} periodo - AAAA-MM. @returns {number} Mes (1-12) en que se entrega el periodo: el siguiente. */
+const mesDeEntrega = (periodo) => (Number(periodo.slice(5, 7)) % 12) + 1;
+
 /**
  * Condición SQL sobre `cumplimiento_obligaciones o` (rebanada 148): una obligación anual solo existe en el periodo que
  * se entrega en su `mes_entrega` (el mes siguiente al periodo).
  * @param {string} periodo - AAAA-MM ya validado. El mes viaja como entero calculado aquí, no como texto recibido.
  * @returns {string}
  */
-const condicionDeMes = (periodo) => `(o.mes_entrega IS NULL OR o.mes_entrega = ${(Number(periodo.slice(5, 7)) % 12) + 1})`;
+const condicionDeMes = (periodo) => `(o.mes_entrega IS NULL OR o.mes_entrega = ${mesDeEntrega(periodo)})`;
+
+/**
+ * Condición SQL sobre una obligación de un cliente (`cliente_obligaciones co` y `cumplimiento_obligaciones o`): si le toca
+ * en ese periodo. Una obligación con mes propio va en ese mes; las demás, en el mes de entrega del cliente si es anual
+ * (rebanada 171) o cada mes si es mensual.
+ * @param {string} periodo - AAAA-MM ya validado.
+ * @returns {string}
+ */
+const condicionDeCelda = (periodo) => {
+  const mes = mesDeEntrega(periodo);
+  return `COALESCE(o.mes_entrega, (SELECT ca.anual_mes FROM clientes ca WHERE ca.id = co.cliente_id), ${mes}) = ${mes}`;
+};
 
 const posicionDe = (nombre) => {
   const posicion = OBLIGACIONES.findIndex((obligacion) => obligacion.nombre === nombre);
@@ -45,4 +60,4 @@ const llevaPago = (nombre) => OBLIGACIONES[posicionDe(nombre)]?.llevaPago ?? fal
 /** Comparador de filas con `nombre`: el orden de las secciones; lo que empata conserva el orden en que llegó. */
 const porSeccion = (a, b) => posicionDe(a.nombre) - posicionDe(b.nombre);
 
-module.exports = { OBLIGACIONES_DE_TRANSPORTE, condicionDeMes, seccionDe, sumaDiasPorRfc, llevaPago, porSeccion };
+module.exports = { OBLIGACIONES_DE_TRANSPORTE, mesDeEntrega, condicionDeMes, condicionDeCelda, seccionDe, sumaDiasPorRfc, llevaPago, porSeccion };

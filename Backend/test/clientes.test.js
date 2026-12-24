@@ -50,8 +50,9 @@ async function testSeedCreaLaTablaDeFormaIdempotente() {
   assert.deepStrictEqual(
     columnas.map((c) => c.Field),
     // clave, email y telefono: unión con el módulo de documentos (fase 1); provisional: cliente escrito a mano;
-    // grupo_id: grupo de clientes (empresas con el mismo dueño o patrón); dictaminada: sin días extra por RFC (146); transporte: avisos y estímulos (148)
-    ['id', 'clave', 'usuario_id', 'nombre', 'rfc', 'email', 'telefono', 'activo', 'creado_en', 'provisional', 'grupo_id', 'dictaminada', 'transporte']
+    // grupo_id: grupo de clientes (empresas con el mismo dueño o patrón); dictaminada: sin días extra por RFC (146); transporte: avisos y estímulos (148);
+    // tipo_persona: física o moral (170); anual_mes y anual_dia: entrega anual en Cumplimientos (171)
+    ['id', 'clave', 'usuario_id', 'nombre', 'rfc', 'tipo_persona', 'email', 'telefono', 'activo', 'creado_en', 'provisional', 'grupo_id', 'dictaminada', 'transporte', 'anual_mes', 'anual_dia']
   );
 }
 

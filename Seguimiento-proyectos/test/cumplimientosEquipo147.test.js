@@ -45,9 +45,10 @@ describe('servicio', () => {
   })
 
   it('la vista previa acepta que no haya nada que avisar', async () => {
-    const { servicio } = conRespuesta({ correo: null, aviso: null })
+    const { servicio } = conRespuesta({ correo: null, correos: [], whatsapps: [], aviso: null })
     assert.deepEqual(await servicio.obtenerNotificacion(3, '2026-11'), {
-      correo: null,
+      correos: [],
+      whatsapps: [],
       aviso: null,
     })
   })

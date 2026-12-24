@@ -2,6 +2,7 @@
 // pueden llevar clientes. Sin Vue, sin Quasar y sin stores; la api se puede inyectar en pruebas.
 
 import { api as apiPorDefecto, crearErrorInesperado } from './api.js'
+import { erroresDeContactos, limpiarContactos } from '../utils/datosCliente.js'
 
 const MAX_CLAVE = 4
 const MAX_NOMBRE = 150
@@ -22,13 +23,15 @@ const normalizarRfc = (valor) => opcional(valor)?.toUpperCase() ?? null
  * Valida el formulario del cliente con las mismas reglas del backend (clave obligatoria; RFC, correo
  * y teléfono opcionales pero válidos si se escriben).
  * @param {{ clave: string, nombre: string, rfc?: string, email?: string, telefono?: string }} datos
- * @param {{ claveObligatoria?: boolean }} [opciones] - Con `false` se acepta la clave vacía (un cliente
+ * @param {{ claveObligatoria?: boolean, tipoObligatorio?: boolean }} [opciones] - Con `false` se acepta la clave vacía (un cliente
  * antiguo sin clave puede editarse sin asignarla; el backend solo la pide si se envía).
- * @returns {{ valido: boolean, errores: Object<string, string> }} Textos listos para mostrar junto al campo.
+ * `tipoObligatorio` pide elegir persona física o moral (rebanada 170: solo en el alta).
+ * @returns {{ valido: boolean, errores: Object<string, string|Object> }} Textos listos para mostrar junto al campo;
+ * en `contactos`, uno por renglón.
  */
 export const validarClienteCatalogo = (
-  { clave, nombre, rfc, email, telefono },
-  { claveObligatoria = true } = {},
+  { clave, nombre, rfc, email, telefono, tipo_persona: tipoPersona, contactos = [] },
+  { claveObligatoria = true, tipoObligatorio = false } = {},
 ) => {
   const errores = {}
   const claveLimpia = normalizarClave(clave)
@@ -63,6 +66,12 @@ export const validarClienteCatalogo = (
     errores.telefono = `El teléfono no puede superar los ${MAX_TELEFONO} caracteres.`
   }
 
+  if (tipoObligatorio && !tipoPersona)
+    errores.tipo_persona = 'Elige si el cliente es persona física o persona moral.'
+
+  const deContactos = erroresDeContactos(contactos, email)
+  if (Object.keys(deContactos).length > 0) errores.contactos = deContactos
+
   return { valido: Object.keys(errores).length === 0, errores }
 }
 
@@ -70,7 +79,7 @@ export const validarClienteCatalogo = (
  * Datos del formulario ya limpios, como los guarda el backend (clave en mayúsculas; opcionales vacíos en null).
  * @param {{ clave: string, nombre: string, rfc?: string, email?: string, telefono?: string }} datos
  */
-const limpiarDatos = (datos) => ({
+export const limpiarDatos = (datos) => ({
   clave: normalizarClave(datos.clave),
   nombre: recortar(datos.nombre),
   rfc: normalizarRfc(datos.rfc),
@@ -79,7 +88,32 @@ const limpiarDatos = (datos) => ({
   // Solo viaja si el formulario lo trae (rebanada 146).
   ...(datos.dictaminada === undefined ? {} : { dictaminada: Boolean(datos.dictaminada) }),
   ...(datos.transporte === undefined ? {} : { transporte: Boolean(datos.transporte) }),
+  ...(datos.tipo_persona === undefined ? {} : { tipo_persona: datos.tipo_persona }),
+  ...(datos.entrega_anual === undefined ? {} : { entrega_anual: datos.entrega_anual }),
+  ...(datos.contactos === undefined ? {} : { contactos: limpiarContactos(datos.contactos) }),
 })
+
+/**
+ * Valores del formulario para un cliente que se edita, o vacíos para uno nuevo. Los contactos van copiados: editar el
+ * formulario no cambia la fila de la lista.
+ * @param {Object|null} cliente
+ */
+export const formularioDeCliente = (cliente) => ({
+  clave: cliente?.clave ?? '',
+  nombre: cliente?.nombre ?? '',
+  rfc: cliente?.rfc ?? '',
+  tipo_persona: cliente?.tipo_persona ?? null,
+  email: cliente?.email ?? '',
+  telefono: cliente?.telefono ?? '',
+  contactos: (cliente?.contactos ?? []).map((c) => ({ ...c, nombre: c.nombre ?? '' })),
+  dictaminada: cliente?.dictaminada ?? false,
+  transporte: cliente?.transporte ?? false,
+  entrega_anual: cliente?.entrega_anual ?? null,
+})
+
+/** Un error vacío por cada campo que puede tenerlo. */
+export const erroresVacios = () =>
+  Object.fromEntries(Object.values(CAMPO_POR_SOBRE).map((campo) => [campo, null]))
 
 /**
  * Compara el formulario con el cliente que se abrió y devuelve solo los campos que cambiaron
@@ -92,7 +126,9 @@ export const cambiosDeCliente = (actual, formulario) => {
   const antes = limpiarDatos(actual)
   const despues = limpiarDatos(formulario)
   return Object.fromEntries(
-    Object.entries(despues).filter(([campo, valor]) => valor !== antes[campo]),
+    Object.entries(despues).filter(
+      ([campo, valor]) => JSON.stringify(valor) !== JSON.stringify(antes[campo]),
+    ),
   )
 }
 
@@ -104,12 +140,15 @@ const CAMPO_POR_SOBRE = Object.freeze({
   correo: 'email',
   telefono: 'telefono',
   contadores: 'contadores',
+  'tipo de persona': 'tipo_persona',
+  'entrega anual': 'entrega_anual',
+  contactos: 'contactos',
 })
 
 /**
  * Campo del formulario al que se refiere un error del backend (formato «… sobre X: …»).
  * @param {string} mensaje - Mensaje del error.
- * @returns {string|null} nombre, clave, rfc, email, telefono o contadores; null si no es de un campo.
+ * @returns {string|null} El campo (por ejemplo `email`); null si no es de un campo.
  */
 export const campoDeErrorCliente = (mensaje) => {
   const sobre = / sobre ([^:]+):/i.exec(String(mensaje ?? ''))

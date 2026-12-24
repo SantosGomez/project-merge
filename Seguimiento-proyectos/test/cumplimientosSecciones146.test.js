@@ -67,9 +67,10 @@ describe('«Empresa dictaminada» al guardar un cliente', () => {
 
   it('los dos diálogos de cliente traen el interruptor', () => {
     for (const archivo of ['ClienteCatalogoDialog', 'ClienteCarteraDialog']) {
-      const fuente = leer(`../src/components/${archivo}.vue`)
-      assert.match(fuente, /<q-toggle\s+v-model="form\.dictaminada"/)
-      assert.match(fuente, /label="Empresa dictaminada"/)
+      assert.match(leer(`../src/components/${archivo}.vue`), /<ClienteFormulario/)
     }
+    const fuente = leer('../src/components/ClienteFormulario.vue')
+    assert.match(fuente, /<q-toggle\s+v-model="form\.dictaminada"/)
+    assert.match(fuente, /label="Empresa dictaminada"/)
   })
 })
