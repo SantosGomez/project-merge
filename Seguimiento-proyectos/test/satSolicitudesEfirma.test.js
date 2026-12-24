@@ -7,6 +7,7 @@ import {
   esRfcSinCliente,
   etiquetaSolicitud,
   fechaSolicitud,
+  resumenSolicitudes,
   MENSAJE_ERROR_CIFRADO,
   puedeRegistrarEfirma,
   textoAvisoRegistro,
@@ -189,4 +190,27 @@ test('MENSAJE_ERROR_CIFRADO: en tú y en tres partes', () => {
   assert.match(MENSAJE_ERROR_CIFRADO, /^No se pudo cifrar la e\.firma en este navegador\./)
   assert.match(MENSAJE_ERROR_CIFRADO, /Recarga la página e inténtalo de nuevo/)
   assert.match(MENSAJE_ERROR_CIFRADO, /avisa a sistemas\.$/)
+})
+
+test('resumenSolicitudes: cuenta lo que falta y lo que falló, solo con la última de cada RFC', () => {
+  assert.equal(resumenSolicitudes([]).texto, 'Todavía no hay solicitudes.')
+  assert.deepEqual(resumenSolicitudes([{ id: 1, rfc: 'A', estado: 'registrado' }]), {
+    texto: 'Todas las solicitudes están registradas.',
+    conError: false,
+  })
+  // El error de A ya se corrigió con una solicitud posterior: no se vuelve a avisar, en cualquier orden.
+  const corregida = [
+    { id: 1, rfc: 'A', estado: 'error' },
+    { id: 2, rfc: 'A', estado: 'registrado' },
+  ]
+  assert.equal(resumenSolicitudes(corregida).conError, false)
+  assert.equal(resumenSolicitudes([...corregida].reverse()).conError, false)
+  assert.deepEqual(
+    resumenSolicitudes([
+      { id: 5, rfc: 'C', estado: 'vencida' },
+      { id: 4, rfc: 'B', estado: 'error' },
+      { id: 3, rfc: 'A', estado: 'pendiente' },
+    ]),
+    { texto: '2 sin registrar: revisa el motivo · 1 en espera', conError: true },
+  )
 })

@@ -73,3 +73,23 @@ export const puedeRegistrarEfirma = ({
   motorConsultado,
   motorDisponible,
 }) => Boolean(permisoEfirma) && !motorDisponible && (!consultaMotor || Boolean(motorConsultado))
+
+/** Texto corto para la pantalla. Solo cuenta la última solicitud de cada RFC: un error ya corregido no avisa. */
+export const resumenSolicitudes = (solicitudes) => {
+  const ultimas = new Map()
+  for (const solicitud of solicitudes) {
+    const previa = ultimas.get(solicitud.rfc)
+    if (!previa || Number(solicitud.id) > Number(previa.id)) ultimas.set(solicitud.rfc, solicitud)
+  }
+  const estados = [...ultimas.values()].map((s) => s.estado)
+  if (estados.length === 0) return { texto: 'Todavía no hay solicitudes.', conError: false }
+  const enEspera = estados.filter((e) => e === 'pendiente').length
+  const fallidas = estados.filter((e) => e !== 'pendiente' && e !== 'registrado').length
+  const partes = []
+  if (fallidas) partes.push(`${fallidas} sin registrar: revisa el motivo`)
+  if (enEspera) partes.push(`${enEspera} en espera`)
+  return {
+    texto: partes.join(' · ') || 'Todas las solicitudes están registradas.',
+    conError: fallidas > 0,
+  }
+}

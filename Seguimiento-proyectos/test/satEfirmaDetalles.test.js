@@ -23,14 +23,23 @@ test('MotorSatDialog enfoca el componente (focus()), no su elemento raíz', () =
   assert.match(fuente, /campoKey\.value\?\.focus\?\.\(\)/)
 })
 
-test('la tarjeta de solicitudes no parte el RFC y baja el botón en celular', () => {
-  const fuente = leer('pages/MonitoreoSatPage.vue')
-  const bloque = fuente.match(/\.monitoreo-sat__solicitud-cliente\s*\{([^}]*)\}/)
+test('el historial de solicitudes no parte el RFC y baja el botón en celular', () => {
+  const fuente = leer('components/SolicitudesEfirmaDialog.vue')
+  const bloque = fuente.match(/\.solicitudes-efirma__solicitud-cliente\s*\{([^}]*)\}/)
   assert.ok(bloque)
   assert.doesNotMatch(bloque[1], /anywhere/)
-  assert.match(fuente, /monitoreo-sat__solicitud-rfc/)
+  assert.match(fuente, /solicitudes-efirma__solicitud-rfc/)
   assert.match(
     fuente,
-    /@media \(max-width: 599px\)\s*\{\s*\.monitoreo-sat__solicitud\s*\{[^}]*flex-direction:\s*column/,
+    /@media \(max-width: 599px\)\s*\{\s*\.solicitudes-efirma__solicitud\s*\{[^}]*flex-direction:\s*column/,
   )
+})
+
+test('175: el historial de solicitudes vive en un diálogo, no en la pantalla', () => {
+  const pagina = leer('pages/MonitoreoSatPage.vue')
+  assert.doesNotMatch(pagina, /v-for="solicitud in solicitudes"/)
+  assert.match(pagina, /<SolicitudesEfirmaDialog/)
+  assert.match(pagina, /label="Ver solicitudes"/)
+  assert.match(pagina, /resumenSolicitudes\(/)
+  assert.match(leer('components/SolicitudesEfirmaDialog.vue'), /v-for="solicitud in solicitudes"/)
 })

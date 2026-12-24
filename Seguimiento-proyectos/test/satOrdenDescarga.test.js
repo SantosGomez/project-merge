@@ -85,5 +85,9 @@ test('la pantalla ofrece el botón, consulta cada 15 s, limpia al salir y explic
   assert.match(pagina, /motorEstado\.value = estado\s+motorConocido\.value = true/)
   assert.match(pagina, /setInterval\(consultarOrden, 15000\)/)
   assert.match(pagina, /onBeforeUnmount\(\(\) => \{[^}]*detenerPollingOrden\(\)/)
-  assert.match(pagina, /al\s+registrarse,\s+se\s+descarga\s+sola/)
+  const historial = readFileSync(
+    new URL('../src/modulos/sat/components/SolicitudesEfirmaDialog.vue', import.meta.url),
+    'utf8',
+  )
+  assert.match(historial, /al\s+registrarse,\s+se\s+descarga\s+sola/)
 })

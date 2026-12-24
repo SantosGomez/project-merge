@@ -128,26 +128,40 @@
       aria-labelledby="sat-solicitudes-titulo"
     >
       <q-card-section class="monitoreo-sat__solicitudes-encabezado">
+        <q-icon name="vpn_key" size="24px" color="dg-texto-secundario" aria-hidden="true" />
         <div class="monitoreo-sat__origen-texto">
           <h3 id="sat-solicitudes-titulo" class="monitoreo-sat__solicitudes-titulo">
-            {{ session.esAdministrador ? 'Solicitudes de e.firma' : 'Mis solicitudes de e.firma' }}
+            {{ tituloSolicitudes }}
           </h3>
-          <p class="text-dg-texto-secundario q-ma-none">
-            La e.firma que subes se cifra en tu navegador, la registra en unos minutos el equipo que
-            descarga del SAT y, al registrarse, se descarga sola.
+          <p
+            class="q-ma-none"
+            :class="resumenEfirmas.conError ? 'text-dg-error' : 'text-dg-texto-secundario'"
+          >
+            {{ resumenEfirmas.texto }}
           </p>
         </div>
-        <q-btn
-          v-if="puedeRegistrarEfirma"
-          unelevated
-          no-caps
-          color="dg-acento"
-          icon="vpn_key"
-          label="Registrar e.firma"
-          class="control-touch boton-presionable"
-          :disable="!cifradoDisponible"
-          @click="mostrarSolicitudDialog = true"
-        />
+        <div class="monitoreo-sat__origen-acciones">
+          <q-btn
+            outline
+            no-caps
+            color="dg-acento"
+            icon="history"
+            label="Ver solicitudes"
+            class="control-touch boton-presionable"
+            @click="abrirHistorial"
+          />
+          <q-btn
+            v-if="puedeRegistrarEfirma"
+            unelevated
+            no-caps
+            color="dg-acento"
+            icon="vpn_key"
+            label="Registrar e.firma"
+            class="control-touch boton-presionable"
+            :disable="!cifradoDisponible"
+            @click="mostrarSolicitudDialog = true"
+          />
+        </div>
       </q-card-section>
 
       <q-card-section v-if="puedeRegistrarEfirma && !cifradoDisponible" class="q-pt-none">
@@ -156,66 +170,6 @@
           Para registrar una e.firma abre Delgrow Flow con https
         </q-banner>
       </q-card-section>
-
-      <q-separator />
-
-      <q-card-section v-if="solicitudes.length === 0" class="text-dg-texto-secundario">
-        {{
-          cargandoSolicitudes
-            ? 'Cargando tus solicitudes…'
-            : errorSolicitudes ||
-              'Todavía no has subido ninguna e.firma. Cuando subas una, aquí verás si ya se registró.'
-        }}
-      </q-card-section>
-      <q-list v-else separator>
-        <q-item
-          v-for="solicitud in solicitudes"
-          :key="solicitud.id"
-          class="monitoreo-sat__solicitud"
-        >
-          <q-item-section>
-            <q-item-label class="text-weight-bold monitoreo-sat__solicitud-cliente">
-              <span class="monitoreo-sat__solicitud-rfc">{{ solicitud.rfc }}</span>
-              <span v-if="solicitud.nombre_cliente" class="text-weight-regular">
-                · {{ solicitud.nombre_cliente }}
-              </span>
-            </q-item-label>
-            <q-item-label caption class="tabular-nums">
-              Subida el {{ fechaSolicitud(solicitud.creado_en) }}
-              <span v-if="session.esAdministrador && solicitud.subido_por">
-                por {{ solicitud.subido_por }}
-              </span>
-            </q-item-label>
-            <div class="monitoreo-sat__solicitud-estado">
-              <q-chip
-                dense
-                square
-                :class="claseEtiquetaSolicitud(solicitud)"
-                class="monitoreo-sat__solicitud-chip"
-              >
-                <q-icon
-                  :name="etiquetaSolicitud(solicitud).icono"
-                  size="14px"
-                  class="q-mr-xs"
-                  aria-hidden="true"
-                />
-                {{ etiquetaSolicitud(solicitud).texto }}
-              </q-chip>
-            </div>
-          </q-item-section>
-          <q-item-section v-if="esPendiente(solicitud) && puedeRegistrarEfirma" side>
-            <q-btn
-              flat
-              no-caps
-              color="dg-error"
-              icon="cancel"
-              label="Cancelar solicitud"
-              class="control-touch boton-presionable"
-              @click="confirmarCancelarSolicitud(solicitud)"
-            />
-          </q-item-section>
-        </q-item>
-      </q-list>
     </q-card>
 
     <ErrorState
@@ -423,6 +377,18 @@
       @creada="cargarSolicitudes({ silencioso: true })"
     />
 
+    <SolicitudesEfirmaDialog
+      v-if="puedeVerSolicitudes"
+      v-model="mostrarHistorialDialog"
+      :titulo="tituloSolicitudes"
+      :solicitudes="solicitudes"
+      :cargando="cargandoSolicitudes"
+      :error="errorSolicitudes"
+      :puede-cancelar="puedeRegistrarEfirma"
+      :mostrar-autor="session.esAdministrador"
+      @cancelar="confirmarCancelarSolicitud"
+    />
+
     <MotorSatDialog
       v-if="puedeEditar"
       v-model="mostrarMotorDialog"
@@ -439,6 +405,7 @@ import { useRouter } from 'vue-router'
 import ErrorState from '../../../components/ErrorState.vue'
 import MotorSatDialog from '../components/MotorSatDialog.vue'
 import SolicitudEfirmaDialog from '../components/SolicitudEfirmaDialog.vue'
+import SolicitudesEfirmaDialog from '../components/SolicitudesEfirmaDialog.vue'
 import { useSessionStore } from '../../../stores/session.js'
 import { nivelEn, tieneNivel } from '../../../utils/permisos.js'
 import {
@@ -477,9 +444,7 @@ import {
 } from '../logica/ordenDescarga.js'
 import { hayCifradoDisponible } from '../logica/cifrarEfirma.js'
 import {
-  esPendiente,
-  etiquetaSolicitud,
-  fechaSolicitud,
+  resumenSolicitudes,
   puedeRegistrarEfirma as reglaRegistrarEfirma,
 } from '../logica/solicitudesEfirma.js'
 import TooltipRecortado from '../../../components/TooltipRecortado.vue'
@@ -538,6 +503,17 @@ const puedeVerSolicitudes = computed(
   () =>
     puedeLeerSolicitudes.value && (!motorEstado.value.disponible || solicitudes.value.length > 0),
 )
+const mostrarHistorialDialog = ref(false)
+const tituloSolicitudes = computed(() =>
+  session.esAdministrador ? 'Solicitudes de e.firma' : 'Mis solicitudes de e.firma',
+)
+const resumenEfirmas = computed(() => {
+  if (solicitudes.value.length === 0) {
+    if (cargandoSolicitudes.value) return { texto: 'Cargando las solicitudes…', conError: false }
+    if (errorSolicitudes.value) return { texto: errorSolicitudes.value, conError: true }
+  }
+  return resumenSolicitudes(solicitudes.value)
+})
 let temporizadorMotor = null
 const LOTE = 100
 
@@ -1070,13 +1046,6 @@ const confirmarDetener = () =>
     })
     .onOk(detener)
 
-const CLASE_SOLICITUD = Object.freeze({
-  exito: 'bg-dg-exito-fondo text-dg-exito',
-  aviso: 'bg-dg-aviso-fondo text-dg-aviso-texto',
-  error: 'bg-dg-error-fondo text-dg-error',
-})
-const claseEtiquetaSolicitud = (solicitud) => CLASE_SOLICITUD[etiquetaSolicitud(solicitud).color]
-
 const cargarSolicitudes = async ({ silencioso = false } = {}) => {
   if (!puedeLeerSolicitudes.value) return
   if (!silencioso) cargandoSolicitudes.value = true
@@ -1092,6 +1061,11 @@ const cargarSolicitudes = async ({ silencioso = false } = {}) => {
   } finally {
     cargandoSolicitudes.value = false
   }
+}
+
+const abrirHistorial = () => {
+  mostrarHistorialDialog.value = true
+  cargarSolicitudes({ silencioso: true })
 }
 
 const cancelandoSolicitud = ref(false)
@@ -1248,50 +1222,6 @@ onBeforeUnmount(() => {
   font-size: 1.1rem;
   font-weight: 700;
   color: var(--dg-texto);
-}
-
-.monitoreo-sat__solicitud {
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* El RFC va entero (nunca se parte); solo el nombre del cliente puede saltar de línea. */
-.monitoreo-sat__solicitud-cliente {
-  overflow-wrap: break-word;
-}
-
-.monitoreo-sat__solicitud-rfc {
-  white-space: nowrap;
-}
-
-/* En celular el botón baja debajo del contenido en vez de quitarle ancho. */
-@media (max-width: 599px) {
-  .monitoreo-sat__solicitud {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .monitoreo-sat__solicitud > .q-item__section--side {
-    padding-left: 0;
-    align-items: flex-start;
-  }
-}
-
-.monitoreo-sat__solicitud-estado {
-  margin-top: 4px;
-}
-
-/* El texto del error puede ser largo: el chip se ajusta en varias líneas en vez de desbordar. */
-.monitoreo-sat__solicitud-chip {
-  height: auto;
-  max-width: 100%;
-  margin: 0;
-  padding-block: 4px;
-}
-
-.monitoreo-sat__solicitud-chip :deep(.q-chip__content) {
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
 .monitoreo-sat__tarjetas {
