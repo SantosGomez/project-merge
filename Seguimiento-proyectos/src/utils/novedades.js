@@ -24,6 +24,20 @@ export const GRUPOS = [
  */
 export const NOVEDADES = [
   {
+    version: '2.5.1',
+    fecha: '2026-12-24',
+    titulo: 'Tus cumplimientos en «Mi Calendario»',
+    items: [
+      {
+        modulo: 'seguimiento',
+        seccion: 'cumplimientos',
+        titulo: 'Fechas límite en tu calendario',
+        descripcion:
+          'En Mes, Semana y Día ves qué obligaciones de tus clientes están pendientes y cuándo vencen, también en los meses que vienen. Toca una para abrir Cumplimientos en ese mes. Si no quieres verlas, apaga «Mostrar vencimientos».',
+      },
+    ],
+  },
+  {
     version: '2.5.0',
     fecha: '2026-12-24',
     titulo: 'Descargas del SAT y clientes más completos',

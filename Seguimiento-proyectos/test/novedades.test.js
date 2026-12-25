@@ -162,6 +162,18 @@ describe('novedadesParaMostrar', () => {
     assert.equal(grupoRh(sesion(['seguimiento'])), undefined)
   })
 
+  it('2.5.1: sale solo a quien puede ver «Cumplimientos»', () => {
+    const v251 = NOVEDADES.filter((v) => v.version === '2.5.1')
+    const con = (permisos) =>
+      titulos(
+        novedadesParaMostrar(sesion(['seguimiento'], { seguimiento: permisos }), '2.5.0', v251),
+      )
+    assert.deepEqual(con({ calendario: 'edicion', cumplimientos: 'lectura' }), [
+      'Fechas límite en tu calendario',
+    ])
+    assert.deepEqual(con({ calendario: 'edicion', cumplimientos: 'sin_acceso' }), [])
+  })
+
   it('2.4.1: sale solo a Recursos Humanos', () => {
     const v241 = NOVEDADES.filter((v) => v.version === '2.4.1')
     const rh = sesion(['rh'], { rh: { aprobaciones: 'edicion', vacaciones_ajustes: 'edicion' } })
