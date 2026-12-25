@@ -6,6 +6,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
+import { crearCumplimientosService } from '../src/services/cumplimientosService.js'
+
 const ruta = (relativa) => fileURLToPath(new URL(relativa, import.meta.url))
 const leer = (relativa) => readFileSync(ruta(relativa), 'utf8')
 
@@ -167,5 +169,54 @@ describe('juntas sin invitados (rebanada 26)', () => {
 
   it('la ficha dice «Sin invitados» cuando no hay ninguno', () => {
     assert.match(leer('../src/components/JuntaDetalleDialog.vue'), /Sin invitados/)
+  })
+})
+
+describe('vencimientos de cumplimientos (rebanada 178)', () => {
+  it('la etiqueta tiene su propio color, distinto del gris de las ausencias', () => {
+    assert.match(
+      calendario,
+      /\.vencimiento-etiqueta--cumplimiento \{[^}]*color: var\(--dg-acento\)/,
+    )
+  })
+
+  it('los pide por el rango visible y solo a quien ve la sección «Cumplimientos»', () => {
+    assert.match(pagina, /nivelEn\(session, 'seguimiento', 'cumplimientos'\) !== 'sin_acceso'/)
+    assert.match(
+      pagina,
+      /obtenerVencimientosDeCumplimientos\(\s*rango\.value\.desde,\s*rango\.value\.hasta,?\s*\)/,
+    )
+    assert.match(pagina, /vencimientosDeCumplimientos\(/)
+  })
+
+  it('el aviso flotante «No tienes juntas» no tapa los vencimientos del periodo', () => {
+    assert.match(pagina, /v-if="juntas\.length === 0 && !errorCarga && !avisoTaparia"/)
+  })
+
+  it('el mismo aviso cubre su fallo y «Reintentar» vuelve a pedir ambos', () => {
+    assert.match(pagina, /errorVencimientos \|\| errorCumplimientos/)
+    assert.match(pagina, /@click="reintentarVencimientos\(\)"/)
+  })
+
+  it('el servicio manda el rango y rechaza una respuesta con otra forma', async () => {
+    const llamadas = []
+    let data = { vencimientos: [{ obligacion: 'DIOT' }] }
+    const servicio = crearCumplimientosService({
+      api: {
+        get: async (url, opciones) => {
+          llamadas.push([url, opciones.params])
+          return { data }
+        },
+      },
+    })
+    assert.deepEqual(
+      await servicio.obtenerVencimientosDeCumplimientos('2026-11-01', '2026-11-30'),
+      data.vencimientos,
+    )
+    assert.deepEqual(llamadas, [
+      ['/cumplimientos/calendario', { desde: '2026-11-01', hasta: '2026-11-30' }],
+    ])
+    data = {}
+    await assert.rejects(servicio.obtenerVencimientosDeCumplimientos('2026-11-01', '2026-11-30'))
   })
 })

@@ -192,8 +192,8 @@
           >
             <q-tooltip max-width="320px">
               Marca en el calendario el día en que vence cada caso que no está finalizado y, si eres
-              contador, cada auditoría que no está completada. Se recuerda para tu cuenta en este
-              equipo.
+              contador, cada auditoría que no está completada. También los cumplimientos fiscales
+              pendientes, si tienes acceso a ellos. Se recuerda para tu cuenta en este equipo.
             </q-tooltip>
           </q-toggle>
         </div>
@@ -219,7 +219,7 @@
     </q-page-sticky>
 
     <q-banner
-      v-if="vencimientosActivos && errorVencimientos"
+      v-if="vencimientosActivos && (errorVencimientos || errorCumplimientos)"
       dense
       rounded
       class="juntas-page__aviso-vencimientos"
@@ -236,7 +236,7 @@
           dense
           label="Reintentar"
           class="boton-tonal control-touch boton-presionable"
-          @click="cargarVencimientos()"
+          @click="reintentarVencimientos()"
         >
         </q-btn>
       </template>
@@ -281,7 +281,7 @@
         />
 
         <q-banner
-          v-if="juntas.length === 0 && !errorCarga"
+          v-if="juntas.length === 0 && !errorCarga && !avisoTaparia"
           dense
           rounded
           class="juntas-page__vacio"
@@ -365,6 +365,7 @@ import ScreenLoader from '../components/ScreenLoader.vue'
 import { listarAuditorias } from '../services/auditoriaService.js'
 import { getMisCasos } from '../services/caseService.js'
 import { getCasosImportantesCalendario } from '../services/counterService.js'
+import { obtenerVencimientosDeCumplimientos } from '../services/cumplimientosService.js'
 import {
   agendaDe,
   listar,
@@ -403,6 +404,7 @@ import {
   puedeVerVencimientos,
   vencimientosDeAuditorias,
   vencimientosDeCasos,
+  vencimientosDeCumplimientos,
 } from '../utils/vencimientosEnCalendario.js'
 
 /*
@@ -420,7 +422,8 @@ import {
  * En `?vista=anio` se ven los 12 meses con la cantidad de juntas de cada día; un clic en un día abre la
  * vista Día. En mes, semana y día, el administrador, el contador y el auxiliar ven además el vencimiento
  * de sus casos (no los finalizados) con el interruptor «Mostrar vencimientos» y el contador también el de
- * sus auditorías (no las completadas); en la agenda de otra persona no se muestran. Si esa carga falla, las juntas se siguen viendo con un aviso para reintentar.
+ * sus auditorías (no las completadas); quien ve «Cumplimientos», también las obligaciones pendientes, agrupadas por
+ * obligación y día (rebanada 178); en la agenda de otra persona no se muestran. Si esa carga falla, las juntas se siguen viendo con un aviso para reintentar.
  */
 const $q = useQuasar()
 const route = useRoute()
@@ -434,6 +437,9 @@ const veDespacho = computed(
   () => nivelEn(session, 'seguimiento', 'resumen_equipo') !== 'sin_acceso',
 )
 const veAuditorias = computed(() => nivelEn(session, 'seguimiento', 'auditorias') !== 'sin_acceso')
+const veCumplimientos = computed(
+  () => nivelEn(session, 'seguimiento', 'cumplimientos') !== 'sin_acceso',
+)
 
 const OPCIONES_DE_VISTA = [
   { label: 'Año', value: 'anio' },
@@ -663,8 +669,10 @@ watch(
 const mostrarVencimientos = ref(leerMostrarVencimientos(session.id))
 const casosParaVencimientos = ref([])
 const auditoriasParaVencimientos = ref([])
+const cumplimientosParaVencimientos = ref([])
 const vencimientosCargados = ref(false)
 const errorVencimientos = ref(false)
+const errorCumplimientos = ref(false)
 let peticionDeVencimientos = 0
 
 // El interruptor existe para quien ve vencimientos, fuera de la agenda de otra persona y de la vista de año.
@@ -680,8 +688,18 @@ const vencimientos = computed(() =>
     ? [
         ...vencimientosDeCasos(casosParaVencimientos.value),
         ...vencimientosDeAuditorias(auditoriasParaVencimientos.value),
+        ...vencimientosDeCumplimientos(cumplimientosParaVencimientos.value),
       ]
     : [],
+)
+
+// En pantallas anchas el aviso de «sin juntas» flota sobre el calendario y taparía los vencimientos; en celular va arriba.
+const avisoTaparia = computed(
+  () =>
+    $q.screen.gt.xs &&
+    vencimientos.value.some(
+      ({ vence }) => vence >= rango.value.desde && vence <= rango.value.hasta,
+    ),
 )
 
 /**
@@ -720,6 +738,39 @@ watch(vencimientosActivos, (activos) => {
   if (activos && !vencimientosCargados.value) cargarVencimientos()
 })
 
+// Los cumplimientos llegan por rango visible (casos y auditorías llegan completos): se piden al entrar, al cambiar de
+// periodo y al activar el interruptor. Un fallo no quita los demás vencimientos.
+const cumplimientosActivos = computed(() => vencimientosActivos.value && veCumplimientos.value)
+let peticionDeCumplimientos = 0
+
+const cargarCumplimientos = async ({ silencioso = false } = {}) => {
+  const numero = ++peticionDeCumplimientos
+  if (!silencioso) errorCumplimientos.value = false
+  try {
+    const grupos = await obtenerVencimientosDeCumplimientos(rango.value.desde, rango.value.hasta)
+    if (numero !== peticionDeCumplimientos) return
+    cumplimientosParaVencimientos.value = grupos
+    errorCumplimientos.value = false
+  } catch {
+    if (numero !== peticionDeCumplimientos || silencioso) return
+    cumplimientosParaVencimientos.value = []
+    errorCumplimientos.value = true
+  }
+}
+
+watch(
+  () => (cumplimientosActivos.value ? `${rango.value.desde}|${rango.value.hasta}` : ''),
+  (rangoPedido) => {
+    if (rangoPedido) cargarCumplimientos()
+  },
+  { immediate: true },
+)
+
+const reintentarVencimientos = () => {
+  if (errorVencimientos.value) cargarVencimientos()
+  if (errorCumplimientos.value) cargarCumplimientos()
+}
+
 const abrirVencimiento = (vencimiento) => {
   const destino = destinoDeVencimiento(vencimiento, session.rol)
   if (destino) router.push(destino)
@@ -731,6 +782,7 @@ const alVolverALaPestana = () => {
   cargar({ silencioso: true })
   cargarAusencias()
   if (vencimientosActivos.value) cargarVencimientos({ silencioso: true })
+  if (cumplimientosActivos.value) cargarCumplimientos({ silencioso: true })
 }
 
 onMounted(() => {

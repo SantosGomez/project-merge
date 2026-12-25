@@ -319,7 +319,7 @@ import {
  * recibe la vista, la fecha y las juntas del periodo; avisa con `abrir-junta` (clic en una junta)
  * y `nueva-junta` (clic en un hueco vacío de semana o día). Los vencimientos de casos salen como
  * etiquetas de día completo («Vence: cliente», con su prioridad y «Importante» si lo es) y los de
- * auditorías como «Auditoría: cliente»; ambos avisan con `abrir-vencimiento`. El idioma es es-MX y los colores salen
+ * auditorías como «Auditoría: cliente» y los de cumplimientos como la obligación y sus clientes; todos avisan con `abrir-vencimiento`. El idioma es es-MX y los colores salen
  * de la paleta `--dg-*` (ver los estilos de abajo). Cada junta se pinta con `BloqueJunta` (estado, marcas y
  * modo compacto). En el Mes, cada día muestra hasta 3 elementos y «+N más» abre la vista Día de esa fecha.
  * En menos de 600 px, Semana y Mes no usan la cuadrícula ancha: arriba va la tira de la semana (`SemanaCalendario`)
@@ -335,7 +335,7 @@ const props = defineProps({
   juntas: { type: Array, default: () => [] },
   /** Cuenta de la sesión, para saber si una invitación sigue sin respuesta. */
   usuarioId: { type: [Number, String], default: null },
-  /** Vencimientos de casos por marcar (salida de `vencimientosDeCasos`); vacío si no se muestran. */
+  /** Vencimientos por marcar (casos, auditorías y cumplimientos); vacío si no se muestran. */
   vencimientos: { type: Array, default: () => [] },
   /** Rol de la sesión: decide a dónde lleva el clic y lo que dice el nombre accesible. */
   rol: { type: String, default: '' },
@@ -749,6 +749,13 @@ const alElegirHueco = ({ scope }) => {
   color: var(--dg-info-texto);
 }
 
+/* Cumplimiento: fondo blanco con acento, para distinguirlo de las auditorías y del gris de las ausencias. */
+.vencimiento-etiqueta--cumplimiento {
+  border-color: var(--dg-acento);
+  background: var(--dg-superficie);
+  color: var(--dg-acento);
+}
+
 .vencimiento-etiqueta :deep(.q-btn__content) {
   display: flex;
   flex-wrap: nowrap;
@@ -793,8 +800,11 @@ const alElegirHueco = ({ scope }) => {
   overflow-wrap: anywhere;
 }
 
-/* Prioridad (y «Importante»): su propia píldora, con el color del vencimiento. */
+/* Prioridad (y «Importante») o clientes: su propia píldora, con el color del vencimiento. */
 .vencimiento-etiqueta__prioridad {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 0 6px;
   border: 1px solid currentcolor;
   border-radius: 999px;
@@ -815,12 +825,6 @@ const alElegirHueco = ({ scope }) => {
 .vencimiento-etiqueta--mes .vencimiento-etiqueta__texto {
   line-clamp: 1;
   -webkit-line-clamp: 1;
-}
-
-.vencimiento-etiqueta--mes .vencimiento-etiqueta__prioridad {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* Un solo anillo de foco en los vencimientos, igual que en los bloques de junta. */

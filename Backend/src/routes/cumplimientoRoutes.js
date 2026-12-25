@@ -14,6 +14,7 @@ const {
   historialDeCelda,
   resumenDelEquipo,
   tableroDelEquipo,
+  vencimientosDelCalendario,
 } = require('../controllers/cumplimientoController');
 const { verNotificacion, enviarNotificacion } = require('../controllers/cumplimientoNotificarController');
 const { asyncHandler } = require('../utils/asyncHandler');
@@ -39,6 +40,9 @@ router.get('/exportar', authenticateToken, requierePermiso('seguimiento', 'cumpl
 
 // GET /cumplimientos/historial?cliente_id=&obligacion_id=&periodo= — Últimos cambios de una celda (lectura; rebanada 124)
 router.get('/historial', authenticateToken, requierePermiso('seguimiento', 'cumplimientos', 'lectura'), asyncHandler(historialDeCelda));
+
+// GET /cumplimientos/calendario?desde=&hasta= — Lo que vence en el rango, por obligación y día, para «Mi Calendario» (lectura; rebanada 178)
+router.get('/calendario', authenticateToken, requierePermiso('seguimiento', 'cumplimientos', 'lectura'), asyncHandler(vencimientosDelCalendario));
 
 // GET /cumplimientos/contadores — Contadores con clientes, para el filtro del administrador (lectura; rebanada 104c)
 router.get('/contadores', authenticateToken, requierePermiso('seguimiento', 'cumplimientos', 'lectura'), asyncHandler(listarContadores));

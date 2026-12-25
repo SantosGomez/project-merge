@@ -1,4 +1,4 @@
-// Vencimientos de casos y de auditorías en el calendario de juntas (rebanadas 25 y 26): qué se marca,
+// Vencimientos de casos, auditorías y cumplimientos en el calendario de juntas (rebanadas 25, 26 y 178): qué se marca,
 // cómo se nombra, a dónde lleva y cómo se recuerda el interruptor «Mostrar vencimientos».
 // Sin Vue y sin Quasar. La fecha de vencimiento es una DATE AAAA-MM-DD: se compara como texto y
 // nunca se le pasa a `Date`, porque se leería como UTC y se desplazaría un día.
@@ -63,39 +63,76 @@ export const vencimientosDeAuditorias = (auditorias) =>
     ]
   })
 
+/**
+ * Cumplimientos sin terminar que se marcan en el calendario, ya agrupados por el servidor: uno por obligación, día y mes.
+ * @param {Array<Object>|undefined} grupos - respuesta de `GET /cumplimientos/calendario`.
+ * @returns {Array<{ clave: string, tipo: string, obligacion: string, clientes: number, cliente: string|null, periodo: string, vence: string }>}
+ */
+export const vencimientosDeCumplimientos = (grupos) =>
+  (grupos ?? []).map(({ fecha, periodo, obligacion_id, obligacion, clientes, cliente }) => ({
+    clave: `vence-cumplimiento-${obligacion_id}-${periodo}-${fecha}`,
+    tipo: 'cumplimiento',
+    obligacion,
+    clientes,
+    cliente,
+    periodo,
+    vence: fecha,
+  }))
+
 const esAuditoria = (vencimiento) => vencimiento.tipo === 'auditoria'
+const esCumplimiento = (vencimiento) => vencimiento.tipo === 'cumplimiento'
 
-/** Variante de color de la etiqueta: la prioridad del caso, o «auditoria». */
+/** Variante de color de la etiqueta: la prioridad del caso, «auditoria» o «cumplimiento». */
 export const claseDeVencimiento = (vencimiento) =>
-  esAuditoria(vencimiento) ? 'auditoria' : vencimiento.prioridad
+  esAuditoria(vencimiento) || esCumplimiento(vencimiento) ? vencimiento.tipo : vencimiento.prioridad
 
-/** Icono del vencimiento: `flag` para un caso y `fact_check` para una auditoría. */
-export const iconoDeVencimiento = (vencimiento) =>
-  esAuditoria(vencimiento) ? 'fact_check' : 'flag'
+const ICONOS = { auditoria: 'fact_check', cumplimiento: 'receipt_long' }
 
-/** Lo que vence ese día, por nombre del cliente. */
+/** Icono del vencimiento: `flag` para un caso, `fact_check` para una auditoría y `receipt_long` para un cumplimiento. */
+export const iconoDeVencimiento = (vencimiento) => ICONOS[vencimiento.tipo] ?? 'flag'
+
+// Un cumplimiento de varios clientes no tiene nombre de cliente: se ordena por su obligación.
+const nombreParaOrdenar = (vencimiento) =>
+  esCumplimiento(vencimiento) ? vencimiento.obligacion : vencimiento.cliente
+
+/** Lo que vence ese día, por nombre del cliente (u obligación). */
 export const vencimientosDelDia = (vencimientos, iso) =>
   vencimientos
     .filter((vencimiento) => vencimiento.vence === iso)
-    .sort((a, b) => a.cliente.localeCompare(b.cliente, 'es', { sensitivity: 'base' }))
+    .sort((a, b) =>
+      nombreParaOrdenar(a).localeCompare(nombreParaOrdenar(b), 'es', { sensitivity: 'base' }),
+    )
 
-/** Texto visible de la etiqueta: «Vence: {cliente}» en un caso y «Auditoría: {cliente}» en una auditoría. */
-export const textoDeVencimiento = (vencimiento) =>
-  `${esAuditoria(vencimiento) ? 'Auditoría' : 'Vence'}: ${vencimiento.cliente}`
+/**
+ * Texto visible de la etiqueta: «Vence: {cliente}» en un caso, «Auditoría: {cliente}» en una auditoría y la
+ * obligación en un cumplimiento (sus clientes van en `marcasDeVencimiento`).
+ */
+export const textoDeVencimiento = (vencimiento) => {
+  if (esCumplimiento(vencimiento)) return vencimiento.obligacion
+  return `${esAuditoria(vencimiento) ? 'Auditoría' : 'Vence'}: ${vencimiento.cliente}`
+}
 
 const etiquetaDePrioridad = (prioridad) => PRIORITY_LABELS[prioridad] ?? prioridad
 
-/** Textos que acompañan a la etiqueta: la prioridad y, si lo es, «Importante». */
-export const marcasDeVencimiento = (vencimiento) =>
-  esAuditoria(vencimiento)
-    ? []
-    : [
-        etiquetaDePrioridad(vencimiento.prioridad),
-        ...(vencimiento.importante ? ['Importante'] : []),
-      ]
+// «12 clientes» o, si es uno solo, su nombre.
+const clientesDeCumplimiento = ({ clientes, cliente }) =>
+  clientes === 1 ? cliente : `${clientes} clientes`
+
+/** Textos bajo la etiqueta: prioridad e «Importante» de un caso; los clientes de un cumplimiento. */
+export const marcasDeVencimiento = (vencimiento) => {
+  if (esAuditoria(vencimiento)) return []
+  if (esCumplimiento(vencimiento)) return [clientesDeCumplimiento(vencimiento)]
+  return [
+    etiquetaDePrioridad(vencimiento.prioridad),
+    ...(vencimiento.importante ? ['Importante'] : []),
+  ]
+}
 
 /** Nombre accesible de la etiqueta: el día, el cliente, la prioridad y a dónde lleva al activarla. */
 export const nombreAccesibleDeVencimiento = (vencimiento, rol) => {
+  if (esCumplimiento(vencimiento)) {
+    return `Vence el ${textoDiaDelMes(vencimiento.vence)}: ${vencimiento.obligacion} de ${clientesDeCumplimiento(vencimiento)}. Abre «Cumplimientos» en ese mes.`
+  }
   if (esAuditoria(vencimiento)) {
     return `Vence el ${textoDiaDelMes(vencimiento.vence)}: auditoría de ${vencimiento.cliente}. Abre la ficha de la auditoría.`
   }
@@ -107,9 +144,15 @@ export const nombreAccesibleDeVencimiento = (vencimiento, rol) => {
 
 /**
  * Ruta a la que lleva el clic: «Mis casos» con `?casoId=` para contador y auxiliar; el resumen del
- * administrador con `?dia=AAAA-MM-DD`. null si el rol no ve vencimientos.
+ * administrador con `?dia=AAAA-MM-DD`; «Cumplimientos» en su periodo para un cumplimiento. null si el rol no ve vencimientos.
  */
 export const destinoDeVencimiento = (vencimiento, rol) => {
+  if (esCumplimiento(vencimiento)) {
+    return {
+      name: 'cumplimientos',
+      query: { periodo: vencimiento.periodo, orden: 'fecha_limite' },
+    }
+  }
   if (esAuditoria(vencimiento)) {
     return { name: 'auditoria-ficha', params: { id: String(vencimiento.auditoriaId) } }
   }

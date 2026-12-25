@@ -6,8 +6,10 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
 import {
+  claseDeVencimiento,
   destinoDeVencimiento,
   guardarMostrarVencimientos,
+  iconoDeVencimiento,
   leerMostrarVencimientos,
   marcasDeVencimiento,
   nombreAccesibleDeVencimiento,
@@ -15,6 +17,7 @@ import {
   textoDeVencimiento,
   vencimientosDeAuditorias,
   vencimientosDeCasos,
+  vencimientosDeCumplimientos,
   vencimientosDelDia,
 } from '../src/utils/vencimientosEnCalendario.js'
 
@@ -269,5 +272,72 @@ describe('interruptor «Mostrar vencimientos»', () => {
       if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor)
       else delete globalThis.localStorage
     }
+  })
+})
+
+describe('vencimientos de cumplimientos (rebanada 178)', () => {
+  const fila = (extra) => ({
+    fecha: '2026-11-17',
+    periodo: '2026-10',
+    obligacion_id: 2,
+    obligacion: 'IVA mensual',
+    clientes: 12,
+    cliente: null,
+    ...extra,
+  })
+  const [varios] = vencimientosDeCumplimientos([fila()])
+  const [uno] = vencimientosDeCumplimientos([fila({ clientes: 1, cliente: 'Cliente Uno' })])
+
+  it('un grupo por obligación, día y mes, con clave propia; sin datos queda vacío', () => {
+    assert.equal(varios.tipo, 'cumplimiento')
+    assert.equal(varios.vence, '2026-11-17')
+    const claves = vencimientosDeCumplimientos([
+      fila(),
+      fila({ periodo: '2026-09' }),
+      fila({ fecha: '2026-11-18' }),
+      fila({ obligacion_id: 3 }),
+    ]).map((v) => v.clave)
+    assert.equal(new Set(claves).size, 4)
+    assert.deepEqual(vencimientosDeCumplimientos(undefined), [])
+  })
+
+  it('con varios clientes dice cuántos; con uno, su nombre', () => {
+    assert.equal(textoDeVencimiento(varios), 'IVA mensual')
+    assert.deepEqual(marcasDeVencimiento(varios), ['12 clientes'])
+    assert.deepEqual(marcasDeVencimiento(uno), ['Cliente Uno'])
+  })
+
+  it('tiene icono y clase propios', () => {
+    assert.equal(iconoDeVencimiento(varios), 'receipt_long')
+    assert.equal(claseDeVencimiento(varios), 'cumplimiento')
+  })
+
+  it('el nombre accesible dice el día, cuántos clientes y a dónde lleva', () => {
+    assert.equal(
+      nombreAccesibleDeVencimiento(varios, 'contador'),
+      'Vence el 17 de noviembre: IVA mensual de 12 clientes. Abre «Cumplimientos» en ese mes.',
+    )
+    assert.match(nombreAccesibleDeVencimiento(uno, 'contador'), /IVA mensual de Cliente Uno\./)
+  })
+
+  it('abre Cumplimientos en su periodo, por fecha límite, con cualquier rol', () => {
+    for (const rol of ['administrador', 'contador', 'auxiliar']) {
+      assert.deepEqual(destinoDeVencimiento(varios, rol), {
+        name: 'cumplimientos',
+        query: { periodo: '2026-10', orden: 'fecha_limite' },
+      })
+    }
+  })
+
+  it('se ordena con los casos del mismo día sin fallar', () => {
+    const casos = vencimientosDeCasos([
+      caso({ cliente: 'Zeta', fecha_vencimiento: '2026-11-17' }),
+      caso({ id: 8, cliente: 'Alfa', fecha_vencimiento: '2026-11-17' }),
+    ])
+    assert.deepEqual(vencimientosDelDia([varios, ...casos], '2026-11-17').map(textoDeVencimiento), [
+      'Vence: Alfa',
+      'IVA mensual',
+      'Vence: Zeta',
+    ])
   })
 })

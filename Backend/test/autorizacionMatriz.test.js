@@ -255,6 +255,8 @@ const MATRIZ = [
   ['POST', '/cumplimientos/masivo', [ADMIN, CONTADOR], {}],
   // 124: exportar CSV e historial por celda; sin parámetros ambos dan 400
   ['GET', '/cumplimientos/exportar', [ADMIN, CONTADOR]],
+  // vencimientos para «Mi Calendario» (rebanada 178): sin rango da 400
+  ['GET', '/cumplimientos/calendario', [ADMIN, CONTADOR]],
   ['GET', '/cumplimientos/historial', [ADMIN, CONTADOR]],
   // rebanada 147: por persona, el administrador (el contador solo con «Resumen del despacho»); notificar, quien edita.
   ['GET', '/cumplimientos/equipo', [ADMIN]],

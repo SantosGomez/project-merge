@@ -1,11 +1,13 @@
 const CumplimientoModel = require('../models/CumplimientoModel');
 const CumplimientoEquipoModel = require('../models/CumplimientoEquipoModel');
+const CumplimientoCalendarioModel = require('../models/CumplimientoCalendarioModel');
 const { nivelDeDespacho } = require('../middlewares/permisos');
 const { buildError } = require('../utils/errorUtils');
 const { parseCounterId, esMesValido, validarTextoOpcional } = require('../utils/validationUtils');
 const { formatearFechaISO } = require('../utils/dateUtils');
 const bitacora = require('../utils/bitacoraSeguridad');
 const { armarCsv, filasDeExportacion } = require('../utils/cumplimientosCsv');
+const { validarRango } = require('../utils/validacionJuntas');
 
 /**
  * Controladores de /cumplimientos (rebanada 104a). El permiso de la sección lo exige la ruta; aquí se aplica el
@@ -421,4 +423,15 @@ async function cambiarDiaLimite(req, res) {
   return res.status(200).json({ obligacion });
 }
 
-module.exports = { resumenDelEquipo, tableroDelEquipo, listarContadores, listarObligaciones, obligacionesDelCliente, guardarObligacionesDelCliente, tableroDelMes, guardarCelda, guardarMasivo, exportarTablero, historialDeCelda, listarObligacionesConDia, cambiarDiaLimite };
+/**
+ * GET /cumplimientos/calendario?desde=&hasta= — Cumplimientos sin terminar que vencen en el rango, agrupados por obligación y
+ * día, para «Mi Calendario» (rebanada 178). Solo clientes del alcance de quien consulta.
+ */
+async function vencimientosDelCalendario(req, res) {
+  const rango = validarRango(req.query.desde, req.query.hasta);
+  if (rango.error) return res.status(400).json(rango.error);
+  const [desde, hastaExclusivo] = [rango.valor.desde.slice(0, 10), rango.valor.hastaExclusivo.slice(0, 10)];
+  return res.status(200).json({ vencimientos: await CumplimientoCalendarioModel.vencimientosEntre(req.user, desde, hastaExclusivo) });
+}
+
+module.exports = { vencimientosDelCalendario, resumenDelEquipo, tableroDelEquipo, listarContadores, listarObligaciones, obligacionesDelCliente, guardarObligacionesDelCliente, tableroDelMes, guardarCelda, guardarMasivo, exportarTablero, historialDeCelda, listarObligacionesConDia, cambiarDiaLimite };

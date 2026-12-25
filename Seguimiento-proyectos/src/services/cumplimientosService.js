@@ -71,6 +71,19 @@ export const crearCumplimientosService = (opciones = {}) => {
   }
 
   /**
+   * GET /cumplimientos/calendario (178): cumplimientos sin terminar que vencen en el rango, agrupados por obligación y día.
+   * @param {string} desde - AAAA-MM-DD.
+   * @param {string} hasta - AAAA-MM-DD, incluido.
+   * @returns {Promise<Array<{ fecha: string, periodo: string, obligacion_id: number, obligacion: string, clientes: number, cliente: string|null }>>}
+   */
+  const obtenerVencimientosDeCumplimientos = async (desde, hasta) => {
+    const { data } = await api.get('/cumplimientos/calendario', { params: { desde, hasta } })
+    if (!Array.isArray(data?.vencimientos))
+      throw crearErrorInesperado('los vencimientos de cumplimientos')
+    return data.vencimientos
+  }
+
+  /**
    * GET /cumplimientos/contadores: contadores con clientes activos, para el filtro del administrador (104c).
    * @returns {Promise<Array<{ id: number, nombre: string }>>}
    */
@@ -239,6 +252,7 @@ export const crearCumplimientosService = (opciones = {}) => {
   }
 
   return {
+    obtenerVencimientosDeCumplimientos,
     obtenerResumenPorPersona,
     obtenerTableroDePersona,
     obtenerNotificacion,
@@ -259,6 +273,8 @@ export const crearCumplimientosService = (opciones = {}) => {
 
 const servicioPorDefecto = crearCumplimientosService()
 
+export const obtenerVencimientosDeCumplimientos =
+  servicioPorDefecto.obtenerVencimientosDeCumplimientos
 export const obtenerObligaciones = servicioPorDefecto.obtenerObligaciones
 export const obtenerObligacionesDeCliente = servicioPorDefecto.obtenerObligacionesDeCliente
 export const guardarObligacionesDeCliente = servicioPorDefecto.guardarObligacionesDeCliente
