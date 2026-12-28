@@ -1,5 +1,6 @@
 const RhCalendarioModel = require('../models/RhCalendarioModel');
 const { detalleDeCuenta } = require('../models/PermisoModel');
+const { equipoDe } = require('../models/AuxiliarModel');
 const { limitesDelMes, limitesDeRango, personaDelFiltro } = require('../utils/rhCalendario');
 
 /**
@@ -28,6 +29,12 @@ async function listar(req, res) {
   return res.json({ ausencias });
 }
 
+/** Personas de «Mi agenda»: la propia cuenta y su equipo (el contador con sus auxiliares); nadie más del despacho. */
+async function personasDeMiAgenda(cuenta) {
+  const { miembros } = await equipoDe(cuenta);
+  return new Set([Number(cuenta.id), ...miembros]);
+}
+
 /**
  * GET /juntas/ausencias?desde=&hasta= — Ausencias aprobadas para «Mi Calendario» (rebanada 144). Lo decide el servidor:
  * las propias van con detalle; las ajenas, con detalle solo si se lee «calendario_ausencias» de RH y, si no, solo como
@@ -36,15 +43,16 @@ async function listar(req, res) {
 async function listarParaMiCalendario(req, res) {
   const { error, desde, hasta } = limitesDeRango(req.query.desde, req.query.hasta);
   if (error) return res.status(400).json(error);
-  // Con `usuario_id` solo salen las ausencias de esa persona (su agenda); las reglas de privacidad son las mismas.
+  // Con `usuario_id` salen las de esa persona (su agenda); sin él, las propias y las del equipo. El detalle sigue las mismas reglas.
   const { errorPersona, usuarioId } = personaDelFiltro(req.query.usuario_id);
   if (errorPersona) return res.status(400).json(errorPersona);
-  const [conIncapacidades, conDetalle] = await Promise.all([
+  const [conIncapacidades, conDetalle, personas] = await Promise.all([
     puedeVerIncapacidades(req),
     puedeVerSeccionDeRh(req, 'calendario_ausencias'),
+    usuarioId === null ? personasDeMiAgenda(req.user) : new Set([usuarioId]),
   ]);
   const todas = await RhCalendarioModel.ausenciasEntre(desde, hasta, conIncapacidades);
-  const filas = usuarioId === null ? todas : todas.filter((fila) => Number(fila.persona.id) === usuarioId);
+  const filas = todas.filter((fila) => personas.has(Number(fila.persona.id)));
   const ausencias = filas.map((fila) => {
     const propia = Number(fila.persona.id) === Number(req.user.id);
     if (propia || conDetalle || fila.tipo === 'incapacidad') return { ...fila, propia };

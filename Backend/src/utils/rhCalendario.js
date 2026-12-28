@@ -62,7 +62,7 @@ function limitesDeRango(desde, hasta) {
 }
 
 /**
- * Valida el filtro opcional `usuario_id` de las ausencias de «Mi Calendario»: ausente = sin filtro (null);
+ * Valida el filtro opcional `usuario_id` de las ausencias de «Mi Calendario»: ausente = «Mi agenda» (null);
  * si viene, un entero positivo en texto (no repetido).
  * @returns {{ error: Object } | { usuarioId: number|null }}
  */

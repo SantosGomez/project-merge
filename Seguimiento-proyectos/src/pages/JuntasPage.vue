@@ -637,8 +637,8 @@ watch(
 
 // --- ausencias de RH (rebanada 144) ------------------------------------------------------------------
 
-// Lo que decide qué se ve (tipo, horario o solo «Ausente») lo manda el servidor. En la agenda de otra persona
-// llegan solo las ausencias de esa persona.
+// Lo que decide qué se ve (tipo, horario o solo «Ausente») lo manda el servidor. En «Mi agenda»
+// llegan las propias y las del equipo; en la agenda de otra persona, solo las de esa persona.
 const ausencias = ref([])
 let peticionDeAusencias = 0
 const ausenciasPorDia = computed(() =>

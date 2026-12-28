@@ -48,6 +48,14 @@ const incapacidad = (quien, inicio, fin) =>
 const idsDePrueba = () => new Set(Object.values(cuentas).map((c) => c.id));
 /** Solo las ausencias de las cuentas de esta prueba (la base puede traer otras). */
 const propias = (r) => r.body.ausencias.filter((a) => idsDePrueba().has(a.persona.id));
+/** Abre, una por una, las agendas de quienes tienen ausencias en esta prueba y junta lo recibido (reglas de detalle). */
+async function pedirAgendas(quien, rango = RANGO) {
+  const respuestas = await Promise.all(
+    ['ana', 'beto', 'celia'].map((de) => pedir(quien, `/juntas/ausencias?${rango}&usuario_id=${cuentas[de].id}`)),
+  );
+  for (const r of respuestas) assert.strictEqual(r.statusCode, 200, quien);
+  return { body: { ausencias: respuestas.flatMap((r) => r.body.ausencias) } };
+}
 const deQuien = (r, quien) => propias(r).filter((a) => a.persona.id === cuentas[quien].id);
 
 before(async () => {
@@ -135,7 +143,7 @@ describe('validación del rango', () => {
 
 describe('propias con detalle', () => {
   test('quien no tiene RH nunca tiene ausencias propias', async () => {
-    const r = await pedir('contadorSinRh', RUTA);
+    const r = await pedirAgendas('contadorSinRh');
     assert.deepStrictEqual(r.body.ausencias.filter((a) => a.propia), []);
   });
 
@@ -145,7 +153,7 @@ describe('propias con detalle', () => {
       [cuentas.beto.id],
     );
     try {
-      const r = await pedir('beto', RUTA);
+      const r = await pedirAgendas('beto');
       const suyas = r.body.ausencias.filter((a) => a.propia);
       assert.deepStrictEqual(suyas, [
         {
@@ -171,7 +179,7 @@ describe('propias con detalle', () => {
 describe('ajenas', () => {
   test('(b) con lectura en calendario_ausencias: tipo, fechas y horario', async () => {
     for (const quien of ['rh', 'admin', 'celia']) {
-      const r = await pedir(quien, RUTA);
+      const r = await pedirAgendas(quien);
       const permiso = deQuien(r, 'beto').find((a) => a.tipo === 'permiso');
       assert.deepStrictEqual(permiso, {
         persona: { id: cuentas.beto.id, nombre: cuentas.beto.nombre },
@@ -190,7 +198,7 @@ describe('ajenas', () => {
 
   test('(c) sin RH o sin lectura en calendario_ausencias: solo «ausente», sin tipo ni horas en el JSON', async () => {
     for (const quien of ['contadorSinRh', 'auxiliarSinRh', 'recepcion', 'sistema']) {
-      const r = await pedir(quien, RUTA);
+      const r = await pedirAgendas(quien);
       const lista = propias(r).filter((a) => !a.propia);
       assert.deepStrictEqual(
         lista.map((a) => [a.persona.id, a.fecha_inicio]).sort(),
@@ -215,7 +223,7 @@ describe('ajenas', () => {
   });
 
   test('RH sin lectura en calendario_ausencias pero con incapacidades: «ausente» en vacaciones y permisos, «incapacidad» en lo demás', async () => {
-    const r = await pedir('rhSinCalendario', RUTA);
+    const r = await pedirAgendas('rhSinCalendario');
     const tipos = Object.fromEntries(propias(r).map((a) => [a.persona.id, a.tipo]));
     assert.deepStrictEqual(tipos, { [cuentas.ana.id]: 'ausente', [cuentas.beto.id]: 'ausente', [cuentas.celia.id]: 'incapacidad' });
     assert.ok(!JSON.stringify(r.body).includes('vacaciones') && !JSON.stringify(r.body).includes('permiso'));
@@ -223,7 +231,7 @@ describe('ajenas', () => {
 
   test('(e) solo aprobadas: nunca pendientes, rechazadas ni canceladas, ni como «ausente»', async () => {
     for (const quien of ['rh', 'contadorSinRh']) {
-      const fechas = propias(await pedir(quien, RUTA)).map((a) => a.fecha_inicio);
+      const fechas = propias(await pedirAgendas(quien)).map((a) => a.fecha_inicio);
       for (const prohibida of ['2031-05-21', '2031-05-22', '2031-05-26']) {
         assert.ok(!fechas.includes(prohibida), `${quien} no debe ver ${prohibida}`);
       }
@@ -232,7 +240,7 @@ describe('ajenas', () => {
 
   test('nunca viaja el motivo', async () => {
     for (const quien of ['rh', 'ana', 'contadorSinRh']) {
-      const texto = JSON.stringify((await pedir(quien, RUTA)).body);
+      const texto = JSON.stringify((await pedirAgendas(quien)).body);
       assert.ok(!texto.includes(MOTIVO_SECRETO), quien);
     }
   });
@@ -241,7 +249,7 @@ describe('ajenas', () => {
 describe('(d) incapacidades', () => {
   test('RH y administrador las ven como «incapacidad», sin tipo, folio ni observaciones', async () => {
     for (const quien of ['rh', 'admin']) {
-      const r = await pedir(quien, RUTA);
+      const r = await pedirAgendas(quien);
       const inc = propias(r).filter((a) => a.tipo === 'incapacidad');
       assert.strictEqual(inc.length, 1, quien);
       assert.deepStrictEqual(inc[0], {
@@ -260,13 +268,13 @@ describe('(d) incapacidades', () => {
 
   test('sin lectura en incapacidades (empleado, contador sin RH, RH con la sección sin acceso, recepción, sistema): ni como «ausente»', async () => {
     for (const quien of ['ana', 'beto', 'contadorSinRh', 'auxiliarSinRh', 'recepcion', 'sistema', 'rhSinSalud']) {
-      const r = await pedir(quien, RUTA);
+      const r = await pedirAgendas(quien);
       assert.ok(!propias(r).some((a) => a.persona.id === cuentas.celia.id), `${quien} no debe saber de la incapacidad`);
     }
   });
 
   test('la propia incapacidad de un empleado tampoco la recibe (no tiene el permiso)', async () => {
-    const r = await pedir('celia', RUTA);
+    const r = await pedirAgendas('celia');
     assert.deepStrictEqual(r.body.ausencias.filter((a) => a.propia), []);
     assert.ok(!JSON.stringify(r.body).includes('incapacidad'));
   });
@@ -274,9 +282,9 @@ describe('(d) incapacidades', () => {
 
 describe('rangos', () => {
   test('una ausencia que cruza el rango sale; fuera del rango no', async () => {
-    const dentro = propias(await pedir('rh', '/juntas/ausencias?desde=2031-05-16&hasta=2031-05-17')).map((a) => a.fecha_inicio);
+    const dentro = propias(await pedirAgendas('rh', 'desde=2031-05-16&hasta=2031-05-17')).map((a) => a.fecha_inicio);
     assert.ok(dentro.includes('2031-05-12'));
-    const fuera = propias(await pedir('rh', '/juntas/ausencias?desde=2031-06-01&hasta=2031-06-30'));
+    const fuera = propias(await pedirAgendas('rh', 'desde=2031-06-01&hasta=2031-06-30'));
     assert.deepStrictEqual(fuera, []);
   });
 });
@@ -323,6 +331,53 @@ describe('agenda de otra persona (usuario_id)', () => {
     for (const malo of ['abc', '0', '-3', '1.5', '1&usuario_id=2']) {
       const r = await pedir('rh', `${RUTA}&usuario_id=${malo}`);
       assert.strictEqual(r.statusCode, 400, malo);
+    }
+  });
+});
+
+describe('«Mi agenda» (sin usuario_id): solo las propias y las del equipo', () => {
+  /** Ids de todas las personas que recibe, también las que no son de esta prueba. */
+  const personas = async (quien) => {
+    const r = await pedir(quien, RUTA);
+    assert.strictEqual(r.statusCode, 200, quien);
+    return [...new Set(r.body.ausencias.map((a) => a.persona.id))].sort((a, b) => a - b);
+  };
+  const ids = (...claves) => claves.map((clave) => cuentas[clave].id).sort((a, b) => a - b);
+
+  before(async () => {
+    await nuevaCuenta('dora', 'auxiliar', 'empleado');
+    await solicitud('dora', 'vacaciones', '2031-05-13', '2031-05-14', 'aprobada');
+    for (const auxiliar of ['ana', 'dora']) {
+      await query('INSERT INTO contador_auxiliar (contador_id, auxiliar_id, asignado_en) VALUES (?, ?, NOW())', [
+        cuentas.beto.id,
+        cuentas[auxiliar].id,
+      ]);
+    }
+  });
+
+  after(() => query('DELETE FROM contador_auxiliar WHERE contador_id = ?', [cuentas.beto.id]));
+
+  test('el contador recibe las suyas y las de sus auxiliares; el auxiliar, las de su contador y sus compañeros', async () => {
+    for (const quien of ['beto', 'ana', 'dora']) assert.deepStrictEqual(await personas(quien), ids('ana', 'beto', 'dora'), quien);
+  });
+
+  test('quien no es del equipo no recibe nada ajeno, aunque pueda ver el calendario de RH', async () => {
+    for (const quien of ['celia', 'rh', 'admin', 'contadorSinRh', 'auxiliarSinRh', 'recepcion', 'sistema']) {
+      assert.deepStrictEqual(await personas(quien), [], quien);
+    }
+  });
+
+  test('en el equipo, sin lectura en calendario_ausencias, las ajenas siguen siendo solo «ausente»', async () => {
+    await query(
+      "INSERT INTO usuario_permisos (usuario_id, modulo, seccion, nivel) VALUES (?, 'rh', 'calendario_ausencias', 'sin_acceso')",
+      [cuentas.beto.id],
+    );
+    try {
+      const r = await pedir('beto', RUTA);
+      assert.deepStrictEqual(deQuien(r, 'ana').map((a) => [a.tipo, a.propia]), [['ausente', false]]);
+      assert.deepStrictEqual(deQuien(r, 'beto').map((a) => [a.tipo, a.propia]), [['permiso', true]]);
+    } finally {
+      await query("DELETE FROM usuario_permisos WHERE usuario_id = ? AND seccion = 'calendario_ausencias'", [cuentas.beto.id]);
     }
   });
 });

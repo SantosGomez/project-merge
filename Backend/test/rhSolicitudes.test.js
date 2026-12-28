@@ -307,7 +307,7 @@ describe('tipo de motivo y reposición de horas (rebanada 155)', () => {
     }
     const avisos = await query('SELECT mensaje FROM notificaciones WHERE usuario_id = ?', [cuentas.ana.id]);
     const calendario = await pedir('rh', 'GET', `/rh/calendario?mes=${dia.slice(0, 7)}`);
-    const juntas = await pedir('administrador', 'GET', `/juntas/ausencias?desde=${dia}&hasta=${reposicion}`);
+    const juntas = await pedir('administrador', 'GET', `/juntas/ausencias?desde=${dia}&hasta=${reposicion}&usuario_id=${cuentas.ana.id}`);
     assert.strictEqual(calendario.statusCode, 200, JSON.stringify(calendario.body));
     assert.strictEqual(juntas.statusCode, 200, JSON.stringify(juntas.body));
     assert.ok(JSON.stringify(calendario.body).includes(dia), 'el permiso aprobado sí sale en el calendario');

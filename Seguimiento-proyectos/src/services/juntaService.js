@@ -67,7 +67,7 @@ export const crearJuntaService = (opciones = {}) => {
    * propias con tipo y horario; ajenas con detalle solo si se puede ver el calendario de RH y, si no, como `ausente`.
    * @param {string} desde - AAAA-MM-DD.
    * @param {string} hasta - AAAA-MM-DD.
-   * @param {string|number} [usuarioId] - Si viene, solo las ausencias de esa persona (su agenda).
+   * @param {string|number} [usuarioId] - Si viene, solo las ausencias de esa persona (su agenda); si no, las propias y las del equipo.
    * @returns {Promise<Array<{ persona: { id: number, nombre: string }, propia: boolean, tipo: string, fecha_inicio: string, fecha_fin: string, hora_inicio: string|null, hora_fin: string|null }>>}
    */
   const listarAusencias = async (desde, hasta, usuarioId) => {

@@ -53,3 +53,9 @@ Observaciones (sin bloquear):
 ## Ampliación: agenda de otra persona (2026-12-21)
 
 Petición del usuario: al consultar la agenda de otra persona (`?agenda=`) también deben verse sus vacaciones e incapacidad, como en el calendario general. `GET /juntas/ausencias` acepta `usuario_id` opcional (entero positivo; inválido o repetido, 400) y devuelve solo las ausencias de esa persona; las reglas de privacidad son las mismas (propia con detalle; ajena con detalle solo con lectura en `calendario_ausencias`, si no «Ausente»; incapacidad solo con lectura en `incapacidades`). `JuntasPage.vue` ya no vacía las ausencias en `?agenda=` y pasa `agendaId` al servicio. Pruebas: 6 nuevas en `juntasAusencias.test.js` (21 en total; MINIMOS 21), 2 en `ausenciasEnCalendario.test.js`. Backend `verificarPruebas.js` OK (2057 pruebas), frontend `node --test` 3696, eslint y build OK. Sin probar en navegador.
+
+## Corrección: «Mi agenda» mostraba a todo el despacho (2026-12-28)
+
+Se aprobó «mis ausencias y las del equipo», pero sin `usuario_id` el servidor devolvía las de todas las personas. Lo detectó el usuario. Ahora `GET /juntas/ausencias` sin `usuario_id` devuelve solo las propias y las del equipo (`AuxiliarModel.equipoDe`: el contador con todos sus auxiliares; un auxiliar ve a su contador y a sus compañeros). Los demás roles, incluido el administrador, no tienen equipo y reciben solo las propias; ven las ajenas al abrir su agenda o en el calendario de «Solicitud de Permisos». Con `usuario_id` y en el nivel de detalle no cambia nada.
+
+Pruebas: 3 nuevas en `juntasAusencias.test.js` (24; MINIMOS 24) y las de detalle ahora abren la agenda de cada persona. `verificarPruebas.js` OK (2336), frontend 3933, eslint, prettier y build en verde; probado en navegador (vista Mes) con un contador y una auxiliar temporal. 0 filas `zz_test_%`.
