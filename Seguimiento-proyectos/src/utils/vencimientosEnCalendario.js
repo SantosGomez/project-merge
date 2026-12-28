@@ -9,6 +9,7 @@ import { parsearFechaISO, textoDiaDelMes } from './juntas.js'
 const ROLES_CON_VENCIMIENTOS = ['administrador', 'contador', 'auxiliar']
 
 const PREFIJO_CLAVE_MOSTRAR = 'delgrow_juntas_vencimientos_'
+const PREFIJO_CLAVE_AVISO = 'delgrow_juntas_aviso_sin_juntas_oculto_'
 
 /** Solo administrador, contador y auxiliar ven los vencimientos; la recepcionista no. */
 export const puedeVerVencimientos = (rol) => ROLES_CON_VENCIMIENTOS.includes(rol)
@@ -203,5 +204,32 @@ export const guardarMostrarVencimientos = (usuarioId, mostrar, almacen = obtener
     almacen?.setItem(`${PREFIJO_CLAVE_MOSTRAR}${usuarioId}`, String(mostrar))
   } catch {
     // La preferencia no es crítica: si no se puede guardar, el interruptor sigue encendido.
+  }
+}
+
+/**
+ * Indica si esa persona ya quitó el aviso «No tienes juntas en este periodo» en este equipo.
+ * @param {number|string} usuarioId
+ * @param {Object|null} [almacen] - almacén del equipo (inyectable en pruebas).
+ * @returns {boolean}
+ */
+export const leerAvisoSinJuntasOculto = (usuarioId, almacen = obtenerAlmacenLocal()) => {
+  try {
+    return almacen?.getItem(`${PREFIJO_CLAVE_AVISO}${usuarioId}`) === 'true'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Recuerda que esa persona quitó el aviso. Si el almacenamiento está bloqueado no se interrumpe la interfaz.
+ * @param {number|string} usuarioId
+ * @param {Object|null} [almacen] - almacén del equipo (inyectable en pruebas).
+ */
+export const guardarAvisoSinJuntasOculto = (usuarioId, almacen = obtenerAlmacenLocal()) => {
+  try {
+    almacen?.setItem(`${PREFIJO_CLAVE_AVISO}${usuarioId}`, 'true')
+  } catch {
+    // La preferencia no es crítica: si no se puede guardar, vale mientras la pantalla siga abierta.
   }
 }

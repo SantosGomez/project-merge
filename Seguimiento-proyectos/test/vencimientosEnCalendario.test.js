@@ -8,8 +8,10 @@ import { describe, it } from 'node:test'
 import {
   claseDeVencimiento,
   destinoDeVencimiento,
+  guardarAvisoSinJuntasOculto,
   guardarMostrarVencimientos,
   iconoDeVencimiento,
+  leerAvisoSinJuntasOculto,
   leerMostrarVencimientos,
   marcasDeVencimiento,
   nombreAccesibleDeVencimiento,
@@ -339,5 +341,21 @@ describe('vencimientos de cumplimientos (rebanada 178)', () => {
       'IVA mensual',
       'Vence: Zeta',
     ])
+  })
+})
+
+describe('aviso «No tienes juntas»', () => {
+  it('el aviso «No tienes juntas» se ve hasta que la persona lo quita, y se recuerda por cuenta', () => {
+    const almacen = crearAlmacen()
+    assert.equal(leerAvisoSinJuntasOculto(5, almacen), false)
+    guardarAvisoSinJuntasOculto(5, almacen)
+    assert.equal(leerAvisoSinJuntasOculto(5, almacen), true)
+    assert.equal(leerAvisoSinJuntasOculto(6, almacen), false)
+    const falla = () => {
+      throw new Error('almacenamiento bloqueado')
+    }
+    const bloqueado = { getItem: falla, setItem: falla }
+    assert.doesNotThrow(() => guardarAvisoSinJuntasOculto(5, bloqueado))
+    assert.equal(leerAvisoSinJuntasOculto(5, bloqueado), false)
   })
 })

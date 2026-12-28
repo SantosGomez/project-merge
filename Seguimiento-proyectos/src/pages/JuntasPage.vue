@@ -281,9 +281,10 @@
         />
 
         <q-banner
-          v-if="juntas.length === 0 && !errorCarga && !avisoTaparia"
+          v-if="juntas.length === 0 && !errorCarga && !avisoTaparia && !avisoSinJuntasOculto"
           dense
           rounded
+          inline-actions
           class="juntas-page__vacio"
           role="status"
         >
@@ -291,6 +292,17 @@
             <q-icon name="event_available" color="dg-acento" />
           </template>
           {{ textoVacio }}
+          <template #action>
+            <q-btn
+              flat
+              round
+              dense
+              icon="close"
+              aria-label="Quitar este aviso"
+              class="juntas-page__vacio-cerrar control-touch boton-presionable"
+              @click="quitarAvisoSinJuntas"
+            />
+          </template>
         </q-banner>
 
         <AnioJuntas
@@ -399,7 +411,9 @@ import {
 } from '../utils/juntas.js'
 import {
   destinoDeVencimiento,
+  guardarAvisoSinJuntasOculto,
   guardarMostrarVencimientos,
+  leerAvisoSinJuntasOculto,
   leerMostrarVencimientos,
   puedeVerVencimientos,
   vencimientosDeAuditorias,
@@ -560,6 +574,13 @@ const textoCarga = computed(() =>
 const textoVacio = computed(() =>
   agendaId.value ? 'No tiene juntas en este periodo.' : 'No tienes juntas en este periodo.',
 )
+
+// Quien quita el aviso ya no lo vuelve a ver: un calendario sin juntas se entiende solo, y los fallos llevan su propio aviso.
+const avisoSinJuntasOculto = ref(leerAvisoSinJuntasOculto(session.id))
+const quitarAvisoSinJuntas = () => {
+  avisoSinJuntasOculto.value = true
+  guardarAvisoSinJuntasOculto(session.id)
+}
 
 // Persona de la agenda que se ve ahora (null en la propia, aunque quede un valor viejo mientras recarga).
 const personaDeLaAgenda = computed(() => (agendaId.value ? usuarioAgenda.value : null))
@@ -1073,6 +1094,15 @@ watch(
   color: var(--dg-info-texto);
   box-shadow: var(--dg-sombra-menu);
   pointer-events: none;
+}
+
+.juntas-page__vacio :deep(.q-banner__avatar) {
+  align-self: center;
+}
+
+/* El aviso deja pasar los clics; su botón sí los recibe. */
+.juntas-page__vacio-cerrar {
+  pointer-events: auto;
 }
 
 /* Sobre el calendario, cuyas capas llegan a 4 (la línea de la hora actual). */

@@ -190,7 +190,17 @@ describe('vencimientos de cumplimientos (rebanada 178)', () => {
   })
 
   it('el aviso flotante «No tienes juntas» no tapa los vencimientos del periodo', () => {
-    assert.match(pagina, /v-if="juntas\.length === 0 && !errorCarga && !avisoTaparia"/)
+    assert.match(
+      pagina,
+      /v-if="juntas\.length === 0 && !errorCarga && !avisoTaparia && !avisoSinJuntasOculto"/,
+    )
+  })
+
+  it('el aviso «No tienes juntas» se quita con un clic, aunque deje pasar los clics al calendario', () => {
+    assert.match(pagina, /aria-label="Quitar este aviso"[^>]*@click="quitarAvisoSinJuntas"/)
+    // En la misma línea: debajo del texto, el aviso crecía el doble.
+    assert.match(pagina, /inline-actions\s+class="juntas-page__vacio"/)
+    assert.match(pagina, /\.juntas-page__vacio-cerrar \{[^}]*pointer-events: auto/)
   })
 
   it('el mismo aviso cubre su fallo y «Reintentar» vuelve a pedir ambos', () => {
