@@ -80,6 +80,10 @@ const NOMBRES = [
   'info-texto',
   'info-fondo',
   'info-borde',
+  // Auditorías en «Mi Calendario»
+  'auditoria',
+  'auditoria-fondo',
+  'auditoria-borde',
   'exito-oscuro',
   'exito-borde',
   'error-campo',
@@ -134,6 +138,10 @@ const PARES_DE_TEXTO = [
   ['texto-secundario', 'fondo-panel'],
   ['texto', 'fondo-seleccion'],
   ['acento', 'superficie'],
+  // Vencimientos en «Mi Calendario»
+  ['acento', 'fondo-seleccion'],
+  ['error', 'fondo-seleccion'],
+  ['auditoria', 'auditoria-fondo'],
   ['error', 'superficie'],
   ['error-oscuro', 'error-fondo'],
   ['exito', 'exito-fondo'],

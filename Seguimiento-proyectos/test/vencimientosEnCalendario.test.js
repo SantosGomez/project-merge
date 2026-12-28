@@ -114,8 +114,8 @@ describe('textos del vencimiento', () => {
   const [normal] = vencimientosDeCasos([caso()])
   const [importante] = vencimientosDeCasos([caso({ importante: 1, prioridad: 'baja' })])
 
-  it('el texto visible es «Vence: {cliente}»', () => {
-    assert.equal(textoDeVencimiento(normal), 'Vence: Cliente Uno')
+  it('el texto visible es «Caso: {cliente}», para no confundirlo con lo demás que vence', () => {
+    assert.equal(textoDeVencimiento(normal), 'Caso: Cliente Uno')
   })
 
   it('las marcas llevan la prioridad con texto y «Importante» solo si lo es', () => {
@@ -322,6 +322,18 @@ describe('vencimientos de cumplimientos (rebanada 178)', () => {
     assert.match(nombreAccesibleDeVencimiento(uno, 'contador'), /IVA mensual de Cliente Uno\./)
   })
 
+  it('un cumplimiento de un día anterior a hoy se dice «Vencido»; el de hoy todavía no', () => {
+    const conHoy = (hoy) => vencimientosDeCumplimientos([fila()], { hoy })[0]
+    assert.deepEqual(marcasDeVencimiento(conHoy('2026-11-18')), ['Vencido', '12 clientes'])
+    assert.deepEqual(marcasDeVencimiento(conHoy('2026-11-17')), ['12 clientes'])
+    assert.equal(conHoy('2026-11-18').vencido, true)
+    assert.equal(varios.vencido, false)
+    assert.equal(
+      nombreAccesibleDeVencimiento(conHoy('2026-11-18'), 'contador'),
+      'Venció el 17 de noviembre: IVA mensual de 12 clientes. Abre «Cumplimientos» en ese mes.',
+    )
+  })
+
   it('abre Cumplimientos en su periodo, por fecha límite, con cualquier rol', () => {
     for (const rol of ['administrador', 'contador', 'auxiliar']) {
       assert.deepEqual(destinoDeVencimiento(varios, rol), {
@@ -337,9 +349,9 @@ describe('vencimientos de cumplimientos (rebanada 178)', () => {
       caso({ id: 8, cliente: 'Alfa', fecha_vencimiento: '2026-11-17' }),
     ])
     assert.deepEqual(vencimientosDelDia([varios, ...casos], '2026-11-17').map(textoDeVencimiento), [
-      'Vence: Alfa',
+      'Caso: Alfa',
       'IVA mensual',
-      'Vence: Zeta',
+      'Caso: Zeta',
     ])
   })
 })

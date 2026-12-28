@@ -709,7 +709,7 @@ const vencimientos = computed(() =>
     ? [
         ...vencimientosDeCasos(casosParaVencimientos.value),
         ...vencimientosDeAuditorias(auditoriasParaVencimientos.value),
-        ...vencimientosDeCumplimientos(cumplimientosParaVencimientos.value),
+        ...vencimientosDeCumplimientos(cumplimientosParaVencimientos.value, { hoy: hoy.value }),
       ]
     : [],
 )

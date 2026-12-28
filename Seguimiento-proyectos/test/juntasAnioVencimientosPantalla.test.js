@@ -130,8 +130,15 @@ describe('vencimientos de auditorías (rebanada 26)', () => {
   })
 
   it('la etiqueta de auditoría tiene su propio color de la paleta', () => {
-    assert.match(calendario, /vencimiento-etiqueta--auditoria/)
-    assert.match(calendario, /var\(--dg-info-fondo\)/)
+    assert.match(
+      calendario,
+      /\.vencimiento-etiqueta--auditoria \{[^}]*border-color: var\(--dg-auditoria-borde\);[^}]*background: var\(--dg-auditoria-fondo\);[^}]*color: var\(--dg-auditoria\)/,
+    )
+    // Sin prioridad debajo, en el Mes su nombre usa también esa línea.
+    assert.match(
+      calendario,
+      /\.vencimiento-etiqueta--mes\.vencimiento-etiqueta--auditoria \.vencimiento-etiqueta__texto \{[^}]*-webkit-line-clamp: 2/,
+    )
   })
 })
 
@@ -177,6 +184,39 @@ describe('vencimientos de cumplimientos (rebanada 178)', () => {
     assert.match(
       calendario,
       /\.vencimiento-etiqueta--cumplimiento \{[^}]*color: var\(--dg-acento\)/,
+    )
+  })
+
+  it('se pinta con fondo suave, sin borde ni píldora, y con su icono también en el Mes', () => {
+    assert.match(
+      calendario,
+      /\.vencimiento-etiqueta--cumplimiento \{[^}]*border-color: transparent;[^}]*background: var\(--dg-fondo-seleccion\)/,
+    )
+    assert.match(
+      calendario,
+      /\.vencimiento-etiqueta--cumplimiento \.vencimiento-etiqueta__prioridad \{[^}]*border: 0;[^}]*color: var\(--dg-texto\)/,
+    )
+    assert.doesNotMatch(calendario, /vencimiento-etiqueta[^{}]*\.q-icon\) \{[^}]*display: none/)
+  })
+
+  it('el vencido conserva el color de su tipo y solo «Vencido» va en rojo; en el Mes el nombre se ve completo', () => {
+    assert.equal(calendario.match(/'vencimiento-etiqueta--vencido': /g)?.length, 2)
+    assert.match(
+      calendario,
+      /\.vencimiento-etiqueta--vencido \.vencimiento-etiqueta__marca:first-child \{[^}]*color: var\(--dg-error\)/,
+    )
+    assert.doesNotMatch(calendario, /\.vencimiento-etiqueta--vencido \{/)
+    assert.match(
+      calendario,
+      /\.vencimiento-etiqueta--mes\.vencimiento-etiqueta--cumplimiento \{[^}]*height: auto;[^}]*min-height: 42px/,
+    )
+    assert.match(
+      calendario,
+      /\.vencimiento-etiqueta--mes\.vencimiento-etiqueta--cumplimiento \.vencimiento-etiqueta__texto \{[^}]*display: inline;/,
+    )
+    assert.match(
+      pagina,
+      /vencimientosDeCumplimientos\(cumplimientosParaVencimientos\.value, \{ hoy: hoy\.value \}\)/,
     )
   })
 

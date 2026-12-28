@@ -108,7 +108,10 @@
                   align="left"
                   :ripple="false"
                   class="vencimiento-etiqueta vencimiento-etiqueta--mes boton-presionable control-touch"
-                  :class="`vencimiento-etiqueta--${claseDeVencimiento(elemento.vencimiento)}`"
+                  :class="[
+                    `vencimiento-etiqueta--${claseDeVencimiento(elemento.vencimiento)}`,
+                    { 'vencimiento-etiqueta--vencido': elemento.vencimiento.vencido },
+                  ]"
                   :aria-label="nombreAccesibleDeVencimiento(elemento.vencimiento, rol)"
                   @click.stop="emit('abrir-vencimiento', elemento.vencimiento)"
                 >
@@ -126,7 +129,15 @@
                     <span
                       v-if="marcasDeVencimiento(elemento.vencimiento).length > 0"
                       class="vencimiento-etiqueta__prioridad"
-                      >{{ marcasDeVencimiento(elemento.vencimiento).join(' · ') }}</span
+                      ><span
+                        v-for="(marca, indice) in marcasDeVencimiento(elemento.vencimiento)"
+                        :key="marca"
+                        class="vencimiento-etiqueta__marca"
+                        >{{ marca
+                        }}{{
+                          indice < marcasDeVencimiento(elemento.vencimiento).length - 1 ? ' · ' : ''
+                        }}</span
+                      ></span
                     >
                   </span>
                 </q-btn>
@@ -221,7 +232,10 @@
               align="left"
               :ripple="false"
               class="vencimiento-etiqueta boton-presionable control-touch"
-              :class="`vencimiento-etiqueta--${claseDeVencimiento(vencimiento)}`"
+              :class="[
+                `vencimiento-etiqueta--${claseDeVencimiento(vencimiento)}`,
+                { 'vencimiento-etiqueta--vencido': vencimiento.vencido },
+              ]"
               :aria-label="nombreAccesibleDeVencimiento(vencimiento, rol)"
               @click.stop="emit('abrir-vencimiento', vencimiento)"
             >
@@ -235,7 +249,13 @@
                 <span
                   v-if="marcasDeVencimiento(vencimiento).length > 0"
                   class="vencimiento-etiqueta__prioridad"
-                  >{{ marcasDeVencimiento(vencimiento).join(' · ') }}</span
+                  ><span
+                    v-for="(marca, indice) in marcasDeVencimiento(vencimiento)"
+                    :key="marca"
+                    class="vencimiento-etiqueta__marca"
+                    >{{ marca
+                    }}{{ indice < marcasDeVencimiento(vencimiento).length - 1 ? ' · ' : '' }}</span
+                  ></span
                 >
               </span>
             </q-btn>
@@ -318,7 +338,7 @@ import {
  * Calendario de juntas con QCalendar (importado solo aquí, no como plugin global). No pide datos:
  * recibe la vista, la fecha y las juntas del periodo; avisa con `abrir-junta` (clic en una junta)
  * y `nueva-junta` (clic en un hueco vacío de semana o día). Los vencimientos de casos salen como
- * etiquetas de día completo («Vence: cliente», con su prioridad y «Importante» si lo es) y los de
+ * etiquetas de día completo («Caso: cliente», con su prioridad y «Importante» si lo es) y los de
  * auditorías como «Auditoría: cliente» y los de cumplimientos como la obligación y sus clientes; todos avisan con `abrir-vencimiento`. El idioma es es-MX y los colores salen
  * de la paleta `--dg-*` (ver los estilos de abajo). Cada junta se pinta con `BloqueJunta` (estado, marcas y
  * modo compacto). En el Mes, cada día muestra hasta 3 elementos y «+N más» abre la vista Día de esa fecha.
@@ -708,8 +728,8 @@ const alElegirHueco = ({ scope }) => {
 }
 
 /*
- * Vencimiento: «pestaña de expediente». Lleva icono (`flag` en un caso, `fact_check` en una auditoría), fondo
- * pleno y un borde uniforme, sin el borde izquierdo grueso de las juntas, para no confundirse con ellas. El
+ * Vencimiento: «pestaña de expediente». Lleva icono (`flag` en un caso, `fact_check` en una auditoría y
+ * `receipt_long` en un cumplimiento), fondo pleno y un borde uniforme, sin el borde izquierdo grueso de las juntas, para no confundirse con ellas. El
  * título ocupa hasta 2 líneas y la prioridad va en su propia píldora (el texto dice la prioridad).
  */
 .vencimiento-etiqueta {
@@ -742,17 +762,17 @@ const alElegirHueco = ({ scope }) => {
   color: var(--dg-prioridad-baja);
 }
 
-/* Auditoría: azul informativo, para distinguirla de los casos (el texto dice «Auditoría:»). */
+/* Auditoría: morado, para distinguirla de los cumplimientos (azul) y de los casos (color de su prioridad). */
 .vencimiento-etiqueta--auditoria {
-  border-color: var(--dg-info-borde);
-  background: var(--dg-info-fondo);
-  color: var(--dg-info-texto);
+  border-color: var(--dg-auditoria-borde);
+  background: var(--dg-auditoria-fondo);
+  color: var(--dg-auditoria);
 }
 
-/* Cumplimiento: fondo blanco con acento, para distinguirlo de las auditorías y del gris de las ausencias. */
+/* Cumplimiento: suele haber varios el mismo día, así que va en fondo suave y sin borde. Las ausencias son grises. */
 .vencimiento-etiqueta--cumplimiento {
-  border-color: var(--dg-acento);
-  background: var(--dg-superficie);
+  border-color: transparent;
+  background: var(--dg-fondo-seleccion);
   color: var(--dg-acento);
 }
 
@@ -815,7 +835,18 @@ const alElegirHueco = ({ scope }) => {
   white-space: nowrap;
 }
 
-/* En el Mes todas las filas miden lo mismo (42 px): el título ocupa una línea y la prioridad va debajo. */
+/* Los clientes de un cumplimiento son un dato, no una marca: texto normal en lugar de píldora. */
+.vencimiento-etiqueta--cumplimiento .vencimiento-etiqueta__prioridad {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--dg-texto);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+/* En el Mes las filas miden 42 px: el título ocupa una línea y la prioridad va debajo. */
 .vencimiento-etiqueta--mes {
   display: flex;
   width: 100%;
@@ -825,6 +856,51 @@ const alElegirHueco = ({ scope }) => {
 .vencimiento-etiqueta--mes .vencimiento-etiqueta__texto {
   line-clamp: 1;
   -webkit-line-clamp: 1;
+}
+
+/* Una auditoría no lleva prioridad debajo: su nombre usa también esa línea. */
+.vencimiento-etiqueta--mes.vencimiento-etiqueta--auditoria .vencimiento-etiqueta__texto {
+  line-clamp: 2;
+  -webkit-line-clamp: 2;
+}
+
+/* «Vencido» y sus clientes van juntos si caben; si no, los clientes bajan enteros a otra línea. */
+.vencimiento-etiqueta--vencido .vencimiento-etiqueta__prioridad {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.vencimiento-etiqueta--vencido .vencimiento-etiqueta__marca {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+/* Solo «Vencido» va en rojo: con toda la etiqueta en rojo parecía un caso de prioridad alta. */
+.vencimiento-etiqueta--vencido .vencimiento-etiqueta__marca:first-child {
+  color: var(--dg-error);
+  font-weight: 700;
+}
+
+/* En el Mes el nombre se ve completo: sigue debajo del icono y la etiqueta crece con él. */
+.vencimiento-etiqueta--mes.vencimiento-etiqueta--cumplimiento {
+  height: auto;
+  min-height: 42px;
+}
+
+.vencimiento-etiqueta--mes.vencimiento-etiqueta--cumplimiento .vencimiento-etiqueta__fila {
+  display: block;
+  text-align: left;
+}
+
+.vencimiento-etiqueta--mes.vencimiento-etiqueta--cumplimiento .vencimiento-etiqueta__texto {
+  display: inline;
+}
+
+.vencimiento-etiqueta--mes.vencimiento-etiqueta--cumplimiento :deep(.q-icon) {
+  margin: 0 3px 0 0;
+  vertical-align: -2px;
 }
 
 /* Un solo anillo de foco en los vencimientos, igual que en los bloques de junta. */
