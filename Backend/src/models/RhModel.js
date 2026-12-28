@@ -8,7 +8,7 @@ const { resumenDeSaldo, kardexDeVacaciones, antiguedad, minimoDeLey } = require(
 const condicionDeAcceso = (alias) =>
   `(${alias}.rol = 'administrador' OR EXISTS (SELECT 1 FROM usuario_modulos m WHERE m.usuario_id = ${alias}.id AND m.modulo = 'rh'))`;
 
-/** La misma para cuentas con alias `u`. La usan vacaciones e incapacidades. */
+/** La misma para cuentas con alias `u`. La usan las vacaciones. */
 const CONDICION_ACCESO_RH = condicionDeAcceso('u');
 
 /*

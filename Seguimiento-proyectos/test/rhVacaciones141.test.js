@@ -236,7 +236,7 @@ describe('141: pantallas', () => {
   const ingreso = leer('../src/modulos/rh/components/FechaIngresoDialog.vue')
   const tarjeta = leer('../src/modulos/rh/components/SaldoVacacionesCard.vue')
 
-  it('Ajustes de vacaciones ya no es «pronto» (Incapacidades: 142, Calendario: 143)', () => {
+  it('Ajustes de vacaciones ya no es «pronto» (Calendario: 143)', () => {
     assert.doesNotMatch(ajustes, /SeccionPronto/)
   })
 

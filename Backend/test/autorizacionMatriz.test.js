@@ -301,11 +301,6 @@ const MATRIZ = [
   ['PATCH', '/rh/vacaciones/historial/:x/anular', [ADMIN], {}],
   ['GET', '/rh/vacaciones/politica', [ADMIN]],
   ['PATCH', '/rh/vacaciones/politica/:x', [ADMIN], {}],
-  // 142: incapacidades. Cuerpo vacío: el POST da 400 (falta la persona) y el PATCH de un id que no existe da 404
-  ['GET', '/rh/incapacidades', [ADMIN]],
-  ['GET', '/rh/incapacidades/personas', [ADMIN]],
-  ['POST', '/rh/incapacidades', [ADMIN], {}],
-  ['PATCH', '/rh/incapacidades/:x', [ADMIN], {}],
   // 143: calendario de ausencias (solo lectura). Sin `mes` da 400 tras pasar el permiso; el detalle lo prueba rhCalendario.test.js
   ['GET', '/rh/calendario', [ADMIN]],
   // avisos push de cada equipo (cualquier sesión)

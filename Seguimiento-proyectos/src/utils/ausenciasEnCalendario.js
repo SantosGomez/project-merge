@@ -12,7 +12,6 @@ export const MAXIMO_AUSENCIAS_POR_DIA = 3
 export const CLASE_DE_AUSENCIA_EN_CALENDARIO = Object.freeze({
   vacaciones: 'ausencia-franja--vacaciones',
   permiso: 'ausencia-franja--permiso',
-  incapacidad: 'ausencia-franja--incapacidad',
   ausente: 'ausencia-franja--ausente',
 })
 
@@ -25,8 +24,8 @@ const fechaLocal = (iso) => {
 }
 
 /**
- * Reparte las ausencias por día del rango. Todo lo que no es incapacidad (vacaciones, permisos y «ausente») es de
- * días hábiles y no sale en sábado ni domingo; la incapacidad cuenta días naturales.
+ * Reparte las ausencias por día del rango. Todas (vacaciones, permisos y «ausente») son de días hábiles: no salen en
+ * sábado ni domingo.
  * @param {Array<Object>} ausencias - Lista de `GET /juntas/ausencias`.
  * @param {string} desde - AAAA-MM-DD.
  * @param {string} hasta - AAAA-MM-DD.
@@ -43,7 +42,7 @@ export const agruparAusenciasPorDia = (ausencias, desde, hasta) => {
       f = new Date(f.getFullYear(), f.getMonth(), f.getDate() + 1)
     ) {
       const finDeSemana = f.getDay() === 0 || f.getDay() === 6
-      if (finDeSemana && a.tipo !== 'incapacidad') continue
+      if (finDeSemana) continue
       ;(grupo[isoDe(f)] ??= []).push(a)
     }
   }

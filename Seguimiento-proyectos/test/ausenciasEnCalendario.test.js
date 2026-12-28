@@ -37,7 +37,6 @@ describe('etiquetaDeAusencia', () => {
       'Permiso 09:00 a 11:00: Ana Pérez',
     )
     assert.equal(etiquetaDeAusencia(ausencia({ tipo: 'permiso' })), 'Permiso: Ana Pérez')
-    assert.equal(etiquetaDeAusencia(ausencia({ tipo: 'incapacidad' })), 'Incapacidad: Ana Pérez')
   })
 })
 
@@ -60,15 +59,6 @@ describe('agruparAusenciasPorDia', () => {
       '2031-05-31',
     )
     assert.deepEqual(ausente, {})
-  })
-
-  it('la incapacidad cuenta días naturales', () => {
-    const grupo = agruparAusenciasPorDia(
-      [ausencia({ tipo: 'incapacidad', fecha_inicio: '2031-05-16', fecha_fin: '2031-05-18' })],
-      '2031-05-01',
-      '2031-05-31',
-    )
-    assert.deepEqual(Object.keys(grupo).sort(), ['2031-05-16', '2031-05-17', '2031-05-18'])
   })
 
   it('recorta al rango pedido y cruza meses y años', () => {
@@ -114,7 +104,7 @@ describe('límite por día y textos', () => {
   })
 
   it('cada tipo tiene su clase, incluido «ausente»', () => {
-    for (const tipo of ['vacaciones', 'permiso', 'incapacidad', 'ausente']) {
+    for (const tipo of ['vacaciones', 'permiso', 'ausente']) {
       assert.ok(CLASE_DE_AUSENCIA_EN_CALENDARIO[tipo], tipo)
     }
   })

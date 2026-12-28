@@ -169,7 +169,7 @@ import {
 
 /*
  * Recursos Humanos · Calendario de ausencias (rebanada 143): quién falta cada día del mes, con vacaciones y permisos
- * aprobados y, solo para quien ve la sección de incapacidades, las incapacidades (sin tipo ni datos de salud).
+ * aprobados.
  * El backend decide qué recibe cada persona. Recarga en silencio al volver a la pestaña.
  */
 const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']

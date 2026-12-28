@@ -190,7 +190,6 @@ describe('catálogo de permisos por sección', () => {
     assert.deepStrictEqual(seccionesDe('rh'), [
       'mis_solicitudes',
       'aprobaciones',
-      'incapacidades',
       'calendario_ausencias',
       'vacaciones_ajustes',
       'reposiciones',
@@ -200,7 +199,6 @@ describe('catálogo de permisos por sección', () => {
       rh: {
         mis_solicitudes: 'edicion',
         aprobaciones: 'edicion',
-        incapacidades: 'edicion',
         calendario_ausencias: 'lectura',
         vacaciones_ajustes: 'edicion',
         reposiciones: 'sin_acceso',
@@ -208,7 +206,6 @@ describe('catálogo de permisos por sección', () => {
       empleado: {
         mis_solicitudes: 'edicion',
         aprobaciones: 'sin_acceso',
-        incapacidades: 'sin_acceso',
         calendario_ausencias: 'lectura',
         vacaciones_ajustes: 'sin_acceso',
         reposiciones: 'sin_acceso',
@@ -222,7 +219,7 @@ describe('catálogo de permisos por sección', () => {
   });
 
   test('Recursos Humanos: las secciones de gestión solo las puede recibir el rol rh (139)', () => {
-    for (const seccion of ['aprobaciones', 'incapacidades', 'vacaciones_ajustes']) {
+    for (const seccion of ['aprobaciones', 'vacaciones_ajustes']) {
       assert.strictEqual(puedeRecibirSeccion('rh', 'rh', seccion), true, seccion);
       assert.strictEqual(puedeRecibirSeccion('rh', 'empleado', seccion), false, seccion);
     }

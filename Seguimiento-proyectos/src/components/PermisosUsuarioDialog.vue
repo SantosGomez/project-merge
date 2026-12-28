@@ -245,8 +245,8 @@
                   secciones.
                 </template>
                 <template v-else>
-                  Solo el rol RH aprueba solicitudes y gestiona incapacidades y vacaciones; un
-                  empleado pide y consulta.
+                  Solo el rol RH aprueba solicitudes y gestiona vacaciones; un empleado pide y
+                  consulta.
                 </template>
               </p>
               <p v-else-if="esAdministrador" class="permisos-modulo__nota">

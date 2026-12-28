@@ -24,11 +24,10 @@ const {
 } = require('../controllers/rhController');
 const areas = require('../controllers/rhAreasController');
 const kardex = require('../controllers/rhKardexController');
-const incapacidades = require('../controllers/rhIncapacidadesController');
 const calendario = require('../controllers/rhCalendarioController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
-// Recursos Humanos (rebanadas 140 y 141): solicitudes de permiso y vacaciones; 142: incapacidades. Cada ruta pide su sección del módulo `rh`.
+// Recursos Humanos (rebanadas 140 y 141): solicitudes de permiso y vacaciones. Cada ruta pide su sección del módulo `rh`.
 const MENSAJE_SIN_PERMISO = 'Sin permiso sobre Solicitud de Permisos: pide a un administrador que te dé acceso a esta sección';
 const verMisSolicitudes = requierePermiso('rh', 'mis_solicitudes', 'lectura', MENSAJE_SIN_PERMISO);
 const editarMisSolicitudes = requierePermiso('rh', 'mis_solicitudes', 'edicion', MENSAJE_SIN_PERMISO);
@@ -36,8 +35,6 @@ const verAprobaciones = requierePermiso('rh', 'aprobaciones', 'lectura', MENSAJE
 const editarAprobaciones = requierePermiso('rh', 'aprobaciones', 'edicion', MENSAJE_SIN_PERMISO);
 const verVacacionesAjustes = requierePermiso('rh', 'vacaciones_ajustes', 'lectura', MENSAJE_SIN_PERMISO);
 const editarVacacionesAjustes = requierePermiso('rh', 'vacaciones_ajustes', 'edicion', MENSAJE_SIN_PERMISO);
-const verIncapacidades = requierePermiso('rh', 'incapacidades', 'lectura', MENSAJE_SIN_PERMISO);
-const editarIncapacidades = requierePermiso('rh', 'incapacidades', 'edicion', MENSAJE_SIN_PERMISO);
 const verCalendario = requierePermiso('rh', 'calendario_ausencias', 'lectura', MENSAJE_SIN_PERMISO);
 
 // GET /rh/solicitudes/mias — Las solicitudes de quien consulta (lectura)
@@ -126,19 +123,6 @@ router.post('/vacaciones/empleados/:id/kardex', authenticateToken, editarVacacio
 
 // PATCH /rh/vacaciones/historial/:id/anular — Anular un registro anterior (edición)
 router.patch('/vacaciones/historial/:id/anular', authenticateToken, editarVacacionesAjustes, asyncHandler(kardex.anular));
-
-// Incapacidades (rebanada 142): las registra solo RH, sin aprobación y sin borrado
-// GET /rh/incapacidades?usuario_id=&anio= — Lista (lectura de Incapacidades)
-router.get('/incapacidades', authenticateToken, verIncapacidades, asyncHandler(incapacidades.listar));
-
-// GET /rh/incapacidades/personas — Personas que se pueden elegir (lectura)
-router.get('/incapacidades/personas', authenticateToken, verIncapacidades, asyncHandler(incapacidades.listarPersonas));
-
-// POST /rh/incapacidades — Registrar una incapacidad (edición)
-router.post('/incapacidades', authenticateToken, editarIncapacidades, asyncHandler(incapacidades.crear));
-
-// PATCH /rh/incapacidades/:id — Corregir una incapacidad (edición)
-router.patch('/incapacidades/:id', authenticateToken, editarIncapacidades, asyncHandler(incapacidades.editar));
 
 // Calendario de ausencias (rebanada 143): solo lectura
 // GET /rh/calendario?mes=AAAA-MM — Ausencias aprobadas del mes (lectura de Calendario de ausencias)

@@ -81,16 +81,13 @@ describe('Resumen del despacho', () => {
 
 describe('Recursos Humanos', () => {
   const ajustes = leer('modulos/rh/pages/VacacionesAjustesPage.vue')
-  const incapacidades = leer('modulos/rh/pages/IncapacidadesPage.vue')
   const mias = leer('modulos/rh/pages/MisSolicitudesPage.vue')
   const aprobaciones = leer('modulos/rh/pages/AprobacionesPage.vue')
 
   it('12: los nombres recortados se pueden leer completos', () => {
-    for (const pagina of [ajustes, incapacidades]) {
-      assert.match(pagina, /rh-tabla__recortado[\s\S]{0,120}<TooltipRecortado>/)
-      const celular = pagina.slice(pagina.indexOf('@media (max-width: 599px)'))
-      assert.match(celular, /\.rh-tabla__recortado \{[^}]*white-space: normal;/)
-    }
+    assert.match(ajustes, /rh-tabla__recortado[\s\S]{0,120}<TooltipRecortado>/)
+    const celular = ajustes.slice(ajustes.indexOf('@media (max-width: 599px)'))
+    assert.match(celular, /\.rh-tabla__recortado \{[^}]*white-space: normal;/)
     assert.match(
       leer('modulos/rh/components/AusenciaBloque.vue'),
       /\.ausencia--compacta \.ausencia__nombre \{[^}]*white-space: normal;/,

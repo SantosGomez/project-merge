@@ -38,6 +38,7 @@ const solicitud = (quien, tipo, inicio, fin, estado, horas = [null, null]) =>
     [cuentas[quien].id, tipo, inicio, fin, horas[0], horas[1], MOTIVO_SECRETO, estado],
   );
 
+// Rebanada 180: la sección se retiró, pero la tabla y sus datos se conservan; lo guardado no debe salir para nadie.
 const incapacidad = (quien, inicio, fin) =>
   query(
     `INSERT INTO rh_incapacidades (usuario_id, tipo, fecha_inicio, fecha_fin, folio, observaciones)
@@ -62,7 +63,6 @@ before(async () => {
   await prepararBaseDeDatos();
   servidor = await iniciarServidor();
   await nuevaCuenta('rh', 'administrativo', 'rh');
-  await nuevaCuenta('rhSinSalud', 'administrativo', 'rh');
   await nuevaCuenta('rhSinCalendario', 'administrativo', 'rh');
   await nuevaCuenta('ana', 'auxiliar', 'empleado');
   await nuevaCuenta('beto', 'contador', 'empleado');
@@ -80,10 +80,6 @@ before(async () => {
   await solicitud('beto', 'permiso', '2031-05-26', '2031-05-26', 'cancelada');
   await incapacidad('celia', '2031-05-05', '2031-05-07');
 
-  await query(
-    "INSERT INTO usuario_permisos (usuario_id, modulo, seccion, nivel) VALUES (?, 'rh', 'incapacidades', 'sin_acceso') ON DUPLICATE KEY UPDATE nivel = 'sin_acceso'",
-    [cuentas.rhSinSalud.id],
-  );
   await query(
     "INSERT INTO usuario_permisos (usuario_id, modulo, seccion, nivel) VALUES (?, 'rh', 'calendario_ausencias', 'sin_acceso') ON DUPLICATE KEY UPDATE nivel = 'sin_acceso'",
     [cuentas.rhSinCalendario.id],
@@ -222,10 +218,10 @@ describe('ajenas', () => {
     }
   });
 
-  test('RH sin lectura en calendario_ausencias pero con incapacidades: «ausente» en vacaciones y permisos, «incapacidad» en lo demás', async () => {
+  test('RH sin lectura en calendario_ausencias: solo «ausente» en vacaciones y permisos', async () => {
     const r = await pedirAgendas('rhSinCalendario');
     const tipos = Object.fromEntries(propias(r).map((a) => [a.persona.id, a.tipo]));
-    assert.deepStrictEqual(tipos, { [cuentas.ana.id]: 'ausente', [cuentas.beto.id]: 'ausente', [cuentas.celia.id]: 'incapacidad' });
+    assert.deepStrictEqual(tipos, { [cuentas.ana.id]: 'ausente', [cuentas.beto.id]: 'ausente' });
     assert.ok(!JSON.stringify(r.body).includes('vacaciones') && !JSON.stringify(r.body).includes('permiso'));
   });
 
@@ -246,37 +242,13 @@ describe('ajenas', () => {
   });
 });
 
-describe('(d) incapacidades', () => {
-  test('RH y administrador las ven como «incapacidad», sin tipo, folio ni observaciones', async () => {
-    for (const quien of ['rh', 'admin']) {
+describe('(d) incapacidades retiradas (180)', () => {
+  test('una incapacidad guardada no la recibe nadie, ni como «ausente»: ni RH, ni el administrador, ni la propia persona', async () => {
+    for (const quien of ['rh', 'admin', 'celia', 'ana', 'beto', 'contadorSinRh', 'auxiliarSinRh', 'recepcion', 'sistema']) {
       const r = await pedirAgendas(quien);
-      const inc = propias(r).filter((a) => a.tipo === 'incapacidad');
-      assert.strictEqual(inc.length, 1, quien);
-      assert.deepStrictEqual(inc[0], {
-        persona: { id: cuentas.celia.id, nombre: cuentas.celia.nombre },
-        propia: false,
-        tipo: 'incapacidad',
-        fecha_inicio: '2031-05-05',
-        fecha_fin: '2031-05-07',
-        hora_inicio: null,
-        hora_fin: null,
-      }, quien);
-      const texto = JSON.stringify(r.body);
-      for (const prohibido of ['riesgo_trabajo', OBS_SECRETA, FOLIO_SECRETO]) assert.ok(!texto.includes(prohibido), `${quien} ${prohibido}`);
+      assert.deepStrictEqual(deQuien(r, 'celia'), [], quien);
+      assert.ok(!JSON.stringify(r.body).includes('incapacidad'), quien);
     }
-  });
-
-  test('sin lectura en incapacidades (empleado, contador sin RH, RH con la sección sin acceso, recepción, sistema): ni como «ausente»', async () => {
-    for (const quien of ['ana', 'beto', 'contadorSinRh', 'auxiliarSinRh', 'recepcion', 'sistema', 'rhSinSalud']) {
-      const r = await pedirAgendas(quien);
-      assert.ok(!propias(r).some((a) => a.persona.id === cuentas.celia.id), `${quien} no debe saber de la incapacidad`);
-    }
-  });
-
-  test('la propia incapacidad de un empleado tampoco la recibe (no tiene el permiso)', async () => {
-    const r = await pedirAgendas('celia');
-    assert.deepStrictEqual(r.body.ausencias.filter((a) => a.propia), []);
-    assert.ok(!JSON.stringify(r.body).includes('incapacidad'));
   });
 });
 
@@ -314,10 +286,8 @@ describe('agenda de otra persona (usuario_id)', () => {
     assert.ok(r.body.ausencias.every((a) => a.propia === true && a.tipo === 'vacaciones'));
   });
 
-  test('la incapacidad de una persona solo la ve quien lee la sección incapacidades', async () => {
-    const rh = await pedir('rh', de('celia'));
-    assert.deepStrictEqual(rh.body.ausencias.map((a) => a.tipo), ['incapacidad']);
-    for (const quien of ['contadorSinRh', 'beto', 'rhSinSalud']) {
+  test('la agenda de quien solo tiene una incapacidad guardada sale vacía', async () => {
+    for (const quien of ['rh', 'admin', 'celia', 'contadorSinRh']) {
       const r = await pedir(quien, de('celia'));
       assert.deepStrictEqual(r.body.ausencias, [], quien);
     }

@@ -49,7 +49,6 @@ const sesionRh = (rol, permisos) => ({
 const COMO_RH = {
   mis_solicitudes: 'edicion',
   aprobaciones: 'edicion',
-  incapacidades: 'edicion',
   calendario_ausencias: 'lectura',
   vacaciones_ajustes: 'edicion',
   reposiciones: 'sin_acceso',
@@ -57,7 +56,6 @@ const COMO_RH = {
 const COMO_EMPLEADO = {
   mis_solicitudes: 'edicion',
   aprobaciones: 'sin_acceso',
-  incapacidades: 'sin_acceso',
   calendario_ausencias: 'lectura',
   vacaciones_ajustes: 'sin_acceso',
   reposiciones: 'sin_acceso',
@@ -105,7 +103,7 @@ describe('139: acceso y menú de Recursos Humanos', () => {
     assert.equal(RUTA_RH, '/rh')
     assert.deepEqual(DATOS_MODULO.rh, {
       nombre: 'Solicitud de Permisos',
-      descripcion: 'Permisos, vacaciones e incapacidades del equipo',
+      descripcion: 'Permisos y vacaciones del equipo',
       icono: 'groups',
     })
   })
@@ -121,8 +119,8 @@ describe('139: acceso y menú de Recursos Humanos', () => {
     }
   })
 
-  it('RH ve las cinco opciones y el empleado solo las suyas', () => {
-    assert.equal(opcionesRh(sesionRh('rh', COMO_RH)).length, 5)
+  it('RH ve las cuatro opciones y el empleado solo las suyas', () => {
+    assert.equal(opcionesRh(sesionRh('rh', COMO_RH)).length, 4)
     assert.deepEqual(
       opcionesRh(sesionRh('empleado', COMO_EMPLEADO)).map((o) => o.seccion),
       ['mis_solicitudes', 'calendario_ausencias'],
@@ -196,7 +194,7 @@ describe('139: diálogo «Permisos» con Recursos Humanos', () => {
     const cuerpo = cuerpoParaGuardar(original, form)
     assert.equal(cuerpo.modulos[0].modulo, 'rh')
     assert.equal(cuerpo.modulos[0].rol, 'rh')
-    assert.equal(cuerpo.modulos[0].secciones.length, 6)
+    assert.equal(cuerpo.modulos[0].secciones.length, 5)
   })
 
   it('quitar el acceso manda rol null; sin acceso y sin cambios no manda nada', () => {
@@ -233,7 +231,6 @@ describe('139: pantallas, rutas y menú de Recursos Humanos', () => {
   const PAGINAS = [
     'MisSolicitudesPage',
     'AprobacionesPage',
-    'IncapacidadesPage',
     'CalendarioAusenciasPage',
     'VacacionesAjustesPage',
   ]
@@ -260,8 +257,8 @@ describe('139: pantallas, rutas y menú de Recursos Humanos', () => {
   })
 
   it('hay una página por sección y ya no queda ninguna «pronto»', () => {
-    // Rebanadas 140 a 143: todas las secciones tienen su pantalla real (`rhSolicitudes140`, `rhVacaciones141`,
-    // `rhIncapacidades142` y `rhCalendario143`); `SeccionPronto.vue` se borró al quedar sin uso.
+    // Rebanadas 140 a 143: todas las secciones tienen su pantalla real (`rhSolicitudes140`, `rhVacaciones141`
+    // y `rhCalendario143`); `SeccionPronto.vue` se borró al quedar sin uso.
     for (const nombre of PAGINAS) {
       const archivo = `../src/modulos/rh/pages/${nombre}.vue`
       assert.ok(existsSync(ruta(archivo)), nombre)

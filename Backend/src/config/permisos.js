@@ -89,7 +89,6 @@ const CATALOGO = {
     secciones: {
       mis_solicitudes: { rh: 'edicion', empleado: 'edicion' },
       aprobaciones: { rh: 'edicion' },
-      incapacidades: { rh: 'edicion' },
       calendario_ausencias: { rh: 'lectura', empleado: 'lectura' },
       vacaciones_ajustes: { rh: 'edicion' },
       // Rebanada 166: confirmar que se repusieron las horas, sin poder aprobar. Ningún rol la tiene por omisión: el rol
@@ -122,12 +121,11 @@ const ROLES_QUE_PUEDEN_RECIBIR = {
     resumen: ['administrador'],
     borradores: ['contador'],
   },
-  // Decisión del usuario (2026-12-21): solo RH aprueba. Las secciones de gestión (aprobar, incapacidades y ajustes de
+  // Decisión del usuario (2026-12-21): solo RH aprueba. Las secciones de gestión (aprobar y ajustes de
   // vacaciones) las puede recibir únicamente quien tiene el rol `rh` del módulo: un empleado no las gana por excepción.
   // «Mis solicitudes» y «Calendario de ausencias» no se restringen (las tiene cualquier rol del módulo).
   rh: {
     aprobaciones: ['rh'],
-    incapacidades: ['rh'],
     vacaciones_ajustes: ['rh'],
     reposiciones: ['empleado'],
   },
@@ -170,7 +168,6 @@ const NOMBRE_SECCION_RESTRINGIDA = {
   resumen: 'Resumen (Documentos)',
   borradores: 'Borradores de recepción',
   aprobaciones: 'Aprobaciones',
-  incapacidades: 'Incapacidades',
   vacaciones_ajustes: 'Ajustes de vacaciones',
   reposiciones: 'Confirmar horas repuestas',
 };

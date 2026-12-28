@@ -1230,7 +1230,8 @@ async function migrarRh() {
      VALUES (1, 12), (2, 14), (3, 16), (4, 18), (5, 20), (6, 22), (11, 24), (16, 26), (21, 28), (26, 30), (31, 32)`
   );
 
-  // Rebanada 142: incapacidades que registra RH (sin aprobación). El tipo y las observaciones son datos de salud.
+  // Rebanada 180: la sección de incapacidades se retiró; la tabla se conserva con sus datos y nadie la lee ni la escribe.
+  // Rebanada 142: incapacidades que registraba RH (sin aprobación). El tipo y las observaciones son datos de salud.
   // Se borran con la cuenta de la persona (CASCADE); si se borra quien las registró, solo se pierde ese dato (SET NULL).
   await query(`
     CREATE TABLE IF NOT EXISTS rh_incapacidades (

@@ -89,7 +89,6 @@ export const CATALOGO = {
     secciones: {
       mis_solicitudes: { rh: 'edicion', empleado: 'edicion' },
       aprobaciones: { rh: 'edicion' },
-      incapacidades: { rh: 'edicion' },
       calendario_ausencias: { rh: 'lectura', empleado: 'lectura' },
       vacaciones_ajustes: { rh: 'edicion' },
       // Rebanada 166: ningún rol la tiene por omisión; un empleado la recibe por excepción.
@@ -134,7 +133,6 @@ export const ROLES_QUE_PUEDEN_RECIBIR = {
   // Solo RH aprueba: las secciones de gestión las puede recibir únicamente el rol `rh` del módulo.
   rh: {
     aprobaciones: ['rh'],
-    incapacidades: ['rh'],
     vacaciones_ajustes: ['rh'],
     reposiciones: ['empleado'],
   },

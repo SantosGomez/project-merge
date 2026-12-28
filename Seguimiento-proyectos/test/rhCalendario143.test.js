@@ -85,33 +85,15 @@ describe('143: agrupar por día', () => {
     assert.deepEqual(Object.keys(grupo).sort(), ['2031-05-09', '2031-05-12', '2031-05-13'])
   })
 
-  it('la incapacidad cuenta días naturales, con fines de semana', () => {
-    const grupo = agruparPorDia(
-      [ausencia({ tipo: 'incapacidad', fecha_inicio: '2031-05-09', fecha_fin: '2031-05-12' })],
-      '2031-05',
-    )
-    assert.deepEqual(Object.keys(grupo).sort(), [
-      '2031-05-09',
-      '2031-05-10',
-      '2031-05-11',
-      '2031-05-12',
-    ])
-  })
-
   it('recorta lo que cae fuera del mes mostrado', () => {
     const grupo = agruparPorDia(
       [
-        ausencia({ tipo: 'incapacidad', fecha_inicio: '2031-04-29', fecha_fin: '2031-05-02' }),
-        ausencia({ tipo: 'incapacidad', fecha_inicio: '2031-05-30', fecha_fin: '2031-06-03' }),
+        ausencia({ fecha_inicio: '2031-04-29', fecha_fin: '2031-05-02' }),
+        ausencia({ fecha_inicio: '2031-05-30', fecha_fin: '2031-06-03' }),
       ],
       '2031-05',
     )
-    assert.deepEqual(Object.keys(grupo).sort(), [
-      '2031-05-01',
-      '2031-05-02',
-      '2031-05-30',
-      '2031-05-31',
-    ])
+    assert.deepEqual(Object.keys(grupo).sort(), ['2031-05-01', '2031-05-02', '2031-05-30'])
   })
 
   it('ordena a las personas de cada día por nombre', () => {
@@ -178,7 +160,6 @@ describe('143: textos', () => {
   it('etiquetas de tipo', () => {
     assert.equal(etiquetaTipoAusencia('vacaciones'), 'Vacaciones')
     assert.equal(etiquetaTipoAusencia('permiso'), 'Permiso')
-    assert.equal(etiquetaTipoAusencia('incapacidad'), 'Incapacidad')
   })
 
   it('horario solo en el permiso por horas', () => {

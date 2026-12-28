@@ -44,7 +44,7 @@ export const DATOS_MODULO = Object.freeze({
   }),
   [MODULOS.rh]: Object.freeze({
     nombre: 'Solicitud de Permisos',
-    descripcion: 'Permisos, vacaciones e incapacidades del equipo',
+    descripcion: 'Permisos y vacaciones del equipo',
     icono: 'groups',
   }),
 })
@@ -134,15 +134,6 @@ export const SECCIONES_RH = Object.freeze(
       'Solicitudes por resolver',
       'fact_check',
       'Ir a aprobaciones',
-    ],
-    [
-      'incapacidades',
-      'rh-incapacidades',
-      '/rh/incapacidades',
-      'Incapacidades',
-      'Registro de incapacidades',
-      'medical_services',
-      'Ir a incapacidades',
     ],
     [
       'calendario_ausencias',

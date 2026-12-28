@@ -38,6 +38,7 @@ const solicitud = (quien, tipo, inicio, fin, estado, horas = [null, null]) =>
     [cuentas[quien].id, tipo, inicio, fin, horas[0], horas[1], MOTIVO_SECRETO, estado],
   );
 
+// Rebanada 180: la sección se retiró, pero la tabla y sus datos se conservan; lo guardado no debe salir para nadie.
 const incapacidad = (quien, inicio, fin) =>
   query(
     `INSERT INTO rh_incapacidades (usuario_id, tipo, fecha_inicio, fecha_fin, folio, observaciones)
@@ -53,7 +54,6 @@ before(async () => {
   await prepararBaseDeDatos();
   servidor = await iniciarServidor();
   await nuevaCuenta('rh', 'administrativo', 'rh');
-  await nuevaCuenta('rhSinSalud', 'administrativo', 'rh');
   await nuevaCuenta('ana', 'auxiliar', 'empleado');
   await nuevaCuenta('beto', 'contador', 'empleado');
   await nuevaCuenta('sinModulo', 'contador', null);
@@ -68,11 +68,6 @@ before(async () => {
   await solicitud('beto', 'vacaciones', '2031-04-28', '2031-05-03', 'aprobada');
   await solicitud('ana', 'vacaciones', '2031-05-29', '2031-06-04', 'aprobada');
   await incapacidad('beto', '2031-05-05', '2031-05-07');
-
-  await query(
-    "INSERT INTO usuario_permisos (usuario_id, modulo, seccion, nivel) VALUES (?, 'rh', 'incapacidades', 'sin_acceso') ON DUPLICATE KEY UPDATE nivel = 'sin_acceso'",
-    [cuentas.rhSinSalud.id],
-  );
 });
 
 after(async () => {
@@ -171,40 +166,16 @@ describe('qué se muestra', () => {
 });
 
 describe('privacidad', () => {
-  test('RH y administrador ven la incapacidad como «incapacidad», sin tipo ni folio ni observaciones', async () => {
-    for (const quien of ['rh', 'admin']) {
+  test('una incapacidad guardada no la recibe nadie: ni RH, ni el administrador, ni la propia persona (180)', async () => {
+    for (const quien of ['rh', 'admin', 'ana', 'beto']) {
       const r = await pedir(quien, `/rh/calendario?mes=${MES}`);
-      const inc = propias(r).filter((a) => a.tipo === 'incapacidad');
-      assert.strictEqual(inc.length, 1, quien);
-      assert.deepStrictEqual(inc[0], {
-        persona: { id: cuentas.beto.id, nombre: cuentas.beto.nombre },
-        tipo: 'incapacidad',
-        fecha_inicio: '2031-05-05',
-        fecha_fin: '2031-05-07',
-        hora_inicio: null,
-        hora_fin: null,
-      });
+      assert.ok(propias(r).length > 0, quien);
+      assert.ok(propias(r).every((a) => a.tipo !== 'incapacidad' && a.fecha_inicio !== '2031-05-05'), quien);
     }
   });
 
-  test('el empleado no recibe la incapacidad ni como existencia: su respuesta es la de RH sin ellas', async () => {
-    const rh = propias(await pedir('rh', `/rh/calendario?mes=${MES}`));
-    const empleado = propias(await pedir('ana', `/rh/calendario?mes=${MES}`));
-    assert.deepStrictEqual(
-      empleado,
-      rh.filter((a) => a.tipo !== 'incapacidad'),
-    );
-    assert.ok(empleado.length > 0);
-  });
-
-  test('RH con la sección de incapacidades en «sin acceso» tampoco la recibe', async () => {
-    const r = await pedir('rhSinSalud', `/rh/calendario?mes=${MES}`);
-    assert.strictEqual(r.statusCode, 200);
-    assert.ok(propias(r).every((a) => a.tipo !== 'incapacidad'));
-  });
-
   test('ninguna respuesta lleva motivo, observaciones, folio ni el tipo de incapacidad', async () => {
-    for (const quien of ['rh', 'admin', 'ana', 'rhSinSalud']) {
+    for (const quien of ['rh', 'admin', 'ana', 'beto']) {
       for (const mes of ['2031-04', MES, '2031-06']) {
         const texto = JSON.stringify((await pedir(quien, `/rh/calendario?mes=${mes}`)).body);
         for (const prohibido of [MOTIVO_SECRETO, OBS_SECRETA, FOLIO_SECRETO, 'motivo', 'observaciones', 'folio', 'riesgo_trabajo', 'enfermedad_general', 'maternidad', 'estado']) {

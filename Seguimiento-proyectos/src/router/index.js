@@ -254,13 +254,6 @@ const routes = [
         'Aprobaciones',
       ),
       rutaRh(
-        'incapacidades',
-        'rh-incapacidades',
-        () => import('../modulos/rh/pages/IncapacidadesPage.vue'),
-        'incapacidades',
-        'Incapacidades',
-      ),
-      rutaRh(
         'calendario-ausencias',
         'rh-calendario-ausencias',
         () => import('../modulos/rh/pages/CalendarioAusenciasPage.vue'),

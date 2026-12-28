@@ -1,4 +1,4 @@
-// Servicio de Recursos Humanos (rebanadas 140, 141 y 142): solicitudes de permiso y vacaciones, su aprobación, los ajustes de vacaciones, las incapacidades y el calendario de ausencias.
+// Servicio de Recursos Humanos (rebanadas 140, 141 y 143): solicitudes de permiso y vacaciones, su aprobación, los ajustes de vacaciones y el calendario de ausencias.
 // Sin Vue, sin Quasar y sin stores; la api se puede inyectar en pruebas.
 
 import { api as apiPorDefecto, crearErrorInesperado } from './api.js'
@@ -281,58 +281,6 @@ export const crearRhService = (opciones = {}) => {
   }
 
   /**
-   * GET /rh/incapacidades: incapacidades, de la de inicio más reciente a la más antigua.
-   * @param {{ usuarioId?: number, anio?: number }} [filtros]
-   * @returns {Promise<Array<Object>>}
-   */
-  const listarIncapacidades = async ({ usuarioId, anio } = {}) => {
-    const params = {}
-    if (usuarioId != null) params.usuario_id = usuarioId
-    if (anio != null) params.anio = anio
-    const { data } = await api.get('/rh/incapacidades', { params })
-    if (!Array.isArray(data?.incapacidades)) throw crearErrorInesperado('las incapacidades')
-    return data.incapacidades
-  }
-
-  /**
-   * GET /rh/incapacidades/personas: personas a quienes se les puede registrar una incapacidad.
-   * @returns {Promise<Array<{ id: number, nombre: string }>>}
-   */
-  const listarPersonasIncapacidades = async () => {
-    const { data } = await api.get('/rh/incapacidades/personas')
-    if (!Array.isArray(data?.personas)) throw crearErrorInesperado('las personas de incapacidades')
-    return data.personas
-  }
-
-  const comoIncapacidad = (data) => {
-    if (!data?.incapacidad || typeof data.incapacidad !== 'object') {
-      throw crearErrorInesperado('la incapacidad')
-    }
-    return data.incapacidad
-  }
-
-  /**
-   * POST /rh/incapacidades: registra una incapacidad.
-   * @param {Object} cuerpo - persona, tipo, fechas AAAA-MM-DD, folio y observaciones.
-   * @returns {Promise<Object>} la incapacidad creada.
-   */
-  const crearIncapacidad = async (cuerpo) => {
-    const { data } = await api.post('/rh/incapacidades', cuerpo)
-    return comoIncapacidad(data)
-  }
-
-  /**
-   * PATCH /rh/incapacidades/:id: corrige tipo, fechas, folio y observaciones.
-   * @param {number|string} id
-   * @param {Object} cuerpo
-   * @returns {Promise<Object>} la incapacidad corregida.
-   */
-  const editarIncapacidad = async (id, cuerpo) => {
-    const { data } = await api.patch(`/rh/incapacidades/${id}`, cuerpo)
-    return comoIncapacidad(data)
-  }
-
-  /**
    * GET /rh/calendario?mes=AAAA-MM: ausencias aprobadas que tocan ese mes (rebanada 143).
    * @param {string} mes - AAAA-MM.
    * @returns {Promise<Array<Object>>} persona, tipo, fechas y horario.
@@ -346,10 +294,6 @@ export const crearRhService = (opciones = {}) => {
   return {
     obtenerPase,
     listarAusencias,
-    listarIncapacidades,
-    listarPersonasIncapacidades,
-    crearIncapacidad,
-    editarIncapacidad,
     listarMias,
     crearSolicitud,
     cancelarSolicitud,
@@ -407,7 +351,3 @@ export const fijarIngreso = servicioPorDefecto.fijarIngreso
 export const listarPolitica = servicioPorDefecto.listarPolitica
 export const fijarTramo = servicioPorDefecto.fijarTramo
 export const listarAusencias = servicioPorDefecto.listarAusencias
-export const listarIncapacidades = servicioPorDefecto.listarIncapacidades
-export const listarPersonasIncapacidades = servicioPorDefecto.listarPersonasIncapacidades
-export const crearIncapacidad = servicioPorDefecto.crearIncapacidad
-export const editarIncapacidad = servicioPorDefecto.editarIncapacidad

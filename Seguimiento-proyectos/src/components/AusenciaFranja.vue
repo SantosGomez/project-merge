@@ -86,10 +86,4 @@ const etiqueta = computed(() => etiquetaDeAusencia(props.ausencia))
   background: var(--dg-info-fondo);
   color: var(--dg-info-texto);
 }
-
-.ausencia-franja--incapacidad {
-  border-color: var(--dg-aviso-borde);
-  background: var(--dg-aviso-fondo);
-  color: var(--dg-aviso-texto);
-}
 </style>

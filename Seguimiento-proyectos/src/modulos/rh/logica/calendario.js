@@ -20,13 +20,12 @@ const MESES = [
   'diciembre',
 ]
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
-const ETIQUETAS_TIPO = { vacaciones: 'Vacaciones', permiso: 'Permiso', incapacidad: 'Incapacidad' }
+const ETIQUETAS_TIPO = { vacaciones: 'Vacaciones', permiso: 'Permiso' }
 
 /** Clase CSS de cada tipo (los colores salen de la paleta en la página). El color nunca es el único indicador: siempre va el texto. */
 export const CLASE_DE_AUSENCIA = Object.freeze({
   vacaciones: 'ausencia--vacaciones',
   permiso: 'ausencia--permiso',
-  incapacidad: 'ausencia--incapacidad',
 })
 
 const dos = (n) => String(n).padStart(2, '0')
@@ -89,7 +88,7 @@ export const semanasDelMes = (mes) => {
 
 /**
  * Reparte las ausencias por día del mes. Las vacaciones y los permisos son de días hábiles (no salen en sábado ni
- * domingo); la incapacidad cuenta días naturales.
+ * domingo).
  * @param {Array<Object>} ausencias - Lista de `GET /rh/calendario`.
  * @param {string} mes - `AAAA-MM`.
  * @returns {Object<string, Array<Object>>} Por fecha, con las personas en orden alfabético.
@@ -108,7 +107,7 @@ export const agruparPorDia = (ausencias, mes) => {
       f = new Date(f.getFullYear(), f.getMonth(), f.getDate() + 1)
     ) {
       const finDeSemana = f.getDay() === 0 || f.getDay() === 6
-      if (finDeSemana && a.tipo !== 'incapacidad') continue
+      if (finDeSemana) continue
       const clave = isoDe(f)
       ;(grupo[clave] ??= []).push(a)
     }
@@ -129,7 +128,7 @@ export const diasConAusencias = (grupo) =>
 export const personasAusentesEn = (grupo, fecha) =>
   new Set((grupo[fecha] ?? []).map((a) => a.persona.id)).size
 
-/** @returns {string} «Vacaciones», «Permiso» o «Incapacidad». */
+/** @returns {string} «Vacaciones» o «Permiso». */
 export const etiquetaTipoAusencia = (tipo) => ETIQUETAS_TIPO[tipo] ?? tipo
 
 /** @returns {string} «de 09:00 a 11:30» si el permiso es por horas; vacío en los demás casos. */

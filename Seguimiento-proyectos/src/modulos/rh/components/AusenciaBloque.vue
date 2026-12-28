@@ -81,10 +81,4 @@ const horario = computed(() => textoHorario(props.ausencia))
   color: var(--dg-info-texto);
   border-color: var(--dg-info-borde);
 }
-
-.ausencia--incapacidad {
-  background: var(--dg-aviso-fondo);
-  color: var(--dg-aviso-texto);
-  border-color: var(--dg-aviso-borde);
-}
 </style>

@@ -120,10 +120,6 @@ const SECCIONES = Object.freeze({
       nombre: 'Aprobaciones',
       ayuda: 'Aprobar o rechazar las solicitudes del equipo. Solo personal de Recursos Humanos.',
     },
-    incapacidades: {
-      nombre: 'Incapacidades',
-      ayuda: 'Registrar las incapacidades del equipo. Solo personal de Recursos Humanos.',
-    },
     calendario_ausencias: {
       nombre: 'Calendario de ausencias',
       ayuda: 'Ver quién falta y cuándo.',

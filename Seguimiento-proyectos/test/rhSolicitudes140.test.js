@@ -331,8 +331,8 @@ describe('140: pantallas de Mis solicitudes y Aprobaciones', () => {
   it('Mis solicitudes y Aprobaciones dejaron de ser «pronto»', () => {
     assert.doesNotMatch(mis, /SeccionPronto/)
     assert.doesNotMatch(aprobaciones, /SeccionPronto/)
-    // Rebanadas 141, 142 y 143: Ajustes de vacaciones, Incapacidades y Calendario también son reales
-    // (`rhVacaciones141.test.js`, `rhIncapacidades142.test.js`, `rhCalendario143.test.js`).
+    // Rebanadas 141 y 143: Ajustes de vacaciones y Calendario también son reales
+    // (`rhVacaciones141.test.js`, `rhCalendario143.test.js`).
   })
 
   it('Mis solicitudes tiene el botón «Pedir permiso», el estado vacío y la cancelación con confirmación', () => {
