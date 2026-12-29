@@ -67,15 +67,25 @@ async function guardarRevision(r) {
   return { id: fila.id, rfc: r.rfc, clienteId };
 }
 
+/** Condición SQL sobre `clientes`: los del contador y los asignados a quienes lo apoyan (rebanada 188). */
+function condicionDeEquipo({ id }) {
+  return {
+    sql: `EXISTS (SELECT 1 FROM cliente_contador cc WHERE cc.cliente_id = clientes.id
+              AND (cc.usuario_id = ? OR cc.usuario_id IN (SELECT auxiliar_id FROM contador_auxiliar WHERE contador_id = ?)))`,
+    params: [Number(id), Number(id)],
+  };
+}
+
 /**
  * Condición SQL sobre `sat_revisiones` (alias `r`) para limitar por cartera al contador/auxiliar.
- * Administrador y administrativo ven todos los clientes; el resto usa `condicionDeElegibles`.
+ * Administrador y administrativo ven todos los clientes; el contador, los suyos y los propios de sus auxiliares
+ * (rebanada 188, solo para consultar); el resto usa `condicionDeElegibles`.
  */
 function filtroCartera(usuario) {
   if (!usuario || usuario.rol === 'administrador' || usuario.rol === 'administrativo') {
     return { sql: '', params: [] };
   }
-  const cond = condicionDeElegibles(usuario);
+  const cond = usuario.rol === 'contador' ? condicionDeEquipo(usuario) : condicionDeElegibles(usuario);
   return {
     sql: `AND r.cliente_id IS NOT NULL AND EXISTS (SELECT 1 FROM clientes WHERE clientes.id = r.cliente_id AND clientes.activo = 1 AND ${cond.sql})`,
     params: cond.params,

@@ -449,6 +449,47 @@ describe('SAT: consulta y permisos', () => {
     }
   });
 
+  test('el contador ve también los clientes de sus auxiliares; los compañeros no ven los propios del otro (188)', async () => {
+    const RFC_EQUIPO = 'ZZT090909EQ8';
+    const cuentas = {
+      jefe: await crearUsuarioDePrueba('contador'),
+      otroContador: await crearUsuarioDePrueba('contador'),
+      auxiliar: await crearUsuarioDePrueba('auxiliar'),
+      companero: await crearUsuarioDePrueba('auxiliar'),
+    };
+    const { jefe, otroContador, auxiliar, companero } = cuentas;
+    const tokens = {};
+    for (const [quien, cuenta] of Object.entries(cuentas)) {
+      const rol = quien === 'jefe' || quien === 'otroContador' ? 'contador' : 'auxiliar';
+      await query("INSERT INTO usuario_modulos (usuario_id, modulo, rol) VALUES (?, 'sat', ?)", [cuenta.id, rol]);
+      tokens[quien] = await iniciarSesion(servidor.puerto, cuenta.correo, cuenta.password);
+    }
+    await query('INSERT INTO contador_auxiliar (contador_id, auxiliar_id) VALUES (?, ?), (?, ?)', [jefe.id, auxiliar.id, jefe.id, companero.id]);
+    const cliente = await query("INSERT INTO clientes (nombre, rfc) VALUES ('zz_test_cliente SAT equipo', ?)", [RFC_EQUIPO]);
+    await query('INSERT INTO cliente_contador (cliente_id, usuario_id) VALUES (?, ?)', [cliente.insertId, auxiliar.id]);
+    const { id } = (await enviar([revision({ rfc: RFC_EQUIPO, nombre: 'zz_test_cliente SAT equipo' })])).body.revisiones[0];
+    assert.strictEqual((await subirPdf(`/sat/revisiones/${id}/pdf/csf`, PDF)).statusCode, 200);
+
+    const loVe = async (quien) => {
+      const pedir = (ruta) => peticion(servidor.puerto, 'GET', ruta, undefined, tokens[quien]);
+      return {
+        tabla: (await pedir('/sat/resumen')).body.revisiones.some((x) => x.rfc === RFC_EQUIPO),
+        historial: (await pedir(`/sat/clientes/${RFC_EQUIPO}/revisiones`)).body.revisiones?.length > 0,
+        pdf: (await pedir(`/sat/clientes/${RFC_EQUIPO}/pdf/csf`)).statusCode === 200,
+        pdfPorId: (await pedir(`/sat/revisiones/${id}/pdf/csf`)).statusCode === 200,
+      };
+    };
+    const todo = { tabla: true, historial: true, pdf: true, pdfPorId: true };
+    const nada = { tabla: false, historial: false, pdf: false, pdfPorId: false };
+    assert.deepStrictEqual(await loVe('auxiliar'), todo, 'es su cliente');
+    assert.deepStrictEqual(await loVe('jefe'), todo, 'es de su equipo');
+    assert.deepStrictEqual(await loVe('companero'), nada, 'es del otro auxiliar');
+    assert.deepStrictEqual(await loVe('otroContador'), nada, 'es de otro equipo');
+
+    await query('DELETE FROM contador_auxiliar WHERE auxiliar_id = ?', [auxiliar.id]);
+    assert.deepStrictEqual(await loVe('jefe'), nada, 'el auxiliar dejó el equipo');
+  });
+
   test('sin sesión el resumen y los PDFs dan 401', async () => {
     assert.strictEqual((await peticion(servidor.puerto, 'GET', '/sat/resumen')).statusCode, 401);
     assert.strictEqual((await peticion(servidor.puerto, 'GET', `/sat/clientes/${RFC_A}/pdf/csf`)).statusCode, 401);
