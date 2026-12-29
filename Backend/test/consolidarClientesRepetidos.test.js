@@ -934,6 +934,48 @@ describe('rebanada 56e: consolidar clientes repetidos', () => {
       }
     });
 
+    test('el REPSE de la variante no se pierde: queda la consulta más reciente del RFC final y la marca del conservado', async () => {
+      const RFC = 'ZZT010101AAA';
+      const OTRO_RFC = 'ZZT020202BBB';
+      // [etiqueta, RFC de cada cliente, fila de cada uno (requiere, RFC consultado, folio, día), lo que debe quedar]
+      const casos = [
+        ['REPSE SOLO', [RFC, null], [null, [1, RFC, 'F-AJENO', '2026-05-01']], [1, 'F-AJENO', '2026-05-01'], false],
+        ['REPSE HEREDA RFC', [null, RFC], [[null, OTRO_RFC, 'F-PROPIO', '2026-05-09'], [0, RFC, 'F-AJENO', '2026-05-01']], [0, 'F-AJENO', '2026-05-01'], false],
+        ['REPSE RECIENTE', [RFC, RFC], [[1, RFC, 'F-PROPIO', '2026-05-01'], [0, RFC, 'F-AJENO', '2026-05-02']], [1, 'F-AJENO', '2026-05-02'], true],
+        ['REPSE NO', [RFC, RFC], [[0, RFC, 'F-PROPIO', '2026-05-02'], [1, RFC, 'F-AJENO', '2026-05-01']], [0, 'F-PROPIO', '2026-05-02'], true],
+        ['REPSE OTRO RFC', [RFC, OTRO_RFC], [[null, RFC, 'F-PROPIO', '2026-05-01'], [1, OTRO_RFC, 'F-AJENO', '2026-05-02']], [1, 'F-PROPIO', '2026-05-01'], false],
+        ['REPSE PROPIO', [RFC, null], [[1, RFC, 'F-PROPIO', '2026-05-01'], null], [1, 'F-PROPIO', '2026-05-01'], false],
+      ];
+      for (const [etiqueta, [rfcPropio, rfcAjeno], filas, esperado, avisa] of casos) {
+        const par = await crearPar(etiqueta, { rfc: rfcPropio }, { rfc: rfcAjeno });
+        for (const [i, clienteId] of [par.conservar, par.fusionar].entries()) {
+          if (!filas[i]) continue;
+          const [requiere, rfc, folioRepse, dia] = filas[i];
+          await query(
+            'INSERT INTO repse_registros (cliente_id, requiere, rfc_consultado, resultado, folio, consultado_en) VALUES (?, ?, ?, ?, ?, ?)',
+            [clienteId, requiere, rfc, rfc && 'vigente', folioRepse, dia]
+          );
+        }
+        const lineas = [];
+        const restaurar = configurarSalida((linea) => lineas.push(String(linea)));
+        try {
+          await fusionarPar(par);
+        } finally {
+          restaurar();
+        }
+        const quedan = await query(
+          "SELECT cliente_id, requiere, folio, DATE_FORMAT(consultado_en, '%Y-%m-%d') AS dia FROM repse_registros WHERE cliente_id IN (?, ?)",
+          [par.conservar, par.fusionar]
+        );
+        assert.deepStrictEqual(
+          quedan.map((fila) => [fila.cliente_id, fila.requiere, fila.folio, fila.dia]),
+          [[par.conservar, ...esperado]],
+          etiqueta
+        );
+        assert.strictEqual(lineas.some((linea) => linea.includes('requiere_repse')), avisa, `${etiqueta}: aviso de marca descartada`);
+      }
+    });
+
     test('las fechas límite automáticas quedan como las del cliente fusionado; las capturadas a mano no se mueven', async () => {
       const contador = await crearUsuarioDePrueba('contador');
       const obligaciones = await query("SELECT id, nombre, dia_limite FROM cumplimiento_obligaciones WHERE nombre IN ('Pagos Definitivos de IVA', 'DIOT') ORDER BY id");

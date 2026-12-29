@@ -19,6 +19,7 @@ const { registrar } = require('./bitacoraSeguridad');
 const { tipoDeRfc } = require('./datosCliente');
 const { agregarObligacionesDeTransporte } = require('../models/ClienteModel');
 const { recalcularFechasDeCliente } = require('../models/CumplimientoFechaModel');
+const { normalizarRfc } = require('../models/RepseModel');
 
 /** Nombres de las carpetas de `##RECEPCION DE PAPELERIA_CLIENTES`, sin el prefijo numérico. */
 const NOMBRES_CANONICOS = [
@@ -279,6 +280,31 @@ async function moverBorradores(ejec, destinoId, fuenteId) {
   return sobran.map(({ datos }) => ({ conservar: destinoId, fuente: fuenteId, datos: leerJson(datos) ?? datos }));
 }
 
+/**
+ * Rebanada 189: deja en el conservado una sola fila de REPSE. El resultado del padrón es el más reciente de los consultados
+ * con el RFC con que queda el cliente; «¿Requiere REPSE?» es el del conservado o, si está por definir, el de la variante.
+ * @returns {Promise<boolean>} Si se descartó una marca de la variante distinta a la del conservado.
+ */
+async function moverRepse(ejec, destinoId, fuenteId, rfcFinal) {
+  const filas = await ejec(
+    `SELECT cliente_id, requiere FROM repse_registros WHERE cliente_id IN (?, ?)
+     ORDER BY (resultado IS NOT NULL AND BINARY rfc_consultado = ?) DESC, consultado_en DESC, cliente_id = ? DESC FOR UPDATE`,
+    [destinoId, fuenteId, normalizarRfc(rfcFinal), destinoId]
+  );
+  if (filas.length === 0) return false;
+  const marcaDe = (id) => filas.find((fila) => fila.cliente_id === id)?.requiere ?? null;
+  const propia = marcaDe(destinoId);
+  const ajena = marcaDe(fuenteId);
+  const [queda, sobra] = filas;
+  if (sobra) await ejec('DELETE FROM repse_registros WHERE cliente_id = ?', [sobra.cliente_id]);
+  await ejec('UPDATE repse_registros SET cliente_id = ?, requiere = ? WHERE cliente_id = ?', [
+    destinoId,
+    propia ?? ajena,
+    queda.cliente_id,
+  ]);
+  return propia !== null && ajena !== null && propia !== ajena;
+}
+
 /** @returns {Object|null} El objeto del texto JSON, o null si no se puede leer. */
 function leerJson(texto) {
   try {
@@ -291,7 +317,7 @@ function leerJson(texto) {
 
 /**
  * Mueve a la fila conservada lo que apuntaba a la fila que se fusiona.
- * @returns {Promise<{ campos: string[], conflictos: Object[], borradores: Object[] }>} `campos`: los de contacto (y el grupo)
+ * @returns {Promise<{ campos: string[], conflictos: Object[], borradores: Object[] }>} `campos`: los de contacto, el grupo y la marca de REPSE
  *   de la variante que se descartaron porque el conservado ya tenía otro valor; `conflictos`: ver `moverCumplimientos`;
  *   `borradores`: ver `moverBorradores`. Se avisan al terminar.
  */
@@ -381,6 +407,7 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
     [destinoId, fuenteId]
   );
   const conflictos = await moverCumplimientos(ejec, destinoId, fuenteId);
+  const marcaRepseDescartada = await moverRepse(ejec, destinoId, fuenteId, datosDestino?.rfc || datosFuente?.rfc);
   // Rebanada 63d: lo ligado por `cliente_id` se mueve por id (con la copia del nombre al día); el texto solo
   // se reescribe en las filas sin ligar, que aún se relacionan con el cliente por nombre.
   await ejec('UPDATE casos SET cliente_id = ?, cliente = ? WHERE cliente_id = ?', [destinoId, nombreCanonico, fuenteId]);
@@ -445,6 +472,7 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
       }
     }
   }
+  if (marcaRepseDescartada) descartados.push('requiere_repse');
   return { campos: descartados, conflictos, borradores };
 }
 

@@ -127,9 +127,12 @@ Fuera de esta lista, el implementer para y pregunta.
 - **Revisión independiente (Opus):** primera vuelta, CAMBIOS NECESARIOS: un cambio de formato en `registro` se guardaba como «Sin registro vigente» y un detalle sin RFC se aceptaba sin poder comprobarlo. Segunda vuelta, APROBADO; se aplicaron además tres de sus sugerencias.
 - **Navegador:** contador, administrador, auxiliar y administrativo; 1440, 1024, 768, 375 y 320 px sin desborde ni errores de consola; consulta real con un RFC público. Datos `zz_test_` borrados.
 
+## Preparación para publicar (29 dic 2026)
+
+- **Fusión de clientes repetidos:** `consolidarClientesRepetidos.js` ya conserva `repse_registros` (`moverRepse`). Queda la consulta más reciente hecha con el RFC final; «¿Requiere REPSE?» es la del cliente conservado o, si está por definir, la del otro. Si las dos marcas difieren, la descartada queda en la bitácora (`requiere_repse`).
+- **Portal desde producción:** consulta correcta desde el contenedor del backend con un RFC público, sin guardar nada.
+
 ## Pendiente
 
 - Si un registro guardado como vigente se cancela y el portal no confirma el RFC, la consulta da error y la fila conserva el estado anterior: hay que comprobarlo en el portal.
-- Al fusionar clientes repetidos, `consolidarClientesRepetidos.js` no mueve `repse_registros`: se pierden la marca y el resultado del que se borra.
 - Con el portal lento y muchas consultas seguidas, las últimas pueden fallar en pantalla a los 60 s y guardarse después. Se resuelve con «Consultar todos» en segundo plano.
-- Antes de publicar: confirmar que el contenedor del backend alcanza el portal.
