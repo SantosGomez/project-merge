@@ -45,6 +45,37 @@ test('cada estado dice en qué va la descarga', () => {
   assert.match(textoOrden({ estado: 'sin_respuesta' }), /no respondió/i)
 })
 
+test('en horario la orden en espera dice unos 5 minutos; fuera, el día y la hora en que se recogerá', () => {
+  const manual = { estado: 'pendiente', origen: 'manual' }
+  const efirma = { estado: 'pendiente', origen: 'efirma' }
+  // Diciembre de 2026: lunes 28, viernes 25, sábado 26, domingo 27.
+  for (const enHorario of [
+    new Date(2026, 11, 28, 7, 0),
+    new Date(2026, 11, 28, 12, 30),
+    new Date(2026, 11, 28, 19, 0),
+  ])
+    for (const orden of [manual, efirma])
+      assert.match(textoOrden(orden, enHorario), /en unos 5 minutos\.$/, String(enHorario))
+
+  const casos = [
+    [new Date(2026, 11, 28, 6, 59), 'hoy a las 7:00'],
+    [new Date(2026, 11, 28, 19, 1), 'el martes 29 de diciembre a las 7:00'],
+    [new Date(2026, 11, 25, 19, 30), 'el lunes 28 de diciembre a las 7:00'],
+    [new Date(2026, 11, 26, 10, 0), 'el lunes 28 de diciembre a las 7:00'],
+    [new Date(2026, 11, 27, 23, 0), 'el lunes 28 de diciembre a las 7:00'],
+    [new Date(2026, 11, 31, 20, 0), 'el viernes 1 de enero a las 7:00'],
+  ]
+  for (const [ahora, cuando] of casos) {
+    for (const orden of [manual, efirma]) {
+      const texto = textoOrden(orden, ahora)
+      assert.ok(texto.startsWith('En espera: '), texto)
+      assert.ok(texto.includes(cuando), `${ahora}: ${texto}`)
+      assert.doesNotMatch(texto, /5 minutos/)
+    }
+  }
+  assert.match(textoOrden(efirma, new Date(2026, 11, 28, 20, 0)), /se registró una e\.firma/)
+})
+
 test('la confirmación dice qué se descarga, cuánto tarda y qué necesita la PC', () => {
   for (const parte of [
     /lo que falta de hoy/,

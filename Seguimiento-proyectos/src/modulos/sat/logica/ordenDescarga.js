@@ -18,13 +18,44 @@ const momento = (iso) => {
   return `${dos(f.getDate())}-${dos(f.getMonth() + 1)}-${f.getFullYear()} a las ${dos(f.getHours())}:${dos(f.getMinutes())}`
 }
 
+// Horario de la tarea que recoge la orden (herramientas/sat/programar_buzon.ps1): cada 5 minutos, de lunes a
+// viernes, de 7:00 a 19:00 (la de las 19:00 es la última del día).
+const HORA_INICIO = 7
+const HORA_FIN = 19
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
+const MESES = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+]
+const esLaborable = (fecha) => fecha.getDay() >= 1 && fecha.getDay() <= 5
+
+/** Cuándo se recogerá una orden: «en unos 5 minutos», «hoy a las 7:00» o «el martes 29 de diciembre a las 7:00». */
+const cuandoSeRecoge = (ahora) => {
+  const minuto = ahora.getHours() * 60 + ahora.getMinutes()
+  if (esLaborable(ahora) && minuto <= HORA_FIN * 60)
+    return minuto < HORA_INICIO * 60 ? `hoy a las ${HORA_INICIO}:00` : 'en unos 5 minutos'
+  const dia = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + 1)
+  while (!esLaborable(dia)) dia.setDate(dia.getDate() + 1)
+  return `el ${DIAS[dia.getDay()]} ${dia.getDate()} de ${MESES[dia.getMonth()]} a las ${HORA_INICIO}:00`
+}
+
 /** Frase que dice en qué va la última orden; vacía si nunca se ha pedido. */
-export const textoOrden = (orden) => {
+export const textoOrden = (orden, ahora = new Date()) => {
   switch (orden?.estado) {
     case 'pendiente':
       return orden.origen === 'efirma'
-        ? 'En espera: se registró una e.firma y la PC del despacho descargará sus documentos en unos 5 minutos.'
-        : 'En espera: la PC del despacho recogerá la orden en unos 5 minutos.'
+        ? `En espera: se registró una e.firma y la PC del despacho recogerá la orden de descarga ${cuandoSeRecoge(ahora)}.`
+        : `En espera: la PC del despacho recogerá la orden ${cuandoSeRecoge(ahora)}.`
     case 'en_curso':
       return 'Descargando del SAT en la PC del despacho…'
     case 'terminada':
