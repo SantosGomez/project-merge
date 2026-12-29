@@ -357,7 +357,7 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
   const borradores = await moverBorradores(ejec, destinoId, fuenteId);
 
   const leerDatos = async (id) =>
-    (await ejec('SELECT clave, rfc, email, telefono, dictaminada, transporte, grupo_id, tipo_persona, anual_mes, anual_dia FROM clientes WHERE id = ?', [id]))[0];
+    (await ejec('SELECT clave, rfc, email, telefono, responsable, dictaminada, transporte, grupo_id, tipo_persona, anual_mes, anual_dia FROM clientes WHERE id = ?', [id]))[0];
   const datosDestino = await leerDatos(destinoId);
   const datosFuente = await leerDatos(fuenteId);
   // Rebanada 151: el RFC y «dictaminada» con los que queda el conservado deciden la fecha límite de sus celdas automáticas.
@@ -409,6 +409,7 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
          rfc = COALESCE(NULLIF(rfc, ''), NULLIF(?, '')),
          email = COALESCE(NULLIF(email, ''), NULLIF(?, '')),
          telefono = COALESCE(NULLIF(telefono, ''), NULLIF(?, '')),
+         responsable = IF(tipo_persona = 'moral', COALESCE(responsable, ?), NULL),
          dictaminada = GREATEST(dictaminada, ?),
          transporte = GREATEST(transporte, ?),
          grupo_id = COALESCE(grupo_id, ?)
@@ -422,6 +423,7 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
         datosFuente.rfc ?? '',
         datosFuente.email ?? '',
         datosFuente.telefono ?? '',
+        datosFuente.responsable ?? null,
         datosFuente.dictaminada,
         datosFuente.transporte,
         datosFuente.grupo_id,
@@ -435,7 +437,7 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
   }
   const descartados = [];
   if (datosFuente && datosDestino) {
-    for (const campo of ['clave', 'rfc', 'email', 'telefono', 'grupo_id', 'anual_mes']) {
+    for (const campo of ['clave', 'rfc', 'email', 'telefono', 'responsable', 'grupo_id', 'anual_mes']) {
       const propio = datosDestino[campo];
       const ajeno = datosFuente[campo];
       if (propio && ajeno && String(propio).toLowerCase() !== String(ajeno).toLowerCase()) {

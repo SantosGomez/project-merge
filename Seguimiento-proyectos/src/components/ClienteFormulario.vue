@@ -123,8 +123,7 @@
 
         <div class="form-group" :class="{ 'con-error': errores.tipo_persona }">
           <span :id="`${prefijo}-tipo`" class="form-label"
-            >Tipo de persona
-            <span v-if="!esEdicion" aria-hidden="true" class="required-mark">*</span></span
+            >Tipo de persona <span aria-hidden="true" class="required-mark">*</span></span
           >
           <q-btn-toggle
             v-model="form.tipo_persona"
@@ -197,6 +196,34 @@
               <template #prepend><q-icon name="phone" aria-hidden="true" /></template>
             </q-input>
           </div>
+        </div>
+        <div v-if="form.tipo_persona === 'moral'" class="form-group">
+          <label :for="`${prefijo}-responsable`" class="form-label"
+            >Responsable del contacto
+            <span v-if="responsableObligatorio" aria-hidden="true" class="required-mark">*</span
+            ><template v-else>(opcional)</template></label
+          >
+          <q-input
+            v-model="form.responsable"
+            :for="`${prefijo}-responsable`"
+            type="text"
+            placeholder="Nombre y apellido"
+            maxlength="80"
+            autocomplete="off"
+            outlined
+            dense
+            class="input-moderno"
+            :aria-required="responsableObligatorio"
+            :aria-describedby="`${prefijo}-responsable-ayuda`"
+            :error="!!errores.responsable"
+            :error-message="errores.responsable"
+            @update:model-value="errores.responsable = null"
+          >
+            <template #prepend><q-icon name="person" aria-hidden="true" /></template>
+          </q-input>
+          <p :id="`${prefijo}-responsable-ayuda`" class="form-help">
+            Persona de la empresa que atiende el correo y el teléfono principales.
+          </p>
         </div>
         <ClienteContactos
           v-model="form.contactos"
@@ -338,6 +365,7 @@ import {
   partesDeEntrega,
   tipoDeRfc,
 } from '../utils/datosCliente.js'
+import { necesitaResponsable } from '../services/ajustesService.js'
 
 /*
  * Formulario de un cliente por secciones (rebanada 169), común a Ajustes y a «Mi cartera». Al crear va por pasos: cada
@@ -372,6 +400,7 @@ const SECCIONES = [
 const SECCION_DE_CAMPO = {
   email: 'contacto',
   telefono: 'contacto',
+  responsable: 'contacto',
   contactos: 'contacto',
   entrega_anual: 'cumplimientos',
   contadores: 'contadores',
@@ -409,6 +438,8 @@ const conError = () =>
     .filter((campo) => errores.value[campo])
     .map(seccionDe)
 const tieneError = (nombre) => conError().includes(nombre)
+
+const responsableObligatorio = computed(() => necesitaResponsable(form.value))
 
 // El RFC decide el tipo de persona; mientras no lo diga, se elige a mano.
 const tipoSegunRfc = computed(() => tipoDeRfc(form.value.rfc.trim()))

@@ -171,6 +171,15 @@ const datos = computed(() => {
     },
     { etiqueta: 'Correo', icono: 'mail', valor: c.email || SIN_CAPTURAR },
     { etiqueta: 'Teléfono', icono: 'phone', valor: c.telefono || SIN_CAPTURAR },
+    ...(c.tipoPersona === 'moral'
+      ? [
+          {
+            etiqueta: 'Responsable del contacto',
+            icono: 'person',
+            valor: c.responsable || SIN_CAPTURAR,
+          },
+        ]
+      : []),
     ...(c.contactos ?? []).map(({ tipo, valor, nombre }) => ({
       etiqueta: `${tipo === 'correo' ? 'Correo adicional' : 'WhatsApp'}${nombre ? ` (${nombre})` : ''}`,
       icono: tipo === 'correo' ? 'mail' : 'chat',

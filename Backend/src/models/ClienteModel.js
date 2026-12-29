@@ -69,7 +69,7 @@ async function listarDeUsuario(usuarioId) {
  */
 async function listarTodos() {
   const filas = await query(
-    `SELECT c.id, c.clave, c.nombre, c.rfc, c.email, c.telefono, c.dictaminada, c.transporte, c.tipo_persona, c.anual_mes, c.anual_dia, c.activo, c.provisional, c.grupo_id, g.nombre AS grupo_nombre, ${SQL_PRINCIPAL_DE_C} AS contador_id, u.nombre AS contador_nombre
+    `SELECT c.id, c.clave, c.nombre, c.rfc, c.email, c.telefono, c.responsable, c.dictaminada, c.transporte, c.tipo_persona, c.anual_mes, c.anual_dia, c.activo, c.provisional, c.grupo_id, g.nombre AS grupo_nombre, ${SQL_PRINCIPAL_DE_C} AS contador_id, u.nombre AS contador_nombre
      FROM clientes c LEFT JOIN usuarios u ON u.id = ${SQL_PRINCIPAL_DE_C}
      LEFT JOIN grupos_clientes g ON g.id = c.grupo_id
      ORDER BY c.activo DESC, c.nombre ASC, c.id ASC`
@@ -91,6 +91,7 @@ async function listarTodos() {
     rfc: fila.rfc,
     email: fila.email,
     telefono: fila.telefono,
+    responsable: fila.responsable,
     dictaminada: Boolean(fila.dictaminada),
     transporte: Boolean(fila.transporte),
     tipo_persona: fila.tipo_persona,
@@ -154,7 +155,7 @@ async function exigirNombreLibre(ejecutar, nombre, idPropio) {
  */
 async function buscarDelCatalogo(id, ejecutar = query) {
   const filas = await ejecutar(
-    `SELECT c.id, c.clave, c.nombre, c.rfc, c.email, c.telefono, c.dictaminada, c.transporte, c.tipo_persona, c.anual_mes, c.anual_dia, c.activo, c.provisional,
+    `SELECT c.id, c.clave, c.nombre, c.rfc, c.email, c.telefono, c.responsable, c.dictaminada, c.transporte, c.tipo_persona, c.anual_mes, c.anual_dia, c.activo, c.provisional,
             ${SQL_PRINCIPAL_DE_C} AS contador_id, u.nombre AS contador_nombre
      FROM clientes c LEFT JOIN usuarios u ON u.id = ${SQL_PRINCIPAL_DE_C}
      WHERE c.id = ?`,
@@ -169,6 +170,7 @@ async function buscarDelCatalogo(id, ejecutar = query) {
     rfc: fila.rfc,
     email: fila.email,
     telefono: fila.telefono,
+    responsable: fila.responsable,
     dictaminada: Boolean(fila.dictaminada),
     transporte: Boolean(fila.transporte),
     tipo_persona: fila.tipo_persona,
@@ -216,26 +218,44 @@ function resolverTipoDePersona(rfc, pedido) {
   return segunRfc || pedido || null;
 }
 
+// Datos que deciden si hace falta el responsable: al cambiar otros, una empresa anterior sin él no se detiene.
+const CAMPOS_DEL_RESPONSABLE = ['rfc', 'tipo_persona', 'email', 'telefono', 'responsable'];
+
+/**
+ * Rebanada 182: responsable del contacto con el que queda el cliente. Solo lo llevan las empresas (persona moral).
+ * @throws {Error} FALTA_RESPONSABLE si la empresa tiene correo o teléfono principal y no lo trae.
+ */
+function resolverResponsable({ tipo_persona: tipoPersona, email, telefono, responsable }) {
+  if (tipoPersona !== 'moral') return null;
+  if ((email || telefono) && !responsable) {
+    const error = new Error('falta el responsable del contacto');
+    error.codigo = 'FALTA_RESPONSABLE';
+    throw error;
+  }
+  return responsable || null;
+}
+
 /**
  * Da de alta un cliente en el catálogo con sus contadores, en una sola transacción: el primero de la
  * lista queda como principal. Si algo falla, no se guarda nada.
  * @param {{ clave: string, nombre: string, rfc: string|null, email: string|null, telefono: string|null, dictaminada?: boolean, transporte?: boolean,
- *   tipo_persona?: string|null, anual_mes?: number|null, anual_dia?: number|null, contactos?: Array<Object> }} datos - Ya validados.
+ *   tipo_persona?: string|null, anual_mes?: number|null, anual_dia?: number|null, contactos?: Array<Object>, responsable?: string|null }} datos - Ya validados.
  * @param {number[]} [contadores] - Ids de las cuentas contador, sin repetir.
  * @returns {Promise<Object>} El cliente creado (forma de `buscarDelCatalogo`).
- * @throws {Error} NOMBRE_REPETIDO, CLAVE_REPETIDA o TIPO_NO_COINCIDE.
+ * @throws {Error} NOMBRE_REPETIDO, CLAVE_REPETIDA, TIPO_NO_COINCIDE o FALTA_RESPONSABLE.
  */
 async function crearEnCatalogo(datos, contadores = []) {
   const { clave, nombre, rfc, email, telefono, dictaminada = false, transporte = false } = datos;
   const { anual_mes: anualMes = null, anual_dia: anualDia = null, contactos = [] } = datos;
   const tipoPersona = resolverTipoDePersona(rfc, datos.tipo_persona);
+  const responsable = resolverResponsable({ ...datos, tipo_persona: tipoPersona });
   try {
     const id = await conTransaccion(async (ejecutar) => {
       await exigirNombreLibre(ejecutar, nombre, 0);
       const insertado = await ejecutar(
-        `INSERT INTO clientes (clave, usuario_id, nombre, rfc, email, telefono, dictaminada, transporte, tipo_persona, anual_mes, anual_dia, activo, creado_en)
-         VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-        [clave, nombre, rfc, email, telefono, dictaminada ? 1 : 0, transporte ? 1 : 0, tipoPersona, anualMes, anualDia, formatLocalDate(nowLocal())]
+        `INSERT INTO clientes (clave, usuario_id, nombre, rfc, email, telefono, responsable, dictaminada, transporte, tipo_persona, anual_mes, anual_dia, activo, creado_en)
+         VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+        [clave, nombre, rfc, email, telefono, responsable, dictaminada ? 1 : 0, transporte ? 1 : 0, tipoPersona, anualMes, anualDia, formatLocalDate(nowLocal())]
       );
       await reemplazarContactos(insertado.insertId, contactos, ejecutar);
       if (transporte) await agregarObligacionesDeTransporte(ejecutar, insertado.insertId);
@@ -276,9 +296,9 @@ async function crearConClaveAutomatica(datos, contadores = []) {
  * Cambia solo los campos recibidos de un cliente del catálogo (no toca a los contadores).
  * @param {number} id - Id del cliente.
  * @param {{ nombre?: string, clave?: string, rfc?: string|null, email?: string|null, telefono?: string|null, dictaminada?: boolean, transporte?: boolean, activo?: boolean,
- *   tipo_persona?: string|null, anual_mes?: number|null, anual_dia?: number|null, contactos?: Array<Object> }} cambios - Ya validados.
+ *   tipo_persona?: string|null, anual_mes?: number|null, anual_dia?: number|null, contactos?: Array<Object>, responsable?: string|null }} cambios - Ya validados.
  * @returns {Promise<Object|null>} El cliente actualizado, o null si no existe.
- * @throws {Error} NOMBRE_REPETIDO, CLAVE_REPETIDA o TIPO_NO_COINCIDE.
+ * @throws {Error} NOMBRE_REPETIDO, CLAVE_REPETIDA, TIPO_NO_COINCIDE o FALTA_RESPONSABLE.
  */
 async function actualizarEnCatalogo(id, cambios) {
   const campos = [];
@@ -299,19 +319,25 @@ async function actualizarEnCatalogo(id, cambios) {
   if (cambios.clave) campos.push('provisional = 0');
 
   try {
-    if (campos.length > 0 || cambios.tipo_persona !== undefined || cambios.contactos !== undefined) {
+    if (campos.length > 0 || cambios.tipo_persona !== undefined || cambios.contactos !== undefined || cambios.responsable !== undefined) {
       await conTransaccion(async (ejecutar) => {
         if (cambios.nombre !== undefined) await exigirNombreLibre(ejecutar, cambios.nombre, id);
         const [antes] = await ejecutar(
-          'SELECT rfc, dictaminada, transporte, tipo_persona, anual_mes, anual_dia FROM clientes WHERE id = ? FOR UPDATE',
+          'SELECT rfc, email, telefono, responsable, dictaminada, transporte, tipo_persona, anual_mes, anual_dia FROM clientes WHERE id = ? FOR UPDATE',
           [id]
         );
         if (!antes) return;
         // Rebanada 170: al cambiar el RFC, el tipo guardado se pone al día; solo choca el que se pide expresamente.
+        let tipoPersona = antes.tipo_persona;
         if (cambios.rfc !== undefined || cambios.tipo_persona !== undefined) {
           const { rfc = antes.rfc, tipo_persona: pedido } = cambios;
+          tipoPersona = resolverTipoDePersona(rfc, pedido) ?? (pedido === undefined ? antes.tipo_persona : null);
           campos.push('tipo_persona = ?');
-          valores.push(resolverTipoDePersona(rfc, pedido) ?? (pedido === undefined ? antes.tipo_persona : null));
+          valores.push(tipoPersona);
+        }
+        if (CAMPOS_DEL_RESPONSABLE.some((campo) => cambios[campo] !== undefined)) {
+          campos.push('responsable = ?');
+          valores.push(resolverResponsable({ ...antes, ...cambios, tipo_persona: tipoPersona }));
         }
         if (campos.length > 0) await ejecutar(`UPDATE clientes SET ${campos.join(', ')} WHERE id = ?`, [...valores, id]);
         if (cambios.contactos !== undefined) await reemplazarContactos(id, cambios.contactos, ejecutar);
@@ -430,7 +456,7 @@ async function listarCartera(usuarioId, { detalle = false, incluirDeMiContador =
   }
   const condicion = incluirDeMiContador ? condicionDeElegibles({ id: usuarioId, rol: 'auxiliar' }) : null;
   const filas = await query(
-    `SELECT id, clave, nombre, activo, rfc, email, telefono, dictaminada, transporte, tipo_persona, anual_mes, anual_dia, provisional,
+    `SELECT id, clave, nombre, activo, rfc, email, telefono, responsable, dictaminada, transporte, tipo_persona, anual_mes, anual_dia, provisional,
             EXISTS (SELECT 1 FROM cliente_contador otro WHERE otro.cliente_id = clientes.id AND otro.usuario_id <> ?) AS otros_contadores,
             NOT ${ES_CONTADOR_DEL_CLIENTE} AS es_de_mi_contador
      FROM clientes WHERE ${condicion ? condicion.sql : ES_CONTADOR_DEL_CLIENTE} ORDER BY nombre ASC, id ASC`,
@@ -445,6 +471,7 @@ async function listarCartera(usuarioId, { detalle = false, incluirDeMiContador =
     rfc: fila.rfc,
     email: fila.email,
     telefono: fila.telefono,
+    responsable: fila.responsable,
     dictaminada: Boolean(fila.dictaminada),
     transporte: Boolean(fila.transporte),
     tipo_persona: fila.tipo_persona,

@@ -165,6 +165,7 @@ describe('escrituras de Ajustes > Clientes (rebanada 56a)', () => {
         rfc: ' abc010101xy1 ',
         email: 'cliente@ejemplo.com',
         telefono: '5551234567',
+        responsable: 'Ana Prueba',
         contadores: [contadorB.id, contadorA.id],
       });
       const respuesta = await pedir('POST', '/ajustes/clientes', tokens.administrador, cuerpo);
@@ -272,7 +273,7 @@ describe('escrituras de Ajustes > Clientes (rebanada 56a)', () => {
 
   describe('PATCH /ajustes/clientes/:id', () => {
     test('cambia solo los campos enviados y no toca a los contadores', async () => {
-      const cliente = await crearViaApi({ rfc: 'ABC010101XY1', email: 'viejo@ejemplo.com', contadores: [contadorA.id, contadorB.id] });
+      const cliente = await crearViaApi({ rfc: 'ABC010101XY1', email: 'viejo@ejemplo.com', responsable: 'Ana Prueba', contadores: [contadorA.id, contadorB.id] });
       const nuevoNombre = nombreNuevo('Renombrado');
       const respuesta = await pedir('PATCH', `/ajustes/clientes/${cliente.id}`, tokens.administrador, { nombre: nuevoNombre });
 
@@ -299,7 +300,7 @@ describe('escrituras de Ajustes > Clientes (rebanada 56a)', () => {
     });
 
     test('permite borrar el RFC, el correo y el teléfono enviándolos vacíos', async () => {
-      const cliente = await crearViaApi({ rfc: 'ABC010101XY1', email: 'a@ejemplo.com', telefono: '555' });
+      const cliente = await crearViaApi({ rfc: 'ABC010101XY1', email: 'a@ejemplo.com', telefono: '555', responsable: 'Ana Prueba' });
       const respuesta = await pedir('PATCH', `/ajustes/clientes/${cliente.id}`, tokens.administrador, { rfc: '', email: null, telefono: '' });
       assert.strictEqual(respuesta.statusCode, 200, JSON.stringify(respuesta.body));
       assert.strictEqual(respuesta.body.cliente.rfc, null);

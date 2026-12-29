@@ -7,6 +7,7 @@ import { erroresDeContactos, limpiarContactos } from '../utils/datosCliente.js'
 const MAX_CLAVE = 4
 const MAX_NOMBRE = 150
 const MAX_TELEFONO = 20
+const MAX_RESPONSABLE = 80
 const FORMA_RFC = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/
 const FORMA_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -20,17 +21,24 @@ const normalizarClave = (valor) => recortar(valor).toUpperCase()
 const normalizarRfc = (valor) => opcional(valor)?.toUpperCase() ?? null
 
 /**
+ * El responsable del contacto se pide a una empresa (persona moral) con correo o teléfono principal (rebanada 182).
+ * @param {{ tipo_persona?: string|null, email?: string, telefono?: string }} datos
+ */
+export const necesitaResponsable = ({ tipo_persona: tipoPersona, email, telefono }) =>
+  tipoPersona === 'moral' && Boolean(opcional(email) || opcional(telefono))
+
+/**
  * Valida el formulario del cliente con las mismas reglas del backend (clave obligatoria; RFC, correo
  * y teléfono opcionales pero válidos si se escriben).
  * @param {{ clave: string, nombre: string, rfc?: string, email?: string, telefono?: string }} datos
  * @param {{ claveObligatoria?: boolean, tipoObligatorio?: boolean }} [opciones] - Con `false` se acepta la clave vacía (un cliente
  * antiguo sin clave puede editarse sin asignarla; el backend solo la pide si se envía).
- * `tipoObligatorio` pide elegir persona física o moral (rebanada 170: solo en el alta).
+ * `tipoObligatorio` pide elegir persona física o moral (rebanada 170; desde la 182, también al editar).
  * @returns {{ valido: boolean, errores: Object<string, string|Object> }} Textos listos para mostrar junto al campo;
  * en `contactos`, uno por renglón.
  */
 export const validarClienteCatalogo = (
-  { clave, nombre, rfc, email, telefono, tipo_persona: tipoPersona, contactos = [] },
+  { clave, nombre, rfc, email, telefono, responsable, tipo_persona: tipoPersona, contactos = [] },
   { claveObligatoria = true, tipoObligatorio = false } = {},
 ) => {
   const errores = {}
@@ -66,6 +74,16 @@ export const validarClienteCatalogo = (
     errores.telefono = `El teléfono no puede superar los ${MAX_TELEFONO} caracteres.`
   }
 
+  const nombreResponsable = recortar(responsable)
+  if (nombreResponsable.length > MAX_RESPONSABLE) {
+    errores.responsable = `El nombre no puede superar los ${MAX_RESPONSABLE} caracteres.`
+  } else if (
+    nombreResponsable === '' &&
+    necesitaResponsable({ tipo_persona: tipoPersona, email, telefono })
+  ) {
+    errores.responsable = 'Escribe el nombre del responsable que atiende este correo o teléfono.'
+  }
+
   if (tipoObligatorio && !tipoPersona)
     errores.tipo_persona = 'Elige si el cliente es persona física o persona moral.'
 
@@ -85,6 +103,10 @@ export const limpiarDatos = (datos) => ({
   rfc: normalizarRfc(datos.rfc),
   email: opcional(datos.email),
   telefono: opcional(datos.telefono),
+  // Solo lo llevan las empresas: si deja de serlo, se quita.
+  ...(datos.responsable === undefined
+    ? {}
+    : { responsable: datos.tipo_persona === 'moral' ? opcional(datos.responsable) : null }),
   // Solo viaja si el formulario lo trae (rebanada 146).
   ...(datos.dictaminada === undefined ? {} : { dictaminada: Boolean(datos.dictaminada) }),
   ...(datos.transporte === undefined ? {} : { transporte: Boolean(datos.transporte) }),
@@ -105,6 +127,7 @@ export const formularioDeCliente = (cliente) => ({
   tipo_persona: cliente?.tipo_persona ?? null,
   email: cliente?.email ?? '',
   telefono: cliente?.telefono ?? '',
+  responsable: cliente?.responsable ?? '',
   contactos: (cliente?.contactos ?? []).map((c) => ({ ...c, nombre: c.nombre ?? '' })),
   dictaminada: cliente?.dictaminada ?? false,
   transporte: cliente?.transporte ?? false,
@@ -139,6 +162,7 @@ const CAMPO_POR_SOBRE = Object.freeze({
   rfc: 'rfc',
   correo: 'email',
   telefono: 'telefono',
+  'responsable del contacto': 'responsable',
   contadores: 'contadores',
   'tipo de persona': 'tipo_persona',
   'entrega anual': 'entrega_anual',

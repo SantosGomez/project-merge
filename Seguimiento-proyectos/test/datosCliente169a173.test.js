@@ -143,7 +143,7 @@ describe('formulario del cliente', () => {
     assert.deepEqual(cambiosDeCliente(formularioDeCliente(cliente), form), { entrega_anual: null })
   })
 
-  it('el tipo de persona es obligatorio en el alta y no al editar a un cliente anterior', () => {
+  it('el tipo de persona se exige solo con `tipoObligatorio`', () => {
     const form = { ...formularioDeCliente(null), nombre: 'Ácme' }
     const opciones = { claveObligatoria: false, tipoObligatorio: true }
     assert.match(
@@ -152,6 +152,50 @@ describe('formulario del cliente', () => {
     )
     assert.equal(validarClienteCatalogo(form, { claveObligatoria: false }).valido, true)
     assert.equal(validarClienteCatalogo({ ...form, tipo_persona: 'fisica' }, opciones).valido, true)
+  })
+
+  it('el responsable del contacto se pide a una empresa con correo o teléfono, y a nadie más', () => {
+    const base = { ...formularioDeCliente(null), clave: '0001', nombre: 'Ácme' }
+    const error = (datos) => validarClienteCatalogo({ ...base, ...datos }).errores.responsable
+    assert.match(error({ tipo_persona: 'moral', telefono: '5511112222' }), /responsable/)
+    assert.match(error({ tipo_persona: 'moral', email: 'a@ejemplo.com', responsable: ' ' }), /resp/)
+    assert.match(error({ tipo_persona: 'moral', responsable: 'x'.repeat(81) }), /80/)
+    for (const datos of [
+      { tipo_persona: 'moral' },
+      { tipo_persona: 'moral', telefono: '5511112222', responsable: 'Ana' },
+      { tipo_persona: 'fisica', telefono: '5511112222' },
+      { tipo_persona: null, telefono: '5511112222' },
+    ])
+      assert.equal(error(datos), undefined, JSON.stringify(datos))
+  })
+
+  it('el tipo de persona se pide también al editar, en Ajustes y en la cartera', () => {
+    for (const nombre of ['ClienteCatalogoDialog', 'ClienteCarteraDialog']) {
+      assert.match(leer(`../src/components/${nombre}.vue`), /tipoObligatorio: true/, nombre)
+    }
+    const fuente = leer('../src/components/ClienteFormulario.vue')
+    assert.match(fuente, />Tipo de persona\s*<span aria-hidden="true" class="required-mark">/)
+  })
+
+  it('el responsable viaja limpio, y como null si deja de ser empresa', () => {
+    const empresa = { ...cliente, telefono: '5511112222', responsable: 'Ana' }
+    const antes = formularioDeCliente(empresa)
+    assert.equal(antes.responsable, 'Ana')
+    assert.deepEqual(cambiosDeCliente(antes, { ...antes, responsable: ' Luis ' }), {
+      responsable: 'Luis',
+    })
+    assert.deepEqual(cambiosDeCliente(antes, { ...antes, tipo_persona: 'fisica' }), {
+      tipo_persona: 'fisica',
+      responsable: null,
+    })
+    assert.equal(campoDeErrorCliente('Falta sobre responsable del contacto: x'), 'responsable')
+    assert.ok('responsable' in erroresVacios())
+  })
+
+  it('el formulario muestra el responsable solo en empresas', () => {
+    const fuente = leer('../src/components/ClienteFormulario.vue')
+    assert.match(fuente, /v-if="form\.tipo_persona === 'moral'"[\s\S]*?v-model="form\.responsable"/)
+    assert.match(fuente, /responsable: 'contacto'/)
   })
 
   it('el alta de Ajustes y la de la cartera envían los datos nuevos', async () => {

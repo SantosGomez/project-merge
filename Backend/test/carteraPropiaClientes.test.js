@@ -134,6 +134,7 @@ describe('POST /clientes/propio', () => {
       rfc: ' zzt010101ab1 ',
       email: 'zz_test_cliente@ejemplo.com',
       telefono: '5512345678',
+      responsable: 'Ana Prueba',
     });
     assert.strictEqual(r.statusCode, 201, JSON.stringify(r.body));
     const id = r.body.cliente.id;
@@ -247,6 +248,7 @@ describe('PATCH /clientes/propio/:id', () => {
       rfc,
       email: 'zz_test_editado@ejemplo.com',
       telefono: '5598765432',
+      responsable: 'Ana Prueba',
     });
     assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
     const fila = await filaDe(cliente.id);
@@ -326,7 +328,7 @@ describe('PATCH /clientes/propio/:id', () => {
 
     const propio = rfcNuevo();
     assert.strictEqual((await pedir('contador', 'PATCH', `/clientes/propio/${mio.id}`, { rfc: propio })).statusCode, 200);
-    const igual = await pedir('contador', 'PATCH', `/clientes/propio/${mio.id}`, { rfc: propio, telefono: '5500000000' });
+    const igual = await pedir('contador', 'PATCH', `/clientes/propio/${mio.id}`, { rfc: propio, telefono: '5500000000', responsable: 'Ana Prueba' });
     assert.strictEqual(igual.statusCode, 200, JSON.stringify(igual.body));
   });
 
@@ -450,6 +452,7 @@ describe('GET /clientes/mi-cartera?detalle=1', () => {
       'nombre',
       'otros_contadores',
       'provisional',
+      'responsable', // rebanada 182
       'rfc',
       'telefono',
       'tipo_persona', // rebanada 170

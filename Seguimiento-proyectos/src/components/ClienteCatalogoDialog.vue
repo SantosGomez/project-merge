@@ -317,7 +317,7 @@ const mostrarErrorDeGuardado = (fallo) => {
 const validar = () =>
   validarClienteCatalogo(form, {
     claveObligatoria: claveObligatoria.value,
-    tipoObligatorio: !esEdicion.value,
+    tipoObligatorio: true,
   }).errores
 
 /** El formulario ya validó todo. */

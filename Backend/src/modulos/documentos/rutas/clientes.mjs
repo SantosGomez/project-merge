@@ -285,7 +285,7 @@ async function leerContactos(pool, idCliente) {
 /** Lee un cliente con el nombre de su contador; `null` si no existe. */
 async function leerCliente(pool, idCliente) {
   const [filas] = await pool.query(
-    `SELECT c.id, c.clave, c.rfc, c.nombre, c.email, c.telefono, c.tipo_persona, c.anual_mes, c.anual_dia, c.activo, c.creado_en,
+    `SELECT c.id, c.clave, c.rfc, c.nombre, c.email, c.telefono, c.responsable, c.tipo_persona, c.anual_mes, c.anual_dia, c.activo, c.creado_en,
             ${SQL_PRINCIPAL_DE_C} AS usuario_id, u.nombre AS contador
      FROM clientes c
      LEFT JOIN usuarios u ON u.id = ${SQL_PRINCIPAL_DE_C}
@@ -303,6 +303,7 @@ async function leerCliente(pool, idCliente) {
     razonSocial: fila.nombre,
     email: fila.email ?? null,
     telefono: fila.telefono ?? null,
+    responsable: fila.responsable ?? null,
     tipoPersona: fila.tipo_persona ?? null,
     entregaAnual: entregaAnualDe(fila),
     contactos: await leerContactos(pool, idCliente),

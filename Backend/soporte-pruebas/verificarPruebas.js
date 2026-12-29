@@ -50,7 +50,7 @@ const MINIMOS = {
   'clientesProvisionales.test.js': 8,
   'carteraPropiaClientes.test.js': 29,
   'claveAutomatica.test.js': 11,
-  'clientesDatosAdicionales.test.js': 13,
+  'clientesDatosAdicionales.test.js': 16,
   'cumplimientosBase.test.js': 19,
   'sat.test.js': 32,
   'rhSolicitudes.test.js': 36,

@@ -154,6 +154,57 @@ describe('datos adicionales en la API', () => {
     assert.strictEqual((await editar(fisica.id, { tipo_persona: null })).body.cliente.tipo_persona, null);
   });
 
+  test('responsable del contacto: una empresa con correo o teléfono lo necesita; una persona física, no', async () => {
+    const alta = (datos) => pedir('administrador', 'POST', '/ajustes/clientes', { nombre: nombre(), ...datos });
+    for (const datos of [{ rfc: RFC_MORAL, email: 'zz_test_e@ejemplo.com' }, { tipo_persona: 'moral', telefono: '5511112222', responsable: '  ' }]) {
+      const falta = await alta(datos);
+      assert.strictEqual(falta.statusCode, 400);
+      assert.match(falta.body.mensaje, / sobre responsable del contacto: /);
+    }
+    assert.strictEqual((await alta({ tipo_persona: 'moral', responsable: 'x'.repeat(81) })).statusCode, 400);
+    assert.strictEqual((await alta({ tipo_persona: 'moral', responsable: 5 })).statusCode, 400);
+    assert.strictEqual((await crear({ tipo_persona: 'moral' })).responsable, null);
+    assert.strictEqual((await crear({ tipo_persona: 'fisica', telefono: '5511112222', responsable: 'Ana' })).responsable, null);
+    assert.strictEqual((await crear({ telefono: '5511112222' })).responsable, null);
+
+    const empresa = await crear({ rfc: RFC_MORAL, telefono: '5511112222', responsable: ' Ana Prueba ' });
+    assert.strictEqual(empresa.responsable, 'Ana Prueba');
+    const enLista = (await pedir('administrador', 'GET', '/ajustes/clientes')).body.clientes.find((c) => c.id === empresa.id);
+    assert.strictEqual(enLista.responsable, 'Ana Prueba');
+    assert.strictEqual((await editar(empresa.id, { responsable: null })).statusCode, 400);
+    assert.strictEqual((await editar(empresa.id, { responsable: null, telefono: null })).body.cliente.responsable, null);
+    assert.strictEqual((await editar(empresa.id, { email: 'zz_test_e@ejemplo.com' })).statusCode, 400);
+    assert.strictEqual((await editar(empresa.id, { email: 'zz_test_e@ejemplo.com', responsable: 'Luis' })).body.cliente.responsable, 'Luis');
+    // Al pasar a persona física ya no aplica.
+    assert.strictEqual((await editar(empresa.id, { rfc: RFC_FISICA })).body.cliente.responsable, null);
+  });
+
+  test('una empresa anterior sin responsable se puede desactivar o cambiar en otros datos', async () => {
+    const empresa = await crear({ rfc: RFC_MORAL });
+    await query('UPDATE clientes SET telefono = ? WHERE id = ?', ['5511112222', empresa.id]);
+    assert.strictEqual((await editar(empresa.id, { activo: false })).statusCode, 200);
+    assert.strictEqual((await editar(empresa.id, { dictaminada: true })).statusCode, 200);
+    assert.strictEqual((await editar(empresa.id, { telefono: '5511113333' })).statusCode, 400);
+  });
+
+  test('un contador guarda y ve el responsable en su cartera, y al fusionar repetidos se conserva', async () => {
+    const datos = { nombre: nombre(), tipo_persona: 'moral', telefono: '5511112222' };
+    assert.strictEqual((await pedir('contador', 'POST', '/clientes/propio', datos)).statusCode, 400);
+    const alta = await pedir('contador', 'POST', '/clientes/propio', { ...datos, responsable: 'Ana' });
+    assert.strictEqual(alta.statusCode, 201, JSON.stringify(alta.body));
+    const { id } = alta.body.cliente;
+    assert.strictEqual((await pedir('contador', 'PATCH', `/clientes/propio/${id}`, { responsable: '' })).statusCode, 400);
+    const lista = await pedir('contador', 'GET', '/clientes/mi-cartera?detalle=1');
+    assert.strictEqual(lista.body.clientes.find((c) => c.id === id).responsable, 'Ana');
+
+    const canonico = nombre();
+    const conservar = await crear({ nombre: canonico, tipo_persona: 'moral' });
+    const repetido = await crear({ nombre: `${canonico}.`, tipo_persona: 'moral', telefono: '5511112222', responsable: 'Luis' });
+    await consolidarClientes({ canonicos: [canonico], aplicar: true, aprobar: async () => true, limitarA: [conservar.id, repetido.id] });
+    const [final] = await query('SELECT telefono, responsable FROM clientes WHERE id = ?', [conservar.id]);
+    assert.deepStrictEqual([final.telefono, final.responsable], ['5511112222', 'Luis']);
+  });
+
   test('un contador guarda los tres datos desde su cartera y los ve en su lista', async () => {
     const contactos = [{ tipo: 'correo', valor: 'zz_test_pagos@ejemplo.com', nombre: 'Pagos', recibe_avisos: true }];
     const alta = await pedir('contador', 'POST', '/clientes/propio', { nombre: nombre(), tipo_persona: 'moral', entrega_anual: '03-31', contactos });

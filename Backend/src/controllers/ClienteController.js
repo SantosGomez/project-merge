@@ -1,6 +1,6 @@
 const ClienteModel = require('../models/ClienteModel');
 const { buildError } = require('../utils/errorUtils');
-const { ERROR_TIPO_NO_COINCIDE, leerDatosAdicionales } = require('../utils/datosCliente');
+const { ERROR_FALTA_RESPONSABLE, ERROR_TIPO_NO_COINCIDE, leerDatosAdicionales } = require('../utils/datosCliente');
 const { parseCounterId } = require('../utils/validationUtils');
 const bitacora = require('../utils/bitacoraSeguridad');
 const { detalleDeCuenta } = require('../models/PermisoModel');
@@ -220,6 +220,7 @@ function errorDeDato(resultado) {
 /** Responde el rechazo del modelo por RFC, clave o nombre repetidos; cualquier otro error se propaga. */
 function responderRepetido(error, res) {
   if (error.codigo === 'TIPO_NO_COINCIDE') return res.status(400).json(ERROR_TIPO_NO_COINCIDE);
+  if (error.codigo === 'FALTA_RESPONSABLE') return res.status(400).json(ERROR_FALTA_RESPONSABLE);
   if (error.codigo === 'RFC_REPETIDO') return res.status(400).json(ERROR_RFC_REPETIDO);
   if (error.codigo === 'CLAVE_REPETIDA') return res.status(400).json(ERROR_CLAVE_REPETIDA);
   if (error.codigo === 'NOMBRE_REPETIDO') return res.status(409).json(ERROR_NOMBRE_REPETIDO);

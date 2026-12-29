@@ -1389,6 +1389,8 @@ async function migrarCumplimientos() {
   }
   // Rebanada 171: mes y día de entrega de un cliente anual; los dos en NULL = mensual.
   await query('ALTER TABLE clientes ADD COLUMN IF NOT EXISTS anual_mes TINYINT NULL, ADD COLUMN IF NOT EXISTS anual_dia TINYINT NULL');
+  // Rebanada 182: persona que atiende el correo y el teléfono principales de una empresa (persona moral).
+  await query('ALTER TABLE clientes ADD COLUMN IF NOT EXISTS responsable VARCHAR(80) NULL AFTER telefono');
   // Rebanada 172: correos y números de WhatsApp adicionales; los principales siguen en `clientes`.
   await query(`
     CREATE TABLE IF NOT EXISTS cliente_contactos (

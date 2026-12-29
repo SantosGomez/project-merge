@@ -2,8 +2,8 @@ const { buildError } = require('./errorUtils');
 
 /**
  * Reglas de los datos del cliente que se agregaron después del alta de Documentos: si está dictaminado, si es de
- * transporte, física o moral (rebanada 170), entrega anual (171) y contactos adicionales (172). Las usan el alta y la
- * edición de Ajustes y de la cartera propia. Funciones puras, sin base de datos.
+ * transporte, física o moral (rebanada 170), entrega anual (171), contactos adicionales (172) y
+ * responsable del contacto (182). Las usan el alta y la edición de Ajustes y de la cartera propia. Funciones puras, sin base de datos.
  */
 
 const TIPOS_DE_PERSONA = ['fisica', 'moral'];
@@ -26,6 +26,16 @@ const ERROR_ENTREGA_ANUAL = buildError(
   'La fecha de entrega anual no es válida',
   'entrega anual',
   'Elige un día que exista en el mes, o deja al cliente como mensual'
+);
+const ERROR_RESPONSABLE = buildError(
+  'El responsable del contacto no es válido',
+  'responsable del contacto',
+  `Escribe su nombre, hasta ${MAX_NOMBRE_DE_CONTACTO} caracteres`
+);
+const ERROR_FALTA_RESPONSABLE = buildError(
+  'Falta el nombre de quien atiende el correo o el teléfono de la empresa',
+  'responsable del contacto',
+  'Escribe el nombre de esa persona'
 );
 const errorDeContactos = (queOcurrio, queHacer) => buildError(queOcurrio, 'contactos', queHacer);
 
@@ -88,7 +98,7 @@ function leerContactos(lista) {
  * Lee del cuerpo de la petición los datos adicionales; los que no se envían no aparecen en el resultado.
  * @param {Object} cuerpo
  * @returns {{ error: Object }|{ datos: { dictaminada?: boolean, transporte?: boolean, tipo_persona?: string|null,
- *   anual_mes?: number|null, anual_dia?: number|null, contactos?: Array<Object> } }}
+ *   anual_mes?: number|null, anual_dia?: number|null, contactos?: Array<Object>, responsable?: string|null } }}
  */
 function leerDatosAdicionales(cuerpo) {
   const datos = {};
@@ -120,7 +130,12 @@ function leerDatosAdicionales(cuerpo) {
     if (error) return { error };
     datos.contactos = contactos;
   }
+  if (cuerpo.responsable !== undefined) {
+    const responsable = cuerpo.responsable ?? '';
+    if (typeof responsable !== 'string' || responsable.trim().length > MAX_NOMBRE_DE_CONTACTO) return { error: ERROR_RESPONSABLE };
+    datos.responsable = responsable.trim() || null;
+  }
   return { datos };
 }
 
-module.exports = { CORREO_VALIDO, ERROR_TIPO_NO_COINCIDE, tipoDeRfc, entregaAnualDe, normalizarWhatsapp, leerDatosAdicionales };
+module.exports = { CORREO_VALIDO, ERROR_TIPO_NO_COINCIDE, ERROR_FALTA_RESPONSABLE, tipoDeRfc, entregaAnualDe, normalizarWhatsapp, leerDatosAdicionales };
