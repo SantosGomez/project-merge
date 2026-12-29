@@ -24,6 +24,27 @@ export const GRUPOS = [
  */
 export const NOVEDADES = [
   {
+    version: '2.6.2',
+    fecha: '2026-12-29',
+    titulo: 'Retenciones por separado',
+    items: [
+      {
+        modulo: 'seguimiento',
+        seccion: 'cumplimientos',
+        titulo: 'Cada retención, en su columna',
+        descripcion:
+          'Desde el periodo de diciembre, las retenciones van por separado: IVA, sueldos, asimilables, servicios profesionales y arrendamientos. No se agregan solas: elige las de cada cliente en sus «Obligaciones».',
+      },
+      {
+        modulo: 'sat',
+        seccion: 'monitoreo',
+        titulo: 'El contador ve los clientes de su equipo',
+        descripcion:
+          'En la tabla del contador también salen los clientes asignados a sus auxiliares, con sus PDF y su historial.',
+      },
+    ],
+  },
+  {
     version: '2.6.1',
     fecha: '2026-12-29',
     titulo: 'Filtra tu calendario',

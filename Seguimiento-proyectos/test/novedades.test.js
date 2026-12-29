@@ -162,6 +162,18 @@ describe('novedadesParaMostrar', () => {
     assert.equal(grupoRh(sesion(['seguimiento'])), undefined)
   })
 
+  it('2.6.2: las retenciones salen con Cumplimientos y el equipo con Monitoreo SAT', () => {
+    const v262 = NOVEDADES.filter((v) => v.version === '2.6.2')
+    const ver = (...datos) => titulos(novedadesParaMostrar(sesion(...datos), '2.6.1', v262))
+    const retenciones = 'Cada retención, en su columna'
+    const equipo = 'El contador ve los clientes de su equipo'
+    assert.deepEqual(ver(['seguimiento'], { seguimiento: { cumplimientos: 'edicion' } }), [
+      retenciones,
+    ])
+    assert.deepEqual(ver(['sat'], { sat: { monitoreo: 'lectura' } }), [equipo])
+    assert.deepEqual(ver(['seguimiento'], { seguimiento: { calendario: 'edicion' } }), [])
+  })
+
   it('2.6.1: los filtros salen a todo el que usa el calendario; lo demás, según su sección', () => {
     const v261 = NOVEDADES.filter((v) => v.version === '2.6.1')
     const ver = (...datos) => titulos(novedadesParaMostrar(sesion(...datos), '2.6.0', v261))
