@@ -162,6 +162,21 @@ describe('novedadesParaMostrar', () => {
     assert.equal(grupoRh(sesion(['seguimiento'])), undefined)
   })
 
+  it('2.6.1: los filtros salen a todo el que usa el calendario; lo demás, según su sección', () => {
+    const v261 = NOVEDADES.filter((v) => v.version === '2.6.1')
+    const ver = (...datos) => titulos(novedadesParaMostrar(sesion(...datos), '2.6.0', v261))
+    const calendario = 'edicion'
+    const filtros = 'Filtros en «Mi Calendario»'
+    assert.deepEqual(ver(['seguimiento'], { seguimiento: { calendario } }), [filtros])
+    assert.deepEqual(
+      ver(['seguimiento'], { seguimiento: { calendario, cumplimientos: 'edicion' } }),
+      [filtros, 'ISR, IVA y retenciones, siempre juntos'],
+    )
+    assert.deepEqual(ver(['sat'], { sat: { monitoreo: 'lectura' } }), [
+      'Encuentra más rápido a un cliente',
+    ])
+  })
+
   it('2.6.0: cada quien ve lo suyo según sus secciones', () => {
     const v260 = NOVEDADES.filter((v) => v.version === '2.6.0')
     const con = (permisos) =>

@@ -24,6 +24,34 @@ export const GRUPOS = [
  */
 export const NOVEDADES = [
   {
+    version: '2.6.1',
+    fecha: '2026-12-29',
+    titulo: 'Filtra tu calendario',
+    items: [
+      {
+        modulo: 'seguimiento',
+        seccion: 'calendario',
+        titulo: 'Filtros en «Mi Calendario»',
+        descripcion:
+          'Con el botón «Filtros» eliges qué ver, por ejemplo solo tus juntas, o solo lo de un cliente. Reemplaza a «Mostrar vencimientos».',
+      },
+      {
+        modulo: 'seguimiento',
+        seccion: 'cumplimientos',
+        titulo: 'ISR, IVA y retenciones, siempre juntos',
+        descripcion:
+          'En tu calendario salen como «Declaración mensual», sin encender nada. Tócala para ver qué le falta a cada cliente.',
+      },
+      {
+        modulo: 'sat',
+        seccion: 'monitoreo',
+        titulo: 'Encuentra más rápido a un cliente',
+        descripcion:
+          'Toca una tarjeta del resumen para ver solo esos clientes, o usa «Filtros» por opinión 32-D, e.firma, estatus o régimen. La última opinión conocida se conserva aunque falle la descarga siguiente.',
+      },
+    ],
+  },
+  {
     version: '2.6.0',
     fecha: '2026-12-28',
     titulo: 'Tu calendario, más claro',
@@ -75,7 +103,7 @@ export const NOVEDADES = [
         seccion: 'cumplimientos',
         titulo: 'Fechas límite en tu calendario',
         descripcion:
-          'En Mes, Semana y Día ves qué obligaciones de tus clientes están pendientes y cuándo vencen, también en los meses que vienen. Toca una para abrir Cumplimientos en ese mes. Si no quieres verlas, apaga «Mostrar vencimientos».',
+          'En Mes, Semana y Día ves qué obligaciones de tus clientes están pendientes y cuándo vencen, también en los meses que vienen. Toca una para abrir Cumplimientos en ese mes. Si no quieres verlas, ocúltalas en «Filtros».',
       },
     ],
   },
