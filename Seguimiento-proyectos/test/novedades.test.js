@@ -162,6 +162,39 @@ describe('novedadesParaMostrar', () => {
     assert.equal(grupoRh(sesion(['seguimiento'])), undefined)
   })
 
+  it('2.6.0: cada quien ve lo suyo según sus secciones', () => {
+    const v260 = NOVEDADES.filter((v) => v.version === '2.6.0')
+    const con = (permisos) =>
+      titulos(
+        novedadesParaMostrar(sesion(['seguimiento'], { seguimiento: permisos }), '2.5.1', v260),
+      )
+    const calendario = 'edicion'
+    const deCumplimientos = ['De qué clientes es cada vencimiento', 'ISR, IVA y retenciones juntos']
+    assert.deepEqual(con({ calendario, mi_resumen: 'edicion', cumplimientos: 'edicion' }), [
+      'Tu calendario en «Mi resumen»',
+      'Distingue lo que vence',
+      ...deCumplimientos,
+    ])
+    // Auxiliar sin la excepción de Cumplimientos.
+    assert.deepEqual(con({ calendario, mi_resumen: 'edicion' }), [
+      'Tu calendario en «Mi resumen»',
+      'Distingue lo que vence',
+    ])
+    // Administrador: no tiene «Mi resumen» y sí edita clientes.
+    assert.deepEqual(
+      con({
+        calendario,
+        resumen_equipo: 'edicion',
+        cumplimientos: 'edicion',
+        clientes_ajustes: 'edicion',
+      }),
+      ['Distingue lo que vence', ...deCumplimientos, 'Responsable del contacto'],
+    )
+    assert.deepEqual(con({ calendario, cartera_clientes: 'edicion' }), ['Responsable del contacto'])
+    // Recepción usa el calendario, pero no ve vencimientos.
+    assert.deepEqual(con({ calendario, directorio: 'lectura' }), [])
+  })
+
   it('2.5.1: sale solo a quien puede ver «Cumplimientos»', () => {
     const v251 = NOVEDADES.filter((v) => v.version === '2.5.1')
     const con = (permisos) =>

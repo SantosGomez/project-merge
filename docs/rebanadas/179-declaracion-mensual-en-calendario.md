@@ -64,8 +64,9 @@ Comprobado a 1440, 1024, 375 y 320 px, sin desborde ni errores de consola.
 ## Verificación
 
 Pruebas en rojo antes del cambio. Navegador con una cuenta de contador y 18 clientes ficticios (ya borrados): Mes en computadora, celular
-(375 y 320 px), interruptor apagado, encendido y recordado al recargar, lista de la declaración y de la DIOT, Esc con regreso del foco y «Abrir Cumplimientos». Pendiente antes de publicar:
-probar con administrador y auxiliar en navegador.
+(375 y 320 px), interruptor apagado, encendido y recordado al recargar, lista de la declaración y de la DIOT, Esc con regreso del foco y «Abrir Cumplimientos». Después (28 dic), con cuentas
+ficticias ya borradas: administrador (todos los clientes), auxiliar con permiso de Cumplimientos (su cartera y la de su contador, no la ajena) y
+auxiliar sin él (sin menú, sin etiquetas y sin petición al servidor).
 
 Cabecera en un renglón comprobada a 1366 y 1440 px con «septiembre de 2027»; entre 600 y 1439 px el título y
 el selector de vista van más compactos (`BarraPeriodo.vue`). A 1280 px o menos pasa a dos renglones.

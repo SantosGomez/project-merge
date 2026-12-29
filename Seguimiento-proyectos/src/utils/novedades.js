@@ -24,6 +24,48 @@ export const GRUPOS = [
  */
 export const NOVEDADES = [
   {
+    version: '2.6.0',
+    fecha: '2026-12-28',
+    titulo: 'Tu calendario, más claro',
+    items: [
+      {
+        modulo: 'seguimiento',
+        seccion: 'mi_resumen',
+        titulo: 'Tu calendario en «Mi resumen»',
+        descripcion:
+          'Ve el mes con un punto en los días en que algo vence o tienes juntas. Toca un día para ver qué tienes y ábrelo en «Mi Calendario».',
+      },
+      {
+        modulo: 'seguimiento',
+        seccion: ['mi_resumen', 'resumen_equipo'],
+        titulo: 'Distingue lo que vence',
+        descripcion:
+          'En «Mi Calendario», los casos llevan el color de su prioridad, las auditorías van en morado y los cumplimientos en azul. Cada uno tiene su icono y dice qué es.',
+      },
+      {
+        modulo: 'seguimiento',
+        seccion: 'cumplimientos',
+        titulo: 'De qué clientes es cada vencimiento',
+        descripcion:
+          'Toca un cumplimiento en «Mi Calendario» y verás la lista de clientes que lo tienen pendiente. De ahí puedes abrir Cumplimientos en ese mes.',
+      },
+      {
+        modulo: 'seguimiento',
+        seccion: 'cumplimientos',
+        titulo: 'ISR, IVA y retenciones juntos',
+        descripcion:
+          'Si los presentas en una sola declaración, enciende «Juntar ISR, IVA y retenciones» en «Mi Calendario». Saldrán como «Declaración mensual». Si no lo enciendes, siguen por separado.',
+      },
+      {
+        modulo: 'seguimiento',
+        seccion: ['cartera_clientes', 'clientes_ajustes'],
+        titulo: 'Responsable del contacto',
+        descripcion:
+          'Al guardar una empresa con correo o teléfono, escribe el nombre de quien los atiende. Al editar un cliente también se pide si es persona física o moral.',
+      },
+    ],
+  },
+  {
     version: '2.5.1',
     fecha: '2026-12-24',
     titulo: 'Tus cumplimientos en «Mi Calendario»',

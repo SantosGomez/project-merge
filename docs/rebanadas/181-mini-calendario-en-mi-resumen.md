@@ -37,4 +37,5 @@ corregidos con prueba. Falta: teléfono real.
 
 Tras adaptarlo al del administrador (28 dic): frontend 3942, lint, prettier y build bien. Navegador con cuentas ficticias (ya borradas): contador a 1440,
 1024, 375 y 320 px sin desborde ni errores; interruptor encendido y apagado, cambio de mes y «Hoy»; administrador con su título, filtro, leyenda y modo día
-iguales. No repetido con esta versión: auxiliar y fallos de carga en navegador, ni la revisión independiente.
+iguales. Después: auxiliar con y sin permiso de Cumplimientos, y fallo de carga con «Reintentar». No repetida con esta versión: la revisión
+independiente. Falta: teléfono real.
