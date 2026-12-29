@@ -30,6 +30,7 @@ const {
   recibirResultado,
 } = require('../controllers/satBuzonController');
 const { crearOrden, obtenerOrden, ordenParaMotor, resultadoOrden } = require('../controllers/satOrdenController');
+const { listarRepse, consultarRepse, actualizarRepse } = require('../controllers/repseController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 // Monitoreo SAT (rebanada 105). Va montado antes del parser global de 100 kb: lleva sus propios parsers
@@ -92,6 +93,14 @@ router.get('/descarga/orden', authenticateToken, editarMonitoreo, asyncHandler(o
 router.post('/descarga/orden', authenticateToken, editarMonitoreo, asyncHandler(crearOrden));
 router.get('/buzon/orden', requiereClaveSat, asyncHandler(ordenParaMotor));
 router.post('/buzon/orden/resultado', requiereClaveSat, express.json({ limit: '16kb' }), asyncHandler(resultadoOrden));
+
+// Rebanada 189: REPSE (padrón público de la STPS). Consultar y marcar exigen edición de la sección «repse».
+const MENSAJE_SIN_PERMISO_REPSE = 'Sin permiso sobre REPSE: pide a un administrador que te dé acceso a esta sección';
+const verRepse = requierePermiso('sat', 'repse', 'lectura', MENSAJE_SIN_PERMISO_REPSE);
+const editarRepse = requierePermiso('sat', 'repse', 'edicion', MENSAJE_SIN_PERMISO_REPSE);
+router.get('/repse', authenticateToken, verRepse, asyncHandler(listarRepse));
+router.post('/repse/:clienteId/consultar', authenticateToken, editarRepse, asyncHandler(consultarRepse));
+router.patch('/repse/:clienteId', authenticateToken, editarRepse, express.json({ limit: '1kb' }), asyncHandler(actualizarRepse));
 
 // Administración y ejecución del motor local de Python desde la app web (edición)
 router.get('/motor/estado', authenticateToken, editarMonitoreo, asyncHandler(obtenerEstado));

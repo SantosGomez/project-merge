@@ -172,7 +172,31 @@ export const crearSatService = (opciones = {}) => {
     return data
   }
 
+  /** GET /sat/repse: clientes de la cartera con su último resultado del padrón. */
+  const obtenerRepse = async () => {
+    const { data } = await api.get('/sat/repse')
+    if (!Array.isArray(data?.clientes)) throw crearErrorInesperado('la lista del REPSE')
+    return data.clientes
+  }
+
+  /** POST /sat/repse/:clienteId/consultar. El portal puede tardar 15 s y hay turno: se espera más. */
+  const consultarRepse = async (clienteId) => {
+    const { data } = await api.post(`/sat/repse/${clienteId}/consultar`, {}, { timeout: 60000 })
+    if (!data?.cliente) throw crearErrorInesperado('la consulta del REPSE')
+    return data.cliente
+  }
+
+  /** PATCH /sat/repse/:clienteId: «¿Requiere REPSE?» (true, false o null). */
+  const fijarRequiereRepse = async (clienteId, requiere) => {
+    const { data } = await api.patch(`/sat/repse/${clienteId}`, { requiere })
+    if (!data?.cliente) throw crearErrorInesperado('el cambio de REPSE')
+    return data.cliente
+  }
+
   return {
+    obtenerRepse,
+    consultarRepse,
+    fijarRequiereRepse,
     obtenerResumen,
     obtenerPdf,
     obtenerHistorialCliente,
@@ -216,3 +240,6 @@ export const obtenerLlavePublicaEfirma = servicioPorDefecto.obtenerLlavePublicaE
 export const crearSolicitudEfirma = servicioPorDefecto.crearSolicitudEfirma
 export const listarSolicitudesEfirma = servicioPorDefecto.listarSolicitudesEfirma
 export const cancelarSolicitudEfirma = servicioPorDefecto.cancelarSolicitudEfirma
+export const obtenerRepse = servicioPorDefecto.obtenerRepse
+export const consultarRepse = servicioPorDefecto.consultarRepse
+export const fijarRequiereRepse = servicioPorDefecto.fijarRequiereRepse

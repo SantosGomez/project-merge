@@ -248,6 +248,10 @@ const MATRIZ = [
   ['GET', '/sat/efirma/solicitudes', [ADMIN]],
   ['POST', '/sat/efirma/solicitudes', [ADMIN], {}],
   ['DELETE', '/sat/efirma/solicitudes/:x', [ADMIN]],
+  // 189: REPSE (el id no existe: la consulta responde 404 sin llamar al portal)
+  ['GET', '/sat/repse', [ADMIN]],
+  ['POST', '/sat/repse/:x/consultar', [ADMIN], {}],
+  ['PATCH', '/sat/repse/:x', [ADMIN], {}],
   // 174: orden de descarga para un servidor sin motor; con ids de prueba el POST da 201 o 409
   ['GET', '/sat/descarga/orden', [ADMIN]],
   ['POST', '/sat/descarga/orden', [ADMIN], {}],

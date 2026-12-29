@@ -171,7 +171,7 @@ describe('catálogo de permisos por sección', () => {
   });
 
   test('Monitoreo SAT: el administrador edita; contador, administrativo y auxiliar consultan; los demás sin acceso (105, 186)', () => {
-    assert.deepStrictEqual(seccionesDe('sat'), ['monitoreo', 'efirma']);
+    assert.deepStrictEqual(seccionesDe('sat'), ['monitoreo', 'efirma', 'repse']);
     const esperado = {
       administrador: 'edicion',
       contador: 'lectura',
@@ -184,6 +184,11 @@ describe('catálogo de permisos por sección', () => {
       assert.strictEqual(nivelPorOmision('sat', rol, 'monitoreo'), nivel, rol);
     }
     assert.strictEqual(nivelPorOmision('sat', 'auxiliar', 'efirma'), 'sin_acceso', 'el auxiliar no registra e.firma');
+    // 189: REPSE; administrador y contador editan, administrativo y auxiliar consultan.
+    const repse = { administrador: 'edicion', contador: 'edicion', administrativo: 'lectura', auxiliar: 'lectura' };
+    for (const rol of Object.keys(esperado)) {
+      assert.strictEqual(nivelPorOmision('sat', rol, 'repse'), repse[rol] ?? 'sin_acceso', `repse / ${rol}`);
+    }
     assert.deepStrictEqual([...CATALOGO.sat.roles].sort(), Object.keys(esperado).sort());
   });
 

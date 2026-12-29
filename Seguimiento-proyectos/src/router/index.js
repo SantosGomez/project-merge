@@ -230,6 +230,17 @@ const routes = [
           titulo: 'Visor de PDFs SAT',
         },
       },
+      {
+        path: 'sat/repse',
+        name: 'sat-repse',
+        component: () => import('../modulos/sat/pages/RepsePage.vue'),
+        meta: {
+          requiereSesion: true,
+          modulo: MODULOS.sat,
+          seccion: 'repse',
+          titulo: 'REPSE',
+        },
+      },
       // Entrada del módulo de Recursos Humanos: lleva a la primera sección con acceso.
       {
         path: 'rh',

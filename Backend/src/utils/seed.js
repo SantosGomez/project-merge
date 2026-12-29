@@ -1110,6 +1110,27 @@ async function migrarSat() {
       actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
   `);
+  // Rebanada 189: último resultado del padrón REPSE y «¿Requiere REPSE?» (NULL: por definir), una fila por cliente.
+  await query(`
+    CREATE TABLE IF NOT EXISTS repse_registros (
+      cliente_id INT NOT NULL PRIMARY KEY,
+      requiere TINYINT(1) NULL,
+      rfc_consultado VARCHAR(13) NULL,
+      resultado VARCHAR(20) NULL,
+      folio VARCHAR(20) NULL,
+      aviso VARCHAR(40) NULL,
+      razon_social VARCHAR(255) NULL,
+      entidad VARCHAR(80) NULL,
+      municipio VARCHAR(120) NULL,
+      fecha_registro DATE NULL,
+      fecha_vencimiento DATE NULL,
+      servicios TEXT NULL,
+      consultado_en DATETIME NULL,
+      consultado_por INT NULL,
+      CONSTRAINT fk_repse_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE,
+      CONSTRAINT fk_repse_usuario FOREIGN KEY (consultado_por) REFERENCES usuarios(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
 }
 
 /**

@@ -76,16 +76,23 @@ function condicionDeEquipo({ id }) {
   };
 }
 
+/** ¿El rol ve a todos los clientes del despacho? */
+const veTodos = (usuario) => !usuario || usuario.rol === 'administrador' || usuario.rol === 'administrativo';
+
 /**
- * Condición SQL sobre `sat_revisiones` (alias `r`) para limitar por cartera al contador/auxiliar.
- * Administrador y administrativo ven todos los clientes; el contador, los suyos y los propios de sus auxiliares
+ * Regla de cartera del módulo, como condición SQL sobre `clientes` (también la usa REPSE, rebanada 189).
+ * Administrador y administrativo ven todos; el contador, los suyos y los propios de sus auxiliares
  * (rebanada 188, solo para consultar); el resto usa `condicionDeElegibles`.
  */
+function condicionDeCartera(usuario) {
+  if (veTodos(usuario)) return { sql: '1 = 1', params: [] };
+  return usuario.rol === 'contador' ? condicionDeEquipo(usuario) : condicionDeElegibles(usuario);
+}
+
+/** La regla de cartera aplicada a `sat_revisiones` (alias `r`). */
 function filtroCartera(usuario) {
-  if (!usuario || usuario.rol === 'administrador' || usuario.rol === 'administrativo') {
-    return { sql: '', params: [] };
-  }
-  const cond = usuario.rol === 'contador' ? condicionDeEquipo(usuario) : condicionDeElegibles(usuario);
+  if (veTodos(usuario)) return { sql: '', params: [] };
+  const cond = condicionDeCartera(usuario);
   return {
     sql: `AND r.cliente_id IS NOT NULL AND EXISTS (SELECT 1 FROM clientes WHERE clientes.id = r.cliente_id AND clientes.activo = 1 AND ${cond.sql})`,
     params: cond.params,
@@ -294,4 +301,5 @@ module.exports = {
   historialDeCliente,
   pdfDeRevision,
   TIPOS_PDF,
+  condicionDeCartera,
 };

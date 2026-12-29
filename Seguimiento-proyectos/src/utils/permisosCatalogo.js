@@ -85,6 +85,13 @@ export const CATALOGO = {
       // Rebanada 133: registrar la e.firma de un cliente desde producción (buzón cifrado). Cualquier rol del módulo la
       // puede recibir por excepción.
       efirma: { administrador: 'edicion', contador: 'edicion' },
+      // Rebanada 189: padrón del REPSE. «Lectura» ve lo guardado; «edición» consulta y marca quién lo requiere.
+      repse: {
+        administrador: 'edicion',
+        contador: 'edicion',
+        administrativo: 'lectura',
+        auxiliar: 'lectura',
+      },
     },
   },
   // Recursos Humanos (rebanada 139): rol propio del módulo (`usuario_modulos.rol`): `rh` gestiona y `empleado` solo pide

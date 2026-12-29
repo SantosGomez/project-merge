@@ -79,6 +79,8 @@ const CATALOGO = {
       // Rebanada 133: registrar la e.firma de un cliente desde producción (buzón cifrado). Cualquier rol del módulo la
       // puede recibir por excepción.
       efirma: { administrador: 'edicion', contador: 'edicion' },
+      // Rebanada 189: padrón del REPSE. «Lectura» ve lo guardado; «edición» consulta y marca quién lo requiere.
+      repse: { administrador: 'edicion', contador: 'edicion', administrativo: 'lectura', auxiliar: 'lectura' },
     },
   },
   // Recursos Humanos (rebanada 139): como Documentos, el rol es propio del módulo (`usuario_modulos.rol`): `rh` gestiona
@@ -142,11 +144,11 @@ const SOLO_EDICION = {
 
 /**
  * Secciones que dependen de otra del mismo módulo (rebanada 133): si la sección de la que dependen está en `sin_acceso`,
- * ellas también lo están, sin importar su rol ni sus excepciones. «Registrar e.firma» exige Monitoreo SAT. Solo el
+ * ellas también lo están, sin importar su rol ni sus excepciones. «Registrar e.firma» y «REPSE» exigen Monitoreo SAT. Solo el
  * backend lo aplica (`construirDetalle`); el frontend recibe ya los niveles efectivos.
  */
 const DEPENDE_DE = {
-  sat: { efirma: 'monitoreo' },
+  sat: { efirma: 'monitoreo', repse: 'monitoreo' },
 };
 
 /** @returns {boolean} false si la sección no admite el nivel `lectura` (solo `sin_acceso` o `edicion`). */

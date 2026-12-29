@@ -639,6 +639,19 @@ const opcionesSat = computed(() => [
     ariaLabel: 'Ir a Monitoreo SAT',
     activa: route.name === 'sat-monitoreo',
   },
+  ...(nivelEn(session, MODULOS.sat, 'repse') !== 'sin_acceso'
+    ? [
+        {
+          clave: 'sat-repse',
+          nombre: 'REPSE',
+          descripcion: 'Registro de servicios especializados',
+          icono: 'assignment_turned_in',
+          to: { name: 'sat-repse' },
+          ariaLabel: 'Ir a REPSE',
+          activa: route.name === 'sat-repse',
+        },
+      ]
+    : []),
   {
     clave: 'sat-visor',
     nombre: 'Visor de PDFs',
