@@ -185,12 +185,23 @@
         :key="tarjeta.clave"
         flat
         bordered
+        :tag="tarjeta.filtro ? 'button' : 'div'"
+        :type="tarjeta.filtro ? 'button' : undefined"
+        :aria-pressed="tarjeta.filtro ? String(tarjeta.activa) : undefined"
         class="monitoreo-sat__tarjeta"
-        :class="{ 'monitoreo-sat__tarjeta--alerta': tarjeta.alerta }"
+        :class="{
+          'monitoreo-sat__tarjeta--alerta': tarjeta.alerta,
+          'monitoreo-sat__tarjeta--filtra boton-presionable': tarjeta.filtro,
+          'monitoreo-sat__tarjeta--activa': tarjeta.activa,
+        }"
+        @click="tarjeta.filtro && filtrarPorTarjeta(tarjeta)"
       >
-        <q-card-section>
-          <div class="monitoreo-sat__cifra">{{ tarjeta.valor }}</div>
-          <div class="monitoreo-sat__etiqueta">{{ tarjeta.etiqueta }}</div>
+        <q-card-section tag="span" class="monitoreo-sat__tarjeta-cuerpo">
+          <span class="monitoreo-sat__cifra">{{ tarjeta.valor }}</span>
+          <span class="monitoreo-sat__etiqueta">{{ tarjeta.etiqueta }}</span>
+          <span v-if="tarjeta.filtro" class="monitoreo-sat__tarjeta-accion">
+            {{ tarjeta.activa ? 'Quitar filtro' : tarjeta.accion }}
+          </span>
         </q-card-section>
       </q-card>
     </section>
@@ -209,10 +220,54 @@
       >
         <template #prepend><q-icon name="search" aria-hidden="true" /></template>
       </q-input>
-      <q-toggle v-model="soloConAlerta" label="Solo clientes con alerta" />
+      <q-btn
+        outline
+        no-caps
+        color="dg-acento"
+        icon="filter_alt"
+        label="Filtros"
+        :icon-right="mostrarFiltros ? 'expand_less' : 'expand_more'"
+        class="control-touch boton-presionable"
+        :aria-expanded="String(mostrarFiltros)"
+        aria-controls="sat-filtros"
+        @click="mostrarFiltros = !mostrarFiltros"
+      />
+      <q-toggle v-model="filtros.alerta" label="Solo clientes con alerta" />
       <span class="text-caption text-dg-texto-secundario">
         Alerta: opinión 32-D negativa o e.firma que vence en {{ DIAS_AVISO_EFIRMA }} días o menos.
       </span>
+    </div>
+
+    <div v-if="!errorCarga" v-show="mostrarFiltros" id="sat-filtros">
+      <FiltrosSat v-model="filtros" :filas="filas" />
+    </div>
+
+    <div v-if="!errorCarga && hayFiltros" class="monitoreo-sat__activos">
+      <span role="status" class="text-weight-bold tabular-nums">
+        {{ filasVisibles.length }} de {{ filas.length }} clientes
+      </span>
+      <q-chip
+        v-for="filtro in activos"
+        :key="filtro.clave"
+        clickable
+        icon-right="close"
+        color="dg-fondo-suave"
+        text-color="dg-texto"
+        :aria-label="`Quitar el filtro «${filtro.texto}»`"
+        class="monitoreo-sat__activo boton-presionable"
+        @click="quitarFiltro(filtro.clave)"
+      >
+        <span class="monitoreo-sat__activo-texto">{{ filtro.texto }}</span>
+      </q-chip>
+      <q-btn
+        flat
+        no-caps
+        dense
+        icon="filter_alt_off"
+        label="Limpiar filtros"
+        class="control-touch boton-presionable boton-tonal"
+        @click="limpiarFiltros"
+      />
     </div>
 
     <q-table
@@ -225,8 +280,8 @@
       :grid="$q.screen.width < ANCHO_MINIMO_TABLA"
       hide-pagination
       :rows-per-page-options="[0]"
-      no-data-label="Todavía no hay revisiones. Aparecerán después de la primera descarga del SAT."
-      no-results-label="Ningún cliente coincide con la búsqueda."
+      :no-data-label="mensajeSinFilas"
+      :no-results-label="mensajeSinFilas"
       class="monitoreo-sat__tabla"
     >
       <template #body-cell-constancia="props">
@@ -403,6 +458,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 import ErrorState from '../../../components/ErrorState.vue'
+import FiltrosSat from '../components/FiltrosSat.vue'
 import MotorSatDialog from '../components/MotorSatDialog.vue'
 import SolicitudEfirmaDialog from '../components/SolicitudEfirmaDialog.vue'
 import SolicitudesEfirmaDialog from '../components/SolicitudesEfirmaDialog.vue'
@@ -427,6 +483,13 @@ import {
   revisionesDelHistorial,
   ubicarArchivos,
 } from '../logica/leerCarpeta.js'
+import {
+  FILTROS_SAT_INICIALES,
+  esMismoFiltro,
+  etiquetaEstatus,
+  filtrarClientesSat,
+  filtrosActivos,
+} from '../logica/filtrosSat.js'
 import {
   DIAS_AVISO_EFIRMA,
   efirmaEnRiesgo,
@@ -548,13 +611,32 @@ const ultimaRevision = ref(null)
 const cargando = ref(false)
 const errorCarga = ref(null)
 const busqueda = ref('')
-const soloConAlerta = ref(false)
+const filtros = ref({ ...FILTROS_SAT_INICIALES })
+const mostrarFiltros = ref(false)
+const activos = computed(() => filtrosActivos(filtros.value))
+const hayFiltros = computed(
+  () => activos.value.length > 0 || Boolean((busqueda.value ?? '').trim()),
+)
+const quitarFiltro = (clave) => {
+  filtros.value = { ...filtros.value, [clave]: FILTROS_SAT_INICIALES[clave] }
+}
+const limpiarFiltros = () => {
+  filtros.value = { ...FILTROS_SAT_INICIALES }
+  busqueda.value = ''
+}
+// La tarjeta quita los demás filtros y la búsqueda: así la lista tiene los mismos clientes que su número.
+const filtrarPorTarjeta = (tarjeta) => {
+  const quitar = tarjeta.activa
+  limpiarFiltros()
+  if (!quitar) filtros.value = { ...FILTROS_SAT_INICIALES, ...tarjeta.filtro }
+}
 
 /** Fecha DD-MM-AAAA de la revisión cuando la opinión que se muestra no es de hoy; si es de hoy, null. */
 const fechaOpinionAnterior = (fila) => {
   if (fila.opinion !== 'pendiente' || !fila.opinionResultado) return null
   // Llega como ISO en UTC (o `AAAA-MM-DD HH:mm:ss` local): se lee completa para no cambiar de día por la zona.
-  const f = new Date(String(fila.fechaRevision ?? '').replace(' ', 'T'))
+  // La opinión puede ser de una revisión anterior a la última: su fecha es la propia.
+  const f = new Date(String(fila.fechaOpinion ?? fila.fechaRevision ?? '').replace(' ', 'T'))
   if (Number.isNaN(f.getTime())) return null
   const dos = (n) => String(n).padStart(2, '0')
   return `${dos(f.getDate())}-${dos(f.getMonth() + 1)}-${f.getFullYear()}`
@@ -590,39 +672,56 @@ const tarjetas = computed(() => {
   const lista = filas.value
   const conAlerta = lista.filter(tieneAlerta).length
   const efirma = lista.filter((f) => efirmaEnRiesgo(f.efirmaDias)).length
+  const sinConstancia = lista.filter((f) => f.constancia !== 'hoy').length
+  const sinOpinion = lista.filter((f) => f.opinion === 'pendiente').length
+  const verFaltantes = (n) => (n === 1 ? 'Ver la que falta' : `Ver las ${n} que faltan`)
+  const verClientes = (n) => (n === 1 ? 'Ver el cliente' : 'Ver los clientes')
+  // Una tarjeta sin clientes que mostrar no lleva filtro: no se puede pulsar.
   return [
     { clave: 'clientes', valor: lista.length, etiqueta: 'Clientes' },
     {
       clave: 'constancias',
-      valor: `${lista.filter((f) => f.constancia === 'hoy').length}/${lista.length}`,
+      valor: `${lista.length - sinConstancia}/${lista.length}`,
       etiqueta: 'Constancias de hoy',
+      filtro: sinConstancia > 0 && { falta: 'constancia' },
+      accion: verFaltantes(sinConstancia),
     },
     {
       clave: 'opiniones',
-      valor: `${lista.filter((f) => f.opinion !== 'pendiente').length}/${lista.length}`,
+      valor: `${lista.length - sinOpinion}/${lista.length}`,
       etiqueta: 'Opiniones 32-D de hoy',
+      filtro: sinOpinion > 0 && { falta: 'opinion' },
+      accion: verFaltantes(sinOpinion),
     },
-    { clave: 'alertas', valor: conAlerta, etiqueta: 'Con alerta', alerta: conAlerta > 0 },
+    {
+      clave: 'alertas',
+      valor: conAlerta,
+      etiqueta: 'Con alerta',
+      alerta: conAlerta > 0,
+      filtro: conAlerta > 0 && { alerta: true },
+      accion: verClientes(conAlerta),
+    },
     {
       clave: 'efirma',
       valor: efirma,
       etiqueta: 'e.firma vencida o por vencer',
       alerta: efirma > 0,
+      filtro: efirma > 0 && { efirma: 'riesgo' },
+      accion: verClientes(efirma),
     },
-  ]
+  ].map((t) => ({ ...t, activa: Boolean(t.filtro) && esMismoFiltro(filtros.value, t.filtro) }))
 })
 
-const filasVisibles = computed(() => {
-  const texto = (busqueda.value ?? '').trim().toLowerCase()
-  // Lo urgente primero; al pulsar el encabezado de una columna, la tabla reordena por esa columna.
-  return ordenarPorUrgencia(
-    filas.value.filter(
-      (f) =>
-        (!soloConAlerta.value || tieneAlerta(f)) &&
-        (!texto || f.rfc.toLowerCase().includes(texto) || f.nombre.toLowerCase().includes(texto)),
-    ),
-  )
-})
+// Lo urgente primero; al pulsar el encabezado de una columna, la tabla reordena por esa columna.
+const filasVisibles = computed(() =>
+  ordenarPorUrgencia(filtrarClientesSat(filas.value, filtros.value, busqueda.value)),
+)
+
+const mensajeSinFilas = computed(() =>
+  filas.value.length > 0
+    ? 'Ningún cliente coincide con la búsqueda o los filtros.'
+    : 'Todavía no hay revisiones. Aparecerán después de la primera descarga del SAT.',
+)
 
 // Días de e.firma de menos a más; «Sin dato» al final (`rawSort`: Quasar pondría los vacíos primero).
 const ordenarDiasEfirma = (a, b) => {
@@ -636,12 +735,6 @@ const ANCHO_MINIMO_TABLA = 1280
 
 // Ancho por columna (la tabla usa `table-layout: fixed`); «Cliente» se queda con el resto.
 const ancho = (valor) => ({ style: `width: ${valor}`, headerStyle: `width: ${valor}` })
-
-// El SAT manda el estatus en mayúsculas («REACTIVADO»); se muestra con mayúscula inicial como los chips.
-const etiquetaEstatus = (valor) => {
-  const texto = String(valor ?? '').trim()
-  return texto ? texto.charAt(0) + texto.slice(1).toLowerCase() : '—'
-}
 
 const columnas = [
   { name: 'rfc', label: 'RFC', field: 'rfc', align: 'left', sortable: true, ...ancho('12%') },
@@ -1238,6 +1331,61 @@ onBeforeUnmount(() => {
 .monitoreo-sat__tarjeta--alerta {
   border-color: var(--dg-error-borde-suave);
   background: var(--dg-error-fondo-suave);
+}
+
+.monitoreo-sat__tarjeta-cuerpo {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Tarjeta que filtra la tabla: es un botón, así que se le quita el aspecto propio del navegador. */
+.monitoreo-sat__tarjeta--filtra {
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.monitoreo-sat__tarjeta--filtra:focus-visible {
+  outline: 2px solid var(--dg-acento);
+  outline-offset: 2px;
+}
+
+.monitoreo-sat__tarjeta--activa {
+  border-color: var(--dg-acento);
+  box-shadow: inset 0 0 0 1px var(--dg-acento);
+}
+
+.monitoreo-sat__tarjeta-accion {
+  margin-top: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--dg-acento);
+}
+
+.monitoreo-sat__activos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* La etiqueta se ve de 32 px, pero su área táctil llega a 44 px. */
+.monitoreo-sat__activo {
+  position: relative;
+  max-width: 100%;
+  margin: 6px 0;
+}
+
+.monitoreo-sat__activo::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+
+.monitoreo-sat__activo-texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .monitoreo-sat__cifra {

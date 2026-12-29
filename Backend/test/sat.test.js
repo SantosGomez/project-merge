@@ -326,6 +326,50 @@ describe('SAT: consulta y permisos', () => {
     assert.strictEqual(c.opinionResultado, null);
   });
 
+  // Rebanada 183: un fallo al descargar la 32-D no borra el último resultado conocido.
+  const resumenDe = async (rfc, token = tokenAdmin) =>
+    (await peticion(servidor.puerto, 'GET', '/sat/resumen', undefined, token)).body.revisiones.filter((x) => x.rfc === rfc);
+  const diaDe = (valor) => fechaLocal(new Date(String(valor).replace(' ', 'T'))).slice(0, 10);
+
+  test('si la descarga de hoy falla, se conserva el negativo anterior con su fecha y su PDF', async () => {
+    const rfc = 'ZZT111111KK1';
+    const antes = haceDias(2);
+    const r = await enviar([
+      revision({ rfc, fecha_revision: haceDias(6), opinion: 'positivo' }),
+      revision({ rfc, fecha_revision: antes, opinion: 'negativo' }),
+      revision({ rfc, fecha_revision: ahora(), opinion_ok: false, opinion: '' }),
+    ]);
+    await subirPdf(`/sat/revisiones/${r.body.revisiones[1].id}/pdf/32d`, PDF);
+    const filas = await resumenDe(rfc);
+    assert.strictEqual(filas.length, 1, 'una fila por RFC');
+    const [c] = filas;
+    assert.strictEqual(c.opinion, 'pendiente', 'sigue faltando la de hoy');
+    assert.strictEqual(c.constancia, 'hoy');
+    assert.strictEqual(c.opinionResultado, 'negativo');
+    assert.strictEqual(diaDe(c.fechaOpinion), antes.slice(0, 10));
+    assert.strictEqual(diaDe(c.fechaRevision), ahora().slice(0, 10), 'la fecha de la revisión no cambia');
+    assert.strictEqual(c.tieneOpinion, true, 'el PDF anterior se puede abrir');
+  });
+
+  test('si ya se obtuvo la opinión hoy, un intento posterior fallido no la vuelve pendiente', async () => {
+    const rfc = 'ZZT121212LL2';
+    const hoy = ahora().slice(0, 10);
+    await enviar([
+      revision({ rfc, fecha_revision: `${hoy} 00:00:01`, opinion: 'positivo' }),
+      revision({ rfc, fecha_revision: `${hoy} 23:59:58`, opinion_ok: false, opinion: '' }),
+    ]);
+    const [c] = await resumenDe(rfc);
+    assert.deepStrictEqual([c.opinion, c.opinionResultado], ['positivo', 'positivo']);
+    assert.strictEqual(diaDe(c.fechaOpinion), hoy);
+  });
+
+  test('sin ninguna opinión, no hay fecha ni PDF que mostrar', async () => {
+    const rfc = 'ZZT131313MM3';
+    await enviar([revision({ rfc, opinion_ok: false, opinion: '' })]);
+    const [c] = await resumenDe(rfc);
+    assert.deepStrictEqual([c.opinion, c.opinionResultado, c.fechaOpinion, c.tieneOpinion], ['pendiente', null, null, false]);
+  });
+
   test('los días de la e.firma se cuentan desde su vencimiento contra la fecha de hoy', async () => {
     const rfc = 'ZZT060606FF6';
     const en10 = new Date();

@@ -83,17 +83,25 @@ function filtroCartera(usuario) {
 }
 
 /**
- * Última revisión de cada RFC, con el nombre del catálogo de clientes si existe.
+ * Última revisión de cada RFC, con el nombre del catálogo de clientes si existe y su última opinión 32-D conocida
+ * (`ultima_opinion` y `fecha_opinion`), que puede ser de una revisión anterior si la más reciente no la obtuvo.
  * @param {{ id: number|string, rol: string }} [usuario] - Si es contador o auxiliar, filtra por su cartera.
  * @returns {Promise<Array>} Filas en bruto, ordenadas por nombre.
  */
 async function ultimasRevisiones(usuario = null) {
   const filtro = filtroCartera(usuario);
+  // Con cartera, `pdfVigente` solo entrega PDFs de revisiones ligadas a un cliente propio: el botón sigue la misma regla.
+  const mismoCliente = filtro.sql ? 'AND p.cliente_id = r.cliente_id' : '';
   return query(
-    `SELECT r.*, c.nombre AS cliente_nombre
+    `SELECT r.*, c.nombre AS cliente_nombre, o.opinion AS ultima_opinion, o.fecha_revision AS fecha_opinion,
+            EXISTS (SELECT 1 FROM sat_revisiones p
+                     WHERE p.rfc = r.rfc AND p.opinion_archivo IS NOT NULL ${mismoCliente}) AS hay_pdf_opinion
        FROM sat_revisiones r
        JOIN (SELECT rfc, MAX(fecha_revision) AS fecha FROM sat_revisiones GROUP BY rfc) u
          ON u.rfc = r.rfc AND u.fecha = r.fecha_revision
+       LEFT JOIN (SELECT rfc, MAX(fecha_revision) AS fecha FROM sat_revisiones
+                   WHERE opinion_ok = 1 AND opinion <> '' GROUP BY rfc) uo ON uo.rfc = r.rfc
+       LEFT JOIN sat_revisiones o ON o.rfc = uo.rfc AND o.fecha_revision = uo.fecha
        LEFT JOIN clientes c ON c.id = r.cliente_id
       WHERE 1 = 1 ${filtro.sql}
       ORDER BY COALESCE(NULLIF(r.nombre, ''), c.nombre, r.rfc) ASC, r.rfc ASC`,
@@ -124,13 +132,19 @@ function diasEfirma(fila, hoy) {
   return revisado ? fila.efirma_dias - diasEntre(revisado, diaHoy) : fila.efirma_dias;
 }
 
-/** Convierte una fila de `sat_revisiones` en lo que ve el frontend. */
+/**
+ * Convierte una fila de `sat_revisiones` en lo que ve el frontend. Las del resumen traen además la última opinión
+ * conocida; las del historial no, y usan la suya.
+ */
 function aRevision(fila, hoy) {
   const alertas = lista(fila.alertas);
   const errores = lista(fila.errores);
   const fecha = fila.fecha_revision instanceof Date ? fila.fecha_revision : new Date(fila.fecha_revision);
   const mismoDia = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   const esHoy = mismoDia(fecha, hoy);
+  const propia = fila.opinion_ok && fila.opinion ? fila.opinion : null;
+  const opinionResultado = fila.ultima_opinion || propia;
+  const fechaOpinion = opinionResultado ? fila.fecha_opinion || fila.fecha_revision : null;
   const observaciones = [...alertas, ...errores.filter((e) => !alertas.includes(e))];
   return {
     id: fila.id,
@@ -140,9 +154,10 @@ function aRevision(fila, hoy) {
     fechaRevision: fila.fecha_revision,
     constancia: fila.csf_ok && esHoy ? 'hoy' : 'pendiente',
     estatus: fila.estatus || '—',
-    opinion: fila.opinion_ok && esHoy && fila.opinion ? fila.opinion : 'pendiente',
-    // Último resultado conocido aunque no sea de hoy: un negativo no deja de ser alerta porque el programa no corrió.
-    opinionResultado: fila.opinion_ok && fila.opinion ? fila.opinion : null,
+    opinion: fechaOpinion && mismoDia(new Date(fechaOpinion), hoy) ? opinionResultado : 'pendiente',
+    // Último resultado conocido aunque no sea de hoy: un negativo no deja de ser alerta porque la descarga falló.
+    opinionResultado,
+    fechaOpinion,
     folio32d: fila.folio_32d,
     regimenes: lista(fila.regimenes),
     codigoPostal: fila.codigo_postal,
@@ -150,7 +165,7 @@ function aRevision(fila, hoy) {
     efirmaDias: diasEfirma(fila, hoy),
     observaciones: observaciones.length ? observaciones.join(' · ') : 'Sin novedades',
     tieneConstancia: Boolean(fila.csf_archivo),
-    tieneOpinion: Boolean(fila.opinion_archivo),
+    tieneOpinion: Boolean(fila.opinion_archivo || fila.hay_pdf_opinion),
   };
 }
 
