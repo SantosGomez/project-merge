@@ -232,7 +232,7 @@ describe('vencimientos de cumplimientos (rebanadas 178 y 179)', () => {
     id,
     nombre: `Cliente ${id}`,
     rfc: null,
-    obligaciones: ['Pago provisional de ISR', 'IVA mensual'],
+    obligaciones: ['Pagos Provisionales de ISR', 'Pagos Definitivos de IVA'],
     ...extra,
   })
   const fila = (extra) => ({
@@ -303,7 +303,7 @@ describe('vencimientos de cumplimientos (rebanadas 178 y 179)', () => {
 
   it('ISR, IVA y retenciones salen siempre en una sola «Declaración mensual», aunque alguien los tuviera separados (184)', () => {
     const declaracion = fila({
-      clientes: [cliente(1), cliente(2, { obligaciones: ['IVA mensual'] })],
+      clientes: [cliente(1), cliente(2, { obligaciones: ['Pagos Definitivos de IVA'] })],
     })
     const diot = fila({ obligacion: 'DIOT', clientes: [cliente(1, { obligaciones: ['DIOT'] })] })
     const juntos = vencimientosDeCumplimientos([declaracion, diot], { juntar: false })
@@ -335,9 +335,9 @@ describe('vencimientos de cumplimientos (rebanadas 178 y 179)', () => {
       fila({
         clientes: [
           cliente(1, {
-            obligaciones: ['Pago provisional de ISR', 'Retenciones de ISR/IVA enteradas'],
+            obligaciones: ['Pagos Provisionales de ISR', 'Retenciones de ISR/IVA enteradas'],
           }),
-          cliente(2, { obligaciones: ['IVA mensual'] }),
+          cliente(2, { obligaciones: ['Pagos Definitivos de IVA'] }),
         ],
       }),
     ])

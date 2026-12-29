@@ -18,8 +18,8 @@ const { asignarAuxiliar } = require('../src/models/AuxiliarModel');
  */
 
 const OBLIGACIONES_INICIALES = [
-  'Pago provisional de ISR',
-  'IVA mensual',
+  'Pagos Provisionales de ISR',
+  'Pagos Definitivos de IVA',
   'DIOT',
   'Retenciones de ISR/IVA enteradas',
   'Cuotas IMSS (SUA)',
@@ -163,8 +163,8 @@ describe('GET /cumplimientos/obligaciones', () => {
     assert.deepStrictEqual(
       obligaciones.filter((o) => OBLIGACIONES_INICIALES.includes(o.nombre)).map((o) => [o.seccion, o.nombre]),
       [
-        ['Parte fiscal', 'Pago provisional de ISR'],
-        ['Parte fiscal', 'IVA mensual'],
+        ['Parte fiscal', 'Pagos Provisionales de ISR'],
+        ['Parte fiscal', 'Pagos Definitivos de IVA'],
         ['Parte fiscal', 'Retenciones de ISR/IVA enteradas'],
         ['Parte fiscal', 'DIOT'],
         ['Parte fiscal', 'Balanza de comprobación (contabilidad electrónica)'],

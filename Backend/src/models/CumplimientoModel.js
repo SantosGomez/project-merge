@@ -3,7 +3,7 @@ const { condicionDeElegibles } = require('./ClienteModel');
 const { fechasDeCorte } = require('../utils/semaforoCumplimiento');
 const { fechaLimiteDeCliente, mesDeTrabajo } = require('../utils/fechaLimiteCumplimiento');
 const { entregaAnualDe } = require('../utils/datosCliente');
-const { seccionDe, porSeccion, condicionDeMes, condicionDeCelda } = require('../config/obligaciones');
+const { seccionDe, porSeccion, condicionDeMes, condicionDeCelda, siglasYVigenciaDe } = require('../config/obligaciones');
 
 /**
  * Cumplimientos fiscales (rebanada 104a): catálogo de obligaciones y obligaciones que aplican a cada cliente.
@@ -13,7 +13,8 @@ const { seccionDe, porSeccion, condicionDeMes, condicionDeCelda } = require('../
 
 /**
  * @param {string|null} [periodo] - AAAA-MM: deja solo las que existen en ese periodo (rebanada 148).
- * @returns {Promise<Array<{ id: number, nombre: string, seccion: string, mes_entrega: number|null }>>} Obligaciones activas
+ * @returns {Promise<Array<{ id: number, nombre: string, seccion: string, mes_entrega: number|null, siglas: string|null,
+ *   desde: string|null, hasta: string|null }>>} Obligaciones activas
  *   del catálogo, en el orden de sus secciones (rebanada 146).
  */
 async function listarObligaciones(periodo = null) {
@@ -21,16 +22,26 @@ async function listarObligaciones(periodo = null) {
   const filas = await query(`SELECT o.id, o.nombre, o.mes_entrega FROM cumplimiento_obligaciones o WHERE o.activo = 1${delMes} ORDER BY o.id ASC`);
   return filas
     .sort(porSeccion)
-    .map((fila) => ({ id: fila.id, nombre: fila.nombre, seccion: seccionDe(fila.nombre), mes_entrega: fila.mes_entrega }));
+    .map((fila) => ({
+      id: fila.id,
+      nombre: fila.nombre,
+      seccion: seccionDe(fila.nombre),
+      mes_entrega: fila.mes_entrega,
+      ...siglasYVigenciaDe(fila.nombre),
+    }));
 }
 
 /**
  * Rebanada 121: obligaciones activas con su día límite (día del mes siguiente; null = captura manual), para Ajustes.
- * @returns {Promise<Array<{ id: number, nombre: string, dia_limite: number|null, mes_entrega: number|null }>>}
+ * @returns {Promise<Array<{ id: number, nombre: string, dia_limite: number|null, mes_entrega: number|null,
+ *   desde: string|null, hasta: string|null }>>}
  */
 async function listarObligacionesConDia() {
   const filas = await query('SELECT id, nombre, dia_limite, mes_entrega FROM cumplimiento_obligaciones WHERE activo = 1 ORDER BY id ASC');
-  return filas.map((fila) => ({ id: fila.id, nombre: fila.nombre, dia_limite: fila.dia_limite, mes_entrega: fila.mes_entrega }));
+  return filas.map((fila) => {
+    const { desde, hasta } = siglasYVigenciaDe(fila.nombre);
+    return { id: fila.id, nombre: fila.nombre, dia_limite: fila.dia_limite, mes_entrega: fila.mes_entrega, desde, hasta };
+  });
 }
 
 /**

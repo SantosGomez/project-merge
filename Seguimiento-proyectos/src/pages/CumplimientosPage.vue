@@ -197,8 +197,10 @@
         <!-- Escritorio: una fila por cliente y una columna por obligación. -->
         <q-table
           v-if="!usaTarjetas"
+          :ref="hacerDeslizable"
           flat
           bordered
+          :style="{ '--ancho-tabla': `${anchoTabla}px` }"
           :rows="clientes"
           :columns="columnas"
           row-key="id"
@@ -207,6 +209,7 @@
           hide-pagination
           :pagination="{ rowsPerPage: 0 }"
           class="cumplimientos-page__tabla"
+          :class="{ 'cumplimientos-page__tabla--con-seleccion': modoSeleccion }"
           :aria-label="`Cumplimientos de ${nombreDelMes}`"
           :no-data-label="textoVacio"
           :no-results-label="textoSinResultados"
@@ -230,7 +233,7 @@
                 scope="colgroup"
                 class="cumplimientos-page__seccion cumplimientos-page__inicio-seccion"
               >
-                {{ seccion.nombre }}
+                <span class="cumplimientos-page__seccion-nombre">{{ seccion.nombre }}</span>
               </q-th>
               <q-th
                 v-if="puedeEditar"
@@ -251,7 +254,12 @@
                   'cumplimientos-page__inicio-seccion': iniciosDeSeccion.has(obligacion.id),
                 }"
               >
-                {{ obligacion.nombre }}
+                <template v-if="obligacion.siglas">
+                  <span aria-hidden="true">{{ obligacion.siglas }}</span>
+                  <span class="sr-only">{{ obligacion.nombre }}</span>
+                  <q-tooltip>{{ obligacion.nombre }}</q-tooltip>
+                </template>
+                <template v-else>{{ obligacion.nombre }}</template>
               </q-th>
             </q-tr>
           </template>
@@ -517,11 +525,13 @@ import {
  */
 
 const POR_PAGINA = 10
-// La tabla lleva una columna por obligación: por debajo de este ancho no cabe sin desbordar y se usan tarjetas.
+// Por debajo de este ancho se usan tarjetas en lugar de la tabla.
 const ANCHO_MINIMO_TABLA = 1360
-// En el mes con obligaciones anuales (148) hay más de ocho; con la columna de selección hace falta más ancho.
-const ANCHO_MINIMO_TABLA_LLENA = 1440
-const OBLIGACIONES_SIN_APRETAR = 8
+// Anchos de las columnas. Si las obligaciones no caben, la tabla se desliza de lado dentro de su recuadro (187).
+const ANCHO_COLUMNA_OBLIGACION = 104
+const ANCHO_COLUMNA_CLIENTE = 190
+const ANCHO_COLUMNA_ACCIONES = 106
+const ANCHO_COLUMNA_SELECCION = 88
 const DURACION_RESALTADO_MS = 1500
 
 const $q = useQuasar()
@@ -532,10 +542,7 @@ const session = useSessionStore()
 // Solo el administrador ve todos los clientes; el backend aplica la misma regla a `contadorId` y a `totales`.
 const veTodos = computed(() => session.esAdministrador)
 const puedeEditar = computed(() => nivelEn(session, 'seguimiento', 'cumplimientos') === 'edicion')
-const usaTarjetas = computed(() => {
-  const llena = modoSeleccion.value && obligacionesEnOrden.value.length > OBLIGACIONES_SIN_APRETAR
-  return $q.screen.width < (llena ? ANCHO_MINIMO_TABLA_LLENA : ANCHO_MINIMO_TABLA)
-})
+const usaTarjetas = computed(() => $q.screen.width < ANCHO_MINIMO_TABLA)
 
 // El aviso del mes anterior (119) abre esta pantalla con `?periodo=AAAA-MM`; si no es un mes válido se ignora.
 const PERIODO_VALIDO = /^\d{4}-(0[1-9]|1[0-2])$/
@@ -646,6 +653,21 @@ const columnas = computed(() => [
   })),
   ...(puedeEditar.value ? [{ name: 'acciones', label: 'Acciones', align: 'left' }] : []),
 ])
+
+const anchoTabla = computed(
+  () =>
+    ANCHO_COLUMNA_CLIENTE +
+    obligacionesEnOrden.value.length * ANCHO_COLUMNA_OBLIGACION +
+    (puedeEditar.value ? ANCHO_COLUMNA_ACCIONES : 0) +
+    (modoSeleccion.value ? ANCHO_COLUMNA_SELECCION : 0),
+)
+// El área que se desliza la crea Quasar: se le da foco para recorrerla con las flechas del teclado.
+const hacerDeslizable = (tabla) => {
+  const area = tabla?.$el.querySelector('.q-table__middle')
+  area?.setAttribute('tabindex', '0')
+  area?.setAttribute('role', 'region')
+  area?.setAttribute('aria-label', 'Tabla de cumplimientos, se desliza de lado')
+}
 
 const celdaDe = (cliente, obligacionId) =>
   cliente.obligaciones.find((celda) => celda.obligacion_id === obligacionId) ?? null
@@ -993,13 +1015,46 @@ onBeforeUnmount(() => {
   border-radius: 12px;
 }
 
-/* La tabla ocupa el ancho disponible y reparte las columnas: nada se sale de la pantalla. */
+/* La tabla ocupa el ancho disponible y reparte las columnas; si no caben, se desliza dentro de su recuadro. */
 .cumplimientos-page__tabla :deep(table) {
   width: 100%;
+  min-width: var(--ancho-tabla);
   table-layout: fixed;
 }
 
+.cumplimientos-page__tabla :deep(.q-table__middle:focus-visible) {
+  outline: 3px solid var(--dg-foco);
+  outline-offset: -3px;
+}
+
+/* Al deslizar de lado, Seleccionar, Cliente y Acciones quedan a la vista, con fondo propio. */
+.cumplimientos-page__tabla :deep(.cumplimientos-page__celda--seleccion),
+.cumplimientos-page__tabla :deep(.cumplimientos-page__celda--cliente),
+.cumplimientos-page__tabla :deep(.cumplimientos-page__celda--acciones) {
+  position: sticky;
+  z-index: 2;
+  background: var(--dg-superficie);
+}
+
+.cumplimientos-page__tabla :deep(.cumplimientos-page__celda--seleccion),
+.cumplimientos-page__tabla :deep(.cumplimientos-page__celda--cliente) {
+  left: 0;
+  /* Con el zoom de la pantalla, por la orilla se asomaba una raya de lo que pasa debajo. */
+  box-shadow: -1px 0 0 var(--dg-superficie);
+}
+
+.cumplimientos-page__tabla--con-seleccion :deep(.cumplimientos-page__celda--cliente) {
+  left: 88px;
+}
+
+.cumplimientos-page__tabla :deep(.cumplimientos-page__celda--acciones) {
+  right: 0;
+  box-shadow: 1px 0 0 var(--dg-superficie);
+}
+
 .cumplimientos-page__encabezado {
+  /* Contiene el texto para lectores de pantalla: sin esto ensancharía la página. */
+  position: relative;
   /* El mismo relleno lateral que las celdas: en febrero hay una columna más y las palabras largas se cortaban. */
   padding-inline: 6px;
   white-space: normal;
@@ -1015,6 +1070,16 @@ onBeforeUnmount(() => {
   font-size: 0.8125rem;
   font-weight: 700;
   color: var(--dg-texto);
+}
+
+/* El nombre de la sección acompaña al deslizar, junto a la columna fija de Cliente. */
+.cumplimientos-page__seccion-nombre {
+  position: sticky;
+  left: 196px;
+}
+
+.cumplimientos-page__tabla--con-seleccion .cumplimientos-page__seccion-nombre {
+  left: 284px;
 }
 
 .cumplimientos-page__tabla :deep(.cumplimientos-page__inicio-seccion) {

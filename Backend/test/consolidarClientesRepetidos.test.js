@@ -936,7 +936,7 @@ describe('rebanada 56e: consolidar clientes repetidos', () => {
 
     test('las fechas límite automáticas quedan como las del cliente fusionado; las capturadas a mano no se mueven', async () => {
       const contador = await crearUsuarioDePrueba('contador');
-      const obligaciones = await query("SELECT id, nombre, dia_limite FROM cumplimiento_obligaciones WHERE nombre IN ('IVA mensual', 'DIOT') ORDER BY id");
+      const obligaciones = await query("SELECT id, nombre, dia_limite FROM cumplimiento_obligaciones WHERE nombre IN ('Pagos Definitivos de IVA', 'DIOT') ORDER BY id");
       const [una, otra] = obligaciones.map((fila) => ({ ...fila, dia_limite: 17 }));
       const originales = obligaciones.map((fila) => [fila.dia_limite, fila.id]);
       const insertar = async (clienteId, obligacion, fecha, usuarioId = null) =>

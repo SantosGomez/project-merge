@@ -35,7 +35,7 @@ const ruta = (extra = '') => `/cumplimientos?periodo=${PERIODO}&limite=100&q=${P
 async function crearCliente(letra, celdas) {
   const cliente = await crearClienteDePrueba(cuentas.contador.id);
   await query('UPDATE clientes SET nombre = ? WHERE id = ?', [`${PREFIJO}${letra}`, cliente.id]);
-  for (const nombre of ['IVA mensual', 'DIOT', 'Pago provisional de ISR']) {
+  for (const nombre of ['Pagos Definitivos de IVA', 'DIOT', 'Pagos Provisionales de ISR']) {
     await query('INSERT INTO cliente_obligaciones (cliente_id, obligacion_id) VALUES (?, ?)', [cliente.id, idObligacion(nombre)]);
   }
   for (const [nombre, estado, fecha] of celdas) {
@@ -62,13 +62,13 @@ before(async () => {
   catalogo = (await pedir('administrador', '/cumplimientos/obligaciones')).body.obligaciones;
 
   // a: la más cercana es 10 de junio (IVA); la de ISR es posterior.
-  await crearCliente('a', [['Pago provisional de ISR', 'pendiente', '2026-06-20'], ['IVA mensual', 'pendiente', '2026-06-10']]);
+  await crearCliente('a', [['Pagos Provisionales de ISR', 'pendiente', '2026-06-20'], ['Pagos Definitivos de IVA', 'pendiente', '2026-06-10']]);
   // b: la fecha más temprana (1 de junio) ya está presentada y no cuenta; queda la del 15 de junio en proceso.
-  await crearCliente('b', [['Pago provisional de ISR', 'presentado', '2026-06-01'], ['IVA mensual', 'en_proceso', '2026-06-15']]);
+  await crearCliente('b', [['Pagos Provisionales de ISR', 'presentado', '2026-06-01'], ['Pagos Definitivos de IVA', 'en_proceso', '2026-06-15']]);
   // c: obligación abierta sin fecha, no cuenta.
-  await crearCliente('c', [['IVA mensual', 'en_proceso', null]]);
+  await crearCliente('c', [['Pagos Definitivos de IVA', 'en_proceso', null]]);
   // d: solo celdas cumplidas o que no aplican.
-  await crearCliente('d', [['Pago provisional de ISR', 'pagado', '2026-06-02'], ['DIOT', 'no_aplica', '2026-06-03']]);
+  await crearCliente('d', [['Pagos Provisionales de ISR', 'pagado', '2026-06-02'], ['DIOT', 'no_aplica', '2026-06-03']]);
   // e: empata con «a» el 10 de junio.
   await crearCliente('e', [['DIOT', 'pendiente', '2026-06-10']]);
 });

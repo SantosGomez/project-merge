@@ -1349,6 +1349,17 @@ async function migrarCumplimientos() {
       CONSTRAINT fk_cumplimientos_historial_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
   `);
+  // Rebanada 187: ISR e IVA se renombran en su misma fila (conservan clientes, celdas, historial y día límite), antes de
+  // insertar el catálogo. Si ya existen los dos nombres (se volvió a la versión anterior), el viejo queda inactivo.
+  for (const [anterior, nuevo] of OBLIGACIONES_RENOMBRADAS) {
+    const [yaRenombrada] = await query('SELECT id FROM cumplimiento_obligaciones WHERE nombre = ?', [nuevo]);
+    await query(
+      yaRenombrada
+        ? 'UPDATE cumplimiento_obligaciones SET activo = 0 WHERE nombre = ? AND activo = 1'
+        : 'UPDATE cumplimiento_obligaciones SET nombre = ? WHERE nombre = ?',
+      yaRenombrada ? [anterior] : [nuevo, anterior]
+    );
+  }
   for (const nombre of OBLIGACIONES_INICIALES) {
     await query('INSERT IGNORE INTO cumplimiento_obligaciones (nombre) VALUES (?)', [nombre]);
   }
@@ -1409,22 +1420,42 @@ async function migrarCumplimientos() {
   for (const [nombre, mesEntrega] of [['Estímulos de transporte', null], ['Avisos de transporte', 3]]) {
     await query('INSERT IGNORE INTO cumplimiento_obligaciones (nombre, dia_limite, mes_entrega) VALUES (?, 17, ?)', [nombre, mesEntrega]);
   }
+  // Rebanada 187: las retenciones separadas nacen con el día límite que tenga la junta en ese momento; a nadie se le asignan.
+  for (const nombre of RETENCIONES_SEPARADAS) {
+    await query(
+      `INSERT IGNORE INTO cumplimiento_obligaciones (nombre, dia_limite)
+       SELECT ?, dia_limite FROM cumplimiento_obligaciones WHERE nombre = 'Retenciones de ISR/IVA enteradas'`,
+      [nombre]
+    );
+  }
 }
 
 // Día 17 del mes siguiente (pagos provisionales, DIOT, retenciones y cuotas del IMSS). Las demás obligaciones quedan
 // sin día porque su fecha depende del caso (estado, régimen, RFC) y el despacho las captura a mano.
 const DIAS_LIMITE_INICIALES = {
-  'Pago provisional de ISR': 17,
-  'IVA mensual': 17,
+  'Pagos Provisionales de ISR': 17,
+  'Pagos Definitivos de IVA': 17,
   DIOT: 17,
   'Retenciones de ISR/IVA enteradas': 17,
   'Cuotas IMSS (SUA)': 17,
 };
 
+// Rebanada 187: nombre anterior y nuevo.
+const OBLIGACIONES_RENOMBRADAS = [
+  ['Pago provisional de ISR', 'Pagos Provisionales de ISR'],
+  ['IVA mensual', 'Pagos Definitivos de IVA'],
+];
+const RETENCIONES_SEPARADAS = [
+  'Pagos Definitivos de IVA Retenciones',
+  'Pagos Definitivos de ISR Retenciones por Sueldos y Salarios',
+  'Pagos Definitivos de ISR Retenciones por Asimilables a Salarios',
+  'Pagos Definitivos de ISR Retenciones por Servicios Profesionales/RESICO',
+  'Pagos Definitivos de ISR Retenciones por Arrendamientos',
+];
 // Catálogo inicial de obligaciones mensuales (el despacho valida fechas y reglas fiscales antes de usarlo en serio).
 const OBLIGACIONES_INICIALES = [
-  'Pago provisional de ISR',
-  'IVA mensual',
+  'Pagos Provisionales de ISR',
+  'Pagos Definitivos de IVA',
   'DIOT',
   'Retenciones de ISR/IVA enteradas',
   'Cuotas IMSS (SUA)',

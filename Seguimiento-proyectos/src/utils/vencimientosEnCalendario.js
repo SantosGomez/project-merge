@@ -123,8 +123,13 @@ const clientesDeCumplimiento = ({ clientes }) =>
 
 // Nombre corto de los impuestos de la declaración, en el orden en que se muestran.
 const IMPUESTOS_DE_LA_DECLARACION = {
-  'Pago provisional de ISR': 'ISR',
-  'IVA mensual': 'IVA',
+  'Pagos Provisionales de ISR': 'ISR',
+  'Pagos Definitivos de IVA': 'IVA',
+  'Pagos Definitivos de IVA Retenciones': 'IVA RET',
+  'Pagos Definitivos de ISR Retenciones por Sueldos y Salarios': 'ISR RET S&S',
+  'Pagos Definitivos de ISR Retenciones por Asimilables a Salarios': 'ISR RET ASIM',
+  'Pagos Definitivos de ISR Retenciones por Servicios Profesionales/RESICO': 'ISR RET SP',
+  'Pagos Definitivos de ISR Retenciones por Arrendamientos': 'ISR RET ARREND',
   'Retenciones de ISR/IVA enteradas': 'Retenciones',
 }
 

@@ -90,7 +90,8 @@ before(async () => {
   }
   await asignarAuxiliar(cuentas.contadorA.id, cuentas.auxiliar.id);
   // Rebanada 148: sin las anuales, que solo existen en su mes (mayo no lo es).
-  obligaciones = (await pedir('administrador', 'GET', '/cumplimientos/obligaciones')).body.obligaciones.filter((o) => !o.mes_entrega);
+  // Rebanada 187: las separadas empiezan en 2026-12; el periodo de estas pruebas es anterior.
+  obligaciones = (await pedir('administrador', 'GET', '/cumplimientos/obligaciones')).body.obligaciones.filter((o) => !o.mes_entrega && !o.desde);
 });
 
 afterEach(restablecer);

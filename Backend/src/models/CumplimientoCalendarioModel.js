@@ -1,7 +1,7 @@
 const { query } = require('../config/db');
 const { condicionDeElegibles } = require('./ClienteModel');
 const { fechaLimiteDeCliente, mesDeTrabajo } = require('../utils/fechaLimiteCumplimiento');
-const { condicionDeCelda, declaracionDe, porSeccion } = require('../config/obligaciones');
+const { condicionDeCelda, condicionDeVigencia, declaracionDe, porSeccion } = require('../config/obligaciones');
 
 /**
  * Rebanada 178: fechas límite de los cumplimientos sin terminar, para «Mi Calendario». Solo lee: las celdas que faltan
@@ -40,6 +40,7 @@ function celdasGuardadas(desde, hastaExclusivo, condicion) {
      JOIN cumplimiento_obligaciones o ON o.id = cu.obligacion_id AND o.activo = 1
      WHERE cu.estado IN ('pendiente', 'en_proceso') AND cu.fecha_limite >= ? AND cu.fecha_limite < ?
        AND COALESCE(o.mes_entrega, clientes.anual_mes, ${mesDeEntrega}) = ${mesDeEntrega}
+       AND ${condicionDeVigencia('cu.periodo')}
        AND ${condicion.sql}`,
     [desde, hastaExclusivo, ...condicion.params]
   );

@@ -27,9 +27,10 @@ const ultimoDia = (mes) => new Date(Number(mes.slice(0, 4)), Number(mes.slice(5)
 const TRABAJO = mesDeTrabajo();
 const FUTURO = desplazar(TRABAJO, 3);
 const PASADO = desplazar(TRABAJO, -4);
-const ISR = 'Pago provisional de ISR';
-const IVA = 'IVA mensual';
-const RETENCIONES = 'Retenciones de ISR/IVA enteradas';
+const ISR = 'Pagos Provisionales de ISR';
+const IVA = 'Pagos Definitivos de IVA';
+// Rebanada 187: la retención junta llega hasta noviembre de 2026; después se usa una de las separadas.
+const RETENCIONES = TRABAJO >= '2026-12' ? 'Pagos Definitivos de IVA Retenciones' : 'Retenciones de ISR/IVA enteradas';
 const DIOT = 'DIOT';
 const DECLARACION = 'Declaración mensual';
 const IMSS = 'Cuotas IMSS (SUA)';

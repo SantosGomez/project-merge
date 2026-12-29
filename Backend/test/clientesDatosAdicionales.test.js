@@ -80,7 +80,7 @@ describe('reglas de los datos adicionales', () => {
   });
 
   test('fecha límite de un cliente anual: exacta, sin días por RFC, y 29 de febrero con su último día', () => {
-    const iva = { nombre: 'IVA mensual', dia_limite: 17, mes_entrega: null };
+    const iva = { nombre: 'Pagos Definitivos de IVA', dia_limite: 17, mes_entrega: null };
     const anual = (anual_mes, anual_dia) => ({ rfc: RFC_MORAL, dictaminada: 0, anual_mes, anual_dia });
     // El 31 de marzo de 2029 es sábado: no se recorre.
     assert.strictEqual(fechaLimiteDeCliente('2029-02', iva, anual(3, 31)), '2029-03-31');
@@ -242,7 +242,7 @@ describe('datos adicionales en la API', () => {
   test('un cliente anual solo tiene obligaciones en su mes de entrega, con su fecha exacta', async () => {
     const enSuMes = await crear({ rfc: RFC_MORAL, entrega_anual: `${dos(MES)}-15` });
     const enOtro = await crear({ entrega_anual: `${dos(OTRO_MES)}-15` });
-    for (const { id } of [enSuMes, enOtro]) await asignar(id, 'IVA mensual', 'ISN (impuesto sobre nómina)');
+    for (const { id } of [enSuMes, enOtro]) await asignar(id, 'Pagos Definitivos de IVA', 'ISN (impuesto sobre nómina)');
 
     const conCeldas = await enTablero(enSuMes);
     assert.strictEqual(conCeldas.entrega_anual, `${dos(MES)}-15`);
@@ -252,7 +252,7 @@ describe('datos adicionales en la API', () => {
     assert.deepStrictEqual(await query('SELECT id FROM cumplimientos WHERE cliente_id = ?', [enOtro.id]), []);
 
     // Fuera de su mes tampoco se captura, ni en lote.
-    const iva = await obligacion('IVA mensual');
+    const iva = await obligacion('Pagos Definitivos de IVA');
     const cuerpo = { periodo: PERIODO, obligacion_id: iva, estado: 'presentado', cliente_ids: [enSuMes.id, enOtro.id] };
     const masivo = await pedir('administrador', 'POST', '/cumplimientos/masivo', cuerpo);
     assert.strictEqual(masivo.body.actualizados, 1, JSON.stringify(masivo.body));
@@ -261,7 +261,7 @@ describe('datos adicionales en la API', () => {
 
   test('al cambiar entre mensual y anual se corrige lo pendiente y no se borra nada', async () => {
     const cliente = await crear();
-    await asignar(cliente.id, 'IVA mensual', 'DIOT');
+    await asignar(cliente.id, 'Pagos Definitivos de IVA', 'DIOT');
     const mensual = (await enTablero(cliente)).obligaciones.map((o) => o.fecha_limite);
     const diot = await obligacion('DIOT');
     const capturada = await pedir('administrador', 'PUT', `/cumplimientos/clientes/${cliente.id}/obligaciones/${diot}/${PERIODO}`, { estado: 'en_proceso' });
@@ -290,10 +290,10 @@ describe('datos adicionales en la API', () => {
 
   test('«Avisos de transporte» conserva marzo aunque el cliente anual entregue en otro mes', async () => {
     const cliente = await crear({ entrega_anual: '06-30' });
-    await asignar(cliente.id, 'IVA mensual', 'Avisos de transporte');
+    await asignar(cliente.id, 'Pagos Definitivos de IVA', 'Avisos de transporte');
     const nombres = async (periodo) => (await enTablero(cliente, periodo)).obligaciones.map((o) => o.nombre);
     assert.deepStrictEqual(await nombres('2026-02'), ['Avisos de transporte']);
-    assert.deepStrictEqual(await nombres('2026-05'), ['IVA mensual']);
+    assert.deepStrictEqual(await nombres('2026-05'), ['Pagos Definitivos de IVA']);
     assert.deepStrictEqual(await nombres('2026-06'), []);
   });
 

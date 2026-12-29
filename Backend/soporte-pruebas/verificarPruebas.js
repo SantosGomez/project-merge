@@ -52,6 +52,7 @@ const MINIMOS = {
   'claveAutomatica.test.js': 11,
   'clientesDatosAdicionales.test.js': 16,
   'cumplimientosBase.test.js': 19,
+  'cumplimientosRetenciones.test.js': 8,
   'sat.test.js': 36,
   'rhSolicitudes.test.js': 36,
   'rhEncargado.test.js': 25,

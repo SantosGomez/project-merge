@@ -66,7 +66,8 @@ before(async () => {
     tokens[quien] = await iniciarSesion(servidor.puerto, cuentas[quien].correo, cuentas[quien].password);
   }
   await asignarAuxiliar(cuentas.contador.id, cuentas.auxiliar.id);
-  obligaciones = (await pedir('administrador', 'GET', '/cumplimientos/obligaciones')).body.obligaciones;
+  // Rebanada 187: las separadas empiezan en 2026-12; el periodo de estas pruebas es anterior.
+  obligaciones = (await pedir('administrador', 'GET', '/cumplimientos/obligaciones')).body.obligaciones.filter((o) => !o.desde);
 });
 
 beforeEach(() => {
@@ -463,8 +464,8 @@ describe('Notificación de un solo cumplimiento (147b)', () => {
   const una = (posicion, motivo) => ({ obligacion_id: obligaciones[posicion].id, motivo });
 
   test('cada motivo avisa solo de esa obligación, sin observaciones', async () => {
-    const isr = posicionDe('Pago provisional de ISR');
-    const iva = posicionDe('IVA mensual');
+    const isr = posicionDe('Pagos Provisionales de ISR');
+    const iva = posicionDe('Pagos Definitivos de IVA');
     const cliente = await clienteCon(cuentas.contador.id, [isr, iva]);
     await capturar(cliente, isr, 'en_proceso', { limite: '2026-06-18', observaciones: 'nota interna secreta' });
     const casos = [

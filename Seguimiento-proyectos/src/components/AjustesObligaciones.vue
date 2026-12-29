@@ -45,6 +45,9 @@
           <q-item-label v-if="fila.mesEntrega" caption>{{
             textoDeEntregaAnual(fila.mesEntrega)
           }}</q-item-label>
+          <q-item-label v-if="fila.desde || fila.hasta" caption>{{
+            textoDeVigencia(fila)
+          }}</q-item-label>
           <q-item-label caption>{{ textoDelDia(fila) }}</q-item-label>
         </q-item-section>
         <q-item-section class="ajustes-obligaciones__campo-seccion">
@@ -100,7 +103,7 @@ import EmptyState from './EmptyState.vue'
 import ErrorState from './ErrorState.vue'
 import { cambiarDiaLimite, obtenerObligacionesConDia } from '../services/cumplimientosService.js'
 import { SCREEN_STATES, screenState } from '../utils/screenState.js'
-import { textoDeEntregaAnual } from '../utils/semaforoCumplimiento.js'
+import { textoDeEntregaAnual, textoDeVigencia } from '../utils/semaforoCumplimiento.js'
 
 /*
  * Pestaña «Obligaciones» de Ajustes (rebanada 121): cambia el día límite de cada obligación activa de
@@ -124,6 +127,8 @@ const aFila = (obligacion) =>
     id: obligacion.id,
     nombre: obligacion.nombre,
     mesEntrega: obligacion.mes_entrega ?? null,
+    desde: obligacion.desde ?? null,
+    hasta: obligacion.hasta ?? null,
     guardado: obligacion.dia_limite ?? null,
     texto: obligacion.dia_limite === null ? '' : String(obligacion.dia_limite),
     error: null,

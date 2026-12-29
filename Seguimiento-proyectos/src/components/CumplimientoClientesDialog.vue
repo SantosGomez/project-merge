@@ -25,6 +25,7 @@
           bordered
           separator
           class="cumplimiento-clientes__lista"
+          :class="{ 'cumplimiento-clientes__lista--apilada': apilada }"
           tabindex="0"
           aria-label="Clientes pendientes"
         >
@@ -103,6 +104,12 @@ const props = defineProps({
 })
 
 const destino = computed(() => destinoDeVencimiento(props.vencimiento))
+
+// Con más de tres impuestos ya no caben en columnas: cada cliente muestra solo los que le faltan, en su propia línea.
+const apilada = computed(() => {
+  const [primero] = props.vencimiento.clientes
+  return !!primero && impuestosDeCliente(props.vencimiento, primero).length > 3
+})
 
 const textoVence = computed(() => {
   const { vence, vencido } = props.vencimiento
@@ -193,6 +200,22 @@ const textoPendientes = computed(() => {
 
 .cumplimiento-clientes__impuesto--sin-falta {
   visibility: hidden;
+}
+
+/* Muchos impuestos (187): en cualquier ancho, en su propia línea y solo los que faltan. */
+.cumplimiento-clientes__lista--apilada .cumplimiento-clientes__fila {
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cumplimiento-clientes__lista--apilada .cumplimiento-clientes__impuestos {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  padding-left: 0;
+}
+
+.cumplimiento-clientes__lista--apilada .cumplimiento-clientes__impuesto--sin-falta {
+  display: none;
 }
 
 /* Celular: los impuestos bajan a su propia línea y ya no hay columnas que alinear. */

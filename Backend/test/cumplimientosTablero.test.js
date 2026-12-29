@@ -76,7 +76,8 @@ before(async () => {
     tokens[quien] = await iniciarSesion(servidor.puerto, cuentas[quien].correo, cuentas[quien].password);
   }
   await asignarAuxiliar(cuentas.contador.id, cuentas.auxiliar.id);
-  obligaciones = (await pedir('administrador', 'GET', '/cumplimientos/obligaciones')).body.obligaciones;
+  // Rebanada 187: las separadas empiezan en 2026-12; el periodo de estas pruebas es anterior.
+  obligaciones = (await pedir('administrador', 'GET', '/cumplimientos/obligaciones')).body.obligaciones.filter((o) => !o.desde);
 });
 
 afterEach(restablecer);

@@ -89,7 +89,7 @@ before(async () => {
     tokens[quien] = await iniciarSesion(servidor.puerto, cuentas[quien].correo, cuentas[quien].password);
   }
   const catalogo = (await pedir('administrador', '/cumplimientos/obligaciones')).body.obligaciones;
-  iva = catalogo.find((o) => o.nombre === 'IVA mensual');
+  iva = catalogo.find((o) => o.nombre === 'Pagos Definitivos de IVA');
   diot = catalogo.find((o) => o.nombre === 'DIOT');
 });
 
@@ -142,7 +142,7 @@ describe('GET /cumplimientos/exportar', () => {
     const [encabezado] = leerCsv(r.body);
     assert.deepStrictEqual(encabezado.slice(0, 3), ['Cliente', 'RFC', 'Contador']);
     // Rebanada 148: las anuales solo salen en su mes, y mayo no es el suyo.
-    const catalogo = (await pedir('contador', '/cumplimientos/obligaciones')).body.obligaciones.filter((o) => !o.mes_entrega);
+    const catalogo = (await pedir('contador', '/cumplimientos/obligaciones')).body.obligaciones.filter((o) => !o.mes_entrega && !o.desde);
     assert.strictEqual(encabezado.length, 3 + catalogo.length * 2);
     assert.strictEqual(encabezado[3], catalogo[0].nombre);
     assert.strictEqual(encabezado[4], `${catalogo[0].nombre}: semáforo`);
@@ -161,8 +161,8 @@ describe('GET /cumplimientos/exportar', () => {
     assert.strictEqual(fila[1], 'AAA010101AAA');
     assert.strictEqual(fila[2], cuentas.contador.nombre);
     const columna = (nombre) => encabezado.indexOf(nombre);
-    assert.strictEqual(fila[columna('IVA mensual')], 'Pendiente (17-06-2026)');
-    assert.strictEqual(fila[columna('IVA mensual: semáforo')], 'Vencido');
+    assert.strictEqual(fila[columna('Pagos Definitivos de IVA')], 'Pendiente (17-06-2026)');
+    assert.strictEqual(fila[columna('Pagos Definitivos de IVA: semáforo')], 'Vencido');
     assert.strictEqual(fila[columna('DIOT')], 'Presentado (17-06-2026)');
     assert.strictEqual(fila[columna('DIOT: semáforo')], 'Cumplido');
   });
@@ -172,8 +172,8 @@ describe('GET /cumplimientos/exportar', () => {
     const r = await exportar('contador');
     const filas = leerCsv(r.body);
     const fila = filas.find((f) => f[0] === a.nombre);
-    assert.strictEqual(fila[filas[0].indexOf('IVA mensual')], 'Pendiente');
-    assert.strictEqual(fila[filas[0].indexOf('IVA mensual: semáforo')], 'Sin fecha');
+    assert.strictEqual(fila[filas[0].indexOf('Pagos Definitivos de IVA')], 'Pendiente');
+    assert.strictEqual(fila[filas[0].indexOf('Pagos Definitivos de IVA: semáforo')], 'Sin fecha');
     assert.strictEqual(fila[filas[0].indexOf('DIOT')], '');
     assert.strictEqual(fila[filas[0].indexOf('DIOT: semáforo')], '');
   });

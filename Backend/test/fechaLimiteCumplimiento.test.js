@@ -48,7 +48,7 @@ describe('calcularFechaLimite', () => {
 });
 
 describe('fechaLimiteDeCliente (rebanada 146)', () => {
-  const isr = { nombre: 'Pago provisional de ISR', dia_limite: 17 };
+  const isr = { nombre: 'Pagos Provisionales de ISR', dia_limite: 17 };
   const rfcCon = (digito) => `ZZT01010${digito}AA1`;
   const de = (obligacion, rfc, dictaminada = false) => fechaLimiteDeCliente('2026-11', obligacion, { rfc, dictaminada });
 
@@ -65,7 +65,7 @@ describe('fechaLimiteDeCliente (rebanada 146)', () => {
   });
 
   test('solo ISR, IVA, retenciones y DIOT suman días', () => {
-    const conDias = ['Pago provisional de ISR', 'IVA mensual', 'Retenciones de ISR/IVA enteradas', 'DIOT'];
+    const conDias = ['Pagos Provisionales de ISR', 'Pagos Definitivos de IVA', 'Retenciones de ISR/IVA enteradas', 'DIOT', 'Pagos Definitivos de IVA Retenciones', 'Pagos Definitivos de ISR Retenciones por Arrendamientos'];
     const sinDias = ['Cuotas IMSS (SUA)', 'ISN (impuesto sobre nómina)', 'Balanza de comprobación (contabilidad electrónica)', 'Otra'];
     for (const nombre of conDias) assert.strictEqual(de({ nombre, dia_limite: 17 }, rfcCon(1)), '2026-12-18', nombre);
     for (const nombre of sinDias) assert.strictEqual(de({ nombre, dia_limite: 17 }, rfcCon(1)), '2026-12-17', nombre);

@@ -222,18 +222,35 @@ const MESES = [
 
 /**
  * Obligaciones que existen en un periodo (rebanada 148): una anual solo en el que se entrega en su mes, que es el
- * siguiente al periodo (misma regla que aplica el backend).
- * @param {Array<{ mes_entrega?: number|null }>} obligaciones
+ * siguiente al periodo, y solo dentro de su vigencia (`desde` y `hasta`, rebanada 187). Misma regla que el backend.
+ * @param {Array<{ mes_entrega?: number|null, desde?: string|null, hasta?: string|null }>} obligaciones
  * @param {string} periodo - AAAA-MM.
  */
 export const obligacionesDelMes = (obligaciones, periodo) => {
   const mesDeEntrega = (Number(periodo.slice(5, 7)) % 12) + 1
-  return obligaciones.filter((o) => !o.mes_entrega || o.mes_entrega === mesDeEntrega)
+  return obligaciones.filter(
+    (o) =>
+      (!o.mes_entrega || o.mes_entrega === mesDeEntrega) &&
+      (!o.desde || periodo >= o.desde) &&
+      (!o.hasta || periodo <= o.hasta),
+  )
 }
 
 /** @returns {string} Aviso bajo una obligación anual; vacío si es de cada mes. */
 export const textoDeEntregaAnual = (mesEntrega) =>
   mesEntrega ? `Una vez al año: se entrega en ${MESES[mesEntrega - 1]}` : ''
+
+/** «diciembre de 2026» a partir de un AAAA-MM. */
+const mesYAnio = (periodo) => `${MESES[Number(periodo.slice(5, 7)) - 1]} de ${periodo.slice(0, 4)}`
+
+/**
+ * Aviso bajo una obligación con vigencia (rebanada 187); vacío si existe siempre.
+ * @param {{ desde?: string|null, hasta?: string|null }} obligacion
+ */
+export const textoDeVigencia = ({ desde, hasta }) => {
+  if (desde) return `Desde ${mesYAnio(desde)}`
+  return hasta ? `Hasta ${mesYAnio(hasta)}` : ''
+}
 
 /** Lo que va en lugar del id de una persona para los clientes que no lleva ningún contador ni auxiliar (154). */
 export const SIN_ASIGNAR = 'sin-asignar'

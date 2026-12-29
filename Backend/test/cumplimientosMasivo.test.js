@@ -60,7 +60,7 @@ before(async () => {
     tokens[quien] = await iniciarSesion(servidor.puerto, cuentas[quien].correo, cuentas[quien].password);
   }
   catalogo = (await pedir('administrador', 'GET', '/cumplimientos/obligaciones')).body.obligaciones;
-  iva = catalogo.find((o) => o.nombre === 'IVA mensual');
+  iva = catalogo.find((o) => o.nombre === 'Pagos Definitivos de IVA');
   diot = catalogo.find((o) => o.nombre === 'DIOT');
 });
 
