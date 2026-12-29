@@ -181,49 +181,8 @@
             </q-tooltip>
           </q-select>
 
-          <q-btn-dropdown
-            v-if="vencimientosEnMenu"
-            outline
-            no-caps
-            color="primary"
-            label="Vencimientos"
-            :icon="mostrarVencimientos ? 'visibility' : 'visibility_off'"
-            dropdown-icon="expand_more"
-            :toggle-aria-label="`Opciones de vencimientos: ${mostrarVencimientos ? 'se muestran' : 'ocultos'}`"
-            transition-show="jump-down"
-            transition-hide="jump-up"
-            :transition-duration="180"
-            class="juntas-page__menu-vencimientos control-touch boton-presionable"
-          >
-            <div class="juntas-page__menu-contenido">
-              <q-toggle
-                :model-value="mostrarVencimientos"
-                dense
-                label="Mostrar vencimientos"
-                color="primary"
-                class="juntas-page__vencimientos control-touch"
-                @update:model-value="cambiarMostrarVencimientos"
-              />
-              <q-separator class="juntas-page__menu-separador" />
-              <q-toggle
-                :model-value="juntarDeclaracion"
-                aria-describedby="ayuda-juntar-declaracion"
-                :disable="!mostrarVencimientos"
-                dense
-                label="Juntar ISR, IVA y retenciones"
-                color="primary"
-                class="juntas-page__vencimientos control-touch"
-                @update:model-value="cambiarJuntarDeclaracion"
-              />
-              <p id="ayuda-juntar-declaracion" class="juntas-page__menu-ayuda">
-                Juntos salen como una sola «Declaración mensual». Se recuerda para tu cuenta en este
-                equipo.
-              </p>
-            </div>
-          </q-btn-dropdown>
-
           <q-toggle
-            v-else-if="vencimientosDisponibles"
+            v-if="vencimientosDisponibles"
             :model-value="mostrarVencimientos"
             dense
             label="Mostrar vencimientos"
@@ -237,16 +196,6 @@
               pendientes, si tienes acceso a ellos. Se recuerda para tu cuenta en este equipo.
             </q-tooltip>
           </q-toggle>
-
-          <q-toggle
-            v-if="cumplimientosActivos && !vencimientosEnMenu"
-            :model-value="juntarDeclaracion"
-            dense
-            label="Juntar ISR, IVA y retenciones"
-            color="primary"
-            class="juntas-page__vencimientos control-touch"
-            @update:model-value="cambiarJuntarDeclaracion"
-          />
         </div>
       </template>
     </BarraPeriodo>
@@ -470,10 +419,8 @@ import {
 import {
   destinoDeVencimiento,
   guardarAvisoSinJuntasOculto,
-  guardarJuntarDeclaracion,
   guardarMostrarVencimientos,
   leerAvisoSinJuntasOculto,
-  leerJuntarDeclaracion,
   leerMostrarVencimientos,
   puedeVerVencimientos,
   vencimientosDeAuditorias,
@@ -748,7 +695,6 @@ watch(
 // --- vencimientos de casos --------------------------------------------------------------------------
 
 const mostrarVencimientos = ref(leerMostrarVencimientos(session.id))
-const juntarDeclaracion = ref(leerJuntarDeclaracion(session.id))
 const casosParaVencimientos = ref([])
 const auditoriasParaVencimientos = ref([])
 const cumplimientosParaVencimientos = ref([])
@@ -761,10 +707,6 @@ let peticionDeVencimientos = 0
 const vencimientosDisponibles = computed(
   () => puedeVerVencimientos(session.rol) && !agendaId.value && vista.value !== 'anio',
 )
-// En computadora, los dos interruptores de quien ve cumplimientos van en un menú: sueltos no caben en un renglón.
-const vencimientosEnMenu = computed(
-  () => vencimientosDisponibles.value && veCumplimientos.value && !$q.screen.lt.sm,
-)
 const vencimientosActivos = computed(
   () => vencimientosDisponibles.value && mostrarVencimientos.value,
 )
@@ -775,7 +717,6 @@ const vencimientos = computed(() =>
         ...vencimientosDeCasos(casosParaVencimientos.value),
         ...vencimientosDeAuditorias(auditoriasParaVencimientos.value),
         ...vencimientosDeCumplimientos(cumplimientosParaVencimientos.value, {
-          juntar: juntarDeclaracion.value,
           hoy: hoy.value,
         }),
       ]
@@ -820,11 +761,6 @@ const cargarVencimientos = async ({ silencioso = false } = {}) => {
 const cambiarMostrarVencimientos = (mostrar) => {
   mostrarVencimientos.value = mostrar
   guardarMostrarVencimientos(session.id, mostrar)
-}
-
-const cambiarJuntarDeclaracion = (juntar) => {
-  juntarDeclaracion.value = juntar
-  guardarJuntarDeclaracion(session.id, juntar)
 }
 
 // Al activarse por primera vez se piden; después solo se recargan al volver a la pestaña.
@@ -1103,35 +1039,6 @@ watch(
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.juntas-page__menu-vencimientos {
-  flex-shrink: 0;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
-.juntas-page__menu-contenido {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  width: 300px;
-  max-width: 100%;
-  padding: 8px 16px 14px;
-}
-
-.juntas-page__menu-separador {
-  align-self: stretch;
-  margin: 6px 0;
-}
-
-/* Alineada con el texto de su interruptor, para que se lea como su explicación. */
-.juntas-page__menu-ayuda {
-  margin: 0;
-  padding-left: 40px;
-  color: var(--dg-texto-secundario);
-  font-size: 0.85rem;
-  line-height: 1.4;
 }
 
 .juntas-page__vencimientos {

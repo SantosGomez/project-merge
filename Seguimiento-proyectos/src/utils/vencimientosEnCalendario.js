@@ -9,7 +9,6 @@ import { parsearFechaISO, textoDiaDelMes } from './juntas.js'
 const ROLES_CON_VENCIMIENTOS = ['administrador', 'contador', 'auxiliar']
 
 const PREFIJO_CLAVE_MOSTRAR = 'delgrow_juntas_vencimientos_'
-const PREFIJO_CLAVE_JUNTAR = 'delgrow_juntas_juntar_declaracion_'
 const PREFIJO_CLAVE_AVISO = 'delgrow_juntas_aviso_sin_juntas_oculto_'
 
 /** Solo administrador, contador y auxiliar ven los vencimientos; la recepcionista no. */
@@ -65,38 +64,24 @@ export const vencimientosDeAuditorias = (auditorias) =>
     ]
   })
 
-// Un grupo por impuesto: solo cambia la declaración, porque en lo demás cada cliente debe esa misma obligación.
-const separarPorObligacion = (grupo) => {
-  const nombres = [...new Set(grupo.clientes.flatMap(({ obligaciones }) => obligaciones))]
-  return nombres.map((obligacion) => ({
-    ...grupo,
-    obligacion,
-    clientes: grupo.clientes
-      .filter(({ obligaciones }) => obligaciones.includes(obligacion))
-      .map((cliente) => ({ ...cliente, obligaciones: [obligacion] })),
-  }))
-}
-
 /**
  * Cumplimientos sin terminar que se marcan en el calendario, ya agrupados por el servidor: uno por obligación, día y mes.
- * ISR, IVA y retenciones llegan juntos como «Declaración mensual»; con `juntar: false` sale cada uno por separado.
+ * ISR, IVA y retenciones llegan juntos como «Declaración mensual».
  * Es `vencido` si su día ya pasó, como en el tablero de «Cumplimientos»; el de hoy todavía no.
  * @param {Array<Object>|undefined} grupos - respuesta de `GET /cumplimientos/calendario`.
- * @param {{ juntar?: boolean, hoy?: string }} [opciones] - `hoy` en AAAA-MM-DD.
+ * @param {{ hoy?: string }} [opciones] - `hoy` en AAAA-MM-DD.
  * @returns {Array<{ clave: string, tipo: string, obligacion: string, clientes: Array<{ id: number, nombre: string, rfc: string|null, obligaciones: string[] }>, periodo: string, vence: string, vencido: boolean }>}
  */
-export const vencimientosDeCumplimientos = (grupos, { juntar = true, hoy = '' } = {}) =>
-  (grupos ?? [])
-    .flatMap((grupo) => (juntar ? [grupo] : separarPorObligacion(grupo)))
-    .map(({ fecha, periodo, obligacion, clientes }) => ({
-      clave: `vence-cumplimiento-${obligacion}-${periodo}-${fecha}`,
-      tipo: 'cumplimiento',
-      obligacion,
-      clientes,
-      periodo,
-      vence: fecha,
-      vencido: fecha < hoy,
-    }))
+export const vencimientosDeCumplimientos = (grupos, { hoy = '' } = {}) =>
+  (grupos ?? []).map(({ fecha, periodo, obligacion, clientes }) => ({
+    clave: `vence-cumplimiento-${obligacion}-${periodo}-${fecha}`,
+    tipo: 'cumplimiento',
+    obligacion,
+    clientes,
+    periodo,
+    vence: fecha,
+    vencido: fecha < hoy,
+  }))
 
 const esAuditoria = (vencimiento) => vencimiento.tipo === 'auditoria'
 const esCumplimiento = (vencimiento) => vencimiento.tipo === 'cumplimiento'
@@ -247,35 +232,6 @@ export const guardarMostrarVencimientos = (usuarioId, mostrar, almacen = obtener
     almacen?.setItem(`${PREFIJO_CLAVE_MOSTRAR}${usuarioId}`, String(mostrar))
   } catch {
     // La preferencia no es crítica: si no se puede guardar, el interruptor sigue encendido.
-  }
-}
-
-/**
- * Indica si esa persona eligió ver ISR, IVA y retenciones juntos. Sin preferencia guardada, o si el almacenamiento
- * falla, queda apagado.
- * @param {number|string} usuarioId
- * @param {Object|null} [almacen] - almacén del equipo (inyectable en pruebas).
- * @returns {boolean}
- */
-export const leerJuntarDeclaracion = (usuarioId, almacen = obtenerAlmacenLocal()) => {
-  try {
-    return almacen?.getItem(`${PREFIJO_CLAVE_JUNTAR}${usuarioId}`) === 'true'
-  } catch {
-    return false
-  }
-}
-
-/**
- * Guarda esa preferencia. Si el almacenamiento está bloqueado no se interrumpe la interfaz.
- * @param {number|string} usuarioId
- * @param {boolean} juntar
- * @param {Object|null} [almacen] - almacén del equipo (inyectable en pruebas).
- */
-export const guardarJuntarDeclaracion = (usuarioId, juntar, almacen = obtenerAlmacenLocal()) => {
-  try {
-    almacen?.setItem(`${PREFIJO_CLAVE_JUNTAR}${usuarioId}`, String(juntar))
-  } catch {
-    // La preferencia no es crítica: si no se puede guardar, vale mientras la pantalla siga abierta.
   }
 }
 

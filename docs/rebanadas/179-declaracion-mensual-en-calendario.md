@@ -1,5 +1,7 @@
 # Rebanada 179 — «Declaración mensual» en «Mi Calendario» (aprobada)
 
+> Desde la 184 (29 dic) ya no hay interruptor ni menú «Vencimientos»: los tres impuestos salen siempre juntos.
+
 Riesgo: bajo (solo lectura; sin cambios en la base ni en permisos). Pedida por el usuario el 2026-12-28 como **propuesta funcional** y aprobada
 ese mismo día. El interruptor empieza apagado: quien no lo encienda sigue viendo cada impuesto por separado, como en la 178.
 

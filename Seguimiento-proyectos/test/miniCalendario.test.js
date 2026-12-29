@@ -178,10 +178,12 @@ describe('pantalla', () => {
     assert.doesNotMatch(admin, /con-filtro|titulo|leyenda/)
   })
 
-  it('respeta «Juntar ISR, IVA y retenciones» de «Mi Calendario»', () => {
-    assert.match(componente, /leerJuntarDeclaracion\(session\.id\)/)
-    assert.match(componente, /juntar: juntarDeclaracion,/)
-    assert.doesNotMatch(componente, /juntar: false/)
+  it('ISR, IVA y retenciones salen siempre juntos, como en «Mi Calendario» (184)', () => {
+    assert.doesNotMatch(componente, /juntarDeclaracion|juntar:/i)
+    assert.match(
+      componente,
+      /vencimientosDeCumplimientos\(cumplimientos\.value, \{\s*hoy: props\.hoy/,
+    )
   })
 
   it('respeta «Mostrar vencimientos» y pide cada dato solo a quien puede verlo', () => {

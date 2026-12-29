@@ -245,31 +245,16 @@ describe('vencimientos de cumplimientos (rebanada 178)', () => {
     assert.match(pagina, /@click="reintentarVencimientos\(\)"/)
   })
 
-  it('«Juntar ISR, IVA y retenciones» solo sale cuando los cumplimientos están a la vista (179)', () => {
+  it('ISR, IVA y retenciones salen siempre juntos: ya no hay interruptor ni menú (184)', () => {
+    assert.doesNotMatch(pagina, /Juntar ISR|juntarDeclaracion|vencimientosEnMenu|<q-btn-dropdown/)
     assert.match(
       pagina,
-      /<q-toggle\s+v-if="cumplimientosActivos && !vencimientosEnMenu"[^>]*label="Juntar ISR, IVA y retenciones"/,
+      /<q-toggle\s+v-if="vencimientosDisponibles"[^>]*label="Mostrar vencimientos"/,
     )
-    assert.match(pagina, /\{\s*juntar: juntarDeclaracion\.value,\s*hoy: hoy\.value,?\s*\}/)
-  })
-
-  it('en computadora, quien ve cumplimientos tiene los dos interruptores en un menú para no ocupar otro renglón (179)', () => {
     assert.match(
       pagina,
-      /const vencimientosEnMenu = computed\(\s*\(\) => vencimientosDisponibles\.value && veCumplimientos\.value && !\$q\.screen\.lt\.sm,?\s*\)/,
+      /vencimientosDeCumplimientos\(cumplimientosParaVencimientos\.value, \{\s*hoy: hoy\.value,?\s*\}\)/,
     )
-    const menu = pagina.slice(
-      pagina.indexOf('<q-btn-dropdown'),
-      pagina.indexOf('</q-btn-dropdown>'),
-    )
-    assert.match(menu, /v-if="vencimientosEnMenu"/)
-    assert.match(menu, /label="Mostrar vencimientos"/)
-    assert.match(menu, /label="Juntar ISR, IVA y retenciones"/)
-    assert.match(menu, /:disable="!mostrarVencimientos"/)
-    // La ayuda explica solo «Juntar…»: va separada de «Mostrar vencimientos» y ligada a su interruptor.
-    assert.match(menu, /<q-separator[\s\S]*label="Juntar ISR, IVA y retenciones"/)
-    assert.match(menu, /aria-describedby="ayuda-juntar-declaracion"/)
-    assert.match(menu, /id="ayuda-juntar-declaracion"/)
   })
 
   it('al pulsar un cumplimiento abre la lista de clientes, y de ahí se va a «Cumplimientos» (179)', () => {

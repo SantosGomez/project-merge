@@ -9,10 +9,8 @@ import {
   claseDeVencimiento,
   destinoDeVencimiento,
   guardarAvisoSinJuntasOculto,
-  guardarJuntarDeclaracion,
   impuestosDeCliente,
   leerAvisoSinJuntasOculto,
-  leerJuntarDeclaracion,
   guardarMostrarVencimientos,
   iconoDeVencimiento,
   leerMostrarVencimientos,
@@ -343,8 +341,6 @@ describe('vencimientos de cumplimientos (rebanadas 178 y 179)', () => {
       nombreAccesibleDeVencimiento(conHoy('2026-11-18'), 'contador'),
       'Venció el 17 de noviembre: Declaración mensual de 2 clientes. Abre la lista de clientes.',
     )
-    const separados = vencimientosDeCumplimientos([fila()], { juntar: false, hoy: '2026-11-18' })
-    assert.ok(separados.every(({ vencido }) => vencido))
   })
 
   it('abre Cumplimientos en su periodo, por fecha límite, con cualquier rol', () => {
@@ -356,35 +352,19 @@ describe('vencimientos de cumplimientos (rebanadas 178 y 179)', () => {
     }
   })
 
-  it('sin juntar, la declaración se separa por impuesto, con los clientes que deben cada uno', () => {
+  it('ISR, IVA y retenciones salen siempre en una sola «Declaración mensual», aunque alguien los tuviera separados (184)', () => {
     const declaracion = fila({
       clientes: [cliente(1), cliente(2, { obligaciones: ['IVA mensual'] })],
     })
     const diot = fila({ obligacion: 'DIOT', clientes: [cliente(1, { obligaciones: ['DIOT'] })] })
-    const separados = vencimientosDeCumplimientos([declaracion, diot], { juntar: false })
+    const juntos = vencimientosDeCumplimientos([declaracion, diot], { juntar: false })
     assert.deepEqual(
-      separados.map((v) => [v.obligacion, v.clientes.map(({ id }) => id)]),
+      juntos.map((v) => [v.obligacion, v.clientes.map(({ id }) => id)]),
       [
-        ['Pago provisional de ISR', [1]],
-        ['IVA mensual', [1, 2]],
+        ['Declaración mensual', [1, 2]],
         ['DIOT', [1]],
       ],
     )
-    assert.equal(new Set(separados.map((v) => v.clave)).size, 3)
-    assert.deepEqual(impuestosDeCliente(separados[0], separados[0].clientes[0]), [])
-    assert.equal(vencimientosDeCumplimientos([declaracion, diot], { juntar: true }).length, 2)
-  })
-
-  it('juntar empieza apagado y se recuerda por persona, sin mezclarse con «Mostrar vencimientos»', () => {
-    const almacen = crearAlmacen()
-    assert.equal(leerJuntarDeclaracion(5, almacen), false)
-    guardarJuntarDeclaracion(5, true, almacen)
-    assert.equal(leerJuntarDeclaracion(5, almacen), true)
-    assert.equal(leerJuntarDeclaracion(6, almacen), false)
-    guardarMostrarVencimientos(5, false, almacen)
-    assert.equal(leerJuntarDeclaracion(5, almacen), true)
-    guardarJuntarDeclaracion(5, false, almacen)
-    assert.equal(leerJuntarDeclaracion(5, almacen), false)
   })
 
   it('el aviso «No tienes juntas» se ve hasta que la persona lo quita, y se recuerda por cuenta', () => {
@@ -399,15 +379,6 @@ describe('vencimientos de cumplimientos (rebanadas 178 y 179)', () => {
     const bloqueado = { getItem: falla, setItem: falla }
     assert.doesNotThrow(() => guardarAvisoSinJuntasOculto(5, bloqueado))
     assert.equal(leerAvisoSinJuntasOculto(5, bloqueado), false)
-  })
-
-  it('juntar queda apagado y no lanza si el almacenamiento falla', () => {
-    const falla = () => {
-      throw new Error('almacenamiento bloqueado')
-    }
-    const bloqueado = { getItem: falla, setItem: falla }
-    assert.doesNotThrow(() => guardarJuntarDeclaracion(5, true, bloqueado))
-    assert.equal(leerJuntarDeclaracion(5, bloqueado), false)
   })
 
   it('la lista dice los impuestos que faltan, con nombre corto y en el mismo orden para todos', () => {

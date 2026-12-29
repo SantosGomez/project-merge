@@ -84,7 +84,6 @@ import {
 } from '../utils/miniCalendario.js'
 import { nivelEn } from '../utils/permisos.js'
 import {
-  leerJuntarDeclaracion,
   leerMostrarVencimientos,
   puedeVerVencimientos,
   vencimientosDeAuditorias,
@@ -95,9 +94,8 @@ import {
 /*
  * Mini calendario de «Mi resumen» (rebanada 181): el mismo calendario del dashboard del administrador, con un punto por
  * lo más urgente de cada día, y la lista del día elegido. Los casos llegan de la página, que ya los tiene; juntas,
- * auditorías y cumplimientos se piden aquí con los mismos servicios y permisos de «Mi Calendario», y se respetan sus
- * dos interruptores: sin «Mostrar vencimientos»
- * solo salen juntas, y con «Juntar ISR, IVA y retenciones» los tres salen como «Declaración mensual».
+ * auditorías y cumplimientos se piden aquí con los mismos servicios y permisos de «Mi Calendario», y se respeta su
+ * interruptor: sin «Mostrar vencimientos» solo salen juntas.
  * Si algo falla, lo demás se sigue viendo con un aviso para reintentar.
  */
 const props = defineProps({
@@ -116,7 +114,6 @@ const session = useSessionStore()
 
 const vencimientosApagados =
   puedeVerVencimientos(session.rol) && !leerMostrarVencimientos(session.id)
-const juntarDeclaracion = leerJuntarDeclaracion(session.id)
 const conVencimientos = puedeVerVencimientos(session.rol) && !vencimientosApagados
 const veAuditorias = computed(
   () =>
@@ -202,7 +199,6 @@ const vencimientos = computed(() =>
         ...vencimientosDeCasos(props.casos),
         ...vencimientosDeAuditorias(auditorias.value),
         ...vencimientosDeCumplimientos(cumplimientos.value, {
-          juntar: juntarDeclaracion,
           hoy: props.hoy,
         }),
       ]

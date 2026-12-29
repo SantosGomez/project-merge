@@ -54,7 +54,7 @@ export const NOVEDADES = [
         seccion: 'cumplimientos',
         titulo: 'ISR, IVA y retenciones juntos',
         descripcion:
-          'Si los presentas en una sola declaración, enciende «Juntar ISR, IVA y retenciones» en «Mi Calendario». Saldrán como «Declaración mensual». Si no lo enciendes, siguen por separado.',
+          'En «Mi Calendario» y en «Mi resumen» salen en un solo aviso, «Declaración mensual». Tócalo en «Mi Calendario» para ver qué le falta a cada cliente.',
       },
       {
         modulo: 'seguimiento',

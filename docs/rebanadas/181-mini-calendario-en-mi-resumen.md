@@ -26,7 +26,7 @@ el del administrador queda como estaba.
 
 ## Relación con la 179
 
-Respeta «Juntar ISR, IVA y retenciones»: apagado, cada impuesto en su renglón; encendido, «Declaración mensual».
+Respeta «Juntar ISR, IVA y retenciones»: apagado, cada impuesto en su renglón; encendido, «Declaración mensual». Desde la 184 no hay interruptor: siempre «Declaración mensual».
 
 ## Verificación
 
