@@ -70,12 +70,12 @@ const CATALOGO = {
     },
   },
   // Monitoreo SAT (rebanada 105): como Seguimiento, el rol es el general de la cuenta; el acceso es una fila en
-  // `usuario_modulos` (el administrador la tiene siempre). Por omisión solo el administrador edita y el contador y el
-  // administrativo consultan; a los demás se les da por excepción.
+  // `usuario_modulos` (el administrador la tiene siempre). Por omisión solo el administrador edita; el contador, el
+  // administrativo y el auxiliar (rebanada 186) consultan; a los demás se les da por excepción.
   sat: {
     roles: ['administrador', 'contador', 'auxiliar', 'recepcionista', 'administrativo', 'usuarios_de_sistema'],
     secciones: {
-      monitoreo: { administrador: 'edicion', contador: 'lectura', administrativo: 'lectura' },
+      monitoreo: { administrador: 'edicion', contador: 'lectura', administrativo: 'lectura', auxiliar: 'lectura' },
       // Rebanada 133: registrar la e.firma de un cliente desde producción (buzón cifrado). Cualquier rol del módulo la
       // puede recibir por excepción.
       efirma: { administrador: 'edicion', contador: 'edicion' },

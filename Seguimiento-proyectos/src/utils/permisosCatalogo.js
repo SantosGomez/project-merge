@@ -76,7 +76,12 @@ export const CATALOGO = {
       'usuarios_de_sistema',
     ],
     secciones: {
-      monitoreo: { administrador: 'edicion', contador: 'lectura', administrativo: 'lectura' },
+      monitoreo: {
+        administrador: 'edicion',
+        contador: 'lectura',
+        administrativo: 'lectura',
+        auxiliar: 'lectura',
+      },
       // Rebanada 133: registrar la e.firma de un cliente desde producción (buzón cifrado). Cualquier rol del módulo la
       // puede recibir por excepción.
       efirma: { administrador: 'edicion', contador: 'edicion' },

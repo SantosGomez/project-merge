@@ -413,6 +413,42 @@ describe('SAT: consulta y permisos', () => {
     assert.strictEqual((await peticion(servidor.puerto, 'GET', '/sat/resumen', undefined, tokenContador)).statusCode, 403, 'una excepción lo quita');
   });
 
+  test('un auxiliar con el módulo encendido solo consulta los clientes de su contador y no puede modificar nada (186)', async () => {
+    const auxiliar = await crearUsuarioDePrueba('auxiliar');
+    const jefe = await crearUsuarioDePrueba('contador');
+    const token = await iniciarSesion(servidor.puerto, auxiliar.correo, auxiliar.password);
+    const pedir = (metodo, ruta, cuerpo) => peticion(servidor.puerto, metodo, ruta, cuerpo, token);
+    assert.strictEqual((await pedir('GET', '/sat/resumen')).statusCode, 403, 'sin el módulo no entra');
+
+    await query("INSERT INTO usuario_modulos (usuario_id, modulo, rol) VALUES (?, 'sat', 'auxiliar')", [auxiliar.id]);
+    await query('INSERT INTO contador_auxiliar (contador_id, auxiliar_id) VALUES (?, ?)', [jefe.id, auxiliar.id]);
+    const [clienteA] = await query('SELECT id FROM clientes WHERE rfc = ?', [RFC_A]);
+    await query('INSERT INTO cliente_contador (cliente_id, usuario_id) VALUES (?, ?)', [clienteA.id, jefe.id]);
+
+    const resumen = await pedir('GET', '/sat/resumen');
+    assert.strictEqual(resumen.statusCode, 200);
+    assert.deepStrictEqual(resumen.body.revisiones.map((x) => x.rfc), [RFC_A]);
+    assert.strictEqual((await pedir('GET', `/sat/clientes/${RFC_A}/pdf/csf`)).statusCode, 200);
+    const historial = await pedir('GET', `/sat/clientes/${RFC_A}/revisiones`);
+    assert.strictEqual(historial.statusCode, 200);
+    assert.ok(historial.body.revisiones.length > 0);
+    assert.strictEqual((await pedir('GET', `/sat/clientes/${RFC_B}/pdf/csf`)).statusCode, 404, 'cliente ajeno');
+
+    for (const [metodo, ruta, cuerpo] of [
+      ['POST', '/sat/importar/revisiones', { revisiones: [revision()] }],
+      ['PUT', '/sat/importar/revisiones/1/pdf/csf', {}],
+      ['GET', '/sat/descarga/orden'],
+      ['POST', '/sat/descarga/orden', {}],
+      ['GET', '/sat/motor/clientes'],
+      ['POST', '/sat/motor/detener', {}],
+      ['GET', '/sat/efirma/llave-publica'],
+      ['GET', '/sat/efirma/solicitudes'],
+      ['POST', '/sat/efirma/solicitudes', {}],
+    ]) {
+      assert.strictEqual((await pedir(metodo, ruta, cuerpo)).statusCode, 403, `${metodo} ${ruta}`);
+    }
+  });
+
   test('sin sesión el resumen y los PDFs dan 401', async () => {
     assert.strictEqual((await peticion(servidor.puerto, 'GET', '/sat/resumen')).statusCode, 401);
     assert.strictEqual((await peticion(servidor.puerto, 'GET', `/sat/clientes/${RFC_A}/pdf/csf`)).statusCode, 401);
