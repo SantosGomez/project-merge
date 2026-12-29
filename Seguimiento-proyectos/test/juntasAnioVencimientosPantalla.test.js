@@ -70,12 +70,9 @@ describe('vencimientos de casos', () => {
     assert.match(pagina, /vencimientosDeCasos\(/)
   })
 
-  it('el interruptor «Mostrar vencimientos de casos» solo lo ven quienes pueden y no en la agenda de otra persona', () => {
-    assert.match(pagina, /label="Mostrar vencimientos"/)
-    assert.match(pagina, /<q-toggle/)
+  it('los vencimientos solo los ven quienes pueden y no en la agenda de otra persona', () => {
+    assert.doesNotMatch(pagina, /Mostrar vencimientos|<q-toggle/)
     assert.match(pagina, /puedeVerVencimientos\(/)
-    assert.match(pagina, /leerMostrarVencimientos\(/)
-    assert.match(pagina, /guardarMostrarVencimientos\(/)
     assert.match(pagina, /!agendaId\.value/)
   })
 
@@ -229,7 +226,7 @@ describe('vencimientos de cumplimientos (rebanada 178)', () => {
   it('el aviso flotante «No tienes juntas» no tapa los vencimientos del periodo', () => {
     assert.match(
       pagina,
-      /v-if="juntas\.length === 0 && !errorCarga && !avisoTaparia && !avisoSinJuntasOculto"/,
+      /v-if="\s*juntas\.length === 0 &&\s*!errorCarga &&\s*!textoFiltros &&\s*!avisoTaparia &&\s*!avisoSinJuntasOculto\s*"/,
     )
   })
 
@@ -241,20 +238,16 @@ describe('vencimientos de cumplimientos (rebanada 178)', () => {
   })
 
   it('el mismo aviso cubre su fallo y «Reintentar» vuelve a pedir ambos', () => {
-    assert.match(pagina, /errorVencimientos \|\| errorCumplimientos/)
+    assert.match(
+      pagina,
+      /\(vencimientosActivos && errorVencimientos\) \|\|\s*\(cumplimientosActivos && errorCumplimientos\)/,
+    )
     assert.match(pagina, /@click="reintentarVencimientos\(\)"/)
   })
 
   it('ISR, IVA y retenciones salen siempre juntos: ya no hay interruptor ni menú (184)', () => {
     assert.doesNotMatch(pagina, /Juntar ISR|juntarDeclaracion|vencimientosEnMenu|<q-btn-dropdown/)
-    assert.match(
-      pagina,
-      /<q-toggle\s+v-if="vencimientosDisponibles"[^>]*label="Mostrar vencimientos"/,
-    )
-    assert.match(
-      pagina,
-      /vencimientosDeCumplimientos\(cumplimientosParaVencimientos\.value, \{\s*hoy: hoy\.value,?\s*\}\)/,
-    )
+    assert.match(pagina, /vencimientosDeCumplimientos\([\s\S]{0,120}\{\s*hoy: hoy\.value,?\s*\}/)
   })
 
   it('al pulsar un cumplimiento abre la lista de clientes, y de ahí se va a «Cumplimientos» (179)', () => {

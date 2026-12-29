@@ -1,5 +1,5 @@
 // Vencimientos de casos, auditorías y cumplimientos en el calendario de juntas (rebanadas 25, 26, 178 y 179): qué se marca,
-// cómo se nombra, a dónde lleva y cómo se recuerda el interruptor «Mostrar vencimientos».
+// cómo se nombra, a dónde lleva. Los filtros del calendario viven en `filtrosCalendario.js`.
 // Sin Vue y sin Quasar. La fecha de vencimiento es una DATE AAAA-MM-DD: se compara como texto y
 // nunca se le pasa a `Date`, porque se leería como UTC y se desplazaría un día.
 
@@ -8,7 +8,6 @@ import { parsearFechaISO, textoDiaDelMes } from './juntas.js'
 
 const ROLES_CON_VENCIMIENTOS = ['administrador', 'contador', 'auxiliar']
 
-const PREFIJO_CLAVE_MOSTRAR = 'delgrow_juntas_vencimientos_'
 const PREFIJO_CLAVE_AVISO = 'delgrow_juntas_aviso_sin_juntas_oculto_'
 
 /** Solo administrador, contador y auxiliar ven los vencimientos; la recepcionista no. */
@@ -203,35 +202,6 @@ const obtenerAlmacenLocal = () => {
     return globalThis.localStorage ?? null
   } catch {
     return null
-  }
-}
-
-/**
- * Indica si el interruptor «Mostrar vencimientos de casos» está encendido para esa persona.
- * Sin preferencia guardada, o si el almacenamiento falla, queda encendido.
- * @param {number|string} usuarioId
- * @param {Object|null} [almacen] - almacén del equipo (inyectable en pruebas).
- * @returns {boolean}
- */
-export const leerMostrarVencimientos = (usuarioId, almacen = obtenerAlmacenLocal()) => {
-  try {
-    return almacen?.getItem(`${PREFIJO_CLAVE_MOSTRAR}${usuarioId}`) !== 'false'
-  } catch {
-    return true
-  }
-}
-
-/**
- * Guarda el interruptor de esa persona. Si el almacenamiento está bloqueado no se interrumpe la interfaz.
- * @param {number|string} usuarioId
- * @param {boolean} mostrar
- * @param {Object|null} [almacen] - almacén del equipo (inyectable en pruebas).
- */
-export const guardarMostrarVencimientos = (usuarioId, mostrar, almacen = obtenerAlmacenLocal()) => {
-  try {
-    almacen?.setItem(`${PREFIJO_CLAVE_MOSTRAR}${usuarioId}`, String(mostrar))
-  } catch {
-    // La preferencia no es crítica: si no se puede guardar, el interruptor sigue encendido.
   }
 }
 

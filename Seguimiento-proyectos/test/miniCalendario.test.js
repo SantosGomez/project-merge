@@ -182,13 +182,13 @@ describe('pantalla', () => {
     assert.doesNotMatch(componente, /juntarDeclaracion|juntar:/i)
     assert.match(
       componente,
-      /vencimientosDeCumplimientos\(cumplimientos\.value, \{\s*hoy: props\.hoy/,
+      /vencimientosDeCumplimientos\(\s*cumplimientos\.value,\s*\{\s*hoy: props\.hoy/,
     )
   })
 
-  it('respeta «Mostrar vencimientos» y pide cada dato solo a quien puede verlo', () => {
-    assert.match(componente, /leerMostrarVencimientos\(session\.id\)/)
-    assert.match(componente, /v-if="vencimientosApagados"[\s\S]{0,120}Solo ves tus juntas/)
+  it('respeta los filtros de «Mi Calendario» y pide cada dato solo a quien puede verlo', () => {
+    assert.match(componente, /v-if="textoOcultos"/)
+    assert.match(componente, /Ocultaste/)
     assert.match(componente, /nivelEn\(session, 'seguimiento', 'cumplimientos'\)/)
     assert.match(componente, /nivelEn\(session, 'seguimiento', 'auditorias'\)/)
   })
@@ -196,7 +196,7 @@ describe('pantalla', () => {
   it('si fallan los casos también avisa, y «Reintentar» los vuelve a pedir', () => {
     assert.match(pagina, /:casos-con-error="Boolean\(cases\.error\)"/)
     assert.match(pagina, /@reintentar-casos="cases\.cargarCasos\(\)"/)
-    assert.match(componente, /falloCarga\.value \|\| \(conVencimientos && props\.casosConError\)/)
+    assert.match(componente, /falloCarga\.value \|\| \(seVe\('casos'\) && props\.casosConError\)/)
   })
 
   it('abre ese día en «Mi Calendario», avisa si algo no cargó y se relee al volver a la ventana', () => {

@@ -11,9 +11,7 @@ import {
   guardarAvisoSinJuntasOculto,
   impuestosDeCliente,
   leerAvisoSinJuntasOculto,
-  guardarMostrarVencimientos,
   iconoDeVencimiento,
-  leerMostrarVencimientos,
   marcasDeVencimiento,
   nombreAccesibleDeVencimiento,
   puedeVerVencimientos,
@@ -226,55 +224,6 @@ describe('vencimientosDeAuditorias', () => {
       vencimientosDelDia(lista, '2026-11-18').map((v) => v.clave),
       ['vence-auditoria-41', 'vence-1'],
     )
-  })
-})
-
-describe('interruptor «Mostrar vencimientos»', () => {
-  it('está encendido por defecto', () => {
-    assert.equal(leerMostrarVencimientos(5, crearAlmacen()), true)
-  })
-
-  it('se recuerda por persona', () => {
-    const almacen = crearAlmacen()
-    guardarMostrarVencimientos(5, false, almacen)
-    assert.equal(leerMostrarVencimientos(5, almacen), false)
-    assert.equal(
-      leerMostrarVencimientos(6, almacen),
-      true,
-      'otra persona sigue con el valor por defecto',
-    )
-    guardarMostrarVencimientos(5, true, almacen)
-    assert.equal(leerMostrarVencimientos(5, almacen), true)
-  })
-
-  it('si el almacenamiento falla al leer o al guardar, no lanza y queda encendido', () => {
-    const bloqueado = {
-      getItem: () => {
-        throw new Error('almacenamiento bloqueado')
-      },
-      setItem: () => {
-        throw new Error('almacenamiento bloqueado')
-      },
-    }
-    assert.doesNotThrow(() => guardarMostrarVencimientos(5, false, bloqueado))
-    assert.equal(leerMostrarVencimientos(5, bloqueado), true)
-  })
-
-  it('sin acceso a localStorage (modo privado) tampoco lanza', () => {
-    const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
-    Object.defineProperty(globalThis, 'localStorage', {
-      configurable: true,
-      get() {
-        throw new Error('almacenamiento bloqueado')
-      },
-    })
-    try {
-      assert.equal(leerMostrarVencimientos(5), true)
-      assert.doesNotThrow(() => guardarMostrarVencimientos(5, false))
-    } finally {
-      if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor)
-      else delete globalThis.localStorage
-    }
   })
 })
 

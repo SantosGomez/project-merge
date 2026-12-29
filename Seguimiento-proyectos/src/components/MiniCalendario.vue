@@ -12,9 +12,7 @@
     @elegir-dia="(dia) => (elegido = dia)"
     @cambiar-mes="({ year, month }) => (elegido = fechaEnMes(elegido, year, month))"
   >
-    <p v-if="vencimientosApagados" class="mini-calendario__apagado">
-      Solo ves tus juntas: apagaste «Mostrar vencimientos» en «Mi Calendario».
-    </p>
+    <p v-if="textoOcultos" class="mini-calendario__apagado">{{ textoOcultos }}</p>
 
     <div v-if="conError" class="mini-calendario__error" role="status">
       <span>No se pudo cargar todo tu calendario. Lo que ves puede estar incompleto.</span>
@@ -75,6 +73,7 @@ import { listarAuditorias } from '../services/auditoriaService.js'
 import { obtenerVencimientosDeCumplimientos } from '../services/cumplimientosService.js'
 import { listar } from '../services/juntaService.js'
 import { useSessionStore } from '../stores/session.js'
+import { TIPOS_DE_CALENDARIO, leerTiposOcultos } from '../utils/filtrosCalendario.js'
 import { textoPeriodo } from '../utils/juntas.js'
 import {
   elementosDelDia,
@@ -84,7 +83,6 @@ import {
 } from '../utils/miniCalendario.js'
 import { nivelEn } from '../utils/permisos.js'
 import {
-  leerMostrarVencimientos,
   puedeVerVencimientos,
   vencimientosDeAuditorias,
   vencimientosDeCasos,
@@ -94,8 +92,8 @@ import {
 /*
  * Mini calendario de «Mi resumen» (rebanada 181): el mismo calendario del dashboard del administrador, con un punto por
  * lo más urgente de cada día, y la lista del día elegido. Los casos llegan de la página, que ya los tiene; juntas,
- * auditorías y cumplimientos se piden aquí con los mismos servicios y permisos de «Mi Calendario», y se respeta su
- * interruptor: sin «Mostrar vencimientos» solo salen juntas.
+ * auditorías y cumplimientos se piden aquí con los mismos servicios y permisos de «Mi Calendario», y se respetan los
+ * tipos que ocultaste en sus filtros (el cliente elegido allá no se recuerda y aquí no aplica).
  * Si algo falla, lo demás se sigue viendo con un aviso para reintentar.
  */
 const props = defineProps({
@@ -112,18 +110,24 @@ const emit = defineEmits(['reintentar-casos'])
 const $q = useQuasar()
 const session = useSessionStore()
 
-const vencimientosApagados =
-  puedeVerVencimientos(session.rol) && !leerMostrarVencimientos(session.id)
-const conVencimientos = puedeVerVencimientos(session.rol) && !vencimientosApagados
-const veAuditorias = computed(
-  () =>
-    conVencimientos &&
-    session.esContador &&
-    nivelEn(session, 'seguimiento', 'auditorias') !== 'sin_acceso',
-)
-const veCumplimientos = computed(
-  () => conVencimientos && nivelEn(session, 'seguimiento', 'cumplimientos') !== 'sin_acceso',
-)
+// Lo que esta persona puede ver aquí; de eso, sus filtros de «Mi Calendario» pueden ocultar una parte.
+const disponible = {
+  juntas: true,
+  casos: puedeVerVencimientos(session.rol),
+  auditorias: session.esContador && nivelEn(session, 'seguimiento', 'auditorias') !== 'sin_acceso',
+  cumplimientos:
+    puedeVerVencimientos(session.rol) &&
+    nivelEn(session, 'seguimiento', 'cumplimientos') !== 'sin_acceso',
+}
+const tiposOcultos = leerTiposOcultos(session.id)
+const seVe = (tipo) => disponible[tipo] && !tiposOcultos.includes(tipo)
+const nombresOcultos = TIPOS_DE_CALENDARIO.filter(
+  ({ valor }) => disponible[valor] && tiposOcultos.includes(valor),
+).map(({ etiqueta }) => etiqueta.toLocaleLowerCase('es'))
+const textoOcultos = nombresOcultos.length
+  ? `Ocultaste ${new Intl.ListFormat('es').format(nombresOcultos)} en los filtros de «Mi Calendario»: aquí tampoco salen.`
+  : ''
+const conVencimientos = seVe('casos') || seVe('auditorias') || seVe('cumplimientos')
 const leyenda = conVencimientos ? ['vencido', 'pronto', 'a-tiempo', 'junta'] : ['junta']
 
 // Mismo corte que el dashboard del administrador: con menos ancho, la tira de la semana y «Ver mes».
@@ -145,7 +149,7 @@ const auditorias = ref([])
 const cumplimientos = ref([])
 const cargando = ref(true)
 const falloCarga = ref(false)
-const conError = computed(() => falloCarga.value || (conVencimientos && props.casosConError))
+const conError = computed(() => falloCarga.value || (seVe('casos') && props.casosConError))
 // Solo vale la última petición: una respuesta lenta de otro mes se descarta.
 let peticionActual = 0
 
@@ -157,9 +161,9 @@ const cargar = async ({ silencioso = false } = {}) => {
   if (!enSilencio) cargando.value = true
   const { desde, hasta } = rangoParaPedir(elegido.value)
   const respuestas = await Promise.allSettled([
-    listar({ desde, hasta }),
-    veAuditorias.value ? listarAuditorias({ propias: true }) : [],
-    veCumplimientos.value ? obtenerVencimientosDeCumplimientos(desde, hasta) : [],
+    seVe('juntas') ? listar({ desde, hasta }) : [],
+    seVe('auditorias') ? listarAuditorias({ propias: true }) : [],
+    seVe('cumplimientos') ? obtenerVencimientosDeCumplimientos(desde, hasta) : [],
   ])
   if (numero !== peticionActual) return
   ;[juntas, auditorias, cumplimientos].forEach((destino, indice) => {
@@ -193,17 +197,11 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', alVolverA
 
 // --- lo que se pinta --------------------------------------------------------------------------------
 
-const vencimientos = computed(() =>
-  conVencimientos
-    ? [
-        ...vencimientosDeCasos(props.casos),
-        ...vencimientosDeAuditorias(auditorias.value),
-        ...vencimientosDeCumplimientos(cumplimientos.value, {
-          hoy: props.hoy,
-        }),
-      ]
-    : [],
-)
+const vencimientos = computed(() => [
+  ...(seVe('casos') ? vencimientosDeCasos(props.casos) : []),
+  ...vencimientosDeAuditorias(auditorias.value),
+  ...vencimientosDeCumplimientos(cumplimientos.value, { hoy: props.hoy }),
+])
 const marcas = computed(() => marcasDelCalendario(juntas.value, vencimientos.value, props.hoy))
 const lista = computed(() =>
   elementosDelDia(juntas.value, vencimientos.value, elegido.value, session.id),
@@ -212,7 +210,7 @@ const lista = computed(() =>
 // Un día vacío solo dice «nada» si todo cargó: con un fallo podría tener algo que no llegó.
 const textoVacio = computed(() => {
   if (conError.value) return 'No se pudo comprobar si tienes algo este día.'
-  return vencimientosApagados ? 'No tienes juntas este día.' : 'No tienes nada agendado este día.'
+  return textoOcultos ? 'No hay nada que mostrar este día.' : 'No tienes nada agendado este día.'
 })
 </script>
 

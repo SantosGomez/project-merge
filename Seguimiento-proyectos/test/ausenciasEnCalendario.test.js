@@ -161,7 +161,8 @@ describe('estructura de las vistas', () => {
   it('la página pide las ausencias del rango, recarga en silencio y un fallo no toca las juntas', () => {
     assert.match(pagina, /listarAusencias/)
     assert.match(pagina, /cargarAusencias\(\)\s*\n\s*if \(vencimientosActivos/)
-    assert.match(pagina, /:ausencias="ausenciasPorDia"/)
+    assert.match(pagina, /:ausencias="ausenciasVisibles"/)
+    assert.match(pagina, /seVe\('ausencias'\)[^\n]*\? ausenciasPorDia\.value/)
   })
 
   it('en la agenda de otra persona se piden y se muestran las ausencias de esa persona', () => {

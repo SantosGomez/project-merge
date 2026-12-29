@@ -98,6 +98,7 @@
       dense
       icon="tune"
       label="Opciones de la vista"
+      :caption="resumenOpciones || undefined"
       class="barra-periodo__plegable"
       header-class="control-touch"
     >
@@ -118,8 +119,8 @@ import { vSegmentoElastico } from '../utils/segmentoElastico.js'
 
 /*
  * Cabecera de «Mi Calendario». Fila 1: el periodo en grande, ‹ Hoy › y las acciones (slot `acciones`).
- * Fila 2: el selector de vista y las opciones (slot `opciones`: «Ver agenda de» y el interruptor de
- * vencimientos). Solo presenta: la vista, el periodo y los textos llegan por props y los clics salen por eventos.
+ * Fila 2: el selector de vista y las opciones (slot `opciones`: «Ver agenda de» y los
+ * filtros). Solo presenta: la vista, el periodo y los textos llegan por props y los clics salen por eventos.
  * En menos de 600 px la guía se oculta, las acciones las pinta la pantalla (botón flotante) y las opciones
  * se pliegan en «Opciones de la vista».
  */
@@ -132,6 +133,8 @@ defineProps({
   opcionesDeVista: { type: Array, required: true },
   /** Una línea de guía; no se muestra en celular. */
   guia: { type: String, default: '' },
+  /** Resumen de las opciones elegidas («2 filtros puestos»); se ve en celular, donde van plegadas. */
+  resumenOpciones: { type: String, default: '' },
 })
 
 const emit = defineEmits(['update:vista', 'anterior', 'hoy', 'siguiente'])

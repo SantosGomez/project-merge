@@ -67,6 +67,7 @@
       :vista="vista"
       :opciones-de-vista="OPCIONES_DE_VISTA"
       :guia="textoGuia"
+      :resumen-opciones="resumenDeFiltros"
       @update:vista="cambiarVista"
       @anterior="moverA(-1)"
       @hoy="irAHoy"
@@ -181,24 +182,74 @@
             </q-tooltip>
           </q-select>
 
-          <q-toggle
-            v-if="vencimientosDisponibles"
-            :model-value="mostrarVencimientos"
-            dense
-            label="Mostrar vencimientos"
-            color="primary"
-            class="juntas-page__vencimientos control-touch"
-            @update:model-value="cambiarMostrarVencimientos"
+          <!-- En celular ya están plegados en «Opciones de la vista»: el panel va directo, sin otro botón. -->
+          <FiltrosCalendario
+            v-if="$q.screen.lt.sm"
+            v-model:ocultos="tiposOcultos"
+            v-model:cliente="clienteFiltrado"
+            :tipos="tiposDisponibles"
+            :hay-filtros="cantidadDeFiltros > 0"
+            @quitar="quitarFiltros"
+          />
+          <q-btn
+            v-else
+            outline
+            no-caps
+            color="dg-acento"
+            icon="filter_alt"
+            label="Filtros"
+            :icon-right="filtrosAbiertos ? 'expand_less' : 'expand_more'"
+            class="juntas-page__filtros control-touch boton-presionable"
+            :aria-expanded="String(filtrosAbiertos)"
+            aria-controls="calendario-filtros"
+            @click="filtrosAbiertos = !filtrosAbiertos"
           >
-            <q-tooltip max-width="320px">
-              Marca en el calendario el día en que vence cada caso que no está finalizado y, si eres
-              contador, cada auditoría que no está completada. También los cumplimientos fiscales
-              pendientes, si tienes acceso a ellos. Se recuerda para tu cuenta en este equipo.
-            </q-tooltip>
-          </q-toggle>
+            <q-badge
+              v-if="cantidadDeFiltros > 0"
+              color="primary"
+              class="juntas-page__filtros-cantidad"
+            >
+              {{ cantidadDeFiltros }}<span class="sr-only"> puestos</span>
+            </q-badge>
+          </q-btn>
         </div>
       </template>
     </BarraPeriodo>
+
+    <div v-if="!$q.screen.lt.sm" v-show="filtrosAbiertos" id="calendario-filtros">
+      <FiltrosCalendario
+        v-model:ocultos="tiposOcultos"
+        v-model:cliente="clienteFiltrado"
+        :tipos="tiposDisponibles"
+        :hay-filtros="cantidadDeFiltros > 0"
+        class="juntas-page__panel-filtros"
+        @quitar="quitarFiltros"
+      />
+    </div>
+
+    <q-banner
+      v-if="textoFiltros"
+      dense
+      rounded
+      inline-actions
+      class="juntas-page__aviso-filtros"
+      role="status"
+    >
+      <template #avatar>
+        <q-icon name="filter_alt" />
+      </template>
+      {{ textoFiltros }}
+      <template #action>
+        <q-btn
+          flat
+          no-caps
+          dense
+          label="Quitar filtros"
+          class="boton-tonal control-touch boton-presionable"
+          @click="quitarFiltros"
+        />
+      </template>
+    </q-banner>
 
     <q-page-sticky
       v-if="$q.screen.lt.sm"
@@ -219,7 +270,9 @@
     </q-page-sticky>
 
     <q-banner
-      v-if="vencimientosActivos && (errorVencimientos || errorCumplimientos)"
+      v-if="
+        (vencimientosActivos && errorVencimientos) || (cumplimientosActivos && errorCumplimientos)
+      "
       dense
       rounded
       class="juntas-page__aviso-vencimientos"
@@ -281,7 +334,13 @@
         />
 
         <q-banner
-          v-if="juntas.length === 0 && !errorCarga && !avisoTaparia && !avisoSinJuntasOculto"
+          v-if="
+            juntas.length === 0 &&
+            !errorCarga &&
+            !textoFiltros &&
+            !avisoTaparia &&
+            !avisoSinJuntasOculto
+          "
           dense
           rounded
           inline-actions
@@ -308,10 +367,10 @@
         <AnioJuntas
           v-if="vista === 'anio'"
           :anio="anio"
-          :juntas="juntas"
+          :juntas="juntasVisibles"
           :hoy="hoy"
           :fecha="fecha"
-          :ausencias="ausenciasPorDia"
+          :ausencias="ausenciasVisibles"
           @elegir-dia="elegirDia"
         />
 
@@ -319,7 +378,7 @@
           v-else
           :vista="vista"
           :fecha="fecha"
-          :juntas="juntas"
+          :juntas="juntasVisibles"
           :usuario-id="session.id"
           :vencimientos="vencimientos"
           :rol="session.rol ?? ''"
@@ -327,7 +386,7 @@
           :con-fin-de-semana="conFinDeSemana"
           :resaltada-id="juntaResaltadaId"
           :hoy="hoy"
-          :ausencias="ausenciasPorDia"
+          :ausencias="ausenciasVisibles"
           @elegir-dia="fijarDia"
           @abrir-junta="abrirDetalle"
           @nueva-junta="abrirNueva"
@@ -377,6 +436,7 @@ import BarraPeriodo from '../components/BarraPeriodo.vue'
 import CalendarioJuntas from '../components/CalendarioJuntas.vue'
 import CumplimientoClientesDialog from '../components/CumplimientoClientesDialog.vue'
 import ErrorState from '../components/ErrorState.vue'
+import FiltrosCalendario from '../components/FiltrosCalendario.vue'
 import JuntaDetalleDialog from '../components/JuntaDetalleDialog.vue'
 import JuntaFormDialog from '../components/JuntaFormDialog.vue'
 import ProximaJunta from '../components/ProximaJunta.vue'
@@ -394,6 +454,14 @@ import {
 } from '../services/juntaService.js'
 import { useSessionStore } from '../stores/session.js'
 import { agruparAusenciasPorDia } from '../utils/ausenciasEnCalendario.js'
+import {
+  TIPOS_DE_CALENDARIO,
+  cumplimientosDelCliente,
+  guardarTiposOcultos,
+  leerTiposOcultos,
+  soloDelCliente,
+  textoDeFiltros,
+} from '../utils/filtrosCalendario.js'
 import { nivelEn } from '../utils/permisos.js'
 import {
   accionesDeAtendidos,
@@ -419,9 +487,7 @@ import {
 import {
   destinoDeVencimiento,
   guardarAvisoSinJuntasOculto,
-  guardarMostrarVencimientos,
   leerAvisoSinJuntasOculto,
-  leerMostrarVencimientos,
   puedeVerVencimientos,
   vencimientosDeAuditorias,
   vencimientosDeCasos,
@@ -442,9 +508,10 @@ import {
  * al entrar sin `?agenda=` se abre la de él. Con los demás administradores es una persona más: «Ocupado».
  * En `?vista=anio` se ven los 12 meses con la cantidad de juntas de cada día; un clic en un día abre la
  * vista Día. En mes, semana y día, el administrador, el contador y el auxiliar ven además el vencimiento
- * de sus casos (no los finalizados) con el interruptor «Mostrar vencimientos» y el contador también el de
+ * de sus casos (no los finalizados) y el contador también el de
  * sus auditorías (no las completadas); quien ve «Cumplimientos», también las obligaciones pendientes, agrupadas por
  * obligación y día (rebanada 178); en la agenda de otra persona no se muestran. Si esa carga falla, las juntas se siguen viendo con un aviso para reintentar.
+ * «Filtros» (rebanada 185) oculta tipos, que se recuerdan por cuenta y equipo, y deja ver un solo cliente, que no se recuerda.
  */
 const $q = useQuasar()
 const route = useRoute()
@@ -502,13 +569,87 @@ const elegirDia = (dia) => irA('dia', dia)
 // En celular, la tira de la semana y el mes compacto eligen el día sin cambiar de vista.
 const fijarDia = (dia) => irA(vista.value, dia)
 
+// --- filtros (rebanada 185) ---------------------------------------------------------------------------
+
+const filtrosAbiertos = ref(false)
+const tiposOcultos = ref(leerTiposOcultos(session.id))
+watch(tiposOcultos, (ocultos) => guardarTiposOcultos(session.id, ocultos))
+// `{ id, nombre }`, o null con todos. No se guarda: nadie debe abrir otro día un calendario incompleto sin darse cuenta.
+const clienteFiltrado = ref(null)
+
+// Los vencimientos no salen en la agenda de otra persona ni en la vista de año; allí tampoco se ofrecen.
+const conVencimientos = computed(
+  () => puedeVerVencimientos(session.rol) && !agendaId.value && vista.value !== 'anio',
+)
+const tiposDisponibles = computed(() => {
+  const disponible = {
+    juntas: true,
+    casos: conVencimientos.value,
+    auditorias: conVencimientos.value && session.rol === 'contador' && veAuditorias.value,
+    cumplimientos: conVencimientos.value && veCumplimientos.value,
+    ausencias: true,
+  }
+  return TIPOS_DE_CALENDARIO.filter(({ valor }) => disponible[valor])
+})
+const tiposVisibles = computed(() =>
+  tiposDisponibles.value
+    .map(({ valor }) => valor)
+    .filter((valor) => !tiposOcultos.value.includes(valor)),
+)
+const seVe = (tipo) => tiposVisibles.value.includes(tipo)
+
+const cantidadDeFiltros = computed(
+  () =>
+    tiposDisponibles.value.length - tiposVisibles.value.length + (clienteFiltrado.value ? 1 : 0),
+)
+const resumenDeFiltros = computed(() => {
+  if (cantidadDeFiltros.value === 0) return ''
+  return cantidadDeFiltros.value === 1
+    ? '1 filtro puesto'
+    : `${cantidadDeFiltros.value} filtros puestos`
+})
+const quitarFiltros = () => {
+  tiposOcultos.value = []
+  clienteFiltrado.value = null
+}
+
+// Un «Ocupado» de otra agenda no dice de qué cliente es: se queda, para no aparentar que está libre.
+const pasaFiltros = (junta) =>
+  seVe('juntas') &&
+  (esJuntaOcupada(junta) || soloDelCliente([junta], clienteFiltrado.value).length > 0)
+const juntasVisibles = computed(() => juntas.value.filter(pasaFiltros))
+// Una ausencia no es de ningún cliente.
+const ausenciasVisibles = computed(() =>
+  seVe('ausencias') && !clienteFiltrado.value ? ausenciasPorDia.value : {},
+)
+
+const hayVencimientosEnElPeriodo = computed(() =>
+  vencimientos.value.some(({ vence }) => vence >= rango.value.desde && vence <= rango.value.hasta),
+)
+const textoFiltros = computed(() =>
+  textoDeFiltros({
+    juntasOcultas: !seVe('juntas'),
+    cliente: clienteFiltrado.value,
+    // Solo se afirma con todo cargado y todos los tipos a la vista.
+    vacio:
+      vista.value !== 'anio' &&
+      tiposVisibles.value.length === tiposDisponibles.value.length &&
+      !cargando.value &&
+      !errorCarga.value &&
+      !errorVencimientos.value &&
+      !errorCumplimientos.value &&
+      juntasVisibles.value.length === 0 &&
+      !hayVencimientosEnElPeriodo.value,
+  }),
+)
+
 // Sábado y domingo solo se pintan en la semana que tiene juntas o vencimientos en esos días.
 const conFinDeSemana = computed(
   () =>
     vista.value === 'semana' &&
     semanaMuestraFinDeSemana(
       fecha.value,
-      juntas.value,
+      juntasVisibles.value,
       vencimientos.value.map((vencimiento) => vencimiento.vence),
     ),
 )
@@ -694,7 +835,6 @@ watch(
 
 // --- vencimientos de casos --------------------------------------------------------------------------
 
-const mostrarVencimientos = ref(leerMostrarVencimientos(session.id))
 const casosParaVencimientos = ref([])
 const auditoriasParaVencimientos = ref([])
 const cumplimientosParaVencimientos = ref([])
@@ -703,34 +843,29 @@ const errorVencimientos = ref(false)
 const errorCumplimientos = ref(false)
 let peticionDeVencimientos = 0
 
-// El interruptor existe para quien ve vencimientos, fuera de la agenda de otra persona y de la vista de año.
-const vencimientosDisponibles = computed(
-  () => puedeVerVencimientos(session.rol) && !agendaId.value && vista.value !== 'anio',
-)
-const vencimientosActivos = computed(
-  () => vencimientosDisponibles.value && mostrarVencimientos.value,
-)
+// Casos y auditorías se piden juntos: basta con que se vea uno de los dos.
+const vencimientosActivos = computed(() => seVe('casos') || seVe('auditorias'))
 
-const vencimientos = computed(() =>
-  vencimientosActivos.value
-    ? [
-        ...vencimientosDeCasos(casosParaVencimientos.value),
-        ...vencimientosDeAuditorias(auditoriasParaVencimientos.value),
-        ...vencimientosDeCumplimientos(cumplimientosParaVencimientos.value, {
-          hoy: hoy.value,
-        }),
-      ]
-    : [],
-)
+const vencimientos = computed(() => {
+  const cliente = clienteFiltrado.value
+  return [
+    ...(seVe('casos')
+      ? vencimientosDeCasos(soloDelCliente(casosParaVencimientos.value, cliente))
+      : []),
+    ...(seVe('auditorias')
+      ? vencimientosDeAuditorias(soloDelCliente(auditoriasParaVencimientos.value, cliente))
+      : []),
+    ...(seVe('cumplimientos')
+      ? vencimientosDeCumplimientos(
+          cumplimientosDelCliente(cumplimientosParaVencimientos.value, cliente),
+          { hoy: hoy.value },
+        )
+      : []),
+  ]
+})
 
 // En pantallas anchas el aviso de «sin juntas» flota sobre el calendario y taparía los vencimientos; en celular va arriba.
-const avisoTaparia = computed(
-  () =>
-    $q.screen.gt.xs &&
-    vencimientos.value.some(
-      ({ vence }) => vence >= rango.value.desde && vence <= rango.value.hasta,
-    ),
-)
+const avisoTaparia = computed(() => $q.screen.gt.xs && hayVencimientosEnElPeriodo.value)
 
 /**
  * Pide lo que se marca: los casos importantes de todos si eres administrador, los tuyos (con los de tus
@@ -758,19 +893,14 @@ const cargarVencimientos = async ({ silencioso = false } = {}) => {
   }
 }
 
-const cambiarMostrarVencimientos = (mostrar) => {
-  mostrarVencimientos.value = mostrar
-  guardarMostrarVencimientos(session.id, mostrar)
-}
-
 // Al activarse por primera vez se piden; después solo se recargan al volver a la pestaña.
 watch(vencimientosActivos, (activos) => {
   if (activos && !vencimientosCargados.value) cargarVencimientos()
 })
 
 // Los cumplimientos llegan por rango visible (casos y auditorías llegan completos): se piden al entrar, al cambiar de
-// periodo y al activar el interruptor. Un fallo no quita los demás vencimientos.
-const cumplimientosActivos = computed(() => vencimientosActivos.value && veCumplimientos.value)
+// periodo y al volver a mostrarlos. Un fallo no quita los demás vencimientos.
+const cumplimientosActivos = computed(() => seVe('cumplimientos'))
 let peticionDeCumplimientos = 0
 
 const cargarCumplimientos = async ({ silencioso = false } = {}) => {
@@ -919,7 +1049,12 @@ const alCerrarFormulario = async () => {
  * la pantalla navega a su fecha (esa carga ya la reconcilia); si no, una recarga silenciosa lo hace.
  */
 const alGuardar = async (guardada) => {
-  $q.notify({ type: 'positive', message: 'Junta guardada.' })
+  $q.notify({
+    type: 'positive',
+    message: pasaFiltros(guardada)
+      ? 'Junta guardada.'
+      : 'Junta guardada. Tus filtros no la muestran.',
+  })
   proximaJunta.value?.recargar()
   const visible = juntaCaeEnRango(guardada, rango.value)
   juntas.value = conJuntaGuardada(juntas.value, guardada, rango.value)
@@ -1018,7 +1153,7 @@ watch(
   min-width: 150px;
 }
 
-/* Con otra agenda no está el interruptor de vencimientos: ese lugar es para el nombre. */
+/* Con otra agenda se da más lugar al nombre. */
 .juntas-page__selector.filtro-pildora--activo {
   flex-basis: 380px;
 }
@@ -1041,12 +1176,30 @@ watch(
   text-overflow: ellipsis;
 }
 
-.juntas-page__vencimientos {
+.juntas-page__filtros {
   flex-shrink: 0;
-  margin: 0;
   white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
+}
+
+.juntas-page__filtros-cantidad {
+  margin-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.juntas-page__panel-filtros {
+  margin-bottom: 12px;
+}
+
+.juntas-page__aviso-filtros {
+  margin-bottom: 12px;
+  border: 1px solid var(--dg-info-borde);
+  background: var(--dg-info-fondo);
+  color: var(--dg-info-texto);
+}
+
+.juntas-page__aviso-filtros :deep(.q-banner__avatar) {
+  align-self: center;
+  font-size: 24px;
 }
 
 @media (max-width: 599px) {

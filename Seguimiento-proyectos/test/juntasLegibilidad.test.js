@@ -239,7 +239,8 @@ describe('componentes nuevos MarcaJunta y BloqueJunta', () => {
     const tooltipsBarra = [...plantillaDe(barra).matchAll(/<q-tooltip[^>]*>/g)].map(([t]) => t)
     const tooltips = [...tooltipsPagina, ...tooltipsBarra]
     assert.equal(tooltipsBarra.length, 0)
-    assert.ok(tooltips.length >= 2)
+    // Con la rebanada 185 se fue el interruptor de vencimientos y su tooltip: queda el de «Ver agenda de».
+    assert.ok(tooltips.length >= 1)
     for (const tooltip of tooltips) assert.match(tooltip, /max-width="320px"/, tooltip)
     assert.match(barra, /aria-label="Periodo anterior"/)
     assert.match(barra, /aria-label="Periodo siguiente"/)
