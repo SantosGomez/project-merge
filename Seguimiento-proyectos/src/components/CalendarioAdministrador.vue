@@ -2,7 +2,7 @@
   <q-card flat bordered class="calendario" aria-labelledby="calendario-admin-titulo">
     <q-card-section class="calendario__cabecera">
       <div class="calendario__encabezado">
-        <h2 id="calendario-admin-titulo" class="calendario__titulo">Calendario de vencimientos</h2>
+        <h2 id="calendario-admin-titulo" class="calendario__titulo">{{ titulo }}</h2>
         <q-btn
           outline
           no-caps
@@ -16,6 +16,7 @@
       </div>
 
       <q-select
+        v-if="conFiltro"
         v-model="contador"
         :options="opcionesDelFiltro"
         option-label="nombre"
@@ -69,20 +70,24 @@
               flat
               minimal
               class="calendario__fecha"
-              aria-label="Calendario de vencimientos del despacho"
+              :aria-label="nombreDelMes"
               @update:model-value="elegirDia"
+              @navigation="(mes) => emit('cambiar-mes', mes)"
             />
           </div>
         </div>
       </transition>
 
       <ul class="calendario__leyenda" aria-label="Qué significa cada color">
-        <li v-for="item in LEYENDA" :key="item.texto" class="calendario__leyenda-item">
+        <li v-for="item in coloresVisibles" :key="item.marca" class="calendario__leyenda-item">
           <q-badge rounded :color="item.color" class="calendario__punto" aria-hidden="true" />
           {{ item.texto }}
         </li>
       </ul>
     </q-card-section>
+
+    <!-- «Mi resumen» agrega aquí la lista del día; el administrador la muestra aparte. -->
+    <slot />
   </q-card>
 </template>
 
@@ -97,34 +102,49 @@ import { fechaDeCalendario, fechaParaCalendario } from '../utils/actividades.js'
  * Calendario compacto del dashboard del administrador: un q-date que marca con un punto los días en
  * que vence algo, la leyenda de colores, «Hoy» y el filtro por contador. No pide datos ni lista lo del
  * día: recibe las marcas ya calculadas y emite el día elegido (`elegir-dia`). En celular y tableta
- * (`compacto`) muestra la tira de la semana y el mes completo solo con «Ver mes».
+ * (`compacto`) muestra la tira de la semana y el mes completo solo con «Ver mes». También lo usa «Mi resumen»
+ * (`MiniCalendario.vue`), con otro título, sin filtro, con la marca de juntas y la lista del día en el espacio final.
  */
 const props = defineProps({
-  /** Marca de cada día (`marcasPorDia`): vencido, pronto o a-tiempo. */
+  /** Marca de cada día (`marcasPorDia`): vencido, pronto o a-tiempo; «Mi resumen» agrega junta. */
   marcas: { type: Object, required: true },
   /** Día elegido AAAA-MM-DD, o null en la vista general. */
   diaElegido: { type: String, default: null },
   /** Hoy AAAA-MM-DD. */
   hoy: { type: String, required: true },
   /** Contadores para el filtro, `{ id, nombre }`. */
-  opciones: { type: Array, required: true },
+  opciones: { type: Array, default: () => [] },
+  /** Filtro por contador. */
+  conFiltro: { type: Boolean, default: true },
+  titulo: { type: String, default: 'Calendario de vencimientos' },
+  /** Nombre accesible del mes. */
+  nombreDelMes: { type: String, default: 'Calendario de vencimientos del despacho' },
+  /** Marcas que explica la leyenda. */
+  leyenda: { type: Array, default: () => ['vencido', 'pronto', 'a-tiempo'] },
   /** Celular y tableta: tira de la semana en vez del mes. */
   compacto: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['elegir-dia'])
+const emit = defineEmits(['elegir-dia', 'cambiar-mes'])
 
 // 0 es «Todos los contadores»: q-select no muestra la etiqueta de una opción con valor null.
 const contador = defineModel('contador', { type: Number, default: 0 })
 
 const LEYENDA = [
-  { color: 'dg-error', texto: 'Vencido' },
-  { color: 'dg-vence-pronto', texto: 'Vence pronto' },
-  { color: 'dg-exito', texto: 'A tiempo' },
+  { marca: 'vencido', color: 'dg-error', texto: 'Vencido' },
+  { marca: 'pronto', color: 'dg-vence-pronto', texto: 'Vence pronto' },
+  { marca: 'a-tiempo', color: 'dg-exito', texto: 'A tiempo' },
+  { marca: 'junta', color: 'dg-acento', texto: 'Solo juntas' },
 ]
+const coloresVisibles = computed(() => LEYENDA.filter(({ marca }) => props.leyenda.includes(marca)))
 
-const COLOR_DEL_PUNTO = { vencido: 'dg-error', pronto: 'dg-vence-pronto', 'a-tiempo': 'dg-exito' }
-const TEXTOS_DE_MARCA = { vencido: 'vencidos', pronto: 'vencen pronto', 'a-tiempo': 'a tiempo' }
+const COLOR_DEL_PUNTO = Object.fromEntries(LEYENDA.map(({ marca, color }) => [marca, color]))
+const TEXTOS_DE_MARCA = {
+  vencido: 'vencidos',
+  pronto: 'vencen pronto',
+  'a-tiempo': 'a tiempo',
+  junta: 'con juntas',
+}
 
 const $q = useQuasar()
 

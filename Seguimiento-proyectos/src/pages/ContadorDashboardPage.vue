@@ -109,24 +109,34 @@
             @seleccionar="abrirMisCasos"
           />
 
-          <!-- Reserva el lugar de la agenda mientras carga: la página no salta al aparecer. -->
-          <q-skeleton
-            v-if="cases.cargando"
-            type="rect"
-            height="180px"
-            class="dashboard-page__esqueleto"
-          />
-          <AgendaCasos
-            v-else-if="!cases.error"
-            v-aparecer="{ orden: 3 }"
-            :casos="agenda"
-            :total-abiertos="resumen.abiertos"
-            :hoy="hoy"
-            :cambiando="casoCambiando"
-            :solo-consulta="soloConsulta"
-            @editar="abrirEdicion"
-            @cambiar-estado="cambiarEstado"
-          />
+          <div class="dashboard-page__agenda">
+            <MiniCalendario
+              v-if="veCalendario && !cases.cargando"
+              v-aparecer="{ orden: 3 }"
+              :casos="cases.casos"
+              :casos-con-error="Boolean(cases.error)"
+              :hoy="hoy"
+              @reintentar-casos="cases.cargarCasos()"
+            />
+            <!-- Reserva el lugar de la agenda mientras carga: la página no salta al aparecer. -->
+            <q-skeleton
+              v-if="cases.cargando"
+              type="rect"
+              height="180px"
+              class="dashboard-page__esqueleto"
+            />
+            <AgendaCasos
+              v-else-if="!cases.error"
+              v-aparecer="{ orden: 3 }"
+              :casos="agenda"
+              :total-abiertos="resumen.abiertos"
+              :hoy="hoy"
+              :cambiando="casoCambiando"
+              :solo-consulta="soloConsulta"
+              @editar="abrirEdicion"
+              @cambiar-estado="cambiarEstado"
+            />
+          </div>
         </q-tab-panel>
 
         <q-tab-panel v-if="tieneEquipo" name="equipo" class="dashboard-page__panel">
@@ -173,6 +183,7 @@ import AvisoSoloLectura from '../components/AvisoSoloLectura.vue'
 import CaseFormDialog from '../components/CaseFormDialog.vue'
 import CasoDetalleDialog from '../components/CasoDetalleDialog.vue'
 import MiEquipo from '../components/MiEquipo.vue'
+import MiniCalendario from '../components/MiniCalendario.vue'
 import ResumenEquipo from '../components/ResumenEquipo.vue'
 import TableroAuditorias from '../components/TableroAuditorias.vue'
 import { eventos } from '../services/eventosService.js'
@@ -210,6 +221,7 @@ const soloConsulta = computed(
     nivelEn(session, 'seguimiento', 'mi_resumen') !== 'edicion',
 )
 const veMiTrabajo = computed(() => nivelEn(session, 'seguimiento', 'mi_trabajo') !== 'sin_acceso')
+const veCalendario = computed(() => nivelEn(session, 'seguimiento', 'calendario') !== 'sin_acceso')
 const veAuditorias = computed(() => nivelEn(session, 'seguimiento', 'auditorias') !== 'sin_acceso')
 // El aviso de obligaciones vencidas (118) es del contador con acceso a «Cumplimientos»; el auxiliar no entra a esa ruta.
 const veCumplimientos = computed(
@@ -434,6 +446,14 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', actualiza
   padding: 12px 0 0;
 }
 
+/* El calendario y la agenda: uno debajo del otro y, desde 1280 px, lado a lado como en el dashboard del administrador. */
+.dashboard-page__agenda {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
 .dashboard-page__esqueleto {
   border-radius: 12px;
 }
@@ -455,6 +475,12 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', actualiza
 @media (min-width: 1024px) {
   .dashboard-page {
     padding: 20px 24px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .dashboard-page__agenda:has(> :nth-child(2)) {
+    grid-template-columns: 320px minmax(0, 1fr);
   }
 }
 </style>
