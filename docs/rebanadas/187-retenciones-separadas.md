@@ -79,5 +79,5 @@ Fuera de esta lista, el implementer para y pregunta.
 ## Pendiente
 
 - ~~Confirmar con el contador los tres supuestos.~~ Confirmados, sin cambios (el usuario lo avisó).
-- Al publicar: contar las celdas capturadas de «Retenciones de ISR/IVA enteradas» con periodo 2026-12 o posterior; dejan de verse, aunque no se borran.
+- Publicada en producción el 29 dic 2026 (versión 2.6.2). Las 7 celdas de «Retenciones de ISR/IVA enteradas» de 2026-12 estaban vacías: no se ocultó nada capturado.
 - Un cliente cuya única obligación esté fuera de vigencia dice «Sin obligaciones asignadas» ese mes (`datosCliente.js`, fuera de esta rebanada).
