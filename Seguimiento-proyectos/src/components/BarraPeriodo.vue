@@ -280,6 +280,21 @@ const compacto = computed(() => $q.screen.lt.sm)
   line-height: 1.4;
 }
 
+/* Laptop (1366 px): un poco más compacto para que un mes de nombre largo no mande los controles a otro renglón. */
+@media (min-width: 600px) and (max-width: 1439px) {
+  .barra-periodo__grupo-izq {
+    column-gap: 12px;
+  }
+
+  .barra-periodo__periodo {
+    font-size: 1.25rem;
+  }
+
+  .barra-periodo__vistas :deep(.q-btn) {
+    padding-inline: 12px;
+  }
+}
+
 /* Celular: el periodo y la navegación comparten la fila 1, y el selector de vista ocupa todo el ancho. */
 @media (max-width: 599px) {
   .barra-periodo {

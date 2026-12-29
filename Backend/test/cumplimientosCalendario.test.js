@@ -12,7 +12,8 @@ const { query } = require('../src/config/db');
 const { calcularFechaLimite, fechaLimiteDeCliente, mesDeTrabajo } = require('../src/utils/fechaLimiteCumplimiento');
 
 /**
- * Rebanada 178: cumplimientos sin terminar agrupados por obligación y día, para «Mi Calendario».
+ * Rebanadas 178 y 179: cumplimientos sin terminar agrupados por día y obligación (ISR, IVA y retenciones en una sola
+ * «Declaración mensual»), con sus clientes, para «Mi Calendario».
  * Requiere MariaDB (XAMPP, 3306), base `delgrow_merge`. Solo usa y borra datos `zz_test_`.
  */
 
@@ -27,6 +28,10 @@ const TRABAJO = mesDeTrabajo();
 const FUTURO = desplazar(TRABAJO, 3);
 const PASADO = desplazar(TRABAJO, -4);
 const ISR = 'Pago provisional de ISR';
+const IVA = 'IVA mensual';
+const RETENCIONES = 'Retenciones de ISR/IVA enteradas';
+const DIOT = 'DIOT';
+const DECLARACION = 'Declaración mensual';
 const IMSS = 'Cuotas IMSS (SUA)';
 const ISN = 'ISN (impuesto sobre nómina)';
 
@@ -86,18 +91,55 @@ after(async () => {
 });
 
 describe('GET /cumplimientos/calendario', () => {
-  test('agrupa por obligación y día; con un solo cliente trae su nombre', async () => {
-    const uno = await clienteCon([IMSS, ISR]);
-    await clienteCon([IMSS]);
+  test('agrupa por obligación y día, con sus clientes por nombre y su RFC', async () => {
+    const uno = await clienteCon([IMSS]);
+    const dos = await clienteCon([IMSS]);
+    await query("UPDATE clientes SET nombre = 'zz_test_cliente_b', rfc = 'ZZT010105AA1' WHERE id = ?", [uno.id]);
+    await query("UPDATE clientes SET nombre = 'zz_test_cliente_a' WHERE id = ?", [dos.id]);
+    assert.deepStrictEqual(await calendarioDe('contador', TRABAJO), [
+      {
+        fecha: calcularFechaLimite(TRABAJO, 17),
+        periodo: TRABAJO,
+        obligacion: IMSS,
+        clientes: [
+          { id: dos.id, nombre: 'zz_test_cliente_a', rfc: null, obligaciones: [IMSS] },
+          { id: uno.id, nombre: 'zz_test_cliente_b', rfc: 'ZZT010105AA1', obligaciones: [IMSS] },
+        ],
+      },
+    ]);
+  });
+
+  test('ISR, IVA y retenciones son una sola declaración que cuenta una vez a cada cliente; la DIOT va aparte', async () => {
+    const completo = await clienteCon([RETENCIONES, DIOT, IVA, ISR]);
+    const soloIva = await clienteCon([IVA]);
+    const lista = await calendarioDe('contador', TRABAJO);
+    assert.deepStrictEqual(lista.map((v) => [v.obligacion, v.clientes.length]), [[DECLARACION, 2], [DIOT, 1]]);
+    const impuestosDe = (id) => lista[0].clientes.find((c) => c.id === id).obligaciones;
+    assert.deepStrictEqual(impuestosDe(completo.id), [ISR, IVA, RETENCIONES]);
+    assert.deepStrictEqual(impuestosDe(soloIva.id), [IVA]);
+  });
+
+  test('en la declaración solo salen los impuestos que faltan; terminados todos, el cliente se va', async () => {
+    const cliente = await clienteCon([ISR, IVA]);
     const fecha = calcularFechaLimite(TRABAJO, 17);
+    await guardar(cliente, ISR, TRABAJO, 'presentado', fecha);
+    const [declaracion] = await calendarioDe('contador', TRABAJO);
+    assert.deepStrictEqual(declaracion.clientes[0].obligaciones, [IVA]);
+    await guardar(cliente, IVA, TRABAJO, 'pagado', fecha);
+    assert.deepStrictEqual(await calendarioDe('contador', TRABAJO), []);
+  });
+
+  test('junta lo guardado con lo calculado, y un impuesto con otra fecha sale en su propio día', async () => {
+    const cliente = await clienteCon([ISR, IVA, RETENCIONES]);
+    const fecha = calcularFechaLimite(TRABAJO, 17);
+    const otra = `${desplazar(TRABAJO, 1)}-25`;
+    await guardar(cliente, ISR, TRABAJO, 'en_proceso', fecha);
+    await guardar(cliente, IVA, TRABAJO, 'pendiente', otra);
     const lista = await calendarioDe('contador', TRABAJO);
     assert.deepStrictEqual(
-      lista.find((v) => v.obligacion === IMSS),
-      { fecha, periodo: TRABAJO, obligacion_id: idDe(IMSS), obligacion: IMSS, clientes: 2, cliente: null },
+      lista.map((v) => [v.obligacion, v.fecha, v.clientes.map((c) => c.obligaciones)]),
+      [[DECLARACION, fecha, [[ISR, RETENCIONES]]], [DECLARACION, otra, [[IVA]]]],
     );
-    const isr = lista.find((v) => v.obligacion === ISR);
-    assert.strictEqual(isr.clientes, 1);
-    assert.strictEqual(isr.cliente, uno.nombre);
   });
 
   test('calcula los meses futuros y el mes de trabajo sin guardar nada', async () => {
@@ -196,10 +238,10 @@ describe('alcance y permisos', () => {
   test('un contador no ve los clientes de otro; el administrador ve los de ambos', async () => {
     await clienteCon([IMSS], 'contador');
     await clienteCon([IMSS], 'otro');
-    assert.strictEqual((await calendarioDe('contador', FUTURO))[0].clientes, 1);
-    assert.strictEqual((await calendarioDe('otro', FUTURO))[0].clientes, 1);
+    assert.strictEqual((await calendarioDe('contador', FUTURO))[0].clientes.length, 1);
+    assert.strictEqual((await calendarioDe('otro', FUTURO))[0].clientes.length, 1);
     const todos = (await calendarioDe('administrador', FUTURO)).find((v) => v.obligacion === IMSS);
-    assert.ok(todos.clientes >= 2);
+    assert.ok(todos.clientes.length >= 2);
   });
 
   test('el auxiliar recibe 403 y, con la excepción, solo su alcance', async () => {
@@ -211,7 +253,7 @@ describe('alcance y permisos', () => {
     ]);
     assert.deepStrictEqual(await calendarioDe('auxiliar', FUTURO), []);
     await clienteCon([IMSS], 'auxiliar');
-    assert.strictEqual((await calendarioDe('auxiliar', FUTURO))[0].clientes, 1);
+    assert.strictEqual((await calendarioDe('auxiliar', FUTURO))[0].clientes.length, 1);
   });
 
   test('un rango ausente, al revés o que no existe da 400', async () => {

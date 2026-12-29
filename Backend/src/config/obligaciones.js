@@ -5,10 +5,13 @@
  */
 const SECCIONES = Object.freeze({ fiscal: 'Parte fiscal', seguro_social: 'Seguro social', transporte: 'Transporte', otros: 'Otros' });
 
+/** Rebanada 179: ISR, IVA y retenciones se presentan en una sola declaración; «Mi Calendario» las marca juntas. */
+const DECLARACION_MENSUAL = 'Declaración mensual';
+
 const OBLIGACIONES = Object.freeze([
-  { nombre: 'Pago provisional de ISR', seccion: 'fiscal', diasPorRfc: true, llevaPago: true },
-  { nombre: 'IVA mensual', seccion: 'fiscal', diasPorRfc: true, llevaPago: true },
-  { nombre: 'Retenciones de ISR/IVA enteradas', seccion: 'fiscal', diasPorRfc: true, llevaPago: true },
+  { nombre: 'Pago provisional de ISR', seccion: 'fiscal', diasPorRfc: true, llevaPago: true, declaracion: DECLARACION_MENSUAL },
+  { nombre: 'IVA mensual', seccion: 'fiscal', diasPorRfc: true, llevaPago: true, declaracion: DECLARACION_MENSUAL },
+  { nombre: 'Retenciones de ISR/IVA enteradas', seccion: 'fiscal', diasPorRfc: true, llevaPago: true, declaracion: DECLARACION_MENSUAL },
   { nombre: 'DIOT', seccion: 'fiscal', diasPorRfc: true, llevaPago: false },
   { nombre: 'Balanza de comprobación (contabilidad electrónica)', seccion: 'fiscal', diasPorRfc: false, llevaPago: false },
   { nombre: 'Cuotas IMSS (SUA)', seccion: 'seguro_social', diasPorRfc: false, llevaPago: true },
@@ -57,7 +60,10 @@ const sumaDiasPorRfc = (nombre) => OBLIGACIONES[posicionDe(nombre)]?.diasPorRfc 
 /** @param {string} nombre @returns {boolean} true si la obligación se paga (requiere línea de captura). */
 const llevaPago = (nombre) => OBLIGACIONES[posicionDe(nombre)]?.llevaPago ?? false;
 
+/** @param {string} nombre @returns {string} Declaración en la que se presenta la obligación, o su propio nombre si va sola. */
+const declaracionDe = (nombre) => OBLIGACIONES[posicionDe(nombre)]?.declaracion ?? nombre;
+
 /** Comparador de filas con `nombre`: el orden de las secciones; lo que empata conserva el orden en que llegó. */
 const porSeccion = (a, b) => posicionDe(a.nombre) - posicionDe(b.nombre);
 
-module.exports = { OBLIGACIONES_DE_TRANSPORTE, mesDeEntrega, condicionDeMes, condicionDeCelda, seccionDe, sumaDiasPorRfc, llevaPago, porSeccion };
+module.exports = { OBLIGACIONES_DE_TRANSPORTE, mesDeEntrega, condicionDeMes, condicionDeCelda, seccionDe, sumaDiasPorRfc, llevaPago, declaracionDe, porSeccion };

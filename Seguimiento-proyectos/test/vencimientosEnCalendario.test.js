@@ -9,9 +9,12 @@ import {
   claseDeVencimiento,
   destinoDeVencimiento,
   guardarAvisoSinJuntasOculto,
+  guardarJuntarDeclaracion,
+  impuestosDeCliente,
+  leerAvisoSinJuntasOculto,
+  leerJuntarDeclaracion,
   guardarMostrarVencimientos,
   iconoDeVencimiento,
-  leerAvisoSinJuntasOculto,
   leerMostrarVencimientos,
   marcasDeVencimiento,
   nombreAccesibleDeVencimiento,
@@ -277,18 +280,23 @@ describe('interruptor «Mostrar vencimientos»', () => {
   })
 })
 
-describe('vencimientos de cumplimientos (rebanada 178)', () => {
+describe('vencimientos de cumplimientos (rebanadas 178 y 179)', () => {
+  const cliente = (id, extra) => ({
+    id,
+    nombre: `Cliente ${id}`,
+    rfc: null,
+    obligaciones: ['Pago provisional de ISR', 'IVA mensual'],
+    ...extra,
+  })
   const fila = (extra) => ({
     fecha: '2026-11-17',
     periodo: '2026-10',
-    obligacion_id: 2,
-    obligacion: 'IVA mensual',
-    clientes: 12,
-    cliente: null,
+    obligacion: 'Declaración mensual',
+    clientes: [cliente(1), cliente(2)],
     ...extra,
   })
   const [varios] = vencimientosDeCumplimientos([fila()])
-  const [uno] = vencimientosDeCumplimientos([fila({ clientes: 1, cliente: 'Cliente Uno' })])
+  const [uno] = vencimientosDeCumplimientos([fila({ clientes: [cliente(1)] })])
 
   it('un grupo por obligación, día y mes, con clave propia; sin datos queda vacío', () => {
     assert.equal(varios.tipo, 'cumplimiento')
@@ -297,16 +305,16 @@ describe('vencimientos de cumplimientos (rebanada 178)', () => {
       fila(),
       fila({ periodo: '2026-09' }),
       fila({ fecha: '2026-11-18' }),
-      fila({ obligacion_id: 3 }),
+      fila({ obligacion: 'DIOT' }),
     ]).map((v) => v.clave)
     assert.equal(new Set(claves).size, 4)
     assert.deepEqual(vencimientosDeCumplimientos(undefined), [])
   })
 
   it('con varios clientes dice cuántos; con uno, su nombre', () => {
-    assert.equal(textoDeVencimiento(varios), 'IVA mensual')
-    assert.deepEqual(marcasDeVencimiento(varios), ['12 clientes'])
-    assert.deepEqual(marcasDeVencimiento(uno), ['Cliente Uno'])
+    assert.equal(textoDeVencimiento(varios), 'Declaración mensual')
+    assert.deepEqual(marcasDeVencimiento(varios), ['2 clientes'])
+    assert.deepEqual(marcasDeVencimiento(uno), ['Cliente 1'])
   })
 
   it('tiene icono y clase propios', () => {
@@ -314,24 +322,29 @@ describe('vencimientos de cumplimientos (rebanada 178)', () => {
     assert.equal(claseDeVencimiento(varios), 'cumplimiento')
   })
 
-  it('el nombre accesible dice el día, cuántos clientes y a dónde lleva', () => {
+  it('el nombre accesible dice el día, cuántos clientes y que abre la lista', () => {
     assert.equal(
       nombreAccesibleDeVencimiento(varios, 'contador'),
-      'Vence el 17 de noviembre: IVA mensual de 12 clientes. Abre «Cumplimientos» en ese mes.',
+      'Vence el 17 de noviembre: Declaración mensual de 2 clientes. Abre la lista de clientes.',
     )
-    assert.match(nombreAccesibleDeVencimiento(uno, 'contador'), /IVA mensual de Cliente Uno\./)
+    assert.match(
+      nombreAccesibleDeVencimiento(uno, 'contador'),
+      /Declaración mensual de Cliente 1\./,
+    )
   })
 
-  it('un cumplimiento de un día anterior a hoy se dice «Vencido»; el de hoy todavía no', () => {
+  it('un cumplimiento de un día anterior a hoy se dice «Vencido»; el de hoy todavía no (179)', () => {
     const conHoy = (hoy) => vencimientosDeCumplimientos([fila()], { hoy })[0]
-    assert.deepEqual(marcasDeVencimiento(conHoy('2026-11-18')), ['Vencido', '12 clientes'])
-    assert.deepEqual(marcasDeVencimiento(conHoy('2026-11-17')), ['12 clientes'])
+    assert.deepEqual(marcasDeVencimiento(conHoy('2026-11-18')), ['Vencido', '2 clientes'])
+    assert.deepEqual(marcasDeVencimiento(conHoy('2026-11-17')), ['2 clientes'])
     assert.equal(conHoy('2026-11-18').vencido, true)
     assert.equal(varios.vencido, false)
     assert.equal(
       nombreAccesibleDeVencimiento(conHoy('2026-11-18'), 'contador'),
-      'Venció el 17 de noviembre: IVA mensual de 12 clientes. Abre «Cumplimientos» en ese mes.',
+      'Venció el 17 de noviembre: Declaración mensual de 2 clientes. Abre la lista de clientes.',
     )
+    const separados = vencimientosDeCumplimientos([fila()], { juntar: false, hoy: '2026-11-18' })
+    assert.ok(separados.every(({ vencido }) => vencido))
   })
 
   it('abre Cumplimientos en su periodo, por fecha límite, con cualquier rol', () => {
@@ -343,20 +356,37 @@ describe('vencimientos de cumplimientos (rebanada 178)', () => {
     }
   })
 
-  it('se ordena con los casos del mismo día sin fallar', () => {
-    const casos = vencimientosDeCasos([
-      caso({ cliente: 'Zeta', fecha_vencimiento: '2026-11-17' }),
-      caso({ id: 8, cliente: 'Alfa', fecha_vencimiento: '2026-11-17' }),
-    ])
-    assert.deepEqual(vencimientosDelDia([varios, ...casos], '2026-11-17').map(textoDeVencimiento), [
-      'Caso: Alfa',
-      'IVA mensual',
-      'Caso: Zeta',
-    ])
+  it('sin juntar, la declaración se separa por impuesto, con los clientes que deben cada uno', () => {
+    const declaracion = fila({
+      clientes: [cliente(1), cliente(2, { obligaciones: ['IVA mensual'] })],
+    })
+    const diot = fila({ obligacion: 'DIOT', clientes: [cliente(1, { obligaciones: ['DIOT'] })] })
+    const separados = vencimientosDeCumplimientos([declaracion, diot], { juntar: false })
+    assert.deepEqual(
+      separados.map((v) => [v.obligacion, v.clientes.map(({ id }) => id)]),
+      [
+        ['Pago provisional de ISR', [1]],
+        ['IVA mensual', [1, 2]],
+        ['DIOT', [1]],
+      ],
+    )
+    assert.equal(new Set(separados.map((v) => v.clave)).size, 3)
+    assert.deepEqual(impuestosDeCliente(separados[0], separados[0].clientes[0]), [])
+    assert.equal(vencimientosDeCumplimientos([declaracion, diot], { juntar: true }).length, 2)
   })
-})
 
-describe('aviso «No tienes juntas»', () => {
+  it('juntar empieza apagado y se recuerda por persona, sin mezclarse con «Mostrar vencimientos»', () => {
+    const almacen = crearAlmacen()
+    assert.equal(leerJuntarDeclaracion(5, almacen), false)
+    guardarJuntarDeclaracion(5, true, almacen)
+    assert.equal(leerJuntarDeclaracion(5, almacen), true)
+    assert.equal(leerJuntarDeclaracion(6, almacen), false)
+    guardarMostrarVencimientos(5, false, almacen)
+    assert.equal(leerJuntarDeclaracion(5, almacen), true)
+    guardarJuntarDeclaracion(5, false, almacen)
+    assert.equal(leerJuntarDeclaracion(5, almacen), false)
+  })
+
   it('el aviso «No tienes juntas» se ve hasta que la persona lo quita, y se recuerda por cuenta', () => {
     const almacen = crearAlmacen()
     assert.equal(leerAvisoSinJuntasOculto(5, almacen), false)
@@ -369,5 +399,53 @@ describe('aviso «No tienes juntas»', () => {
     const bloqueado = { getItem: falla, setItem: falla }
     assert.doesNotThrow(() => guardarAvisoSinJuntasOculto(5, bloqueado))
     assert.equal(leerAvisoSinJuntasOculto(5, bloqueado), false)
+  })
+
+  it('juntar queda apagado y no lanza si el almacenamiento falla', () => {
+    const falla = () => {
+      throw new Error('almacenamiento bloqueado')
+    }
+    const bloqueado = { getItem: falla, setItem: falla }
+    assert.doesNotThrow(() => guardarJuntarDeclaracion(5, true, bloqueado))
+    assert.equal(leerJuntarDeclaracion(5, bloqueado), false)
+  })
+
+  it('la lista dice los impuestos que faltan, con nombre corto y en el mismo orden para todos', () => {
+    const [declaracion] = vencimientosDeCumplimientos([
+      fila({
+        clientes: [
+          cliente(1, {
+            obligaciones: ['Pago provisional de ISR', 'Retenciones de ISR/IVA enteradas'],
+          }),
+          cliente(2, { obligaciones: ['IVA mensual'] }),
+        ],
+      }),
+    ])
+    assert.deepEqual(impuestosDeCliente(declaracion, declaracion.clientes[0]), [
+      { nombre: 'ISR', falta: true },
+      { nombre: 'IVA', falta: false },
+      { nombre: 'Retenciones', falta: true },
+    ])
+    // Si a nadie le faltan retenciones, no se aparta su lugar.
+    assert.deepEqual(impuestosDeCliente(varios, varios.clientes[0]), [
+      { nombre: 'ISR', falta: true },
+      { nombre: 'IVA', falta: true },
+    ])
+    const [diot] = vencimientosDeCumplimientos([
+      fila({ obligacion: 'DIOT', clientes: [cliente(1, { obligaciones: ['DIOT'] })] }),
+    ])
+    assert.deepEqual(impuestosDeCliente(diot, diot.clientes[0]), [])
+  })
+
+  it('se ordena con los casos del mismo día sin fallar', () => {
+    const casos = vencimientosDeCasos([
+      caso({ cliente: 'Zeta', fecha_vencimiento: '2026-11-17' }),
+      caso({ id: 8, cliente: 'Alfa', fecha_vencimiento: '2026-11-17' }),
+    ])
+    assert.deepEqual(vencimientosDelDia([varios, ...casos], '2026-11-17').map(textoDeVencimiento), [
+      'Caso: Alfa',
+      'Declaración mensual',
+      'Caso: Zeta',
+    ])
   })
 })

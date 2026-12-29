@@ -67,7 +67,7 @@ const MINIMOS = {
   'satBuzon.test.js': 58,
   'satOrdenDescarga.test.js': 23,
   'cumplimientosTablero.test.js': 18,
-  'cumplimientosCalendario.test.js': 16,
+  'cumplimientosCalendario.test.js': 19,
   'cumplimientosTotales.test.js': 14,
   'cumplimientosFechaLimite.test.js': 14,
   'cumplimientosOrden.test.js': 10,

@@ -1,4 +1,4 @@
-// Vencimientos de casos, auditorías y cumplimientos en el calendario de juntas (rebanadas 25, 26 y 178): qué se marca,
+// Vencimientos de casos, auditorías y cumplimientos en el calendario de juntas (rebanadas 25, 26, 178 y 179): qué se marca,
 // cómo se nombra, a dónde lleva y cómo se recuerda el interruptor «Mostrar vencimientos».
 // Sin Vue y sin Quasar. La fecha de vencimiento es una DATE AAAA-MM-DD: se compara como texto y
 // nunca se le pasa a `Date`, porque se leería como UTC y se desplazaría un día.
@@ -9,6 +9,7 @@ import { parsearFechaISO, textoDiaDelMes } from './juntas.js'
 const ROLES_CON_VENCIMIENTOS = ['administrador', 'contador', 'auxiliar']
 
 const PREFIJO_CLAVE_MOSTRAR = 'delgrow_juntas_vencimientos_'
+const PREFIJO_CLAVE_JUNTAR = 'delgrow_juntas_juntar_declaracion_'
 const PREFIJO_CLAVE_AVISO = 'delgrow_juntas_aviso_sin_juntas_oculto_'
 
 /** Solo administrador, contador y auxiliar ven los vencimientos; la recepcionista no. */
@@ -64,24 +65,38 @@ export const vencimientosDeAuditorias = (auditorias) =>
     ]
   })
 
+// Un grupo por impuesto: solo cambia la declaración, porque en lo demás cada cliente debe esa misma obligación.
+const separarPorObligacion = (grupo) => {
+  const nombres = [...new Set(grupo.clientes.flatMap(({ obligaciones }) => obligaciones))]
+  return nombres.map((obligacion) => ({
+    ...grupo,
+    obligacion,
+    clientes: grupo.clientes
+      .filter(({ obligaciones }) => obligaciones.includes(obligacion))
+      .map((cliente) => ({ ...cliente, obligaciones: [obligacion] })),
+  }))
+}
+
 /**
  * Cumplimientos sin terminar que se marcan en el calendario, ya agrupados por el servidor: uno por obligación, día y mes.
+ * ISR, IVA y retenciones llegan juntos como «Declaración mensual»; con `juntar: false` sale cada uno por separado.
  * Es `vencido` si su día ya pasó, como en el tablero de «Cumplimientos»; el de hoy todavía no.
  * @param {Array<Object>|undefined} grupos - respuesta de `GET /cumplimientos/calendario`.
- * @param {{ hoy?: string }} [opciones] - `hoy` en AAAA-MM-DD.
- * @returns {Array<{ clave: string, tipo: string, obligacion: string, clientes: number, cliente: string|null, periodo: string, vence: string, vencido: boolean }>}
+ * @param {{ juntar?: boolean, hoy?: string }} [opciones] - `hoy` en AAAA-MM-DD.
+ * @returns {Array<{ clave: string, tipo: string, obligacion: string, clientes: Array<{ id: number, nombre: string, rfc: string|null, obligaciones: string[] }>, periodo: string, vence: string, vencido: boolean }>}
  */
-export const vencimientosDeCumplimientos = (grupos, { hoy = '' } = {}) =>
-  (grupos ?? []).map(({ fecha, periodo, obligacion_id, obligacion, clientes, cliente }) => ({
-    clave: `vence-cumplimiento-${obligacion_id}-${periodo}-${fecha}`,
-    tipo: 'cumplimiento',
-    obligacion,
-    clientes,
-    cliente,
-    periodo,
-    vence: fecha,
-    vencido: fecha < hoy,
-  }))
+export const vencimientosDeCumplimientos = (grupos, { juntar = true, hoy = '' } = {}) =>
+  (grupos ?? [])
+    .flatMap((grupo) => (juntar ? [grupo] : separarPorObligacion(grupo)))
+    .map(({ fecha, periodo, obligacion, clientes }) => ({
+      clave: `vence-cumplimiento-${obligacion}-${periodo}-${fecha}`,
+      tipo: 'cumplimiento',
+      obligacion,
+      clientes,
+      periodo,
+      vence: fecha,
+      vencido: fecha < hoy,
+    }))
 
 const esAuditoria = (vencimiento) => vencimiento.tipo === 'auditoria'
 const esCumplimiento = (vencimiento) => vencimiento.tipo === 'cumplimiento'
@@ -119,8 +134,31 @@ export const textoDeVencimiento = (vencimiento) => {
 const etiquetaDePrioridad = (prioridad) => PRIORITY_LABELS[prioridad] ?? prioridad
 
 // «12 clientes» o, si es uno solo, su nombre.
-const clientesDeCumplimiento = ({ clientes, cliente }) =>
-  clientes === 1 ? cliente : `${clientes} clientes`
+const clientesDeCumplimiento = ({ clientes }) =>
+  clientes.length === 1 ? clientes[0].nombre : `${clientes.length} clientes`
+
+// Nombre corto de los impuestos de la declaración, en el orden en que se muestran.
+const IMPUESTOS_DE_LA_DECLARACION = {
+  'Pago provisional de ISR': 'ISR',
+  'IVA mensual': 'IVA',
+  'Retenciones de ISR/IVA enteradas': 'Retenciones',
+}
+
+/**
+ * Impuestos de la declaración para un cliente: los que falta presentar a alguno de la lista, siempre en el mismo orden,
+ * y si le faltan a él. Así cada impuesto queda en la misma columna en todas las filas. Vacío si el título ya lo dice.
+ * @returns {Array<{ nombre: string, falta: boolean }>}
+ */
+export const impuestosDeCliente = ({ obligacion, clientes }, { obligaciones }) => {
+  const pendientes = new Set(clientes.flatMap((cliente) => cliente.obligaciones))
+  const enOrden = new Set([...Object.keys(IMPUESTOS_DE_LA_DECLARACION), ...pendientes])
+  return [...enOrden]
+    .filter((nombre) => pendientes.has(nombre) && nombre !== obligacion)
+    .map((nombre) => ({
+      nombre: IMPUESTOS_DE_LA_DECLARACION[nombre] ?? nombre,
+      falta: obligaciones.includes(nombre),
+    }))
+}
 
 /** Textos bajo la etiqueta: prioridad e «Importante» de un caso; «Vencido» y los clientes de un cumplimiento. */
 export const marcasDeVencimiento = (vencimiento) => {
@@ -137,7 +175,7 @@ export const marcasDeVencimiento = (vencimiento) => {
 /** Nombre accesible de la etiqueta: el día, el cliente, la prioridad y a dónde lleva al activarla. */
 export const nombreAccesibleDeVencimiento = (vencimiento, rol) => {
   if (esCumplimiento(vencimiento)) {
-    return `${vencimiento.vencido ? 'Venció' : 'Vence'} el ${textoDiaDelMes(vencimiento.vence)}: ${vencimiento.obligacion} de ${clientesDeCumplimiento(vencimiento)}. Abre «Cumplimientos» en ese mes.`
+    return `${vencimiento.vencido ? 'Venció' : 'Vence'} el ${textoDiaDelMes(vencimiento.vence)}: ${vencimiento.obligacion} de ${clientesDeCumplimiento(vencimiento)}. Abre la lista de clientes.`
   }
   if (esAuditoria(vencimiento)) {
     return `Vence el ${textoDiaDelMes(vencimiento.vence)}: auditoría de ${vencimiento.cliente}. Abre la ficha de la auditoría.`
@@ -150,7 +188,7 @@ export const nombreAccesibleDeVencimiento = (vencimiento, rol) => {
 
 /**
  * Ruta a la que lleva el clic: «Mis casos» con `?casoId=` para contador y auxiliar; el resumen del
- * administrador con `?dia=AAAA-MM-DD`; «Cumplimientos» en su periodo para un cumplimiento. null si el rol no ve vencimientos.
+ * administrador con `?dia=AAAA-MM-DD`; «Cumplimientos» en su periodo para un cumplimiento (desde su lista de clientes). null si el rol no ve vencimientos.
  */
 export const destinoDeVencimiento = (vencimiento, rol) => {
   if (esCumplimiento(vencimiento)) {
@@ -209,6 +247,35 @@ export const guardarMostrarVencimientos = (usuarioId, mostrar, almacen = obtener
     almacen?.setItem(`${PREFIJO_CLAVE_MOSTRAR}${usuarioId}`, String(mostrar))
   } catch {
     // La preferencia no es crítica: si no se puede guardar, el interruptor sigue encendido.
+  }
+}
+
+/**
+ * Indica si esa persona eligió ver ISR, IVA y retenciones juntos. Sin preferencia guardada, o si el almacenamiento
+ * falla, queda apagado.
+ * @param {number|string} usuarioId
+ * @param {Object|null} [almacen] - almacén del equipo (inyectable en pruebas).
+ * @returns {boolean}
+ */
+export const leerJuntarDeclaracion = (usuarioId, almacen = obtenerAlmacenLocal()) => {
+  try {
+    return almacen?.getItem(`${PREFIJO_CLAVE_JUNTAR}${usuarioId}`) === 'true'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Guarda esa preferencia. Si el almacenamiento está bloqueado no se interrumpe la interfaz.
+ * @param {number|string} usuarioId
+ * @param {boolean} juntar
+ * @param {Object|null} [almacen] - almacén del equipo (inyectable en pruebas).
+ */
+export const guardarJuntarDeclaracion = (usuarioId, juntar, almacen = obtenerAlmacenLocal()) => {
+  try {
+    almacen?.setItem(`${PREFIJO_CLAVE_JUNTAR}${usuarioId}`, String(juntar))
+  } catch {
+    // La preferencia no es crítica: si no se puede guardar, vale mientras la pantalla siga abierta.
   }
 }
 

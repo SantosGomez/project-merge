@@ -71,10 +71,10 @@ export const crearCumplimientosService = (opciones = {}) => {
   }
 
   /**
-   * GET /cumplimientos/calendario (178): cumplimientos sin terminar que vencen en el rango, agrupados por obligación y día.
+   * GET /cumplimientos/calendario (178 y 179): cumplimientos sin terminar que vencen en el rango, agrupados por obligación y día.
    * @param {string} desde - AAAA-MM-DD.
    * @param {string} hasta - AAAA-MM-DD, incluido.
-   * @returns {Promise<Array<{ fecha: string, periodo: string, obligacion_id: number, obligacion: string, clientes: number, cliente: string|null }>>}
+   * @returns {Promise<Array<{ fecha: string, periodo: string, obligacion: string, clientes: Array<{ id: number, nombre: string, rfc: string|null, obligaciones: string[] }> }>>}
    */
   const obtenerVencimientosDeCumplimientos = async (desde, hasta) => {
     const { data } = await api.get('/cumplimientos/calendario', { params: { desde, hasta } })

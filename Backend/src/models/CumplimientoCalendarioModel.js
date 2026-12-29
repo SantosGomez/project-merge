@@ -1,7 +1,7 @@
 const { query } = require('../config/db');
 const { condicionDeElegibles } = require('./ClienteModel');
 const { fechaLimiteDeCliente, mesDeTrabajo } = require('../utils/fechaLimiteCumplimiento');
-const { condicionDeCelda } = require('../config/obligaciones');
+const { condicionDeCelda, declaracionDe, porSeccion } = require('../config/obligaciones');
 
 /**
  * Rebanada 178: fechas límite de los cumplimientos sin terminar, para «Mi Calendario». Solo lee: las celdas que faltan
@@ -32,7 +32,7 @@ function celdasGuardadas(desde, hastaExclusivo, condicion) {
   // Mes de entrega de cada celda: el siguiente a su periodo (misma regla que `condicionDeCelda`, que solo sirve para un periodo fijo).
   const mesDeEntrega = '(MOD(CAST(SUBSTRING(cu.periodo, 6, 2) AS UNSIGNED), 12) + 1)';
   return query(
-    `SELECT clientes.nombre AS cliente, cu.obligacion_id, o.nombre AS obligacion, cu.periodo,
+    `SELECT clientes.id, clientes.nombre AS cliente, clientes.rfc, o.nombre AS obligacion, cu.periodo,
             DATE_FORMAT(cu.fecha_limite, '%Y-%m-%d') AS fecha
      FROM cumplimientos cu
      JOIN clientes ON clientes.id = cu.cliente_id AND clientes.activo = 1
@@ -51,8 +51,8 @@ function celdasGuardadas(desde, hastaExclusivo, condicion) {
  */
 async function celdasCalculadas(periodo, condicion) {
   const filas = await query(
-    `SELECT clientes.nombre AS cliente, clientes.rfc, clientes.dictaminada, clientes.anual_mes, clientes.anual_dia,
-            co.obligacion_id, o.nombre, o.dia_limite, o.mes_entrega
+    `SELECT clientes.id, clientes.nombre AS cliente, clientes.rfc, clientes.dictaminada, clientes.anual_mes, clientes.anual_dia,
+            o.nombre, o.dia_limite, o.mes_entrega
      FROM cliente_obligaciones co
      JOIN clientes ON clientes.id = co.cliente_id AND clientes.activo = 1
      JOIN cumplimiento_obligaciones o ON o.id = co.obligacion_id AND o.activo = 1 AND ${condicionDeCelda(periodo)}
@@ -61,23 +61,27 @@ async function celdasCalculadas(periodo, condicion) {
     [periodo, ...condicion.params]
   );
   return filas.map((fila) => ({
+    id: fila.id,
     cliente: fila.cliente,
-    obligacion_id: fila.obligacion_id,
+    rfc: fila.rfc,
     obligacion: fila.nombre,
     periodo,
     fecha: fechaLimiteDeCliente(periodo, fila, fila),
   }));
 }
 
+/** Nombres de obligaciones en el orden del tablero (ISR, IVA, retenciones…). */
+const enOrden = (nombres) => nombres.map((nombre) => ({ nombre })).sort(porSeccion).map(({ nombre }) => nombre);
+
 /**
  * Cumplimientos sin terminar que vencen en el rango, agrupados por día, obligación y periodo, solo de los clientes del
- * alcance de la persona.
+ * alcance de la persona. ISR, IVA y retenciones forman un solo grupo, «Declaración mensual» (rebanada 179).
  * @param {{ id: number|string, rol: string }} usuario - `req.user`.
  * @param {string} desde - AAAA-MM-DD ya validado.
  * @param {string} hastaExclusivo - AAAA-MM-DD, el día siguiente al último del rango.
  * @param {Date} [hoy] - Fecha local de hoy.
- * @returns {Promise<Array<{ fecha: string, periodo: string, obligacion_id: number, obligacion: string, clientes: number, cliente: string|null }>>}
- *   Por fecha y nombre de la obligación; `cliente` solo si es uno.
+ * @returns {Promise<Array<{ fecha: string, periodo: string, obligacion: string, clientes: Array<{ id: number, nombre: string, rfc: string|null, obligaciones: string[] }> }>>}
+ *   Por fecha y nombre de la obligación. Cada cliente sale una vez por grupo, con las obligaciones que le faltan.
  */
 async function vencimientosEntre(usuario, desde, hastaExclusivo, hoy = new Date()) {
   const condicion = condicionDeElegibles(usuario);
@@ -88,23 +92,20 @@ async function vencimientosEntre(usuario, desde, hastaExclusivo, hoy = new Date(
   const grupos = new Map();
   for (const celda of listas.flat()) {
     if (celda.fecha === null || celda.fecha < desde || celda.fecha >= hastaExclusivo) continue;
-    const clave = `${celda.fecha}|${celda.obligacion_id}|${celda.periodo}`;
-    const grupo = grupos.get(clave);
-    if (grupo) {
-      grupo.clientes += 1;
-      grupo.cliente = null;
-    } else {
-      grupos.set(clave, {
-        fecha: celda.fecha,
-        periodo: celda.periodo,
-        obligacion_id: celda.obligacion_id,
-        obligacion: celda.obligacion,
-        clientes: 1,
-        cliente: celda.cliente,
-      });
-    }
+    const obligacion = declaracionDe(celda.obligacion);
+    const clave = `${celda.fecha}|${obligacion}|${celda.periodo}`;
+    if (!grupos.has(clave)) grupos.set(clave, { fecha: celda.fecha, periodo: celda.periodo, obligacion, clientes: new Map() });
+    const { clientes } = grupos.get(clave);
+    if (!clientes.has(celda.id)) clientes.set(celda.id, { id: celda.id, nombre: celda.cliente, rfc: celda.rfc, obligaciones: [] });
+    clientes.get(celda.id).obligaciones.push(celda.obligacion);
   }
-  return [...grupos.values()].sort(
+  const lista = [...grupos.values()].map((grupo) => ({
+    ...grupo,
+    clientes: [...grupo.clientes.values()]
+      .map((cliente) => ({ ...cliente, obligaciones: enOrden(cliente.obligaciones) }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' })),
+  }));
+  return lista.sort(
     (a, b) => a.fecha.localeCompare(b.fecha) || a.obligacion.localeCompare(b.obligacion, 'es') || a.periodo.localeCompare(b.periodo)
   );
 }

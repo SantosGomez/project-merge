@@ -214,10 +214,7 @@ describe('vencimientos de cumplimientos (rebanada 178)', () => {
       calendario,
       /\.vencimiento-etiqueta--mes\.vencimiento-etiqueta--cumplimiento \.vencimiento-etiqueta__texto \{[^}]*display: inline;/,
     )
-    assert.match(
-      pagina,
-      /vencimientosDeCumplimientos\(cumplimientosParaVencimientos\.value, \{ hoy: hoy\.value \}\)/,
-    )
+    assert.match(leer('../src/components/CumplimientoClientesDialog.vue'), /'Venció' : 'Vence'/)
   })
 
   it('los pide por el rango visible y solo a quien ve la sección «Cumplimientos»', () => {
@@ -246,6 +243,44 @@ describe('vencimientos de cumplimientos (rebanada 178)', () => {
   it('el mismo aviso cubre su fallo y «Reintentar» vuelve a pedir ambos', () => {
     assert.match(pagina, /errorVencimientos \|\| errorCumplimientos/)
     assert.match(pagina, /@click="reintentarVencimientos\(\)"/)
+  })
+
+  it('«Juntar ISR, IVA y retenciones» solo sale cuando los cumplimientos están a la vista (179)', () => {
+    assert.match(
+      pagina,
+      /<q-toggle\s+v-if="cumplimientosActivos && !vencimientosEnMenu"[^>]*label="Juntar ISR, IVA y retenciones"/,
+    )
+    assert.match(pagina, /\{\s*juntar: juntarDeclaracion\.value,\s*hoy: hoy\.value,?\s*\}/)
+  })
+
+  it('en computadora, quien ve cumplimientos tiene los dos interruptores en un menú para no ocupar otro renglón (179)', () => {
+    assert.match(
+      pagina,
+      /const vencimientosEnMenu = computed\(\s*\(\) => vencimientosDisponibles\.value && veCumplimientos\.value && !\$q\.screen\.lt\.sm,?\s*\)/,
+    )
+    const menu = pagina.slice(
+      pagina.indexOf('<q-btn-dropdown'),
+      pagina.indexOf('</q-btn-dropdown>'),
+    )
+    assert.match(menu, /v-if="vencimientosEnMenu"/)
+    assert.match(menu, /label="Mostrar vencimientos"/)
+    assert.match(menu, /label="Juntar ISR, IVA y retenciones"/)
+    assert.match(menu, /:disable="!mostrarVencimientos"/)
+    // La ayuda explica solo «Juntar…»: va separada de «Mostrar vencimientos» y ligada a su interruptor.
+    assert.match(menu, /<q-separator[\s\S]*label="Juntar ISR, IVA y retenciones"/)
+    assert.match(menu, /aria-describedby="ayuda-juntar-declaracion"/)
+    assert.match(menu, /id="ayuda-juntar-declaracion"/)
+  })
+
+  it('al pulsar un cumplimiento abre la lista de clientes, y de ahí se va a «Cumplimientos» (179)', () => {
+    assert.match(pagina, /vencimiento\.tipo === 'cumplimiento'/)
+    assert.match(pagina, /<CumplimientoClientesDialog/)
+    const dialogo = leer('../src/components/CumplimientoClientesDialog.vue')
+    assert.match(dialogo, /v-for="cliente in vencimiento\.clientes"/)
+    assert.match(dialogo, /:to="destino"/)
+    // Primero la fecha, luego cuántos clientes; los impuestos van en su propia columna.
+    assert.ok(dialogo.indexOf('{{ textoVence }}') < dialogo.indexOf('{{ textoPendientes }}'))
+    assert.match(dialogo, /v-for="impuesto in impuestosDeCliente\(vencimiento, cliente\)"/)
   })
 
   it('el servicio manda el rango y rechaza una respuesta con otra forma', async () => {
