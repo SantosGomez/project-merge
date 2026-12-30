@@ -21,8 +21,7 @@ const PLANA = PLANTILLA.replace(/\s+/g, ' ')
 const contiene = (texto) => assert.ok(PLANA.includes(texto), `falta «${texto}»`)
 
 describe('rebanada 50 · encabezado y secciones', () => {
-  test('título, subtítulo y línea discreta del folio', () => {
-    contiene('Recepción de documentos')
+  test('subtítulo y línea discreta del folio', () => {
     contiene('Registra lo que entrega el cliente y genera su acuse firmado.')
     contiene('El folio se asigna al registrar.')
     // Rebanada 68 (aprobado por el usuario): el diálogo del acuse sí usa chips (prioridad y

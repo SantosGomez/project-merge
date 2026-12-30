@@ -193,7 +193,15 @@ export const crearSatService = (opciones = {}) => {
     return data.cliente
   }
 
+  /** PATCH /sat/repse: la misma respuesta para varios clientes, a todos o a ninguno. */
+  const fijarRequiereVariosRepse = async (clienteIds, requiere) => {
+    const { data } = await api.patch('/sat/repse', { clienteIds, requiere })
+    if (!Array.isArray(data?.clientes)) throw crearErrorInesperado('el cambio de REPSE')
+    return data.clientes
+  }
+
   return {
+    fijarRequiereVariosRepse,
     obtenerRepse,
     consultarRepse,
     fijarRequiereRepse,
@@ -242,4 +250,5 @@ export const listarSolicitudesEfirma = servicioPorDefecto.listarSolicitudesEfirm
 export const cancelarSolicitudEfirma = servicioPorDefecto.cancelarSolicitudEfirma
 export const obtenerRepse = servicioPorDefecto.obtenerRepse
 export const consultarRepse = servicioPorDefecto.consultarRepse
+export const fijarRequiereVariosRepse = servicioPorDefecto.fijarRequiereVariosRepse
 export const fijarRequiereRepse = servicioPorDefecto.fijarRequiereRepse

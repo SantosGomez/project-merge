@@ -95,12 +95,13 @@ async function guardarResultado(clienteId, rfc, r, usuarioId) {
   );
 }
 
-/** Cambia «¿Requiere REPSE?» (true, false o null) sin tocar el resultado. */
-async function guardarRequiere(clienteId, requiere) {
+/** Cambia «¿Requiere REPSE?» (true, false o null) de uno o varios clientes, sin tocar el resultado. */
+async function guardarRequiere(clienteIds, requiere) {
+  const valor = requiere === null ? null : Number(requiere);
   await query(
-    `INSERT INTO repse_registros (cliente_id, requiere) VALUES (?, ?)
+    `INSERT INTO repse_registros (cliente_id, requiere) VALUES ${clienteIds.map(() => '(?, ?)').join(', ')}
      ON DUPLICATE KEY UPDATE requiere = VALUES(requiere)`,
-    [clienteId, requiere === null ? null : Number(requiere)]
+    clienteIds.flatMap((id) => [id, valor])
   );
 }
 

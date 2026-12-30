@@ -829,7 +829,7 @@ const alElegirHueco = ({ scope }) => {
   border: 1px solid currentcolor;
   border-radius: 999px;
   background: var(--dg-superficie);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 1.3;
   white-space: nowrap;

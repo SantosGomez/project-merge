@@ -57,19 +57,77 @@
         </q-input>
       </div>
 
+      <q-banner
+        v-if="puedeEditar && elegidos.length > 0"
+        dense
+        rounded
+        :inline-actions="$q.screen.gt.sm"
+        role="status"
+        class="repse__seleccion bg-dg-info-fondo text-dg-info-texto"
+      >
+        <span class="text-weight-bold">{{ textoSeleccion }}</span>
+        ¿Requieren REPSE?
+        <template #action>
+          <q-btn
+            v-for="opcion in OPCIONES_REQUIERE"
+            :key="opcion.value"
+            flat
+            no-caps
+            :label="opcion.label"
+            :disable="guardandoVarios"
+            class="boton-tonal control-touch boton-presionable"
+            @click="marcarSeleccionados(opcion)"
+          />
+          <q-btn
+            v-if="elegidos.length < filasVisibles.length"
+            flat
+            no-caps
+            :label="`Seleccionar los ${filasVisibles.length}`"
+            :disable="guardandoVarios"
+            class="control-touch boton-presionable"
+            @click="seleccionados = [...filasVisibles]"
+          />
+          <q-btn
+            flat
+            no-caps
+            label="Quitar selección"
+            :disable="guardandoVarios"
+            class="control-touch boton-presionable"
+            @click="seleccionados = []"
+          />
+        </template>
+      </q-banner>
+
       <q-table
+        v-model:pagination="paginacion"
+        v-model:selected="seleccionados"
         flat
         bordered
+        :selection="puedeEditar ? 'multiple' : 'none'"
         :rows="filasVisibles"
         :columns="columnas"
         row-key="clienteId"
         :grid="$q.screen.width < ANCHO_MINIMO_TABLA"
         hide-pagination
-        :rows-per-page-options="[0]"
+        hide-selected-banner
         :no-data-label="mensajeSinFilas"
         :no-results-label="mensajeSinFilas"
         class="repse__tabla"
       >
+        <template #header-selection="scope">
+          <q-checkbox
+            v-model="scope.selected"
+            aria-label="Seleccionar a los clientes de esta página"
+            class="control-touch"
+          />
+        </template>
+        <template #body-selection="scope">
+          <q-checkbox
+            v-model="scope.selected"
+            :aria-label="`Seleccionar a ${scope.row.nombre}`"
+            class="control-touch"
+          />
+        </template>
         <template #body-cell-nombre="props">
           <q-td :props="props" class="repse__celda-ajustable">
             <div class="text-weight-bold">{{ props.row.nombre }}</div>
@@ -139,7 +197,15 @@
           <div class="col-12 col-sm-6 q-pa-xs">
             <q-card flat bordered class="repse__cliente">
               <q-card-section>
-                <div class="text-weight-bold">{{ props.row.nombre }}</div>
+                <div class="row no-wrap items-start">
+                  <div class="col text-weight-bold">{{ props.row.nombre }}</div>
+                  <q-checkbox
+                    v-if="puedeEditar"
+                    v-model="props.selected"
+                    :aria-label="`Seleccionar a ${props.row.nombre}`"
+                    class="control-touch repse__casilla"
+                  />
+                </div>
                 <div class="text-caption text-dg-texto-secundario">
                   {{ props.row.rfc || 'Sin RFC' }}
                 </div>
@@ -195,6 +261,19 @@
           </div>
         </template>
       </q-table>
+
+      <div v-if="filasVisibles.length > 0" class="repse__pie">
+        <p class="repse__conteo" role="status">{{ textoConteo }}</p>
+        <q-pagination
+          v-if="totalPaginas > 1"
+          v-model="paginacion.page"
+          :max="totalPaginas"
+          :max-pages="5"
+          direction-links
+          color="primary"
+          aria-label="Páginas de clientes"
+        />
+      </div>
     </template>
 
     <RepseDetalleDialog
@@ -206,7 +285,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import ErrorState from '../../../components/ErrorState.vue'
 import RepseDetalleDialog from '../components/RepseDetalleDialog.vue'
@@ -218,7 +297,12 @@ import {
   tarjetasRepse,
   vigenciaRepse,
 } from '../logica/estadoRepse.js'
-import { consultarRepse, fijarRequiereRepse, obtenerRepse } from '../../../services/satService.js'
+import {
+  consultarRepse,
+  fijarRequiereRepse,
+  fijarRequiereVariosRepse,
+  obtenerRepse,
+} from '../../../services/satService.js'
 import { useSessionStore } from '../../../stores/session.js'
 import { nivelEn } from '../../../utils/permisos.js'
 
@@ -307,6 +391,37 @@ const cargar = async ({ silencioso = false } = {}) => {
   }
 }
 
+const CLIENTES_POR_PAGINA = 25
+const paginacion = ref({ page: 1, rowsPerPage: CLIENTES_POR_PAGINA })
+const totalPaginas = computed(() => Math.ceil(filasVisibles.value.length / CLIENTES_POR_PAGINA))
+const textoConteo = computed(() => {
+  const total = filasVisibles.value.length
+  const desde = (paginacion.value.page - 1) * CLIENTES_POR_PAGINA + 1
+  return `Mostrando ${desde}–${Math.min(desde + CLIENTES_POR_PAGINA - 1, total)} de ${total}`
+})
+
+const seleccionados = ref([])
+// Los elegidos con sus datos actuales: la fila pudo cambiar o salir de la cartera después de marcarla.
+const elegidos = computed(() => {
+  const ids = new Set(seleccionados.value.map((fila) => fila.clienteId))
+  return filas.value.filter((fila) => ids.has(fila.clienteId))
+})
+const textoSeleccion = computed(() =>
+  elegidos.value.length === 1
+    ? '1 cliente seleccionado.'
+    : `${elegidos.value.length} clientes seleccionados.`,
+)
+
+// Al cambiar lo que se ve se vuelve a la primera página y nadie queda seleccionado sin verse.
+watch([filtro, busqueda], () => {
+  paginacion.value.page = 1
+  seleccionados.value = []
+})
+// Una fila que sale de la lista (cambio de respuesta o recarga) puede dejar vacía la última página.
+watch(totalPaginas, (total) => {
+  if (paginacion.value.page > total) paginacion.value.page = Math.max(total, 1)
+})
+
 const reemplazar = (cliente) => {
   filas.value = filas.value.map((f) => (f.clienteId === cliente.clienteId ? cliente : f))
 }
@@ -342,6 +457,46 @@ const cambiarRequiere = (fila, valor) =>
     (id) => fijarRequiereRepse(id, REQUIERE[valor]),
     `No se pudo guardar el cambio de ${fila.nombre}: inténtalo de nuevo.`,
   )
+
+const guardandoVarios = ref(false)
+const guardarVarios = async ({ value, label }) => {
+  if (guardandoVarios.value) return
+  guardandoVarios.value = true
+  try {
+    const cambiados = await fijarRequiereVariosRepse(
+      elegidos.value.map((fila) => fila.clienteId),
+      REQUIERE[value],
+    )
+    const porId = new Map(cambiados.map((cliente) => [cliente.clienteId, cliente]))
+    filas.value = filas.value.map((fila) => porId.get(fila.clienteId) ?? fila)
+    seleccionados.value = []
+    $q.notify({
+      type: 'positive',
+      message: `${cambiados.length === 1 ? '1 cliente quedó' : `${cambiados.length} clientes quedaron`} en «${label}».`,
+    })
+  } catch (error) {
+    $q.notify({
+      type: 'negative',
+      message: error?.mensaje || 'No se guardó el cambio de ningún cliente: inténtalo de nuevo.',
+    })
+  } finally {
+    guardandoVarios.value = false
+  }
+}
+
+// Solo pregunta si se va a sustituir una respuesta que alguien ya había dado.
+const marcarSeleccionados = (opcion) => {
+  const sustituidos = elegidos.value.filter(
+    (fila) => fila.requiere !== null && fila.requiere !== REQUIERE[opcion.value],
+  ).length
+  if (sustituidos === 0) return guardarVarios(opcion)
+  $q.dialog({
+    title: '¿Cambiar respuestas ya guardadas?',
+    message: `${sustituidos === 1 ? '1 cliente ya tiene' : `${sustituidos} clientes ya tienen`} otra respuesta y quedará en «${opcion.label}».`,
+    cancel: { label: 'Cancelar', flat: true, noCaps: true },
+    ok: { label: 'Cambiar', color: 'primary', noCaps: true, unelevated: true },
+  }).onOk(() => guardarVarios(opcion))
+}
 
 const mostrarDetalle = ref(false)
 const idDetalle = ref(null)
@@ -453,6 +608,43 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', alVolverA
 .repse__tabla :deep(td.repse__celda-ajustable) {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.repse__casilla {
+  margin: -10px -10px 0 0;
+}
+
+.repse__pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.repse__conteo {
+  margin: 0;
+  color: var(--dg-texto-secundario);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Con la lista larga, lo que se hará con la selección sigue a la vista. */
+.repse__seleccion {
+  position: sticky;
+  top: 60px; /* bajo la barra superior del celular */
+  z-index: 2;
+  border: 1px solid var(--dg-info-borde);
+}
+
+@media (min-width: 1024px) {
+  .repse__seleccion {
+    top: 8px;
+  }
+}
+
+/* Con `table-layout: fixed` la columna de casillas necesita su ancho: 44 px de toque y aire. */
+.repse__tabla :deep(th.q-table--col-auto-width) {
+  width: 72px;
 }
 
 /* En tarjetas, cada cliente ya lleva su borde. */

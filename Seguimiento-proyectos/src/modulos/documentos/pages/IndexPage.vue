@@ -6,7 +6,6 @@
           <!-- Encabezado de la Vista -->
           <div class="row items-center q-col-gutter-sm q-mb-md">
             <div class="col-12 col-sm">
-              <h1 class="titulo-pagina-doc">Recepción de documentos</h1>
               <p class="ayuda-pagina-doc">
                 Registra lo que entrega el cliente y genera su acuse firmado.
               </p>
@@ -741,6 +740,7 @@
                     v-model="form.archivos"
                     label="Elige o arrastra los archivos"
                     name="archivos"
+                    aria-label="Archivos: elige o arrastra (PDF, XML, ZIP, JPG o PNG, máximo 25 MB cada uno)"
                     autocomplete="off"
                     outlined
                     multiple
@@ -1103,7 +1103,6 @@
                       <div class="valor-acuse text-dg-texto">
                         <q-chip
                           :class="estiloDePrioridadDocumento(acuseData.prioridad).chip"
-                          size="sm"
                           class="q-ma-none"
                           >{{ etiquetaDePrioridad(acuseData.prioridad) }}</q-chip
                         >

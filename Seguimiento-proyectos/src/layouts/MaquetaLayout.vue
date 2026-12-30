@@ -1044,8 +1044,9 @@ onBeforeUnmount(() => {
 
 .barra-inferior__boton {
   position: relative;
-  flex: 1 1 0;
-  min-width: 0;
+  /* Cada casilla parte del ancho de su texto: así «Cumplimientos» cabe a 12 px junto a «Más». */
+  flex: 1 1 auto;
+  min-width: 44px !important;
   /* Con pocas pantallas (Monitoreo SAT tiene una) las casillas no se estiran a todo el ancho. */
   max-width: 96px;
   min-height: 56px !important;
@@ -1053,7 +1054,7 @@ onBeforeUnmount(() => {
   background: linear-gradient(180deg, var(--dg-dock-azulejo), var(--q-primary));
   box-shadow: inset 0 0 0 1px var(--dg-borde-menu);
   color: var(--dg-texto-claro);
-  font-size: clamp(8px, 2.6vw, 10.5px);
+  font-size: clamp(11px, 3.1vw, 12px);
   letter-spacing: -0.04em;
   line-height: 1.15;
   transition:
@@ -1126,6 +1127,12 @@ onBeforeUnmount(() => {
     gap: 2px;
     padding-right: 4px;
     padding-left: 4px;
+  }
+
+  /* Con cinco casillas a 320 px, 4 px menos en «Más» evitan recortar los nombres largos. */
+  .barra-inferior__boton {
+    min-width: 40px !important;
+    letter-spacing: -0.05em;
   }
 }
 

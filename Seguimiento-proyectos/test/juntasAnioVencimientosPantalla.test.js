@@ -246,7 +246,10 @@ describe('vencimientos de cumplimientos (rebanada 178)', () => {
   })
 
   it('ISR, IVA y retenciones salen siempre juntos: ya no hay interruptor ni menú (184)', () => {
-    assert.doesNotMatch(pagina, /Juntar ISR|juntarDeclaracion|vencimientosEnMenu|<q-btn-dropdown/)
+    assert.doesNotMatch(pagina, /Juntar ISR|juntarDeclaracion|vencimientosEnMenu/)
+    // El único menú desplegable es «Elegir agenda», de la recepcionista (191).
+    assert.equal(pagina.match(/<q-btn-dropdown[\s\S]*?label="([^"]*)"/g)?.length, 1)
+    assert.match(pagina, /<q-btn-dropdown[^>]*label="Elegir agenda"/)
     assert.match(pagina, /vencimientosDeCumplimientos\([\s\S]{0,120}\{\s*hoy: hoy\.value,?\s*\}/)
   })
 

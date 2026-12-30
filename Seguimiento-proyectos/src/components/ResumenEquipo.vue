@@ -63,6 +63,7 @@
       </q-list>
 
       <DonaEstados
+        v-if="dona"
         :resumen="resumen"
         :seleccionable="seleccionable"
         :activa="activa"
@@ -100,6 +101,8 @@ const props = defineProps({
   titulo: { type: String, default: 'Resumen del equipo' },
   /** Las tarjetas y la dona se pueden tocar y emiten `seleccionar`. */
   seleccionable: { type: Boolean, default: false },
+  /** Muestra la dona junto a las tarjetas; el dashboard del administrador la pone aparte, bajo su lista. */
+  dona: { type: Boolean, default: true },
   /** Clave de la tarjeta o del estado elegido, para marcarlo; null sin elección. */
   activa: { type: String, default: null },
 })

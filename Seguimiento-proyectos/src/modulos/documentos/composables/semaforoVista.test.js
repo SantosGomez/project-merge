@@ -9,7 +9,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { claseDeSemaforo } from './semaforoVista.js'
+import { claseDeSemaforo, etiquetaDeSemaforo } from './semaforoVista.js'
 
 // Los cuatro estados que devuelve el servidor (Backend/src/logica/semaforo.js).
 const ROJO = 'ROJO'
@@ -18,7 +18,17 @@ const VERDE = 'VERDE'
 const NEUTRO = 'NEUTRO'
 
 /** Clases del estado neutro: también son el respaldo de cualquier valor desconocido. */
-const CLASES_NEUTRO = { fondo: 'bg-secondary-white-alternative', texto: 'text-grey-8' }
+const CLASES_NEUTRO = { fondo: 'bg-dg-neutro-fondo', texto: 'text-dg-texto-secundario' }
+
+test('la etiqueta va con mayúscula inicial', () => {
+  assert.deepEqual([ROJO, AMBAR, VERDE, NEUTRO, undefined].map(etiquetaDeSemaforo), [
+    'Rojo',
+    'Ámbar',
+    'Verde',
+    'Neutro',
+    '',
+  ])
+})
 
 test('ROJO: fondo intenso con texto blanco', () => {
   assert.deepEqual(claseDeSemaforo(ROJO), { fondo: 'bg-negative', texto: 'text-white' })
@@ -65,10 +75,10 @@ test('las clases devueltas son clases Quasar válidas y no nombran un color', ()
     'bg-negative',
     'bg-warning',
     'bg-positive',
-    'bg-secondary-white-alternative',
+    'bg-dg-neutro-fondo',
     'text-white',
     'text-primary',
-    'text-grey-8',
+    'text-dg-texto-secundario',
   ])
   for (const estado of [ROJO, AMBAR, VERDE, NEUTRO, 'INCOMPLETO', undefined, null]) {
     const { fondo, texto } = claseDeSemaforo(estado)

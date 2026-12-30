@@ -4,7 +4,6 @@
       <!-- Encabezado -->
       <div class="row items-center justify-between q-mb-md">
         <div class="col-12 col-sm">
-          <h1 class="titulo-pagina-doc">Directorio de Clientes y Semáforo Fiscal</h1>
           <p class="ayuda-pagina-doc">
             Estado global de cumplimiento de entrega de documentos de clientes DCA
           </p>
@@ -151,10 +150,13 @@
             <template #body-cell-semaforo="props">
               <q-td :props="props" class="text-center">
                 <q-badge
-                  :class="['badge-semaforo', claseDeSemaforo(props.value).fondo]"
-                  :text-color="claseDeSemaforo(props.value).texto"
+                  :class="[
+                    'badge-semaforo',
+                    claseDeSemaforo(props.value).fondo,
+                    claseDeSemaforo(props.value).texto,
+                  ]"
                 >
-                  {{ props.value }}
+                  {{ etiquetaDeSemaforo(props.value) }}
                 </q-badge>
               </q-td>
             </template>
@@ -185,7 +187,7 @@
                   icon="folder_open"
                   :aria-label="`Ver expediente de ${props.row.razonSocial}`"
                   @click="verExpediente(props.row)"
-                  class="accion-tonal accion-tonal--info boton-presionable"
+                  class="accion-tonal accion-tonal--info control-touch boton-presionable"
                 >
                   <q-tooltip>Ver expediente del cliente</q-tooltip>
                 </q-btn>
@@ -208,7 +210,10 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { obtenerDirectorio } from '@/modulos/documentos/servicios/api.js'
 import { mensajeParaUsuario } from '@/modulos/documentos/servicios/cliente.js'
-import { claseDeSemaforo } from '@/modulos/documentos/composables/semaforoVista.js'
+import {
+  claseDeSemaforo,
+  etiquetaDeSemaforo,
+} from '@/modulos/documentos/composables/semaforoVista.js'
 import { textoRfc } from '@/modulos/documentos/composables/clientesVista.js'
 import { periodoDe, ultimosPeriodos } from '@/modulos/documentos/composables/fechas.js'
 
@@ -412,6 +417,10 @@ const verExpediente = (cliente) => {
 @media (max-width: 599.98px) {
   :deep(.celda-cliente) {
     max-width: 96px;
+
+    @media (max-width: 359.98px) {
+      max-width: 88px;
+    }
   }
 
   /* Celdas más compactas y encabezados en dos líneas: a 375 px las tres columnas que quedan

@@ -853,7 +853,7 @@ describe('Dashboard: dona «Casos por estado» (rediseño, rebanada 2)', () => {
   })
 
   it('ResumenEquipo la muestra con los mismos datos, junto a las tarjetas', () => {
-    assert.match(resumen, /<DonaEstados\s+:resumen="resumen"[\s\S]*?\/>/)
+    assert.match(resumen, /<DonaEstados\s+v-if="dona"\s+:resumen="resumen"[\s\S]*?\/>/)
     assert.match(resumen, /import DonaEstados from '\.\/DonaEstados\.vue'/)
   })
 })

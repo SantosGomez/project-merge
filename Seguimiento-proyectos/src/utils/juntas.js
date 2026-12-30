@@ -358,7 +358,8 @@ export const invitadoInicialDeAlta = (rolSesion, usuarioAgenda, atendidos = []) 
   organizadorDeAlta(rolSesion, usuarioAgenda, atendidos) ? null : (usuarioAgenda ?? null)
 
 /**
- * Aviso de a quién atiende la recepcionista: «Administras la agenda de A», «de A y B» o «de A, B y C».
+ * Aviso de a quién atiende la recepcionista: «Administras la agenda de A», «de A y B».
+ * Con más de dos dice cuántos son.
  * Sin ninguno, indica pedirle al despacho que la configure.
  * @param {Array<{ nombre: string }>} atendidos - administradores atendidos (de la sesión).
  * @returns {string}
@@ -368,6 +369,8 @@ export const textoAdministradoresAtendidos = (atendidos) => {
   if (nombres.length === 0) {
     return 'No tienes asignada la agenda de ningún administrador. Pídele al despacho que la configure.'
   }
+  // Con más de dos, los nombres van en el menú «Elegir agenda»: el aviso no crece con cada administrador.
+  if (nombres.length > 2) return `Administras la agenda de ${nombres.length} administradores`
   const ultimo = nombres.pop()
   const lista = nombres.length === 0 ? ultimo : `${nombres.join(', ')} y ${ultimo}`
   return `Administras la agenda de ${lista}`

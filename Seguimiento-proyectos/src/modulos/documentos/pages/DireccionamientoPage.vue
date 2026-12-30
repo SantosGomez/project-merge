@@ -4,13 +4,13 @@
       <!-- Encabezado -->
       <div class="row items-center justify-between q-mb-md">
         <div class="col-12 col-md">
-          <h1 class="titulo-pagina-doc">Direccionamiento y Recepción Contable</h1>
           <p class="ayuda-pagina-doc">
             Entrega formal de documentación del área de recepción al contador asignado
           </p>
         </div>
         <div class="col-12 col-md-auto row q-gutter-sm acciones-pagina-doc">
           <q-btn
+            no-caps
             icon="refresh"
             flat
             label="Actualizar"
@@ -19,11 +19,12 @@
           >
           </q-btn>
           <q-btn
+            no-caps
             unelevated
             v-if="pestana === 'contador'"
             icon="print"
             color="primary"
-            label="Imprimir Relación"
+            label="Imprimir relación"
             :loading="generando"
             :disable="generando"
             @click="imprimirRelacion"
@@ -379,18 +380,12 @@
                     <tooltip-recortado>{{ textoSituacion(props.row) }}</tooltip-recortado>
                     <q-chip
                       v-if="props.row.situacion === 'entregado'"
-                      size="sm"
                       icon="task_alt"
                       class="chip-doc chip-doc--completado"
                     >
                       Entregado el {{ formatearFechaHora(props.row.fechaEntrega) }}
                     </q-chip>
-                    <q-chip
-                      v-else
-                      size="sm"
-                      icon="inventory_2"
-                      class="chip-doc chip-doc--en-proceso"
-                    >
+                    <q-chip v-else icon="inventory_2" class="chip-doc chip-doc--en-proceso">
                       Por entregar
                     </q-chip>
                   </q-td>
@@ -417,7 +412,7 @@
 
                 <template #body-cell-prioridad="props">
                   <q-td :props="props">
-                    <q-chip :class="estiloDePrioridadDocumento(props.value).chip" size="sm">
+                    <q-chip :class="estiloDePrioridadDocumento(props.value).chip">
                       {{ props.value }}
                     </q-chip>
                   </q-td>
@@ -682,14 +677,16 @@
 
           <q-card-actions align="right" class="q-pr-md q-pb-md q-gutter-sm">
             <q-btn
+              no-caps
               label="Cancelar"
               flat
               @click="cerrarDialogoEntrega"
               class="boton-tonal control-touch boton-presionable"
             />
             <q-btn
+              no-caps
               unelevated
-              label="Confirmar Entrega y Generar Constancia"
+              label="Confirmar entrega y generar constancia"
               color="primary"
               icon-right="task_alt"
               @click="confirmarEntrega"
@@ -723,12 +720,14 @@
           </q-card-section>
           <q-card-actions align="right" class="q-gutter-sm q-pa-md">
             <q-btn
+              no-caps
               flat
               label="Seguir firmando"
               v-close-popup
               class="boton-tonal control-touch boton-presionable"
             />
             <q-btn
+              no-caps
               label="Descartar firmas"
               color="negative"
               unelevated
@@ -779,18 +778,16 @@
               <div class="chips-detalle">
                 <q-chip
                   v-if="documentoSeleccionado.fechaEntrega"
-                  size="sm"
                   icon="task_alt"
                   class="chip-doc chip-doc--completado"
                 >
                   Entregado el {{ formatearFechaHora(documentoSeleccionado.fechaEntrega) }}
                 </q-chip>
-                <q-chip v-else size="sm" icon="inventory_2" class="chip-doc chip-doc--en-proceso">
+                <q-chip v-else icon="inventory_2" class="chip-doc chip-doc--en-proceso">
                   Por entregar
                 </q-chip>
                 <q-chip
                   v-if="documentoSeleccionado.fechaEntregaCliente"
-                  size="sm"
                   icon="how_to_reg"
                   class="chip-doc chip-doc--entregado"
                 >
@@ -823,7 +820,6 @@
                   <div class="valor-detalle text-dg-texto">
                     <q-chip
                       :class="estiloDePrioridadDocumento(documentoSeleccionado.prioridad).chip"
-                      size="sm"
                       class="q-ma-none"
                     >
                       {{ etiquetaDePrioridad(documentoSeleccionado.prioridad) }}
@@ -981,6 +977,7 @@
 
           <q-card-actions align="right" class="acciones-detalle q-pr-md q-py-sm">
             <q-btn
+              no-caps
               flat
               label="Cerrar"
               v-close-popup
@@ -1853,6 +1850,19 @@ onMounted(() => {
      en el detalle del documento. */
   :deep(.celda-cliente) {
     max-width: 140px;
+
+    @media (max-width: 359.98px) {
+      max-width: 112px;
+      white-space: normal;
+    }
+  }
+
+  @media (max-width: 359.98px) {
+    :deep(.q-table th),
+    :deep(.q-table td) {
+      padding-right: 10px;
+      padding-left: 10px;
+    }
   }
 
   /* Los filtros ocupan el ancho completo en vez de apiñar tres controles */

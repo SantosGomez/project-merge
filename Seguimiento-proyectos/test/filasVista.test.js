@@ -251,7 +251,7 @@ test('tarjetasResumen arma las 3 tarjetas KPI del dashboard con su número, desg
     [
       {
         clave: 'vencidos',
-        titulo: 'Vencidos',
+        titulo: 'Casos vencidos',
         valor: 1,
         detalle: 'Sin finalizar y con la fecha de vencimiento ya pasada',
       },

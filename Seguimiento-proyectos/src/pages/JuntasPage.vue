@@ -20,7 +20,32 @@
         />
       </template>
       {{ textoAviso }}
-      <template v-if="accionesDeRecepcion.length > 0" #action>
+      <template v-if="accionesDeRecepcion.length > 1" #action>
+        <q-btn-dropdown
+          flat
+          no-caps
+          dense
+          icon="event_note"
+          label="Elegir agenda"
+          transition-show="jump-down"
+          transition-hide="jump-up"
+          class="boton-tonal control-touch boton-presionable"
+        >
+          <q-list>
+            <q-item
+              v-for="administrador in atendidos"
+              :key="administrador.id"
+              v-close-popup
+              clickable
+              class="control-touch"
+              @click="cambiarAgenda(String(administrador.id))"
+            >
+              <q-item-section>{{ administrador.nombre }}</q-item-section>
+            </q-item>
+          </q-list>
+        </q-btn-dropdown>
+      </template>
+      <template v-else-if="accionesDeRecepcion.length === 1" #action>
         <q-btn
           v-for="accion in accionesDeRecepcion"
           :key="accion.id ?? 'volver'"

@@ -223,6 +223,7 @@
                 <ResumenEquipo
                   v-aparecer="{ orden: 4 }"
                   seleccionable
+                  :dona="false"
                   titulo="Resumen del despacho"
                   :resumen="resumen"
                   :cargando="cargandoResumen"
@@ -256,9 +257,8 @@
                         Contadores del equipo
                       </h2>
                       <p class="dashboard-panel__help">
-                        Cada número es la cantidad de {{ textoCasos }} del {{ textoCuenta }} en ese
-                        estado. Haz clic en el nombre para ver todos sus casos o en un número para
-                        ver solo ese estado.
+                        Haz clic en el nombre para ver todos sus casos o en un número para ver solo
+                        ese estado.
                       </p>
                     </div>
 
@@ -323,6 +323,7 @@
                           :cifra="
                             filtroKpi ? textoCifraKpi(filtroKpi, cifraKpi(contador.id)) : null
                           "
+                          :vencidos="filtroKpi === 'vencidos' ? 0 : vencidosDe(contador.id)"
                           :estado-activo="
                             contador.id === contadoresStore.contadorSeleccionadoId
                               ? estadoConteoActivo
@@ -371,6 +372,16 @@
                     </div>
                   </section>
                 </div>
+
+                <!-- Bajo la lista: arriba empujaba a los contadores fuera de la pantalla. -->
+                <DonaEstados
+                  v-if="resumen && !cargandoResumen && !errorResumen"
+                  class="dashboard-page__dona"
+                  seleccionable
+                  :resumen="resumen"
+                  :activa="filtroKpi"
+                  @seleccionar="alternarFiltroKpi"
+                />
               </q-tab-panel>
 
               <q-tab-panel name="auditorias" class="dashboard-page__panel">
@@ -474,6 +485,7 @@ import CumplimientosEquipo from '../components/CumplimientosEquipo.vue'
 import DetalleContador from '../components/DetalleContador.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorState from '../components/ErrorState.vue'
+import DonaEstados from '../components/DonaEstados.vue'
 import ResumenEquipo from '../components/ResumenEquipo.vue'
 import ResumenAtencion from '../components/ResumenAtencion.vue'
 import ScreenLoader from '../components/ScreenLoader.vue'
@@ -553,7 +565,6 @@ const veDespacho = computed(
 )
 // Con «Resumen del despacho» se ven todos los casos; sin ella, solo los importantes.
 const textoCasos = computed(() => (veDespacho.value ? 'casos' : 'casos importantes'))
-const textoCuenta = computed(() => (veDespacho.value ? 'cuenta' : 'contador'))
 const textoNingunaCuenta = computed(() => (veDespacho.value ? 'Ninguna cuenta' : 'Ningún contador'))
 const textoCasosTitulo = computed(() => (veDespacho.value ? 'Casos' : 'Casos importantes'))
 const editaDespacho = computed(
@@ -802,6 +813,7 @@ const ETIQUETAS_KPI = Object.freeze({
 const alternarFiltroKpi = (clave) => {
   filtroKpi.value = filtroKpi.value === clave ? null : clave
 }
+const vencidosDe = (contadorId) => resumen.value?.porContador?.[contadorId]?.vencidos ?? 0
 const cifraKpi = (contadorId) => resumen.value?.porContador?.[contadorId]?.[filtroKpi.value] ?? 0
 
 // Los auxiliares (despacho completo) se distinguen en la lista.
@@ -1230,6 +1242,10 @@ onMounted(async () => {
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
+}
+
+.dashboard-page__dona {
+  margin-top: 16px;
 }
 
 .dashboard-panel {

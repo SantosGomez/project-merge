@@ -76,8 +76,8 @@ describe('Botones con texto visible', () => {
 
   for (const etiqueta of [
     'Actualizar',
-    'Imprimir Relación',
-    'Confirmar Entrega y Generar Constancia',
+    'Imprimir relación',
+    'Confirmar entrega y generar constancia',
   ]) {
     test(`«${etiqueta}» no lleva aria-label que sustituya su texto`, () => {
       const boton = botones.find((b) => b.includes(`label="${etiqueta}"`))

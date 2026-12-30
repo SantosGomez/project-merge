@@ -4,7 +4,6 @@
       <!-- Encabezado: título y mes -->
       <div class="row items-center justify-between q-mb-md q-col-gutter-sm">
         <div class="col-12 col-sm">
-          <h1 class="titulo-pagina-doc">Resumen de documentos</h1>
           <p class="ayuda-pagina-doc">
             Cuánto entra, quién lo lleva y qué está atorado. Incluye lo recibido en el mes elegido y
             lo que sigue pendiente de meses anteriores.
@@ -54,6 +53,7 @@
             <q-tooltip>Mes al que pertenecen los documentos que se cuentan</q-tooltip>
           </q-select>
           <q-btn
+            no-caps
             icon="refresh"
             flat
             label="Actualizar"
@@ -79,6 +79,7 @@
         {{ error }}
         <template #action>
           <q-btn
+            no-caps
             flat
             label="Reintentar"
             class="boton-presionable control-touch"

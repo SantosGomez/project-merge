@@ -198,6 +198,7 @@
 
         <q-card-actions align="right" class="q-pr-md q-pb-md q-gutter-sm">
           <q-btn
+            no-caps
             flat
             icon="download"
             label="Descargar acuse"
@@ -208,6 +209,7 @@
             <q-tooltip>Descargar el acuse de entrega en PDF</q-tooltip>
           </q-btn>
           <q-btn
+            no-caps
             unelevated
             label="Cerrar"
             color="primary"

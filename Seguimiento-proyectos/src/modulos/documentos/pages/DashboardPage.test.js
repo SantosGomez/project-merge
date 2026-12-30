@@ -1,6 +1,6 @@
 /**
  * Oráculos de `pages/DashboardPage.vue`: cada rol ve solo los botones que puede
- * usar (2026-11-04). Antes el Contador veía «Nueva Recepción» y al pulsarlo
+ * usar (2026-11-04). Antes el Contador veía «Nueva recepción» y al pulsarlo
  * recibía un aviso de permiso; el Practicante veía «Cambiar estado» y el
  * servidor se lo rechazaba.
  */
@@ -16,8 +16,8 @@ const FUENTE = readFileSync(fileURLToPath(new URL('./DashboardPage.vue', import.
 const botones = FUENTE.match(/<q-btn\b[^>]*>/g) ?? []
 
 describe('DashboardPage: botones según el rol', () => {
-  test('«Nueva Recepción» solo para quien puede registrar recepciones', () => {
-    const nueva = botones.filter((b) => b.includes('Nueva Recepción'))
+  test('«Nueva recepción» solo para quien puede registrar recepciones', () => {
+    const nueva = botones.filter((b) => b.includes('Nueva recepción'))
     assert.equal(nueva.length, 1)
     assert.match(nueva[0], /v-if="puedeRecepcionar"/)
     assert.match(

@@ -311,8 +311,6 @@ describe('auditorías ajenas: solo consulta para el despacho', () => {
 describe('sustantivos: «cuenta» solo con el despacho', () => {
   it('sin la excepción se conservan «contador»; con ella dice «cuenta»', () => {
     const pagina = leer('../src/pages/AdminDashboardPage.vue')
-    assert.match(pagina, /veDespacho\.value \? 'cuenta' : 'contador'/)
-    assert.match(pagina, /de \{\{ textoCasos \}\} del \{\{ textoCuenta \}\} en\s+ese\s+estado/)
     assert.match(pagina, /\{\{ textoNingunaCuenta \}\} tiene \{\{ textoCasos \}\}/)
     assert.match(pagina, /veDespacho\.value \? 'Ninguna cuenta' : 'Ningún contador'/)
     const detalle = leer('../src/components/DetalleContador.vue')

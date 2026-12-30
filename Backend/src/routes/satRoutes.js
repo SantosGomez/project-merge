@@ -30,7 +30,7 @@ const {
   recibirResultado,
 } = require('../controllers/satBuzonController');
 const { crearOrden, obtenerOrden, ordenParaMotor, resultadoOrden } = require('../controllers/satOrdenController');
-const { listarRepse, consultarRepse, actualizarRepse } = require('../controllers/repseController');
+const { listarRepse, consultarRepse, actualizarRepse, actualizarVariosRepse } = require('../controllers/repseController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 // Monitoreo SAT (rebanada 105). Va montado antes del parser global de 100 kb: lleva sus propios parsers
@@ -100,6 +100,7 @@ const verRepse = requierePermiso('sat', 'repse', 'lectura', MENSAJE_SIN_PERMISO_
 const editarRepse = requierePermiso('sat', 'repse', 'edicion', MENSAJE_SIN_PERMISO_REPSE);
 router.get('/repse', authenticateToken, verRepse, asyncHandler(listarRepse));
 router.post('/repse/:clienteId/consultar', authenticateToken, editarRepse, asyncHandler(consultarRepse));
+router.patch('/repse', authenticateToken, editarRepse, express.json({ limit: '16kb' }), asyncHandler(actualizarVariosRepse));
 router.patch('/repse/:clienteId', authenticateToken, editarRepse, express.json({ limit: '1kb' }), asyncHandler(actualizarRepse));
 
 // Administración y ejecución del motor local de Python desde la app web (edición)

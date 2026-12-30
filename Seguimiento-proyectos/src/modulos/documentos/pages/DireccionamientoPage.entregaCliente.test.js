@@ -57,8 +57,8 @@ describe('Direccionamiento: pestañas', () => {
     assert.match(PLANTILLA, /<EntregasClientePanel\b[^>]*ref="panelCliente"/)
   })
 
-  test('«Imprimir Relación» solo se ve en la pestaña del contador', () => {
-    const fin = PLANTILLA.indexOf('label="Imprimir Relación"')
+  test('«Imprimir relación» solo se ve en la pestaña del contador', () => {
+    const fin = PLANTILLA.indexOf('label="Imprimir relación"')
     const boton = PLANTILLA.slice(PLANTILLA.lastIndexOf('<q-btn', fin), fin)
     assert.match(boton, /v-if="pestana === 'contador'"/)
   })

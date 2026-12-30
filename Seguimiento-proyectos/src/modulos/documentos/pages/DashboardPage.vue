@@ -4,7 +4,6 @@
       <!-- Encabezado -->
       <div class="row items-center justify-between q-mb-md">
         <div class="col-12 col-md">
-          <h1 class="titulo-pagina-doc">Dashboard de Control Contable</h1>
           <p class="ayuda-pagina-doc">
             Documentos recibidos en el mes elegido y todo lo que sigue pendiente de meses anteriores
           </p>
@@ -64,6 +63,7 @@
             <q-tooltip>Mes al que pertenecen los documentos que se muestran</q-tooltip>
           </q-select>
           <q-btn
+            no-caps
             icon="refresh"
             flat
             label="Actualizar"
@@ -73,11 +73,12 @@
           >
           </q-btn>
           <q-btn
+            no-caps
             unelevated
             v-if="puedeRecepcionar"
             icon="add"
             color="primary"
-            label="Nueva Recepción"
+            label="Nueva recepción"
             :to="{ name: 'doc-recepcion' }"
             class="boton-moderno control-touch boton-presionable"
           >
@@ -337,7 +338,6 @@
                       </div>
                       <q-chip
                         :class="estiloDeEstadoDocumento(props.row.estado).chip"
-                        size="sm"
                         :icon="estiloDeEstadoDocumento(props.row.estado).icono"
                       >
                         {{ estiloDeEstadoDocumento(props.row.estado).etiqueta }}
@@ -455,7 +455,6 @@
               <q-td :props="props">
                 <q-chip
                   :class="estiloDeEstadoDocumento(props.value).chip"
-                  size="sm"
                   :icon="estiloDeEstadoDocumento(props.value).icono"
                 >
                   {{ estiloDeEstadoDocumento(props.value).etiqueta }}
@@ -534,14 +533,12 @@
               <div class="chips-doc">
                 <q-chip
                   :class="estiloDeEstadoDocumento(docSeleccionado.estado).chip"
-                  size="sm"
                   class="q-ma-none"
                 >
                   {{ estiloDeEstadoDocumento(docSeleccionado.estado).etiqueta }}
                 </q-chip>
                 <q-chip
                   v-if="docSeleccionado.fechaEntregaCliente"
-                  size="sm"
                   icon="how_to_reg"
                   class="chip-doc chip-doc--entregado q-ma-none"
                 >
@@ -583,7 +580,6 @@
                   <div class="valor-doc text-dg-texto">
                     <q-chip
                       :class="estiloDePrioridadDocumento(docSeleccionado.prioridad).chip"
-                      size="sm"
                       class="q-ma-none"
                     >
                       {{ textoPrioridad(docSeleccionado.prioridad) }}
@@ -685,12 +681,14 @@
           </q-card-section>
           <q-card-actions align="right" class="acciones-doc q-pr-md q-py-sm">
             <q-btn
+              no-caps
               flat
               label="Cerrar"
               v-close-popup
               class="boton-tonal control-touch boton-presionable"
             />
             <q-btn
+              no-caps
               unelevated
               v-if="puedeCambiarDocumento(docSeleccionado)"
               label="Cambiar estado"
@@ -791,6 +789,7 @@
           </q-card-section>
           <q-card-actions align="right">
             <q-btn
+              no-caps
               flat
               label="Cancelar"
               :disable="guardandoEstado"
@@ -798,6 +797,7 @@
               class="boton-tonal control-touch boton-presionable"
             />
             <q-btn
+              no-caps
               unelevated
               label="Guardar estado"
               color="primary"

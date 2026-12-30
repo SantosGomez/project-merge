@@ -163,7 +163,8 @@ export const tarjetasResumen = (resumen, { propios = false, seleccionable = fals
   const tarjetas = [
     {
       clave: 'vencidos',
-      titulo: 'Vencidos',
+      // En el dashboard convive con «Vencidos» de «Requiere atención», que también cuenta auditorías y entregas.
+      titulo: propios ? 'Vencidos' : 'Casos vencidos',
       valor: vencidos,
       detalle: 'Sin finalizar y con la fecha de vencimiento ya pasada',
       ayuda: `${sujeto} cuya fecha de vencimiento es anterior a hoy y que todavía no están en estado Finalizado.`,

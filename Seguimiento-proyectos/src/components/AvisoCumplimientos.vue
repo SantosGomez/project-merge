@@ -3,6 +3,7 @@
     v-if="aviso"
     dense
     rounded
+    :inline-actions="$q.screen.gt.sm"
     role="status"
     class="aviso-cumplimientos q-mb-md"
     :class="
@@ -33,6 +34,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
+import { useQuasar } from 'quasar'
+
 import { obtenerTablero } from '../services/cumplimientosService.js'
 import { mesAnterior } from '../utils/honorarios.js'
 import { avisoDeCumplimientos, mesDeTrabajo } from '../utils/semaforoCumplimiento.js'
@@ -49,6 +52,7 @@ const props = defineProps({
  * falla un mes, se avisa con el otro. «Este mes» es lo que se entrega este mes: las obligaciones del mes anterior (146).
  */
 
+const $q = useQuasar()
 const totales = ref(null)
 const totalesAnterior = ref(null)
 const aviso = computed(() =>

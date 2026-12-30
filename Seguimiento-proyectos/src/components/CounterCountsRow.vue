@@ -21,6 +21,9 @@
             class="counter-row__cifra"
             :label="cifra"
           />
+          <span v-if="vencidos > 0" class="counter-row__vencidos">{{
+            textoCifraKpi('vencidos', vencidos)
+          }}</span>
         </span>
       </q-btn>
 
@@ -53,6 +56,7 @@
 <script setup>
 import { STATUS_LABELS, STATUSES } from '../utils/constants.js'
 import { ayudaConteo } from '../utils/filasVista.js'
+import { textoCifraKpi } from '../utils/filtrosCasos.js'
 
 /*
  * Fila de un contador en P-2 (RF-12, RF-13, RF-15, RNF-03): nombre completo, sus tres conteos
@@ -89,6 +93,11 @@ defineProps({
   cifra: {
     type: String,
     default: null,
+  },
+  /** Casos vencidos del contador; con 0 no se muestra nada. */
+  vencidos: {
+    type: Number,
+    default: 0,
   },
 })
 
@@ -202,6 +211,16 @@ const emit = defineEmits(['select', 'filtrar'])
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;
+}
+
+/* Lo vencido se lee sin elegir ningún filtro. */
+.counter-row__vencidos {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--dg-error-fondo);
+  color: var(--dg-error);
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 
 .counter-row__counts {

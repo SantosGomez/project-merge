@@ -252,6 +252,8 @@ const MATRIZ = [
   ['GET', '/sat/repse', [ADMIN]],
   ['POST', '/sat/repse/:x/consultar', [ADMIN], {}],
   ['PATCH', '/sat/repse/:x', [ADMIN], {}],
+  // 191: «¿Requiere REPSE?» de varios clientes; con cuerpo vacío da 400
+  ['PATCH', '/sat/repse', [ADMIN], {}],
   // 174: orden de descarga para un servidor sin motor; con ids de prueba el POST da 201 o 409
   ['GET', '/sat/descarga/orden', [ADMIN]],
   ['POST', '/sat/descarga/orden', [ADMIN], {}],

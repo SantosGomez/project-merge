@@ -101,7 +101,7 @@ describe('Documentos — botones modernos', () => {
     assert.match(boton(DASHBOARD, 'label="Guardar estado"'), /boton-moderno/)
     assert.match(boton(DASHBOARD, 'label="Cancelar"'), /boton-tonal/)
     assert.match(boton(DASHBOARD, 'label="Cerrar"'), /boton-tonal/)
-    assert.match(boton(DASHBOARD, 'label="Nueva Recepción"'), /boton-moderno/)
+    assert.match(boton(DASHBOARD, 'label="Nueva recepción"'), /boton-moderno/)
     assert.match(boton(DASHBOARD, 'label="Actualizar"'), /boton-tonal/)
   })
 
@@ -114,12 +114,12 @@ describe('Documentos — botones modernos', () => {
     assert.doesNotMatch(ver, /\scolor=/)
     assert.match(boton(DIRECCIONAMIENTO, 'label="Cancelar"'), /boton-tonal/)
     assert.match(
-      boton(DIRECCIONAMIENTO, 'label="Confirmar Entrega y Generar Constancia"'),
+      boton(DIRECCIONAMIENTO, 'label="Confirmar entrega y generar constancia"'),
       /boton-moderno/,
     )
     assert.match(boton(DIRECCIONAMIENTO, 'label="Seguir firmando"'), /boton-tonal/)
     assert.match(boton(DIRECCIONAMIENTO, 'label="Descartar firmas"'), /boton-moderno/)
-    assert.match(boton(DIRECCIONAMIENTO, 'label="Imprimir Relación"'), /boton-moderno/)
+    assert.match(boton(DIRECCIONAMIENTO, 'label="Imprimir relación"'), /boton-moderno/)
     assert.match(boton(DIRECCIONAMIENTO, 'label="Actualizar"'), /boton-tonal/)
   })
 

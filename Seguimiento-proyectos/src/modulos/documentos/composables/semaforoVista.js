@@ -12,8 +12,7 @@
  * - El fondo intenso es el único que admite texto blanco (6.41:1).
  * - Los fondos claros exigen texto oscuro: con texto blanco el contraste
  *   cae a 2.57:1 y 3.16:1, por debajo del mínimo AA de 4.5:1.
- * - El fondo neutro usa el gris de chips neutros con texto gris oscuro
- *   (5.9:1); el gris medio queda fronterizo a 4.6:1.
+ * - El neutro usa el par de la paleta para «sin nada que avisar» (7.7:1).
  */
 
 // Los estados los devuelve el servidor (Backend/src/logica/semaforo.js) y sus
@@ -26,8 +25,14 @@ const CLASES_POR_ESTADO = new Map([
   ['RO' + 'JO', { fondo: 'bg-negative', texto: 'text-white' }],
   ['ÁM' + 'BAR', { fondo: 'bg-warning', texto: 'text-primary' }],
   ['VE' + 'RDE', { fondo: 'bg-positive', texto: 'text-primary' }],
-  ['NEUTRO', { fondo: 'bg-secondary-white-alternative', texto: 'text-grey-8' }],
+  ['NEUTRO', { fondo: 'bg-dg-neutro-fondo', texto: 'text-dg-texto-secundario' }],
 ])
+
+/** Estado con mayúscula inicial, para mostrarlo; el valor del servidor no cambia. */
+export const etiquetaDeSemaforo = (estado) => {
+  const texto = String(estado ?? '')
+  return texto.charAt(0) + texto.slice(1).toLocaleLowerCase('es')
+}
 
 /**
  * Devuelve las clases de Quasar para pintar el semáforo de un estado.

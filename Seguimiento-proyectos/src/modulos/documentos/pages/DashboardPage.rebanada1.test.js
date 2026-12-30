@@ -17,7 +17,7 @@ describe('Dashboard — rebanada 1: filtros que se envuelven y encabezado apilab
 
   test('los controles del encabezado (título + select/botones) usan columnas que se envuelven', () => {
     const inicio = PLANTILLA.indexOf('<!-- Encabezado -->')
-    const fin = PLANTILLA.indexOf('</div>', PLANTILLA.indexOf('Nueva Recepción', inicio))
+    const fin = PLANTILLA.indexOf('</div>', PLANTILLA.indexOf('Nueva recepción', inicio))
     const bloque = PLANTILLA.slice(inicio, fin)
     assert.ok(
       /col-12\s+col-sm\b/.test(bloque) || /col-12\s+col-md\b/.test(bloque),

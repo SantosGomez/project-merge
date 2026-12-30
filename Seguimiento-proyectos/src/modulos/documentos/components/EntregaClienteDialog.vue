@@ -89,7 +89,6 @@
                   flat
                   dense
                   no-caps
-                  size="sm"
                   color="primary"
                   label="Limpiar"
                   aria-label="Limpiar la firma de quien recoge"
@@ -140,7 +139,6 @@
                   flat
                   dense
                   no-caps
-                  size="sm"
                   color="primary"
                   label="Limpiar"
                   aria-label="Limpiar la firma de recepción"
@@ -183,6 +181,7 @@
 
       <q-card-actions align="right" class="q-pr-md q-pb-md q-gutter-sm">
         <q-btn
+          no-caps
           label="Cancelar"
           flat
           :disable="guardando"
@@ -190,6 +189,7 @@
           @click="cerrar"
         />
         <q-btn
+          no-caps
           unelevated
           label="Confirmar entrega"
           color="primary"
@@ -223,12 +223,14 @@
         </q-card-section>
         <q-card-actions align="right" class="q-gutter-sm q-pa-md">
           <q-btn
+            no-caps
             flat
             label="Seguir capturando"
             v-close-popup
             class="boton-tonal control-touch boton-presionable"
           />
           <q-btn
+            no-caps
             label="Descartar"
             color="negative"
             unelevated

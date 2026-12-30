@@ -5,7 +5,8 @@
         <div class="col-12">
           <!-- Encabezado: responde «¿en qué va lo mío?» con el resumen por estado -->
           <div class="q-mb-md">
-            <h1 class="titulo-pagina-doc">{{ titulo }}</h1>
+            <!-- El título de la pantalla ya lo pone el layout; aquí solo el saludo al cliente. -->
+            <h2 v-if="esCliente" class="titulo-pagina-doc">{{ titulo }}</h2>
             <p class="ayuda-pagina-doc">{{ subtitulo }}</p>
 
             <div v-if="expedientes.length" class="row q-col-gutter-sm q-mt-sm">
@@ -71,6 +72,7 @@
                 </div>
                 <div class="col-auto">
                   <q-btn
+                    no-caps
                     unelevated
                     color="primary"
                     label="Consultar"

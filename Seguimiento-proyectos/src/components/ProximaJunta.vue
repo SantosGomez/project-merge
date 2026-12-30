@@ -194,7 +194,7 @@ defineExpose({ recargar })
 
 .proxima-junta__etiqueta {
   color: var(--dg-texto-secundario);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -211,7 +211,7 @@ defineExpose({ recargar })
 
 .proxima-junta__hora {
   color: var(--dg-texto-secundario);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .proxima-junta__cuenta {
@@ -223,7 +223,7 @@ defineExpose({ recargar })
 
 .proxima-junta__cuenta-texto {
   color: var(--dg-texto-secundario);
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   line-height: 1;
 }
 

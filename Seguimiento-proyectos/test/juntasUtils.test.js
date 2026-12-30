@@ -738,7 +738,7 @@ describe('administrador que atiende la recepcionista (rebanada 28)', () => {
         { id: 2, nombre: 'B' },
         { id: 3, nombre: 'C' },
       ]),
-      'Administras la agenda de A, B y C',
+      'Administras la agenda de 3 administradores',
     )
     assert.equal(
       textoAdministradoresAtendidos([]),
