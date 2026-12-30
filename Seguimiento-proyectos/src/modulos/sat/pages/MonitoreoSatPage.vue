@@ -479,6 +479,7 @@ import {
 } from '../../../services/satService.js'
 import {
   buscarPdf,
+  completarConEstado,
   DIAS_POR_OMISION,
   revisionesDelHistorial,
   ubicarArchivos,
@@ -492,7 +493,9 @@ import {
 } from '../logica/filtrosSat.js'
 import {
   DIAS_AVISO_EFIRMA,
+  claseOpinion,
   efirmaEnRiesgo,
+  etiquetaOpinion,
   opinionMostrada,
   ordenarOpinion,
   ordenarPorUrgencia,
@@ -761,7 +764,7 @@ const columnas = [
     align: 'center',
     sortable: true,
     sort: (_a, _b, filaA, filaB) => ordenarOpinion(filaA, filaB),
-    ...ancho('11%'),
+    ...ancho('156px'),
   },
   {
     name: 'efirma',
@@ -785,16 +788,6 @@ const columnas = [
 
 const claseConstancia = (valor) =>
   valor === 'hoy' ? 'bg-dg-exito-fondo text-dg-exito' : 'bg-dg-aviso-fondo text-dg-aviso-texto'
-
-const claseOpinion = (valor) =>
-  ({
-    positivo: 'bg-dg-exito-fondo text-dg-exito',
-    negativo: 'bg-dg-error-fondo text-dg-error',
-    pendiente: 'bg-dg-aviso-fondo text-dg-aviso-texto',
-  })[valor]
-
-const etiquetaOpinion = (valor) =>
-  ({ positivo: 'Positivo', negativo: 'Negativo', pendiente: 'Pendiente' })[valor]
 
 const textoEfirma = (dias) => {
   if (dias === null) return 'Sin dato'
@@ -877,7 +870,7 @@ const alElegirCarpeta = async (evento) => {
   const archivos = Array.from(evento.target.files ?? [])
   evento.target.value = ''
   if (importando.value || archivos.length === 0) return
-  const { historial, pdfs } = ubicarArchivos(archivos)
+  const { historial, estado, pdfs } = ubicarArchivos(archivos)
   if (!historial) {
     const nombre = (archivos[0].webkitRelativePath || '').split('/')[0] || 'la carpeta elegida'
     avisarCarpeta(
@@ -888,7 +881,10 @@ const alElegirCarpeta = async (evento) => {
   importando.value = true
   try {
     progreso.value = 'Leyendo el historial…'
-    const filas = revisionesDelHistorial(await historial.text())
+    const filas = completarConEstado(
+      revisionesDelHistorial(await historial.text()),
+      estado ? await estado.text() : '',
+    )
     if (filas.length === 0) {
       progreso.value = ''
       avisarCarpeta(

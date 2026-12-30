@@ -87,6 +87,8 @@ export const revisionesDelHistorial = (texto, dias = DIAS_POR_OMISION, ahora = n
         csf_ok: String(f.csf_ok).trim() === 'Sí',
         opinion_ok: String(f.opinion_ok).trim() === 'Sí',
         opinion: opinion === 'positivo' || opinion === 'negativo' ? opinion : '',
+        // Resultado tal como lo dice el SAT: el servidor reconoce los que no son positivo ni negativo.
+        sentido_32d: String(f.opinion || '').trim(),
         folio_32d: String(f.folio_32d || '').trim(),
         estatus: String(f.estatus || '').trim(),
         regimenes: lista(f.regimenes, ';'),
@@ -99,14 +101,45 @@ export const revisionesDelHistorial = (texto, dias = DIAS_POR_OMISION, ahora = n
   return [...porClave.values()]
 }
 
+/** `dd/mm/AAAA` → `AAAA-MM-DD`, o null. */
+const fechaISO = (valor) => leerFecha(`${valor ?? ''} 00:00`)?.texto.slice(0, 10) ?? null
+
+/**
+ * Agrega el vencimiento de la e.firma y los errores, que el historial no trae. El estado del motor solo describe la
+ * última corrida de cada RFC, así que las anteriores quedan sin ellos. Un estado ausente o dañado no impide la carga.
+ * @param {Array<{ revision: Object, momento: Date }>} filas - Las de `revisionesDelHistorial`.
+ * @param {string} textoEstado - Contenido de ultimo_estado.json.
+ */
+export const completarConEstado = (filas, textoEstado) => {
+  let estado = null
+  try {
+    estado = JSON.parse(textoEstado)
+  } catch {
+    // Sin estado legible: se carga lo que trae el historial.
+  }
+  return filas.map(({ revision, momento }) => {
+    const ultimo = estado?.[revision.rfc]
+    const corresponde = leerFecha(ultimo?.ultima_revision)?.texto === revision.fecha_revision
+    return {
+      momento,
+      revision: {
+        ...revision,
+        efirma_vence: corresponde ? fechaISO(ultimo.efirma_vence) : null,
+        errores: corresponde ? (ultimo.errores ?? []) : [],
+      },
+    }
+  })
+}
+
 /**
  * Ubica en los archivos elegidos el historial y los PDFs del programa.
  * Sirve si se eligió la carpeta de salida o una que la contenga.
  * @param {Array<{ webkitRelativePath: string, name: string, size: number }>} archivos
- * @returns {{ historial: Object|null, pdfs: Map<string, Object> }} `pdfs` por `RFC|CSF|AAAAMMDD`.
+ * @returns {{ historial: Object|null, estado: Object|null, pdfs: Map<string, Object> }} `pdfs` por `RFC|CSF|AAAAMMDD`.
  */
 // Historial según la versión del motor: v1.2 «_Resumen/historial.csv», v2.0+ «Resúmenes/Historial de revisiones.csv».
 const HISTORIALES = ['_Resumen/historial.csv', 'Resúmenes/Historial de revisiones.csv']
+const ESTADO = '_Sistema/Estado/ultimo_estado.json'
 
 // Windows o el navegador pueden entregar los acentos descompuestos (NFD): se comparan en NFC.
 const rutaDe = (a) => String(a.webkitRelativePath || a.name).normalize('NFC')
@@ -143,14 +176,15 @@ export const ubicarArchivos = (archivos) => {
     }
   }
   const pdfs = new Map()
-  if (!historial) return { historial, pdfs }
+  if (!historial) return { historial, estado: null, pdfs }
+  const estado = archivos.find((a) => rutaDe(a) === raiz + ESTADO) ?? null
   for (const a of archivos) {
     const ruta = rutaDe(a)
     if (!ruta.startsWith(raiz) || a.size > MAX_PDF) continue
     const clave = claveDePdf(ruta.slice(raiz.length))
     if (clave) pdfs.set(clave, a)
   }
-  return { historial, pdfs }
+  return { historial, estado, pdfs }
 }
 
 /**

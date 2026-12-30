@@ -1059,7 +1059,7 @@ async function migrarSat() {
       metodo VARCHAR(10) NOT NULL DEFAULT 'efirma',
       csf_ok TINYINT(1) NOT NULL DEFAULT 0,
       opinion_ok TINYINT(1) NOT NULL DEFAULT 0,
-      opinion ENUM('positivo','negativo','') NOT NULL DEFAULT '',
+      opinion ENUM('positivo','negativo','','sin_obligaciones','no_inscrito') NOT NULL DEFAULT '',
       folio_32d VARCHAR(60) NOT NULL DEFAULT '',
       estatus VARCHAR(40) NOT NULL DEFAULT '',
       regimenes TEXT NULL,
@@ -1076,6 +1076,11 @@ async function migrarSat() {
       KEY idx_sat_revisiones_cliente (cliente_id),
       CONSTRAINT fk_sat_revisiones_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
+  // Rebanada 195: resultados de la 32-D que no son positivo ni negativo. El MODIFY conserva los valores que ya hay.
+  await query(`
+    ALTER TABLE sat_revisiones
+      MODIFY opinion ENUM('positivo','negativo','','sin_obligaciones','no_inscrito') NOT NULL DEFAULT ''
   `);
   // Rebanada 133: buzón cifrado de e.firma. `sat_solicitudes_efirma` guarda lo que sube el contador (el `.cer` en claro y
   // la llave y contraseña ya cifradas en el navegador); la PC del motor la recoge y se borran los campos cifrados.

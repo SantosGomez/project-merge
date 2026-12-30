@@ -1,3 +1,5 @@
+import { etiquetaOpinion } from './urgenciaSat.js'
+
 const momento = (rev) => new Date(String(rev.fechaRevision ?? '').replace(' ', 'T'))
 
 /**
@@ -26,7 +28,7 @@ const enMinusculas = (valor) => String(valor).trim().toLocaleLowerCase('es')
 // Cada dato que se vigila: `leer` devuelve '' si esa corrida no lo trajo.
 const DATOS = [
   {
-    leer: (rev) => rev.opinionResultado || '',
+    leer: (rev) => enMinusculas(etiquetaOpinion(rev.opinionResultado || '')),
     texto: (antes, ahora) => `Opinión 32-D: de ${antes} a ${ahora}`,
   },
   {

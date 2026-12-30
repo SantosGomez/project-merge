@@ -62,6 +62,16 @@ test('la opinión usa el último resultado conocido, igual que la columna', () =
   assert.equal(nombres({ opinion: 'positivo' }).length, filas.length - 2)
 })
 
+test('la opinión «sin obligaciones» se puede filtrar y su etiqueta se lee bien', () => {
+  const lista = [fila('Normal'), fila('Sin', { opinion: 'sin_obligaciones' })]
+  const filtros = { ...FILTROS_SAT_INICIALES, opinion: 'sin_obligaciones' }
+  assert.deepEqual(
+    filtrarClientesSat(lista, filtros, '', hoy).map((f) => f.nombre),
+    ['Sin'],
+  )
+  assert.equal(filtrosActivos(filtros)[0].texto, 'Opinión 32-D: sin obligaciones')
+})
+
 test('la e.firma separa la vencida de la que vence en 30, 60 o 90 días y del dato que falta', () => {
   assert.deepEqual(nombres({ efirma: 'vencida' }), ['Vencida'])
   assert.deepEqual(nombres({ efirma: '30' }), ['Vence hoy', 'En 30'])

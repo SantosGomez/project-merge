@@ -13,6 +13,9 @@ const RFC = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
 const FECHA = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/;
 const OPINIONES = ['positivo', 'negativo', ''];
 
+// Resultados de la 32-D que no son positivo ni negativo (rebanada 195). El programa los manda en `sentido_32d`.
+const OPINION_POR_SENTIDO = { 'INSCRITO SIN OBLIGACIONES': 'sin_obligaciones', 'NO INSCRITO': 'no_inscrito' };
+
 const errorDeEnvio = (detalle) => buildError('La revisión no es válida', 'los resultados del SAT', detalle);
 
 const texto = (valor, max) => (typeof valor === 'string' ? valor.trim().slice(0, max) : '');
@@ -57,7 +60,7 @@ function normalizarRevision(r, indice) {
       metodo: texto(r.metodo, 10) || 'efirma',
       csf_ok: r.csf_ok === true,
       opinion_ok: r.opinion_ok === true,
-      opinion,
+      opinion: opinion || OPINION_POR_SENTIDO[texto(r.sentido_32d, 60).toUpperCase()] || '',
       folio_32d: texto(r.folio_32d, 60),
       estatus: texto(r.estatus, 40),
       regimenes: listaDeTextos(r.regimenes),

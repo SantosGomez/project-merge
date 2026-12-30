@@ -149,6 +149,13 @@ function diasEfirma(fila, hoy) {
   return revisado ? fila.efirma_dias - diasEntre(revisado, diaHoy) : fila.efirma_dias;
 }
 
+// Qué significa un resultado de la 32-D que no es positivo ni negativo, según el texto del SAT.
+const EXPLICACION_OPINION = {
+  sin_obligaciones:
+    'Opinión 32-D: inscrito en el RFC, sin obligaciones fiscales de presentar declaraciones. El SAT la considera negativa para contratar con el gobierno',
+  no_inscrito: 'Opinión 32-D: el SAT indica que no está inscrito en el RFC',
+};
+
 /**
  * Convierte una fila de `sat_revisiones` en lo que ve el frontend. Las del resumen traen además la última opinión
  * conocida; las del historial no, y usan la suya.
@@ -162,7 +169,8 @@ function aRevision(fila, hoy) {
   const propia = fila.opinion_ok && fila.opinion ? fila.opinion : null;
   const opinionResultado = fila.ultima_opinion || propia;
   const fechaOpinion = opinionResultado ? fila.fecha_opinion || fila.fecha_revision : null;
-  const observaciones = [...alertas, ...errores.filter((e) => !alertas.includes(e))];
+  const explicacion = EXPLICACION_OPINION[opinionResultado];
+  const observaciones = [...(explicacion ? [explicacion] : []), ...alertas, ...errores.filter((e) => !alertas.includes(e))];
   return {
     id: fila.id,
     rfc: fila.rfc,

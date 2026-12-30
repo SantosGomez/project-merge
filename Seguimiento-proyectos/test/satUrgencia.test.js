@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  etiquetaOpinion,
   opinionMostrada,
   tieneAlerta,
   ordenarPorUrgencia,
@@ -78,6 +79,16 @@ test('al ordenar la columna de opinión: negativo, pendiente y positivo', () => 
   const positivo = fila()
   const lista = [positivo, pendiente, negativo].sort((a, b) => ordenarOpinion(a, b))
   assert.deepEqual(lista, [negativo, pendiente, positivo])
+})
+
+// Rebanada 195: «sin obligaciones» y «no inscrito» informan, no alertan.
+test('sin obligaciones tiene su etiqueta, no es alerta ni pendiente y va antes de lo positivo', () => {
+  const sin = fila({ opinion: 'sin_obligaciones', opinionResultado: 'sin_obligaciones' })
+  assert.equal(etiquetaOpinion('sin_obligaciones'), 'Sin obligaciones')
+  assert.equal(etiquetaOpinion('no_inscrito'), 'No inscrito')
+  assert.equal(tieneAlerta(sin), false)
+  const pendiente = fila({ opinion: 'pendiente', opinionResultado: null })
+  assert.deepEqual([fila(), sin, pendiente].sort(ordenarOpinion), [pendiente, sin, fila()])
 })
 
 // Rebanada 138: «Sin revisión reciente» = más de 3 días hábiles (lunes a viernes) desde la última revisión.

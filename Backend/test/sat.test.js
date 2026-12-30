@@ -326,6 +326,27 @@ describe('SAT: consulta y permisos', () => {
     assert.strictEqual(c.opinionResultado, null);
   });
 
+  // Rebanada 195: la opinión puede no ser positiva ni negativa; llega aparte en `sentido_32d`.
+  test('«INSCRITO SIN OBLIGACIONES» se guarda como resultado propio y se explica en observaciones', async () => {
+    const rfc = 'ZZT141414NN4';
+    await enviar([revision({ rfc, opinion: '', sentido_32d: 'INSCRITO SIN OBLIGACIONES', alertas: ['La e.firma vence pronto'], errores: ['Constancia: falló'] })]);
+    const r = await peticion(servidor.puerto, 'GET', '/sat/resumen', undefined, tokenAdmin);
+    const c = r.body.revisiones.find((x) => x.rfc === rfc);
+    assert.deepStrictEqual([c.opinion, c.opinionResultado], ['sin_obligaciones', 'sin_obligaciones']);
+    assert.match(c.observaciones, /sin obligaciones fiscales.*contratar con el gobierno.*La e\.firma vence pronto.*Constancia: falló/);
+  });
+
+  test('«NO INSCRITO» también se distingue y un sentido desconocido no rechaza el lote', async () => {
+    const r = await enviar([
+      revision({ rfc: 'ZZT151515OO5', opinion: '', sentido_32d: 'NO INSCRITO' }),
+      revision({ rfc: 'ZZT161616PP6', opinion: '', sentido_32d: 'OTRA COSA' }),
+      revision({ rfc: 'ZZT171717QQ7', opinion: 'negativo', sentido_32d: 'INSCRITO SIN OBLIGACIONES' }),
+    ]);
+    assert.strictEqual(r.statusCode, 200);
+    const filas = await query("SELECT opinion FROM sat_revisiones WHERE rfc IN ('ZZT151515OO5', 'ZZT161616PP6', 'ZZT171717QQ7') ORDER BY rfc");
+    assert.deepStrictEqual(filas.map((f) => f.opinion), ['no_inscrito', '', 'negativo']);
+  });
+
   // Rebanada 183: un fallo al descargar la 32-D no borra el último resultado conocido.
   const resumenDe = async (rfc, token = tokenAdmin) =>
     (await peticion(servidor.puerto, 'GET', '/sat/resumen', undefined, token)).body.revisiones.filter((x) => x.rfc === rfc);

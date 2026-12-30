@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buscarPdf,
+  completarConEstado,
   parsearCsv,
   revisionesDelHistorial,
   ubicarArchivos,
@@ -32,6 +33,42 @@ test('revisionesDelHistorial convierte la fila al contrato de la API', () => {
   assert.deepEqual(r.revision.regimenes, ['Reg A', 'Reg B'])
   assert.deepEqual(r.revision.alertas, ['Alerta 1', 'Alerta 2'])
   assert.equal(r.revision.codigo_postal, '88000')
+})
+
+// Rebanada 195: el historial no trae el vencimiento de la e.firma ni los errores; están en el estado del motor.
+test('completarConEstado agrega vencimiento y errores solo a la revisión que les corresponde', () => {
+  const texto = [
+    CABECERA,
+    '10/12/2026 09:05,AAA010101AAA,A,POSITIVO,,,,,Sí,Sí,',
+    '11/12/2026 09:05,AAA010101AAA,A,INSCRITO SIN OBLIGACIONES,,,,,No,Sí,',
+    '11/12/2026 09:05,BBB020202BBB,B,POSITIVO,,,,,Sí,Sí,',
+  ].join('\n')
+  const estado = JSON.stringify({
+    AAA010101AAA: {
+      ultima_revision: '11/12/2026 09:05',
+      efirma_vence: '20/01/2027',
+      errores: ['Constancia: falló'],
+    },
+    BBB020202BBB: { ultima_revision: '09/12/2026 09:05', efirma_vence: 'xx', errores: ['viejo'] },
+  })
+  const filas = completarConEstado(revisionesDelHistorial(texto, 7, AHORA), estado)
+  assert.deepEqual(
+    filas.map(({ revision: r }) => [r.efirma_vence, r.errores, r.sentido_32d]),
+    [
+      [null, [], 'POSITIVO'],
+      ['2027-01-20', ['Constancia: falló'], 'INSCRITO SIN OBLIGACIONES'],
+      [null, [], 'POSITIVO'],
+    ],
+  )
+})
+
+test('sin estado o con un estado dañado, las revisiones se cargan igual', () => {
+  const texto = `${CABECERA}\n11/12/2026 09:05,AAA010101AAA,A,,,,,,No,No,\n`
+  for (const estado of ['', '{roto', 'null', '[]']) {
+    const [f] = completarConEstado(revisionesDelHistorial(texto, 7, AHORA), estado)
+    assert.equal(f.revision.efirma_vence, null)
+    assert.deepEqual(f.revision.errores, [])
+  }
 })
 
 test('descarta RFC inválidos, fechas raras y lo anterior a la ventana de días', () => {
@@ -99,6 +136,8 @@ const CLIENTE_V2 = `${RAIZ_V2}Clientes/AAA010101AAA - Prueba, S.A. de C.V`
 test('ubicarArchivos entiende la estructura del motor v2.0.1', () => {
   const archivos = [
     archivo(`${RAIZ_V2}Resúmenes/Historial de revisiones.csv`),
+    archivo(`otra/_Sistema/Estado/ultimo_estado.json`),
+    archivo(`${RAIZ_V2}_Sistema/Estado/ultimo_estado.json`),
     archivo(
       `${CLIENTE_V2}/Constancia de Situación Fiscal/2026/12 Diciembre/CSF AAA010101AAA 18-12-2026.pdf`,
     ),
@@ -109,8 +148,9 @@ test('ubicarArchivos entiende la estructura del motor v2.0.1', () => {
     archivo(`${CLIENTE_V2}/Opinión 32-D/2026/12 Diciembre/32D BBB020202BBB 17-12-2026.pdf`),
     archivo(`otra/Clientes/AAA010101AAA - Prueba/CSF VIGENTE - AAA010101AAA.pdf`),
   ]
-  const { historial, pdfs } = ubicarArchivos(archivos)
+  const { historial, estado, pdfs } = ubicarArchivos(archivos)
   assert.equal(historial.name, 'Historial de revisiones.csv')
+  assert.equal(estado, archivos[2])
   assert.deepEqual([...pdfs.keys()].sort(), [
     'AAA010101AAA|32D|20261217',
     'AAA010101AAA|32D|VIGENTE',

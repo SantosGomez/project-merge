@@ -26,6 +26,8 @@ export const OPCIONES_FALTA = [
 export const OPCIONES_OPINION = [
   { value: 'positivo', label: 'Positivo' },
   { value: 'negativo', label: 'Negativo' },
+  { value: 'sin_obligaciones', label: 'Sin obligaciones' },
+  { value: 'no_inscrito', label: 'No inscrito' },
   { value: 'pendiente', label: 'Pendiente, sin resultado anterior' },
 ]
 

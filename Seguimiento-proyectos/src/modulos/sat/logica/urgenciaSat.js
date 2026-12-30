@@ -7,6 +7,23 @@ export const DIAS_AVISO_EFIRMA = 30
 export const opinionMostrada = (fila) =>
   fila.opinion !== 'pendiente' ? fila.opinion : (fila.opinionResultado ?? 'pendiente')
 
+const ETIQUETAS_OPINION = {
+  positivo: 'Positivo',
+  negativo: 'Negativo',
+  sin_obligaciones: 'Sin obligaciones',
+  no_inscrito: 'No inscrito',
+  pendiente: 'Pendiente',
+}
+const CLASES_OPINION = {
+  positivo: 'bg-dg-exito-fondo text-dg-exito',
+  negativo: 'bg-dg-error-fondo text-dg-error',
+  sin_obligaciones: 'bg-dg-info-fondo text-dg-info-texto',
+  no_inscrito: 'bg-dg-info-fondo text-dg-info-texto',
+  pendiente: 'bg-dg-aviso-fondo text-dg-aviso-texto',
+}
+export const etiquetaOpinion = (valor) => ETIQUETAS_OPINION[valor] ?? valor
+export const claseOpinion = (valor) => CLASES_OPINION[valor]
+
 export const efirmaEnRiesgo = (dias) =>
   dias !== null && dias !== undefined && dias <= DIAS_AVISO_EFIRMA
 
@@ -34,9 +51,9 @@ const compararNombre = (a, b) =>
 export const ordenarPorUrgencia = (filas) =>
   [...filas].sort((a, b) => grupoUrgencia(a) - grupoUrgencia(b) || compararNombre(a, b))
 
-const PESO_OPINION = { negativo: 0, pendiente: 1, positivo: 2 }
+const PESO_OPINION = { negativo: 0, pendiente: 1, no_inscrito: 2, sin_obligaciones: 3, positivo: 4 }
 
-/** Comparador de la columna «Opinión 32-D»: negativo, pendiente y positivo. */
+/** Comparador de la columna «Opinión 32-D»: negativo, pendiente, no inscrito, sin obligaciones y positivo. */
 export const ordenarOpinion = (a, b) =>
   (PESO_OPINION[opinionMostrada(a)] ?? 1) - (PESO_OPINION[opinionMostrada(b)] ?? 1)
 

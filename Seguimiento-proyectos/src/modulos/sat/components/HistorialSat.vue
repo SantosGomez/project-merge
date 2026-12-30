@@ -60,13 +60,9 @@
                 <span
                   v-if="fila.opinionResultado"
                   class="historial-sat__opinion"
-                  :class="
-                    fila.opinionResultado === 'negativo'
-                      ? 'bg-dg-error-fondo text-dg-error'
-                      : 'bg-dg-exito-fondo text-dg-exito'
-                  "
+                  :class="claseOpinion(fila.opinionResultado)"
                 >
-                  {{ fila.opinionResultado === 'negativo' ? 'Negativo' : 'Positivo' }}
+                  {{ etiquetaOpinion(fila.opinionResultado) }}
                 </span>
               </div>
               <ul v-if="fila.cambios.length" class="historial-sat__cambios">
@@ -83,6 +79,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { agruparPorMes, diaYHora } from '../logica/historialVisor.js'
+import { claseOpinion, etiquetaOpinion } from '../logica/urgenciaSat.js'
 
 defineOptions({ name: 'HistorialSat' })
 

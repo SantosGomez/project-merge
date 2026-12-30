@@ -3,6 +3,7 @@ Envía a Delgrow Flow los resultados que dejó el programa de descarga del SAT (
 
 Lee la carpeta de salida del programa (por omisión Documentos\\SAT Diario):
   - _Resumen\\historial.csv          -> una revisión por cliente y corrida
+  - _Sistema\\Estado\\ultimo_estado.json -> vencimiento de la e.firma y detalle de errores de la última corrida
   - RFC - Nombre\\...\\RFC_CSF_AAAAMMDD.pdf y RFC_32D_AAAAMMDD.pdf -> los PDFs de esa corrida
 y los manda a la API de la app (POST /sat/revisiones y PUT /sat/revisiones/:id/pdf/:tipo).
 
@@ -17,8 +18,8 @@ Uso (desde cualquier carpeta; solo biblioteca estándar de Python 3.9+):
   python enviar_resultados.py --simular       (muestra qué enviaría, sin enviar)
 
 Reenviar es seguro: el servidor actualiza la misma revisión (mismo RFC y fecha) sin duplicarla.
-Limitación de la versión 1.2 del programa: no deja en disco los días de vigencia de la e.firma, así que
-ese dato no se envía (la pantalla muestra «Sin dato»).
+El vencimiento de la e.firma y los errores solo se conocen de la última corrida de cada cliente: las anteriores van sin
+ellos. La versión 1.2 del programa no los deja en disco (la pantalla muestra «Sin dato»).
 """
 
 import argparse
@@ -26,12 +27,14 @@ import csv
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import date, datetime
 from pathlib import Path
 
 LOTE = 100
+MAX_ESPERAS = 5  # por petición; el servidor abre un cupo nuevo de escrituras cada minuto
 
 
 def carpeta_salida(argumento):
@@ -88,8 +91,30 @@ def leer_historial(salida, desde):
     return [revisiones[k] for k in sorted(revisiones, key=lambda k: (k[1], k[0]))]
 
 
-def a_revision(momento, fila):
-    opinion = (fila.get("opinion") or "").strip().lower()
+def leer_estado(salida):
+    """Estado que guarda el motor por RFC. Si falta o está dañado, el envío sigue sin esos datos."""
+    try:
+        estado = json.loads((salida / "_Sistema" / "Estado" / "ultimo_estado.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return estado if isinstance(estado, dict) else {}
+
+
+def fecha_iso(texto):
+    """`dd/mm/AAAA` -> `AAAA-MM-DD`, o None."""
+    try:
+        return datetime.strptime(texto or "", "%d/%m/%Y").strftime("%Y-%m-%d")
+    except (TypeError, ValueError):
+        return None
+
+
+def a_revision(momento, fila, estado):
+    sentido = (fila.get("opinion") or "").strip()
+    opinion = sentido.lower()
+    # El estado solo describe la última corrida de cada RFC: no se aplica a las anteriores.
+    ultimo = estado.get((fila.get("rfc") or "").strip().upper()) or {}
+    if ultimo.get("ultima_revision") != momento.strftime("%d/%m/%Y %H:%M"):
+        ultimo = {}
     return {
         "rfc": (fila.get("rfc") or "").strip().upper(),
         "nombre": (fila.get("nombre") or "").strip(),
@@ -98,12 +123,15 @@ def a_revision(momento, fila):
         "csf_ok": (fila.get("csf_ok") or "").strip() == "Sí",
         "opinion_ok": (fila.get("opinion_ok") or "").strip() == "Sí",
         "opinion": opinion if opinion in ("positivo", "negativo") else "",
+        # Va aparte de `opinion`: un servidor anterior a la rebanada 195 lo ignora en vez de rechazar el lote.
+        "sentido_32d": sentido,
         "folio_32d": (fila.get("folio_32d") or "").strip(),
         "estatus": (fila.get("estatus") or "").strip(),
         "regimenes": lista(fila.get("regimenes"), ";"),
         "codigo_postal": (fila.get("codigo_postal") or "").strip() or None,
         "alertas": lista(fila.get("alertas"), "|"),
-        "errores": [],
+        "efirma_vence": fecha_iso(ultimo.get("efirma_vence")),
+        "errores": ultimo.get("errores") or [],
     }
 
 
@@ -132,18 +160,35 @@ def buscar_pdf(salida, rfc, marca, momento):
     return None
 
 
+def segundos_de_espera(error):
+    """Lo que pide el servidor en `Retry-After` (hasta 5 minutos), o un minuto; con un segundo de margen."""
+    try:
+        segundos = int(error.headers.get("Retry-After"))
+    except (TypeError, ValueError):
+        segundos = 60
+    return (segundos if 0 < segundos <= 300 else 60) + 1
+
+
 def llamar(url, clave, metodo, cuerpo, tipo):
     solicitud = urllib.request.Request(
         url, data=cuerpo, method=metodo, headers={"Content-Type": tipo, "X-Api-Key": clave}
     )
-    try:
-        with urllib.request.urlopen(solicitud, timeout=60) as r:
-            return json.loads(r.read().decode("utf-8") or "{}")
-    except urllib.error.HTTPError as e:
-        detalle = e.read().decode("utf-8", "replace")[:300]
-        raise SystemExit(f"El servidor respondió {e.code} en {metodo} {url}: {detalle}")
-    except urllib.error.URLError as e:
-        raise SystemExit(f"No se pudo conectar con {url}: {e.reason}")
+    esperas = 0
+    while True:
+        try:
+            with urllib.request.urlopen(solicitud, timeout=60) as r:
+                return json.loads(r.read().decode("utf-8") or "{}")
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and esperas < MAX_ESPERAS:
+                esperas += 1
+                segundos = segundos_de_espera(e)
+                print(f"El servidor llegó a su límite por minuto; se continúa en {segundos} segundos.", flush=True)
+                time.sleep(segundos)
+                continue
+            detalle = e.read().decode("utf-8", "replace")[:300]
+            raise SystemExit(f"El servidor respondió {e.code} en {metodo} {url}: {detalle}")
+        except urllib.error.URLError as e:
+            raise SystemExit(f"No se pudo conectar con {url}: {e.reason}")
 
 
 def main():
@@ -165,7 +210,8 @@ def main():
     if not a.simular and (not base or not clave):
         raise SystemExit("Define DELGROWFLOW_URL y SAT_API_KEY antes de enviar (o usa --simular).")
 
-    revisiones = [a_revision(m, f) for m, f in filas]
+    estado = leer_estado(salida)
+    revisiones = [a_revision(m, f, estado) for m, f in filas]
     pdfs = []
     for (momento, _), rev in zip(filas, revisiones):
         for tipo, marca, ok in (("csf", "CSF", rev["csf_ok"]), ("32d", "32D", rev["opinion_ok"])):
@@ -176,7 +222,8 @@ def main():
     print(f"{len(revisiones)} revisiones y {len(pdfs)} PDFs desde {desde:%d/%m/%Y}.")
     if a.simular:
         for r in revisiones:
-            print(f"  {r['rfc']}  {r['fecha_revision']}  32-D: {r['opinion'] or '-'}  CSF: {'ok' if r['csf_ok'] else 'no'}")
+            print(f"  {r['rfc']}  {r['fecha_revision']}  32-D: {r['sentido_32d'] or '-'}  CSF: {'ok' if r['csf_ok'] else 'no'}"
+                  f"  e.firma vence: {r['efirma_vence'] or '-'}  errores: {len(r['errores'])}")
         return 0
 
     ids = {}
