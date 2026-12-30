@@ -87,7 +87,6 @@ function portal({ resultados = [{ id: 25729, text: 'zz_test EMPRESA' }], detalle
 const pedir = (quien, metodo, ruta, cuerpo) => peticion(servidor.puerto, metodo, ruta, cuerpo, tokens[quien]);
 const consultar = (quien, id) => pedir(quien, 'POST', `/sat/repse/${id}/consultar`, {});
 const requiere = (quien, id, valor) => pedir(quien, 'PATCH', `/sat/repse/${id}`, { requiere: valor });
-const requiereVarios = (quien, clienteIds, valor) => pedir(quien, 'PATCH', '/sat/repse', { clienteIds, requiere: valor });
 const listar = async (quien) => (await pedir(quien, 'GET', '/sat/repse')).body.clientes;
 const filaDe = async (id, quien = 'admin') => (await listar(quien)).find((c) => c.clienteId === id);
 const registroDe = async (id) => (await query('SELECT * FROM repse_registros WHERE cliente_id = ?', [id]))[0];
@@ -405,43 +404,9 @@ describe('REPSE: «¿Requiere REPSE?»', () => {
       assert.strictEqual((await requiere('admin', clientes.delContador.id, valor)).statusCode, 400, String(valor));
     }
     assert.strictEqual((await requiere('admin', 99999999, true)).statusCode, 404);
+    // El cambio en grupo se retiró (rebanada 203).
+    assert.strictEqual((await pedir('admin', 'PATCH', '/sat/repse', { clienteIds: [clientes.delContador.id], requiere: true })).statusCode, 404);
     assert.strictEqual((await consultar('admin', 'x')).statusCode, 404);
-  });
-});
-
-describe('REPSE: «¿Requiere REPSE?» de varios clientes (rebanada 191)', () => {
-  test('marca a todos en una sola petición y no toca el resultado guardado', async () => {
-    const [a, b] = [await cliente(), await cliente()];
-    portal({ detalles: { 25729: detalle(a.rfc) } });
-    await consultar('admin', a.id);
-    const r = await requiereVarios('admin', [a.id, b.id, a.id], false);
-    assert.strictEqual(r.statusCode, 200);
-    assert.deepStrictEqual(r.body.clientes.map((c) => [c.clienteId, c.requiere]).sort(), [[a.id, false], [b.id, false]].sort());
-    assert.strictEqual((await filaDe(a.id)).resultado, 'vigente');
-    assert.strictEqual((await requiereVarios('admin', [a.id, b.id], null)).body.clientes[1].requiere, null);
-  });
-
-  test('con uno fuera de la cartera responde 404 y no cambia a ninguno', async () => {
-    const mio = await cliente(cuentas.contador.id);
-    for (const ajeno of [clientes.delOtro.id, clientes.inactivo.id, 99999999]) {
-      assert.strictEqual((await requiereVarios('contador', [mio.id, ajeno], true)).statusCode, 404);
-    }
-    assert.strictEqual(await registroDe(mio.id), undefined);
-    assert.strictEqual((await requiereVarios('contador', [mio.id], true)).statusCode, 200);
-  });
-
-  test('una lista vacía, enorme o con valores que no son ids es 400', async () => {
-    const id = clientes.delContador.id;
-    for (const lista of [undefined, [], 'x', [id, 'x'], [id, null], [{ id }], [0], Array(1001).fill(id)]) {
-      assert.strictEqual((await requiereVarios('admin', lista, true)).statusCode, 400, JSON.stringify(lista)?.slice(0, 30));
-    }
-    assert.strictEqual((await requiereVarios('admin', [id], 'si')).statusCode, 400);
-  });
-
-  test('exige edición de la sección', async () => {
-    for (const quien of ['auxiliar', 'administrativo', 'sinModulo']) {
-      assert.strictEqual((await requiereVarios(quien, [clientes.delContador.id], true)).statusCode, 403, quien);
-    }
   });
 });
 
@@ -466,7 +431,7 @@ describe('REPSE: periodo leído en el portal (202b)', () => {
     const sinRfc = await cliente(null, { rfc: 'XAXX010101000' });
     const no = await cliente();
     const inactivo = await cliente();
-    await requiereVarios('admin', [si.id, sinRfc.id, inactivo.id], true);
+    for (const id of [si.id, sinRfc.id, inactivo.id]) await requiere('admin', id, true);
     await requiere('admin', no.id, false);
     await query('UPDATE clientes SET activo = 0 WHERE id = ?', [inactivo.id]);
     const r = await motor('GET', '/sat/buzon/repse');

@@ -34,7 +34,6 @@ const {
   listarRepse,
   consultarRepse,
   actualizarRepse,
-  actualizarVariosRepse,
   repseParaMotor,
   padronParaMotor,
   resultadoDeLectura,
@@ -116,7 +115,6 @@ const verRepse = requierePermiso('sat', 'repse', 'lectura', MENSAJE_SIN_PERMISO_
 const editarRepse = requierePermiso('sat', 'repse', 'edicion', MENSAJE_SIN_PERMISO_REPSE);
 router.get('/repse', authenticateToken, verRepse, asyncHandler(listarRepse));
 router.post('/repse/:clienteId/consultar', authenticateToken, editarRepse, asyncHandler(consultarRepse));
-router.patch('/repse', authenticateToken, editarRepse, express.json({ limit: '16kb' }), asyncHandler(actualizarVariosRepse));
 router.patch('/repse/:clienteId', authenticateToken, editarRepse, express.json({ limit: '1kb' }), asyncHandler(actualizarRepse));
 
 // Rebanada 201: portales del cliente. «¿Requiere REPSE?» es de la sección «repse» y los accesos, de «efirma».

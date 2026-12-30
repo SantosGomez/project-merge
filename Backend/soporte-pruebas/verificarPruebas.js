@@ -53,7 +53,7 @@ const MINIMOS = {
   'clientesDatosAdicionales.test.js': 16,
   'cumplimientosBase.test.js': 19,
   'cumplimientosRetenciones.test.js': 8,
-  'repse.test.js': 34,
+  'repse.test.js': 30,
   'sat.test.js': 39,
   'rhSolicitudes.test.js': 36,
   'rhEncargado.test.js': 25,

@@ -3,9 +3,9 @@
     <header>
       <h2 class="repse__titulo">Registro de servicios especializados</h2>
       <p class="repse__lead">
-        Vigencia del registro REPSE de cada cliente, según el padrón público de la STPS. Se renueva
-        en los tres meses completos antes del mes en que vence: verde el primero, amarillo el
-        segundo y rojo el último. Después, el portal cierra la renovación.
+        Vigencia del registro REPSE de los clientes marcados con «Sí» en «¿Requiere REPSE?». Se
+        renueva en los tres meses completos antes del mes en que vence: verde el primero, amarillo
+        el segundo y rojo el último. Después, el portal cierra la renovación.
       </p>
     </header>
 
@@ -59,103 +59,25 @@
         </q-input>
       </div>
 
-      <q-banner
-        v-if="puedeEditar && elegidos.length > 0"
-        dense
-        rounded
-        :inline-actions="$q.screen.gt.sm"
-        role="status"
-        class="repse__seleccion bg-dg-info-fondo text-dg-info-texto"
-      >
-        <span class="text-weight-bold">{{ textoSeleccion }}</span>
-        ¿Requieren REPSE?
-        <template #action>
-          <q-btn
-            v-for="opcion in OPCIONES_REQUIERE"
-            :key="opcion.value"
-            flat
-            no-caps
-            :label="opcion.label"
-            :disable="guardandoVarios"
-            class="boton-tonal control-touch boton-presionable"
-            @click="marcarSeleccionados(opcion)"
-          />
-          <q-btn
-            v-if="elegidos.length < filasVisibles.length"
-            flat
-            no-caps
-            :label="`Seleccionar los ${filasVisibles.length}`"
-            :disable="guardandoVarios"
-            class="control-touch boton-presionable"
-            @click="seleccionados = [...filasVisibles]"
-          />
-          <q-btn
-            flat
-            no-caps
-            label="Quitar selección"
-            :disable="guardandoVarios"
-            class="control-touch boton-presionable"
-            @click="seleccionados = []"
-          />
-        </template>
-      </q-banner>
-
       <q-table
         v-model:pagination="paginacion"
-        v-model:selected="seleccionados"
         flat
         bordered
-        :selection="puedeEditar ? 'multiple' : 'none'"
         :rows="filasVisibles"
         :columns="columnas"
         row-key="clienteId"
         :grid="$q.screen.width < ANCHO_MINIMO_TABLA"
         hide-pagination
-        hide-selected-banner
         :no-data-label="mensajeSinFilas"
         :no-results-label="mensajeSinFilas"
         class="repse__tabla"
       >
-        <template #header-selection="scope">
-          <q-checkbox
-            v-model="scope.selected"
-            aria-label="Seleccionar a los clientes de esta página"
-            class="control-touch"
-          />
-        </template>
-        <template #body-selection="scope">
-          <q-checkbox
-            v-model="scope.selected"
-            :aria-label="`Seleccionar a ${scope.row.nombre}`"
-            class="control-touch"
-          />
-        </template>
         <template #body-cell-nombre="props">
           <q-td :props="props" class="repse__celda-ajustable">
             <div class="text-weight-bold">{{ props.row.nombre }}</div>
             <div class="text-caption text-dg-texto-secundario">
               {{ props.row.rfc || 'Sin RFC' }}
             </div>
-          </q-td>
-        </template>
-        <template #body-cell-requiere="props">
-          <q-td :props="props">
-            <q-select
-              v-if="puedeEditar"
-              :model-value="valorRequiere(props.row)"
-              :options="OPCIONES_REQUIERE"
-              emit-value
-              map-options
-              outlined
-              dense
-              options-dense
-              :loading="guardando.has(props.row.clienteId)"
-              :disable="guardando.has(props.row.clienteId)"
-              :aria-label="`¿Requiere REPSE? ${props.row.nombre}`"
-              class="selector-moderno"
-              @update:model-value="cambiarRequiere(props.row, $event)"
-            />
-            <span v-else>{{ textoRequiere(props.row) }}</span>
           </q-td>
         </template>
         <template #body-cell-estado="props">
@@ -221,15 +143,7 @@
           <div class="col-12 col-sm-6 q-pa-xs">
             <q-card flat bordered class="repse__cliente">
               <q-card-section>
-                <div class="row no-wrap items-start">
-                  <div class="col text-weight-bold">{{ props.row.nombre }}</div>
-                  <q-checkbox
-                    v-if="puedeEditar"
-                    v-model="props.selected"
-                    :aria-label="`Seleccionar a ${props.row.nombre}`"
-                    class="control-touch repse__casilla"
-                  />
-                </div>
+                <div class="text-weight-bold">{{ props.row.nombre }}</div>
                 <div class="text-caption text-dg-texto-secundario">
                   {{ props.row.rfc || 'Sin RFC' }}
                 </div>
@@ -264,24 +178,6 @@
                 </div>
                 <div class="text-body2">
                   Última consulta: {{ fechaRepse(props.row.consultadoEn) }}
-                </div>
-                <q-select
-                  v-if="puedeEditar"
-                  :model-value="valorRequiere(props.row)"
-                  :options="OPCIONES_REQUIERE"
-                  emit-value
-                  map-options
-                  outlined
-                  dense
-                  options-dense
-                  label="¿Requiere REPSE?"
-                  :loading="guardando.has(props.row.clienteId)"
-                  :disable="guardando.has(props.row.clienteId)"
-                  class="selector-moderno q-mt-sm"
-                  @update:model-value="cambiarRequiere(props.row, $event)"
-                />
-                <div v-else class="text-body2">
-                  ¿Requiere REPSE?: {{ textoRequiere(props.row) }}
                 </div>
               </q-card-section>
               <q-card-actions>
@@ -346,20 +242,16 @@ import {
   filtrarRepse,
   periodoEstimado,
   periodoRepse,
+  soloRequeridos,
   tarjetasRepse,
   vigenciaRepse,
 } from '../logica/estadoRepse.js'
 import { claseEfirma, textoEfirma } from '../logica/urgenciaSat.js'
-import {
-  consultarRepse,
-  fijarRequiereRepse,
-  fijarRequiereVariosRepse,
-  obtenerRepse,
-} from '../../../services/satService.js'
+import { consultarRepse, obtenerRepse } from '../../../services/satService.js'
 import { useSessionStore } from '../../../stores/session.js'
 import { nivelEn } from '../../../utils/permisos.js'
 
-/* «REPSE»: lo último que se consultó en el padrón de la STPS para cada cliente de la cartera. */
+/* «REPSE»: solo consulta, de los clientes de la cartera marcados «Sí». La respuesta se cambia en el cliente. */
 const $q = useQuasar()
 const session = useSessionStore()
 const puedeEditar = computed(() => nivelEn(session, 'sat', 'repse') === 'edicion')
@@ -367,26 +259,9 @@ const puedeEditar = computed(() => nivelEn(session, 'sat', 'repse') === 'edicion
 // Debajo de este ancho de ventana la tabla se muestra como tarjetas.
 const ANCHO_MINIMO_TABLA = 1280
 
-const OPCIONES_REQUIERE = [
-  { value: 'por_definir', label: 'Por definir' },
-  { value: 'si', label: 'Sí' },
-  { value: 'no', label: 'No' },
-]
-const REQUIERE = { por_definir: null, si: true, no: false }
-const valorRequiere = (fila) =>
-  fila.requiere === null ? 'por_definir' : fila.requiere ? 'si' : 'no'
-const textoRequiere = (fila) => OPCIONES_REQUIERE.find((o) => o.value === valorRequiere(fila)).label
-
 const ancho = (valor) => ({ style: `width: ${valor}`, headerStyle: `width: ${valor}` })
 const columnas = [
   { name: 'nombre', label: 'Cliente', field: 'nombre', align: 'left', sortable: true },
-  {
-    name: 'requiere',
-    label: '¿Requiere REPSE?',
-    field: 'requiere',
-    align: 'left',
-    ...ancho('180px'),
-  },
   { name: 'estado', label: 'Estado', field: 'resultado', align: 'center', ...ancho('180px') },
   {
     name: 'periodo',
@@ -419,12 +294,13 @@ const errorCarga = ref(null)
 const busqueda = ref('')
 const filtro = ref(null)
 
-const tarjetas = computed(() => tarjetasRepse(filas.value))
-const filasVisibles = computed(() => filtrarRepse(filas.value, filtro.value, busqueda.value))
+const requeridos = computed(() => soloRequeridos(filas.value))
+const tarjetas = computed(() => tarjetasRepse(requeridos.value))
+const filasVisibles = computed(() => filtrarRepse(requeridos.value, filtro.value, busqueda.value))
 const mensajeSinFilas = computed(() =>
-  filas.value.length > 0
+  requeridos.value.length > 0
     ? 'Ningún cliente coincide con la búsqueda o la tarjeta elegida.'
-    : 'No tienes clientes activos en tu cartera.',
+    : 'Ningún cliente de tu cartera tiene «Sí» en «¿Requiere REPSE?». Se marca al editar el cliente, en la pestaña «Portales».',
 )
 
 const cargar = async ({ silencioso = false } = {}) => {
@@ -449,24 +325,11 @@ const textoConteo = computed(() => {
   return `Mostrando ${desde}–${Math.min(desde + CLIENTES_POR_PAGINA - 1, total)} de ${total}`
 })
 
-const seleccionados = ref([])
-// Los elegidos con sus datos actuales: la fila pudo cambiar o salir de la cartera después de marcarla.
-const elegidos = computed(() => {
-  const ids = new Set(seleccionados.value.map((fila) => fila.clienteId))
-  return filas.value.filter((fila) => ids.has(fila.clienteId))
-})
-const textoSeleccion = computed(() =>
-  elegidos.value.length === 1
-    ? '1 cliente seleccionado.'
-    : `${elegidos.value.length} clientes seleccionados.`,
-)
-
-// Al cambiar lo que se ve se vuelve a la primera página y nadie queda seleccionado sin verse.
+// Al cambiar lo que se ve se vuelve a la primera página.
 watch([filtro, busqueda], () => {
   paginacion.value.page = 1
-  seleccionados.value = []
 })
-// Una fila que sale de la lista (cambio de respuesta o recarga) puede dejar vacía la última página.
+// Una fila que sale de la lista (consulta o recarga) puede dejar vacía la última página.
 watch(totalPaginas, (total) => {
   if (paginacion.value.page > total) paginacion.value.page = Math.max(total, 1)
 })
@@ -497,55 +360,6 @@ const consultar = (fila) =>
     consultarRepse,
     `No se pudo consultar a ${fila.nombre}: inténtalo de nuevo.`,
   )
-
-const guardando = ref(new Set())
-const cambiarRequiere = (fila, valor) =>
-  conFila(
-    guardando,
-    fila,
-    (id) => fijarRequiereRepse(id, REQUIERE[valor]),
-    `No se pudo guardar el cambio de ${fila.nombre}: inténtalo de nuevo.`,
-  )
-
-const guardandoVarios = ref(false)
-const guardarVarios = async ({ value, label }) => {
-  if (guardandoVarios.value) return
-  guardandoVarios.value = true
-  try {
-    const cambiados = await fijarRequiereVariosRepse(
-      elegidos.value.map((fila) => fila.clienteId),
-      REQUIERE[value],
-    )
-    const porId = new Map(cambiados.map((cliente) => [cliente.clienteId, cliente]))
-    filas.value = filas.value.map((fila) => porId.get(fila.clienteId) ?? fila)
-    seleccionados.value = []
-    $q.notify({
-      type: 'positive',
-      message: `${cambiados.length === 1 ? '1 cliente quedó' : `${cambiados.length} clientes quedaron`} en «${label}».`,
-    })
-  } catch (error) {
-    $q.notify({
-      type: 'negative',
-      message: error?.mensaje || 'No se guardó el cambio de ningún cliente: inténtalo de nuevo.',
-    })
-  } finally {
-    guardandoVarios.value = false
-  }
-}
-
-// Solo pregunta si se va a sustituir una respuesta que alguien ya había dado.
-const marcarSeleccionados = (opcion) => {
-  const sustituidos = elegidos.value.filter(
-    (fila) => fila.requiere !== null && fila.requiere !== REQUIERE[opcion.value],
-  ).length
-  if (sustituidos === 0) return guardarVarios(opcion)
-  $q.dialog({
-    title: '¿Cambiar respuestas ya guardadas?',
-    message: `${sustituidos === 1 ? '1 cliente ya tiene' : `${sustituidos} clientes ya tienen`} otra respuesta y quedará en «${opcion.label}».`,
-    cancel: { label: 'Cancelar', flat: true, noCaps: true },
-    ok: { label: 'Cambiar', color: 'primary', noCaps: true, unelevated: true },
-  }).onOk(() => guardarVarios(opcion))
-}
 
 const mostrarDetalle = ref(false)
 const idDetalle = ref(null)
@@ -669,10 +483,6 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', alVolverA
   border-radius: 4px;
 }
 
-.repse__casilla {
-  margin: -10px -10px 0 0;
-}
-
 .repse__pie {
   display: flex;
   flex-wrap: wrap;
@@ -685,25 +495,6 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', alVolverA
   margin: 0;
   color: var(--dg-texto-secundario);
   font-variant-numeric: tabular-nums;
-}
-
-/* Con la lista larga, lo que se hará con la selección sigue a la vista. */
-.repse__seleccion {
-  position: sticky;
-  top: 60px; /* bajo la barra superior del celular */
-  z-index: 2;
-  border: 1px solid var(--dg-info-borde);
-}
-
-@media (min-width: 1024px) {
-  .repse__seleccion {
-    top: 8px;
-  }
-}
-
-/* Con `table-layout: fixed` la columna de casillas necesita su ancho: 44 px de toque y aire. */
-.repse__tabla :deep(th.q-table--col-auto-width) {
-  width: 72px;
 }
 
 /* En tarjetas, cada cliente ya lleva su borde. */

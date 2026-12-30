@@ -193,13 +193,6 @@ export const crearSatService = (opciones = {}) => {
     return data.cliente
   }
 
-  /** PATCH /sat/repse: la misma respuesta para varios clientes, a todos o a ninguno. */
-  const fijarRequiereVariosRepse = async (clienteIds, requiere) => {
-    const { data } = await api.patch('/sat/repse', { clienteIds, requiere })
-    if (!Array.isArray(data?.clientes)) throw crearErrorInesperado('el cambio de REPSE')
-    return data.clientes
-  }
-
   /** GET /sat/repse/:clienteId: «¿Requiere REPSE?» y su e.firma en Monitoreo SAT (`null` si no está). */
   const obtenerRepseDeCliente = async (clienteId) => {
     const { data } = await api.get(`/sat/repse/${clienteId}`)
@@ -230,7 +223,6 @@ export const crearSatService = (opciones = {}) => {
     listarAccesos,
     capturarAcceso,
     quitarAcceso,
-    fijarRequiereVariosRepse,
     obtenerRepse,
     consultarRepse,
     fijarRequiereRepse,
@@ -279,7 +271,6 @@ export const listarSolicitudesEfirma = servicioPorDefecto.listarSolicitudesEfirm
 export const cancelarSolicitudEfirma = servicioPorDefecto.cancelarSolicitudEfirma
 export const obtenerRepse = servicioPorDefecto.obtenerRepse
 export const consultarRepse = servicioPorDefecto.consultarRepse
-export const fijarRequiereVariosRepse = servicioPorDefecto.fijarRequiereVariosRepse
 export const fijarRequiereRepse = servicioPorDefecto.fijarRequiereRepse
 export const obtenerRepseDeCliente = servicioPorDefecto.obtenerRepseDeCliente
 export const listarAccesos = servicioPorDefecto.listarAccesos

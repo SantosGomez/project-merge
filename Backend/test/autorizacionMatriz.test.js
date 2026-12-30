@@ -252,8 +252,6 @@ const MATRIZ = [
   ['GET', '/sat/repse', [ADMIN]],
   ['POST', '/sat/repse/:x/consultar', [ADMIN], {}],
   ['PATCH', '/sat/repse/:x', [ADMIN], {}],
-  // 191: «¿Requiere REPSE?» de varios clientes; con cuerpo vacío da 400
-  ['PATCH', '/sat/repse', [ADMIN], {}],
   // 201: portales del cliente; con un cliente que no existe dan 404
   ['GET', '/sat/repse/:x', [ADMIN]],
   ['GET', '/sat/accesos/:x', [ADMIN]],

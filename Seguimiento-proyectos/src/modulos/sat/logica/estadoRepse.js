@@ -145,35 +145,22 @@ export const avisoEfirma = (fila, hoy = new Date()) => {
   return isoDe(vence) < periodoRepse(fila).fin ? 'Vence antes de que termine el periodo' : null
 }
 
-// Ya no se pueden renovar.
-const FUERA_DE_PLAZO = ['periodo_cerrado', 'vencido']
+/** La vista muestra a los mismos que lee el motor: los marcados «Sí» en «¿Requiere REPSE?» (rebanada 203). */
+export const soloRequeridos = (filas) => filas.filter((fila) => fila.requiere === true)
 
-/** Marcados «Sí» con problema, y los que ya no se pueden renovar sin marcar. Un «No» nunca alerta. */
-export const requiereAtencion = (fila, hoy = new Date()) => {
-  const estado = estadoRepse(fila, hoy)
-  if (fila.requiere === true) {
-    return [...FUERA_DE_PLAZO, 'sin_vigencia', 'no_aparece'].includes(estado)
-  }
-  return fila.requiere === null && FUERA_DE_PLAZO.includes(estado)
-}
-
-// Quien aparece vigente en el padrón no necesita que se marque.
-const porDefinir = (fila, hoy) =>
-  fila.requiere === null &&
-  !['vigente', 'por_vencer', 'periodo_cerrado'].includes(estadoRepse(fila, hoy))
+export const requiereAtencion = (fila, hoy = new Date()) =>
+  ['periodo_cerrado', 'vencido', 'sin_vigencia', 'no_aparece'].includes(estadoRepse(fila, hoy))
 
 const FILTROS = {
   vigente: (fila, hoy) => estadoRepse(fila, hoy) === 'vigente',
   por_vencer: (fila, hoy) => estadoRepse(fila, hoy) === 'por_vencer',
   atencion: requiereAtencion,
-  por_definir: porDefinir,
 }
 
 const ETIQUETAS_TARJETA = {
   vigente: 'Vigentes',
   por_vencer: 'Por vencer',
   atencion: 'Requieren atención',
-  por_definir: 'Por definir',
 }
 
 export const tarjetasRepse = (filas, hoy = new Date()) =>

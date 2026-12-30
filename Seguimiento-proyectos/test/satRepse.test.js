@@ -8,6 +8,7 @@ import {
   fechaRepse,
   filtrarRepse,
   origenPeriodo,
+  soloRequeridos,
   periodoEstimado,
   periodoRepse,
   textoErrorPortal,
@@ -149,20 +150,23 @@ test('no estima si falta el registro o si al consultar esa fecha ya había pasad
   assert.equal(etiquetaRepse(pasado, HOY), 'Vencido')
 })
 
-test('requieren atención los «Sí» con problema y los vencidos sin marcar; un «No» nunca', () => {
+test('la vista solo muestra a los marcados «Sí», los mismos que lee el motor', () => {
+  const filas = [fila('a', { requiere: true }), fila('b', { requiere: false }), fila('c')]
+  assert.deepEqual(
+    soloRequeridos(filas).map((f) => f.nombre),
+    ['a'],
+  )
+})
+
+test('requieren atención los que no están vigentes o ya no se pueden renovar', () => {
   for (const resultado of ['sin_vigencia', 'no_aparece']) {
-    assert.equal(requiereAtencion(fila('x', { resultado, requiere: true }), HOY), true, resultado)
-    assert.equal(requiereAtencion(fila('x', { resultado }), HOY), false, resultado)
+    assert.equal(requiereAtencion(fila('x', { resultado }), HOY), true, resultado)
   }
-  assert.equal(requiereAtencion(vigente('2026-01-01', { requiere: true }), HOY), true)
   assert.equal(requiereAtencion(vigente('2026-01-01'), HOY), true)
-  assert.equal(requiereAtencion(vigente('2026-01-01', { requiere: false }), HOY), false)
-  assert.equal(requiereAtencion(vigente('2027-01-01', { requiere: true }), HOY), false)
+  assert.equal(requiereAtencion(vigente('2027-01-01'), HOY), false)
   // Con el periodo cerrado ya no se puede renovar: cuenta igual que un vencido.
-  assert.equal(requiereAtencion(vigente('2026-12-31', { requiere: true }), HOY), true)
   assert.equal(requiereAtencion(vigente('2026-12-31'), HOY), true)
-  assert.equal(requiereAtencion(vigente('2026-12-31', { requiere: false }), HOY), false)
-  assert.equal(requiereAtencion(fila('x', { requiere: true }), HOY), false)
+  assert.equal(requiereAtencion(fila('x'), HOY), false)
 })
 
 const lista = [
@@ -171,14 +175,13 @@ const lista = [
     resultado: 'vigente',
     fechaVencimiento: '2028-01-01',
   }),
-  fila('Beta', { resultado: 'vigente', fechaVencimiento: '2027-01-15', requiere: true }),
-  fila('Gama', { resultado: 'no_aparece', requiere: true }),
+  fila('Beta', { resultado: 'vigente', fechaVencimiento: '2027-01-15' }),
+  fila('Gama', { resultado: 'no_aparece' }),
   fila('Delta'),
-  fila('Épsilon', { requiere: false }),
   fila('Zeta periodo cerrado', { resultado: 'vigente', fechaVencimiento: '2026-12-31' }),
 ]
 
-test('las tarjetas cuentan y filtran lo mismo; quien aparece vigente no queda «por definir»', () => {
+test('las tarjetas cuentan y filtran lo mismo', () => {
   const tarjetas = tarjetasRepse(lista, HOY)
   assert.deepEqual(
     tarjetas.map((t) => [t.clave, t.etiqueta, t.valor]),
@@ -186,7 +189,6 @@ test('las tarjetas cuentan y filtran lo mismo; quien aparece vigente no queda «
       ['vigente', 'Vigentes', 1],
       ['por_vencer', 'Por vencer', 1],
       ['atencion', 'Requieren atención', 2],
-      ['por_definir', 'Por definir', 1],
     ],
   )
   for (const t of tarjetas) assert.equal(filtrarRepse(lista, t.clave, '', HOY).length, t.valor)
@@ -314,4 +316,15 @@ test('la falla de lectura se explica con su fecha; un motivo desconocido tambié
   )
   assert.equal(new Set(textos).size, 5)
   assert.equal(textoErrorPortal(con('otro')), textoErrorPortal(con('portal')))
+})
+
+test('la pantalla es de consulta: no cambia «¿Requiere REPSE?» ni selecciona clientes', async () => {
+  const { readFileSync } = await import('node:fs')
+  const pantalla = readFileSync(
+    new URL('../src/modulos/sat/pages/RepsePage.vue', import.meta.url),
+    'utf8',
+  )
+  assert.doesNotMatch(pantalla, /q-select|q-checkbox|fijarRequiere/)
+  assert.match(pantalla, /soloRequeridos\(/)
+  assert.match(pantalla, /@click="consultar\(props\.row\)"/)
 })

@@ -3,7 +3,6 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { crearSatService } from '../src/services/satService.js'
 import { textoAdministradoresAtendidos } from '../src/utils/juntas.js'
 
 const leer = (ruta) =>
@@ -15,37 +14,12 @@ const documentos = ['pages', 'components'].flatMap((carpeta) =>
     .map((nombre) => `modulos/documentos/${carpeta}/${nombre}`),
 )
 
-describe('REPSE por páginas y con varios a la vez', () => {
+describe('REPSE por páginas', () => {
   it('no pinta todas las filas: la tabla usa la paginación de la pantalla', () => {
     const repse = leer('modulos/sat/pages/RepsePage.vue')
     assert.match(repse, /v-model:pagination="paginacion"/)
     assert.match(repse, /rowsPerPage: CLIENTES_POR_PAGINA/)
     assert.doesNotMatch(repse, /:rows-per-page-options="\[0\]"/)
-  })
-
-  it('la selección solo existe con permiso de edición y se vacía al cambiar lo que se ve', () => {
-    const repse = leer('modulos/sat/pages/RepsePage.vue')
-    assert.match(repse, /:selection="puedeEditar \? 'multiple' : 'none'"/)
-    assert.match(
-      repse,
-      /watch\(\[filtro, busqueda\], \(\) => \{\s*paginacion\.value\.page = 1\s*seleccionados\.value = \[\]/,
-    )
-  })
-
-  it('el servicio manda a todos en una sola petición', async () => {
-    const llamadas = []
-    const api = {
-      patch: async (...args) => (llamadas.push(args), { data: { clientes: [{ clienteId: 1 }] } }),
-    }
-    const cambiados = await crearSatService({ api }).fijarRequiereVariosRepse([1, 2], false)
-    assert.deepEqual(llamadas, [['/sat/repse', { clienteIds: [1, 2], requiere: false }]])
-    assert.deepEqual(cambiados, [{ clienteId: 1 }])
-    await assert.rejects(
-      crearSatService({
-        api: { patch: async () => ({ data: {} }) },
-      }).fijarRequiereVariosRepse([1], true),
-      (e) => e.estado === 'respuesta_inesperada',
-    )
   })
 })
 
