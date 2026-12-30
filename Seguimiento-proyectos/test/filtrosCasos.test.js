@@ -47,6 +47,7 @@ const ids = (casos) => casos.map((c) => c.id)
 test('al entrar se ven los abiertos, el vencimiento más cercano primero', () => {
   assert.deepEqual(FILTROS_INICIALES, {
     estado: 'abiertos',
+    texto: '',
     soloImportantes: false,
     soloVencidos: false,
     soloAlta: false,

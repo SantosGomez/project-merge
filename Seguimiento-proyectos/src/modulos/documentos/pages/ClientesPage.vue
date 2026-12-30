@@ -9,16 +9,6 @@
             Estado global de cumplimiento de entrega de documentos de clientes DCA
           </p>
         </div>
-        <div class="col-12 col-sm-auto row q-gutter-sm">
-          <q-btn
-            icon="download"
-            flat
-            label="Exportar Reporte"
-            @click="exportarReporte"
-            class="boton-tonal boton-presionable"
-          >
-          </q-btn>
-        </div>
       </div>
 
       <!-- Filtros -->
@@ -199,17 +189,6 @@
                 >
                   <q-tooltip>Ver expediente del cliente</q-tooltip>
                 </q-btn>
-                <q-btn
-                  flat
-                  round
-                  dense
-                  icon="send"
-                  :aria-label="`Enviar recordatorio a ${props.row.razonSocial}`"
-                  @click="recordatorio(props.row)"
-                  class="accion-tonal accion-tonal--info boton-presionable"
-                >
-                  <q-tooltip>Enviar recordatorio de documentos</q-tooltip>
-                </q-btn>
               </q-td>
             </template>
           </q-table>
@@ -358,25 +337,9 @@ onMounted(() => {
 })
 
 // Acciones
-const exportarReporte = () => {
-  $q.notify({
-    type: 'positive',
-    message: 'Reporte de semaforización exportado en Excel/PDF.',
-    position: 'top-right',
-  })
-}
-
 const verExpediente = (cliente) => {
   clienteDelExpediente.value = cliente.id
   dialogoExpediente.value = true
-}
-
-const recordatorio = (cliente) => {
-  $q.notify({
-    type: 'positive',
-    message: `Recordatorio enviado vía WhatsApp/Email a ${cliente.razonSocial}`,
-    position: 'top-right',
-  })
 }
 </script>
 
@@ -418,8 +381,8 @@ const recordatorio = (cliente) => {
 
 /* Columnas de texto largo. Sin esto la tabla medía 1303px dentro de un contenedor
    de 1124px en un monitor de 1440px y las columnas Semáforo, Pendientes y
-   Acciones quedaban fuera de la pantalla: los botones para abrir el expediente y
-   enviar recordatorio había que buscarlos con barra de desplazamiento horizontal.
+   Acciones quedaban fuera de la pantalla: el botón para abrir el expediente había
+   que buscarlo con barra de desplazamiento horizontal.
    El texto completo sigue disponible en el tooltip. */
 .celda-texto {
   overflow: hidden;

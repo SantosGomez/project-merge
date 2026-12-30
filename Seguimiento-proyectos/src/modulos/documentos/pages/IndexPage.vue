@@ -87,7 +87,14 @@
           <!-- Formulario Principal -->
           <q-card flat class="tarjeta-doc q-mt-md">
             <q-card-section class="q-pt-lg">
-              <q-form ref="formulario" @submit="onSubmit" class="q-gutter-y-md">
+              <q-form
+                ref="formulario"
+                greedy
+                no-error-focus
+                @submit="onSubmit"
+                @validation-error="alFaltarDatos"
+                class="q-gutter-y-md"
+              >
                 <!-- Borradores: arriba del formulario, para guardarlos o traerlos sin bajar hasta el final -->
                 <div class="row justify-end q-gutter-sm">
                   <q-btn
@@ -875,6 +882,16 @@
                   </div>
                 </div>
 
+                <!-- Qué falta, junto al botón que se acaba de pulsar -->
+                <div role="alert">
+                  <p
+                    v-if="resumenFaltantes"
+                    class="resumen-faltantes bg-dg-error-fondo text-dg-error"
+                  >
+                    {{ resumenFaltantes }}
+                  </p>
+                </div>
+
                 <!-- El aviso por correo va junto a los botones: se decide al registrar -->
                 <div class="row items-center q-col-gutter-sm">
                   <div class="col-12 col-sm">
@@ -1269,7 +1286,16 @@ import SeccionAnimada from '@/modulos/documentos/components/SeccionAnimada.vue'
 import AvisoSoloLectura from '@/components/AvisoSoloLectura.vue'
 import { useSessionStore } from '@/stores/session.js'
 import { nivelEn } from '@/utils/permisos.js'
-import { ref, reactive, onMounted, onBeforeUnmount, computed, watch, nextTick } from 'vue'
+import {
+  ref,
+  reactive,
+  shallowRef,
+  onMounted,
+  onBeforeUnmount,
+  computed,
+  watch,
+  nextTick,
+} from 'vue'
 import { crearLienzoFirma, tintaDePaleta } from '@/modulos/documentos/composables/lienzoFirma.js'
 import { useQuasar } from 'quasar'
 import {
@@ -1283,6 +1309,7 @@ import {
   eliminarBorrador as eliminarBorradorApi,
 } from '@/modulos/documentos/servicios/api.js'
 import { periodoDe, formatearFecha } from '@/modulos/documentos/composables/fechas.js'
+import { textoFaltantes } from '@/modulos/documentos/composables/faltantesRecepcion.js'
 import { plazoDeEntrega } from '@/modulos/documentos/composables/plazoEntrega.js'
 import { etiquetaDePrioridad } from '@/modulos/documentos/composables/etiquetaPrioridad.js'
 import { opcionesDeClientes } from '@/modulos/documentos/composables/clientesVista.js'
@@ -1927,6 +1954,34 @@ onBeforeUnmount(() => {
   observadoresLienzo.forEach((o) => o.disconnect())
 })
 
+// Campos que no pasaron la última validación. El resumen se acorta solo conforme se corrigen,
+// porque `hasError` de cada campo es reactivo.
+const camposConError = shallowRef([])
+const resumenFaltantes = computed(() => {
+  if (!submitted.value) return ''
+  const etiquetas = camposConError.value.filter((c) => c.hasError).map((c) => c.label ?? '')
+  if (firmaClienteVacia.value) etiquetas.push('Firma de quien entrega')
+  if (firmaRecepcionVacia.value) etiquetas.push('Firma de quien recibe')
+  return textoFaltantes(etiquetas)
+})
+
+// Al faltar campos se marcan todos (y las firmas) y la vista va al primero. Quasar lo enfoca sin
+// desplazar la página: en celular el error quedaba más de 1000 px arriba y parecía que no pasaba nada.
+const alFaltarDatos = () => {
+  submitted.value = true
+  // Los campos condicionales se registran al aparecer: se ordenan como se ven.
+  camposConError.value = formulario.value
+    .getValidationComponents()
+    .filter((c) => c.hasError)
+    .sort((a, b) =>
+      a.$el.compareDocumentPosition(b.$el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+    )
+  const campo = camposConError.value[0]?.$el
+  const sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  campo?.scrollIntoView({ behavior: sinMovimiento ? 'auto' : 'smooth', block: 'center' })
+  campo?.querySelector('input, textarea')?.focus({ preventScroll: true })
+}
+
 const onSubmit = async () => {
   // Guarda de reentrada: `:disable` apaga el botón, pero no cubre el envío en
   // curso, y dos clics seguidos llegaban al servidor con dos documentos distintos.
@@ -2359,6 +2414,13 @@ const limpiarFormulario = () => {
 .boton-borrar-firma {
   font-size: 13px;
 }
+.resumen-faltantes {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-weight: 500;
+}
+
 .border-negative {
   border: 2px solid $negative;
 }

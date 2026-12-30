@@ -358,6 +358,14 @@
                       {{ props.row.cliente }}
                     </div>
                     <div class="text-caption text-primary">RFC: {{ textoRfc(props.row.rfc) }}</div>
+                    <!-- «Fecha límite» solo cabe en pantallas muy anchas: el atraso se dice aquí -->
+                    <div
+                      v-if="atrasoDe(props.row)"
+                      class="text-caption text-weight-bold text-negative"
+                    >
+                      <q-icon name="warning" size="14px" aria-hidden="true" />
+                      {{ atrasoDe(props.row) }}
+                    </div>
                     <!-- En móvil se ocultan Folio y Situación: aquí se muestran bajo el cliente -->
                     <div class="text-caption text-dg-texto-secundario solo-en-xs">
                       {{ props.row.folio }} · {{ textoSituacion(props.row) }}
@@ -508,7 +516,7 @@
               </div>
               <div class="col-12 col-sm-6">
                 <div class="text-caption text-dg-texto-secundario">Tipo de Documento:</div>
-                <div class="text-weight-bold">{{ documentoSeleccionado.tipoDocumento }}</div>
+                <div class="text-weight-bold">{{ documentoSeleccionado.tipo }}</div>
               </div>
             </div>
 
@@ -1049,7 +1057,11 @@ import {
   subirAcuseInterno,
 } from '@/modulos/documentos/servicios/api.js'
 import { mensajeParaUsuario } from '@/modulos/documentos/servicios/cliente.js'
-import { resumirPendientes } from '@/modulos/documentos/composables/resumenDireccionamiento.js'
+import {
+  resumirPendientes,
+  textoAtraso,
+  vencidosPrimero,
+} from '@/modulos/documentos/composables/resumenDireccionamiento.js'
 import { textoRfc } from '@/modulos/documentos/composables/clientesVista.js'
 import { estiloDeEstadoDocumento } from '@/modulos/documentos/composables/estadoDocumentoVista.js'
 import { estiloDePrioridadDocumento } from '@/modulos/documentos/composables/prioridadVista.js'
@@ -1115,7 +1127,10 @@ const entregadosFiltrados = computed(() => filtrarFilas(entregados.value, criter
 
 // Filas de la tabla: primero lo por entregar y, con el toggle, lo entregado del mes
 const filasTabla = computed(() =>
-  combinarFilas(rowsFiltrados.value, mostrarEntregados.value ? entregadosFiltrados.value : []),
+  combinarFilas(
+    vencidosPrimero(rowsFiltrados.value, new Date()),
+    mostrarEntregados.value ? entregadosFiltrados.value : [],
+  ),
 )
 
 const hoyDia = computed(() => {
@@ -1136,6 +1151,10 @@ const fechaEmision = computed(() => {
 })
 
 const estaVencida = (row) => row?.fechaLimite != null && row.fechaLimite.slice(0, 10) < hoyDia.value
+
+// Lo ya entregado al contador no está atrasado, aunque su fecha límite haya pasado.
+const atrasoDe = (row) =>
+  row.situacion === 'entregado' ? '' : textoAtraso(row.fechaLimite, new Date())
 
 const formatearDia = (valor) => (valor ? formatearFecha(valor.slice(0, 10)) : '—')
 

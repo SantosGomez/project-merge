@@ -44,18 +44,19 @@ describe('Clientes — rebanada 2: selector moderno, buscador y acciones legible
     assert.match(bloque, /class="[^"]*input-busqueda-moderno/)
   })
 
-  test('el recordatorio usa un color legible: nunca $secondary como icono plano', () => {
+  test('las acciones usan un color legible: nunca $secondary como icono plano', () => {
     const inicio = PLANTILLA.indexOf('<!-- Acciones -->')
     const bloque = PLANTILLA.slice(inicio, PLANTILLA.indexOf('</q-table>', inicio))
     assert.ok(
       !/color="secondary"/.test(bloque),
       'Ningún botón de acción debe usar color="secondary" (2.14:1 sobre blanco)',
     )
-    assert.match(
-      bloque,
-      /Enviar recordatorio a[\S\s]{0,300}accion-tonal--info/,
-      'El botón de recordatorio es una acción tonal de información (rebanada 94), sin color suelto',
-    )
+  })
+
+  test('no ofrece acciones que aún no existen ni confirma algo que no hizo (190)', () => {
+    assert.doesNotMatch(PLANTILLA, /recordatorio/i)
+    assert.doesNotMatch(PLANTILLA, /exportar/i)
+    assert.doesNotMatch(PLANTILLA, /type: 'positive'/)
   })
 
   test('el encabezado envuelve en móvil en vez de encogerse', () => {
@@ -63,7 +64,7 @@ describe('Clientes — rebanada 2: selector moderno, buscador y acciones legible
     const fin = PLANTILLA.indexOf('<!-- Filtros -->', inicio)
     const bloque = PLANTILLA.slice(inicio, fin)
     assert.match(bloque, /class="col-12 col-sm"/)
-    assert.match(bloque, /class="col-12 col-sm-auto/)
+    assert.doesNotMatch(bloque, /no-wrap/)
   })
 
   test('la tabla mantiene las columnas responsivas que ocultan datos en móvil', () => {

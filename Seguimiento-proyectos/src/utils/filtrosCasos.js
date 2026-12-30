@@ -4,6 +4,7 @@
 /** Al entrar: casos abiertos (Pendiente + En proceso), sin filtros extra. */
 export const FILTROS_INICIALES = Object.freeze({
   estado: 'abiertos',
+  texto: '',
   soloImportantes: false,
   soloVencidos: false,
   soloAlta: false,
@@ -108,19 +109,21 @@ const cumpleEstado = (caso, estado) => {
 }
 
 /**
- * Filtra por estado, importantes, vencidos, prioridad Alta, próximos a vencer y sin movimiento, y
+ * Filtra por cliente, estado, importantes, vencidos, prioridad Alta, próximos a vencer y sin movimiento, y
  * ordena por el vencimiento más cercano.
  * @param {Array<Object>} casos - casos internos del store.
- * @param {{ estado: string, soloImportantes: boolean, soloVencidos: boolean, soloAlta?: boolean, soloProximos?: boolean, soloSinMovimiento?: boolean }} filtros
+ * @param {{ estado: string, texto?: string, soloImportantes: boolean, soloVencidos: boolean, soloAlta?: boolean, soloProximos?: boolean, soloSinMovimiento?: boolean }} filtros
  *   estado: 'abiertos', 'pendiente', 'en_proceso', 'finalizado' o 'todos'.
  * @param {string} hoy - fecha local de hoy en AAAA-MM-DD.
  * @returns {Array<Object>} arreglo nuevo.
  */
-export const filtrarCasos = (casos, filtros, hoy) =>
-  casos
+export const filtrarCasos = (casos, filtros, hoy) => {
+  const buscado = normalizar(filtros.texto)
+  return casos
     .filter(
       (caso) =>
         cumpleEstado(caso, filtros.estado) &&
+        normalizar(caso.cliente).includes(buscado) &&
         (!filtros.soloImportantes || Boolean(caso.importante)) &&
         (!filtros.soloVencidos || esCasoVencido(caso, hoy)) &&
         (!filtros.soloAlta || caso.prioridad === 'alta') &&
@@ -132,6 +135,17 @@ export const filtrarCasos = (casos, filtros, hoy) =>
         diaDe(a.fecha_vencimiento).localeCompare(diaDe(b.fecha_vencimiento)) ||
         Number(a.id) - Number(b.id),
     )
+}
+
+/**
+ * Cuántos filtros están puestos, para el botón «Filtros» del celular. La búsqueda no cuenta: siempre se ve.
+ * @param {Object} filtros
+ * @returns {number}
+ */
+export const contarFiltros = (filtros) =>
+  Object.keys(FILTROS_INICIALES).filter(
+    (clave) => clave !== 'texto' && filtros[clave] !== FILTROS_INICIALES[clave],
+  ).length
 
 // «AAAA-MM-DD» → Date local a medianoche (new Date('AAAA-MM-DD') se leería como UTC).
 const fechaLocal = (dia) => {

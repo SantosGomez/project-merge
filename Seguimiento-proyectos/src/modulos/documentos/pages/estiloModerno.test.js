@@ -129,14 +129,10 @@ describe('Documentos — botones modernos', () => {
     assert.match(boton(INDEX, 'label="Cerrar"'), /boton-tonal/)
   })
 
-  test('Clientes: acciones de fila tonales y Exportar con boton-tonal', () => {
+  test('Clientes: acción de fila tonal', () => {
     const exp = boton(CLIENTES, 'icon="folder_open"')
     assert.match(exp, /accion-tonal accion-tonal--info/)
     assert.doesNotMatch(exp, /\scolor=/)
-    const rec = boton(CLIENTES, 'icon="send"')
-    assert.match(rec, /accion-tonal accion-tonal--info/)
-    assert.doesNotMatch(rec, /\scolor=/)
-    assert.match(boton(CLIENTES, 'label="Exportar Reporte"'), /boton-tonal/)
   })
 
   test('Seguimiento: Consultar es boton-moderno; descargar archivo, acción tonal', () => {

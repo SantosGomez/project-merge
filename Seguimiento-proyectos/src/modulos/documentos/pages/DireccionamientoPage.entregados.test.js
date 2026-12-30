@@ -74,7 +74,7 @@ describe('filas combinadas', () => {
     assert.match(TABLA(), /:rows="filasTabla"/)
     assert.match(
       PAGINA,
-      /combinarFilas\(\s*rowsFiltrados\.value,\s*mostrarEntregados\.value \? entregadosFiltrados\.value : \[\],?\s*\)/,
+      /combinarFilas\(\s*vencidosPrimero\(rowsFiltrados\.value, new Date\(\)\),\s*mostrarEntregados\.value \? entregadosFiltrados\.value : \[\],?\s*\)/,
     )
     assert.match(PAGINA, /filtrarFilas\(entregados\.value,/)
   })
