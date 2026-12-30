@@ -65,14 +65,53 @@
             </template>
           </q-select>
         </div>
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-md-3">
+          <q-select
+            v-model="semaforo"
+            :options="OPCIONES_SEMAFORO"
+            emit-value
+            map-options
+            dense
+            outlined
+            options-dense
+            dropdown-icon="expand_more"
+            popup-content-class="menu-seleccion-custom"
+            transition-show="jump-down"
+            transition-hide="jump-up"
+            :transition-duration="180"
+            label="Semáforo"
+            aria-label="Filtrar clientes por semáforo"
+            class="selector-periodo selector-moderno"
+          >
+            <template #prepend>
+              <q-icon name="traffic" size="18px" class="text-primary" aria-hidden="true" />
+            </template>
+            <template #selected-item="scope">
+              <span class="text-weight-medium text-primary ellipsis">{{ scope.opt?.label }}</span>
+            </template>
+            <template #option="{ itemProps, opt, selected }">
+              <q-item
+                v-bind="itemProps"
+                :class="['item-opcion-custom', { 'opcion-seleccionada': selected }]"
+              >
+                <q-item-section>
+                  <q-item-label class="text-weight-medium">{{ opt.label }}</q-item-label>
+                </q-item-section>
+                <q-item-section v-if="selected" side>
+                  <q-icon name="check" size="16px" color="primary" />
+                </q-item-section>
+              </q-item>
+            </template>
+          </q-select>
+        </div>
+        <div class="col-12 col-md-3">
           <q-toggle
             v-model="incluirBaja"
             label="Ver clientes dados de baja"
             aria-label="Incluir clientes dados de baja en los resultados"
           />
         </div>
-        <div class="col-12 col-md-5">
+        <div class="col-12 col-md-3">
           <q-input
             v-model="busqueda"
             dense
@@ -107,18 +146,21 @@
               Semáforo calculado con los documentos de {{ periodoDocumentos }}
             </div>
           </div>
-          <div class="text-caption text-dg-texto-secundario">{{ clientes.length }} clientes</div>
+          <div class="text-caption text-dg-texto-secundario" role="status">
+            Mostrando {{ clientesVisibles.length }} de {{ clientes.length }}
+            {{ clientes.length === 1 ? 'cliente' : 'clientes' }}
+          </div>
         </q-card-section>
 
         <q-card-section>
           <q-table
-            :rows="clientes"
+            :rows="clientesVisibles"
             :columns="columns"
             row-key="id"
             :loading="cargando"
             :no-data-label="mensajeTablaVacia"
             no-results-label="No hay clientes que coincidan con la búsqueda"
-            :pagination="{ rowsPerPage: 10 }"
+            v-model:pagination="paginacion"
             flat
             bordered
           >
@@ -211,9 +253,11 @@ import { useQuasar } from 'quasar'
 import { obtenerDirectorio } from '@/modulos/documentos/servicios/api.js'
 import { mensajeParaUsuario } from '@/modulos/documentos/servicios/cliente.js'
 import {
+  OPCIONES_SEMAFORO,
   claseDeSemaforo,
   etiquetaDeSemaforo,
 } from '@/modulos/documentos/composables/semaforoVista.js'
+import { TODOS } from '@/utils/filtrosLista.js'
 import { textoRfc } from '@/modulos/documentos/composables/clientesVista.js'
 import { periodoDe, ultimosPeriodos } from '@/modulos/documentos/composables/fechas.js'
 
@@ -231,6 +275,20 @@ const error = ref(null)
 const periodo = ref(periodoDe(new Date()) || '')
 const busqueda = ref('')
 const incluirBaja = ref(false)
+const semaforo = ref(TODOS)
+const paginacion = ref({ rowsPerPage: 10 })
+
+// El semáforo ya viene calculado del servidor: se filtra aquí, sin volver a pedir la lista.
+const clientesVisibles = computed(() =>
+  semaforo.value === TODOS
+    ? clientes.value
+    : clientes.value.filter((cliente) => cliente.semaforo === semaforo.value),
+)
+
+// Con otro semáforo la página actual puede quedar vacía: se vuelve a la primera.
+watch(semaforo, () => {
+  paginacion.value.page = 1
+})
 
 // Opciones del selector de periodo: últimos 12 meses. Con `emit-value` y
 // `map-options` en el q-select, `periodo` guarda el texto 'YYYY-MM' y no el
@@ -251,6 +309,9 @@ const periodoDocumentos = computed(() => {
 
 // Mensaje de tabla vacía según el estado de la búsqueda
 const mensajeTablaVacia = computed(() => {
+  if (semaforo.value !== TODOS && clientes.value.length > 0) {
+    return `Ningún cliente de esta lista tiene el semáforo en ${etiquetaDeSemaforo(semaforo.value)}. Elige otro semáforo u otro periodo.`
+  }
   if (busqueda.value.trim()) {
     return 'No hay clientes que coincidan con la búsqueda'
   }

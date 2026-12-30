@@ -27,9 +27,9 @@ describe('botones modernos en Ajustes (95)', () => {
     for (const b of boton(layout, 'label="Volver a módulos"')) assert.match(b, /boton-tonal/)
   })
 
-  it('«Nuevo cliente» es moderno y «Limpiar búsqueda» es tonal sin color', () => {
+  it('«Nuevo cliente» es moderno y «Limpiar filtros» es tonal sin color', () => {
     for (const b of boton(clientes, 'label="Nuevo cliente"')) assert.match(b, /boton-moderno/)
-    for (const b of boton(clientes, 'label="Limpiar búsqueda"')) {
+    for (const b of boton(clientes, 'label="Limpiar filtros"')) {
       assert.match(b, /boton-tonal/)
       assert.doesNotMatch(b, /\bcolor=/)
     }

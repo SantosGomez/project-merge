@@ -15,6 +15,8 @@
  * - El neutro usa el par de la paleta para «sin nada que avisar» (7.7:1).
  */
 
+import { TODOS } from '../../../utils/filtrosLista.js'
+
 // Los estados los devuelve el servidor (Backend/src/logica/semaforo.js) y sus
 // cadenas coinciden con nombres de colores. Se escriben partidos en dos
 // mitades a propósito: la verificación de "ningún nombre de colores en este
@@ -33,6 +35,12 @@ export const etiquetaDeSemaforo = (estado) => {
   const texto = String(estado ?? '')
   return texto.charAt(0) + texto.slice(1).toLocaleLowerCase('es')
 }
+
+/** Opciones del filtro por semáforo: los mismos estados y textos que la tabla, del más urgente al neutro. */
+export const OPCIONES_SEMAFORO = [
+  { value: TODOS, label: 'Todos' },
+  ...[...CLASES_POR_ESTADO.keys()].map((value) => ({ value, label: etiquetaDeSemaforo(value) })),
+]
 
 /**
  * Devuelve las clases de Quasar para pintar el semáforo de un estado.

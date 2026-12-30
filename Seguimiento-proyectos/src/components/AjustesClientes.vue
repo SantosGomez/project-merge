@@ -70,8 +70,8 @@
       :grid="$q.screen.lt.sm"
       v-model:pagination="paginacion"
       :rows-per-page-options="[10, 25, 50, 0]"
-      no-data-label="Ningún cliente coincide con la búsqueda. Prueba con otro texto o pulsa «Limpiar búsqueda»."
-      no-results-label="Ningún cliente coincide con la búsqueda. Prueba con otro texto o pulsa «Limpiar búsqueda»."
+      no-data-label="Ningún cliente coincide con la búsqueda o los filtros elegidos. Prueba con otro texto o pulsa «Limpiar filtros»."
+      no-results-label="Ningún cliente coincide con la búsqueda o los filtros elegidos. Prueba con otro texto o pulsa «Limpiar filtros»."
     >
       <template #top>
         <div class="ajustes-clientes__filtros">
@@ -93,15 +93,48 @@
             >
           </q-input>
           <q-btn
-            v-if="texto"
+            v-if="$q.screen.lt.sm"
             flat
             no-caps
-            icon="filter_alt_off"
-            label="Limpiar búsqueda"
+            no-wrap
+            icon="tune"
+            :label="puestos > 0 ? `Filtros (${puestos})` : 'Filtros'"
+            :aria-expanded="filtrosAbiertos ? 'true' : 'false'"
+            aria-controls="ajustes-clientes-filtros"
             class="boton-tonal control-touch boton-presionable"
-            @click="texto = ''"
+            @click="filtrosAbiertos = !filtrosAbiertos"
+          />
+          <div
+            v-show="$q.screen.gt.xs || filtrosAbiertos"
+            id="ajustes-clientes-filtros"
+            class="ajustes-clientes__pildoras"
+            role="group"
+            aria-label="Filtros de clientes"
           >
-          </q-btn>
+            <FiltroPildora
+              v-for="campo in campos"
+              :key="campo.clave"
+              v-model="filtros[campo.clave]"
+              :campo="campo"
+              :id-campo="`clientes-filtro-${campo.clave}`"
+              class="ajustes-clientes__pildora"
+            />
+          </div>
+          <div class="ajustes-clientes__resumen">
+            <p class="ajustes-clientes__conteo" role="status">
+              Mostrando {{ filasFiltradas.length }} de {{ filas.length }}
+              {{ filas.length === 1 ? 'cliente' : 'clientes' }}
+            </p>
+            <q-btn
+              v-if="hayFiltros"
+              flat
+              no-caps
+              icon="filter_alt_off"
+              label="Limpiar filtros"
+              class="boton-tonal control-touch boton-presionable"
+              @click="limpiarFiltros"
+            />
+          </div>
         </div>
       </template>
 
@@ -369,6 +402,7 @@ import ClienteCatalogoDialog from './ClienteCatalogoDialog.vue'
 import ContadoresClienteDialog from './ContadoresClienteDialog.vue'
 import EmptyState from './EmptyState.vue'
 import ErrorState from './ErrorState.vue'
+import FiltroPildora from './FiltroPildora.vue'
 import GruposClientesDialog from './GruposClientesDialog.vue'
 import { editarCliente, listarClientes } from '../services/ajustesService.js'
 import { ETIQUETA_TIPO_PERSONA, textoDeEntrega } from '../utils/datosCliente.js'
@@ -378,10 +412,12 @@ import {
   puedeEditarClientes,
   puedeEditarDatosDeClientes,
 } from '../utils/modulos.js'
+import { camposDeFiltro, cumpleFiltros, filtrosVacios } from '../utils/filtrosClientes.js'
+import { cuantosFiltros, sinOpcionesPerdidas } from '../utils/filtrosLista.js'
 import { SCREEN_STATES, screenState } from '../utils/screenState.js'
 
 /*
- * Pestaña «Clientes» de Ajustes: catálogo completo con búsqueda. Administrador y sistemas dan de
+ * Pestaña «Clientes» de Ajustes: catálogo completo con búsqueda y filtros. Administrador y sistemas dan de
  * alta, editan, activan o desactivan y asignan contadores; la recepcionista ve la lista y da de alta.
  * Cada escritura se hace en su diálogo; al guardar, la lista se recarga en silencio y el foco vuelve
  * al botón que abrió el diálogo.
@@ -409,6 +445,9 @@ const clientes = ref([])
 const cargando = ref(true)
 const error = ref(null)
 const texto = ref('')
+const filtros = ref(filtrosVacios())
+// En el celular los filtros se abren con el botón «Filtros».
+const filtrosAbiertos = ref(false)
 const paginacion = ref({ rowsPerPage: 10 })
 // Cliente al que se le está cambiando «activo»; mientras tanto no se acepta otra acción.
 const cambiandoId = ref(null)
@@ -468,13 +507,24 @@ const TEXTO_PROVISIONAL =
 
 const filas = computed(() => clientes.value.map(aFila))
 
+const campos = computed(() => camposDeFiltro(clientes.value))
+const puestos = computed(() => cuantosFiltros(filtros.value))
+const hayFiltros = computed(() => Boolean(texto.value?.trim()) || puestos.value > 0)
+
+const limpiarFiltros = () => {
+  texto.value = ''
+  filtros.value = filtrosVacios()
+}
+
 const filasFiltradas = computed(() => {
   const buscado = normalizar(texto.value)
-  if (buscado === '') return filas.value
-  return filas.value.filter((fila) =>
-    [fila.claveTexto, fila.nombre, fila.rfcTexto, fila.contadoresTexto, fila.grupoTexto].some(
-      (campo) => normalizar(campo).includes(buscado),
-    ),
+  return filas.value.filter(
+    (fila) =>
+      cumpleFiltros(fila.cliente, filtros.value) &&
+      (buscado === '' ||
+        [fila.claveTexto, fila.nombre, fila.rfcTexto, fila.contadoresTexto, fila.grupoTexto].some(
+          (campo) => normalizar(campo).includes(buscado),
+        )),
   )
 })
 
@@ -510,10 +560,14 @@ const columnas = computed(() => [
     : []),
 ])
 
-// Con otra búsqueda la página actual puede quedar vacía: se vuelve a la primera.
-watch(texto, () => {
-  paginacion.value.page = 1
-})
+// Con otra búsqueda u otros filtros la página actual puede quedar vacía: se vuelve a la primera.
+watch(
+  [texto, filtros],
+  () => {
+    paginacion.value.page = 1
+  },
+  { deep: true },
+)
 
 const estado = computed(() =>
   screenState({ loading: cargando.value, error: error.value, rows: filas.value }),
@@ -530,6 +584,7 @@ const cargar = async ({ silencioso = false } = {}) => {
   }
   try {
     clientes.value = await listarClientes()
+    filtros.value = sinOpcionesPerdidas(filtros.value, campos.value)
     error.value = null
   } catch (fallo) {
     if (silencioso) {
@@ -716,6 +771,43 @@ onMounted(cargar)
 .ajustes-clientes__buscar {
   flex: 1 1 260px;
   min-width: 0;
+}
+
+.ajustes-clientes__pildoras {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Tres por fila en escritorio: con cinco en una sola fila se cortaba el valor elegido. */
+.ajustes-clientes__pildora {
+  flex: 1 1 300px;
+  max-width: 380px;
+  min-width: 0;
+}
+
+.ajustes-clientes__resumen {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.ajustes-clientes__conteo {
+  margin: 0;
+  color: var(--dg-texto-secundario);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 599px) {
+  .ajustes-clientes__pildora {
+    flex-basis: 100%;
+    max-width: none;
+  }
 }
 
 /* Razón social y contador: una línea con puntos suspensivos; el texto completo va en el tooltip. */

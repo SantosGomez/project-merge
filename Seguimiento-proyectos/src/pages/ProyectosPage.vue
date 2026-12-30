@@ -68,6 +68,35 @@
             </q-select>
           </div>
 
+          <div class="proyectos-page__filtro proyectos-page__filtro--responsable">
+            <label for="proyectos-responsable" class="sr-only">Responsable</label>
+            <q-select
+              v-model="filtroResponsable"
+              for="proyectos-responsable"
+              :options="opcionesResponsable"
+              outlined
+              dense
+              options-dense
+              emit-value
+              map-options
+              prefix="Responsable:"
+              dropdown-icon="expand_more"
+              popup-content-class="menu-seleccion-custom"
+              transition-show="jump-down"
+              transition-hide="jump-up"
+              :transition-duration="180"
+              class="selector-moderno"
+            >
+              <template #prepend><q-icon name="person" /></template>
+              <template #selected-item="{ opt }">
+                <span class="ellipsis">
+                  <TooltipRecortado>{{ opt.label }}</TooltipRecortado>
+                  {{ opt.label }}
+                </span>
+              </template>
+            </q-select>
+          </div>
+
           <q-btn
             v-if="puedeEditar"
             unelevated
@@ -99,7 +128,12 @@
 
           <ErrorState v-else-if="errorCarga" :detail="mensajeError" @retry="cargar" />
 
-          <q-card v-else-if="proyectos.length === 0" flat bordered class="proyectos-page__vacio">
+          <q-card
+            v-else-if="proyectosVisibles.length === 0"
+            flat
+            bordered
+            class="proyectos-page__vacio"
+          >
             <q-card-section>
               <h2 class="proyectos-page__vacio-titulo">{{ textoVacio.titulo }}</h2>
               <p class="proyectos-page__vacio-texto">{{ textoVacio.detalle }}</p>
@@ -130,7 +164,7 @@
             v-else-if="usaTabla"
             flat
             bordered
-            :rows="proyectos"
+            :rows="proyectosVisibles"
             :columns="columnas"
             row-key="id"
             :pagination="{ rowsPerPage: 0 }"
@@ -250,7 +284,7 @@
           </q-table>
 
           <ul v-else class="proyectos-page__tarjetas" aria-label="Proyectos especiales">
-            <li v-for="proyecto in proyectos" :key="proyecto.id">
+            <li v-for="proyecto in proyectosVisibles" :key="proyecto.id">
               <q-card flat bordered class="proyectos-page__tarjeta">
                 <q-card-section>
                   <div class="proyectos-page__tarjeta-cabecera">
@@ -366,10 +400,13 @@ import ErrorState from '../components/ErrorState.vue'
 import InformeHorasProyectos from '../components/InformeHorasProyectos.vue'
 import ProyectoFormDialog from '../components/ProyectoFormDialog.vue'
 import RechazarProyectoDialog from '../components/RechazarProyectoDialog.vue'
+import TooltipRecortado from '../components/TooltipRecortado.vue'
 import { aprobar, listar } from '../services/proyectoService.js'
 import { useSessionStore } from '../stores/session.js'
 import { fechaParaFormulario } from '../utils/fechasCaso.js'
 import { nivelEn } from '../utils/permisos.js'
+import { TODOS } from '../utils/filtrosLista.js'
+import { conResponsablesDe } from '../utils/responsablesDeProyectos.js'
 import { usarAvisoDeCampana } from '../utils/usarAvisoDeCampana.js'
 
 /*
@@ -423,19 +460,34 @@ const usaTabla = computed(() => $q.screen.width >= ANCHO_MINIMO_TABLA)
 
 const busqueda = ref('')
 const filtroEstado = ref('')
+const filtroResponsable = ref(TODOS)
+const responsables = ref([])
 const proyectos = ref([])
+const opcionesResponsable = computed(() => [
+  { value: TODOS, label: 'Todos' },
+  ...responsables.value,
+])
+// Nombre y estado los filtra el servidor; el responsable, aquí.
+const proyectosVisibles = computed(() =>
+  filtroResponsable.value === TODOS
+    ? proyectos.value
+    : proyectos.value.filter((p) => Number(p.responsable_id) === filtroResponsable.value),
+)
 const cargando = ref(true)
 // Recarga en silencio: tras guardar o al volver a la pestaña la lista sigue a la vista.
 const recargando = ref(false)
 const errorCarga = ref(null)
 const mensajeError = computed(() => errorCarga.value?.mensaje ?? 'los proyectos.')
 
-const hayFiltros = computed(() => busqueda.value.trim() !== '' || filtroEstado.value !== '')
+const hayFiltros = computed(
+  () =>
+    busqueda.value.trim() !== '' || filtroEstado.value !== '' || filtroResponsable.value !== TODOS,
+)
 const textoVacio = computed(() =>
   hayFiltros.value
     ? {
         titulo: 'Ningún proyecto coincide',
-        detalle: 'Cambia la búsqueda o el estado para ver más proyectos.',
+        detalle: 'Cambia la búsqueda, el estado o el responsable para ver más proyectos.',
       }
     : {
         titulo: 'Todavía no hay proyectos',
@@ -491,6 +543,7 @@ const cargar = async ({ enSilencio = false } = {}) => {
     const lista = await listar({ estado: filtroEstado.value, q: busqueda.value ?? '' })
     if (esta !== ultimaPeticion) return
     proyectos.value = lista
+    responsables.value = conResponsablesDe(responsables.value, lista)
   } catch (error) {
     if (esta !== ultimaPeticion) return
     if (enSilencio) {
@@ -525,6 +578,7 @@ watch(filtroEstado, () => cargar({ enSilencio: proyectos.value.length > 0 }))
 const quitarFiltros = () => {
   busqueda.value = ''
   filtroEstado.value = ''
+  filtroResponsable.value = TODOS
 }
 
 // Tocar un aviso de la campana estando ya aquí (159): sin filtros, para que la propuesta nueva quede a la vista.
@@ -669,6 +723,10 @@ onBeforeUnmount(() => {
 .proyectos-page__filtro--busqueda {
   flex: 1 1 280px;
   max-width: 420px;
+}
+
+.proyectos-page__filtro--responsable {
+  flex-basis: 340px;
 }
 
 .proyectos-page__agregar {

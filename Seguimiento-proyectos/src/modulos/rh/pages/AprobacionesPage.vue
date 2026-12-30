@@ -45,12 +45,45 @@
       "
     />
 
+    <section
+      v-if="!cargando && !errorCarga && muestraFiltros(solicitudes.length, filtros)"
+      class="rh-pagina__filtros"
+      aria-label="Filtros de solicitudes"
+    >
+      <FiltroPildora
+        v-for="campo in campos"
+        :key="campo.clave"
+        v-model="filtros[campo.clave]"
+        :campo="campo"
+        :id-campo="`aprobaciones-filtro-${campo.clave}`"
+        class="rh-pagina__filtro"
+      />
+      <div class="rh-pagina__resumen">
+        <p class="rh-pagina__conteo" role="status">
+          Mostrando {{ solicitudesVisibles.length }} de {{ solicitudes.length }}
+          {{ solicitudes.length === 1 ? 'solicitud' : 'solicitudes' }}
+        </p>
+        <q-btn
+          v-if="hayFiltros"
+          flat
+          no-caps
+          icon="filter_alt_off"
+          label="Limpiar filtros"
+          class="boton-tonal control-touch boton-presionable"
+          @click="limpiarFiltros"
+        />
+      </div>
+      <p v-if="solicitudesVisibles.length === 0" class="rh-pagina__sin-resultados">
+        Ninguna solicitud cumple los filtros elegidos. Cambia uno o pulsa «Limpiar filtros».
+      </p>
+    </section>
+
     <ul
-      v-else
+      v-if="!cargando && !errorCarga && solicitudesVisibles.length > 0"
       class="rh-pagina__lista"
       :aria-label="pestana === 'pendiente' ? 'Solicitudes pendientes' : 'Historial de solicitudes'"
     >
-      <li v-for="solicitud in solicitudes" :key="solicitud.id">
+      <li v-for="solicitud in solicitudesVisibles" :key="solicitud.id">
         <SolicitudRhItem
           :solicitud="solicitud"
           mostrar-solicitante
@@ -137,6 +170,7 @@ import { useQuasar } from 'quasar'
 
 import EmptyState from '../../../components/EmptyState.vue'
 import ErrorState from '../../../components/ErrorState.vue'
+import FiltroPildora from '../../../components/FiltroPildora.vue'
 import CambiarEncargadoDialog from '../components/CambiarEncargadoDialog.vue'
 import RechazarSolicitudDialog from '../components/RechazarSolicitudDialog.vue'
 import SolicitudRhItem from '../components/SolicitudRhItem.vue'
@@ -145,9 +179,16 @@ import {
   listarParaAprobar,
   resolverSolicitud,
 } from '../../../services/rhService.js'
+import { cuantosFiltros, sinOpcionesPerdidas } from '../../../utils/filtrosLista.js'
 import { usarAvisoDeCampana } from '../../../utils/usarAvisoDeCampana.js'
 import { esSolicitudPropia, resumenDeHoras, resumenDePeriodo } from '../logica/solicitudes.js'
 import { textoDeSaldoAlAprobar, textoDiasHabiles } from '../logica/vacaciones.js'
+import {
+  camposDeAprobaciones,
+  cumpleFiltrosDeAprobaciones,
+  filtrosDeAprobacionesVacios,
+  muestraFiltros,
+} from '../logica/filtrosAprobaciones.js'
 import { puedeResolverEnRh } from '../logica/encargado.js'
 import { useSessionStore } from '../../../stores/session.js'
 import { nivelEn } from '../../../utils/permisos.js'
@@ -167,6 +208,15 @@ const veCalendario = computed(() => nivelEn(session, 'rh', 'calendario_ausencias
 
 const pestana = ref('pendiente')
 const solicitudes = ref([])
+const filtros = ref(filtrosDeAprobacionesVacios())
+const campos = computed(() => camposDeAprobaciones(solicitudes.value))
+const hayFiltros = computed(() => cuantosFiltros(filtros.value) > 0)
+const solicitudesVisibles = computed(() =>
+  solicitudes.value.filter((solicitud) => cumpleFiltrosDeAprobaciones(solicitud, filtros.value)),
+)
+const limpiarFiltros = () => {
+  filtros.value = filtrosDeAprobacionesVacios()
+}
 const empleados = ref([])
 const cargando = ref(true)
 const errorCarga = ref(null)
@@ -199,6 +249,8 @@ const cargar = async (silencioso = false) => {
     const lista = await listarParaAprobar(pestana.value)
     if (esta !== ultimaLectura) return
     solicitudes.value = lista
+    // Si se resolvió la última de esa persona o mes, su filtro se quita en vez de dejar la lista vacía.
+    filtros.value = sinOpcionesPerdidas(filtros.value, campos.value)
     errorCarga.value = null
   } catch (error) {
     if (esta !== ultimaLectura) return
@@ -221,6 +273,7 @@ const textoDeSaldo = (solicitud) =>
     : ''
 
 watch(pestana, () => {
+  limpiarFiltros()
   solicitudes.value = []
   cargar()
 })
@@ -289,8 +342,9 @@ const pedirCambioDeEncargado = (solicitud) => {
 
 const alResolver = () => cargar(true)
 
-// El aviso es de una solicitud pendiente: si se está en «Historial», cambiar de pestaña ya relee.
+// El aviso es de una solicitud pendiente, que debe quedar a la vista: se quitan los filtros. Si se está en «Historial», cambiar de pestaña ya relee.
 usarAvisoDeCampana(() => {
+  limpiarFiltros()
   if (pestana.value === 'pendiente') cargar(true)
   else pestana.value = 'pendiente'
 })
@@ -336,6 +390,37 @@ onBeforeUnmount(() => {
 
 .rh-pagina__pestanas {
   margin-bottom: 16px;
+}
+
+.rh-pagina__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.rh-pagina__filtro {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.rh-pagina__resumen {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.rh-pagina__conteo,
+.rh-pagina__sin-resultados {
+  margin: 0;
+  color: var(--dg-texto-secundario);
+}
+
+.rh-pagina__conteo {
+  font-size: 0.85rem;
 }
 
 .rh-pagina__lista {
