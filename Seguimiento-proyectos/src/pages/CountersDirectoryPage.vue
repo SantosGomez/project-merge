@@ -266,11 +266,11 @@
             </div>
           </template>
 
-          <!-- Entre 600 y 1024 px la columna «Correo» se oculta y el correo baja bajo el nombre. -->
+          <!-- El correo va bajo el nombre: en su propia columna se partía en tres renglones. -->
           <template #body-cell-nombre="props">
             <q-td :props="props" class="directory-cell">
               <span class="directory-cell__nombre">{{ props.value }}</span>
-              <div class="text-dg-texto-tenue gt-xs lt-md">{{ props.row.correo }}</div>
+              <div class="text-dg-texto-tenue">{{ props.row.correo }}</div>
             </q-td>
           </template>
 
@@ -579,20 +579,13 @@ const filas = computed(() => usuarios.value.map(usuarioAFila).filter((fila) => f
 const columnasBase = [
   {
     name: 'nombre',
-    label: 'Nombre',
+    label: 'Nombre y correo',
     field: 'nombre',
     align: 'left',
     sortable: true,
     classes: 'directory-cell',
-  },
-  {
-    name: 'correo',
-    label: 'Correo',
-    field: 'correo',
-    align: 'left',
-    sortable: true,
-    classes: 'directory-cell gt-sm',
-    headerClasses: 'gt-sm',
+    // El encabezado también baja de línea: en tableta no debe ensanchar la columna.
+    headerStyle: 'white-space: normal',
   },
   { name: 'rol', label: 'Rol', field: 'rol', align: 'left', sortable: true },
   {
@@ -1012,6 +1005,26 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', alVolver)
 /* Con varios botones (un auxiliar tiene tres), bajan de línea en vez de ensanchar la tabla. */
 .directory-table :deep(.directory-acciones) {
   white-space: normal;
+}
+
+/* Con espacio, dos botones por renglón (apilados, cada cuenta medía 160 px de alto) y el correo entero. */
+@media (min-width: 1280px) {
+  .directory-table :deep(.directory-acciones) {
+    width: 330px;
+    min-width: 330px;
+  }
+
+  .directory-table :deep(.directory-acciones .q-btn) {
+    margin: 2px 4px 2px 0;
+  }
+
+  .directory-table :deep(.directory-acciones .q-btn__content) {
+    flex-wrap: nowrap;
+  }
+
+  .directory-table :deep(td.directory-cell) {
+    min-width: 245px;
+  }
 }
 
 /* Filtros: apilados en celular y en una sola fila cuando hay espacio. */

@@ -149,9 +149,9 @@ test('esDiaHabil acepta Date y cadena ISO completa', () => {
 // (31 de noviembre → 1 de diciembre) y repetiría o perdería periodos.
 test('ultimosPeriodos: del más reciente al más antiguo, cruzando de enero a diciembre', () => {
   assert.deepEqual(ultimosPeriodos(new Date(2026, 0, 31, 10, 0), 3), [
-    { value: '2026-01', label: 'enero de 2026' },
-    { value: '2025-12', label: 'diciembre de 2025' },
-    { value: '2025-11', label: 'noviembre de 2025' },
+    { value: '2026-01', label: 'Enero de 2026' },
+    { value: '2025-12', label: 'Diciembre de 2025' },
+    { value: '2025-11', label: 'Noviembre de 2025' },
   ])
 })
 

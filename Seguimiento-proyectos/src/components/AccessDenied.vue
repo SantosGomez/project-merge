@@ -3,8 +3,14 @@
     <h2 :id="titleId" class="access-denied__title">Acceso denegado</h2>
 
     <p v-if="seccionSinPermiso" class="access-denied__message">
-      No tienes acceso a {{ seccionSinPermiso }}. Tu cuenta no tiene permiso para esta sección: pide
-      a un administrador que te lo dé.
+      No tienes acceso a {{ seccionSinPermiso }}.
+      <template v-if="gestionaPermisos">
+        Nadie puede cambiar sus propios permisos: pide a otra cuenta de administrador o de sistemas
+        que te lo dé.
+      </template>
+      <template v-else>
+        Tu cuenta no tiene permiso para esta sección: pide a un administrador que te lo dé.
+      </template>
     </p>
     <p v-else class="access-denied__message">
       Esta dirección pertenece a una pantalla de otro perfil, así que no puedes verla. Vuelve a la
@@ -55,8 +61,12 @@
             <q-icon name="info" size="18px" color="dg-acento" aria-hidden="true" />
           </q-item-section>
           <q-item-section>
+            <q-item-label v-if="gestionaPermisos" class="access-denied__help-texto"
+              >Si necesitas ver esta pantalla, pide a otra cuenta de administrador o de sistemas que
+              revise tu perfil.</q-item-label
+            >
             <!-- prettier-ignore -->
-            <q-item-label class="access-denied__help-texto">Si necesitas ver esta pantalla, pídele al administrador que revise tu perfil.</q-item-label>
+            <q-item-label v-else class="access-denied__help-texto">Si necesitas ver esta pantalla, pídele al administrador que revise tu perfil.</q-item-label>
           </q-item-section>
         </q-item>
       </q-list>
@@ -80,6 +90,9 @@ import { nombreDeSeccion } from '../utils/permisosUsuario.js'
  */
 const route = useRoute()
 const sesion = useSessionStore()
+
+/** Quien da permisos a los demás no puede darse los suyos: el aviso lo manda con otra persona. */
+const gestionaPermisos = computed(() => sesion.esAdministrador || sesion.esUsuarioSistema)
 
 const enDocumentos = computed(() => route.meta?.modulo === MODULOS.documentos)
 const sinAccesoAlModulo = computed(() => enDocumentos.value && !sesion.rolDocumentos)

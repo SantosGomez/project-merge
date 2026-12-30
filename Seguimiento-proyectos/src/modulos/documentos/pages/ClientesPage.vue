@@ -5,7 +5,7 @@
       <div class="row items-center justify-between q-mb-md">
         <div class="col-12 col-sm">
           <p class="ayuda-pagina-doc">
-            Estado global de cumplimiento de entrega de documentos de clientes DCA
+            Estado global de cumplimiento de entrega de documentos de los clientes
           </p>
         </div>
       </div>
@@ -34,7 +34,7 @@
               <q-icon name="calendar_month" size="18px" class="text-primary" />
             </template>
             <template #selected-item="scope">
-              <span class="text-weight-medium text-primary text-capitalize ellipsis">
+              <span class="text-weight-medium text-primary ellipsis">
                 {{ scope.opt?.label ?? scope.opt }}
               </span>
             </template>
@@ -51,7 +51,7 @@
                   />
                 </q-item-section>
                 <q-item-section>
-                  <q-item-label class="text-capitalize text-weight-medium">
+                  <q-item-label class="text-weight-medium">
                     {{ opt.label }}
                   </q-item-label>
                 </q-item-section>

@@ -87,7 +87,8 @@ export const periodoDe = (hoy) => {
 
 /**
  * Los últimos `n` periodos hasta el de `hoy`, del más reciente al más antiguo,
- * con la forma que espera un `q-select` (`{ value: 'YYYY-MM', label }`).
+ * con la forma que espera un `q-select` (`{ value: 'YYYY-MM', label }`). La etiqueta va sola
+ * en su renglón, así que empieza con mayúscula: "Diciembre de 2026".
  *
  * Se construye cada mes desde el día 1: restar meses a un día 31 con
  * `setMonth` saltaría al mes siguiente y repetiría o perdería periodos.
@@ -98,7 +99,8 @@ export const periodoDe = (hoy) => {
 export const ultimosPeriodos = (hoy, n) =>
   Array.from({ length: n }, (_, i) => {
     const valor = periodoDe(new Date(hoy.getFullYear(), hoy.getMonth() - i, 1, 12))
-    return { value: valor, label: formatearPeriodo(valor) }
+    const mes = formatearPeriodo(valor)
+    return { value: valor, label: mes.charAt(0).toUpperCase() + mes.slice(1) }
   })
 
 /**

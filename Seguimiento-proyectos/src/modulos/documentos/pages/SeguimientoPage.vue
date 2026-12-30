@@ -305,7 +305,7 @@
             <template v-if="esCliente && !terminoConsultado">
               <div class="text-h6 q-mt-sm">Todavía no hay documentos registrados a tu nombre</div>
               <div class="text-caption">
-                Aparecerán aquí en cuanto el Grupo DCA reciba tu primera entrega.
+                Aparecerán aquí en cuanto el Grupo Delgrow reciba tu primera entrega.
               </div>
             </template>
             <template v-else>
@@ -378,7 +378,7 @@ const titulo = computed(() => {
 })
 const subtitulo = computed(() =>
   esCliente.value
-    ? 'Así van los documentos que entregaste al Grupo DCA.'
+    ? 'Así van los documentos que entregaste al Grupo Delgrow.'
     : 'Busca por folio o RFC para ver en qué va un trámite.',
 )
 

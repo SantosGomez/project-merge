@@ -12,13 +12,6 @@ const leer = (ruta) =>
 describe('Directorio de usuarios entre 600 y 1024 px', () => {
   const pagina = leer('../src/pages/CountersDirectoryPage.vue')
 
-  it('la columna Correo se oculta bajo 1024 px', () => {
-    // El objeto de la columna, escrito en una o en varias líneas.
-    const columna = pagina.match(/\{\s*name: 'correo',[^}]*\}/)?.[0] ?? ''
-    assert.match(columna, /classes: 'directory-cell gt-sm'/)
-    assert.match(columna, /headerClasses: 'gt-sm'/)
-  })
-
   it('el nombre no se parte a media palabra: solo rompe si una palabra no cabe en la columna', () => {
     assert.match(pagina, /<span class="directory-cell__nombre">\{\{ props\.value \}\}<\/span>/)
     assert.match(
@@ -27,12 +20,12 @@ describe('Directorio de usuarios entre 600 y 1024 px', () => {
     )
   })
 
-  it('el correo sale en gris bajo el nombre solo entre 600 y 1024 px', () => {
+  it('el correo sale en gris bajo el nombre (192: en todos los anchos)', () => {
     const celda =
       pagina.match(/<template #body-cell-nombre="props">[\s\S]*?<\/template>/)?.[0] ?? ''
     assert.ok(celda, 'falta la celda de nombre')
     assert.match(celda, /props\.value/)
-    assert.match(celda, /class="[^"]*text-dg-texto-tenue[^"]*gt-xs[^"]*lt-md[^"]*"/)
+    assert.match(celda, /class="text-dg-texto-tenue"/)
     assert.match(celda, /props\.row\.correo/)
   })
 })

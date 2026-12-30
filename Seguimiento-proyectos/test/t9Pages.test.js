@@ -42,7 +42,7 @@ describe('Directorio de usuarios (rebanada 1) — revisión estática de P-3 (RF
     // El título de la página lo pone el layout («Directorio de usuarios»); el panel no lo repite.
     assert.match(directorySource, /Cuentas del equipo/)
     assert.match(directorySource, /<q-table/, 'usa QTable')
-    for (const etiqueta of ['Nombre', 'Correo', 'Rol', 'Último acceso']) {
+    for (const etiqueta of ['Nombre y correo', 'Rol', 'Último acceso']) {
       assert.ok(directorySource.includes(`label: '${etiqueta}'`), `columna «${etiqueta}»`)
     }
     assert.match(directorySource, /row-key="id"/)

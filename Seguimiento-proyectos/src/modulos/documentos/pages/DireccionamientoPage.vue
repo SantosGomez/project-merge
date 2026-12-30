@@ -84,7 +84,7 @@
                       {{ resumen.urgentes }}
                     </div>
                   </div>
-                  <q-avatar icon="priority_high" color="warning" text-color="white" size="48px" />
+                  <q-avatar icon="priority_high" color="warning" text-color="primary" size="48px" />
                 </q-card-section>
               </q-card>
             </div>
@@ -145,7 +145,7 @@
                     <q-icon name="calendar_month" size="18px" class="text-primary" />
                   </template>
                   <template #selected-item="scope">
-                    <span class="text-weight-medium text-primary text-capitalize ellipsis">
+                    <span class="text-weight-medium text-primary ellipsis">
                       {{ scope.opt?.label ?? scope.opt }}
                     </span>
                   </template>
@@ -162,7 +162,7 @@
                         />
                       </q-item-section>
                       <q-item-section>
-                        <q-item-label class="text-capitalize text-weight-medium">
+                        <q-item-label class="text-weight-medium">
                           {{ opt.label }}
                         </q-item-label>
                       </q-item-section>
@@ -594,12 +594,12 @@
                   :class="['q-pa-sm panel-firma', { 'borde-error': !!erroresCampo.recepcionista }]"
                 >
                   <div class="text-caption text-weight-bold text-dg-texto-secundario q-mb-xs">
-                    Firma de Recepción DCA (Entrega) *
+                    Firma de Recepción Delgrow (Entrega) *
                   </div>
                   <canvas
                     ref="canvasRecepcionista"
                     tabindex="0"
-                    aria-label="Firma de Recepción DCA (Entrega)"
+                    aria-label="Firma de Recepción Delgrow (Entrega)"
                     :aria-invalid="!!erroresCampo.recepcionista"
                     :aria-errormessage="
                       erroresCampo.recepcionista ? 'error-firma-recepcion' : undefined
@@ -997,7 +997,7 @@
       <div class="pagina-relacion">
         <header class="encabezado-relacion">
           <h1 class="titulo-monument">Relación de Documentos por Entregar</h1>
-          <p class="subtitulo">Grupo DCA — Direccionamiento y Recepción Contable</p>
+          <p class="subtitulo">Grupo Delgrow — Direccionamiento y Recepción Contable</p>
         </header>
         <p class="fecha-emision">Fecha de emisión: {{ fechaEmision }}</p>
         <table class="tabla-relacion">
@@ -1363,7 +1363,7 @@ const validarEntrega = () => {
     ? null
     : 'Elige el contador que recibe la documentación.'
   erroresCampo.recepcionista = firmaRecepcionistaVacia.value
-    ? 'Falta la firma de Recepción DCA (Entrega).'
+    ? 'Falta la firma de Recepción Delgrow (Entrega).'
     : null
   erroresCampo.contador = firmaContadorVacia.value ? 'Falta la firma del contador.' : null
   return !erroresCampo.contadorEntrega && !erroresCampo.recepcionista && !erroresCampo.contador

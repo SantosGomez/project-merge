@@ -17,7 +17,9 @@
           />
           <div>
             <h1 class="titulo-acuse">Acuse interno de entrega al contador</h1>
-            <p class="subtitulo">Grupo DCA — Documentación entregada de recepción al contador</p>
+            <p class="subtitulo">
+              Grupo Delgrow — Documentación entregada de recepción al contador
+            </p>
           </div>
         </header>
 
@@ -106,7 +108,7 @@
               </div>
               <div class="pie-firma">
                 <strong class="rol-firma">Firma de quien entrega</strong><br />
-                <span>{{ acuseData.entregadoPor || 'Recepción DCA' }}</span>
+                <span>{{ acuseData.entregadoPor || 'Recepción Delgrow' }}</span>
               </div>
             </div>
           </div>

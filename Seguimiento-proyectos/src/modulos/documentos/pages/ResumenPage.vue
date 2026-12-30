@@ -31,7 +31,7 @@
               <q-icon name="calendar_month" size="18px" class="text-dg-acento" />
             </template>
             <template #selected-item="scope">
-              <span class="text-weight-medium text-dg-acento text-capitalize ellipsis">
+              <span class="text-weight-medium text-dg-acento ellipsis">
                 {{ scope.opt?.label ?? scope.opt }}
               </span>
             </template>
@@ -41,7 +41,7 @@
                 :class="['item-opcion-custom', { 'opcion-seleccionada': selected }]"
               >
                 <q-item-section>
-                  <q-item-label class="text-capitalize text-weight-medium">
+                  <q-item-label class="text-weight-medium">
                     {{ opt.label }}
                   </q-item-label>
                 </q-item-section>
@@ -113,7 +113,7 @@
                 <q-avatar
                   :icon="tarjeta.icono"
                   :color="tarjeta.colorIcono"
-                  text-color="white"
+                  :text-color="tarjeta.colorIcono === 'warning' ? 'primary' : 'white'"
                   size="40px"
                   aria-hidden="true"
                 />
@@ -589,7 +589,7 @@ const tarjetas = computed(() => {
       clave: 'vencidos',
       titulo: 'Vencidos',
       valor: c.vencidos,
-      pie: 'con la fecha límite pasada',
+      pie: 'en trámite o completados sin entregar',
       icono: 'schedule',
       borde: 'border-left-negative',
       colorIcono: 'negative',

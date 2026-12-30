@@ -17,7 +17,7 @@
           />
           <div>
             <h1 class="titulo-acuse">Acuse de entrega al cliente</h1>
-            <p class="subtitulo">Grupo DCA — Entrega de trabajo terminado</p>
+            <p class="subtitulo">Grupo Delgrow — Entrega de trabajo terminado</p>
           </div>
         </header>
 
@@ -110,7 +110,7 @@
               </div>
               <div class="pie-firma">
                 <strong class="rol-firma">Firma de quien entrega</strong><br />
-                <span>{{ acuseData.entregadoPor || 'Recepción DCA' }}</span>
+                <span>{{ acuseData.entregadoPor || 'Recepción Delgrow' }}</span>
               </div>
             </div>
           </div>

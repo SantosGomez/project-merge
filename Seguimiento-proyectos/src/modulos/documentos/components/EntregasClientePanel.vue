@@ -37,7 +37,7 @@
               <q-icon name="calendar_month" size="18px" class="text-primary" />
             </template>
             <template #selected-item="scope">
-              <span class="text-weight-medium text-primary text-capitalize ellipsis">
+              <span class="text-weight-medium text-primary ellipsis">
                 {{ scope.opt?.label ?? scope.opt }}
               </span>
             </template>
