@@ -23,7 +23,6 @@ build. Navegador como contador con datos `zz_test_` (borrados): 1440, 1280, 1024
 Revisión independiente (Opus): APROBADO. Se aplicaron cuatro sugerencias menores: aviso con la e.firma vencida, aviso en el detalle, negrita en rojo y
 prueba de cartera con RFC repetido. Tras ellas no se repitió el navegador.
 
-## Por confirmar con quien lleva la tabla de Excel
+## Corregido después
 
-- Que el periodo son los tres meses **antes** de vencer.
-- El Excel usa meses completos; la vista, la fecha exacta.
+El periodo se contaba desde el día exacto; la rebanada 199 lo corrige a meses completos, como el calendario de la STPS.

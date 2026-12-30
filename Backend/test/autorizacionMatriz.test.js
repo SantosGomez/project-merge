@@ -254,6 +254,11 @@ const MATRIZ = [
   ['PATCH', '/sat/repse/:x', [ADMIN], {}],
   // 191: «¿Requiere REPSE?» de varios clientes; con cuerpo vacío da 400
   ['PATCH', '/sat/repse', [ADMIN], {}],
+  // 201: portales del cliente; con un cliente que no existe dan 404
+  ['GET', '/sat/repse/:x', [ADMIN]],
+  ['GET', '/sat/accesos/:x', [ADMIN]],
+  ['POST', '/sat/accesos/:x', [ADMIN], {}],
+  ['DELETE', '/sat/accesos/:x/:x', [ADMIN]],
   // 174: orden de descarga para un servidor sin motor; con ids de prueba el POST da 201 o 409
   ['GET', '/sat/descarga/orden', [ADMIN]],
   ['POST', '/sat/descarga/orden', [ADMIN], {}],
@@ -329,6 +334,13 @@ const SIN_TOKEN = [
   // 174: la PC del motor recoge la orden de descarga y reporta
   ['GET', '/sat/buzon/orden'],
   ['POST', '/sat/buzon/orden/resultado'],
+  // 201: la PC del motor recoge los accesos a portales y reporta
+  ['GET', '/sat/buzon/accesos'],
+  ['POST', '/sat/buzon/accesos/:id/resultado'],
+  // 202b: la PC del motor lee el periodo en el portal del REPSE
+  ['GET', '/sat/buzon/repse'],
+  ['POST', '/sat/buzon/repse/:clienteId/padron'],
+  ['POST', '/sat/buzon/repse/:clienteId/resultado'],
 ];
 // Endpoints que dejan pasar a quien aún debe crear su contraseña.
 const PERMITEN_CAMBIO_PENDIENTE = [

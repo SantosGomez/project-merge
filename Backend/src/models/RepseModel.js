@@ -22,6 +22,13 @@ function aFila(f, efirmaDias = null) {
   // El resultado de otro RFC no se muestra: el cliente vuelve a «Sin consultar».
   const vigente = f.resultado && f.rfc_consultado === normalizarRfc(f.rfc);
   const dato = (valor) => (vigente ? (valor ?? null) : null);
+  // Lo leído en el portal vale mientras el padrón siga diciendo lo mismo que al leerlo.
+  const leido =
+    vigente &&
+    f.resultado === 'vigente' &&
+    f.portal_leido_en &&
+    f.portal_folio === f.folio &&
+    f.portal_vencimiento === f.fecha_vencimiento;
   return {
     clienteId: f.id,
     nombre: f.nombre,
@@ -38,6 +45,9 @@ function aFila(f, efirmaDias = null) {
     fechaVencimiento: dato(f.fecha_vencimiento),
     servicios: vigente ? lista(f.servicios) : [],
     consultadoEn: dato(f.consultado_en),
+    // Periodo que da el portal con la e.firma (202b); `portalError`, solo si la última lectura falló.
+    portal: leido ? { inicio: f.portal_inicio, fin: f.portal_fin, leidoEn: f.portal_leido_en } : null,
+    portalError: vigente && f.portal_error ? { motivo: f.portal_error, en: f.portal_intento_en } : null,
     efirmaDias,
   };
 }
@@ -60,7 +70,12 @@ async function listar(usuario, clienteId) {
             r.razon_social, r.entidad, r.municipio, r.servicios,
             DATE_FORMAT(r.fecha_registro, '%Y-%m-%d') AS fecha_registro,
             DATE_FORMAT(r.fecha_vencimiento, '%Y-%m-%d') AS fecha_vencimiento,
-            DATE_FORMAT(r.consultado_en, '%Y-%m-%d %H:%i:%s') AS consultado_en
+            DATE_FORMAT(r.consultado_en, '%Y-%m-%d %H:%i:%s') AS consultado_en,
+            r.portal_folio, r.portal_error,
+            DATE_FORMAT(r.portal_inicio, '%Y-%m-%d') AS portal_inicio, DATE_FORMAT(r.portal_fin, '%Y-%m-%d') AS portal_fin,
+            DATE_FORMAT(r.portal_vencimiento, '%Y-%m-%d') AS portal_vencimiento,
+            DATE_FORMAT(r.portal_leido_en, '%Y-%m-%d %H:%i:%s') AS portal_leido_en,
+            DATE_FORMAT(r.portal_intento_en, '%Y-%m-%d %H:%i:%s') AS portal_intento_en
        FROM clientes LEFT JOIN repse_registros r ON r.cliente_id = clientes.id
       WHERE clientes.activo = 1 AND ${cartera.sql} ${clienteId ? 'AND clientes.id = ?' : ''}
       ORDER BY clientes.nombre ASC, clientes.id ASC`,
@@ -82,7 +97,9 @@ async function guardarResultado(clienteId, rfc, r, usuarioId) {
        (cliente_id, rfc_consultado, resultado, folio, aviso, razon_social, entidad, municipio, fecha_registro,
         fecha_vencimiento, servicios, consultado_en, consultado_por)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)
-     ON DUPLICATE KEY UPDATE rfc_consultado = VALUES(rfc_consultado), resultado = VALUES(resultado), folio = VALUES(folio),
+     ON DUPLICATE KEY UPDATE
+       portal_error = IF(rfc_consultado <=> VALUES(rfc_consultado), portal_error, NULL), -- antes de cambiar el RFC
+       rfc_consultado = VALUES(rfc_consultado), resultado = VALUES(resultado), folio = VALUES(folio),
        aviso = VALUES(aviso), razon_social = VALUES(razon_social), entidad = VALUES(entidad), municipio = VALUES(municipio),
        fecha_registro = VALUES(fecha_registro), fecha_vencimiento = VALUES(fecha_vencimiento),
        servicios = VALUES(servicios), consultado_en = VALUES(consultado_en), consultado_por = VALUES(consultado_por)`,
@@ -113,4 +130,49 @@ async function guardarRequiere(clienteIds, requiere) {
   );
 }
 
-module.exports = { listar, obtener, guardarResultado, guardarRequiere, normalizarRfc };
+/**
+ * Clientes que el motor puede leer en el portal: activos, marcados «Sí» y con RFC consultable. `accesoId` es la e.firma
+ * capturada en «Portales» que el motor ya guardó (201), por si falta la del Monitoreo SAT.
+ */
+async function listarParaMotor() {
+  const filas = await query(
+    `SELECT c.id, c.rfc,
+            (SELECT MAX(a.id) FROM cliente_accesos a WHERE a.cliente_id = c.id AND a.portal = 'repse'
+                AND a.estado = 'guardado' AND a.identificador = UPPER(TRIM(c.rfc))) AS acceso_id
+       FROM clientes c JOIN repse_registros r ON r.cliente_id = c.id
+      WHERE c.activo = 1 AND r.requiere = 1 ORDER BY c.id`
+  );
+  return filas.filter((f) => esConsultable(f.rfc)).map((f) => ({ clienteId: f.id, rfc: normalizarRfc(f.rfc), accesoId: f.acceso_id }));
+}
+
+// El RFC es el que leyó el motor: si cambió, o ya no está marcado, el resultado no se guarda.
+const DEL_MOTOR = `UPDATE repse_registros r JOIN clientes c ON c.id = r.cliente_id SET`;
+const SIGUE_IGUAL = `WHERE r.cliente_id = ? AND c.activo = 1 AND r.requiere = 1 AND r.rfc_consultado = ? AND UPPER(TRIM(c.rfc)) = r.rfc_consultado`;
+
+/** Guarda el periodo leído. @returns {Promise<boolean>} `false` si el folio o el vencimiento no son los del padrón o algo cambió. */
+async function guardarLectura(clienteId, { rfc, folio, fechaVencimiento, inicio, fin }) {
+  const r = await query(
+    `${DEL_MOTOR} r.portal_folio = r.folio, r.portal_inicio = ?, r.portal_fin = ?, r.portal_vencimiento = r.fecha_vencimiento,
+       r.portal_leido_en = NOW(), r.portal_intento_en = NOW(), r.portal_error = NULL
+     ${SIGUE_IGUAL} AND r.resultado = 'vigente' AND r.folio = ? AND r.fecha_vencimiento <=> ?`,
+    [inicio, fin, clienteId, rfc, folio, fechaVencimiento]
+  );
+  return r.affectedRows > 0;
+}
+
+/** Anota una lectura fallida sin tocar el último periodo leído. */
+async function guardarFallaDeLectura(clienteId, { rfc, error }) {
+  const r = await query(`${DEL_MOTOR} r.portal_intento_en = NOW(), r.portal_error = ? ${SIGUE_IGUAL}`, [error, clienteId, rfc]);
+  return r.affectedRows > 0;
+}
+
+module.exports = {
+  listar,
+  obtener,
+  guardarResultado,
+  guardarRequiere,
+  normalizarRfc,
+  listarParaMotor,
+  guardarLectura,
+  guardarFallaDeLectura,
+};

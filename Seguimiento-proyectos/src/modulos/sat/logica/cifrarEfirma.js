@@ -31,6 +31,40 @@ const derDePem = (pem) => {
 }
 
 /**
+ * Cifrado híbrido común (e.firma y accesos a portales, rebanada 201): AES-256-GCM para el texto y RSA-OAEP con la
+ * llave pública del motor para la llave AES.
+ * @param {Object} datos
+ * @param {string} datos.llavePublicaPem - llave pública SPKI en PEM (GET /sat/efirma/llave-publica).
+ * @param {string} datos.texto - lo que solo el motor podrá leer.
+ * @param {SubtleCrypto|null} [datos.subtle] - inyectable para pruebas.
+ * @returns {Promise<{ llave_cifrada: string, iv: string, paquete_cifrado: string }>}
+ */
+export const cifrarPaquete = async ({
+  llavePublicaPem,
+  texto,
+  subtle = globalThis.crypto?.subtle,
+}) => {
+  if (!subtle) throw new Error('Para cifrar abre Delgrow Flow con https.')
+  const publica = await subtle
+    .importKey('spki', derDePem(llavePublicaPem), { name: 'RSA-OAEP', hash: 'SHA-256' }, false, [
+      'encrypt',
+    ])
+    .catch(() => {
+      throw new Error('La llave pública del equipo del motor no es válida.')
+    })
+  const aes = await subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt'])
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(BYTES_IV))
+  const claro = new TextEncoder().encode(texto)
+  const paquete = await subtle.encrypt({ name: 'AES-GCM', iv }, aes, claro)
+  const llave = await subtle.encrypt(
+    { name: 'RSA-OAEP' },
+    publica,
+    await subtle.exportKey('raw', aes),
+  )
+  return { llave_cifrada: aBase64(llave), iv: aBase64(iv), paquete_cifrado: aBase64(paquete) }
+}
+
+/**
  * @param {Object} datos
  * @param {string} datos.llavePublicaPem - llave pública SPKI en PEM (GET /sat/efirma/llave-publica).
  * @param {Uint8Array} datos.keyBytes - bytes del archivo .key.
@@ -45,21 +79,6 @@ export const cifrarEfirma = async ({
   subtle = globalThis.crypto?.subtle,
 }) => {
   if (!subtle) throw new Error('Para registrar una e.firma abre Delgrow Flow con https.')
-  const publica = await subtle
-    .importKey('spki', derDePem(llavePublicaPem), { name: 'RSA-OAEP', hash: 'SHA-256' }, false, [
-      'encrypt',
-    ])
-    .catch(() => {
-      throw new Error('La llave pública del equipo del motor no es válida.')
-    })
-  const aes = await subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt'])
-  const iv = globalThis.crypto.getRandomValues(new Uint8Array(BYTES_IV))
-  const claro = new TextEncoder().encode(JSON.stringify({ key_b64: aBase64(keyBytes), contrasena }))
-  const paquete = await subtle.encrypt({ name: 'AES-GCM', iv }, aes, claro)
-  const llave = await subtle.encrypt(
-    { name: 'RSA-OAEP' },
-    publica,
-    await subtle.exportKey('raw', aes),
-  )
-  return { llave_cifrada: aBase64(llave), iv: aBase64(iv), paquete_cifrado: aBase64(paquete) }
+  const texto = JSON.stringify({ key_b64: aBase64(keyBytes), contrasena })
+  return cifrarPaquete({ llavePublicaPem, texto, subtle })
 }

@@ -17,6 +17,11 @@ const { query } = require('../src/config/db');
 
 const BASE = 'https://repse.stps.gob.mx';
 
+// Ruta del motor: solo la clave, sin sesión.
+const CLAVE = 'zz_test_clave_sat_para_pruebas_0123456789';
+const claveAnterior = process.env.SAT_API_KEY;
+process.env.SAT_API_KEY = CLAVE;
+
 let servidor;
 const cuentas = {};
 const tokens = {};
@@ -115,6 +120,8 @@ beforeEach(() => mock.restoreAll());
 afterEach(() => mock.restoreAll());
 
 after(async () => {
+  if (claveAnterior === undefined) delete process.env.SAT_API_KEY;
+  else process.env.SAT_API_KEY = claveAnterior;
   await servidor.cerrar();
   await limpiarDatosDePrueba();
   await cerrarBaseDeDatos();
@@ -435,6 +442,170 @@ describe('REPSE: «¿Requiere REPSE?» de varios clientes (rebanada 191)', () =>
     for (const quien of ['auxiliar', 'administrativo', 'sinModulo']) {
       assert.strictEqual((await requiereVarios(quien, [clientes.delContador.id], true)).statusCode, 403, quien);
     }
+  });
+});
+
+describe('REPSE: periodo leído en el portal (202b)', () => {
+  const motor = (metodo, ruta, cuerpo) => peticion(servidor.puerto, metodo, ruta, cuerpo, null, { 'X-Api-Key': CLAVE });
+  const padron = (id) => motor('POST', `/sat/buzon/repse/${id}/padron`, {});
+  const resultado = (id, cuerpo) => motor('POST', `/sat/buzon/repse/${id}/resultado`, cuerpo);
+  const PERIODO = { inicio: '2027-01-01', fin: '2027-03-31' };
+  const lectura = (c, extra) => ({ rfc: c.rfc, folio: '26317', fechaVencimiento: '2027-04-23', ...PERIODO, ...extra });
+
+  /** Cliente marcado «Sí» y vigente en el padrón. */
+  async function listo() {
+    const c = await cliente(cuentas.contador.id);
+    await requiere('admin', c.id, true);
+    portal({ detalles: { 25729: detalle(c.rfc) } });
+    assert.strictEqual((await padron(c.id)).statusCode, 200);
+    return c;
+  }
+
+  test('el motor solo ve a los activos marcados «Sí» con RFC consultable', async () => {
+    const si = await cliente();
+    const sinRfc = await cliente(null, { rfc: 'XAXX010101000' });
+    const no = await cliente();
+    const inactivo = await cliente();
+    await requiereVarios('admin', [si.id, sinRfc.id, inactivo.id], true);
+    await requiere('admin', no.id, false);
+    await query('UPDATE clientes SET activo = 0 WHERE id = ?', [inactivo.id]);
+    const r = await motor('GET', '/sat/buzon/repse');
+    assert.strictEqual(r.statusCode, 200);
+    const propios = r.body.filter((f) => [si.id, sinRfc.id, no.id, inactivo.id, clientes.delOtro.id].includes(f.clienteId));
+    assert.deepStrictEqual(propios, [{ clienteId: si.id, rfc: si.rfc, accesoId: null }]);
+    const llamadas = portal();
+    for (const c of [no, sinRfc, inactivo]) {
+      assert.strictEqual((await padron(c.id)).statusCode, 404);
+      assert.strictEqual((await resultado(c.id, lectura(c))).statusCode, 409);
+    }
+    assert.strictEqual(llamadas.length, 0);
+  });
+
+  test('manda el acceso de «Portales» solo si es del REPSE, de ese RFC y el motor ya lo guardó', async () => {
+    const c = await cliente();
+    await requiere('admin', c.id, true);
+    const acceso = async () => (await motor('GET', '/sat/buzon/repse')).body.find((f) => f.clienteId === c.id).accesoId;
+    const crear = async (portalDelAcceso, rfc, estado) =>
+      (await query('INSERT INTO cliente_accesos (cliente_id, portal, identificador, estado) VALUES (?, ?, ?, ?)', [
+        c.id,
+        portalDelAcceso,
+        rfc,
+        estado,
+      ])).insertId;
+    try {
+      await crear('idse', c.rfc, 'guardado');
+      await crear('repse', 'ZZR010101AB1', 'guardado');
+      const id = await crear('repse', c.rfc, 'pendiente');
+      assert.strictEqual(await acceso(), null);
+      await query("UPDATE cliente_accesos SET estado = 'guardado' WHERE id = ?", [id]);
+      assert.strictEqual(await acceso(), id);
+    } finally {
+      await query('DELETE FROM cliente_accesos WHERE cliente_id = ?', [c.id]);
+    }
+  });
+
+  test('el padrón se guarda para la vista y responde lo que el motor necesita', async () => {
+    const c = await cliente();
+    await requiere('admin', c.id, true);
+    portal({ detalles: { 25729: detalle(c.rfc) } });
+    const r = await padron(c.id);
+    assert.deepStrictEqual(r.body, { resultado: 'vigente', folio: '26317', fechaVencimiento: '2027-04-23' });
+    assert.strictEqual((await filaDe(c.id)).resultado, 'vigente');
+    portal({ fallo: { busqueda: () => new Response('x', { status: 500 }) } });
+    assert.strictEqual((await padron(c.id)).statusCode, 502);
+    // Sin registro vigente el portal no confirma el RFC: no es una caída y no se guarda.
+    portal({ detalles: { 25729: { success: true, registro: 0 } } });
+    const sinConfirmar = await padron(c.id);
+    assert.deepStrictEqual([sinConfirmar.statusCode, sinConfirmar.body.resultado], [200, 'sin_confirmar']);
+    assert.strictEqual((await filaDe(c.id)).resultado, 'vigente');
+  });
+
+  test('una lectura buena se muestra; una falla posterior la conserva y se borra al volver a leer', async () => {
+    const c = await listo();
+    assert.strictEqual((await filaDe(c.id)).portal, null);
+    assert.strictEqual((await resultado(c.id, lectura(c))).statusCode, 200);
+    let fila = await filaDe(c.id, 'contador');
+    assert.deepStrictEqual({ ...fila.portal, leidoEn: null }, { ...PERIODO, leidoEn: null });
+    assert.match(fila.portal.leidoEn, /^\d{4}-\d{2}-\d{2} /);
+    assert.strictEqual(fila.portalError, null);
+
+    assert.strictEqual((await resultado(c.id, { rfc: c.rfc, error: 'rechazada' })).statusCode, 200);
+    fila = await filaDe(c.id);
+    assert.strictEqual(fila.portal.inicio, PERIODO.inicio);
+    assert.strictEqual(fila.portalError.motivo, 'rechazada');
+    assert.match(fila.portalError.en, /^\d{4}-/);
+
+    await resultado(c.id, lectura(c));
+    assert.strictEqual((await filaDe(c.id)).portalError, null);
+  });
+
+  test('también se guarda si el padrón no trae el vencimiento', async () => {
+    const c = await listo();
+    portal({ detalles: { 25729: detalle(c.rfc, { vence: null }) } });
+    assert.strictEqual((await padron(c.id)).body.fechaVencimiento, null);
+    assert.strictEqual((await resultado(c.id, lectura(c, { fechaVencimiento: null }))).statusCode, 200);
+    assert.strictEqual((await filaDe(c.id)).portal.fin, PERIODO.fin);
+  });
+
+  test('no se guarda otro folio, otro RFC, fechas mal formadas ni un periodo al revés', async () => {
+    const c = await listo();
+    for (const [extra, codigo] of [
+      [{ folio: '99999' }, 409],
+      [{ rfc: 'ZZR010101AB1' }, 409],
+      [{ rfc: undefined }, 400],
+      [{ folio: 26317 }, 400],
+      [{ fechaVencimiento: null }, 409], // cambió en el padrón mientras se leía
+      [{ fechaVencimiento: undefined }, 400],
+      [{ inicio: '2027-02-30' }, 400],
+      [{ inicio: '01-01-2027' }, 400],
+      [{ inicio: '2027-04-30' }, 400],
+      [{ fin: null }, 400],
+      [{ inicio: undefined, fin: undefined, folio: undefined, error: 'otro' }, 400],
+      [{ inicio: undefined, fin: undefined, folio: undefined, error: { a: 1 } }, 400],
+    ]) {
+      assert.strictEqual((await resultado(c.id, lectura(c, extra))).statusCode, codigo, JSON.stringify(extra));
+    }
+    assert.strictEqual((await resultado('abc', lectura(c))).statusCode, 409);
+    const fila = await registroDe(c.id);
+    assert.deepStrictEqual([fila.portal_inicio, fila.portal_error], [null, null]);
+  });
+
+  test('deja de mostrarse si cambian el vencimiento, la vigencia, el folio o el RFC', async () => {
+    for (const cambio of [{ vence: '2030-04-23 00:00:00' }, { registro: 0 }, { folio: 30000 }]) {
+      const c = await listo();
+      await resultado(c.id, lectura(c));
+      portal({ detalles: { 25729: detalle(c.rfc, cambio) } });
+      await consultar('admin', c.id);
+      assert.strictEqual((await filaDe(c.id)).portal, null, JSON.stringify(cambio));
+    }
+    const c = await listo();
+    await resultado(c.id, lectura(c));
+    await resultado(c.id, { rfc: c.rfc, error: 'portal' });
+    portal({ detalles: { 25729: detalle(c.rfc) } });
+    await consultar('admin', c.id);
+    assert.strictEqual((await filaDe(c.id)).portalError.motivo, 'portal', 'volver a consultar el mismo RFC no la borra');
+    const otro = rfcNuevo();
+    await query('UPDATE clientes SET rfc = ? WHERE id = ?', [otro, c.id]);
+    const sinDatos = async () => {
+      const fila = await filaDe(c.id);
+      assert.deepStrictEqual([fila.portal, fila.portalError], [null, null]);
+    };
+    await sinDatos();
+    portal({ detalles: { 25729: detalle(otro, { folio: 40000 }) } });
+    await consultar('admin', c.id);
+    await sinDatos();
+  });
+
+  test('sin la clave, o con una sesión, las rutas del motor no responden', async () => {
+    const c = await listo();
+    for (const [metodo, ruta] of [
+      ['GET', '/sat/buzon/repse'],
+      ['POST', `/sat/buzon/repse/${c.id}/padron`],
+      ['POST', `/sat/buzon/repse/${c.id}/resultado`],
+    ]) {
+      assert.strictEqual((await pedir('admin', metodo, ruta, metodo === 'POST' ? lectura(c) : undefined)).statusCode, 401, ruta);
+    }
+    assert.strictEqual((await filaDe(c.id)).portal, null);
   });
 });
 

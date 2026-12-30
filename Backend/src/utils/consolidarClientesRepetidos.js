@@ -380,6 +380,8 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
     await ejec(`UPDATE ${tabla} SET cliente_id = ?, actualizado_en = actualizado_en WHERE cliente_id = ?`, [destinoId, fuenteId]);
   }
   await ejec('UPDATE sat_solicitudes_efirma SET cliente_id = ? WHERE cliente_id = ?', [destinoId, fuenteId]);
+  // Rebanada 201: accesos a portales. El repetido no se mueve: queda sin cliente y el motor borra su copia.
+  await ejec('UPDATE IGNORE cliente_accesos SET cliente_id = ? WHERE cliente_id = ?', [destinoId, fuenteId]);
   const borradores = await moverBorradores(ejec, destinoId, fuenteId);
 
   const leerDatos = async (id) =>

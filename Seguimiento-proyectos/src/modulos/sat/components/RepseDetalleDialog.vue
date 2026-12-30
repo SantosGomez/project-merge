@@ -41,6 +41,23 @@
             <dd>{{ dato.valor }}</dd>
           </div>
         </dl>
+        <p v-if="textoErrorPortal(cliente)" class="q-mt-sm q-mb-none text-dg-error">
+          {{ textoErrorPortal(cliente) }}
+        </p>
+        <p
+          v-if="vencimientoRepse(cliente)?.estimada"
+          class="q-mt-sm q-mb-none text-dg-texto-secundario"
+        >
+          El padrón no trae el vencimiento: se calculó sumando tres años a la fecha de registro.
+          Confírmalo en el aviso de registro de la empresa.
+        </p>
+        <p
+          v-if="estadoRepse(cliente) === 'periodo_cerrado'"
+          class="q-mt-sm q-mb-none text-dg-error"
+        >
+          El periodo para renovar ya terminó. Si se renovó a tiempo, vuelve a consultar el padrón;
+          si no, revísalo en el portal del REPSE.
+        </p>
         <template v-if="cliente.servicios.length">
           <h3 class="repse-detalle__subtitulo">Servicios registrados</h3>
           <ul class="repse-detalle__servicios">
@@ -70,9 +87,13 @@
 import { computed } from 'vue'
 import {
   avisoEfirma,
+  estadoRepse,
   etiquetaRepse,
   fechaRepse,
+  origenPeriodo,
   periodoRepse,
+  textoErrorPortal,
+  vencimientoRepse,
   vigenciaRepse,
 } from '../logica/estadoRepse.js'
 import { textoEfirma } from '../logica/urgenciaSat.js'
@@ -89,6 +110,7 @@ const emit = defineEmits(['update:modelValue'])
 
 const datos = computed(() => {
   const c = props.cliente
+  const periodo = periodoRepse(c)
   return [
     ['Folio', c.folio],
     ['Número de aviso', c.aviso],
@@ -96,7 +118,11 @@ const datos = computed(() => {
     ['Entidad', c.entidad],
     ['Municipio', c.municipio],
     ['Fecha de registro', c.fechaRegistro && fechaRepse(c.fechaRegistro)],
-    ['Se puede renovar desde', periodoRepse(c) && fechaRepse(periodoRepse(c).inicio)],
+    [
+      'Periodo de renovación',
+      periodo && `Del ${fechaRepse(periodo.inicio)} al ${fechaRepse(periodo.fin)}`,
+    ],
+    ['Origen del periodo', origenPeriodo(c)],
     ['Vence', c.resultado === 'vigente' && vigenciaRepse(c)],
     ['e.firma vence', [textoEfirma(c.efirmaDias), avisoEfirma(c)].filter(Boolean).join('. ')],
     ['Última consulta', fechaRepse(c.consultadoEn)],

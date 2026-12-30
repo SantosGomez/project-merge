@@ -873,6 +873,27 @@ describe('rebanada 56e: consolidar clientes repetidos', () => {
       assert.deepStrictEqual({ ...cliente }, { grupo_id: grupoId, clave, provisional: 0 }, 'hereda el grupo y, con clave, deja de ser provisional');
     });
 
+    test('los accesos a portales pasan al conservado; el acceso repetido se queda sin cliente', async () => {
+      const par = await crearPar('PORTALES');
+      const acceso = async (clienteId, identificador) =>
+        (await query("INSERT INTO cliente_accesos (cliente_id, portal, identificador) VALUES (?, 'infonavit', ?)", [clienteId, identificador])).insertId;
+      const repetido = await acceso(par.conservar, 'A1234567890');
+      const sobra = await acceso(par.fusionar, 'A1234567890');
+      const propio = await acceso(par.fusionar, 'B1234567890');
+
+      try {
+        await fusionarPar(par);
+
+        const filas = await query('SELECT id, cliente_id FROM cliente_accesos WHERE id IN (?, ?, ?) ORDER BY id', [repetido, sobra, propio]);
+        assert.deepStrictEqual(
+          filas.map((f) => [f.id, f.cliente_id]),
+          [[repetido, par.conservar], [sobra, null], [propio, par.conservar]]
+        );
+      } finally {
+        await query('DELETE FROM cliente_accesos WHERE id IN (?, ?, ?)', [repetido, sobra, propio]);
+      }
+    });
+
     test('el borrador de la variante pasa al conservado; si los dos tienen, queda el más reciente y se informa', async () => {
       const usuario = await crearUsuarioDePrueba('contador');
       const [{ id: grupoId }] = await query('SELECT id FROM grupos_clientes WHERE nombre = ?', [nombreGrupo]);

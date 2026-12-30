@@ -1136,6 +1136,44 @@ async function migrarSat() {
       CONSTRAINT fk_repse_usuario FOREIGN KEY (consultado_por) REFERENCES usuarios(id) ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
   `);
+  // Rebanada 202: periodo leído en el portal con la e.firma. `portal_vencimiento` es el del padrón al leer: si cambia, el
+  // dato ya no vale.
+  await query(`
+    ALTER TABLE repse_registros
+      ADD COLUMN IF NOT EXISTS portal_folio VARCHAR(20) NULL,
+      ADD COLUMN IF NOT EXISTS portal_inicio DATE NULL,
+      ADD COLUMN IF NOT EXISTS portal_fin DATE NULL,
+      ADD COLUMN IF NOT EXISTS portal_vencimiento DATE NULL,
+      ADD COLUMN IF NOT EXISTS portal_leido_en DATETIME NULL,
+      ADD COLUMN IF NOT EXISTS portal_intento_en DATETIME NULL,
+      ADD COLUMN IF NOT EXISTS portal_error VARCHAR(20) NULL
+  `);
+  // Rebanada 201: accesos a portales (en «repse», solo si su e.firma no está en Monitoreo SAT). La contraseña y el `.key`
+  // llegan cifrados en el navegador; sin cliente, el acceso se trata como «borrar».
+  await query(`
+    CREATE TABLE IF NOT EXISTS cliente_accesos (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      cliente_id INT NULL,
+      portal ENUM('infonavit','idse','repse') NOT NULL,
+      identificador VARCHAR(13) NOT NULL,
+      correo VARCHAR(150) NULL,
+      vence_efirma DATE NULL,
+      cer MEDIUMBLOB NULL,
+      llave_cifrada BLOB NULL,
+      iv VARBINARY(32) NULL,
+      paquete_cifrado MEDIUMBLOB NULL,
+      estado ENUM('pendiente','guardado','error','borrar') NOT NULL DEFAULT 'pendiente',
+      mensaje VARCHAR(500) NULL,
+      version INT NOT NULL DEFAULT 1,
+      capturado_por INT NULL,
+      capturado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      procesado_en DATETIME NULL,
+      UNIQUE KEY uq_cliente_accesos (cliente_id, portal, identificador),
+      KEY idx_cliente_accesos_estado (estado, procesado_en),
+      CONSTRAINT fk_cliente_accesos_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL,
+      CONSTRAINT fk_cliente_accesos_usuario FOREIGN KEY (capturado_por) REFERENCES usuarios(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
 }
 
 /**

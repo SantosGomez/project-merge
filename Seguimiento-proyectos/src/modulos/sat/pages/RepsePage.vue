@@ -4,7 +4,8 @@
       <h2 class="repse__titulo">Registro de servicios especializados</h2>
       <p class="repse__lead">
         Vigencia del registro REPSE de cada cliente, según el padrón público de la STPS. Se renueva
-        en los tres meses antes de vencer: verde el primero, amarillo el segundo y rojo el último.
+        en los tres meses completos antes del mes en que vence: verde el primero, amarillo el
+        segundo y rojo el último. Después, el portal cierra la renovación.
       </p>
     </header>
 
@@ -169,6 +170,9 @@
             <template v-if="periodoRepse(props.row)">
               <div>Del {{ fechaRepse(periodoRepse(props.row).inicio) }}</div>
               <div>al {{ fechaRepse(periodoRepse(props.row).fin) }}</div>
+              <div v-if="periodoEstimado(props.row)" class="text-caption text-dg-texto-secundario">
+                Estimada
+              </div>
             </template>
             <template v-else>{{ vigenciaRepse(props.row) }}</template>
           </q-td>
@@ -242,6 +246,7 @@
                     <span class="repse__fecha"
                       >al {{ fechaRepse(periodoRepse(props.row).fin) }}</span
                     >
+                    <template v-if="periodoEstimado(props.row)"> (estimada)</template>
                   </template>
                   <template v-else>{{ vigenciaRepse(props.row) }}</template>
                 </div>
@@ -339,6 +344,7 @@ import {
   etiquetaRepse,
   fechaRepse,
   filtrarRepse,
+  periodoEstimado,
   periodoRepse,
   tarjetasRepse,
   vigenciaRepse,

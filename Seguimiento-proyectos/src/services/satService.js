@@ -200,7 +200,36 @@ export const crearSatService = (opciones = {}) => {
     return data.clientes
   }
 
+  /** GET /sat/repse/:clienteId: «¿Requiere REPSE?» y su e.firma en Monitoreo SAT (`null` si no está). */
+  const obtenerRepseDeCliente = async (clienteId) => {
+    const { data } = await api.get(`/sat/repse/${clienteId}`)
+    if (data?.requiere === undefined) throw crearErrorInesperado('el REPSE del cliente')
+    return data
+  }
+
+  /** GET /sat/accesos/:clienteId: accesos a portales, sin nada cifrado. */
+  const listarAccesos = async (clienteId) => {
+    const { data } = await api.get(`/sat/accesos/${clienteId}`)
+    if (!Array.isArray(data?.accesos)) throw crearErrorInesperado('los accesos a portales')
+    return data.accesos
+  }
+
+  /** POST /sat/accesos/:clienteId: crea o reemplaza un acceso (ya cifrado). */
+  const capturarAcceso = async (clienteId, datos) => {
+    const { data } = await api.post(`/sat/accesos/${clienteId}`, datos)
+    return data
+  }
+
+  /** DELETE /sat/accesos/:clienteId/:id */
+  const quitarAcceso = async (clienteId, id) => {
+    await api.delete(`/sat/accesos/${clienteId}/${id}`)
+  }
+
   return {
+    obtenerRepseDeCliente,
+    listarAccesos,
+    capturarAcceso,
+    quitarAcceso,
     fijarRequiereVariosRepse,
     obtenerRepse,
     consultarRepse,
@@ -252,3 +281,7 @@ export const obtenerRepse = servicioPorDefecto.obtenerRepse
 export const consultarRepse = servicioPorDefecto.consultarRepse
 export const fijarRequiereVariosRepse = servicioPorDefecto.fijarRequiereVariosRepse
 export const fijarRequiereRepse = servicioPorDefecto.fijarRequiereRepse
+export const obtenerRepseDeCliente = servicioPorDefecto.obtenerRepseDeCliente
+export const listarAccesos = servicioPorDefecto.listarAccesos
+export const capturarAcceso = servicioPorDefecto.capturarAcceso
+export const quitarAcceso = servicioPorDefecto.quitarAcceso

@@ -311,6 +311,15 @@
         </div>
       </template>
 
+      <ClientePortales
+        v-else-if="seccion === 'portales'"
+        :portales="portales"
+        :prefijo="prefijo"
+        :cliente-id="clienteId"
+        :guardando="guardando"
+        @cambio="errores.portales = null"
+      />
+
       <slot v-else name="contadores" />
 
       <p v-if="errorGeneral" class="error-banner" role="alert">{{ errorGeneral }}</p>
@@ -356,6 +365,7 @@
 import { computed, nextTick, ref } from 'vue'
 
 import ClienteContactos from './ClienteContactos.vue'
+import ClientePortales from './ClientePortales.vue'
 import {
   ETIQUETA_TIPO_PERSONA,
   OPCIONES_DE_MES,
@@ -385,6 +395,10 @@ const props = defineProps({
   ayuda: { type: String, required: true },
   ayudaRfc: { type: String, required: true },
   errorGeneral: { type: String, default: '' },
+  /** Estado de la sección «Portales» (`usarPortalesCliente`); sin permiso no aparece. */
+  portales: { type: Object, default: null },
+  /** Cliente que se edita; null en el alta. */
+  clienteId: { type: Number, default: null },
   /** Valida todo el formulario y devuelve los errores por campo. */
   validar: { type: Function, required: true },
 })
@@ -395,6 +409,7 @@ const SECCIONES = [
   { name: 'datos', label: 'Datos', icon: 'badge' },
   { name: 'contacto', label: 'Contacto', icon: 'contact_mail' },
   { name: 'cumplimientos', label: 'Cumplimientos', icon: 'fact_check' },
+  { name: 'portales', label: 'Portales', icon: 'vpn_key' },
   { name: 'contadores', label: 'Contadores', icon: 'groups' },
 ]
 const SECCION_DE_CAMPO = {
@@ -403,6 +418,7 @@ const SECCION_DE_CAMPO = {
   responsable: 'contacto',
   contactos: 'contacto',
   entrega_anual: 'cumplimientos',
+  portales: 'portales',
   contadores: 'contadores',
 }
 const seccionDe = (campo) => SECCION_DE_CAMPO[campo] ?? 'datos'
@@ -424,7 +440,11 @@ const SELECTOR = {
 const raiz = ref(null)
 const seccion = ref('datos')
 const secciones = computed(() =>
-  SECCIONES.filter(({ name }) => name !== 'contadores' || props.conContadores),
+  SECCIONES.filter(
+    ({ name }) =>
+      (name !== 'contadores' || props.conContadores) &&
+      (name !== 'portales' || Boolean(props.portales?.visible.value)),
+  ),
 )
 const posicion = computed(() => secciones.value.findIndex(({ name }) => name === seccion.value))
 const esUltimoPaso = computed(() => posicion.value === secciones.value.length - 1)
@@ -516,7 +536,7 @@ const enviar = () => {
 /** Al abrir el diálogo: el alta empieza por el nombre; la edición, por el primer campo de «Datos». */
 const enfocarPrimerCampo = () => abrir('datos')
 
-defineExpose({ enfocarPrimerCampo, enfocarPrimerError })
+defineExpose({ abrir, enfocarPrimerCampo, enfocarPrimerError })
 </script>
 
 <style scoped>

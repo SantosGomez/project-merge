@@ -30,7 +30,23 @@ const {
   recibirResultado,
 } = require('../controllers/satBuzonController');
 const { crearOrden, obtenerOrden, ordenParaMotor, resultadoOrden } = require('../controllers/satOrdenController');
-const { listarRepse, consultarRepse, actualizarRepse, actualizarVariosRepse } = require('../controllers/repseController');
+const {
+  listarRepse,
+  consultarRepse,
+  actualizarRepse,
+  actualizarVariosRepse,
+  repseParaMotor,
+  padronParaMotor,
+  resultadoDeLectura,
+} = require('../controllers/repseController');
+const {
+  obtenerRepse,
+  listarAccesos,
+  capturarAcceso,
+  retirarAcceso,
+  accesosParaMotor,
+  resultadoDeAcceso,
+} = require('../controllers/portalesController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 // Monitoreo SAT (rebanada 105). Va montado antes del parser global de 100 kb: lleva sus propios parsers
@@ -102,6 +118,19 @@ router.get('/repse', authenticateToken, verRepse, asyncHandler(listarRepse));
 router.post('/repse/:clienteId/consultar', authenticateToken, editarRepse, asyncHandler(consultarRepse));
 router.patch('/repse', authenticateToken, editarRepse, express.json({ limit: '16kb' }), asyncHandler(actualizarVariosRepse));
 router.patch('/repse/:clienteId', authenticateToken, editarRepse, express.json({ limit: '1kb' }), asyncHandler(actualizarRepse));
+
+// Rebanada 201: portales del cliente. «¿Requiere REPSE?» es de la sección «repse» y los accesos, de «efirma».
+router.get('/repse/:clienteId', authenticateToken, verRepse, asyncHandler(obtenerRepse));
+router.get('/accesos/:clienteId', authenticateToken, verEfirma, asyncHandler(listarAccesos));
+router.post('/accesos/:clienteId', authenticateToken, editarEfirma, express.json({ limit: '200kb' }), asyncHandler(capturarAcceso));
+router.delete('/accesos/:clienteId/:id', authenticateToken, editarEfirma, asyncHandler(retirarAcceso));
+router.get('/buzon/accesos', requiereClaveSat, asyncHandler(accesosParaMotor));
+router.post('/buzon/accesos/:id/resultado', requiereClaveSat, express.json({ limit: '16kb' }), asyncHandler(resultadoDeAcceso));
+
+// Rebanada 202: la PC del motor lee el periodo de renovación en el portal del REPSE (solo con la clave, sin sesión).
+router.get('/buzon/repse', requiereClaveSat, asyncHandler(repseParaMotor));
+router.post('/buzon/repse/:clienteId/padron', requiereClaveSat, asyncHandler(padronParaMotor));
+router.post('/buzon/repse/:clienteId/resultado', requiereClaveSat, express.json({ limit: '1kb' }), asyncHandler(resultadoDeLectura));
 
 // Administración y ejecución del motor local de Python desde la app web (edición)
 router.get('/motor/estado', authenticateToken, editarMonitoreo, asyncHandler(obtenerEstado));

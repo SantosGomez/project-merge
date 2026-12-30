@@ -17,6 +17,8 @@
         prefijo="cliente-cartera"
         :es-edicion="esEdicion"
         :guardando="guardando"
+        :portales="portales"
+        :cliente-id="clienteActual?.id ?? null"
         :ayuda="
           esEdicion
             ? 'Corrige los datos del cliente. La clave, el estado y los contadores los cambia un administrador. Los campos con * son obligatorios.'
@@ -42,7 +44,9 @@
             <span class="form-label">Clave de carpeta</span>
             <p class="cliente-cartera__clave-fija">
               {{
-                esEdicion ? (cliente?.clave ?? 'Sin clave todavía') : 'Se asigna sola al guardar'
+                esEdicion
+                  ? (clienteActual?.clave ?? 'Sin clave todavía')
+                  : 'Se asigna sola al guardar'
               }}
             </p>
             <p class="form-help">
@@ -64,6 +68,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 
 import ClienteFormulario from './ClienteFormulario.vue'
+import { usarPortalesCliente } from '../composables/portalesCliente.js'
+import { useSessionStore } from '../stores/session.js'
 import {
   cambiosDeCliente,
   campoDeErrorCliente,
@@ -89,10 +95,15 @@ const emit = defineEmits(['guardado'])
 
 const $q = useQuasar()
 const formulario = ref(null)
-const esEdicion = computed(() => props.cliente !== null)
+// Lo que se guardó en esta apertura: si un alta sale bien y los portales fallan, el diálogo sigue en edición de ese
+// cliente, así que reintentar no crea otro.
+const guardado = ref(null)
+const clienteActual = computed(() => guardado.value ?? props.cliente)
+const esEdicion = computed(() => clienteActual.value !== null)
+const portales = usarPortalesCliente(useSessionStore())
 
 const form = reactive(formularioDeCliente(null))
-const erroresCampo = reactive(erroresVacios())
+const erroresCampo = reactive({ ...erroresVacios(), portales: null })
 const errorGeneral = ref('')
 const guardando = ref(false)
 
@@ -100,7 +111,7 @@ const guardando = ref(false)
 const inicial = ref(formularioDeCliente(null))
 
 const hayDatosSinGuardar = computed(
-  () => Object.keys(cambiosDeCliente(inicial.value, form)).length > 0,
+  () => Object.keys(cambiosDeCliente(inicial.value, form)).length > 0 || portales.hayCambios.value,
 )
 
 const DIALOGO = {
@@ -143,10 +154,16 @@ const cerrar = () => {
 
 // Cada apertura empieza con los datos del cliente (o vacía) y sin errores de la vez anterior.
 watch(dialogoAbierto, (abierto) => {
-  if (!abierto) return
+  // Al cerrar se vacían las contraseñas.
+  if (!abierto) {
+    portales.limpiar()
+    return
+  }
+  guardado.value = null
+  portales.abrir(props.cliente?.id ?? null)
   inicial.value = formularioDeCliente(props.cliente)
   Object.assign(form, formularioDeCliente(props.cliente))
-  Object.assign(erroresCampo, erroresVacios())
+  Object.assign(erroresCampo, erroresVacios(), { portales: null })
   errorGeneral.value = ''
 })
 
@@ -162,33 +179,59 @@ const mostrarErrorDeGuardado = (fallo) => {
   }
 }
 
-const validar = () =>
-  validarClienteCatalogo(form, {
+const validar = () => ({
+  ...validarClienteCatalogo(form, {
     claveObligatoria: false,
     tipoObligatorio: true,
-  }).errores
+  }).errores,
+  ...(portales.validar() ? {} : { portales: 'Revisa los datos de «Portales»' }),
+})
+
+/** Deja el formulario como quedó el cliente: lo ya guardado no vuelve a contar como cambio. */
+const alGuardado = (cliente) => {
+  guardado.value = cliente
+  inicial.value = formularioDeCliente(cliente)
+  Object.assign(form, formularioDeCliente(cliente))
+}
 
 /** El formulario ya validó todo. */
 const guardar = async () => {
   if (guardando.value) return
   errorGeneral.value = ''
 
-  // Al editar, solo viaja lo que cambió (nunca la clave); sin cambios no hay nada que guardar.
+  // Al editar, solo viaja lo que cambió; sin cambios en sus datos ni en sus portales no hay nada que guardar.
   const cambios = esEdicion.value ? cambiosDeCliente(inicial.value, form) : null
-  if (esEdicion.value && Object.keys(cambios).length === 0) {
+  const cambiaElCliente = cambios === null || Object.keys(cambios).length > 0
+  if (!cambiaElCliente && !portales.hayCambios.value) {
     dialogoAbierto.value = false
     return
   }
 
   guardando.value = true
+  const eraAlta = !esEdicion.value
+  let cliente = clienteActual.value
   try {
-    const cliente = esEdicion.value
-      ? await editarClientePropio(props.cliente.id, cambios)
-      : await crearClientePropio(form)
-    dialogoAbierto.value = false
-    emit('guardado', cliente, esEdicion.value)
+    if (cambiaElCliente) {
+      if (eraAlta) cliente = await crearClientePropio(form)
+      else if (guardado.value) cliente = await editarClientePropio(guardado.value.id, cambios)
+      else cliente = await editarClientePropio(props.cliente.id, cambios)
+      alGuardado(cliente)
+      // Primero el cliente y después los portales: el aviso y la lista no dependen de estos.
+      emit('guardado', cliente, !eraAlta)
+    }
   } catch (fallo) {
     mostrarErrorDeGuardado(fallo)
+    guardando.value = false
+    return
+  }
+
+  try {
+    await portales.guardar(cliente.id)
+    dialogoAbierto.value = false
+    if (!cambiaElCliente) emit('guardado', cliente, true)
+  } catch (fallo) {
+    errorGeneral.value = `${eraAlta ? 'El cliente ya se agregó. ' : ''}${fallo?.mensaje ?? 'No se pudieron guardar los portales. Intenta de nuevo.'}`
+    await formulario.value.abrir('portales')
   } finally {
     guardando.value = false
   }
