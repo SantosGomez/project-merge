@@ -484,6 +484,7 @@ import {
   revisionesDelHistorial,
   ubicarArchivos,
 } from '../logica/leerCarpeta.js'
+import { conEspera } from '../logica/reintentarPorLimite.js'
 import {
   FILTROS_SAT_INICIALES,
   esMismoFiltro,
@@ -913,14 +914,20 @@ const alElegirCarpeta = async (evento) => {
     progreso.value = ''
     if (!(await confirmarCarga(filas.length, tareas.length))) return
     const guardadas = []
+    const alEsperar = () => {
+      const pausa = '. Pausa de un minuto por el límite del servidor; no cierres esta página.'
+      if (!progreso.value.endsWith(pausa)) progreso.value += pausa
+    }
     for (let i = 0; i < filas.length; i += LOTE) {
       progreso.value = `Guardando revisiones… ${Math.min(i + LOTE, filas.length)} de ${filas.length}`
-      guardadas.push(...(await importarRevisiones(filas.slice(i, i + LOTE).map((f) => f.revision))))
+      const lote = filas.slice(i, i + LOTE).map((f) => f.revision)
+      guardadas.push(...(await conEspera(() => importarRevisiones(lote), { alEsperar })))
     }
     let subidos = 0
     for (const t of tareas) {
       progreso.value = `Subiendo PDFs… ${subidos} de ${tareas.length}`
-      await importarPdf(guardadas[t.indice].id, t.tipo, t.archivo)
+      const { id } = guardadas[t.indice]
+      await conEspera(() => importarPdf(id, t.tipo, t.archivo), { alEsperar })
       subidos += 1
     }
     progreso.value = ''

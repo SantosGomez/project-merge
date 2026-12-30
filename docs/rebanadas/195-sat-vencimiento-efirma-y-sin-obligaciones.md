@@ -29,4 +29,7 @@ completo (`verificarPruebas.js`), frontend completo, lint, prettier y build. Nav
 El servidor acepta 60 escrituras por minuto. Con 32 clientes el envío hace 65 (1 lote y 64 PDFs): los últimos PDFs se rechazaban con 429 en cada
 corrida, también en producción (29 y 30 dic). Ahora `llamar` espera lo que indica `Retry-After` (o un minuto) y continúa, hasta 5 veces por
 petición. El límite del servidor no cambia. Comprobado en producción el 30 dic, 09:13: 36 clientes y 72 PDFs, con una
-pausa. «Elegir carpeta» sube desde el navegador con el mismo límite y no espera: sigue pendiente.
+pausa.
+
+«Elegir carpeta» hace lo mismo desde el navegador (`logica/reintentarPorLimite.js`, con `satReintentarPorLimite.test.js`): pausa 61 segundos,
+avisa en pantalla y continúa. Comprobado en navegador, en local, con 35 clientes ficticios y 70 PDFs (una pausa).
