@@ -9,6 +9,8 @@ e.firmas registradas ni la carpeta del Monitoreo SAT.
 import base64
 import io
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -162,6 +164,13 @@ class CorridaTest(unittest.TestCase):
         self.copias[6] = self.copias[5]
         self.correr("--solo", rfc)
         self.assertEqual(self.entradas, [rfc])  # --solo perdona una vez, no dos
+
+    def test_una_prueba_local_puede_guardar_sus_copias_aparte(self):
+        codigo = "import recoger_accesos, sys; sys.stdout.write(recoger_accesos.SERVICIO_ACCESOS)"
+        for variable, esperado in (("zz_test_accesos", "zz_test_accesos"), ("", "DelGrowFlow-accesos")):
+            salida = subprocess.run([sys.executable, "-B", "-c", codigo], cwd=Path(__file__).parent, text=True,
+                                    capture_output=True, env={**os.environ, "BUZON_SERVICIO_ACCESOS": variable}).stdout
+            self.assertEqual(salida, esperado)
 
     def test_no_corren_dos_a_la_vez(self):
         with mock.patch.object(self.comun, "datos_locales", return_value=self.carpeta), repse_diario.candado():

@@ -33,7 +33,8 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 import recoger_buzon
 
-SERVICIO_ACCESOS = "DelGrowFlow-accesos"
+# La variable separa las copias de una prueba local de las de producción: sus números se repiten.
+SERVICIO_ACCESOS = os.environ.get("BUZON_SERVICIO_ACCESOS") or "DelGrowFlow-accesos"
 
 MENSAJE_GUARDADO = "Guardado en el equipo del motor"
 MENSAJE_BORRADO = "Borrado del equipo del motor"

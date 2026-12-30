@@ -121,6 +121,8 @@ sesión se cerró sin aviso. Lo bloqueado fueron estilos, fuentes y programas de
 |---|---|---|---|---|---|
 | 30-12-2026 | Cliente 1 (su sesión ya se había abierto a mano) | Sí | Sí, y también el folio | No | 4 s |
 | 30-12-2026 | Cliente 1, **sin ventana** y guardado en la app local | Sí | Sí, y también el folio | No | 4 s |
+| 30-12-2026 | Corrida completa (`repse_diario.py`) con la e.firma capturada en «Portales» | Sí | Sí | No | — |
+| 30-12-2026 | Cliente 2, en la misma corrida | No se entró | Sin registro vigente en el padrón | — | — |
 
 ## 202b (aprobada el 2026-12-30)
 
@@ -160,7 +162,7 @@ lectura. Y si el portal contestara 200 a una contraseña mala, el motivo guardad
 - **Se detiene:** con un captcha o con dos fallas o rechazos seguidos. Cada día empieza en otro cliente, para que los mismos no dejen fuera a los demás.
 - **Una corrida a la vez**, con candado propio. No usa el del Monitoreo SAT.
 - **Bitácora:** `_Sistema/Bitácora/repse_AAAAMM.log`, solo fecha, RFC y resultado.
-- **Pruebas del motor:** `test_repse_diario` 16 y `test_leer_repse` 17. Correr los archivos de `herramientas/sat` uno tras otro: comparten llaves de prueba en Windows.
+- **Pruebas del motor:** `test_repse_diario` 17 y `test_leer_repse` 17. Correr los archivos de `herramientas/sat` uno tras otro: comparten llaves de prueba en Windows.
 
 ### Para encenderla (después de publicar el servidor)
 
@@ -168,9 +170,13 @@ lectura. Y si el portal contestara 200 a una contraseña mala, el motivo guardad
 2. Probar un cliente sin ventana, contra producción: `herramientas\sat\repse_diario.bat --solo RFC`.
 3. Registrar y encender: `herramientas\sat\programar_repse.ps1 -Encender` (15:00, de lunes a viernes). Sin `-Encender`, la deja apagada, también si ya existía.
 
+### Probar la corrida en la app local
+
+La prueba usa llaves y copias aparte (`BUZON_SERVICIO_LLAVES` y `BUZON_SERVICIO_ACCESOS`), porque los números de los accesos locales se repiten en producción. No correr
+`recoger_buzon.py` contra la app local: registraría e.firmas en el motor real y podría lanzar sus tareas. Al terminar, borrar esas copias.
+
 ### Sin comprobar
 
-- `repse_diario.py` completo contra el portal real: sin ventana solo se ha probado la lectura (`leer_repse.py --sin-ventana`), no la corrida.
 - Qué responde el portal a una e.firma mala.
 - Un segundo cliente en otro día y uno en periodo de renovación.
 - Si la corrida se corta a media entrada, ese cliente queda en espera y solo lo dice la bitácora, no la app.
