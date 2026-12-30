@@ -154,6 +154,55 @@ class MotorAceptaLaEfirmaDePruebaTest(unittest.TestCase):
             efirma.validar_llave(key, "otra contraseña", info)
 
 
+class LectorToleranteTest(unittest.TestCase):
+    """Certificados que el SAT emite fuera del estándar (la «Ñ» en T61String latin-1) y que OpenSSL sí lee."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(AQUI / "motor" / "app"))
+        import efirma
+        cls.efirma = efirma
+        cls.cer, cls.key = generar_efirma()
+        cls.normal = cls.efirma.leer_certificado(cls.cer)
+
+    def con_nombre(self, etiqueta, nombre):
+        """Cambia el tipo y los bytes del CN (emisor y titular) sin cambiar su longitud."""
+        original = f"ZZ TEST {RFC_PRUEBA}".encode("ascii")
+        self.assertEqual(len(nombre), len(original))
+        largo = bytes([len(original)])
+        cer = self.cer.replace(b"\x0c" + largo + original, bytes([etiqueta]) + largo + nombre)
+        self.assertNotEqual(cer, self.cer)
+        return cer
+
+    def comprobar(self, cer, nombre):
+        info = self.efirma.leer_certificado(cer)
+        self.assertEqual(info["nombre"], nombre)
+        for dato in ("rfc", "no_certificado", "vigencia_inicio", "vigencia_fin", "es_fiel", "vigente"):
+            self.assertEqual(info[dato], self.normal[dato], dato)
+        self.efirma.validar_llave(self.key, CONTRASENA, info)
+
+    def test_lee_el_nombre_con_enie_en_formato_antiguo(self):
+        for etiqueta in (0x14, 0x0C, 0x13):  # T61String, UTF8String y PrintableString
+            self.comprobar(self.con_nombre(etiqueta, "ZZ PEÑA GOMEZ TEST-A".encode("latin-1")), "ZZ PEÑA GOMEZ TEST-A")
+
+    def test_lee_caracteres_que_printablestring_no_admite(self):
+        self.comprobar(self.con_nombre(0x13, b"ZZ TEST & CIA_@ SA A"), "ZZ TEST & CIA_@ SA A")
+
+    def test_ignora_los_bytes_que_sobran_al_final(self):
+        self.comprobar(self.cer + b"\r\n", f"ZZ TEST {RFC_PRUEBA}")
+
+    def test_lo_que_no_es_un_certificado_se_sigue_rechazando(self):
+        for datos in (b"", b"hola", b"\x30", b"\x30\x80\x00\x00", b"\x30\x84\xff\xff\xff\xff", self.cer[:-40], self.key):
+            with self.assertRaises(self.efirma.ErrorEfirma):
+                self.efirma.leer_certificado(datos)
+
+    def test_otra_llave_se_rechaza_tambien_con_un_certificado_reparado(self):
+        _, otra = generar_efirma()
+        info = self.efirma.leer_certificado(self.con_nombre(0x14, "ZZ PEÑA GOMEZ TEST-A".encode("latin-1")))
+        with self.assertRaises(self.efirma.ErrorEfirma):
+            self.efirma.validar_llave(otra, CONTRASENA, info)
+
+
 class LongitudesTest(unittest.TestCase):
     def test_longitudes_incorrectas_se_rechazan_antes_de_descifrar(self):
         privada = mock.Mock()
@@ -187,6 +236,58 @@ class RegistradorTest(unittest.TestCase):
     def test_el_registrador_no_recibe_la_clave_de_envio_ni_la_direccion(self):
         ok, mensaje = self.registrar("ok", SAT_API_KEY="zz_test_clave", DELGROWFLOW_URL="http://127.0.0.1:1")
         self.assertTrue(ok, mensaje)
+
+
+class FallaDelSistemaTest(unittest.TestCase):
+    """Una falla del equipo (no de los archivos) conserva la e.firma en el servidor y deja su motivo en la bitácora."""
+
+    def setUp(self):
+        self.temporal = Path(tempfile.mkdtemp(prefix="zz_test_falla_"))
+        self.addCleanup(shutil.rmtree, self.temporal, True)
+        self.registrador = self.temporal / "registrador_falso.py"
+        self.registrador.write_text(REGISTRADOR_FALSO, encoding="utf-8")
+        self.registro = self.temporal / "salida" / "_Sistema" / "Bitácora" / "buzon_errores.log"
+
+    def procesar(self, modo):
+        reportes = []
+
+        def llamar(base, clave, metodo, ruta, cuerpo=None):
+            reportes.append(cuerpo)
+            return 200, {}
+
+        solicitud = {"id": 7, "rfc": RFC_PRUEBA, "llave_cifrada": "", "iv": "", "paquete_cifrado": "", "cer": "Q0VS"}
+        entorno = {"FALSO_MODO": modo, "FALSO_ESPERADO": "{}", "DELGROWSAT_SALIDA": str(self.temporal / "salida")}
+        paquete = {"key_b64": "S0VZ", "contrasena": CONTRASENA}
+        with mock.patch.dict(os.environ, entorno), mock.patch.object(recoger_buzon, "llamar", side_effect=llamar), \
+                mock.patch.object(recoger_buzon, "descifrar_paquete", return_value=paquete), redirect_stdout(io.StringIO()):
+            recoger_buzon.procesar("http://x", "k", object(), solicitud, str(self.registrador))
+        return reportes[0]
+
+    def test_una_falla_del_equipo_pide_reintentar(self):
+        for modo in ("revienta", "certificado", "texto"):
+            cuerpo = self.procesar(modo)
+            self.assertEqual((cuerpo["ok"], cuerpo.get("reintentar")), (False, True), modo)
+            self.assertEqual(cuerpo["mensaje"], recoger_buzon.MENSAJE_GENERICO)
+
+    def test_un_error_de_la_persona_no_se_reintenta_ni_se_anota(self):
+        cuerpo = self.procesar("contrasena")
+        self.assertFalse(cuerpo.get("reintentar"))
+        self.assertFalse(self.registro.exists())
+
+    def test_el_motivo_tecnico_queda_en_la_bitacora_sin_secretos(self):
+        self.procesar("revienta")
+        self.procesar("certificado")
+        texto = self.registro.read_text(encoding="utf-8")
+        self.assertIn(f"Solicitud 7 ({RFC_PRUEBA})", texto)
+        self.assertRegex(texto, r"ValueError en registrador_falso\.py:\d+")
+        self.assertIn("error parsing asn1 value", texto)
+        self.assertNotIn("contrase", texto)
+        for secreto in (CONTRASENA, "S0VZ", "Q0VS"):
+            self.assertNotIn(secreto, texto)
+
+    def test_si_no_se_puede_anotar_el_resultado_se_reporta_igual(self):
+        (self.temporal / "salida").write_text("no es una carpeta", encoding="utf-8")
+        self.assertTrue(self.procesar("revienta")["reintentar"])
 
 
 class RedTest(unittest.TestCase):
@@ -436,6 +537,11 @@ if modo == "texto_json":
 if "SAT_API_KEY" in os.environ or "DELGROWFLOW_URL" in os.environ:
     print(json.dumps({"ok": False, "error": "El registrador falso recibió SAT_API_KEY o DELGROWFLOW_URL"}))
     sys.exit(1)
+if modo == "revienta":
+    raise ValueError("dato secreto: " + datos["contrasena"] + "\n" + datos["contrasena"])
+if modo == "certificado":
+    print(json.dumps({"ok": False, "error": "El archivo .cer no es un certificado válido.", "tecnico": "error parsing asn1 value: ParseError"}))
+    sys.exit(1)
 if modo == "contrasena":
     print(json.dumps({"ok": False, "error": "No se pudo abrir la clave privada (.key): la contraseña es incorrecta o el archivo no es la clave privada de la e.firma."}))
     sys.exit(1)
@@ -564,6 +670,18 @@ class FlujoCompletoTest(unittest.TestCase):
         self.assertEqual(fila["estado"], "error")
         self.assertEqual(fila["mensaje"], "La contraseña no corresponde a la llave privada (.key)")
         self.assertTrue(fila["nulos"])
+
+    def test_una_falla_del_equipo_conserva_la_solicitud_cifrada(self):
+        self.recoger()
+        id_solicitud, _, _ = self.subir_solicitud()
+        r = self.recoger(modo="revienta")
+        self.assertIn("se reintentará", r.stdout)
+        self.assertNotIn(CONTRASENA, r.stdout + r.stderr)
+        fila = self.orden({"cmd": "fila", "id": id_solicitud})
+        self.assertEqual((fila["estado"], fila["mensaje"]), ("pendiente", recoger_buzon.MENSAJE_GENERICO))
+        self.assertTrue(fila["procesado"])
+        self.assertFalse(fila["nulos"])
+        self.assertEqual(self.http("GET", "/sat/buzon/pendientes", con_sesion=False), [], "se espera una hora entre intentos")
 
     def test_llave_rotada_deja_las_pendientes_en_error(self):
         self.recoger()

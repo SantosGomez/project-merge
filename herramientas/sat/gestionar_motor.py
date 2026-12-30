@@ -84,7 +84,8 @@ def cmd_registrar_efirma() -> int:
     try:
         info = efirma.leer_certificado(cer_bytes)
     except efirma.ErrorEfirma as e:
-        return _salida({"ok": False, "error": str(e)}, 1)
+        # El certificado es público: el motivo de su lectura se puede anotar (el de la llave o la contraseña, no).
+        return _salida({"ok": False, "error": str(e), "tecnico": str(e.__cause__ or "")}, 1)
 
     if not info.get("es_fiel"):
         return _salida(

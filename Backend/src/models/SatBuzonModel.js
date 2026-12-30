@@ -164,11 +164,19 @@ async function borrarPendiente(id) {
   return r.affectedRows > 0;
 }
 
-/** @returns {Promise<Array<{ id: number, rfc: string, cer: Buffer, llave_cifrada: Buffer, iv: Buffer, paquete_cifrado: Buffer }>>} Las pendientes, con lo cifrado, para la PC del motor. */
+const MINUTOS_ENTRE_REINTENTOS = 60;
+
+/**
+ * Las que ya fallaron por el equipo del motor (pendientes con `procesado_en`) esperan una hora y van al final: el
+ * motor atiende pocas por corrida y no deben quitarle el turno a las nuevas.
+ * @returns {Promise<Array<{ id: number, rfc: string, cer: Buffer, llave_cifrada: Buffer, iv: Buffer, paquete_cifrado: Buffer }>>} Las pendientes, con lo cifrado, para la PC del motor.
+ */
 async function listarPendientesParaMotor() {
   return query(
     `SELECT id, rfc, nombre_cliente, cer, llave_cifrada, iv, paquete_cifrado FROM sat_solicitudes_efirma
-     WHERE estado = 'pendiente' ORDER BY id`
+     WHERE estado = 'pendiente'
+       AND (procesado_en IS NULL OR procesado_en < DATE_SUB(NOW(), INTERVAL ${MINUTOS_ENTRE_REINTENTOS} MINUTE))
+     ORDER BY procesado_en IS NOT NULL, procesado_en, id`
   );
 }
 
@@ -186,10 +194,20 @@ async function registrarResultado(id, ok, mensaje) {
   return r.affectedRows > 0;
 }
 
+/**
+ * Anota una falla del equipo del motor sin cerrar la solicitud: sigue pendiente y conserva lo cifrado para reintentar.
+ * El plazo de 7 días cuenta desde que se subió. @returns {Promise<boolean>} Si seguía pendiente.
+ */
+async function posponerPorFalla(id, mensaje) {
+  const r = await query("UPDATE sat_solicitudes_efirma SET mensaje = ?, procesado_en = NOW() WHERE id = ? AND estado = 'pendiente'", [mensaje, id]);
+  return r.affectedRows > 0;
+}
+
 module.exports = {
   guardarLlavePublica,
   listarPendientesParaMotor,
   registrarResultado,
+  posponerPorFalla,
   obtenerLlavePublica,
   vencerAntiguas,
   clientePorRfc,

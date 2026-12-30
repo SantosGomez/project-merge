@@ -9,6 +9,8 @@ Cada corrida (la tarea «DelGrow - Monitoreo SAT buzon» la lanza cada 5 minutos
   3. Descifra cada una en memoria y la registra con `gestionar_motor.py registrar-efirma`, pasando los datos
      por stdin (nunca por argumentos, disco ni salida).
   4. Reporta el resultado (POST /sat/buzon/solicitudes/:id/resultado); el servidor borra entonces el paquete.
+     Si la falla es de este equipo y no de los archivos, pide `reintentar`: el servidor conserva el paquete cifrado
+     y lo vuelve a entregar cada hora. El motivo técnico queda en _Sistema/Bitácora/buzon_errores.log.
   5. Pregunta si hay una orden de descarga (GET /sat/buzon/orden, rebanada 174). Si la hay y el motor está
      libre, reporta que la inicia y lanza la tarea «DelGrow - Monitoreo SAT reintentos» (POST /sat/buzon/orden/resultado).
 
@@ -37,10 +39,12 @@ import base64
 import http.client
 import json
 import os
+import re
 import subprocess
 import sys
 import urllib.error
 import urllib.request
+from datetime import datetime
 from pathlib import Path
 
 import keyring
@@ -68,14 +72,13 @@ TAREA_DIARIA = "DelGrow - Monitoreo SAT diario"
 MENSAJE_LANZADA = "Descarga iniciada en la PC del despacho"
 MENSAJE_NO_LANZADA = "No se pudo iniciar la descarga en la PC del despacho. Avisa a sistemas."
 
-# (fragmento del error del motor, mensaje para el contador)
+# (fragmento del error del motor, mensaje para el contador). Lo que no está aquí es una falla del equipo. Un .cer que el
+# motor no puede leer también lo es: el servidor ya comprobó, al recibirlo, que es un certificado con un RFC válido.
 TRADUCCIONES = [
     ("contraseña es incorrecta", "La contraseña no corresponde a la llave privada (.key)"),
     ("no corresponde al certificado", "La llave privada (.key) no es la de ese certificado (.cer)"),
     ("no está vigente", "La e.firma no está vigente"),
     ("Certificado de Sello Digital", "Ese certificado es un sello digital (CSD), no una e.firma"),
-    ("RFC válido", "No se pudo leer un RFC válido del certificado"),
-    ("no es un certificado válido", "El archivo .cer no es un certificado válido"),
     ("formato válido", "Los archivos .cer o .key no tienen un formato válido"),
 ]
 
@@ -161,14 +164,40 @@ def traducir_error(error):
     return MENSAJE_GENERICO
 
 
-def registrar_en_el_motor(registrador, cer_b64, key_b64, contrasena, nombre):
-    """Llama a `registrar-efirma` pasando los datos por stdin. Devuelve (ok, mensaje para el contador)."""
+def motivo_del_fallo(stderr):
+    """Tipo y lugar de la excepción del registrador. Nunca su texto: podría citar la contraseña o la llave."""
+    lugares = re.findall(r'File "([^"]+)", line (\d+)', stderr or "")
+    # La excepción es la primera línea sin sangría después del último lugar; las siguientes ya son su texto.
+    tipo = re.search(r"^[A-Za-z_][\w.]*", stderr[stderr.rindex('File "'):].split("\n", 1)[-1], re.M) if lugares else None
+    if not tipo:
+        return "el registrador no dio una respuesta válida"
+    return f"{tipo.group()} en {Path(lugares[-1][0]).name}:{lugares[-1][1]}"
+
+
+def anotar_falla(solicitud, motivo):
+    """Agrega el motivo técnico a la bitácora del motor. Si no se puede escribir, no detiene el registro."""
+    try:
+        comun, rutas = modulos_del_motor()
+        carpeta = rutas.Rutas(comun.carpeta_salida(comun.cargar_config())).bitacora
+        carpeta.mkdir(parents=True, exist_ok=True)
+        with open(carpeta / "buzon_errores.log", "a", encoding="utf-8") as f:
+            f.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} Solicitud {solicitud['id']} ({solicitud['rfc']}): {motivo}\n")
+    except Exception:
+        print("No se pudo escribir en la bitácora del buzón.")
+
+
+def registrar_en_el_motor(registrador, cer_b64, key_b64, contrasena, nombre, al_fallar=lambda motivo: None):
+    """Llama a `registrar-efirma` pasando los datos por stdin. Devuelve (ok, mensaje para el contador).
+
+    Con una falla del equipo el mensaje es MENSAJE_GENERICO y `al_fallar` recibe el motivo técnico.
+    """
     entrada = json.dumps(
         {"cer_b64": cer_b64, "key_b64": key_b64, "contrasena": contrasena, "nombre": nombre}, ensure_ascii=False
     )
     # El registrador no necesita la clave de envío ni la dirección del servidor: no se le pasan.
     entorno = {k: v for k, v in os.environ.items() if k not in ("SAT_API_KEY", "DELGROWFLOW_URL")}
     entorno["PYTHONUTF8"] = "1"  # la contraseña puede llevar acentos
+    r = None
     try:
         r = subprocess.run(
             [sys.executable, str(registrador), "registrar-efirma"],
@@ -176,13 +205,18 @@ def registrar_en_el_motor(registrador, cer_b64, key_b64, contrasena, nombre):
             env=entorno,
         )
         salida = json.loads(r.stdout.strip().splitlines()[-1])
-    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError) as e:
+        al_fallar(motivo_del_fallo(r.stderr) if r else type(e).__name__)
         return False, MENSAJE_GENERICO
     if not isinstance(salida, dict):
+        al_fallar(motivo_del_fallo(r.stderr))
         return False, MENSAJE_GENERICO
     if salida.get("ok") is True:
         return True, "Registrada en el equipo del motor"
-    return False, traducir_error(salida.get("error"))
+    mensaje = traducir_error(salida.get("error"))
+    if mensaje == MENSAJE_GENERICO:
+        al_fallar(f"{salida.get('error')} {salida.get('tecnico') or ''}".strip())
+    return False, mensaje
 
 
 # ---------------------------------------------------------------------------------------------------- red
@@ -244,12 +278,14 @@ def procesar(base, clave, privada, solicitud, registrador):
         )
         ok, mensaje = registrar_en_el_motor(
             registrador, solicitud["cer"], paquete["key_b64"], paquete["contrasena"],
-            solicitud.get("nombre_cliente") or "",
+            solicitud.get("nombre_cliente") or "", lambda motivo: anotar_falla(solicitud, motivo),
         )
     except ValueError as e:
         ok, mensaje = False, str(e)
-    codigo, _ = llamar(base, clave, "POST", f"/sat/buzon/solicitudes/{solicitud['id']}/resultado", {"ok": ok, "mensaje": mensaje})
-    estado = "registrada" if ok else "con error"
+    reintentar = not ok and mensaje == MENSAJE_GENERICO
+    cuerpo = {"ok": ok, "mensaje": mensaje, "reintentar": reintentar}
+    codigo, _ = llamar(base, clave, "POST", f"/sat/buzon/solicitudes/{solicitud['id']}/resultado", cuerpo)
+    estado = "registrada" if ok else "con una falla del equipo; se reintentará" if reintentar else "con error"
     aviso = "" if codigo == 200 else f" (el servidor respondió {codigo} al reportar)"
     print(f"Solicitud {solicitud['id']} ({solicitud['rfc']}): {estado}{aviso}.")
     return ok
@@ -267,15 +303,20 @@ def ejecutar_powershell(comando, lanzador=None):
     return r.returncode == 0, r.stdout.strip()
 
 
+def modulos_del_motor():
+    carpeta = str(AQUI / "motor" / "app")
+    if carpeta not in sys.path:
+        sys.path.insert(0, carpeta)
+    import comun
+    import rutas
+
+    return comun, rutas
+
+
 def candado_del_motor():
     """True si el candado del motor dice que hay una corrida en marcha (también las lanzadas a mano)."""
     try:
-        carpeta = str(AQUI / "motor" / "app")
-        if carpeta not in sys.path:
-            sys.path.insert(0, carpeta)
-        import comun
-        import rutas
-
+        comun, rutas = modulos_del_motor()
         return rutas.candado_activo(rutas.Rutas(comun.carpeta_salida(comun.cargar_config()))) is not None
     except Exception:  # sin poder leerlo queda el estado de las tareas
         return False

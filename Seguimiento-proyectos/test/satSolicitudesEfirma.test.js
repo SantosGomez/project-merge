@@ -34,6 +34,28 @@ test('etiquetaSolicitud: texto y color por estado', () => {
   })
 })
 
+test('etiquetaSolicitud: una pendiente que ya falló en el equipo dice que se reintenta sola', () => {
+  assert.deepEqual(etiquetaSolicitud({ estado: 'pendiente', mensaje: 'Falla del equipo' }), {
+    texto:
+      'Falla de la computadora del despacho. Se intenta de nuevo cada hora; no vuelvas a subir la e.firma.',
+    color: 'aviso',
+    icono: 'sync_problem',
+  })
+})
+
+test('resumenSolicitudes: separa lo que espera de lo que falló en el equipo', () => {
+  assert.deepEqual(
+    resumenSolicitudes([
+      { id: 2, rfc: 'B', estado: 'pendiente', mensaje: 'Falla del equipo' },
+      { id: 1, rfc: 'A', estado: 'pendiente', mensaje: null },
+    ]),
+    {
+      texto: '1 con falla de la computadora del despacho: avisa a sistemas · 1 en espera',
+      conError: true,
+    },
+  )
+})
+
 test('etiquetaSolicitud: el error lleva el mensaje del motor y tiene respaldo', () => {
   const con = etiquetaSolicitud({ estado: 'error', mensaje: 'La contraseña no corresponde.' })
   assert.equal(con.texto, 'Error: La contraseña no corresponde.')

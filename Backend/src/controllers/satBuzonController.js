@@ -263,8 +263,8 @@ async function listarPendientes(req, res) {
 /** POST /sat/buzon/solicitudes/:id/resultado — la PC del motor reporta si registró la e.firma (clave del programa). */
 async function recibirResultado(req, res) {
   const id = Number(req.params.id);
-  const { ok, mensaje } = req.body || {};
-  if (typeof ok !== 'boolean' || typeof mensaje !== 'string' || mensaje.length > BYTES_MAX_MENSAJE) {
+  const { ok, mensaje, reintentar = false } = req.body || {};
+  if (typeof ok !== 'boolean' || typeof reintentar !== 'boolean' || typeof mensaje !== 'string' || mensaje.length > BYTES_MAX_MENSAJE) {
     return res
       .status(400)
       .json(buildError('El resultado no es válido', SOBRE_SOLICITUD, `Envía ok (verdadero o falso) y un mensaje de hasta ${BYTES_MAX_MENSAJE} caracteres`));
@@ -273,10 +273,13 @@ async function recibirResultado(req, res) {
   if (!solicitud) {
     return res.status(404).json(buildError('La solicitud no existe', SOBRE_SOLICITUD, 'Puede que se haya cancelado'));
   }
-  if (!(await SatBuzonModel.registrarResultado(id, ok, mensaje))) {
+  // Una falla del equipo del motor no es culpa de los archivos: se conservan cifrados y se vuelve a intentar.
+  const seReintenta = !ok && reintentar;
+  const guardado = seReintenta ? await SatBuzonModel.posponerPorFalla(id, mensaje) : await SatBuzonModel.registrarResultado(id, ok, mensaje);
+  if (!guardado) {
     return res.status(409).json(buildError('La solicitud ya no está pendiente', SOBRE_SOLICITUD, 'No hace falta reportarla de nuevo'));
   }
-  bitacora.registrar('sat_efirma_procesada', req, { solicitud_id: id, rfc: solicitud.rfc, ok });
+  bitacora.registrar('sat_efirma_procesada', req, { solicitud_id: id, rfc: solicitud.rfc, ok, reintentar: seReintenta });
   // Rebanada 174: la e.firma recién registrada se descarga sola.
   if (ok) await pedirPorEfirma(solicitud.usuario_id, req);
   return res.json({ mensaje: 'Resultado guardado' });

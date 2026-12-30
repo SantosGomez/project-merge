@@ -809,6 +809,47 @@ describe('Buzón SAT: recoger pendientes y reportar el resultado (solo con la cl
     for (const campo of ['cer', 'llave_cifrada', 'iv', 'paquete_cifrado']) assert.strictEqual(fila[campo], null, campo);
   });
 
+  test('una falla del equipo (reintentar) conserva lo cifrado, se reintenta tras una hora y cede el turno a las nuevas', async () => {
+    const fallida = await insertar(RFC_A);
+    const nueva = await insertar(RFC_B);
+    const r = await resultado(fallida, { ok: false, mensaje: 'Falla del equipo', reintentar: true });
+    assert.strictEqual(r.statusCode, 200);
+    const fila = await filaDe(fallida);
+    assert.strictEqual(fila.estado, 'pendiente');
+    assert.strictEqual(fila.mensaje, 'Falla del equipo');
+    assert.ok(fila.procesado_en);
+    assert.ok(fila.cer.equals(cer) && fila.llave_cifrada.equals(llave) && fila.iv.equals(iv) && fila.paquete_cifrado.equals(paquete));
+
+    const idsPendientes = async () => (await pendientes()).body.filter((s) => s.rfc.startsWith('ZZT')).map((s) => s.id);
+    assert.deepStrictEqual(await idsPendientes(), [nueva]);
+    await query('UPDATE sat_solicitudes_efirma SET procesado_en = DATE_SUB(NOW(), INTERVAL 61 MINUTE) WHERE id = ?', [fallida]);
+    assert.deepStrictEqual(await idsPendientes(), [nueva, fallida]);
+
+    assert.strictEqual((await resultado(fallida, { ok: true, mensaje: 'Registrada' })).statusCode, 200);
+    const cerrada = await filaDe(fallida);
+    assert.strictEqual(cerrada.estado, 'registrado');
+    assert.strictEqual(cerrada.paquete_cifrado, null);
+  });
+
+  test('«reintentar» que no es booleano da 400; con ok no conserva nada y una ya cerrada sigue dando 409', async () => {
+    const id = await insertar(RFC_A);
+    assert.strictEqual((await resultado(id, { ok: false, mensaje: 'x', reintentar: 'si' })).statusCode, 400);
+    assert.strictEqual((await resultado(id, { ok: true, mensaje: 'x', reintentar: true })).statusCode, 200);
+    const fila = await filaDe(id);
+    assert.strictEqual(fila.estado, 'registrado');
+    assert.strictEqual(fila.paquete_cifrado, null);
+    assert.strictEqual((await resultado(id, { ok: false, mensaje: 'x', reintentar: true })).statusCode, 409);
+  });
+
+  test('una falla que se reintenta también vence a los 7 días y se le borra lo cifrado', async () => {
+    const id = await insertar(RFC_A, 'pendiente', 8);
+    await resultado(id, { ok: false, mensaje: 'x', reintentar: true });
+    await pendientes();
+    const fila = await filaDe(id);
+    assert.strictEqual(fila.estado, 'vencida');
+    assert.strictEqual(fila.paquete_cifrado, null);
+  });
+
   test('un cuerpo inválido (ok no booleano, mensaje no texto o de más de 500) da 400 y no cambia nada', async () => {
     const id = await insertar(RFC_A);
     for (const cuerpo of [{}, { ok: 'true', mensaje: 'x' }, { ok: true, mensaje: 5 }, { ok: true, mensaje: 'x'.repeat(501) }, { ok: true }]) {

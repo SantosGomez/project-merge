@@ -6,6 +6,10 @@ const ETIQUETAS = Object.freeze({
   vencida: { texto: 'Vencida, vuelve a subirla', color: 'error', icono: 'event_busy' },
 })
 
+/** Sigue pendiente, pero el equipo del motor ya falló una vez con ella: se conserva y se reintenta sola. */
+const fallaDelEquipo = (solicitud) =>
+  solicitud?.estado === 'pendiente' && Boolean(solicitud.mensaje)
+
 /** Texto, color (`aviso`, `exito` o `error`) e icono del estado de una solicitud. */
 export const etiquetaSolicitud = (solicitud) => {
   if (solicitud?.estado === 'error') {
@@ -14,6 +18,14 @@ export const etiquetaSolicitud = (solicitud) => {
       texto: `Error: ${detalle || 'no se pudo registrar. Vuelve a subirla.'}`,
       color: 'error',
       icono: 'error',
+    }
+  }
+  if (fallaDelEquipo(solicitud)) {
+    return {
+      texto:
+        'Falla de la computadora del despacho. Se intenta de nuevo cada hora; no vuelvas a subir la e.firma.',
+      color: 'aviso',
+      icono: 'sync_problem',
     }
   }
   return (
@@ -81,15 +93,18 @@ export const resumenSolicitudes = (solicitudes) => {
     const previa = ultimas.get(solicitud.rfc)
     if (!previa || Number(solicitud.id) > Number(previa.id)) ultimas.set(solicitud.rfc, solicitud)
   }
+  const conFalla = [...ultimas.values()].filter(fallaDelEquipo).length
   const estados = [...ultimas.values()].map((s) => s.estado)
   if (estados.length === 0) return { texto: 'Todavía no hay solicitudes.', conError: false }
-  const enEspera = estados.filter((e) => e === 'pendiente').length
+  const enEspera = estados.filter((e) => e === 'pendiente').length - conFalla
   const fallidas = estados.filter((e) => e !== 'pendiente' && e !== 'registrado').length
   const partes = []
   if (fallidas) partes.push(`${fallidas} sin registrar: revisa el motivo`)
+  if (conFalla)
+    partes.push(`${conFalla} con falla de la computadora del despacho: avisa a sistemas`)
   if (enEspera) partes.push(`${enEspera} en espera`)
   return {
     texto: partes.join(' · ') || 'Todas las solicitudes están registradas.',
-    conError: fallidas > 0,
+    conError: fallidas + conFalla > 0,
   }
 }

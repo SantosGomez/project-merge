@@ -13,14 +13,82 @@ class ErrorEfirma(Exception):
     pass
 
 
-def _cargar_cert(data: bytes):
+def _tlv(data: bytes, pos: int):
+    """Un elemento DER de longitud definida: (etiqueta, contenido, posición del siguiente)."""
+    etiqueta, largo, ini = data[pos], data[pos + 1], pos + 2
+    if largo & 0x80:
+        n = largo & 0x7F
+        if not 1 <= n <= 4:
+            raise ValueError("longitud DER no admitida")
+        largo, ini = int.from_bytes(data[ini:ini + n], "big"), ini + n
+    fin = ini + largo
+    if fin > len(data):
+        raise ValueError("DER incompleto")
+    return etiqueta, data[ini:fin], fin
+
+
+def _der(etiqueta: int, contenido: bytes) -> bytes:
+    n = len(contenido)
+    if n < 0x80:
+        return bytes([etiqueta, n]) + contenido
+    largo = n.to_bytes((n.bit_length() + 7) // 8, "big")
+    return bytes([etiqueta, 0x80 | len(largo)]) + largo + contenido
+
+
+def _elementos(contenido: bytes) -> list:
+    partes, pos = [], 0
+    while pos < len(contenido):
+        etiqueta, valor, pos = _tlv(contenido, pos)
+        partes.append((etiqueta, valor))
+    return partes
+
+
+_TEXTOS = (0x0C, 0x13, 0x14, 0x16)      # UTF8String, PrintableString, T61String, IA5String
+
+
+def _nombre_en_utf8(etiqueta: int, contenido: bytes) -> bytes:
+    """Reescribe en UTF8String los textos de un nombre X.500."""
+    if etiqueta in (0x30, 0x31):        # SEQUENCE y SET
+        return _der(etiqueta, b"".join(_nombre_en_utf8(e, c) for e, c in _elementos(contenido)))
+    if etiqueta not in _TEXTOS:
+        return _der(etiqueta, contenido)
     try:
-        return x509.load_der_x509_certificate(data)
-    except Exception:
+        texto = contenido.decode("utf-8")
+    except UnicodeDecodeError:
+        texto = contenido.decode("latin-1")
+    return _der(0x0C, texto.encode("utf-8"))
+
+
+def _normalizar(data: bytes) -> bytes:
+    """Copia en memoria del certificado con el emisor y el titular en UTF-8 y sin bytes sobrantes.
+
+    El SAT emite nombres que `cryptography` rechaza (p. ej. la «Ñ» en T61String latin-1). La copia solo sirve
+    para leer los datos y la llave pública: su firma ya no es válida y nunca se guarda ni se envía.
+    """
+    etiqueta, cuerpo, _ = _tlv(data, 0)
+    (e_tbs, tbs), *firma = _elementos(cuerpo)
+    campos = _elementos(tbs)
+    emisor = 3 if campos[0][0] == 0xA0 else 2       # la versión (etiqueta 0xA0) es opcional
+    for i in (emisor, emisor + 2):                  # emisor, vigencia, titular
+        campos[i] = _tlv(_nombre_en_utf8(*campos[i]), 0)[:2]
+    nuevo = _der(e_tbs, b"".join(_der(e, c) for e, c in campos))
+    return _der(etiqueta, nuevo + b"".join(_der(e, c) for e, c in firma))
+
+
+def _cargar_cert(data: bytes):
+    motivo = None
+    for cargar in (
+        x509.load_der_x509_certificate,
+        x509.load_pem_x509_certificate,
+        lambda d: x509.load_der_x509_certificate(_normalizar(d)),
+    ):
         try:
-            return x509.load_pem_x509_certificate(data)
+            cert = cargar(data)
+            cert.subject        # el nombre se interpreta al leerlo: aquí falla el que no cumple el estándar
+            return cert
         except Exception as e:
-            raise ErrorEfirma("El archivo .cer no es un certificado válido.") from e
+            motivo = motivo or e
+    raise ErrorEfirma("El archivo .cer no es un certificado válido.") from motivo
 
 
 def _attr(nombre, oid) -> str:
