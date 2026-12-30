@@ -27,6 +27,27 @@ export const claseOpinion = (valor) => CLASES_OPINION[valor]
 export const efirmaEnRiesgo = (dias) =>
   dias !== null && dias !== undefined && dias <= DIAS_AVISO_EFIRMA
 
+export const textoEfirma = (dias) => {
+  if (dias === null || dias === undefined) return 'Sin dato'
+  if (dias < 0) return `Venció hace ${-dias} días`
+  return dias === 1 ? 'En 1 día' : `En ${dias} días`
+}
+
+/** Colores del semáforo de renovación, compartidos por la e.firma y el REPSE (rebanada 197). */
+export const CLASES_SEMAFORO = Object.freeze({
+  verde: 'bg-dg-exito-fondo text-dg-exito',
+  amarillo: 'bg-dg-vence-pronto-fondo text-dg-aviso-texto',
+  rojo: 'bg-dg-error-fondo text-dg-error',
+})
+
+/** Verde de 90 a 61 días, amarillo de 60 a 31 y rojo desde 30 (lo mismo que cuenta como alerta). */
+export const claseEfirma = (dias) => {
+  if (dias === null || dias === undefined) return 'text-dg-texto-secundario'
+  if (efirmaEnRiesgo(dias)) return CLASES_SEMAFORO.rojo
+  if (dias <= 60) return CLASES_SEMAFORO.amarillo
+  return dias <= 90 ? CLASES_SEMAFORO.verde : ''
+}
+
 export const tieneAlerta = (fila) =>
   opinionMostrada(fila) === 'negativo' || efirmaEnRiesgo(fila.efirmaDias)
 

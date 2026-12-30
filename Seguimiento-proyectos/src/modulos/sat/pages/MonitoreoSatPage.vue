@@ -235,6 +235,7 @@
       <q-toggle v-model="filtros.alerta" label="Solo clientes con alerta" />
       <span class="text-caption text-dg-texto-secundario">
         Alerta: opinión 32-D negativa o e.firma que vence en {{ DIAS_AVISO_EFIRMA }} días o menos.
+        La e.firma va en verde de 90 a 61 días, amarillo de 60 a 31 y rojo de 30 a vencida.
       </span>
     </div>
 
@@ -311,9 +312,14 @@
       </template>
       <template #body-cell-efirma="props">
         <q-td :props="props">
-          <span :class="claseEfirma(props.row.efirmaDias)" class="tabular-nums">{{
-            textoEfirma(props.row.efirmaDias)
-          }}</span>
+          <span
+            :class="[
+              claseEfirma(props.row.efirmaDias),
+              { 'text-weight-bold': efirmaEnRiesgo(props.row.efirmaDias) },
+            ]"
+            class="monitoreo-sat__efirma-marca tabular-nums"
+            >{{ textoEfirma(props.row.efirmaDias) }}</span
+          >
         </q-td>
       </template>
       <template #body-cell-observaciones="props">
@@ -393,9 +399,14 @@
               <div class="text-body2">Estatus: {{ etiquetaEstatus(props.row.estatus) }}</div>
               <div class="text-body2">
                 e.firma:
-                <span :class="claseEfirma(props.row.efirmaDias)" class="tabular-nums">{{
-                  textoEfirma(props.row.efirmaDias)
-                }}</span>
+                <span
+                  :class="[
+                    claseEfirma(props.row.efirmaDias),
+                    { 'text-weight-bold': efirmaEnRiesgo(props.row.efirmaDias) },
+                  ]"
+                  class="monitoreo-sat__efirma-marca tabular-nums"
+                  >{{ textoEfirma(props.row.efirmaDias) }}</span
+                >
               </div>
               <div class="text-body2 text-dg-texto-secundario">{{ props.row.observaciones }}</div>
             </q-card-section>
@@ -494,8 +505,10 @@ import {
 } from '../logica/filtrosSat.js'
 import {
   DIAS_AVISO_EFIRMA,
+  claseEfirma,
   claseOpinion,
   efirmaEnRiesgo,
+  textoEfirma,
   etiquetaOpinion,
   opinionMostrada,
   ordenarOpinion,
@@ -789,22 +802,6 @@ const columnas = [
 
 const claseConstancia = (valor) =>
   valor === 'hoy' ? 'bg-dg-exito-fondo text-dg-exito' : 'bg-dg-aviso-fondo text-dg-aviso-texto'
-
-const textoEfirma = (dias) => {
-  if (dias === null) return 'Sin dato'
-  if (dias < 0) return `Venció hace ${-dias} días`
-  return dias === 1 ? 'En 1 día' : `En ${dias} días`
-}
-
-// Vencida en rojo y por vencer en amarillo «Vence pronto», con fondo para que el texto cumpla el contraste.
-const claseEfirma = (dias) => {
-  if (dias === null) return 'text-dg-texto-secundario'
-  if (dias < 0)
-    return 'monitoreo-sat__efirma-marca bg-dg-error-fondo text-dg-error text-weight-bold'
-  return efirmaEnRiesgo(dias)
-    ? 'monitoreo-sat__efirma-marca bg-dg-vence-pronto-fondo text-dg-aviso-texto text-weight-bold'
-    : ''
-}
 
 const cargar = async ({ silencioso = false } = {}) => {
   if (!silencioso) cargando.value = true

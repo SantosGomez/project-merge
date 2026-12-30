@@ -346,6 +346,41 @@ describe('REPSE: consulta del padrón', () => {
   });
 });
 
+describe('REPSE: e.firma del Monitoreo SAT (rebanada 197)', () => {
+  const revision = (c, rfc, cuando, dias) =>
+    query(
+      `INSERT INTO sat_revisiones (rfc, cliente_id, nombre, fecha_revision, efirma_vence)
+       VALUES (?, ?, 'zz_test_efirma', ?, DATE_ADD(CURDATE(), INTERVAL ? DAY))`,
+      [rfc, c.id, cuando, dias]
+    );
+  after(() => query("DELETE FROM sat_revisiones WHERE nombre = 'zz_test_efirma'"));
+
+  test('trae los días de la última revisión y null si el cliente no se revisa', async () => {
+    const c = await cliente(cuentas.contador.id);
+    const sinRevision = await cliente(cuentas.contador.id);
+    await revision(c, c.rfc, '2026-01-01 08:00:00', 10);
+    await revision(c, c.rfc, '2026-01-02 08:00:00', 45);
+    for (const quien of ['admin', 'contador', 'auxiliar']) {
+      assert.strictEqual((await filaDe(c.id, quien)).efirmaDias, 45, quien);
+      assert.strictEqual((await filaDe(sinRevision.id, quien)).efirmaDias, null, quien);
+    }
+  });
+
+  test('con el mismo RFC en otra cartera, el contador no recibe la e.firma ajena', async () => {
+    const ajeno = await cliente(cuentas.otro.id);
+    const propio = await cliente(cuentas.contador.id, { rfc: ajeno.rfc });
+    await revision(ajeno, ajeno.rfc, '2026-01-01 08:00:00', 45);
+    assert.strictEqual((await filaDe(propio.id, 'contador')).efirmaDias, null);
+    assert.strictEqual((await filaDe(ajeno.id, 'otro')).efirmaDias, 45);
+  });
+
+  test('no muestra la e.firma de un RFC que el cliente ya no tiene', async () => {
+    const c = await cliente(cuentas.contador.id);
+    await revision(c, rfcNuevo(), '2026-01-01 08:00:00', 45);
+    assert.strictEqual((await filaDe(c.id)).efirmaDias, null);
+  });
+});
+
 describe('REPSE: «¿Requiere REPSE?»', () => {
   test('admite sí, no y por definir sin borrar el resultado, y consultar no lo borra', async () => {
     const c = await cliente();

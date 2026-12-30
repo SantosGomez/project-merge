@@ -1,5 +1,5 @@
 const { query } = require('../config/db');
-const { condicionDeCartera } = require('./SatModel');
+const { aRevision, condicionDeCartera, ultimasRevisiones } = require('./SatModel');
 
 /** REPSE (rebanada 189): `repse_registros`, una fila por cliente. «Por vencer» y «Vencido» los calcula quien lee. */
 
@@ -18,7 +18,7 @@ const lista = (texto) => {
   }
 };
 
-function aFila(f) {
+function aFila(f, efirmaDias = null) {
   // El resultado de otro RFC no se muestra: el cliente vuelve a «Sin consultar».
   const vigente = f.resultado && f.rfc_consultado === normalizarRfc(f.rfc);
   const dato = (valor) => (vigente ? (valor ?? null) : null);
@@ -38,7 +38,14 @@ function aFila(f) {
     fechaVencimiento: dato(f.fecha_vencimiento),
     servicios: vigente ? lista(f.servicios) : [],
     consultadoEn: dato(f.consultado_en),
+    efirmaDias,
   };
+}
+
+/** Días que le quedan a la e.firma por RFC, con la misma regla y cartera del Monitoreo SAT (rebanada 197). */
+async function diasEfirmaPorRfc(usuario) {
+  const hoy = new Date();
+  return new Map((await ultimasRevisiones(usuario)).map((r) => [normalizarRfc(r.rfc), aRevision(r, hoy).efirmaDias]));
 }
 
 /**
@@ -59,7 +66,8 @@ async function listar(usuario, clienteId) {
       ORDER BY clientes.nombre ASC, clientes.id ASC`,
     clienteId ? [...cartera.params, clienteId] : cartera.params
   );
-  return filas.map(aFila);
+  const efirmas = await diasEfirmaPorRfc(usuario);
+  return filas.map((f) => aFila(f, efirmas.get(normalizarRfc(f.rfc)) ?? null));
 }
 
 /** @returns {Promise<Object|null>} La fila del cliente si está activo y en la cartera del usuario. */

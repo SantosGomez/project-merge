@@ -3,7 +3,8 @@
     <header>
       <h2 class="repse__titulo">Registro de servicios especializados</h2>
       <p class="repse__lead">
-        Vigencia del registro REPSE de cada cliente, según el padrón público de la STPS.
+        Vigencia del registro REPSE de cada cliente, según el padrón público de la STPS. Se renueva
+        en los tres meses antes de vencer: verde el primero, amarillo el segundo y rojo el último.
       </p>
     </header>
 
@@ -158,9 +159,28 @@
         </template>
         <template #body-cell-estado="props">
           <q-td :props="props" class="repse__celda-ajustable">
-            <q-chip dense square :class="claseEstado(props.row)">
-              {{ ETIQUETAS_ESTADO[estadoRepse(props.row)] }}
+            <q-chip dense square :class="claseRepse(props.row)">
+              {{ etiquetaRepse(props.row) }}
             </q-chip>
+          </q-td>
+        </template>
+        <template #body-cell-periodo="props">
+          <q-td :props="props" class="repse__celda-ajustable tabular-nums">
+            <template v-if="periodoRepse(props.row)">
+              <div>Del {{ fechaRepse(periodoRepse(props.row).inicio) }}</div>
+              <div>al {{ fechaRepse(periodoRepse(props.row).fin) }}</div>
+            </template>
+            <template v-else>{{ vigenciaRepse(props.row) }}</template>
+          </q-td>
+        </template>
+        <template #body-cell-efirma="props">
+          <q-td :props="props" class="repse__celda-ajustable">
+            <span class="repse__efirma tabular-nums" :class="claseEfirma(props.row.efirmaDias)">
+              {{ textoEfirma(props.row.efirmaDias) }}
+            </span>
+            <div v-if="avisoEfirma(props.row)" class="text-caption text-dg-error">
+              {{ avisoEfirma(props.row) }}
+            </div>
           </q-td>
         </template>
         <template #body-cell-acciones="props">
@@ -209,10 +229,34 @@
                 <div class="text-caption text-dg-texto-secundario">
                   {{ props.row.rfc || 'Sin RFC' }}
                 </div>
-                <q-chip dense square :class="claseEstado(props.row)" class="q-ml-none">
-                  {{ ETIQUETAS_ESTADO[estadoRepse(props.row)] }}
+                <q-chip dense square :class="claseRepse(props.row)" class="q-ml-none">
+                  {{ etiquetaRepse(props.row) }}
                 </q-chip>
-                <div class="text-body2">Vigencia: {{ vigenciaRepse(props.row) }}</div>
+                <div class="text-body2">
+                  Renovación:
+                  <template v-if="periodoRepse(props.row)">
+                    <span class="repse__fecha"
+                      >del {{ fechaRepse(periodoRepse(props.row).inicio) }}</span
+                    >
+                    {{ ' ' }}
+                    <span class="repse__fecha"
+                      >al {{ fechaRepse(periodoRepse(props.row).fin) }}</span
+                    >
+                  </template>
+                  <template v-else>{{ vigenciaRepse(props.row) }}</template>
+                </div>
+                <div class="text-body2">
+                  e.firma:
+                  <span
+                    class="repse__efirma tabular-nums"
+                    :class="claseEfirma(props.row.efirmaDias)"
+                  >
+                    {{ textoEfirma(props.row.efirmaDias) }}
+                  </span>
+                </div>
+                <div v-if="avisoEfirma(props.row)" class="text-body2 text-dg-error">
+                  {{ avisoEfirma(props.row) }}
+                </div>
                 <div class="text-body2">
                   Última consulta: {{ fechaRepse(props.row.consultadoEn) }}
                 </div>
@@ -279,7 +323,7 @@
     <RepseDetalleDialog
       v-model="mostrarDetalle"
       :cliente="clienteDetalle"
-      :clase-estado="clienteDetalle ? claseEstado(clienteDetalle) : ''"
+      :clase-estado="clienteDetalle ? claseRepse(clienteDetalle) : ''"
     />
   </q-page>
 </template>
@@ -290,13 +334,16 @@ import { useQuasar } from 'quasar'
 import ErrorState from '../../../components/ErrorState.vue'
 import RepseDetalleDialog from '../components/RepseDetalleDialog.vue'
 import {
-  ETIQUETAS_ESTADO,
-  estadoRepse,
+  avisoEfirma,
+  claseRepse,
+  etiquetaRepse,
   fechaRepse,
   filtrarRepse,
+  periodoRepse,
   tarjetasRepse,
   vigenciaRepse,
 } from '../logica/estadoRepse.js'
+import { claseEfirma, textoEfirma } from '../logica/urgenciaSat.js'
 import {
   consultarRepse,
   fijarRequiereRepse,
@@ -312,7 +359,7 @@ const session = useSessionStore()
 const puedeEditar = computed(() => nivelEn(session, 'sat', 'repse') === 'edicion')
 
 // Debajo de este ancho de ventana la tabla se muestra como tarjetas.
-const ANCHO_MINIMO_TABLA = 1100
+const ANCHO_MINIMO_TABLA = 1280
 
 const OPCIONES_REQUIERE = [
   { value: 'por_definir', label: 'Por definir' },
@@ -323,17 +370,6 @@ const REQUIERE = { por_definir: null, si: true, no: false }
 const valorRequiere = (fila) =>
   fila.requiere === null ? 'por_definir' : fila.requiere ? 'si' : 'no'
 const textoRequiere = (fila) => OPCIONES_REQUIERE.find((o) => o.value === valorRequiere(fila)).label
-
-const CLASES_ESTADO = {
-  vigente: 'bg-dg-exito-fondo text-dg-exito',
-  por_vencer: 'bg-dg-vence-pronto-fondo text-dg-aviso-texto',
-  vencido: 'bg-dg-error-fondo text-dg-error',
-  sin_vigencia: 'bg-dg-error-fondo text-dg-error',
-  no_aparece: 'bg-dg-aviso-fondo text-dg-aviso-texto',
-  sin_consultar: 'bg-dg-neutro-fondo text-dg-texto',
-  sin_rfc: 'bg-dg-neutro-fondo text-dg-texto',
-}
-const claseEstado = (fila) => CLASES_ESTADO[estadoRepse(fila)]
 
 const ancho = (valor) => ({ style: `width: ${valor}`, headerStyle: `width: ${valor}` })
 const columnas = [
@@ -347,11 +383,18 @@ const columnas = [
   },
   { name: 'estado', label: 'Estado', field: 'resultado', align: 'center', ...ancho('180px') },
   {
-    name: 'vigencia',
-    label: 'Vigencia',
+    name: 'periodo',
+    label: 'Renovación',
     field: vigenciaRepse,
     align: 'center',
-    ...ancho('120px'),
+    ...ancho('130px'),
+  },
+  {
+    name: 'efirma',
+    label: 'e.firma vence',
+    field: 'efirmaDias',
+    align: 'center',
+    ...ancho('140px'),
   },
   {
     name: 'consulta',
@@ -608,6 +651,16 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', alVolverA
 .repse__tabla :deep(td.repse__celda-ajustable) {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.repse__fecha {
+  white-space: nowrap;
+}
+
+.repse__efirma {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
 }
 
 .repse__casilla {

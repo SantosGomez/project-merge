@@ -27,7 +27,7 @@
       <q-separator />
 
       <q-card-section>
-        <q-chip dense square :class="claseEstado">{{ ETIQUETAS_ESTADO[estado] }}</q-chip>
+        <q-chip dense square :class="claseEstado">{{ etiquetaRepse(cliente) }}</q-chip>
         <p v-if="!cliente.consultadoEn" class="q-mt-sm q-mb-none text-dg-texto-secundario">
           {{
             cliente.consultable
@@ -68,7 +68,14 @@
 
 <script setup>
 import { computed } from 'vue'
-import { ETIQUETAS_ESTADO, estadoRepse, fechaRepse, vigenciaRepse } from '../logica/estadoRepse.js'
+import {
+  avisoEfirma,
+  etiquetaRepse,
+  fechaRepse,
+  periodoRepse,
+  vigenciaRepse,
+} from '../logica/estadoRepse.js'
+import { textoEfirma } from '../logica/urgenciaSat.js'
 
 defineOptions({ name: 'RepseDetalleDialog' })
 
@@ -80,8 +87,6 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue'])
 
-const estado = computed(() => estadoRepse(props.cliente))
-
 const datos = computed(() => {
   const c = props.cliente
   return [
@@ -91,7 +96,9 @@ const datos = computed(() => {
     ['Entidad', c.entidad],
     ['Municipio', c.municipio],
     ['Fecha de registro', c.fechaRegistro && fechaRepse(c.fechaRegistro)],
+    ['Se puede renovar desde', periodoRepse(c) && fechaRepse(periodoRepse(c).inicio)],
     ['Vence', c.resultado === 'vigente' && vigenciaRepse(c)],
+    ['e.firma vence', [textoEfirma(c.efirmaDias), avisoEfirma(c)].filter(Boolean).join('. ')],
     ['Última consulta', fechaRepse(c.consultadoEn)],
   ]
     .filter(([, valor]) => valor)

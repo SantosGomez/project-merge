@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  claseEfirma,
+  textoEfirma,
   etiquetaOpinion,
   opinionMostrada,
   tieneAlerta,
@@ -122,4 +124,26 @@ test('sin fecha válida o con fecha futura no se marca como sin revisión recien
 test('acepta la fecha ISO con zona horaria que también devuelve la API', () => {
   const iso = new Date(2026, 11, 14, 9, 0, 0).toISOString()
   assert.equal(diasHabilesSinRevision(iso, dia(17)), 3)
+})
+
+test('la e.firma va en verde de 90 a 61 días, amarillo de 60 a 31 y rojo desde 30', () => {
+  const VERDE = 'bg-dg-exito-fondo text-dg-exito'
+  const AMARILLO = 'bg-dg-vence-pronto-fondo text-dg-aviso-texto'
+  const ROJO = 'bg-dg-error-fondo text-dg-error'
+  const casos = [
+    [91, ''],
+    [90, VERDE],
+    [61, VERDE],
+    [60, AMARILLO],
+    [31, AMARILLO],
+    [30, ROJO],
+    [0, ROJO],
+    [-1, ROJO],
+    [null, 'text-dg-texto-secundario'],
+  ]
+  for (const [dias, clase] of casos) assert.equal(claseEfirma(dias), clase, `${dias} días`)
+  assert.equal(textoEfirma(null), 'Sin dato')
+  assert.equal(textoEfirma(1), 'En 1 día')
+  assert.equal(textoEfirma(45), 'En 45 días')
+  assert.equal(textoEfirma(-5), 'Venció hace 5 días')
 })

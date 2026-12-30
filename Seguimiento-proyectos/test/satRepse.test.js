@@ -1,9 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  avisoEfirma,
+  claseRepse,
   estadoRepse,
+  etiquetaRepse,
   fechaRepse,
   filtrarRepse,
+  periodoRepse,
   requiereAtencion,
   tarjetasRepse,
   vigenciaRepse,
@@ -48,6 +52,45 @@ test('tres meses de calendario: a fin de mes se toma el último día del mes des
   const hoy = new Date(2026, 10, 30) // 30-11-2026: el límite es el 28-02-2027
   assert.equal(estadoRepse(vigente('2027-02-28'), hoy), 'por_vencer')
   assert.equal(estadoRepse(vigente('2027-03-01'), hoy), 'vigente')
+})
+
+test('dentro del periodo, verde el primer mes, amarillo el segundo y rojo el último', () => {
+  const VERDE = 'bg-dg-exito-fondo text-dg-exito'
+  const AMARILLO = 'bg-dg-vence-pronto-fondo text-dg-aviso-texto'
+  const ROJO = 'bg-dg-error-fondo text-dg-error'
+  // Vence el 31-01-2027: el periodo empieza el 31-10-2026.
+  const casos = [
+    [new Date(2026, 9, 30), 'Vigente', VERDE],
+    [new Date(2026, 9, 31), 'Renovar: mes 1 de 3', VERDE],
+    [new Date(2026, 10, 29), 'Renovar: mes 1 de 3', VERDE],
+    [new Date(2026, 10, 30), 'Renovar: mes 2 de 3', AMARILLO],
+    [new Date(2026, 11, 30), 'Renovar: mes 2 de 3', AMARILLO],
+    [new Date(2026, 11, 31), 'Renovar: último mes', ROJO],
+    [new Date(2027, 0, 31), 'Renovar: último mes', ROJO],
+    [new Date(2027, 1, 1), 'Vencido', ROJO],
+  ]
+  for (const [hoy, etiqueta, clase] of casos) {
+    assert.equal(etiquetaRepse(vigente('2027-01-31'), hoy), etiqueta, hoy.toDateString())
+    assert.equal(claseRepse(vigente('2027-01-31'), hoy), clase, hoy.toDateString())
+  }
+  assert.equal(etiquetaRepse(fila('c'), HOY), 'Sin consultar')
+})
+
+test('el periodo de renovación va de tres meses antes hasta el vencimiento', () => {
+  assert.deepEqual(periodoRepse(vigente('2027-09-30')), { inicio: '2027-06-30', fin: '2027-09-30' })
+  assert.deepEqual(periodoRepse(vigente('2027-05-31')), { inicio: '2027-02-28', fin: '2027-05-31' })
+  assert.equal(periodoRepse(vigente(null)), null)
+  assert.equal(periodoRepse(fila('x', { resultado: 'no_aparece' })), null)
+})
+
+test('avisa si la e.firma vence antes que el REPSE, solo durante la renovación', () => {
+  // HOY es 29-12-2026 y el REPSE vence el 28-01-2027: faltan 30 días.
+  const aviso = (vence, efirmaDias) => avisoEfirma(vigente(vence, { efirmaDias }), HOY)
+  assert.equal(aviso('2027-01-28', 29), 'Vence antes que el REPSE')
+  assert.equal(aviso('2027-01-28', -1), 'Renuévala para entrar al portal')
+  assert.equal(aviso('2027-01-28', 30), null)
+  assert.equal(aviso('2027-01-28', null), null)
+  assert.equal(aviso('2028-06-01', 29), null)
 })
 
 test('requieren atención los «Sí» con problema y los vencidos sin marcar; un «No» nunca', () => {
