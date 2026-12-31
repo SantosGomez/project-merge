@@ -32,7 +32,7 @@ import { celdaImss } from '../logica/tablaCumplimiento.js'
 defineOptions({ name: 'CeldaImss' })
 
 const props = defineProps({
-  /** Fila de la tabla «REPSE e IMSS». */
+  /** Fila de la tabla «Seguridad social». */
   cliente: { type: Object, required: true },
   /** Explica por qué falló el último intento; si no, solo dice que falló. */
   conMotivo: { type: Boolean, default: false },

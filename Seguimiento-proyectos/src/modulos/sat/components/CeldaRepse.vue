@@ -29,7 +29,7 @@ import { sinRepse } from '../logica/tablaCumplimiento.js'
 defineOptions({ name: 'CeldaRepse' })
 
 const props = defineProps({
-  /** Fila de la tabla «REPSE e IMSS». */
+  /** Fila de la tabla «Seguridad social». */
   cliente: { type: Object, required: true },
 })
 

@@ -238,7 +238,7 @@ const routes = [
           requiereSesion: true,
           modulo: MODULOS.sat,
           seccion: 'repse',
-          titulo: 'REPSE e IMSS',
+          titulo: 'Seguridad social',
         },
       },
       // Entrada del módulo de Recursos Humanos: lleva a la primera sección con acceso.

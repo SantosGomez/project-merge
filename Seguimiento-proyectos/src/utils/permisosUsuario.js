@@ -111,7 +111,7 @@ const SECCIONES = Object.freeze({
         'Subir la e.firma de un cliente para que el equipo del motor la registre. Con «Puede editar» sube y cancela solicitudes. Requiere tener también acceso a Monitoreo SAT.',
     },
     repse: {
-      nombre: 'REPSE e IMSS',
+      nombre: 'Seguridad social',
       ayuda:
         'Ver el registro REPSE y la última opinión del IMSS de los clientes de su cartera. Con «Puede editar» consulta el REPSE en el padrón de la STPS y marca quién lo requiere. Requiere tener también acceso a Monitoreo SAT.',
     },

@@ -1,7 +1,7 @@
 <template>
   <q-page class="repse">
     <header>
-      <h2 class="repse__titulo">Registro REPSE y opinión del IMSS</h2>
+      <h2 class="repse__titulo">REPSE y opinión del IMSS</h2>
       <p class="repse__lead">
         El REPSE se renueva en los tres meses completos antes del mes en que vence: verde el
         primero, amarillo el segundo y rojo el último. Después, el portal cierra la renovación. La
@@ -224,7 +224,7 @@ import { consultarRepse, obtenerRepse } from '../../../services/satService.js'
 import { useSessionStore } from '../../../stores/session.js'
 import { nivelEn } from '../../../utils/permisos.js'
 
-/* «REPSE e IMSS» (rebanada 205): solo consulta, una columna por documento. A quién se le revisa se cambia en el cliente. */
+/* «Seguridad social» (rebanada 205): solo consulta, una columna por documento. A quién se le revisa se cambia en el cliente. */
 const $q = useQuasar()
 const session = useSessionStore()
 const puedeEditar = computed(() => nivelEn(session, 'sat', 'repse') === 'edicion')

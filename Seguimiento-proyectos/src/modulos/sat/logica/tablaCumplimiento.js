@@ -1,4 +1,4 @@
-// Tabla «REPSE e IMSS» (rebanada 205). Cada documento dice en qué situación está el cliente; las tarjetas y los filtros solo
+// Tabla «Seguridad social» (rebanada 205). Cada documento dice en qué situación está el cliente; las tarjetas y los filtros solo
 // miran eso, así que un documento nuevo se agrega en `DOCUMENTOS` y con su columna. Sin Vue ni Quasar.
 import { estadoRepse, requiereAtencion } from './estadoRepse.js'
 import { claseOpinion, etiquetaOpinion } from './urgenciaSat.js'

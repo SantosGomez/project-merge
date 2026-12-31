@@ -97,7 +97,7 @@ async function ultimaFalla(rfc, usuario) {
 }
 
 /**
- * Lo del IMSS para la tabla «REPSE e IMSS» (rebanada 205): la última opinión por RFC, con la misma cartera que su PDF, y la
+ * Lo del IMSS para la tabla «Seguridad social» (rebanada 205): la última opinión por RFC, con la misma cartera que su PDF, y la
  * marca y la falla por cliente.
  * @returns {Promise<(clienteId: number, rfc: string) => { requiere: boolean|null, opinion: Object|null, falla: Object|null }>}
  */

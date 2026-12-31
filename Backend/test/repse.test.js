@@ -574,7 +574,7 @@ describe('REPSE: periodo leído en el portal (202b)', () => {
   });
 });
 
-describe('REPSE e IMSS: opinión del IMSS en la misma lista (rebanada 205)', () => {
+describe('Seguridad social: opinión del IMSS en la misma lista (rebanada 205)', () => {
   const opinion = (rfc, clienteId, dia, sentido) =>
     query(
       `INSERT INTO imss_opiniones (rfc, cliente_id, dia, fecha_consulta, sentido, archivo) VALUES (?, ?, ?, ?, ?, 'zz_test.pdf')`,

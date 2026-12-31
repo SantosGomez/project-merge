@@ -4,7 +4,7 @@ Pedida el 2026-12-30: adaptar la vista «REPSE» al boceto de «IMSS e Infonavit
 
 ## Qué cambia
 
-- La vista se llama «REPSE e IMSS» (misma ruta `/sat/repse` y misma sección de permisos `repse`).
+- La vista se llama «Seguridad social», con el subtítulo «REPSE y opinión del IMSS», para no renombrarla con cada columna nueva; primero se llamó «REPSE e IMSS» (misma ruta `/sat/repse` y misma sección de permisos `repse`).
 - Una columna por documento: **REPSE** (estado y periodo de renovación) y **Opinión IMSS** (resultado, fecha, falla del último intento y «Ver PDF», que abre el visor en ese cliente). Siguen «e.firma vence», «Consultar en el padrón» y «Ver detalle».
 - Salen los clientes con REPSE en «Sí», con la descarga del IMSS en «Sí» o con alguna opinión guardada. Antes solo los del REPSE.
 - Las tarjetas miran todos los documentos: «Al día», «Por vencer», «Requieren atención» y «Falta información». Un cliente puede estar en varias.
