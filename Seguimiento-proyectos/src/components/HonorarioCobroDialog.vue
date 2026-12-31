@@ -248,6 +248,7 @@
 
       <!-- Esc, un clic fuera o «Cerrar» con datos escritos: se pregunta antes de perderlos. -->
       <q-dialog
+        class="dialogo-centrado"
         v-model="confirmacionAbierta"
         transition-show="dialogo-entra"
         transition-hide="dialogo-sale"
@@ -288,6 +289,7 @@
 
       <!-- Quitar un cobro no se puede deshacer: se confirma. -->
       <q-dialog
+        class="dialogo-centrado"
         v-model="quitarAbierto"
         :persistent="quitando"
         transition-show="dialogo-entra"

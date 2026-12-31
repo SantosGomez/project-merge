@@ -78,6 +78,7 @@
 
       <!-- Esc, un clic fuera o «Cancelar» con un motivo escrito: se pregunta antes de perderlo. -->
       <q-dialog
+        class="dialogo-centrado"
         v-model="confirmacionAbierta"
         transition-show="dialogo-entra"
         transition-hide="dialogo-sale"

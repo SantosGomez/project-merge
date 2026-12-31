@@ -369,6 +369,7 @@
 
     <!-- Confirmación de borrado: no se puede deshacer. -->
     <q-dialog
+      class="dialogo-centrado"
       v-model="borradoAbierto"
       :persistent="borrando"
       transition-show="dialogo-entra"

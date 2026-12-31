@@ -699,6 +699,7 @@
 
       <!-- Confirmación al descartar firmas ya capturadas -->
       <q-dialog
+        class="dialogo-centrado"
         v-model="mostrarConfirmacionCierre"
         transition-show="dialogo-entra"
         transition-hide="dialogo-sale"

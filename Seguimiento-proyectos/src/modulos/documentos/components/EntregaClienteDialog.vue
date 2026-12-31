@@ -204,6 +204,7 @@
 
     <!-- Confirmación al descartar lo capturado -->
     <q-dialog
+      class="dialogo-centrado"
       v-model="mostrarConfirmacionCierre"
       transition-show="dialogo-entra"
       transition-hide="dialogo-sale"

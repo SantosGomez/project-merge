@@ -285,6 +285,7 @@
 
     <!-- Fundido corto: nada aparece desde escala 0. Quasar pone el rol de diálogo; aquí solo el nombre. -->
     <q-dialog
+      class="dialogo-centrado"
       v-model="dialogoCierreAbierto"
       transition-show="dialogo-entra"
       transition-hide="dialogo-sale"

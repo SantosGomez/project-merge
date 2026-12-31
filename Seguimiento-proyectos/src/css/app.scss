@@ -626,6 +626,113 @@ $curva-salida: cubic-bezier(0.23, 1, 0.32, 1);
   transform: scale(0.97);
 }
 
+/* hoja inferior en celular */
+/*
+ * En celular los diálogos suben como hoja desde el borde de abajo. Quedan fuera, y salen centradas,
+ * las confirmaciones: `$q.dialog` y todo `q-dialog` con la clase `dialogo-centrado`. Tampoco entran
+ * los diálogos con `position` o `maximized` propios ni los calendarios (no son `q-card`).
+ */
+@media screen and (max-width: 599.98px) {
+  .q-dialog:not(.dialogo-centrado)
+    > .q-dialog__inner--standard.q-dialog__inner--minimized:has(> .q-card:not(.q-dialog-plugin)) {
+    align-items: flex-end;
+    padding: 0;
+
+    /* Quasar baja `--q-dialog-viewport-height` mientras el teclado está abierto. */
+    > .q-card {
+      width: 100%;
+      min-width: 0;
+      max-width: 100% !important;
+      max-height: calc(var(--q-dialog-viewport-height, 100dvh) - 32px);
+      border-radius: 16px 16px 0 0;
+      /* El campo enfocado no queda debajo del título ni de los botones fijos. */
+      scroll-padding: 112px 0 88px;
+    }
+
+    /* Título y botones a la vista mientras se desplaza el contenido. */
+    > .q-card > .q-card__section:first-child:not(:has(+ .q-card__actions)),
+    > .q-card > .q-form:first-child > .q-card__section:first-child,
+    > .q-card > .q-card__actions,
+    > .q-card > .q-form > .q-card__actions {
+      position: sticky;
+      z-index: 2;
+      background-color: inherit;
+    }
+
+    /* Para que título y botones hereden el fondo de la tarjeta. */
+    > .q-card > .q-form {
+      background-color: inherit;
+    }
+
+    > .q-card > .q-card__section:first-child,
+    > .q-card > .q-form:first-child > .q-card__section:first-child {
+      top: 0;
+    }
+
+    > .q-card > .q-card__actions,
+    > .q-card > .q-form > .q-card__actions {
+      bottom: 0;
+    }
+
+    /* Una línea separa lo fijo de lo que se desplaza, salvo donde ya hay un `q-separator`. */
+    > .q-card > .q-card__section:first-child:not(:has(+ .q-separator, + .q-card__actions)),
+    > .q-card > .q-form:first-child > .q-card__section:first-child {
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--dg-borde);
+    }
+
+    > .q-card > :not(.q-separator) + .q-card__actions,
+    > .q-card > .q-form > .q-card__actions {
+      border-top: 1px solid var(--dg-borde);
+    }
+
+    /* Con el teclado abierto queda poca altura: el título se desplaza y solo se fijan los botones. */
+    &.q-dialog__inner--keyboard > .q-card {
+      scroll-padding-top: 16px;
+
+      > .q-card__section:first-child,
+      > .q-form:first-child > .q-card__section:first-child {
+        position: static !important;
+      }
+    }
+  }
+}
+
+/* La hoja sube y baja completa, sin escala; con movimiento reducido solo queda el fundido. */
+@media screen and (max-width: 599.98px) and (prefers-reduced-motion: no-preference) {
+  .q-dialog:not(.dialogo-centrado)
+    > .q-dialog__inner--standard.q-transition--dialogo-entra-enter-from:has(
+      > .q-card:not(.q-dialog-plugin)
+    ),
+  .q-dialog:not(.dialogo-centrado)
+    > .q-dialog__inner--standard.q-transition--dialogo-sale-leave-to:has(
+      > .q-card:not(.q-dialog-plugin)
+    ) {
+    transform: none;
+
+    > .q-card {
+      transform: translateY(100%);
+    }
+  }
+
+  .q-dialog:not(.dialogo-centrado)
+    > .q-dialog__inner--standard.q-transition--dialogo-entra-enter-active:has(
+      > .q-card:not(.q-dialog-plugin)
+    )
+    > .q-card {
+    transition: transform 220ms var(--dg-curva-salida);
+  }
+
+  .q-dialog:not(.dialogo-centrado)
+    > .q-dialog__inner--standard.q-transition--dialogo-sale-leave-active:has(
+      > .q-card:not(.q-dialog-plugin)
+    )
+    > .q-card {
+    transition: transform 150ms var(--dg-curva-salida);
+  }
+}
+/* fin hoja inferior en celular */
+
 /* Con movimiento reducido no hay escalas: los diálogos solo aparecen y desaparecen con fundido. */
 @media (prefers-reduced-motion: reduce) {
   .boton-presionable,

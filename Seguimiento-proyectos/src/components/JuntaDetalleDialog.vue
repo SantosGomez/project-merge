@@ -295,6 +295,7 @@
       </q-card-actions>
 
       <q-dialog
+        class="dialogo-centrado"
         v-model="confirmacionAbierta"
         :persistent="borrando"
         transition-show="dialogo-entra"
