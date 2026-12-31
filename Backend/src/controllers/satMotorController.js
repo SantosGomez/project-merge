@@ -441,6 +441,8 @@ async function detenerMotor(req, res) {
 module.exports = {
   detenerMotor,
   soltarCandadoHuerfano,
+  rutasMotor,
+  correrScript,
   obtenerEstado,
   listarClientes,
   registrarCliente,

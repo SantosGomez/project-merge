@@ -57,7 +57,10 @@ test('el visor usa la lista con cambios, sin menú desplegable de fechas', () =>
     new URL('../src/modulos/sat/pages/VisorSatPage.vue', import.meta.url),
     'utf8',
   )
-  assert.match(visor, /historialConCambios\(\s*historial\.value/)
+  assert.match(
+    visor,
+    /historialConCambios\(\s*esImss\.value \? historialImss\.value : historial\.value/,
+  )
   assert.match(visor, /<HistorialSat/)
   assert.doesNotMatch(visor, /visor-sat__fecha-select/)
 })

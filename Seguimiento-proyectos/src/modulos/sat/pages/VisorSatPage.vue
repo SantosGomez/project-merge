@@ -2,10 +2,10 @@
   <q-page class="visor-sat">
     <header class="visor-sat__encabezado">
       <div>
-        <h2 class="visor-sat__titulo">Visor de PDFs SAT</h2>
+        <h2 class="visor-sat__titulo">Visor de PDFs</h2>
         <p class="visor-sat__lead">
-          Consulta las constancias de situación fiscal y opiniones 32-D vigentes o de revisiones
-          anteriores.
+          Consulta las constancias de situación fiscal y las opiniones de cumplimiento del SAT
+          (32-D) y del IMSS, vigentes o anteriores.
         </p>
       </div>
       <q-btn
@@ -22,7 +22,7 @@
     <ErrorState
       v-if="errorResumen"
       :detail="errorResumen.mensaje ?? 'los clientes del monitoreo SAT.'"
-      @retry="cargarClientes"
+      @retry="iniciar"
     />
     <q-inner-loading :showing="cargandoClientes && !errorResumen" label="Cargando clientes…" />
 
@@ -65,11 +65,10 @@
               <q-item-label caption class="text-dg-texto-secundario">
                 {{ cliente.rfc }}
               </q-item-label>
-            </q-item-section>
-            <q-item-section side>
               <div class="visor-sat__chips-mini">
                 <q-badge v-if="cliente.tieneConstancia" color="dg-acento" label="CSF" />
                 <q-badge v-if="cliente.tieneOpinion" color="dg-acento" label="32-D" />
+                <q-badge v-if="cliente.tieneImss" color="dg-acento" label="IMSS" />
               </div>
             </q-item-section>
           </q-item>
@@ -114,10 +113,7 @@
               color="white"
               text-color="dg-texto"
               class="visor-sat__toggle"
-              :options="[
-                { label: 'Constancia (CSF)', value: 'constancia' },
-                { label: 'Opinión 32-D', value: 'opinion' },
-              ]"
+              :options="OPCIONES_TIPO"
             />
 
             <q-btn
@@ -130,6 +126,18 @@
               class="control-touch boton-presionable"
               :disable="filasHistorial.length === 0"
               @click="mostrarHistorial = true"
+            />
+
+            <q-btn
+              v-if="puedePedirImss"
+              outline
+              no-caps
+              color="dg-acento"
+              icon="cloud_download"
+              :label="peticionImss.enCurso ? 'Pidiendo al IMSS…' : 'Pedir opinión de hoy'"
+              :disable="peticionImss.enCurso"
+              class="control-touch boton-presionable"
+              @click="confirmarPeticionImss"
             />
 
             <div v-if="!esMovil" class="visor-sat__acciones">
@@ -157,6 +165,16 @@
           </div>
         </q-card-section>
 
+        <q-banner
+          v-if="esImss && fallaImss"
+          dense
+          role="status"
+          class="bg-dg-aviso-fondo text-dg-aviso-texto"
+        >
+          <template #avatar><q-icon name="warning" aria-hidden="true" /></template>
+          {{ textoFallaImss(fallaImss) }}
+        </q-banner>
+
         <q-separator />
 
         <div class="visor-sat__marco-contenedor">
@@ -166,7 +184,8 @@
             <q-icon name="picture_as_pdf" size="48px" color="dg-acento" aria-hidden="true" />
             <p class="text-weight-medium q-mt-sm q-mb-xs">Selecciona un cliente</p>
             <p class="text-dg-texto-secundario q-ma-none">
-              Elige un cliente para ver su constancia de situación fiscal o su opinión 32-D.
+              Elige un cliente para ver su constancia de situación fiscal o sus opiniones de
+              cumplimiento.
             </p>
           </div>
 
@@ -175,15 +194,21 @@
             <q-icon name="description" size="48px" color="dg-texto-secundario" aria-hidden="true" />
             <p class="text-weight-medium q-mt-sm q-mb-xs">Todavía no hay {{ nombreTipo }}</p>
             <p class="text-dg-texto-secundario q-mt-none q-mb-md">
-              El motor aún no ha descargado {{ nombreTipo }} de
+              Aún no se ha descargado {{ nombreTipo }} de
               {{ clienteActual?.nombre || rfcSeleccionado }}
             </p>
+            <p
+              v-if="esImss && peticionImss.disponible && !puedePedirImss"
+              class="text-dg-texto-secundario q-mt-none q-mb-md"
+            >
+              Para pedirla desde aquí, registra su e.firma en Monitoreo SAT, con «Clientes e.firma».
+            </p>
             <q-btn
-              v-if="hayOtroTipo"
+              v-if="otroTipo"
               outline
               no-caps
               color="dg-acento"
-              :label="`Ver ${nombreOtroTipo}`"
+              :label="`Ver ${TIPOS[otroTipo].nombre}`"
               class="control-touch boton-presionable"
               @click="tipoSeleccionado = otroTipo"
             />
@@ -223,7 +248,7 @@
           <iframe
             v-else-if="pdfUrl"
             :src="`${pdfUrl}#navpanes=0&view=FitH`"
-            title="Visor de documento PDF del SAT"
+            :title="tituloDocumento"
             class="visor-sat__iframe"
           />
         </div>
@@ -270,12 +295,51 @@ import ErrorState from '../../../components/ErrorState.vue'
 import HistorialSat from '../components/HistorialSat.vue'
 import {
   TIPOS_PDF,
+  listarClientesImss,
+  listarClientesMotor,
   obtenerHistorialCliente,
+  obtenerHistorialImss,
   obtenerPdf,
   obtenerPdfDeRevision,
+  obtenerPdfImss,
+  obtenerPeticionImss,
   obtenerResumen,
+  pedirOpinionImss,
 } from '../../../services/satService.js'
-import { historialConCambios } from '../logica/historialVisor.js'
+import { useSessionStore } from '../../../stores/session.js'
+import { nivelEn } from '../../../utils/permisos.js'
+import {
+  agregarDelMotor,
+  historialConCambios,
+  textoFallaImss,
+  unirClientes,
+} from '../logica/historialVisor.js'
+
+// Los documentos del visor. `tiene` es la marca que llevan el cliente y las filas de su historial.
+const TIPOS = {
+  constancia: {
+    opcion: 'Constancia (CSF)',
+    nombre: 'la constancia (CSF)',
+    titulo: 'Constancia de Situación Fiscal',
+    tiene: 'tieneConstancia',
+    marca: 'CSF',
+  },
+  opinion: {
+    opcion: 'Opinión 32-D',
+    nombre: 'la opinión 32-D',
+    titulo: 'Opinión del cumplimiento 32-D',
+    tiene: 'tieneOpinion',
+    marca: '32D',
+  },
+  imss: {
+    opcion: 'Opinión IMSS',
+    nombre: 'la opinión del IMSS',
+    titulo: 'Opinión de cumplimiento del IMSS',
+    tiene: 'tieneImss',
+    marca: 'IMSS',
+  },
+}
+const OPCIONES_TIPO = Object.entries(TIPOS).map(([value, t]) => ({ label: t.opcion, value }))
 
 const route = useRoute()
 const router = useRouter()
@@ -293,6 +357,8 @@ const filtroMovil = ref('')
 const rfcSeleccionado = ref('')
 const tipoSeleccionado = ref('constancia')
 const historial = ref([])
+const historialImss = ref([])
+const fallaImss = ref(null)
 const cargandoHistorial = ref(false)
 const revisionSeleccionada = ref('vigente')
 
@@ -342,11 +408,11 @@ const filtrarMovil = (val, update) => {
   })
 }
 
+const esImss = computed(() => tipoSeleccionado.value === 'imss')
+const tipoActual = computed(() => TIPOS[tipoSeleccionado.value])
+
 const filasHistorial = computed(() =>
-  historialConCambios(
-    historial.value,
-    tipoSeleccionado.value === 'constancia' ? 'tieneConstancia' : 'tieneOpinion',
-  ),
+  historialConCambios(esImss.value ? historialImss.value : historial.value, tipoActual.value.tiene),
 )
 
 // Sin elegir fecha se ve la vigente, que es la primera de la lista.
@@ -368,29 +434,23 @@ const clienteActual = computed(
   () => clientes.value.find((c) => c.rfc === rfcSeleccionado.value) ?? null,
 )
 
-const NOMBRE_TIPO = { constancia: 'la constancia (CSF)', opinion: 'la opinión 32-D' }
-const CLAVE_TIENE = { constancia: 'tieneConstancia', opinion: 'tieneOpinion' }
-
+// Un documento que el cliente sí tiene, para ofrecerlo cuando falta el elegido.
 const otroTipo = computed(() =>
-  tipoSeleccionado.value === 'constancia' ? 'opinion' : 'constancia',
+  Object.keys(TIPOS).find(
+    (t) => t !== tipoSeleccionado.value && clienteActual.value?.[TIPOS[t].tiene],
+  ),
 )
-const nombreTipo = computed(() => NOMBRE_TIPO[tipoSeleccionado.value])
-const nombreOtroTipo = computed(() => NOMBRE_TIPO[otroTipo.value])
-const hayOtroTipo = computed(() => Boolean(clienteActual.value?.[CLAVE_TIENE[otroTipo.value]]))
+const nombreTipo = computed(() => tipoActual.value.nombre)
 
 // Solo la vigente se sabe de antemano por el resumen; una fecha del historial ya trae su documento.
 const sinDocumento = computed(
   () =>
     revisionSeleccionada.value === 'vigente' &&
     Boolean(clienteActual.value) &&
-    !clienteActual.value[CLAVE_TIENE[tipoSeleccionado.value]],
+    !clienteActual.value[tipoActual.value.tiene],
 )
 
-const tituloDocumento = computed(() =>
-  tipoSeleccionado.value === 'constancia'
-    ? 'Constancia de Situación Fiscal'
-    : 'Opinión del cumplimiento 32-D',
-)
+const tituloDocumento = computed(() => tipoActual.value.titulo)
 
 const textoRevision = computed(() => {
   const fila = filasHistorial.value.find((f) => f.id === idSeleccionado.value)
@@ -411,53 +471,79 @@ const sincronizarUrl = () => {
 const cargarHistorial = async (rfc) => {
   if (!rfc) {
     historial.value = []
+    historialImss.value = []
+    fallaImss.value = null
     return
   }
   cargandoHistorial.value = true
-  try {
-    historial.value = await obtenerHistorialCliente(rfc)
-  } catch (error) {
-    historial.value = []
+  // Sus ids eligen el PDF: no deben quedar los del cliente anterior mientras llegan los nuevos.
+  historial.value = []
+  historialImss.value = []
+  fallaImss.value = null
+  // Cada historial por su lado: si falla uno, el otro se sigue viendo.
+  const [delSat, delImss] = await Promise.allSettled([
+    obtenerHistorialCliente(rfc),
+    obtenerHistorialImss(rfc),
+  ])
+  if (rfc !== rfcSeleccionado.value) return
+  historial.value = delSat.value ?? []
+  historialImss.value = delImss.value?.opiniones ?? []
+  fallaImss.value = delImss.value?.falla ?? null
+  const fallido = [delSat, delImss].find((r) => r.status === 'rejected')
+  if (fallido) {
     // Sin historial se sigue viendo el PDF vigente; solo faltan las revisiones anteriores.
     $q.notify({
       type: 'warning',
       message:
-        error?.mensaje ??
+        fallido.reason?.mensaje ??
         'No se pudieron cargar las revisiones anteriores. Por ahora solo se muestra la vigente; recarga la página para intentarlo de nuevo.',
     })
-  } finally {
-    cargandoHistorial.value = false
   }
+  cargandoHistorial.value = false
 }
 
+// Cada carga toma un turno: una respuesta atrasada no reemplaza al documento que se eligió después.
+let turnoPdf = 0
 const cargarPdf = async () => {
+  const turno = ++turnoPdf
   errorPdf.value = ''
   const claveTipo = TIPOS_PDF[tipoSeleccionado.value]
-  if (!rfcSeleccionado.value || sinDocumento.value || !claveTipo) {
+  if (!rfcSeleccionado.value || sinDocumento.value) {
     liberarPdfUrl()
+    cargandoPdf.value = false
     return
   }
 
   cargandoPdf.value = true
   try {
-    const blob =
-      revisionSeleccionada.value === 'vigente'
-        ? await obtenerPdf(rfcSeleccionado.value, claveTipo)
-        : await obtenerPdfDeRevision(revisionSeleccionada.value, claveTipo)
+    let blob
+    if (esImss.value) {
+      // Del IMSS no hay ruta para «la vigente»: es la primera de su historial.
+      if (!idSeleccionado.value) await cargarHistorial(rfcSeleccionado.value)
+      if (turno !== turnoPdf) return
+      if (!idSeleccionado.value) throw new Error('sin historial del IMSS')
+      blob = await obtenerPdfImss(idSeleccionado.value)
+    } else if (revisionSeleccionada.value === 'vigente') {
+      blob = await obtenerPdf(rfcSeleccionado.value, claveTipo)
+    } else {
+      blob = await obtenerPdfDeRevision(revisionSeleccionada.value, claveTipo)
+    }
+    if (turno !== turnoPdf) return
     // El PDF anterior sigue a la vista hasta que llega el nuevo: así no parpadea en blanco al cambiar.
     const anterior = pdfUrl.value
     pdfUrl.value = URL.createObjectURL(blob)
     if (anterior) URL.revokeObjectURL(anterior)
   } catch (error) {
+    if (turno !== turnoPdf) return
     liberarPdfUrl()
     // Solo un 404 significa que no hay documento; lo demás (red, permisos, servidor) se dice tal cual.
     errorPdf.value =
       error?.codigoHttp === 404
-        ? `No hay ${tipoSeleccionado.value === 'constancia' ? 'constancia (CSF)' : 'opinión 32-D'} disponible para ${clienteActual.value?.nombre || rfcSeleccionado.value} en esa fecha.`
+        ? `No está disponible ${nombreTipo.value} de ${clienteActual.value?.nombre || rfcSeleccionado.value} en esa fecha.`
         : (error?.mensaje ??
           'No se pudo cargar el documento. Revisa tu conexión e inténtalo de nuevo.')
   } finally {
-    cargandoPdf.value = false
+    if (turno === turnoPdf) cargandoPdf.value = false
   }
 }
 
@@ -466,7 +552,12 @@ const seleccionarCliente = async (rfc) => {
   rfcSeleccionado.value = rfc
   revisionSeleccionada.value = 'vigente'
   sincronizarUrl()
+  // El PDF del cliente anterior, visible o por llegar, no debe quedar bajo el nombre del nuevo.
+  turnoPdf++
+  liberarPdfUrl()
+  cargandoPdf.value = true
   await cargarHistorial(rfc)
+  if (rfc !== rfcSeleccionado.value) return
   await cargarPdf()
 }
 
@@ -474,17 +565,28 @@ const cargarClientes = async () => {
   cargandoClientes.value = true
   errorResumen.value = null
   try {
-    const { revisiones } = await obtenerResumen()
-    clientes.value = revisiones
+    const [{ revisiones }, delImss] = await Promise.all([
+      obtenerResumen(),
+      // Si solo falla el IMSS, la constancia y la 32-D se siguen consultando.
+      listarClientesImss().catch(() => {
+        $q.notify({
+          type: 'warning',
+          message:
+            'No se pudieron cargar las opiniones del IMSS. Las del SAT sí están disponibles; recarga la página para intentarlo de nuevo.',
+        })
+        return []
+      }),
+    ])
+    clientes.value = unirClientes(revisiones, delImss)
 
     const rfcUrl = String(route.query.rfc || '').toUpperCase()
     const tipoUrl = String(route.query.tipo || '')
-    if (tipoUrl === 'constancia' || tipoUrl === 'opinion') {
+    if (Object.hasOwn(TIPOS, tipoUrl)) {
       tipoSeleccionado.value = tipoUrl
     }
 
-    const existeEnLista = revisiones.find((c) => c.rfc === rfcUrl)
-    const inicial = existeEnLista?.rfc ?? revisiones[0]?.rfc ?? ''
+    const existeEnLista = clientes.value.find((c) => c.rfc === rfcUrl)
+    const inicial = existeEnLista?.rfc ?? clientes.value[0]?.rfc ?? ''
     if (inicial) {
       rfcSeleccionado.value = inicial
       await cargarHistorial(inicial)
@@ -497,22 +599,103 @@ const cargarClientes = async () => {
   }
 }
 
+// Pedir la opinión del IMSS con el motor de esta PC (rebanada 204b). Donde no hay motor, no se ofrece.
+const session = useSessionStore()
+const puedeEditar = computed(() => nivelEn(session, 'sat', 'monitoreo') === 'edicion')
+const peticionImss = ref({ disponible: false, enCurso: false })
+const puedePedirImss = computed(
+  () => esImss.value && peticionImss.value.disponible && Boolean(clienteActual.value?.conEfirma),
+)
+
+let esperaImss = null
+let desmontado = false
+const vigilarPeticionImss = () => {
+  clearTimeout(esperaImss)
+  if (!desmontado) esperaImss = setTimeout(consultarPeticionImss, 5000)
+}
+
+const consultarPeticionImss = async () => {
+  try {
+    peticionImss.value = await obtenerPeticionImss()
+  } catch {
+    // Un corte breve no cambia lo que hace el motor: se vuelve a preguntar.
+    return vigilarPeticionImss()
+  }
+  if (peticionImss.value.enCurso) return vigilarPeticionImss()
+  if (!desmontado) await mostrarResultadoImss(peticionImss.value)
+}
+
+const mostrarResultadoImss = async ({ rfc, guardada, mensaje }) => {
+  $q.notify({
+    type: guardada ? 'positive' : 'warning',
+    // Sin mensaje: el servidor se reinició y olvidó la petición, pero el motor pudo seguir.
+    message:
+      mensaje ??
+      'Se perdió el seguimiento de la petición al IMSS. Revisa el historial en unos minutos antes de pedirla otra vez.',
+    timeout: 10000,
+  })
+  if (!guardada) return
+  clientes.value = clientes.value.map((c) => (c.rfc === rfc ? { ...c, tieneImss: true } : c))
+  if (rfc !== rfcSeleccionado.value) return
+  await cargarHistorial(rfc)
+  if (rfc !== rfcSeleccionado.value || !esImss.value) return
+  revisionSeleccionada.value = 'vigente'
+  await cargarPdf()
+}
+
+const confirmarPeticionImss = () => {
+  const { rfc, nombre } = clienteActual.value
+  $q.dialog({
+    title: '¿Pedir la opinión al IMSS?',
+    message: `Se entrará al Buzón IMSS con la e.firma de ${nombre || rfc} y se generará una opinión nueva a su nombre. Continúa solo si tienes su permiso. Tarda unos 3 minutos: se abrirá Edge en la PC del motor; no lo cierres.`,
+    persistent: true,
+    transitionShow: 'dialogo-entra',
+    transitionHide: 'dialogo-sale',
+    transitionDuration: 220,
+    ok: { label: 'Pedir opinión', color: 'dg-acento', unelevated: true, noCaps: true },
+    cancel: { label: 'Cancelar', color: 'dg-acento', flat: true, noCaps: true },
+  }).onOk(async () => {
+    try {
+      peticionImss.value = await pedirOpinionImss(rfc)
+      vigilarPeticionImss()
+    } catch (error) {
+      $q.notify({
+        type: 'negative',
+        message: error?.mensaje ?? 'No se pudo pedir la opinión del IMSS. Inténtalo de nuevo.',
+      })
+    }
+  })
+}
+
+// Aparte de la lista: preguntar al motor tarda y, si falla, los PDFs se siguen consultando.
+const cargarMotor = async () => {
+  if (!puedeEditar.value) return
+  try {
+    peticionImss.value = await obtenerPeticionImss()
+    if (!peticionImss.value.disponible) return
+    if (peticionImss.value.enCurso) vigilarPeticionImss()
+    const { clientes: delMotor } = await listarClientesMotor()
+    clientes.value = agregarDelMotor(clientes.value, delMotor)
+  } catch {
+    // Sin motor no se ofrece el botón.
+  }
+}
+
 const descargarActual = () => {
   if (!pdfUrl.value || !rfcSeleccionado.value) return
-  const marca = TIPOS_PDF[tipoSeleccionado.value].toUpperCase()
   const enlace = document.createElement('a')
   enlace.href = pdfUrl.value
   // Con la fecha de la revisión, para que dos revisiones del mismo cliente no se sobrescriban al bajarlas.
   const revision =
-    revisionSeleccionada.value === 'vigente'
+    revisionSeleccionada.value === 'vigente' && !esImss.value
       ? clienteActual.value
-      : historial.value.find((r) => r.id === revisionSeleccionada.value)
+      : filasHistorial.value.find((r) => r.id === idSeleccionado.value)
   const f = new Date(String(revision?.fechaRevision ?? '').replace(' ', 'T'))
   const dos = (n) => String(n).padStart(2, '0')
   const fecha = Number.isNaN(f.getTime())
     ? ''
     : `_${f.getFullYear()}${dos(f.getMonth() + 1)}${dos(f.getDate())}`
-  enlace.download = `${rfcSeleccionado.value}_${marca}${fecha}.pdf`
+  enlace.download = `${rfcSeleccionado.value}_${tipoActual.value.marca}${fecha}.pdf`
   enlace.click()
 }
 
@@ -533,8 +716,16 @@ watch(revisionSeleccionada, (nuevo, anterior) => {
   }
 })
 
-onMounted(cargarClientes)
-onBeforeUnmount(liberarPdfUrl)
+const iniciar = async () => {
+  await cargarClientes()
+  await cargarMotor()
+}
+onMounted(iniciar)
+onBeforeUnmount(() => {
+  desmontado = true
+  clearTimeout(esperaImss)
+  liberarPdfUrl()
+})
 </script>
 
 <style scoped lang="scss">
@@ -592,6 +783,7 @@ onBeforeUnmount(liberarPdfUrl)
 
 .visor-sat__chips-mini {
   display: flex;
+  margin-top: 4px;
   gap: 4px;
 }
 

@@ -1115,6 +1115,34 @@ async function migrarSat() {
       actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
   `);
+  // Rebanada 204b: opinión del IMSS, una por RFC y día (la última del día). El PDF va en disco; aquí su nombre relativo.
+  await query(`
+    CREATE TABLE IF NOT EXISTS imss_opiniones (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      rfc VARCHAR(13) NOT NULL,
+      cliente_id INT NULL,
+      dia DATE NOT NULL,
+      fecha_consulta DATETIME NOT NULL,
+      sentido ENUM('positiva','negativa','sin_opinion','') NOT NULL DEFAULT '',
+      vigencia DATETIME NULL,
+      archivo VARCHAR(255) NOT NULL,
+      creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_imss_opiniones_rfc_dia (rfc, dia),
+      KEY idx_imss_opiniones_cliente (cliente_id),
+      CONSTRAINT fk_imss_opiniones_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
+  // Rebanada 204c: «¿Descargar opinión del IMSS?» (NULL: por definir) y la última falla de la descarga diaria.
+  await query(`
+    CREATE TABLE IF NOT EXISTS imss_clientes (
+      cliente_id INT NOT NULL PRIMARY KEY,
+      requiere TINYINT(1) NULL,
+      rfc_intento VARCHAR(13) NULL,
+      intento_en DATETIME NULL,
+      error VARCHAR(20) NULL,
+      CONSTRAINT fk_imss_clientes_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
   // Rebanada 189: último resultado del padrón REPSE y «¿Requiere REPSE?» (NULL: por definir), una fila por cliente.
   await query(`
     CREATE TABLE IF NOT EXISTS repse_registros (

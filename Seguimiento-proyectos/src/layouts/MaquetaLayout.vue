@@ -655,10 +655,10 @@ const opcionesSat = computed(() => [
   {
     clave: 'sat-visor',
     nombre: 'Visor de PDFs',
-    descripcion: 'Constancias y opiniones 32-D',
+    descripcion: 'Constancias y opiniones del SAT y del IMSS',
     icono: 'picture_as_pdf',
     to: { name: 'sat-visor' },
-    ariaLabel: 'Ir al visor de PDFs del SAT',
+    ariaLabel: 'Ir al visor de PDFs',
     activa: route.name === 'sat-visor',
   },
 ])

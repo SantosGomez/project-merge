@@ -21,7 +21,7 @@ const SESION = { permisos: { sat: { repse: 'edicion', efirma: 'edicion' } } }
 const archivo = (bytes) => ({ arrayBuffer: async () => new Uint8Array(bytes).buffer })
 const cerDePrueba = () => archivo(Buffer.from(CER_PRUEBA, 'base64'))
 
-const crearServicio = ({ repse, accesos = [], fallar = {} } = {}) => {
+const crearServicio = ({ repse, imss = null, accesos = [], fallar = {} } = {}) => {
   const llamadas = []
   const metodo =
     (nombre, respuesta) =>
@@ -38,6 +38,8 @@ const crearServicio = ({ repse, accesos = [], fallar = {} } = {}) => {
     escrituras: () => llamadas.filter(([n]) => /fijar|capturar|quitar/.test(n)),
     obtenerRepseDeCliente: metodo('obtenerRepse', { requiere: null, efirma_sat: null, ...repse }),
     fijarRequiereRepse: metodo('fijarRequiere', {}),
+    obtenerDescargaImss: metodo('obtenerImss', { requiere: imss }),
+    fijarDescargaImss: metodo('fijarImss', {}),
     listarAccesos: metodo('listarAccesos', accesos),
     capturarAcceso: metodo('capturarAcceso', { id: 9 }),
     quitarAcceso: metodo('quitarAcceso', {}),
@@ -144,6 +146,45 @@ describe('permisos de la sección', () => {
       soloRepse.servicio.llamadas.map(([n]) => n),
       ['obtenerRepse'],
     )
+  })
+})
+
+describe('¿Descargar opinión del IMSS?', () => {
+  const CON_MONITOREO = { permisos: { sat: { monitoreo: 'edicion' } } }
+
+  it('la pide y la cambia solo quien edita el Monitoreo SAT', async () => {
+    const { portales, servicio } = crear({ imss: null }, CON_MONITOREO)
+    await portales.abrir(7)
+    assert.equal(portales.visible.value, true)
+    assert.equal(portales.imssCargado.value, true)
+    assert.equal(portales.hayCambios.value, false)
+    portales.estado.descargarImss = true
+    assert.equal(portales.hayCambios.value, true)
+    await portales.guardar(7)
+    assert.deepEqual(servicio.llamadas, [
+      ['obtenerImss', 7],
+      ['fijarImss', 7, true],
+    ])
+    assert.equal(portales.hayCambios.value, false)
+
+    const sinPermiso = crear()
+    await sinPermiso.portales.abrir(7)
+    assert.equal(sinPermiso.portales.imssCargado.value, false)
+    assert.ok(!sinPermiso.servicio.llamadas.some(([n]) => n === 'obtenerImss'))
+  })
+
+  it('en un alta nace por definir, y si no se pudo leer no se sobrescribe', async () => {
+    const alta = crear({}, CON_MONITOREO)
+    await alta.portales.abrir(null)
+    assert.equal(alta.portales.imssCargado.value, true)
+    assert.equal(alta.portales.estado.descargarImss, null)
+
+    const caido = crear({ fallar: { obtenerImss: () => ({ mensaje: 'x' }) } }, CON_MONITOREO)
+    await caido.portales.abrir(7)
+    assert.equal(caido.portales.imssCargado.value, false)
+    assert.equal(caido.portales.estado.errorCarga, 'x')
+    await caido.portales.guardar(7)
+    assert.deepEqual(caido.servicio.escrituras(), [])
   })
 })
 

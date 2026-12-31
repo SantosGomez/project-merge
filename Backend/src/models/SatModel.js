@@ -310,4 +310,7 @@ module.exports = {
   pdfDeRevision,
   TIPOS_PDF,
   condicionDeCartera,
+  clienteDelRfc,
+  filtroCartera,
+  leerArchivoSeguro,
 };

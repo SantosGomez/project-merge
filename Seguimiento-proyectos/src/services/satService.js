@@ -172,6 +172,44 @@ export const crearSatService = (opciones = {}) => {
     return data
   }
 
+  /** GET /sat/imss: clientes con alguna opinión del IMSS o con la descarga en «Sí», `[{ rfc, nombre, conOpinion }]`. */
+  const listarClientesImss = async () => {
+    const { data } = await api.get('/sat/imss')
+    if (!Array.isArray(data?.clientes)) throw crearErrorInesperado('las opiniones del IMSS')
+    return data.clientes
+  }
+
+  /** GET /sat/imss/:rfc: `{ opiniones, falla }`; una por día, la más reciente primero, y por qué falló el último intento. */
+  const obtenerHistorialImss = async (rfc) => {
+    const { data } = await api.get(`/sat/imss/${encodeURIComponent(rfc)}`)
+    if (!Array.isArray(data?.opiniones)) throw crearErrorInesperado('el historial del IMSS')
+    return data
+  }
+
+  /** GET /sat/imss/opiniones/:id/pdf */
+  const obtenerPdfImss = async (id) => {
+    const { data } = await api.get(`/sat/imss/opiniones/${id}/pdf`, { responseType: 'blob' })
+    if (!(data instanceof Blob)) throw crearErrorInesperado('el PDF del IMSS')
+    return data
+  }
+
+  /** GET /sat/imss/clientes/:clienteId: «¿Descargar opinión del IMSS?», `{ requiere }`. */
+  const obtenerDescargaImss = async (clienteId) => {
+    const { data } = await api.get(`/sat/imss/clientes/${clienteId}`)
+    if (data?.requiere === undefined) throw crearErrorInesperado('la descarga del IMSS')
+    return data
+  }
+
+  /** PATCH /sat/imss/clientes/:clienteId: true, false o null. */
+  const fijarDescargaImss = async (clienteId, requiere) =>
+    (await api.patch(`/sat/imss/clientes/${clienteId}`, { requiere })).data
+
+  /** GET /sat/motor/imss: `{ disponible, enCurso, rfc, guardada, mensaje }` de la última petición. */
+  const obtenerPeticionImss = async () => (await api.get('/sat/motor/imss')).data
+
+  /** POST /sat/motor/imss: el motor de esta PC entra al Buzón IMSS y guarda la opinión de hoy. */
+  const pedirOpinionImss = async (rfc) => (await api.post('/sat/motor/imss', { rfc })).data
+
   /** GET /sat/repse: clientes de la cartera con su último resultado del padrón. */
   const obtenerRepse = async () => {
     const { data } = await api.get('/sat/repse')
@@ -245,6 +283,13 @@ export const crearSatService = (opciones = {}) => {
     crearSolicitudEfirma,
     listarSolicitudesEfirma,
     cancelarSolicitudEfirma,
+    listarClientesImss,
+    obtenerHistorialImss,
+    obtenerPdfImss,
+    obtenerDescargaImss,
+    fijarDescargaImss,
+    obtenerPeticionImss,
+    pedirOpinionImss,
   }
 }
 
@@ -269,6 +314,13 @@ export const obtenerLlavePublicaEfirma = servicioPorDefecto.obtenerLlavePublicaE
 export const crearSolicitudEfirma = servicioPorDefecto.crearSolicitudEfirma
 export const listarSolicitudesEfirma = servicioPorDefecto.listarSolicitudesEfirma
 export const cancelarSolicitudEfirma = servicioPorDefecto.cancelarSolicitudEfirma
+export const listarClientesImss = servicioPorDefecto.listarClientesImss
+export const obtenerHistorialImss = servicioPorDefecto.obtenerHistorialImss
+export const obtenerPdfImss = servicioPorDefecto.obtenerPdfImss
+export const obtenerDescargaImss = servicioPorDefecto.obtenerDescargaImss
+export const fijarDescargaImss = servicioPorDefecto.fijarDescargaImss
+export const obtenerPeticionImss = servicioPorDefecto.obtenerPeticionImss
+export const pedirOpinionImss = servicioPorDefecto.pedirOpinionImss
 export const obtenerRepse = servicioPorDefecto.obtenerRepse
 export const consultarRepse = servicioPorDefecto.consultarRepse
 export const fijarRequiereRepse = servicioPorDefecto.fijarRequiereRepse

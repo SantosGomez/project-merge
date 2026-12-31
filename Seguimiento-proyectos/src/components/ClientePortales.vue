@@ -2,7 +2,7 @@
   <div class="cliente-portales">
     <p class="form-help">
       El Escritorio Virtual y el Buzón IMSS entran con la e.firma de la empresa, que se registra en
-      Monitoreo SAT: aquí no se captura nada para ellos.
+      Monitoreo SAT: aquí no se captura.
     </p>
 
     <p v-if="estado.cargando" class="form-help" role="status">
@@ -46,6 +46,34 @@
     </template>
 
     <section
+      v-if="portales.imssCargado.value"
+      class="cliente-portales__bloque"
+      aria-label="Buzón IMSS"
+    >
+      <h3 class="cliente-portales__titulo">Buzón IMSS</h3>
+      <span :id="`${prefijo}-imss`" class="form-label">¿Descargar opinión del IMSS?</span>
+      <q-btn-toggle
+        v-model="estado.descargarImss"
+        :options="OPCIONES_SI_NO"
+        no-caps
+        unelevated
+        spread
+        toggle-color="primary"
+        color="dg-fondo-panel"
+        text-color="dg-texto"
+        role="group"
+        class="cliente-portales__opciones control-touch boton-presionable"
+        :aria-labelledby="`${prefijo}-imss`"
+        :disable="guardando"
+        @update:model-value="cambio"
+      />
+      <p v-if="estado.descargarImss === true" class="form-help" role="status">
+        La descarga diaria entrará a su Buzón IMSS con la e.firma de la empresa y generará una
+        opinión nueva a su nombre. Elige «Sí» solo si tienes su permiso.
+      </p>
+    </section>
+
+    <section
       v-for="bloque in bloques"
       :key="bloque.portal"
       class="cliente-portales__bloque"
@@ -57,7 +85,7 @@
         <span :id="`${prefijo}-repse`" class="form-label">¿Requiere REPSE?</span>
         <q-btn-toggle
           v-model="estado.requiere"
-          :options="OPCIONES_DE_REPSE"
+          :options="OPCIONES_SI_NO"
           no-caps
           unelevated
           spread
@@ -352,7 +380,7 @@ const emit = defineEmits(['cambio'])
 const estado = props.portales.estado
 const visibles = reactive({})
 
-const OPCIONES_DE_REPSE = [
+const OPCIONES_SI_NO = [
   { label: 'Sí', value: true },
   { label: 'No', value: false },
   { label: 'Por definir', value: null },

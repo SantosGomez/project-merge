@@ -822,6 +822,7 @@ describe('rebanada 56e: consolidar clientes repetidos', () => {
       await query('DELETE FROM proyectos WHERE nombre = ?', [nombreProyecto]);
       await query("DELETE FROM sat_revisiones WHERE folio_32d = ?", [`zz_test_${SUFIJO}`]);
       await query('DELETE FROM sat_solicitudes_efirma WHERE nombre_cliente = ?', [`zz_test_ ${SUFIJO}`]);
+      await query("DELETE FROM imss_opiniones WHERE rfc = 'ZZT010101AAA'");
       if (nombresUsados.length) {
         await query(`DELETE FROM clientes WHERE nombre IN (${nombresUsados.map(() => '?').join(', ')})`, nombresUsados);
       }
@@ -854,16 +855,23 @@ describe('rebanada 56e: consolidar clientes repetidos', () => {
         ])
       ).insertId;
 
+      const opinionImss = (
+        await query("INSERT INTO imss_opiniones (rfc, cliente_id, dia, fecha_consulta, archivo) VALUES ('ZZT010101AAA', ?, CURDATE(), NOW(), 'zz/x.pdf')", [
+          par.fusionar,
+        ])
+      ).insertId;
+
       await fusionarPar(par);
 
       const duenoDe = async (tabla, id) => (await query(`SELECT cliente_id FROM ${tabla} WHERE id = ?`, [id]))[0].cliente_id;
       assert.deepStrictEqual(
         {
+          opinionImss: await duenoDe('imss_opiniones', opinionImss),
           proyecto: await duenoDe('proyectos', proyecto),
           revision: await duenoDe('sat_revisiones', revision),
           solicitud: await duenoDe('sat_solicitudes_efirma', solicitud),
         },
-        { proyecto: par.conservar, revision: par.conservar, solicitud: par.conservar }
+        { opinionImss: par.conservar, proyecto: par.conservar, revision: par.conservar, solicitud: par.conservar }
       );
       for (const [tabla, id] of [['proyectos', proyecto], ['sat_revisiones', revision]]) {
         const [fila] = await query(`SELECT DATE_FORMAT(actualizado_en, '%Y-%m-%d') AS dia FROM ${tabla} WHERE id = ?`, [id]);
@@ -994,6 +1002,30 @@ describe('rebanada 56e: consolidar clientes repetidos', () => {
           etiqueta
         );
         assert.strictEqual(lineas.some((linea) => linea.includes('requiere_repse')), avisa, `${etiqueta}: aviso de marca descartada`);
+      }
+    });
+
+    test('la marca de la descarga del IMSS pasa al conservado, que gana si las dos están definidas', async () => {
+      for (const [etiqueta, propia, ajena, queda, avisa] of [
+        ['IMSS HEREDA', null, 1, 1, false],
+        ['IMSS SIN FILA', undefined, 1, 1, false],
+        ['IMSS NO', 0, 1, 0, true],
+        ['IMSS PROPIA', 1, undefined, 1, false],
+      ]) {
+        const par = await crearPar(etiqueta, {}, {});
+        for (const [clienteId, requiere] of [[par.conservar, propia], [par.fusionar, ajena]]) {
+          if (requiere !== undefined) await query('INSERT INTO imss_clientes (cliente_id, requiere) VALUES (?, ?)', [clienteId, requiere]);
+        }
+        const lineas = [];
+        const restaurar = configurarSalida((linea) => lineas.push(String(linea)));
+        try {
+          await fusionarPar(par);
+        } finally {
+          restaurar();
+        }
+        const filas = await query('SELECT cliente_id, requiere FROM imss_clientes WHERE cliente_id IN (?, ?)', [par.conservar, par.fusionar]);
+        assert.deepStrictEqual(filas.map((f) => [f.cliente_id, f.requiere]), [[par.conservar, queda]], etiqueta);
+        assert.strictEqual(lineas.some((linea) => linea.includes('descarga_imss')), avisa, etiqueta);
       }
     });
 

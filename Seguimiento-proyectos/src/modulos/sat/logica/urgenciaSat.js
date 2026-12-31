@@ -13,6 +13,10 @@ const ETIQUETAS_OPINION = {
   sin_obligaciones: 'Sin obligaciones',
   no_inscrito: 'No inscrito',
   pendiente: 'Pendiente',
+  // Opinión del IMSS (rebanada 204b)
+  positiva: 'Positiva',
+  negativa: 'Negativa',
+  sin_opinion: 'Sin opinión',
 }
 const CLASES_OPINION = {
   positivo: 'bg-dg-exito-fondo text-dg-exito',
@@ -20,6 +24,9 @@ const CLASES_OPINION = {
   sin_obligaciones: 'bg-dg-info-fondo text-dg-info-texto',
   no_inscrito: 'bg-dg-info-fondo text-dg-info-texto',
   pendiente: 'bg-dg-aviso-fondo text-dg-aviso-texto',
+  positiva: 'bg-dg-exito-fondo text-dg-exito',
+  negativa: 'bg-dg-error-fondo text-dg-error',
+  sin_opinion: 'bg-dg-info-fondo text-dg-info-texto',
 }
 export const etiquetaOpinion = (valor) => ETIQUETAS_OPINION[valor] ?? valor
 export const claseOpinion = (valor) => CLASES_OPINION[valor]

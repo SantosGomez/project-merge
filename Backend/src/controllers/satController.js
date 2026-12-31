@@ -175,4 +175,6 @@ module.exports = {
   historialCliente,
   descargarPdfDeRevision,
   normalizarRevision,
+  RFC,
+  enviarPdf,
 };

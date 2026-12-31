@@ -233,6 +233,14 @@ const MATRIZ = [
   ['GET', '/sat/clientes/:x/pdf/:x', [ADMIN]],
   ['GET', '/sat/clientes/:x/revisiones', [ADMIN]],
   ['GET', '/sat/revisiones/:x/pdf/:x', [ADMIN]],
+  // 204b: opinión del IMSS (lo prueba imssOpiniones.test.js)
+  ['GET', '/sat/motor/imss', [ADMIN]],
+  ['POST', '/sat/motor/imss', [ADMIN], {}],
+  ['GET', '/sat/imss', [ADMIN]],
+  ['GET', '/sat/imss/clientes/:x', [ADMIN]],
+  ['PATCH', '/sat/imss/clientes/:x', [ADMIN], {}],
+  ['GET', '/sat/imss/:x', [ADMIN]],
+  ['GET', '/sat/imss/opiniones/:x/pdf', [ADMIN]],
   ['POST', '/sat/importar/revisiones', [ADMIN], {}],
   ['PUT', '/sat/importar/revisiones/:x/pdf/:x', [ADMIN], {}],
   ['GET', '/sat/motor/estado', [ADMIN]],
@@ -337,8 +345,12 @@ const SIN_TOKEN = [
   ['POST', '/sat/buzon/accesos/:id/resultado'],
   // 202b: la PC del motor lee el periodo en el portal del REPSE
   ['GET', '/sat/buzon/repse'],
+  ['GET', '/sat/buzon/imss'],
+  ['POST', '/sat/buzon/imss/:clienteId/resultado'],
   ['POST', '/sat/buzon/repse/:clienteId/padron'],
   ['POST', '/sat/buzon/repse/:clienteId/resultado'],
+  // 204b: la PC del motor envía la opinión del IMSS
+  ['PUT', '/sat/buzon/imss'],
 ];
 // Endpoints que dejan pasar a quien aún debe crear su contraseña.
 const PERMITEN_CAMBIO_PENDIENTE = [

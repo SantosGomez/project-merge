@@ -33,6 +33,7 @@ const efirmaVacia = () => ({
 
 const estadoInicial = () => ({
   requiere: null,
+  descargarImss: null,
   efirmaSat: null,
   accesos: [],
   quitados: [],
@@ -63,16 +64,19 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
   const estado = reactive(estadoInicial())
   const puedeRepse = computed(() => nivelEn(sesion, 'sat', 'repse') === 'edicion')
   const puedeEfirma = computed(() => nivelEn(sesion, 'sat', 'efirma') === 'edicion')
-  const visible = computed(() => puedeRepse.value || puedeEfirma.value)
+  const puedeImss = computed(() => nivelEn(sesion, 'sat', 'monitoreo') === 'edicion')
+  const visible = computed(() => puedeRepse.value || puedeEfirma.value || puedeImss.value)
   const accesosBloqueados = computed(() => !estado.llave)
 
-  // «¿Requiere REPSE?» guardado; undefined mientras no se sepa (no se sobrescribe lo que no se pudo leer).
-  const guardado = reactive({ requiere: undefined })
+  // «¿Requiere REPSE?» y «¿Descargar opinión del IMSS?» guardados; undefined mientras no se sepa (no se sobrescribe lo que no se pudo leer).
+  const guardado = reactive({ requiere: undefined, descargarImss: undefined })
   let apertura = 0
   let siguienteClave = 1
 
   const repseCargado = computed(() => guardado.requiere !== undefined)
   const repseCambio = () => repseCargado.value && estado.requiere !== guardado.requiere
+  const imssCargado = computed(() => guardado.descargarImss !== undefined)
+  const imssCambio = () => imssCargado.value && estado.descargarImss !== guardado.descargarImss
 
   /**
    * Si se piden los archivos de una e.firma: al reemplazarla o si no hay una guardada. La del REPSE, además, solo si lo
@@ -93,6 +97,7 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
   const hayCambios = computed(
     () =>
       repseCambio() ||
+      imssCambio() ||
       estado.quitados.length > 0 ||
       estado.registros.some(escrito) ||
       efirmasPorGuardar().length > 0,
@@ -101,6 +106,7 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
   const limpiar = () => {
     apertura += 1
     guardado.requiere = undefined
+    guardado.descargarImss = undefined
     Object.assign(estado, estadoInicial())
   }
 
@@ -136,6 +142,12 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
         estado.efirmaSat = repse.efirma_sat
         guardado.requiere = repse.requiere
       }
+      if (puedeImss.value && !imssCargado.value) {
+        const { requiere } = await servicio.obtenerDescargaImss(clienteId)
+        if (mia !== apertura) return
+        estado.descargarImss = requiere
+        guardado.descargarImss = requiere
+      }
       if (puedeEfirma.value) {
         const accesos = await servicio.listarAccesos(clienteId)
         if (mia === apertura) estado.accesos = accesos
@@ -152,7 +164,10 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
   const abrir = async (clienteId) => {
     limpiar()
     if (!visible.value) return
-    if (!clienteId) guardado.requiere = null
+    if (!clienteId) {
+      guardado.requiere = null
+      if (puedeImss.value) guardado.descargarImss = null
+    }
     await Promise.all([
       clienteId ? cargarDatos(clienteId) : null,
       puedeEfirma.value ? cargarLlave() : null,
@@ -263,6 +278,11 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
         await servicio.fijarRequiereRepse(clienteId, requiere)
         guardado.requiere = requiere
       }
+      if (imssCambio()) {
+        const { descargarImss } = estado
+        await servicio.fijarDescargaImss(clienteId, descargarImss)
+        guardado.descargarImss = descargarImss
+      }
       for (const id of [...estado.quitados]) {
         try {
           await servicio.quitarAcceso(clienteId, id)
@@ -307,6 +327,7 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
     accesosBloqueados,
     hayCambios,
     repseCargado,
+    imssCargado,
     pideEfirma,
     abrir,
     limpiar,

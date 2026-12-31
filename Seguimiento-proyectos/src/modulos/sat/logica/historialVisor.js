@@ -6,7 +6,7 @@ const momento = (rev) => new Date(String(rev.fechaRevision ?? '').replace(' ', '
  * Deja una revisión por día: la primera que obtuvo el documento. Las demás corridas del día no lo vuelven a
  * descargar y guardan el mismo archivo, así que repetirlas no aporta nada.
  * @param {Array<Object>} historial - Revisiones de un cliente; se conserva su orden.
- * @param {'tieneConstancia'|'tieneOpinion'} claveTiene - Documento que se consulta.
+ * @param {'tieneConstancia'|'tieneOpinion'|'tieneImss'} claveTiene - Documento que se consulta.
  */
 export const primerIntentoDelDia = (historial, claveTiene) => {
   // Una fecha ilegible no se puede agrupar: se deja ver.
@@ -29,7 +29,8 @@ const enMinusculas = (valor) => String(valor).trim().toLocaleLowerCase('es')
 const DATOS = [
   {
     leer: (rev) => enMinusculas(etiquetaOpinion(rev.opinionResultado || '')),
-    texto: (antes, ahora) => `Opinión 32-D: de ${antes} a ${ahora}`,
+    texto: (antes, ahora, claveTiene) =>
+      `Opinión ${claveTiene === 'tieneImss' ? 'IMSS' : '32-D'}: de ${antes} a ${ahora}`,
   },
   {
     leer: (rev) => (rev.estatus && rev.estatus !== '—' ? enMinusculas(rev.estatus) : ''),
@@ -48,7 +49,7 @@ const DATOS = [
 /**
  * Un registro por día con `cambios`: los textos de lo que cambió frente al último dato conocido de días anteriores.
  * @param {Array<Object>} historial - Revisiones de la más reciente a la más antigua.
- * @param {'tieneConstancia'|'tieneOpinion'} claveTiene
+ * @param {'tieneConstancia'|'tieneOpinion'|'tieneImss'} claveTiene
  */
 export const historialConCambios = (historial, claveTiene) => {
   const conocidos = DATOS.map(() => '')
@@ -59,12 +60,58 @@ export const historialConCambios = (historial, claveTiene) => {
       DATOS.forEach(({ leer, texto }, i) => {
         const ahora = leer(rev)
         if (!ahora) return
-        if (conocidos[i] && conocidos[i] !== ahora) cambios.push(texto(conocidos[i], ahora))
+        if (conocidos[i] && conocidos[i] !== ahora)
+          cambios.push(texto(conocidos[i], ahora, claveTiene))
         conocidos[i] = ahora
       })
       return { ...rev, cambios }
     })
     .reverse()
+}
+
+const porNombre = (a, b) => (a.nombre || a.rfc).localeCompare(b.nombre || b.rfc, 'es')
+
+/**
+ * Marca con `tieneImss` a los clientes con opinión del IMSS y agrega a los que aún no tienen revisiones del SAT.
+ * @param {Array<Object>} delSat - Filas del resumen del SAT.
+ * @param {Array<{ rfc: string, nombre: string }>} delImss
+ */
+export const unirClientes = (delSat, delImss) => {
+  const conImss = new Set(delImss.filter((c) => c.conOpinion).map((c) => c.rfc))
+  const conSat = new Set(delSat.map((c) => c.rfc))
+  return [
+    ...delSat.map((c) => ({ ...c, tieneImss: conImss.has(c.rfc) })),
+    ...delImss.filter((c) => !conSat.has(c.rfc)).map((c) => ({ ...c, tieneImss: c.conOpinion })),
+  ].sort(porNombre)
+}
+
+const FALLAS_IMSS = {
+  rechazada:
+    'el IMSS rechazó la e.firma. La descarga diaria no la vuelve a usar hasta que se registre otra.',
+  captcha: 'el IMSS pidió un captcha o bloqueó la entrada automática.',
+  sin_activar:
+    'falta activar el Buzón IMSS o confirmar los medios de contacto, y eso lo hace el cliente. Se vuelve a probar los lunes.',
+  efirma: 'no hay una e.firma vigente en el equipo del motor. Regístrala en Monitoreo SAT.',
+  fuga: 'la página del IMSS se comportó de forma inesperada. La descarga diaria se detuvo por seguridad para todos: avisa a sistemas.',
+  portal: 'el portal del IMSS no respondió como se esperaba.',
+}
+
+/** Por qué falló el último intento de la descarga diaria del IMSS. `en` llega como `AAAA-MM-DD HH:mm:ss`. */
+export const textoFallaImss = ({ motivo, en }) => {
+  const [anio, mes, dia] = en.slice(0, 10).split('-')
+  return `Último intento, ${dia}-${mes}-${anio} ${en.slice(11, 16)}: ${FALLAS_IMSS[motivo] ?? 'no se pudo descargar la opinión.'}`
+}
+
+/** Marca con `conEfirma` a los clientes registrados en el motor y agrega a los que aún no tienen documentos. */
+export const agregarDelMotor = (clientes, delMotor) => {
+  const conEfirma = new Map(delMotor.filter((c) => c.metodo === 'efirma').map((c) => [c.rfc, c]))
+  const yaEstan = new Set(clientes.map((c) => c.rfc))
+  return [
+    ...clientes.map((c) => ({ ...c, conEfirma: conEfirma.has(c.rfc) })),
+    ...[...conEfirma.values()]
+      .filter((c) => !yaEstan.has(c.rfc))
+      .map(({ rfc, nombre }) => ({ rfc, nombre, conEfirma: true })),
+  ].sort(porNombre)
 }
 
 const MESES =

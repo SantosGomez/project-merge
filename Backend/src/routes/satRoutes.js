@@ -46,6 +46,7 @@ const {
   accesosParaMotor,
   resultadoDeAcceso,
 } = require('../controllers/portalesController');
+const imss = require('../controllers/imssController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 // Monitoreo SAT (rebanada 105). Va montado antes del parser global de 100 kb: lleva sus propios parsers
@@ -129,6 +130,18 @@ router.post('/buzon/accesos/:id/resultado', requiereClaveSat, express.json({ lim
 router.get('/buzon/repse', requiereClaveSat, asyncHandler(repseParaMotor));
 router.post('/buzon/repse/:clienteId/padron', requiereClaveSat, asyncHandler(padronParaMotor));
 router.post('/buzon/repse/:clienteId/resultado', requiereClaveSat, express.json({ limit: '1kb' }), asyncHandler(resultadoDeLectura));
+
+// Rebanada 204b: opinión del IMSS. La envía el lector con la clave; la ve quien ve los PDFs del SAT.
+router.put('/buzon/imss', requiereClaveSat, express.json({ limit: '10mb' }), asyncHandler(imss.recibirOpinion));
+router.get('/buzon/imss', requiereClaveSat, asyncHandler(imss.clientesParaMotor));
+router.post('/buzon/imss/:clienteId/resultado', requiereClaveSat, express.json({ limit: '1kb' }), asyncHandler(imss.recibirFalla));
+router.get('/imss/clientes/:clienteId', authenticateToken, editarMonitoreo, asyncHandler(imss.obtenerMarca));
+router.patch('/imss/clientes/:clienteId', authenticateToken, editarMonitoreo, express.json({ limit: '1kb' }), asyncHandler(imss.cambiarMarca));
+router.get('/motor/imss', authenticateToken, editarMonitoreo, asyncHandler(imss.estadoDelMotor));
+router.post('/motor/imss', authenticateToken, editarMonitoreo, express.json({ limit: '1kb' }), asyncHandler(imss.pedirOpinion));
+router.get('/imss', authenticateToken, verMonitoreo, asyncHandler(imss.listarClientes));
+router.get('/imss/:rfc', authenticateToken, verMonitoreo, asyncHandler(imss.historial));
+router.get('/imss/opiniones/:id/pdf', authenticateToken, verMonitoreo, asyncHandler(imss.descargarPdf));
 
 // Administración y ejecución del motor local de Python desde la app web (edición)
 router.get('/motor/estado', authenticateToken, editarMonitoreo, asyncHandler(obtenerEstado));

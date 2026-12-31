@@ -227,7 +227,7 @@ const routes = [
           requiereSesion: true,
           modulo: MODULOS.sat,
           seccion: 'monitoreo',
-          titulo: 'Visor de PDFs SAT',
+          titulo: 'Visor de PDFs',
         },
       },
       {
