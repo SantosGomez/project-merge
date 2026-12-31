@@ -20,6 +20,7 @@ La bitácora (_Sistema/Bitácora/imss_AAAAMM.log del Monitoreo SAT) solo lleva f
 Uso (con el Python del motor, con DELGROWFLOW_URL y SAT_API_KEY en el entorno):
   python imss_diario.py
   python imss_diario.py --solo RFC      un cliente marcado, aunque su e.firma tuviera un rechazo
+  python imss_diario.py --pedida        la pidió alguien en «Seguridad social»: va con todos los que no tienen opinión de hoy y lo avisa al terminar
 """
 
 import argparse
@@ -32,6 +33,7 @@ from datetime import datetime
 
 import leer_imss
 import leer_repse
+import pedidos
 import recoger_buzon
 from leer_repse import Detenido
 from repse_diario import Rechazos, dia_de_hoy
@@ -41,7 +43,8 @@ FALLAS_SEGUIDAS = 2
 TOPE = 35
 LIMITE_SEG = 100 * 60  # pasado este tiempo no empieza otro: la tarea corta a las 2 h y podría dejar una sesión abierta
 ESPERA_CANDADO_SEG = 5 * 60  # si alguien está usando el botón del visor, se espera a que termine
-COPIAS, COPIAS_A_MANO = "imss_diario", "imss_pruebas"
+# La variable separa las copias de una descarga local: enviarlas borra la de esta PC, y la de producción aún puede faltar por enviar.
+COPIAS, COPIAS_A_MANO = os.environ.get("IMSS_COPIAS") or "imss_diario", "imss_pruebas"
 SE_REINTENTAN = {"portal", "sin_guardar"}
 
 
@@ -168,8 +171,8 @@ def atender(app, estado, cliente, forzar):
     return *enviar(app, rfc, leer_imss.guardar(leido["pdf"], rfc, COPIAS), fecha, leido), True
 
 
-def correr(app, estado, clientes, forzar=False):
-    """Recorre los clientes. Devuelve True si no quedó nada pendiente."""
+def correr(app, estado, clientes, forzar=False, cuenta=None):
+    """Recorre los clientes. Devuelve True si no quedó nada pendiente. `cuenta` junta los resultados."""
     inicio, seguidas, bien, entro = time.monotonic(), 0, True, False
     for numero, elegido in enumerate(clientes, 1):
         if time.monotonic() - inicio >= LIMITE_SEG:
@@ -185,6 +188,8 @@ def correr(app, estado, clientes, forzar=False):
         resultado, texto, entro = atender(app, estado, cliente, forzar)
         anotar(f"{cliente['rfc']}: {texto}")
         bien = bien and resultado in ("ok", "omitido")
+        if cuenta is not None:
+            cuenta.append(resultado)
         if resultado in SE_REINTENTAN:
             estado.cambiar(fallaron=[*estado["fallaron"], cliente["rfc"]])
         if resultado not in ("ok", "omitido", "sin_guardar"):
@@ -205,9 +210,11 @@ def correr(app, estado, clientes, forzar=False):
     return bien
 
 
-def elegir(estado, clientes):
-    """A quién le toca en esta corrida."""
-    if estado["dia"] == hoy() and estado["completa"]:
+def elegir(estado, clientes, pedida=False):
+    """A quién le toca en esta corrida. Con `pedida`, a todos los que no tienen opinión de hoy."""
+    if pedida and estado["dia"] == hoy() and estado["captcha"]:
+        raise Detenido("El IMSS pidió un captcha hoy; se puede volver a pedir mañana.")
+    if not pedida and estado["dia"] == hoy() and estado["completa"]:
         fallaron = estado["fallaron"]
         estado.cambiar(fallaron=[])
         return [] if estado["captcha"] else [c for c in clientes if c["rfc"] in fallaron]
@@ -218,10 +225,10 @@ def elegir(estado, clientes):
     # Con más clientes que el tope, cada día se avanza un tope completo; con menos, solo cambia quién va primero.
     giro = dia_de_hoy(datetime.now().date()) * (TOPE if len(clientes) > TOPE else 1) % max(1, len(clientes))
     lunes = datetime.now().weekday() == 0
-    pendientes = [c for c in clientes[giro:] + clientes[:giro] if c["ultima"] != hoy() and (lunes or c["error"] != "sin_activar")]
+    pendientes = [c for c in clientes[giro:] + clientes[:giro] if c["ultima"] != hoy() and (pedida or lunes or c["error"] != "sin_activar")]
     if len(pendientes) > TOPE:
         anotar(f"IMSS: hay {len(pendientes)} clientes pendientes; en esta corrida van {TOPE}.")
-    return pendientes[:TOPE]
+    return pendientes
 
 
 def corrida(args):
@@ -235,29 +242,39 @@ def corrida(args):
         if not clientes:
             raise Detenido("Ese RFC no está marcado con «Sí» en ¿Descargar opinión del IMSS?.")
     else:
-        clientes = elegir(estado, clientes)
+        clientes = elegir(estado, clientes, args.pedida)
+    faltan = max(0, len(clientes) - TOPE)
+    clientes = clientes[:TOPE]
     anotar(f"IMSS: {len(clientes)} cliente(s) por revisar.")
-    bien = correr(app, estado, clientes, forzar=bool(solo))
-    if not solo:
+    cuenta = []
+    bien = correr(app, estado, clientes, forzar=bool(solo), cuenta=cuenta)
+    if not solo and not args.pedida:  # una pedida no gasta la corrida del día
         estado.cambiar(completa=True)
     anotar("IMSS: terminado." if bien else "IMSS: terminado con pendientes.")
-    return 0 if bien else 1
+    return (0 if bien else 1), pedidos.resumen(len(clientes), cuenta, faltan)
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(description="Descarga la opinión del IMSS de los clientes marcados «Sí».")
     p.add_argument("--solo", metavar="RFC", help="un cliente marcado, aunque su e.firma tuviera un rechazo")
+    p.add_argument("--pedida", action="store_true", help="la pidió alguien en la app: avisa al terminar")
     args = p.parse_args(argv)
+    codigo, resultado, mensaje = 1, "error", "La descarga se canceló en la PC."
     try:
         with leer_imss.candado(ESPERA_CANDADO_SEG):
-            return corrida(args)
+            codigo, mensaje = corrida(args)
+            resultado = "terminada"
     except Detenido as e:
+        mensaje = str(e)
         anotar(f"IMSS: no se pudo correr. {e}")
     except KeyboardInterrupt:
         print("Cancelado.")
     except Exception as e:
+        mensaje = "Falla inesperada en la PC. Avisa a sistemas."
         anotar(f"IMSS: falla inesperada ({type(e).__name__}).")
-    return 1
+    if args.pedida:
+        pedidos.avisar("imss", resultado, mensaje)
+    return codigo
 
 
 if __name__ == "__main__":

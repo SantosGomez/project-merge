@@ -47,6 +47,7 @@ const {
   resultadoDeAcceso,
 } = require('../controllers/portalesController');
 const imss = require('../controllers/imssController');
+const descargas = require('../controllers/satDescargasController');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 // Monitoreo SAT (rebanada 105). Va montado antes del parser global de 100 kb: lleva sus propios parsers
@@ -109,6 +110,13 @@ router.get('/descarga/orden', authenticateToken, editarMonitoreo, asyncHandler(o
 router.post('/descarga/orden', authenticateToken, editarMonitoreo, asyncHandler(crearOrden));
 router.get('/buzon/orden', requiereClaveSat, asyncHandler(ordenParaMotor));
 router.post('/buzon/orden/resultado', requiereClaveSat, express.json({ limit: '16kb' }), asyncHandler(resultadoOrden));
+
+// Rebanada 206: descargas del REPSE y del IMSS desde «Seguridad social». Entran con la e.firma de todos los marcados: exigen
+// edición de Monitoreo SAT, como la descarga del SAT.
+router.get('/descargas', authenticateToken, editarMonitoreo, asyncHandler(descargas.listarDescargas));
+router.post('/descargas/:tipo', authenticateToken, editarMonitoreo, asyncHandler(descargas.pedirDescarga));
+router.get('/buzon/descargas', requiereClaveSat, asyncHandler(descargas.descargasParaMotor));
+router.post('/buzon/descargas/:tipo/resultado', requiereClaveSat, express.json({ limit: '4kb' }), asyncHandler(descargas.resultadoDescarga));
 
 // Rebanada 189: REPSE (padrón público de la STPS). Consultar y marcar exigen edición de la sección «repse».
 const MENSAJE_SIN_PERMISO_REPSE = 'Sin permiso sobre REPSE: pide a un administrador que te dé acceso a esta sección';

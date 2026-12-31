@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  agregarDelMotor,
   historialConCambios,
   textoFallaImss,
   unirClientes,
@@ -126,47 +125,13 @@ test('la última falla se explica con su fecha y qué sigue', () => {
   assert.match(textoFallaImss({ motivo: 'zz_nuevo', en }), /no se pudo descargar la opinión\.$/)
 })
 
-test('el servicio pide la opinión al motor y consulta cómo va', async () => {
-  const llamadas = []
-  const responder = (...datos) => (llamadas.push(datos), { data: { enCurso: true } })
-  const servicio = crearSatService({
-    api: {
-      get: async (ruta) => responder('GET', ruta),
-      post: async (ruta, cuerpo) => responder('POST', ruta, cuerpo),
-    },
-  })
-  assert.equal((await servicio.pedirOpinionImss('ZZT010101AA1')).enCurso, true)
-  assert.equal((await servicio.obtenerPeticionImss()).enCurso, true)
-  assert.deepEqual(llamadas, [
-    ['POST', '/sat/motor/imss', { rfc: 'ZZT010101AA1' }],
-    ['GET', '/sat/motor/imss'],
-  ])
-})
-
-test('agrega a quien tiene e.firma en el motor aunque aún no tenga documentos', () => {
-  const lista = agregarDelMotor(
-    [
-      { rfc: 'ZZTB', nombre: 'Barco', tieneImss: true },
-      { rfc: 'ZZTC', nombre: 'Cerro' },
-    ],
-    [
-      { rfc: 'ZZTB', nombre: 'BARCO SA', metodo: 'efirma' },
-      { rfc: 'ZZTA', nombre: 'Árbol', metodo: 'efirma', activo: false },
-      { rfc: 'ZZTD', nombre: 'Dado', metodo: 'ciec' },
-    ],
-  )
-  assert.deepEqual(lista, [
-    { rfc: 'ZZTA', nombre: 'Árbol', conEfirma: true },
-    { rfc: 'ZZTB', nombre: 'Barco', tieneImss: true, conEfirma: true },
-    { rfc: 'ZZTC', nombre: 'Cerro', conEfirma: false },
-  ])
-})
-
 test('el visor ofrece la opinión del IMSS y su etiqueta', () => {
   const visor = readFileSync(
     new URL('../src/modulos/sat/pages/VisorSatPage.vue', import.meta.url),
     'utf8',
   )
   assert.match(visor, /opcion: 'Opinión IMSS'/)
+  // Es solo de consulta: la descarga se pide en «Seguridad social».
+  assert.doesNotMatch(visor, /Pedir opinión|PeticionImss|pedirOpinionImss/)
   assert.match(visor, /v-if="cliente\.tieneImss"[^>]*label="IMSS"/)
 })

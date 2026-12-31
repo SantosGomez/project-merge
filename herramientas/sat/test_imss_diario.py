@@ -39,6 +39,7 @@ class CorridaTest(unittest.TestCase):
         self.codigo_envio = 200
         self.al_entrar = lambda rfc: None
         self.clientes = [self.cliente(i) for i in range(3)]
+        self.pedida, self.avisos = {"id": "zz", "estado": "en_curso"}, []
 
     @staticmethod
     def cliente(i, **cambios):
@@ -47,6 +48,11 @@ class CorridaTest(unittest.TestCase):
     def llamar(self, base, clave, metodo, ruta, cuerpo=None):
         if (metodo, ruta) == ("GET", "/sat/buzon/imss"):
             return 200, [dict(c) for c in self.clientes]
+        if (metodo, ruta) == ("GET", "/sat/buzon/descargas"):
+            return 200, {"repse": None, "imss": self.pedida}
+        if ruta == "/sat/buzon/descargas/imss/resultado":
+            self.avisos.append((cuerpo["id"], cuerpo["estado"], cuerpo["mensaje"]))
+            return 200, None
         if metodo == "PUT":
             if not cuerpo:
                 return 400, None
@@ -254,6 +260,47 @@ class CorridaTest(unittest.TestCase):
             self.assertEqual(self.correr(), (1, []))
         (self.carpeta / "imss_diario.json").write_text("[", encoding="utf-8")
         self.assertEqual(self.correr(), (1, []))
+
+    def test_una_pedida_va_con_los_que_faltan_hoy_y_avisa_como_termino(self):
+        self.correr()
+        self.assertEqual(self.avisos, [], "la diaria no avisa")
+        self.clientes.append(self.cliente(3, error="sin_activar"))  # se marcó después de la diaria, y hoy no es lunes
+        self.assertEqual(self.correr("--pedida"), (0, [RFCS[3]]))
+        self.assertEqual(self.avisos.pop(), ("zz", "terminada", "1 de 1 cliente guardado."))
+        self.correr("--pedida")
+        self.assertEqual(self.avisos.pop()[1:], ("terminada", "No había clientes por descargar."))
+
+    def test_una_pedida_con_mas_clientes_que_el_tope_dice_cuantos_quedan(self):
+        with mock.patch.object(imss_diario, "TOPE", 2):
+            self.correr("--pedida")
+        self.assertEqual(self.avisos.pop()[2], "2 de 2 clientes guardados. Queda 1 por descargar: vuelve a pedirla.")
+
+    def test_una_descarga_local_no_usa_ni_borra_las_copias_de_produccion(self):
+        produccion = self.carpeta / "imss_diario"
+        produccion.mkdir()
+        (produccion / f"{RFCS[0]}_IMSS_20270105_093000.pdf").write_bytes(b"%PDF-zz")
+        with mock.patch.object(imss_diario, "COPIAS", "imss_diario_local"):
+            self.assertIn(RFCS[0], self.correr("--pedida")[1])
+        self.assertEqual((len(self.copias()), self.copias("imss_diario_local")), (1, []))
+
+    def test_una_pedida_no_gasta_la_corrida_del_dia(self):
+        self.portal[RFCS[0]] = Detenido("caído", "sin_activar")
+        self.correr("--pedida")
+        self.assertRegex(self.avisos.pop()[2], r"^2 de 3 clientes guardados\. ")
+        self.clientes.append(self.cliente(3))
+        self.assertIn(RFCS[3], self.correr()[1])
+
+    def test_una_pedida_respeta_el_rechazo_y_el_captcha_del_dia(self):
+        self.clientes = self.clientes[:1]
+        self.portal[RFCS[0]] = Detenido("no", "rechazada")
+        self.correr("--pedida")
+        self.assertEqual(self.correr("--pedida")[1], [])
+        self.portal[RFCS[1]] = Detenido("captcha", "captcha")
+        self.clientes = [self.cliente(1)]
+        self.correr("--pedida")
+        self.assertEqual(self.correr("--pedida"), (1, []))
+        self.assertEqual(self.avisos[-1][1], "error")
+        self.assertIn("captcha", self.avisos[-1][2])
 
     def test_solo_con_un_rfc_sin_marcar_no_entra(self):
         self.assertEqual(self.correr("--solo", RFCS[3]), (1, []))

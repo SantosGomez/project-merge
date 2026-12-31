@@ -9,6 +9,9 @@
       </p>
     </header>
 
+    <!-- Entra a los portales con las e.firmas: pide el mismo permiso que la descarga del SAT. -->
+    <DescargasPortales v-if="puedeDescargar" @terminada="cargar({ silencioso: true })" />
+
     <ErrorState
       v-if="errorCarga"
       :detail="errorCarga.mensaje ?? 'la lista de clientes.'"
@@ -212,6 +215,7 @@ import { useQuasar } from 'quasar'
 import ErrorState from '../../../components/ErrorState.vue'
 import CeldaImss from '../components/CeldaImss.vue'
 import CeldaRepse from '../components/CeldaRepse.vue'
+import DescargasPortales from '../components/DescargasPortales.vue'
 import RepseDetalleDialog from '../components/RepseDetalleDialog.vue'
 import { avisoEfirma } from '../logica/estadoRepse.js'
 import {
@@ -224,10 +228,11 @@ import { consultarRepse, obtenerRepse } from '../../../services/satService.js'
 import { useSessionStore } from '../../../stores/session.js'
 import { nivelEn } from '../../../utils/permisos.js'
 
-/* «Seguridad social» (rebanada 205): solo consulta, una columna por documento. A quién se le revisa se cambia en el cliente. */
+/* «Seguridad social» (rebanada 205): una columna por documento, y los botones para descargarlos (206). A quién se le revisa se cambia en el cliente. */
 const $q = useQuasar()
 const session = useSessionStore()
 const puedeEditar = computed(() => nivelEn(session, 'sat', 'repse') === 'edicion')
+const puedeDescargar = computed(() => nivelEn(session, 'sat', 'monitoreo') === 'edicion')
 const puedeConsultar = (fila) => puedeEditar.value && fila.requiere === true && fila.consultable
 // El aviso habla de la renovación del REPSE: sin REPSE no aplica.
 const avisoDe = (fila) => (fila.requiere === true ? avisoEfirma(fila) : null)

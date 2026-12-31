@@ -256,6 +256,9 @@ const MATRIZ = [
   ['GET', '/sat/efirma/solicitudes', [ADMIN]],
   ['POST', '/sat/efirma/solicitudes', [ADMIN], {}],
   ['DELETE', '/sat/efirma/solicitudes/:x', [ADMIN]],
+  // 206: descargas de portales; con un portal que no existe el POST da 404
+  ['GET', '/sat/descargas', [ADMIN]],
+  ['POST', '/sat/descargas/:x', [ADMIN], {}],
   // 189: REPSE (el id no existe: la consulta responde 404 sin llamar al portal)
   ['GET', '/sat/repse', [ADMIN]],
   ['POST', '/sat/repse/:x/consultar', [ADMIN], {}],
@@ -340,6 +343,9 @@ const SIN_TOKEN = [
   // 174: la PC del motor recoge la orden de descarga y reporta
   ['GET', '/sat/buzon/orden'],
   ['POST', '/sat/buzon/orden/resultado'],
+  // 206: la PC del motor recoge las descargas del REPSE y del IMSS y reporta
+  ['GET', '/sat/buzon/descargas'],
+  ['POST', '/sat/buzon/descargas/:tipo/resultado'],
   // 201: la PC del motor recoge los accesos a portales y reporta
   ['GET', '/sat/buzon/accesos'],
   ['POST', '/sat/buzon/accesos/:id/resultado'],

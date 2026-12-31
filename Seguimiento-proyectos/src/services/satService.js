@@ -146,6 +146,20 @@ export const crearSatService = (opciones = {}) => {
     return data.orden
   }
 
+  /** GET /sat/descargas: por portal, cuántos clientes entran y en qué va su última descarga. */
+  const obtenerDescargasPortal = async () => {
+    const { data } = await api.get('/sat/descargas')
+    if (!data?.repse || !data?.imss) throw crearErrorInesperado('las descargas de portales')
+    return data
+  }
+
+  /** POST /sat/descargas/:tipo: pide la descarga de todos los marcados «Sí» en `repse` o `imss`. */
+  const pedirDescargaPortal = async (tipo) => {
+    const { data } = await api.post(`/sat/descargas/${tipo}`, {})
+    if (!data?.orden) throw crearErrorInesperado('la descarga del portal')
+    return data.orden
+  }
+
   /** GET /sat/efirma/llave-publica: llave (PEM) con la que el navegador cifra la e.firma. */
   const obtenerLlavePublicaEfirma = async () => {
     const { data } = await api.get('/sat/efirma/llave-publica')
@@ -203,12 +217,6 @@ export const crearSatService = (opciones = {}) => {
   /** PATCH /sat/imss/clientes/:clienteId: true, false o null. */
   const fijarDescargaImss = async (clienteId, requiere) =>
     (await api.patch(`/sat/imss/clientes/${clienteId}`, { requiere })).data
-
-  /** GET /sat/motor/imss: `{ disponible, enCurso, rfc, guardada, mensaje }` de la última petición. */
-  const obtenerPeticionImss = async () => (await api.get('/sat/motor/imss')).data
-
-  /** POST /sat/motor/imss: el motor de esta PC entra al Buzón IMSS y guarda la opinión de hoy. */
-  const pedirOpinionImss = async (rfc) => (await api.post('/sat/motor/imss', { rfc })).data
 
   /** GET /sat/repse: clientes de la cartera con su último resultado del padrón. */
   const obtenerRepse = async () => {
@@ -279,6 +287,8 @@ export const crearSatService = (opciones = {}) => {
     detenerMotor,
     obtenerOrdenDescarga,
     ordenarDescarga,
+    obtenerDescargasPortal,
+    pedirDescargaPortal,
     obtenerLlavePublicaEfirma,
     crearSolicitudEfirma,
     listarSolicitudesEfirma,
@@ -288,8 +298,6 @@ export const crearSatService = (opciones = {}) => {
     obtenerPdfImss,
     obtenerDescargaImss,
     fijarDescargaImss,
-    obtenerPeticionImss,
-    pedirOpinionImss,
   }
 }
 
@@ -310,6 +318,8 @@ export const ejecutarMotor = servicioPorDefecto.ejecutarMotor
 export const detenerMotor = servicioPorDefecto.detenerMotor
 export const obtenerOrdenDescarga = servicioPorDefecto.obtenerOrdenDescarga
 export const ordenarDescarga = servicioPorDefecto.ordenarDescarga
+export const obtenerDescargasPortal = servicioPorDefecto.obtenerDescargasPortal
+export const pedirDescargaPortal = servicioPorDefecto.pedirDescargaPortal
 export const obtenerLlavePublicaEfirma = servicioPorDefecto.obtenerLlavePublicaEfirma
 export const crearSolicitudEfirma = servicioPorDefecto.crearSolicitudEfirma
 export const listarSolicitudesEfirma = servicioPorDefecto.listarSolicitudesEfirma
@@ -319,8 +329,6 @@ export const obtenerHistorialImss = servicioPorDefecto.obtenerHistorialImss
 export const obtenerPdfImss = servicioPorDefecto.obtenerPdfImss
 export const obtenerDescargaImss = servicioPorDefecto.obtenerDescargaImss
 export const fijarDescargaImss = servicioPorDefecto.fijarDescargaImss
-export const obtenerPeticionImss = servicioPorDefecto.obtenerPeticionImss
-export const pedirOpinionImss = servicioPorDefecto.pedirOpinionImss
 export const obtenerRepse = servicioPorDefecto.obtenerRepse
 export const consultarRepse = servicioPorDefecto.consultarRepse
 export const fijarRequiereRepse = servicioPorDefecto.fijarRequiereRepse

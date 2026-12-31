@@ -43,6 +43,7 @@ class CorridaTest(unittest.TestCase):
         self.copias = {}
         self.clientes = [{"clienteId": i, "rfc": rfc, "accesoId": None} for i, rfc in enumerate(RFCS, 1)]
         self.codigo_resultado = 200
+        self.pedida, self.avisos = {"id": "zz", "estado": "en_curso"}, []
 
     @staticmethod
     def datos(rfc, efirma=None):
@@ -52,6 +53,11 @@ class CorridaTest(unittest.TestCase):
     def llamar(self, base, clave, metodo, ruta, cuerpo=None):
         if ruta == "/sat/buzon/repse":
             return (200, self.clientes) if isinstance(self.clientes, list) else (self.clientes, None)
+        if ruta == "/sat/buzon/descargas":
+            return 200, {"repse": self.pedida, "imss": None}
+        if ruta == "/sat/buzon/descargas/repse/resultado":
+            self.avisos.append((cuerpo["id"], cuerpo["estado"], cuerpo["mensaje"]))
+            return 200, None
         cliente, accion = ruta.split("/")[-2:]
         rfc = RFCS[int(cliente) - 1]
         if accion == "padron":
@@ -172,6 +178,31 @@ class CorridaTest(unittest.TestCase):
                                     capture_output=True, env={**os.environ, "BUZON_SERVICIO_ACCESOS": variable}).stdout
             self.assertEqual(salida, esperado)
 
+    def test_solo_una_pedida_avisa_como_termino(self):
+        self.correr()
+        self.assertEqual(self.avisos, [])
+        del self.del_sat[RFCS[0]]
+        self.correr("--pedida")
+        self.assertRegex(self.avisos.pop()[2], r"^2 de 3 clientes guardados\. ")
+        self.clientes = 500
+        self.correr("--pedida")
+        self.assertEqual(self.avisos.pop()[:2], ("zz", "error"))
+        self.pedida = None  # nadie la tiene en curso: no hay qué cerrar
+        self.correr("--pedida")
+        self.assertEqual(self.avisos, [])
+
+    def test_tras_un_captcha_no_se_vuelve_a_entrar_ese_dia(self):
+        self.portal = {RFCS[0]: Detenido("x", "captcha")}
+        self.correr("--pedida")
+        self.assertIn("captcha", self.avisos.pop()[2])
+        for argumentos in (("--pedida",), ()):
+            self.assertEqual((self.correr(*argumentos), self.entradas), (1, []))
+        self.assertEqual(self.avisos.pop()[1], "error")
+        self.portal = {}
+        self.assertEqual((self.correr("--solo", RFCS[0]), self.entradas), (0, RFCS[:1]))
+        (self.carpeta / "repse_captcha.txt").write_text("2020-01-01", encoding="utf-8")
+        self.assertEqual(self.correr(), 0)
+
     def test_no_corren_dos_a_la_vez(self):
         with mock.patch.object(self.comun, "datos_locales", return_value=self.carpeta), repse_diario.candado():
             self.assertEqual((self.correr(), self.entradas), (1, []))
@@ -204,6 +235,7 @@ class CorridaTest(unittest.TestCase):
         self.assertNotIn("faltaron", self.bitacora.splitlines()[-1])
         self.portal = {RFCS[0]: Detenido("x", "captcha")}
         self.assertEqual((self.correr(), self.entradas), (1, RFCS[:1]))
+        (self.carpeta / "repse_captcha.txt").unlink()  # al día siguiente
         self.portal = {}
         self.padron = {rfc: leer_repse.recoger_buzon.ErrorDeRed("sin conexión") for rfc in RFCS[:2]}
         self.assertEqual((self.correr(), self.entradas), (1, []))

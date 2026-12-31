@@ -86,10 +86,13 @@ async function cambiarMarca(req, res) {
 
 const GENERICOS = ['XAXX010101000', 'XEXX010101000'];
 
+/** Los marcados «Sí» con un RFC que se puede consultar. */
+const marcadosParaMotor = async () =>
+  (await ImssModel.listarParaMotor()).filter(({ rfc }) => RFC.test(rfc) && !GENERICOS.includes(rfc));
+
 /** GET /sat/buzon/imss — Clientes marcados «Sí», para la PC del motor. */
 async function clientesParaMotor(req, res) {
-  const clientes = await ImssModel.listarParaMotor();
-  return res.status(200).json(clientes.filter(({ rfc }) => RFC.test(rfc) && !GENERICOS.includes(rfc)));
+  return res.status(200).json(await marcadosParaMotor());
 }
 
 const FALLAS = ['rechazada', 'captcha', 'sin_activar', 'efirma', 'portal', 'fuga'];
@@ -167,6 +170,7 @@ module.exports = {
   descargarPdf,
   obtenerMarca,
   cambiarMarca,
+  marcadosParaMotor,
   clientesParaMotor,
   recibirFalla,
 };

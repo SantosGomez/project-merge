@@ -102,18 +102,6 @@ export const textoFallaImss = ({ motivo, en }) => {
   return `Último intento, ${dia}-${mes}-${anio} ${en.slice(11, 16)}: ${FALLAS_IMSS[motivo] ?? 'no se pudo descargar la opinión.'}`
 }
 
-/** Marca con `conEfirma` a los clientes registrados en el motor y agrega a los que aún no tienen documentos. */
-export const agregarDelMotor = (clientes, delMotor) => {
-  const conEfirma = new Map(delMotor.filter((c) => c.metodo === 'efirma').map((c) => [c.rfc, c]))
-  const yaEstan = new Set(clientes.map((c) => c.rfc))
-  return [
-    ...clientes.map((c) => ({ ...c, conEfirma: conEfirma.has(c.rfc) })),
-    ...[...conEfirma.values()]
-      .filter((c) => !yaEstan.has(c.rfc))
-      .map(({ rfc, nombre }) => ({ rfc, nombre, conEfirma: true })),
-  ].sort(porNombre)
-}
-
 const MESES =
   'Enero Febrero Marzo Abril Mayo Junio Julio Agosto Septiembre Octubre Noviembre Diciembre'.split(
     ' ',

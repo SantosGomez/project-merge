@@ -13,7 +13,7 @@ export const MENSAJE_CONFIRMAR_ORDEN =
 const dos = (n) => String(n).padStart(2, '0')
 
 /** ISO a «DD-MM-AAAA a las HH:mm» en hora local. */
-const momento = (iso) => {
+export const momento = (iso) => {
   const f = new Date(iso)
   return `${dos(f.getDate())}-${dos(f.getMonth() + 1)}-${f.getFullYear()} a las ${dos(f.getHours())}:${dos(f.getMinutes())}`
 }
@@ -40,7 +40,7 @@ const MESES = [
 const esLaborable = (fecha) => fecha.getDay() >= 1 && fecha.getDay() <= 5
 
 /** Cuándo se recogerá una orden: «en unos 5 minutos», «hoy a las 7:00» o «el martes 29 de diciembre a las 7:00». */
-const cuandoSeRecoge = (ahora) => {
+export const cuandoSeRecoge = (ahora) => {
   const minuto = ahora.getHours() * 60 + ahora.getMinutes()
   if (esLaborable(ahora) && minuto <= HORA_FIN * 60)
     return minuto < HORA_INICIO * 60 ? `hoy a las ${HORA_INICIO}:00` : 'en unos 5 minutos'

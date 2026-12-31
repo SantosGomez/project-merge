@@ -12,6 +12,7 @@ Cuándo se detiene:
   - Un cliente cuya e.firma rechazó el portal no vuelve a entrar hasta que cambie su .cer (o con --solo, a propósito).
   - Dos fallas o rechazos seguidos, un captcha o Delgrow Flow sin responder terminan la corrida; se sigue al día siguiente,
     empezando en otro cliente para que los mismos no dejen siempre fuera a los demás.
+  - Tras un captcha no se vuelve a entrar ese día (o con --solo, a propósito).
   - Nunca corren dos a la vez.
 
 La bitácora (_Sistema/Bitácora/repse_AAAAMM.log del Monitoreo SAT) solo lleva fecha, RFC y resultado.
@@ -20,6 +21,7 @@ Uso (con el Python del motor, con DELGROWFLOW_URL y SAT_API_KEY en el entorno):
   python repse_diario.py
   python repse_diario.py --solo RFC      un cliente, aunque su e.firma tuviera un rechazo
   python repse_diario.py --visible       con el navegador a la vista
+  python repse_diario.py --pedida        la pidió alguien en «Seguridad social»: al terminar lo avisa
 """
 
 import argparse
@@ -34,6 +36,7 @@ from contextlib import contextmanager
 from datetime import date, datetime
 
 import leer_repse
+import pedidos
 import recoger_accesos
 import recoger_buzon
 from leer_repse import Detenido
@@ -112,6 +115,12 @@ class Rechazos:
         os.replace(temporal, self.archivo)
 
 
+def archivo_de_captcha():
+    """Guarda el día del último captcha del portal."""
+    comun, _ = recoger_buzon.modulos_del_motor()
+    return comun.datos_locales() / "repse_captcha.txt"
+
+
 # ------------------------------------------------------------------------------------------------ corrida
 
 def leer_copia_de_portales(cliente):
@@ -169,8 +178,8 @@ def atender(app, cliente, rechazos, visible, forzar):
             rechazos.cambiar(datos, False)
 
 
-def correr(app, clientes, rechazos, visible=False, forzar=False, pausa=PAUSA_SEG):
-    """Recorre los clientes. Devuelve True si todos quedaron bien o no había nada que hacer con ellos."""
+def correr(app, clientes, rechazos, visible=False, forzar=False, pausa=PAUSA_SEG, cuenta=None):
+    """Recorre los clientes. Devuelve True si todos quedaron bien o no había nada que hacer con ellos. `cuenta` junta los resultados."""
     seguidas, bien, entro = 0, True, False
     for numero, cliente in enumerate(clientes, 1):
         if entro:
@@ -180,6 +189,10 @@ def correr(app, clientes, rechazos, visible=False, forzar=False, pausa=PAUSA_SEG
         forzar = False  # solo una vez, aunque haya dos clientes con ese RFC
         anotar(f"{cliente['rfc']}: {texto}")
         bien = bien and resultado in ("ok", "sin_registro")
+        if cuenta is not None:
+            cuenta.append(resultado)
+        if resultado == "captcha":
+            archivo_de_captcha().write_text(date.today().isoformat(), encoding="utf-8")
         if entro:  # quien no entró no dice nada del portal
             seguidas = 0 if resultado in ("ok", "sin_periodo") else seguidas + 1
         if resultado == "captcha" or seguidas == FALLAS_SEGUIDAS:
@@ -192,20 +205,30 @@ def main(argv=None):
     p = argparse.ArgumentParser(description="Lee el periodo de renovación del REPSE de los clientes marcados «Sí».")
     p.add_argument("--solo", metavar="RFC", help="un cliente, aunque su e.firma tuviera un rechazo")
     p.add_argument("--visible", action="store_true", help="con el navegador a la vista")
+    p.add_argument("--pedida", action="store_true", help="la pidió alguien en la app: avisa al terminar")
     args = p.parse_args(argv)
+    codigo, estado, mensaje = 1, "error", "La descarga se canceló en la PC."
     try:
         with candado():
-            return corrida(args)
+            codigo, mensaje = corrida(args)
+            estado = "terminada"
     except Detenido as e:
+        mensaje = str(e)
         anotar(f"REPSE: no se pudo correr. {e}")
     except KeyboardInterrupt:
         print("Cancelado.")
     except Exception as e:
+        mensaje = "Falla inesperada en la PC. Avisa a sistemas."
         anotar(f"REPSE: falla inesperada ({type(e).__name__}).")
-    return 1
+    if args.pedida:
+        pedidos.avisar("repse", estado, mensaje)
+    return codigo
 
 
 def corrida(args):
+    captcha = archivo_de_captcha()
+    if not args.solo and captcha.exists() and captcha.read_text(encoding="utf-8").strip() == date.today().isoformat():
+        raise Detenido("El portal del REPSE pidió un captcha hoy; se puede volver a pedir mañana.")
     app = leer_repse.App()
     if recoger_accesos.main([]):
         anotar("No se pudieron recoger los accesos de «Portales»; se sigue con los que ya hay.")
@@ -218,9 +241,10 @@ def corrida(args):
     giro = dia_de_hoy() % max(1, len(clientes))
     clientes = clientes[giro:] + clientes[:giro]
     anotar(f"REPSE: {len(clientes)} cliente(s) por revisar.")
-    bien = correr(app, clientes, Rechazos(), args.visible, forzar=bool(solo))
+    cuenta = []
+    bien = correr(app, clientes, Rechazos(), args.visible, forzar=bool(solo), cuenta=cuenta)
     anotar("REPSE: terminado." if bien else "REPSE: terminado con pendientes.")
-    return 0 if bien else 1
+    return (0 if bien else 1), pedidos.resumen(len(clientes), cuenta)
 
 
 if __name__ == "__main__":

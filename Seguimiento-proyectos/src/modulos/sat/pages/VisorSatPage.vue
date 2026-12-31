@@ -22,7 +22,7 @@
     <ErrorState
       v-if="errorResumen"
       :detail="errorResumen.mensaje ?? 'los clientes del monitoreo SAT.'"
-      @retry="iniciar"
+      @retry="cargarClientes"
     />
     <q-inner-loading :showing="cargandoClientes && !errorResumen" label="Cargando clientes…" />
 
@@ -128,18 +128,6 @@
               @click="mostrarHistorial = true"
             />
 
-            <q-btn
-              v-if="puedePedirImss"
-              outline
-              no-caps
-              color="dg-acento"
-              icon="cloud_download"
-              :label="peticionImss.enCurso ? 'Pidiendo al IMSS…' : 'Pedir opinión de hoy'"
-              :disable="peticionImss.enCurso"
-              class="control-touch boton-presionable"
-              @click="confirmarPeticionImss"
-            />
-
             <div v-if="!esMovil" class="visor-sat__acciones">
               <q-btn
                 outline
@@ -196,12 +184,6 @@
             <p class="text-dg-texto-secundario q-mt-none q-mb-md">
               Aún no se ha descargado {{ nombreTipo }} de
               {{ clienteActual?.nombre || rfcSeleccionado }}
-            </p>
-            <p
-              v-if="esImss && peticionImss.disponible && !puedePedirImss"
-              class="text-dg-texto-secundario q-mt-none q-mb-md"
-            >
-              Para pedirla desde aquí, registra su e.firma en Monitoreo SAT, con «Clientes e.firma».
             </p>
             <q-btn
               v-if="otroTipo"
@@ -296,24 +278,14 @@ import HistorialSat from '../components/HistorialSat.vue'
 import {
   TIPOS_PDF,
   listarClientesImss,
-  listarClientesMotor,
   obtenerHistorialCliente,
   obtenerHistorialImss,
   obtenerPdf,
   obtenerPdfDeRevision,
   obtenerPdfImss,
-  obtenerPeticionImss,
   obtenerResumen,
-  pedirOpinionImss,
 } from '../../../services/satService.js'
-import { useSessionStore } from '../../../stores/session.js'
-import { nivelEn } from '../../../utils/permisos.js'
-import {
-  agregarDelMotor,
-  historialConCambios,
-  textoFallaImss,
-  unirClientes,
-} from '../logica/historialVisor.js'
+import { historialConCambios, textoFallaImss, unirClientes } from '../logica/historialVisor.js'
 
 // Los documentos del visor. `tiene` es la marca que llevan el cliente y las filas de su historial.
 const TIPOS = {
@@ -599,88 +571,6 @@ const cargarClientes = async () => {
   }
 }
 
-// Pedir la opinión del IMSS con el motor de esta PC (rebanada 204b). Donde no hay motor, no se ofrece.
-const session = useSessionStore()
-const puedeEditar = computed(() => nivelEn(session, 'sat', 'monitoreo') === 'edicion')
-const peticionImss = ref({ disponible: false, enCurso: false })
-const puedePedirImss = computed(
-  () => esImss.value && peticionImss.value.disponible && Boolean(clienteActual.value?.conEfirma),
-)
-
-let esperaImss = null
-let desmontado = false
-const vigilarPeticionImss = () => {
-  clearTimeout(esperaImss)
-  if (!desmontado) esperaImss = setTimeout(consultarPeticionImss, 5000)
-}
-
-const consultarPeticionImss = async () => {
-  try {
-    peticionImss.value = await obtenerPeticionImss()
-  } catch {
-    // Un corte breve no cambia lo que hace el motor: se vuelve a preguntar.
-    return vigilarPeticionImss()
-  }
-  if (peticionImss.value.enCurso) return vigilarPeticionImss()
-  if (!desmontado) await mostrarResultadoImss(peticionImss.value)
-}
-
-const mostrarResultadoImss = async ({ rfc, guardada, mensaje }) => {
-  $q.notify({
-    type: guardada ? 'positive' : 'warning',
-    // Sin mensaje: el servidor se reinició y olvidó la petición, pero el motor pudo seguir.
-    message:
-      mensaje ??
-      'Se perdió el seguimiento de la petición al IMSS. Revisa el historial en unos minutos antes de pedirla otra vez.',
-    timeout: 10000,
-  })
-  if (!guardada) return
-  clientes.value = clientes.value.map((c) => (c.rfc === rfc ? { ...c, tieneImss: true } : c))
-  if (rfc !== rfcSeleccionado.value) return
-  await cargarHistorial(rfc)
-  if (rfc !== rfcSeleccionado.value || !esImss.value) return
-  revisionSeleccionada.value = 'vigente'
-  await cargarPdf()
-}
-
-const confirmarPeticionImss = () => {
-  const { rfc, nombre } = clienteActual.value
-  $q.dialog({
-    title: '¿Pedir la opinión al IMSS?',
-    message: `Se entrará al Buzón IMSS con la e.firma de ${nombre || rfc} y se generará una opinión nueva a su nombre. Continúa solo si tienes su permiso. Tarda unos 3 minutos: se abrirá Edge en la PC del motor; no lo cierres.`,
-    persistent: true,
-    transitionShow: 'dialogo-entra',
-    transitionHide: 'dialogo-sale',
-    transitionDuration: 220,
-    ok: { label: 'Pedir opinión', color: 'dg-acento', unelevated: true, noCaps: true },
-    cancel: { label: 'Cancelar', color: 'dg-acento', flat: true, noCaps: true },
-  }).onOk(async () => {
-    try {
-      peticionImss.value = await pedirOpinionImss(rfc)
-      vigilarPeticionImss()
-    } catch (error) {
-      $q.notify({
-        type: 'negative',
-        message: error?.mensaje ?? 'No se pudo pedir la opinión del IMSS. Inténtalo de nuevo.',
-      })
-    }
-  })
-}
-
-// Aparte de la lista: preguntar al motor tarda y, si falla, los PDFs se siguen consultando.
-const cargarMotor = async () => {
-  if (!puedeEditar.value) return
-  try {
-    peticionImss.value = await obtenerPeticionImss()
-    if (!peticionImss.value.disponible) return
-    if (peticionImss.value.enCurso) vigilarPeticionImss()
-    const { clientes: delMotor } = await listarClientesMotor()
-    clientes.value = agregarDelMotor(clientes.value, delMotor)
-  } catch {
-    // Sin motor no se ofrece el botón.
-  }
-}
-
 const descargarActual = () => {
   if (!pdfUrl.value || !rfcSeleccionado.value) return
   const enlace = document.createElement('a')
@@ -716,16 +606,8 @@ watch(revisionSeleccionada, (nuevo, anterior) => {
   }
 })
 
-const iniciar = async () => {
-  await cargarClientes()
-  await cargarMotor()
-}
-onMounted(iniciar)
-onBeforeUnmount(() => {
-  desmontado = true
-  clearTimeout(esperaImss)
-  liberarPdfUrl()
-})
+onMounted(cargarClientes)
+onBeforeUnmount(liberarPdfUrl)
 </script>
 
 <style scoped lang="scss">

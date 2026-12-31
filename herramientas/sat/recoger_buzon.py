@@ -13,6 +13,8 @@ Cada corrida (la tarea «DelGrow - Monitoreo SAT buzon» la lanza cada 5 minutos
      y lo vuelve a entregar cada hora. El motivo técnico queda en _Sistema/Bitácora/buzon_errores.log.
   5. Pregunta si hay una orden de descarga (GET /sat/buzon/orden, rebanada 174). Si la hay y el motor está
      libre, reporta que la inicia y lanza la tarea «DelGrow - Monitoreo SAT reintentos» (POST /sat/buzon/orden/resultado).
+  6. Pregunta si se pidió descargar el REPSE o el IMSS (GET /sat/buzon/descargas, rebanada 206) y lanza su tarea «a pedido»
+     (programar_pedidas.ps1), que avisa ella misma cómo terminó.
 
 FORMATO DE CIFRADO (lo que hace el navegador, 133d, con WebCrypto; todo en base64 estándar):
   - llave_publica: PEM SPKI RSA-3072 (GET /sat/efirma/llave-publica). En WebCrypto se importa con
@@ -69,6 +71,8 @@ MENSAJE_GENERICO = "No se pudo registrar la e.firma en el equipo del motor. Avis
 # Orden de descarga (rebanada 174). Nada de lo que manda el servidor entra en la línea de comandos.
 TAREA_REINTENTOS = "DelGrow - Monitoreo SAT reintentos"
 TAREA_DIARIA = "DelGrow - Monitoreo SAT diario"
+# Descargas de portales (rebanada 206): sin horario, solo se lanzan desde aquí.
+TAREAS_PEDIDAS = {"repse": "DelGrow - REPSE a pedido", "imss": "DelGrow - Opinion IMSS a pedido"}
 MENSAJE_LANZADA = "Descarga iniciada en la PC del despacho"
 MENSAJE_NO_LANZADA = "No se pudo iniciar la descarga en la PC del despacho. Avisa a sistemas."
 
@@ -362,6 +366,35 @@ def atender_orden(base, clave, lanzador):
     return 0
 
 
+def atender_descargas(base, clave, lanzador):
+    """Lanza la tarea de cada portal que se haya pedido. Devuelve el código de salida."""
+    codigo, pedidas = llamar(base, clave, "GET", "/sat/buzon/descargas")
+    if codigo == 404:  # el servidor aún no tiene esta versión
+        return 0
+    if codigo != 200 or not isinstance(pedidas, dict):
+        print(f"El servidor respondió {codigo} al pedir las descargas de portales.")
+        return 1
+    for portal, tarea in TAREAS_PEDIDAS.items():
+        pedida = pedidas.get(portal)
+        if not pedida or pedida["estado"] != "pendiente":
+            continue
+
+        def reportar(estado, mensaje):
+            cuerpo = {"id": pedida["id"], "estado": estado, "mensaje": mensaje}
+            return llamar(base, clave, "POST", f"/sat/buzon/descargas/{portal}/resultado", cuerpo)[0]
+
+        # Se reporta antes de lanzar: el programa solo cierra una descarga que ya esté en curso.
+        codigo = reportar("en_curso", MENSAJE_LANZADA)
+        if codigo != 200:
+            print(f"No se inició la descarga de {portal}: el servidor respondió {codigo}.")
+            continue
+        ok, _ = ejecutar_powershell(f"Start-ScheduledTask -TaskName '{tarea}' -ErrorAction Stop", lanzador)
+        if not ok:
+            reportar("error", MENSAJE_NO_LANZADA)
+        print(f"Descarga de {portal}: {MENSAJE_LANZADA if ok else MENSAJE_NO_LANZADA}")
+    return 0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description="Recoge e.firmas del buzón de Delgrow Flow y las registra en el motor.")
     p.add_argument("--rotar-llave", action="store_true", help="genera otro par de llaves y sube la pública")
@@ -383,7 +416,8 @@ def main(argv=None):
             return 1
         for solicitud in pendientes[:MAX_POR_CORRIDA]:
             procesar(base, clave, privada, solicitud, args.registrador)
-        return atender_orden(base, clave, args.lanzador)
+        codigo = atender_orden(base, clave, args.lanzador)
+        return atender_descargas(base, clave, args.lanzador) or codigo
     except ErrorDeRed as e:
         print(str(e))
         return 1

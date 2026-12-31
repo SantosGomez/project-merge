@@ -325,6 +325,7 @@ class ReporteYLlaveTest(PruebaConLlaveEnKeyring):
         entorno = {"DELGROWFLOW_URL": "http://x", "SAT_API_KEY": "k"}
         with mock.patch.dict(os.environ, entorno), mock.patch.object(recoger_buzon, "asegurar_llave", return_value=object()), \
                 mock.patch.object(recoger_buzon, "llamar", return_value=(200, pendientes)), \
+                mock.patch.object(recoger_buzon, "atender_descargas", return_value=0), \
                 mock.patch.object(recoger_buzon, "procesar", return_value=False) as proc:
             self.assertEqual(recoger_buzon.main([]), 0)
         self.assertEqual(proc.call_count, recoger_buzon.MAX_POR_CORRIDA)
@@ -428,15 +429,48 @@ class OrdenDeDescargaTest(unittest.TestCase):
         self.assertRegex(lineas["ejecutar_reintento.bat"], r"sat_diario\.py --pendientes --sin-segunda-vuelta --sin-ventana\s")
         self.assertNotIn("--sin-ventana", lineas["ejecutar_diario.bat"], "la corrida diaria conserva su aviso")
 
+    def descargas(self, respuesta, al_reportar=200):
+        def llamar(base, clave, metodo, ruta, cuerpo=None):
+            if metodo == "GET":
+                self.assertEqual(ruta, "/sat/buzon/descargas")
+                return respuesta
+            self.reportes.append((ruta, cuerpo["id"], cuerpo["estado"]))
+            self.pasos.append("reportar")
+            return al_reportar, {}
+
+        with redirect_stdout(io.StringIO()), mock.patch.object(recoger_buzon, "llamar", side_effect=llamar), \
+                mock.patch.object(recoger_buzon.subprocess, "run", side_effect=self.powershell):
+            return recoger_buzon.atender_descargas("http://x", "k", None)
+
+    def test_las_descargas_pedidas_lanzan_su_tarea_y_solo_las_pendientes(self):
+        pedidas = {"repse": {"id": "'; zz_test", "estado": "pendiente"}, "imss": {"id": "b", "estado": "en_curso"}}
+        self.assertEqual(self.descargas((200, pedidas)), 0)
+        self.assertEqual(self.comandos, ["Start-ScheduledTask -TaskName 'DelGrow - REPSE a pedido' -ErrorAction Stop"])
+        self.assertEqual(self.reportes, [("/sat/buzon/descargas/repse/resultado", "'; zz_test", "en_curso")])
+        self.assertEqual(self.pasos, ["reportar", "lanzar"])
+
+    def test_una_descarga_que_no_se_puede_lanzar_queda_en_error(self):
+        self.falla_al_lanzar = True
+        self.descargas((200, {"repse": None, "imss": {"id": "b", "estado": "pendiente"}}))
+        self.assertEqual([r[2] for r in self.reportes], ["en_curso", "error"])
+
+    def test_sin_descargas_o_con_un_servidor_anterior_no_lanza_nada(self):
+        self.assertEqual(self.descargas((404, None)), 0)
+        self.assertEqual(self.descargas((200, {"repse": None, "imss": None})), 0)
+        self.assertEqual((self.comandos, self.reportes), ([], []))
+        self.assertEqual(self.descargas((200, {"repse": {"id": "a", "estado": "pendiente"}}), al_reportar=409), 0)
+        self.assertEqual(self.comandos, [])
+
     def test_main_atiende_la_orden_despues_de_las_solicitudes(self):
         llamadas = []
         entorno = {"DELGROWFLOW_URL": "http://x", "SAT_API_KEY": "k"}
         with mock.patch.dict(os.environ, entorno), mock.patch.object(recoger_buzon, "asegurar_llave", return_value=object()), \
                 mock.patch.object(recoger_buzon, "llamar", return_value=(200, [{"id": 1}])), \
                 mock.patch.object(recoger_buzon, "procesar", side_effect=lambda *a: llamadas.append("solicitud")), \
-                mock.patch.object(recoger_buzon, "atender_orden", side_effect=lambda *a: llamadas.append("orden") or 0):
+                mock.patch.object(recoger_buzon, "atender_orden", side_effect=lambda *a: llamadas.append("orden") or 0), \
+                mock.patch.object(recoger_buzon, "atender_descargas", side_effect=lambda *a: llamadas.append("descargas") or 0):
             self.assertEqual(recoger_buzon.main([]), 0)
-        self.assertEqual(llamadas, ["solicitud", "orden"])
+        self.assertEqual(llamadas, ["solicitud", "orden", "descargas"])
 
 
 LANZADOR_FALSO = r"""
