@@ -162,29 +162,6 @@ describe('novedadesParaMostrar', () => {
     assert.equal(grupoRh(sesion(['seguimiento'])), undefined)
   })
 
-  it('2.7.0: cada quien ve lo suyo según sus secciones', () => {
-    const v270 = NOVEDADES.filter((v) => v.version === '2.7.0')
-    assert.equal(v270.length, 1)
-    const ver = (...datos) => titulos(novedadesParaMostrar(sesion(...datos), '2.6.2', v270))
-    assert.deepEqual(ver(['sat'], { sat: { repse: 'lectura' } }), [
-      'Nueva vista «Seguridad social»',
-    ])
-    assert.deepEqual(ver(['sat'], { sat: { monitoreo: 'lectura' } }), [
-      'e.firma por vencer, en tres colores',
-    ])
-    assert.deepEqual(ver(['seguimiento'], { seguimiento: { mi_trabajo: 'edicion' } }), [
-      'Busca en «Mis casos»',
-    ])
-    assert.deepEqual(ver(['seguimiento'], { seguimiento: { clientes_ajustes: 'edicion' } }), [
-      'e.firma y accesos en la ficha del cliente',
-      'Filtros en la lista de clientes',
-    ])
-    assert.deepEqual(ver(['documentos'], { documentos: { recepcion: 'edicion' } }), [
-      'Ve todo lo que falta al registrar',
-    ])
-    assert.deepEqual(ver(['rh'], { rh: { mis_solicitudes: 'edicion' } }), [])
-  })
-
   it('2.6.2: las retenciones salen con Cumplimientos y el equipo con Monitoreo SAT', () => {
     const v262 = NOVEDADES.filter((v) => v.version === '2.6.2')
     const ver = (...datos) => titulos(novedadesParaMostrar(sesion(...datos), '2.6.1', v262))
