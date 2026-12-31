@@ -426,7 +426,9 @@ describe('vacaciones por periodo anual (rebanada 145)', () => {
         [3, 16, hace(0), true],
       ],
     );
-    assert.strictEqual(s.periodos[0].caduca, iso(new Date(hoy.getFullYear(), hoy.getMonth() - 6, hoy.getDate())));
+    // Si ese mes no tiene el día de hoy (31 de junio), caduca el último día del mes.
+    const ultimoDia = new Date(hoy.getFullYear(), hoy.getMonth() - 5, 0).getDate();
+    assert.strictEqual(s.periodos[0].caduca, iso(new Date(hoy.getFullYear(), hoy.getMonth() - 6, Math.min(hoy.getDate(), ultimoDia))));
     assert.strictEqual(s.ganados, 14 + 16);
     assert.strictEqual(s.caducados, 12);
     assert.strictEqual(s.disponibles, 30);

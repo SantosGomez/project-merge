@@ -1,6 +1,6 @@
-# Plan de publicación (propuesta: versión 2.7.0)
+# Plan de publicación de la versión 2.7.0
 
-Escrito el 30-12-2026. **Nada de esto se ha ejecutado.** Producción está en la 2.6.2 (`7c508c9`).
+Escrito el 30-12-2026. **Etapa 1 hecha el 31-12-2026; no se ha publicado.** Producción está en la 2.6.2 (`7c508c9`).
 
 ## Qué entra
 
@@ -12,13 +12,14 @@ Rebanadas 189 a 206. Lo que se nota:
 
 Base de datos: 4 tablas nuevas (`repse_registros`, `imss_clientes`, `imss_opiniones`, `cliente_accesos`) y dos valores más en la opinión de `sat_revisiones`. No se borra nada.
 
-## Etapa 1. Preparar (sin tocar producción)
+## Etapa 1. Preparar (hecha, sin tocar producción)
 
-1. Commit y push de la 206.
-2. Suite completa del backend (`verificarPruebas.js`) y del frontend, más `npm audit` en las tres carpetas.
-3. Decidir versión y anuncio; agregar el bloque en `novedades.js`, `package.json` y `package-lock.json`.
-4. Ensayar la migración en una copia temporal de la base de producción: contar filas antes y después, y arrancar la 2.6.2 sobre la base migrada para comprobar la vuelta atrás.
-5. Construir las imágenes desde `git archive` del commit, con `docker build` en PowerShell, para no meter archivos sueltos.
+1. Commit y push de la 206, con el registro de la e.firma del SAT desde «Portales».
+2. Pruebas completas del backend, el frontend y el motor. `npm audit`: sin alertas en lo que corre en producción; quedan 10 en herramientas de desarrollo y compilación (una alta, `html-minifier-terser`). No se actualizaron.
+3. Anuncio 2.7.0 en `novedades.js` y versión en `package.json` y `package-lock.json`. Solo aviso al entrar, sin correo.
+4. Ensayo con una copia temporal de la base de producción (50 tablas; ya borrada): el servidor nuevo arrancó, creó las 4 tablas y amplió la opinión del SAT. Ninguna tabla perdió filas y repetir el arranque no cambia nada. Único dato distinto: el arranque ligó un caso a su cliente, como hace siempre con los nombres que coinciden.
+5. Vuelta atrás ensayada: la 2.6.2 arranca sobre la base migrada, se inicia sesión y abren Monitoreo SAT, Ajustes, Documentos, el calendario y Cumplimientos.
+6. Imágenes `seguimiento-proyectos-backend:v2-7-0` y `seguimiento-proyectos-frontend:v2-7-0`, hechas desde el commit. `:latest` sigue siendo la 2.6.2.
 
 ## Etapa 2. Publicar (corte de unos segundos)
 
@@ -26,7 +27,7 @@ Cuándo: en día hábil, después de las 15:00. El motor envía tras las corrida
 
 1. Comprobar que no haya una corrida del motor en marcha.
 2. Etiquetar las imágenes actuales `:antes-2-7-0-AAAAMMDD` y respaldar la base y los adjuntos fuera del proyecto.
-3. `up -d --no-deps backend frontend` con los **dos** archivos: `docker-compose.yml` y `docker-compose.compartida.yml`. El túnel no se toca, así conserva su dirección.
+3. Etiquetar las `:v2-7-0` como `:latest` y `up -d --no-deps --no-build backend frontend` con los **dos** archivos: `docker-compose.yml` y `docker-compose.compartida.yml`. El túnel no se toca, así conserva su dirección.
 4. Comprobar: contenedores sanos, conteos iguales, inicio de sesión, «Seguridad social», alta y edición de un cliente, visor de PDFs y Monitoreo SAT.
 5. Confirmar en la siguiente corrida del motor que los resultados llegan.
 
@@ -56,16 +57,9 @@ Para detenerlas: `programar_pedidas.ps1 -Quitar` y deshabilitar las dos tareas d
 
 ## Por decidir
 
-1. ¿Lleva anuncio? Propuesta: sí, 2.7.0, con aviso al entrar y sin correo.
-2. ¿Qué día se publica?
-3. ¿Quién consigue los permisos y cuáles son los 3 primeros clientes?
+1. ¿Qué día se publica? La fecha del anuncio dice 31-12-2026: se cambia al publicar (y se rehace la imagen del frontend).
+2. ¿Quién consigue los permisos y cuáles son los 3 primeros clientes?
 
-## Texto propuesto del anuncio
+## Anuncio
 
-**Seguridad social en un solo lugar**
-
-- *Monitoreo SAT* — «Seguridad social»: consulta el REPSE y la opinión del IMSS de tus clientes, con aviso de cuándo renovar.
-- *Monitoreo SAT* — Vencimiento de la e.firma: se marca en verde, amarillo y rojo en los 90 días antes de vencer.
-- *Seguimiento* — Portales del cliente: guarda ahí si requiere REPSE y sus accesos. Nadie puede ver las contraseñas.
-- *Seguimiento* — «Mis casos» con buscador y filtros nuevos en Clientes, Aprobaciones y Proyectos especiales.
-- *Recepción de documentos* — «Nueva recepción» marca todo lo que falta y Direccionamiento dice cuántos días lleva vencido.
+El texto está en `Seguimiento-proyectos/src/utils/novedades.js` (2.7.0, «Seguridad social en un solo lugar»). «Proyectos especiales» no se anuncia.
