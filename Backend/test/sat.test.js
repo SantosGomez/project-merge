@@ -301,6 +301,21 @@ describe('SAT: consulta y permisos', () => {
     assert.strictEqual(a.tieneConstancia, true);
   });
 
+  test('el resumen marca «sinDescarga» solo a los clientes con «No» en Portales (210)', async () => {
+    const rfc = 'ZZT210210AA2';
+    await enviar([revision({ rfc, fecha_revision: haceDias(4) })]);
+    const { insertId } = await query("INSERT INTO clientes (nombre, rfc, activo) VALUES ('zz_test_ sin descarga', ?, 1)", [rfc]);
+    const marca = async () => {
+      const r = await peticion(servidor.puerto, 'GET', '/sat/resumen', undefined, tokenAdmin);
+      return r.body.revisiones.filter((x) => x.sinDescarga !== false && x.rfc.startsWith('ZZT')).map((x) => x.rfc);
+    };
+    assert.deepStrictEqual(await marca(), []);
+    await query('INSERT INTO sat_clientes (cliente_id, descargar) VALUES (?, 0)', [insertId]);
+    assert.deepStrictEqual(await marca(), [rfc]);
+    await query('UPDATE sat_clientes SET descargar = 1 WHERE cliente_id = ?', [insertId]);
+    assert.deepStrictEqual(await marca(), []);
+  });
+
   test('una revisión de otro día se ve «pendiente» hasta que llegue la de hoy', async () => {
     const rfc = 'ZZT030303CC3';
     await enviar([revision({ rfc, fecha_revision: haceDias(4) })]);

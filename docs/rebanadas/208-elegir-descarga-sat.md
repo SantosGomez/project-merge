@@ -22,5 +22,5 @@ En la ficha del cliente, «Portales» → «Monitoreo SAT», la pregunta «¿Des
 
 ## Límites
 
-- **Monitoreo SAT** sigue mostrando la última revisión de un cliente en «No» y lo cuenta entre los que faltan. Pendiente de decidir.
+- Monitoreo SAT lo contaba entre los que faltan: resuelto en la rebanada 210.
 - «Ejecutar descarga» en un servidor con motor propio (local) usa la lista que haya en esa PC; no la actualiza.

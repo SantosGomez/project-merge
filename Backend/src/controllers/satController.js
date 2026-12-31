@@ -1,4 +1,5 @@
 const SatModel = require('../models/SatModel');
+const { rfcsSinDescargaSat } = require('../models/PortalesModel');
 const { buildError } = require('../utils/errorUtils');
 const bitacora = require('../utils/bitacoraSeguridad');
 const { terminarOrden } = require('./satOrdenController');
@@ -119,9 +120,14 @@ async function recibirPdf(req, res) {
 
 /** GET /sat/resumen — Última revisión de cada cliente (sesión con acceso al módulo). */
 async function resumen(req, res) {
-  const filas = await SatModel.ultimasRevisiones(req.user);
+  const [filas, rfcsSinDescarga] = await Promise.all([SatModel.ultimasRevisiones(req.user), rfcsSinDescargaSat()]);
+  const sinDescarga = new Set(rfcsSinDescarga);
   const hoy = new Date();
-  const revisiones = filas.map((fila) => SatModel.aRevision(fila, hoy));
+  const revisiones = filas.map((fila) => ({
+    ...SatModel.aRevision(fila, hoy),
+    // «No» en «¿Descargar constancia y opinión 32-D?»: el motor no entra, así que hoy no le falta nada.
+    sinDescarga: sinDescarga.has(String(fila.rfc).trim().toUpperCase()),
+  }));
   const ultima = filas.reduce((max, f) => (!max || new Date(f.fecha_revision) > new Date(max) ? f.fecha_revision : max), null);
   return res.status(200).json({ revisiones, ultimaRevision: ultima });
 }

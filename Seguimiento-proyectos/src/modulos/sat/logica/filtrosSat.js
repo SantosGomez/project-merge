@@ -2,6 +2,8 @@
 import {
   DIAS_AVISO_EFIRMA,
   efirmaEnRiesgo,
+  faltaConstancia,
+  faltaOpinion,
   opinionMostrada,
   sinRevisionReciente,
   tieneAlerta,
@@ -51,8 +53,8 @@ const cumpleEfirma = (dias, valor) => {
 }
 
 const cumpleFalta = (fila, valor) => {
-  const constancia = fila.constancia !== 'hoy'
-  const opinion = fila.opinion === 'pendiente'
+  const constancia = faltaConstancia(fila)
+  const opinion = faltaOpinion(fila)
   return { constancia, opinion, cualquiera: constancia || opinion }[valor]
 }
 

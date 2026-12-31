@@ -10,7 +10,10 @@
       <p class="monitoreo-sat__revision">
         <span class="text-weight-bold">Última revisión: {{ textoUltimaRevision }}</span>
         <span
-          >{{ completos }} de {{ filas.length }} clientes con constancia y opinión 32-D de hoy</span
+          >{{ descargas.completos }} de {{ descargas.esperados }} clientes con constancia y opinión
+          32-D de hoy<template v-if="descargas.sinDescarga">
+            · {{ descargas.sinDescarga }} sin descarga</template
+          ></span
         >
       </p>
     </header>
@@ -287,9 +290,10 @@
     >
       <template #body-cell-constancia="props">
         <q-td :props="props">
-          <q-chip dense square :class="claseConstancia(props.row.constancia)">
-            <q-icon :name="props.row.constancia === 'hoy' ? 'check' : 'schedule'" size="14px" />
-            {{ props.row.constancia === 'hoy' ? 'Hoy' : 'Pendiente' }}
+          <q-chip dense square :class="constanciaDe(props.row).clase">
+            <q-icon :name="constanciaDe(props.row).icono" size="14px" aria-hidden="true" />
+            {{ constanciaDe(props.row).texto }}
+            <q-tooltip v-if="props.row.sinDescarga">{{ MOTIVO_SIN_DESCARGA }}</q-tooltip>
           </q-chip>
         </q-td>
       </template>
@@ -299,7 +303,8 @@
             <q-icon v-if="fechaOpinionAnterior(props.row)" name="history" size="14px" />
             {{ etiquetaOpinion(opinionMostrada(props.row)) }}
             <q-tooltip v-if="fechaOpinionAnterior(props.row)">
-              Resultado de la revisión del {{ fechaOpinionAnterior(props.row) }}; falta la de hoy
+              Resultado de la revisión del {{ fechaOpinionAnterior(props.row)
+              }}{{ props.row.sinDescarga ? '; ya no se descarga' : '; falta la de hoy' }}
             </q-tooltip>
           </q-chip>
           <div
@@ -389,8 +394,8 @@
                 </q-chip>
               </div>
               <div class="monitoreo-sat__cliente-chips">
-                <q-chip dense square :class="claseConstancia(props.row.constancia)">
-                  Constancia: {{ props.row.constancia === 'hoy' ? 'hoy' : 'pendiente' }}
+                <q-chip dense square :class="constanciaDe(props.row).clase">
+                  Constancia: {{ constanciaDe(props.row).texto.toLowerCase() }}
                 </q-chip>
                 <q-chip dense square :class="claseOpinion(opinionMostrada(props.row))">
                   32-D: {{ textoOpinion(props.row) }}
@@ -513,6 +518,7 @@ import {
   opinionMostrada,
   ordenarOpinion,
   ordenarPorUrgencia,
+  resumenDescargas,
   sinRevisionReciente,
   tieneAlerta,
 } from '../logica/urgenciaSat.js'
@@ -681,16 +687,13 @@ const textoUltimaRevision = computed(() => {
   return `${dos(f.getDate())}-${dos(f.getMonth() + 1)}-${f.getFullYear()}, ${dos(f.getHours())}:${dos(f.getMinutes())}`
 })
 
-const completos = computed(
-  () => filas.value.filter((f) => f.constancia === 'hoy' && f.opinion !== 'pendiente').length,
-)
+const descargas = computed(() => resumenDescargas(filas.value))
 
 const tarjetas = computed(() => {
   const lista = filas.value
   const conAlerta = lista.filter(tieneAlerta).length
   const efirma = lista.filter((f) => efirmaEnRiesgo(f.efirmaDias)).length
-  const sinConstancia = lista.filter((f) => f.constancia !== 'hoy').length
-  const sinOpinion = lista.filter((f) => f.opinion === 'pendiente').length
+  const { esperados, sinConstancia, sinOpinion } = descargas.value
   const verFaltantes = (n) => (n === 1 ? 'Ver la que falta' : `Ver las ${n} que faltan`)
   const verClientes = (n) => (n === 1 ? 'Ver el cliente' : 'Ver los clientes')
   // Una tarjeta sin clientes que mostrar no lleva filtro: no se puede pulsar.
@@ -698,14 +701,14 @@ const tarjetas = computed(() => {
     { clave: 'clientes', valor: lista.length, etiqueta: 'Clientes' },
     {
       clave: 'constancias',
-      valor: `${lista.length - sinConstancia}/${lista.length}`,
+      valor: `${esperados - sinConstancia}/${esperados}`,
       etiqueta: 'Constancias de hoy',
       filtro: sinConstancia > 0 && { falta: 'constancia' },
       accion: verFaltantes(sinConstancia),
     },
     {
       clave: 'opiniones',
-      valor: `${lista.length - sinOpinion}/${lista.length}`,
+      valor: `${esperados - sinOpinion}/${esperados}`,
       etiqueta: 'Opiniones 32-D de hoy',
       filtro: sinOpinion > 0 && { falta: 'opinion' },
       accion: verFaltantes(sinOpinion),
@@ -800,8 +803,23 @@ const columnas = [
   { name: 'acciones', label: 'Acciones', field: 'rfc', align: 'right', ...ancho('120px') },
 ]
 
-const claseConstancia = (valor) =>
-  valor === 'hoy' ? 'bg-dg-exito-fondo text-dg-exito' : 'bg-dg-aviso-fondo text-dg-aviso-texto'
+const MOTIVO_SIN_DESCARGA =
+  'Se eligió no descargar su constancia ni su 32-D: datos del cliente, pestaña «Portales»'
+const CONSTANCIAS = {
+  hoy: { texto: 'Hoy', icono: 'check', clase: 'bg-dg-exito-fondo text-dg-exito' },
+  pendiente: {
+    texto: 'Pendiente',
+    icono: 'schedule',
+    clase: 'bg-dg-aviso-fondo text-dg-aviso-texto',
+  },
+  sinDescarga: {
+    texto: 'Sin descarga',
+    icono: 'block',
+    clase: 'bg-dg-neutro-fondo text-dg-texto',
+  },
+}
+const constanciaDe = (fila) =>
+  CONSTANCIAS[fila.sinDescarga ? 'sinDescarga' : fila.constancia === 'hoy' ? 'hoy' : 'pendiente']
 
 const cargar = async ({ silencioso = false } = {}) => {
   if (!silencioso) cargando.value = true
