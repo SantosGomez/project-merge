@@ -78,7 +78,7 @@
           <q-btn
             v-if="pestana === 'casos'"
             v-show="puedeAsignarCaso"
-            class="dashboard-page__asignar-btn control-touch boton-presionable boton-moderno"
+            class="dashboard-page__asignar-btn control-touch gt-xs boton-presionable boton-moderno"
             color="primary"
             no-caps
             unelevated
@@ -92,7 +92,7 @@
           <q-btn
             v-else-if="pestana === 'auditorias'"
             v-show="puedeAsignarAuditoria"
-            class="dashboard-page__asignar-btn control-touch boton-presionable boton-moderno"
+            class="dashboard-page__asignar-btn control-touch gt-xs boton-presionable boton-moderno"
             color="primary"
             no-caps
             unelevated
@@ -464,6 +464,22 @@
         :es-admin="session.esAdministrador"
         @registrada="alAsignarAuditoria"
       />
+      <template v-if="!enModoDia">
+        <BotonFlotante
+          v-if="pestana === 'casos' && puedeAsignarCaso"
+          etiqueta="Asignar caso"
+          con-texto
+          :disable="contadores.length === 0"
+          @click="dialogoAsignarAbierto = true"
+        />
+        <BotonFlotante
+          v-else-if="pestana === 'auditorias' && puedeAsignarAuditoria"
+          etiqueta="Asignar auditoría"
+          con-texto
+          :disable="contadores.length === 0"
+          @click="dialogoAuditoriaAbierto = true"
+        />
+      </template>
     </div>
   </q-page>
 </template>
@@ -475,6 +491,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { reproducirAparicion, vAparecer } from '../utils/aparecer.js'
 
+import BotonFlotante from '../components/BotonFlotante.vue'
 import AuditoriaFormDialog from '../components/AuditoriaFormDialog.vue'
 import CalendarioAdministrador from '../components/CalendarioAdministrador.vue'
 import AvisoCumplimientos from '../components/AvisoCumplimientos.vue'

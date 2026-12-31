@@ -146,7 +146,9 @@ describe('Grupo D: movimiento', () => {
     for (const clase of ['dashboard-page__directory-btn', 'dashboard-page__asignar-btn']) {
       assert.match(
         plantillaDe(pagina),
-        new RegExp(`class="${clase} control-touch boton-presionable boton-(tonal|moderno)"`),
+        new RegExp(
+          `class="${clase} control-touch (gt-xs )?boton-presionable boton-(tonal|moderno)"`,
+        ),
       )
     }
   })

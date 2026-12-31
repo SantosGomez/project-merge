@@ -72,7 +72,7 @@
           label="Pedir permiso"
           no-caps
           unelevated
-          class="boton-moderno control-touch boton-presionable"
+          class="boton-moderno control-touch gt-xs boton-presionable"
           @click="dialogoAbierto = true"
         />
         <q-btn
@@ -160,6 +160,12 @@
       :periodos="saldo?.periodos ?? null"
       @creada="cargar(true)"
     />
+    <BotonFlotante
+      v-if="puedeEditar"
+      etiqueta="Pedir permiso"
+      con-texto
+      @click="dialogoAbierto = true"
+    />
   </q-page>
 </template>
 
@@ -168,6 +174,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
 
+import BotonFlotante from '../../../components/BotonFlotante.vue'
 import EmptyState from '../../../components/EmptyState.vue'
 import PorAutorizar from '../components/PorAutorizar.vue'
 import ErrorState from '../../../components/ErrorState.vue'

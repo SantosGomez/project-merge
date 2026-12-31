@@ -45,7 +45,14 @@
               @update:model-value="errores.fecha = ''"
             >
               <template #append>
-                <q-btn flat round dense icon="event" aria-label="Abrir calendario de ingreso">
+                <q-btn
+                  flat
+                  round
+                  dense
+                  icon="event"
+                  class="control-touch"
+                  aria-label="Abrir calendario de ingreso"
+                >
                   <q-popup-proxy
                     :breakpoint="700"
                     transition-show="jump-down"

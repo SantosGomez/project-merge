@@ -59,7 +59,14 @@
                 @update:model-value="erroresCampo.fecha_inicio = null"
               >
                 <template #append>
-                  <q-btn flat round dense icon="event" aria-label="Abrir calendario del primer día">
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    icon="event"
+                    class="control-touch"
+                    aria-label="Abrir calendario del primer día"
+                  >
                     <q-popup-proxy
                       :breakpoint="700"
                       transition-show="jump-down"
@@ -104,7 +111,14 @@
                 @update:model-value="erroresCampo.fecha_fin = null"
               >
                 <template #append>
-                  <q-btn flat round dense icon="event" aria-label="Abrir calendario del último día">
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    icon="event"
+                    class="control-touch"
+                    aria-label="Abrir calendario del último día"
+                  >
                     <q-popup-proxy
                       :breakpoint="700"
                       transition-show="jump-down"
@@ -152,7 +166,14 @@
                 @update:model-value="erroresCampo[campo.nombre] = null"
               >
                 <template #append>
-                  <q-btn flat round dense icon="schedule" :aria-label="campo.ariaReloj">
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    icon="schedule"
+                    class="control-touch"
+                    :aria-label="campo.ariaReloj"
+                  >
                     <q-popup-proxy
                       :breakpoint="700"
                       transition-show="jump-down"
@@ -258,6 +279,7 @@
                     round
                     dense
                     icon="event"
+                    class="control-touch"
                     aria-label="Abrir calendario del día en que repones"
                   >
                     <q-popup-proxy
@@ -306,7 +328,14 @@
                   @update:model-value="erroresCampo[campo.nombre] = null"
                 >
                   <template #append>
-                    <q-btn flat round dense icon="schedule" :aria-label="campo.ariaReloj">
+                    <q-btn
+                      flat
+                      round
+                      dense
+                      icon="schedule"
+                      class="control-touch"
+                      :aria-label="campo.ariaReloj"
+                    >
                       <q-popup-proxy
                         :breakpoint="700"
                         transition-show="jump-down"

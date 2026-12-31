@@ -81,6 +81,7 @@
                   round
                   dense
                   icon="event"
+                  class="control-touch"
                   color="dg-acento"
                   aria-label="Abrir el calendario para elegir la fecha"
                 >
@@ -133,6 +134,7 @@
                     round
                     dense
                     icon="schedule"
+                    class="control-touch"
                     color="dg-acento"
                     :aria-label="`Abrir el reloj para elegir la ${campo.etiqueta.toLowerCase()}`"
                   >

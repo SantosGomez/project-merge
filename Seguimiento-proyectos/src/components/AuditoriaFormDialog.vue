@@ -193,6 +193,7 @@
                     round
                     dense
                     icon="event"
+                    class="control-touch"
                     color="dg-acento"
                     :aria-label="`Abrir calendario: ${campo.etiqueta}`"
                   >

@@ -122,6 +122,7 @@
                   round
                   dense
                   icon="event"
+                  class="control-touch"
                   color="dg-acento"
                   aria-label="Abrir calendario de la fecha de inicio"
                 >
@@ -173,6 +174,7 @@
                   round
                   dense
                   icon="event"
+                  class="control-touch"
                   color="dg-acento"
                   aria-label="Abrir calendario de la fecha de vencimiento"
                 >
@@ -1077,6 +1079,8 @@ const submitCase = async () => {
 }
 
 .registro-caso__ayuda-icono {
+  width: 44px;
+  height: 44px;
   cursor: help;
   color: var(--dg-acento);
 }

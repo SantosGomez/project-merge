@@ -51,7 +51,7 @@
           </p>
           <q-btn
             v-if="!soloConsulta"
-            class="my-cases-page__register-btn control-touch boton-presionable boton-moderno"
+            class="my-cases-page__register-btn control-touch gt-xs boton-presionable boton-moderno"
             color="primary"
             no-caps
             unelevated
@@ -292,6 +292,12 @@
           @ligado="cargarCasosSinCliente"
         />
         <CasoDetalleDialog v-if="casoEnDetalle" v-model="detalleAbierto" :caso="casoEnDetalle" />
+        <BotonFlotante
+          v-if="!soloConsulta"
+          etiqueta="Registrar caso"
+          :disable="cases.guardando"
+          @click="abrirRegistro"
+        />
       </q-tab-panel>
 
       <q-tab-panel
@@ -310,6 +316,7 @@ import { computed, nextTick, ref, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
 
+import BotonFlotante from '../components/BotonFlotante.vue'
 import CaseFormDialog from '../components/CaseFormDialog.vue'
 import CasoDetalleDialog from '../components/CasoDetalleDialog.vue'
 import CasoItem from '../components/CasoItem.vue'

@@ -244,7 +244,7 @@
                 color="primary"
                 icon="add_circle"
                 label="Agregar honorario"
-                class="honorarios-page__agregar boton-moderno control-touch boton-presionable"
+                class="honorarios-page__agregar boton-moderno control-touch gt-xs boton-presionable"
                 @click="abrirAlta"
               >
               </q-btn>
@@ -422,6 +422,8 @@
         </q-card-actions>
       </q-card>
     </q-dialog>
+
+    <BotonFlotante v-if="puedeAgregar" etiqueta="Agregar honorario" @click="abrirAlta" />
   </q-page>
 </template>
 
@@ -429,6 +431,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 
+import BotonFlotante from '../components/BotonFlotante.vue'
 import ErrorState from '../components/ErrorState.vue'
 import HonorarioCobroDialog from '../components/HonorarioCobroDialog.vue'
 import HonorarioDetalleDialog from '../components/HonorarioDetalleDialog.vue'

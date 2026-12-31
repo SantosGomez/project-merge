@@ -297,6 +297,7 @@
                   round
                   dense
                   icon="event"
+                  class="control-touch"
                   color="dg-acento"
                   aria-label="Abrir calendario de la fecha de inicio"
                 >
@@ -348,6 +349,7 @@
                   round
                   dense
                   icon="event"
+                  class="control-touch"
                   color="dg-acento"
                   aria-label="Abrir calendario de la fecha final"
                 >

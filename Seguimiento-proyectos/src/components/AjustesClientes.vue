@@ -14,7 +14,7 @@
         unelevated
         icon="add_business"
         label="Nuevo cliente"
-        class="boton-moderno control-touch boton-presionable"
+        class="boton-moderno control-touch gt-xs boton-presionable"
         aria-haspopup="dialog"
         @click="abrirAlta"
       >
@@ -390,10 +390,13 @@
       :puede-cambiar-estado="puedeEditar"
       @cambio="cargar({ silencioso: true })"
     />
+
+    <BotonFlotante v-if="puedeAgregar" etiqueta="Nuevo cliente" @click="abrirAlta" />
   </section>
 </template>
 
 <script setup>
+import BotonFlotante from './BotonFlotante.vue'
 import TooltipRecortado from './TooltipRecortado.vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'

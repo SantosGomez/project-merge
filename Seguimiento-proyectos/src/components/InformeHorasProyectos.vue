@@ -37,6 +37,7 @@
                   round
                   dense
                   icon="event"
+                  class="control-touch"
                   aria-label="Abrir calendario de la fecha Desde"
                 >
                   <q-popup-proxy
@@ -76,6 +77,7 @@
                   round
                   dense
                   icon="event"
+                  class="control-touch"
                   aria-label="Abrir calendario de la fecha Hasta"
                 >
                   <q-popup-proxy

@@ -272,7 +272,7 @@ describe('Grupo D: movimiento (rápido, con salida más corta que la entrada)', 
     )
     assert.match(
       plantillaDe(pagina),
-      /class="my-cases-page__register-btn control-touch boton-presionable boton-moderno"/,
+      /class="my-cases-page__register-btn control-touch gt-xs boton-presionable boton-moderno"/,
     )
     assert.match(
       plantillaDe(casoItem),

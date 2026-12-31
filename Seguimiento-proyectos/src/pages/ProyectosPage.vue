@@ -104,7 +104,7 @@
             color="primary"
             icon="add_circle"
             label="Nuevo proyecto"
-            class="proyectos-page__agregar boton-moderno control-touch boton-presionable"
+            class="proyectos-page__agregar boton-moderno control-touch gt-xs boton-presionable"
             @click="abrirAlta"
           />
         </div>
@@ -370,6 +370,8 @@
             </li>
           </ul>
         </div>
+
+        <BotonFlotante v-if="puedeEditar" etiqueta="Nuevo proyecto" @click="abrirAlta" />
       </q-tab-panel>
 
       <q-tab-panel name="horas" class="proyectos-page__panel">
@@ -396,6 +398,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
 
+import BotonFlotante from '../components/BotonFlotante.vue'
 import ErrorState from '../components/ErrorState.vue'
 import InformeHorasProyectos from '../components/InformeHorasProyectos.vue'
 import ProyectoFormDialog from '../components/ProyectoFormDialog.vue'

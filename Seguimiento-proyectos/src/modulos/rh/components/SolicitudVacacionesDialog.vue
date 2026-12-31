@@ -48,7 +48,14 @@
                 @update:model-value="alEscribirFecha(campo.nombre)"
               >
                 <template #append>
-                  <q-btn flat round dense icon="event" :aria-label="campo.ariaCalendario">
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    icon="event"
+                    class="control-touch"
+                    :aria-label="campo.ariaCalendario"
+                  >
                     <q-popup-proxy
                       :breakpoint="700"
                       transition-show="jump-down"
