@@ -54,6 +54,34 @@ async function efirmaDelSat(rfc, diasDeRevision) {
   return vence ? { vence, vigente: Boolean(vigente) } : null;
 }
 
+/** «¿Descargar constancia y opinión 32-D?» (rebanada 208). Sin elegir es «Sí». */
+async function descargaSat(clienteId) {
+  const [fila] = await query('SELECT descargar FROM sat_clientes WHERE cliente_id = ?', [clienteId]);
+  return fila ? Boolean(fila.descargar) : true;
+}
+
+async function guardarDescargaSat(clienteId, descargar) {
+  await query('INSERT INTO sat_clientes (cliente_id, descargar) VALUES (?, ?) ON DUPLICATE KEY UPDATE descargar = VALUES(descargar)', [
+    clienteId,
+    Number(descargar),
+  ]);
+}
+
+/**
+ * RFC a los que el motor no les descarga la constancia ni la 32-D. Dar de baja al cliente no la reactiva; otro cliente
+ * activo con el mismo RFC que sí la quiere, sí.
+ * @returns {Promise<string[]>}
+ */
+async function rfcsSinDescargaSat() {
+  const filas = await query(
+    `SELECT UPPER(TRIM(c.rfc)) AS rfc FROM clientes c LEFT JOIN sat_clientes s ON s.cliente_id = c.id
+      WHERE TRIM(COALESCE(c.rfc, '')) <> ''
+      GROUP BY UPPER(TRIM(c.rfc))
+     HAVING SUM(COALESCE(s.descargar, 1) = 0) > 0 AND SUM(c.activo = 1 AND COALESCE(s.descargar, 1) = 1) = 0`
+  );
+  return filas.map((f) => f.rfc);
+}
+
 /** Accesos visibles de un cliente: sin `.cer` ni nada cifrado, y sin los que esperan borrarse. */
 async function listarAccesos(clienteId) {
   return query(
@@ -164,6 +192,9 @@ module.exports = {
   existeCliente,
   rfcDelCliente,
   efirmaDelSat,
+  descargaSat,
+  guardarDescargaSat,
+  rfcsSinDescargaSat,
   listarAccesos,
   guardarAcceso,
   retirarAcceso,

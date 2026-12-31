@@ -377,7 +377,8 @@ class Panel:
     # -- datos en pantalla ---------------------------------------------------------
     def _firma_archivos(self):
         firma = []
-        for p in (self.R.ultimo_estado, self.R.registro_dia(datetime.now()), self.R.candado, comun.ruta_clientes()):
+        for p in (self.R.ultimo_estado, self.R.registro_dia(datetime.now()), self.R.candado, comun.ruta_clientes(),
+                  comun.ruta_sin_descarga()):
             try:
                 firma.append(p.stat().st_mtime)
             except OSError:
@@ -389,7 +390,7 @@ class Panel:
         if not forzar and firma == self.firma:
             return
         self.firma = firma
-        d = datos_panel(self.salida, comun.cargar_clientes())
+        d = datos_panel(self.salida, comun.clientes_por_descargar())
         k = d["kpi"]
         n = k["clientes"] or 0
         self._kpi("clientes", str(n), False)

@@ -310,18 +310,29 @@ async function moverRepse(ejec, destinoId, fuenteId, rfcFinal) {
  * @returns {Promise<boolean>} Si se descartó una marca de la variante distinta a la del conservado.
  */
 async function moverMarcaImss(ejec, destinoId, fuenteId) {
-  const filas = await ejec('SELECT cliente_id, requiere FROM imss_clientes WHERE cliente_id IN (?, ?) FOR UPDATE', [destinoId, fuenteId]);
-  const marcaDe = (id) => filas.find((fila) => fila.cliente_id === id)?.requiere ?? null;
+  return moverMarca(ejec, 'imss_clientes', 'requiere', destinoId, fuenteId);
+}
+
+/** Rebanada 208: lo mismo con «¿Descargar constancia y opinión 32-D?», donde no tener fila es «Sí»: heredar un «No» se avisa. */
+async function moverMarcaSat(ejec, destinoId, fuenteId) {
+  return moverMarca(ejec, 'sat_clientes', 'descargar', destinoId, fuenteId, 1);
+}
+
+/** `tabla` y `columna` son nombres fijos de este archivo. */
+async function moverMarca(ejec, tabla, columna, destinoId, fuenteId, porOmision = null) {
+  const filas = await ejec(`SELECT cliente_id, ${columna} AS marca FROM ${tabla} WHERE cliente_id IN (?, ?) FOR UPDATE`, [destinoId, fuenteId]);
+  const marcaDe = (id) => filas.find((fila) => fila.cliente_id === id)?.marca ?? null;
   const propia = marcaDe(destinoId);
   const ajena = marcaDe(fuenteId);
-  await ejec('DELETE FROM imss_clientes WHERE cliente_id = ?', [fuenteId]);
+  await ejec(`DELETE FROM ${tabla} WHERE cliente_id = ?`, [fuenteId]);
   if (propia === null && ajena !== null) {
-    await ejec('INSERT INTO imss_clientes (cliente_id, requiere) VALUES (?, ?) ON DUPLICATE KEY UPDATE requiere = VALUES(requiere)', [
+    await ejec(`INSERT INTO ${tabla} (cliente_id, ${columna}) VALUES (?, ?) ON DUPLICATE KEY UPDATE ${columna} = VALUES(${columna})`, [
       destinoId,
       ajena,
     ]);
   }
-  return propia !== null && ajena !== null && propia !== ajena;
+  const antes = propia ?? porOmision;
+  return antes !== null && ajena !== null && antes !== ajena;
 }
 
 /** @returns {Object|null} El objeto del texto JSON, o null si no se puede leer. */
@@ -430,6 +441,7 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
   );
   const conflictos = await moverCumplimientos(ejec, destinoId, fuenteId);
   const marcaImssDescartada = await moverMarcaImss(ejec, destinoId, fuenteId);
+  const marcaSatDescartada = await moverMarcaSat(ejec, destinoId, fuenteId);
   const marcaRepseDescartada = await moverRepse(ejec, destinoId, fuenteId, datosDestino?.rfc || datosFuente?.rfc);
   // Rebanada 63d: lo ligado por `cliente_id` se mueve por id (con la copia del nombre al día); el texto solo
   // se reescribe en las filas sin ligar, que aún se relacionan con el cliente por nombre.
@@ -497,6 +509,7 @@ async function moverReferencias(ejec, destinoId, fuenteId, nombreFuente, nombreC
   }
   if (marcaRepseDescartada) descartados.push('requiere_repse');
   if (marcaImssDescartada) descartados.push('descarga_imss');
+  if (marcaSatDescartada) descartados.push('descarga_sat');
   return { campos: descartados, conflictos, borradores };
 }
 

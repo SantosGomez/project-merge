@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const SatOrdenModel = require('../models/SatOrdenModel');
+const PortalesModel = require('../models/PortalesModel');
 const { buildError } = require('../utils/errorUtils');
 const bitacora = require('../utils/bitacoraSeguridad');
 
@@ -90,10 +91,11 @@ async function resultadoOrden(req, res) {
 
 /**
  * Tras registrar una e.firma. Una `en_curso` se reemplaza: la corrida pudo leer los clientes antes del registro.
- * Nunca hace fallar a quien la llama.
+ * Con la descarga del cliente en «No» (rebanada 208) no pide nada. Nunca hace fallar a quien la llama.
  */
-async function pedirPorEfirma(usuarioId, req) {
+async function pedirPorEfirma({ usuario_id: usuarioId, rfc }, req) {
   try {
+    if ((await PortalesModel.rfcsSinDescargaSat()).includes(rfc)) return;
     await SatOrdenModel.cambiar((actual) => (actual?.estado === 'pendiente' ? null : nuevaOrden('efirma', usuarioId)));
   } catch (error) {
     bitacora.registrarError(error, req);

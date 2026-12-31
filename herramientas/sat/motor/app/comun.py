@@ -139,6 +139,35 @@ def guardar_clientes(clientes: list) -> None:
     os.replace(tmp, ruta)
 
 
+def ruta_sin_descarga() -> Path:
+    return ruta_clientes().with_name("sin_descarga.json")
+
+
+def rfcs_sin_descarga() -> set:
+    """RFC con la descarga de CSF y 32-D en «No» en Delgrow Flow (los anota recoger_buzon.py). Su e.firma sigue guardada
+    para el REPSE y el IMSS. Va aparte de clientes.json: así se conserva al reemplazar la e.firma. Dañado = ninguno."""
+    try:
+        with open(ruta_sin_descarga(), encoding="utf-8") as f:
+            return {str(rfc).upper() for rfc in json.load(f)["rfcs"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+
+
+def guardar_sin_descarga(rfcs) -> None:
+    ruta = ruta_sin_descarga()
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    tmp = ruta.with_suffix(".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"rfcs": sorted(rfcs)}, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, ruta)
+
+
+def clientes_por_descargar() -> list:
+    """Los activos, sin los que tienen la descarga en «No»."""
+    omitidos = rfcs_sin_descarga()
+    return [c for c in cargar_clientes() if c.get("activo", True) and c["rfc"].upper() not in omitidos]
+
+
 def limpiar_nombre_archivo(texto: str, maximo=60) -> str:
     texto = re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", texto or "")
     texto = re.sub(r"\s+", " ", texto).strip().rstrip(".")

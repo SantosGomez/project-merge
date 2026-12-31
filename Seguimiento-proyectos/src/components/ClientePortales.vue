@@ -49,6 +49,29 @@
       <h3 class="cliente-portales__titulo">{{ bloque.titulo }}</h3>
 
       <template v-if="bloque.portal === 'sat'">
+        <span :id="`${prefijo}-sat`" class="form-label">¿Descargar constancia y opinión 32-D?</span>
+        <q-btn-toggle
+          v-model="estado.descargarSat"
+          :options="OPCIONES_SI_NO.slice(0, 2)"
+          no-caps
+          unelevated
+          spread
+          toggle-color="primary"
+          color="dg-fondo-panel"
+          text-color="dg-texto"
+          role="group"
+          class="cliente-portales__opciones control-touch boton-presionable"
+          :aria-labelledby="`${prefijo}-sat`"
+          :disable="guardando"
+          @update:model-value="cambio"
+        />
+        <p class="form-help" role="status">
+          {{
+            estado.descargarSat
+              ? 'Con su e.firma registrada, el motor entra al SAT y las descarga de lunes a viernes.'
+              : 'El motor no entra al SAT con este cliente. Su e.firma se guarda y se usa solo para el REPSE y la opinión del IMSS, si los marcas con «Sí».'
+          }}
+        </p>
         <p v-if="estado.efirmaSat" class="form-help" role="status">
           {{ estado.efirmaSat.vigente ? 'e.firma vigente hasta el' : 'La e.firma venció el' }}
           {{ fecha(estado.efirmaSat.vence) }}.
@@ -402,7 +425,7 @@ const BLOQUES = [
     portal: 'sat',
     titulo: 'Monitoreo SAT',
     ayuda:
-      'e.firma de la empresa o persona, para descargar su constancia y su opinión 32-D. Si el cliente no tiene RFC, se toma del certificado. Al guardar se envía al equipo del motor; si no se pudo registrar, se avisa en Monitoreo SAT.',
+      'e.firma de la empresa o persona. Si el cliente no tiene RFC, se toma del certificado. Al guardar se envía al equipo del motor; si no se pudo registrar, se avisa en Monitoreo SAT.',
   },
   { portal: 'imss', titulo: 'Buzón IMSS' },
   {

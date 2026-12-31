@@ -113,6 +113,24 @@ test('el servicio lee y cambia «¿Descargar opinión del IMSS?»', async () => 
   await assert.rejects(vacio.obtenerDescargaImss(4))
 })
 
+test('el servicio lee y cambia «¿Descargar constancia y opinión 32-D?» (rebanada 208)', async () => {
+  const llamadas = []
+  const servicio = crearSatService({
+    api: {
+      get: async (ruta) => (llamadas.push(['GET', ruta]), { data: { descargar: true } }),
+      patch: async (ruta, cuerpo) => (llamadas.push(['PATCH', ruta, cuerpo]), { data: cuerpo }),
+    },
+  })
+  assert.deepEqual(await servicio.obtenerDescargaSat(4), { descargar: true })
+  await servicio.fijarDescargaSat(4, false)
+  assert.deepEqual(llamadas, [
+    ['GET', '/sat/efirma/clientes/4'],
+    ['PATCH', '/sat/efirma/clientes/4', { descargar: false }],
+  ])
+  const vacio = crearSatService({ api: { get: async () => ({ data: {} }) } })
+  await assert.rejects(vacio.obtenerDescargaSat(4))
+})
+
 test('la última falla se explica con su fecha y qué sigue', () => {
   const en = '2027-01-04 11:03:00'
   assert.equal(

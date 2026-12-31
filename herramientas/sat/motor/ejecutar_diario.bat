@@ -5,6 +5,8 @@ chcp 65001 >nul
 set PYTHONUTF8=1
 cd /d "%~dp0"
 title DelGrow - Monitoreo SAT (no cierres esta ventana)
+rem Actualiza a quien no descargarle (Delgrow Flow, "Portales"). Si falla, se usa la lista anterior y la corrida sigue.
+if exist "%~dp0..\envio.local.cmd" if exist "%~dp0..\recoger_buzon.bat" call "%~dp0..\recoger_buzon.bat" --solo-sin-descarga
 ".venv\Scripts\python.exe" app\sat_diario.py --sin-ventana
 set "CODIGO=%errorlevel%"
 rem Delgrow Flow: si existen ..\envio.local.cmd y ..\enviar_resultados.py, envia lo de hoy al servidor.

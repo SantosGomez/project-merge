@@ -38,6 +38,16 @@ AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 import recoger_buzon  # noqa: E402
 
+# Aparte de los clientes reales de esta PC: el buzón escribe junto a ellos a quién no descargarle.
+CARPETA_CLIENTES = Path(tempfile.mkdtemp(prefix="zz_test_clientes_"))
+os.environ["DELGROWSAT_CLIENTES"] = str(CARPETA_CLIENTES / "clientes.json")
+SIN_DESCARGA = CARPETA_CLIENTES / "sin_descarga.json"
+
+
+def tearDownModule():
+    shutil.rmtree(CARPETA_CLIENTES, ignore_errors=True)
+
+
 BACKEND = AQUI.parent.parent / "Backend"
 SERVICIO_PRUEBA = "DelGrowFlow-buzon-pruebas"
 CLAVE_PRUEBA = "zz_test_clave_buzon_python_0123456789"
@@ -326,6 +336,7 @@ class ReporteYLlaveTest(PruebaConLlaveEnKeyring):
         with mock.patch.dict(os.environ, entorno), mock.patch.object(recoger_buzon, "asegurar_llave", return_value=object()), \
                 mock.patch.object(recoger_buzon, "llamar", return_value=(200, pendientes)), \
                 mock.patch.object(recoger_buzon, "atender_descargas", return_value=0), \
+                mock.patch.object(recoger_buzon, "anotar_sin_descarga", return_value=0), \
                 mock.patch.object(recoger_buzon, "procesar", return_value=False) as proc:
             self.assertEqual(recoger_buzon.main([]), 0)
         self.assertEqual(proc.call_count, recoger_buzon.MAX_POR_CORRIDA)
@@ -424,10 +435,10 @@ class OrdenDeDescargaTest(unittest.TestCase):
         self.assertEqual(self.atender(al_reportar=(409, {}))[0], 0)
         self.assertEqual(self.lanzamientos(), [])
 
-    def test_los_reintentos_no_abren_ventana_que_frene_el_envio(self):
+    def test_las_corridas_no_abren_ventana_que_frene_el_envio(self):
         lineas = {n: (AQUI / "motor" / n).read_text(encoding="utf-8") for n in ("ejecutar_reintento.bat", "ejecutar_diario.bat")}
         self.assertRegex(lineas["ejecutar_reintento.bat"], r"sat_diario\.py --pendientes --sin-segunda-vuelta --sin-ventana\s")
-        self.assertNotIn("--sin-ventana", lineas["ejecutar_diario.bat"], "la corrida diaria conserva su aviso")
+        self.assertRegex(lineas["ejecutar_diario.bat"], r"sat_diario\.py --sin-ventana\s", "a la 1:00 nadie puede cerrarla")
 
     def descargas(self, respuesta, al_reportar=200):
         def llamar(base, clave, metodo, ruta, cuerpo=None):
@@ -466,6 +477,7 @@ class OrdenDeDescargaTest(unittest.TestCase):
         entorno = {"DELGROWFLOW_URL": "http://x", "SAT_API_KEY": "k"}
         with mock.patch.dict(os.environ, entorno), mock.patch.object(recoger_buzon, "asegurar_llave", return_value=object()), \
                 mock.patch.object(recoger_buzon, "llamar", return_value=(200, [{"id": 1}])), \
+                mock.patch.object(recoger_buzon, "anotar_sin_descarga", return_value=0), \
                 mock.patch.object(recoger_buzon, "procesar", side_effect=lambda *a: llamadas.append("solicitud")), \
                 mock.patch.object(recoger_buzon, "atender_orden", side_effect=lambda *a: llamadas.append("orden") or 0), \
                 mock.patch.object(recoger_buzon, "atender_descargas", side_effect=lambda *a: llamadas.append("descargas") or 0):
@@ -583,6 +595,104 @@ print(json.dumps({"ok": True, "cliente": {"rfc": "ZZT030303AA1"}}))
 '''
 
 
+class SinDescargaTest(unittest.TestCase):
+    """Rebanada 208: clientes con «¿Descargar constancia y opinión 32-D?» en «No»."""
+
+    def setUp(self):
+        self.comun, _ = recoger_buzon.modulos_del_motor()
+        self.addCleanup(SIN_DESCARGA.unlink, missing_ok=True)
+        self.addCleanup(self.comun.ruta_clientes().unlink, missing_ok=True)
+        self.comun.guardar_clientes([
+            {"rfc": "ZZT010101AA1", "metodo": "efirma"}, {"rfc": "zzt020202aa2", "metodo": "efirma"},
+            {"rfc": "ZZT030303AA3", "metodo": "efirma", "activo": False}])
+
+    def anotar(self, *respuesta):
+        with mock.patch.object(recoger_buzon, "llamar", return_value=respuesta), redirect_stdout(io.StringIO()) as salida:
+            return recoger_buzon.anotar_sin_descarga("http://x", "k"), salida.getvalue()
+
+    def por_descargar(self):
+        return [c["rfc"] for c in self.comun.clientes_por_descargar()]
+
+    def test_el_motor_se_salta_a_los_marcados_y_conserva_su_efirma(self):
+        self.assertEqual(self.por_descargar(), ["ZZT010101AA1", "zzt020202aa2"])
+        self.assertEqual(self.anotar(200, {"rfcs": ["ZZT020202AA2"]})[0], 0)
+        self.assertEqual(self.por_descargar(), ["ZZT010101AA1"])
+        import leer_repse
+        self.assertEqual(len(leer_repse.clientes_con_efirma()), 3)
+        self.anotar(200, {"rfcs": []})
+        self.assertEqual(len(self.por_descargar()), 2)
+
+    def test_sin_respuesta_buena_se_queda_la_lista_anterior(self):
+        self.anotar(200, {"rfcs": ["ZZT020202AA2"]})
+        self.assertEqual(self.anotar(404, None)[0], 0, "el servidor aún no tiene esta versión")
+        for respuesta in ((401, None), (200, None), (200, {"rfcs": None}), (200, {"rfcs": [1]})):
+            codigo, texto = self.anotar(*respuesta)
+            self.assertEqual(codigo, 1, respuesta)
+            self.assertIn("El servidor respondió", texto)
+        self.assertEqual(self.por_descargar(), ["ZZT010101AA1"])
+
+    def test_un_fallo_de_red_no_corta_la_vuelta(self):
+        self.anotar(200, {"rfcs": ["ZZT020202AA2"]})
+        with mock.patch.object(recoger_buzon, "llamar", side_effect=recoger_buzon.ErrorDeRed("El servidor respondió 500")), \
+                redirect_stdout(io.StringIO()) as salida:
+            self.assertEqual(recoger_buzon.anotar_sin_descarga("http://x", "k"), 1)
+        self.assertIn("se usa la lista anterior", salida.getvalue())
+        self.assertEqual(self.por_descargar(), ["ZZT010101AA1"])
+
+    def test_el_modo_corto_solo_anota_la_lista(self):
+        rutas = []
+        entorno = {"DELGROWFLOW_URL": "http://x", "SAT_API_KEY": "k"}
+        with mock.patch.dict(os.environ, entorno), mock.patch.object(recoger_buzon, "asegurar_llave", side_effect=AssertionError), \
+                mock.patch.object(recoger_buzon, "llamar", side_effect=lambda b, c, m, ruta: rutas.append(ruta) or (200, {"rfcs": ["ZZT020202AA2"]})):
+            self.assertEqual(recoger_buzon.main(["--solo-sin-descarga"]), 0)
+        self.assertEqual(rutas, ["/sat/buzon/sin-descarga"])
+        self.assertEqual(self.por_descargar(), ["ZZT010101AA1"])
+
+    def test_las_corridas_programadas_refrescan_la_lista_antes_de_entrar_al_sat(self):
+        # El buzón no corre de noche ni en fin de semana, y la corrida completa es a la 1:00.
+        for nombre in ("ejecutar_diario.bat", "ejecutar_reintento.bat"):
+            texto = (AQUI / "motor" / nombre).read_text(encoding="utf-8")
+            self.assertIn('call "%~dp0..\\recoger_buzon.bat" --solo-sin-descarga', texto, nombre)
+            self.assertLess(texto.index("--solo-sin-descarga"), texto.index("app\\sat_diario.py"), nombre)
+
+    def test_una_lista_danada_no_detiene_la_corrida(self):
+        for contenido in ("{", "[]", '{"rfcs": 3}'):
+            SIN_DESCARGA.write_text(contenido, encoding="utf-8")
+            self.assertEqual(len(self.por_descargar()), 2, contenido)
+
+    def test_la_corrida_del_sat_no_entra_con_los_marcados(self):
+        import logging
+        import sat_diario
+        self.anotar(200, {"rfcs": ["ZZT020202AA2"]})
+        vistos = []
+
+        def procesar(cli, *_, **__):
+            vistos.append(cli["rfc"])
+            return {"rfc": cli["rfc"], "nombre": "", "metodo": "efirma", "fecha": "31/12/2026 10:00", "alertas": [], "errores": []}
+
+        salida = tempfile.mkdtemp(prefix="zz_test_salida_")
+        self.addCleanup(shutil.rmtree, salida, True)
+        with mock.patch.dict(os.environ, {"DELGROWSAT_SALIDA": salida}), redirect_stdout(io.StringIO()), \
+                mock.patch.object(sat_diario, "procesar_cliente", side_effect=procesar):
+            sat_diario.main(["--sin-ventana", "--sin-portal", "--sin-segunda-vuelta"])
+            sat_diario.main(["--sin-ventana", "--sin-portal", "--sin-segunda-vuelta", "--solo", "ZZT020202AA2"])
+            for manejador in logging.getLogger(self.comun.NOMBRE_APP).handlers[:]:
+                manejador.close()
+        self.assertEqual(vistos, ["ZZT010101AA1"])
+
+    def test_se_anota_antes_de_registrar_porque_el_registro_lanza_la_descarga(self):
+        pasos = []
+        entorno = {"DELGROWFLOW_URL": "http://x", "SAT_API_KEY": "k"}
+        with mock.patch.dict(os.environ, entorno), mock.patch.object(recoger_buzon, "asegurar_llave", return_value=object()), \
+                mock.patch.object(recoger_buzon, "llamar", side_effect=lambda *a: pasos.append("pendientes") or (200, [{"id": 1}])), \
+                mock.patch.object(recoger_buzon, "anotar_sin_descarga", side_effect=lambda *a: pasos.append("sin descarga") or 1), \
+                mock.patch.object(recoger_buzon, "procesar", side_effect=lambda *a: pasos.append("registrar")), \
+                mock.patch.object(recoger_buzon, "atender_orden", return_value=0), \
+                mock.patch.object(recoger_buzon, "atender_descargas", return_value=0):
+            self.assertEqual(recoger_buzon.main([]), 1)
+        self.assertEqual(pasos, ["pendientes", "sin descarga", "registrar"])
+
+
 class FlujoCompletoTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -682,6 +792,8 @@ class FlujoCompletoTest(unittest.TestCase):
             self.assertNotIn(secreto, salida)
         # una segunda corrida ya no encuentra pendientes
         otra = self.recoger(esperado=esperado)
+        self.assertEqual(otra.returncode, 0, otra.stdout)
+        self.assertIsInstance(json.loads(SIN_DESCARGA.read_text(encoding="utf-8"))["rfcs"], list)
         self.assertNotIn("Solicitud", otra.stdout)
         self.assertEqual(self.http("GET", "/sat/buzon/pendientes", con_sesion=False), [])
 

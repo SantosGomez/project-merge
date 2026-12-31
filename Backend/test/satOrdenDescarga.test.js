@@ -1,6 +1,6 @@
 const assert = require('node:assert');
 const { describe, test, before, beforeEach, after, mock } = require('node:test');
-const { prepararBaseDeDatos, crearUsuarioDePrueba, limpiarDatosDePrueba, cerrarBaseDeDatos } = require('../soporte-pruebas/bd');
+const { prepararBaseDeDatos, crearUsuarioDePrueba, crearClienteDePrueba, limpiarDatosDePrueba, cerrarBaseDeDatos } = require('../soporte-pruebas/bd');
 const { iniciarServidor, peticion, iniciarSesion } = require('../soporte-pruebas/http');
 const { query } = require('../src/config/db');
 const bitacora = require('../src/utils/bitacoraSeguridad');
@@ -230,6 +230,18 @@ describe('Orden de descarga SAT: el registro de una e.firma la pide sola', () =>
     assert.strictEqual(orden.estado, 'pendiente');
     assert.strictEqual(orden.origen, 'efirma');
     assert.strictEqual(orden.usuario_id, contador.id);
+  });
+
+  test('con la descarga del SAT en «No» (rebanada 208) registra la e.firma sin crear orden', async () => {
+    const dueno = await crearClienteDePrueba(contador.id);
+    await query('UPDATE clientes SET rfc = ? WHERE id = ?', [RFC, dueno.id]);
+    await query('INSERT INTO sat_clientes (cliente_id, descargar) VALUES (?, 0)', [dueno.id]);
+    try {
+      assert.strictEqual((await resultadoEfirma(await solicitudPendiente(), true)).statusCode, 200);
+      assert.strictEqual(await filaGuardada(), undefined);
+    } finally {
+      await query('UPDATE clientes SET rfc = NULL WHERE id = ?', [dueno.id]);
+    }
   });
 
   test('con error en la e.firma no crea orden', async () => {

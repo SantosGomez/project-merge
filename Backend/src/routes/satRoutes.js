@@ -39,6 +39,9 @@ const {
   resultadoDeLectura,
 } = require('../controllers/repseController');
 const {
+  obtenerDescargaSat,
+  cambiarDescargaSat,
+  sinDescargaParaMotor,
   obtenerRepse,
   listarAccesos,
   capturarAcceso,
@@ -100,6 +103,11 @@ const editarEfirma = requierePermiso('sat', 'efirma', 'edicion', MENSAJE_SIN_PER
 router.post('/efirma/solicitudes', authenticateToken, editarEfirma, express.json({ limit: '200kb' }), asyncHandler(crearSolicitud));
 router.get('/efirma/solicitudes', authenticateToken, verEfirma, asyncHandler(listarSolicitudes));
 router.delete('/efirma/solicitudes/:id', authenticateToken, editarEfirma, asyncHandler(cancelarSolicitud));
+
+// Rebanada 208: «¿Descargar constancia y opinión 32-D?» de un cliente, y a quién se salta el motor.
+router.get('/efirma/clientes/:clienteId', authenticateToken, editarEfirma, asyncHandler(obtenerDescargaSat));
+router.patch('/efirma/clientes/:clienteId', authenticateToken, editarEfirma, express.json({ limit: '1kb' }), asyncHandler(cambiarDescargaSat));
+router.get('/buzon/sin-descarga', requiereClaveSat, asyncHandler(sinDescargaParaMotor));
 
 // Rebanada 133c: la PC del motor recoge las pendientes y reporta el resultado (solo con la clave, sin sesión).
 router.get('/buzon/pendientes', requiereClaveSat, asyncHandler(listarPendientes));

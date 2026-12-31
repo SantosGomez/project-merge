@@ -6,6 +6,8 @@ Cada corrida (la tarea «DelGrow - Monitoreo SAT buzon» la lanza cada 5 minutos
   1. Si aún no hay par de llaves, genera uno RSA-3072, guarda la privada en el Administrador de credenciales
      de Windows (keyring) y sube la pública (PUT /sat/buzon/llave-publica). `--rotar-llave` genera otro.
   2. Pide las solicitudes pendientes (GET /sat/buzon/pendientes).
+     Antes de registrarlas anota a quién no se le descarga la constancia ni la 32-D (GET /sat/buzon/sin-descarga,
+     rebanada 208): el registro lanza la descarga y ya debe saltárselos.
   3. Descifra cada una en memoria y la registra con `gestionar_motor.py registrar-efirma`, pasando los datos
      por stdin (nunca por argumentos, disco ni salida).
   4. Reporta el resultado (POST /sat/buzon/solicitudes/:id/resultado); el servidor borra entonces el paquete.
@@ -28,11 +30,12 @@ FORMATO DE CIFRADO (lo que hace el navegador, 133d, con WebCrypto; todo en base6
 
 Seguridad: nunca imprime contraseñas, llaves ni contenido; el motor se alimenta por stdin. La clave de envío
 (SAT_API_KEY) y la dirección (DELGROWFLOW_URL) vienen del entorno (los pone recoger_buzon.bat desde
-envio.local.cmd). No modifica nada de motor/ ni las tareas programadas: solo lee su estado y las inicia.
+envio.local.cmd). De motor/ solo escribe la lista del paso 2; no modifica las tareas programadas: solo lee su estado y las inicia.
 
 Uso (con el Python del motor: motor\\.venv\\Scripts\\python.exe):
   python recoger_buzon.py
   python recoger_buzon.py --rotar-llave
+  python recoger_buzon.py --solo-sin-descarga   (lo llaman ejecutar_diario.bat y ejecutar_reintento.bat)
   python recoger_buzon.py --servicio-llaves OtroServicio --registrador ruta\\otro.py --lanzador ruta\\falso.py   (pruebas)
 """
 
@@ -366,6 +369,29 @@ def atender_orden(base, clave, lanzador):
     return 0
 
 
+def anotar_sin_descarga(base, clave):
+    """Guarda en esta PC los RFC que el motor se salta. Sin una respuesta buena se queda la lista anterior."""
+    try:
+        codigo, cuerpo = llamar(base, clave, "GET", "/sat/buzon/sin-descarga")
+    except ErrorDeRed as e:
+        print(f"{e}; se usa la lista anterior de a quién no descargarle.")
+        return 1
+    if codigo == 404:  # el servidor aún no tiene esta versión
+        return 0
+    rfcs = cuerpo.get("rfcs") if isinstance(cuerpo, dict) else None
+    if codigo != 200 or not isinstance(rfcs, list) or not all(isinstance(rfc, str) for rfc in rfcs):
+        print(f"El servidor respondió {codigo} al pedir a quién no descargarle; se usa la lista anterior.")
+        return 1
+    comun, _ = modulos_del_motor()
+    try:
+        if {rfc.upper() for rfc in rfcs} != comun.rfcs_sin_descarga() or not comun.ruta_sin_descarga().exists():
+            comun.guardar_sin_descarga(rfcs)
+    except OSError as e:
+        print(f"No se pudo guardar a quién no descargarle ({type(e).__name__}).")
+        return 1
+    return 0
+
+
 def atender_descargas(base, clave, lanzador):
     """Lanza la tarea de cada portal que se haya pedido. Devuelve el código de salida."""
     codigo, pedidas = llamar(base, clave, "GET", "/sat/buzon/descargas")
@@ -400,6 +426,7 @@ def main(argv=None):
     p.add_argument("--rotar-llave", action="store_true", help="genera otro par de llaves y sube la pública")
     p.add_argument("--servicio-llaves", default=os.environ.get("BUZON_SERVICIO_LLAVES") or SERVICIO_POR_OMISION)
     p.add_argument("--registrador", default=str(AQUI / "gestionar_motor.py"), help="script que registra (pruebas)")
+    p.add_argument("--solo-sin-descarga", action="store_true", help="solo actualiza a quién no descargarle (antes de cada corrida del SAT)")
     p.add_argument("--lanzador", help="script que sustituye a PowerShell (pruebas)")
     args = p.parse_args(argv)
 
@@ -408,16 +435,20 @@ def main(argv=None):
     if not base or not clave:
         print("Define DELGROWFLOW_URL y SAT_API_KEY (recoger_buzon.bat los toma de envio.local.cmd).")
         return 1
+    if args.solo_sin_descarga:
+        return anotar_sin_descarga(base, clave)
     try:
         privada = asegurar_llave(args.servicio_llaves, base, clave, args.rotar_llave)
         codigo, pendientes = llamar(base, clave, "GET", "/sat/buzon/pendientes")
         if codigo != 200 or not isinstance(pendientes, list):
             print(f"El servidor respondió {codigo} al pedir las pendientes.")
             return 1
+        # Después de pedir las pendientes: la elección se guarda antes que la e.firma, así que ya viene en la lista.
+        sin_descarga = anotar_sin_descarga(base, clave)
         for solicitud in pendientes[:MAX_POR_CORRIDA]:
             procesar(base, clave, privada, solicitud, args.registrador)
         codigo = atender_orden(base, clave, args.lanzador)
-        return atender_descargas(base, clave, args.lanzador) or codigo
+        return atender_descargas(base, clave, args.lanzador) or codigo or sin_descarga
     except ErrorDeRed as e:
         print(str(e))
         return 1

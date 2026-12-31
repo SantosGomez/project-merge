@@ -218,6 +218,17 @@ export const crearSatService = (opciones = {}) => {
   const fijarDescargaImss = async (clienteId, requiere) =>
     (await api.patch(`/sat/imss/clientes/${clienteId}`, { requiere })).data
 
+  /** GET /sat/efirma/clientes/:clienteId: «¿Descargar constancia y opinión 32-D?», `{ descargar }`. */
+  const obtenerDescargaSat = async (clienteId) => {
+    const { data } = await api.get(`/sat/efirma/clientes/${clienteId}`)
+    if (typeof data?.descargar !== 'boolean') throw crearErrorInesperado('la descarga del SAT')
+    return data
+  }
+
+  /** PATCH /sat/efirma/clientes/:clienteId: true o false. */
+  const fijarDescargaSat = async (clienteId, descargar) =>
+    (await api.patch(`/sat/efirma/clientes/${clienteId}`, { descargar })).data
+
   /** GET /sat/repse: clientes de la cartera con su último resultado del padrón. */
   const obtenerRepse = async () => {
     const { data } = await api.get('/sat/repse')
@@ -298,6 +309,8 @@ export const crearSatService = (opciones = {}) => {
     obtenerPdfImss,
     obtenerDescargaImss,
     fijarDescargaImss,
+    obtenerDescargaSat,
+    fijarDescargaSat,
   }
 }
 
@@ -329,6 +342,8 @@ export const obtenerHistorialImss = servicioPorDefecto.obtenerHistorialImss
 export const obtenerPdfImss = servicioPorDefecto.obtenerPdfImss
 export const obtenerDescargaImss = servicioPorDefecto.obtenerDescargaImss
 export const fijarDescargaImss = servicioPorDefecto.fijarDescargaImss
+export const obtenerDescargaSat = servicioPorDefecto.obtenerDescargaSat
+export const fijarDescargaSat = servicioPorDefecto.fijarDescargaSat
 export const obtenerRepse = servicioPorDefecto.obtenerRepse
 export const consultarRepse = servicioPorDefecto.consultarRepse
 export const fijarRequiereRepse = servicioPorDefecto.fijarRequiereRepse

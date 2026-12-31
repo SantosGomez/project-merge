@@ -34,6 +34,7 @@ const efirmaVacia = () => ({
 const estadoInicial = () => ({
   requiere: null,
   descargarImss: null,
+  descargarSat: true,
   efirmaSat: null,
   accesos: [],
   quitados: [],
@@ -72,15 +73,24 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
   const visible = computed(() => puedeRepse.value || puedeEfirma.value || puedeImss.value)
   const accesosBloqueados = computed(() => !estado.llave)
 
-  // «¿Requiere REPSE?» y «¿Descargar opinión del IMSS?» guardados; undefined mientras no se sepa (no se sobrescribe lo que no se pudo leer).
-  const guardado = reactive({ requiere: undefined, descargarImss: undefined, efirmaSat: false })
+  // «¿Requiere REPSE?», «¿Descargar opinión del IMSS?» y «¿Descargar constancia y opinión 32-D?» guardados; undefined mientras no se sepa (no se sobrescribe lo que no se pudo leer).
+  const guardado = reactive({
+    requiere: undefined,
+    descargarImss: undefined,
+    descargarSat: undefined,
+    efirmaSat: false,
+  })
   let apertura = 0
   let siguienteClave = 1
 
   const repseCargado = computed(() => guardado.requiere !== undefined)
   const repseCambio = () => repseCargado.value && estado.requiere !== guardado.requiere
   /** Los campos del SAT esperan a saber si ya hay una e.firma: lo escrito antes se perdería al llegar el dato. */
-  const satCargado = computed(() => !leeRepse.value || guardado.efirmaSat)
+  const satCargado = computed(
+    () => guardado.descargarSat !== undefined && (!leeRepse.value || guardado.efirmaSat),
+  )
+  const satCambio = () =>
+    guardado.descargarSat !== undefined && estado.descargarSat !== guardado.descargarSat
   const imssCargado = computed(() => guardado.descargarImss !== undefined)
   const imssCambio = () => imssCargado.value && estado.descargarImss !== guardado.descargarImss
 
@@ -105,6 +115,7 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
     () =>
       repseCambio() ||
       imssCambio() ||
+      satCambio() ||
       estado.quitados.length > 0 ||
       estado.registros.some(escrito) ||
       efirmasPorGuardar().length > 0,
@@ -114,6 +125,7 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
     apertura += 1
     guardado.requiere = undefined
     guardado.descargarImss = undefined
+    guardado.descargarSat = undefined
     guardado.efirmaSat = false
     Object.assign(estado, estadoInicial())
   }
@@ -159,6 +171,12 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
         estado.descargarImss = requiere
         guardado.descargarImss = requiere
       }
+      if (puedeEfirma.value && guardado.descargarSat === undefined) {
+        const { descargar } = await servicio.obtenerDescargaSat(clienteId)
+        if (mia !== apertura) return
+        estado.descargarSat = descargar
+        guardado.descargarSat = descargar
+      }
       if (puedeEfirma.value) {
         const accesos = await servicio.listarAccesos(clienteId)
         if (mia === apertura) estado.accesos = accesos
@@ -179,6 +197,7 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
       guardado.requiere = null
       guardado.efirmaSat = true
       if (puedeImss.value) guardado.descargarImss = null
+      if (puedeEfirma.value) guardado.descargarSat = true
     }
     await Promise.all([
       clienteId ? cargarDatos(clienteId) : null,
@@ -307,6 +326,12 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
         const { descargarImss } = estado
         await servicio.fijarDescargaImss(clienteId, descargarImss)
         guardado.descargarImss = descargarImss
+      }
+      // Antes que la e.firma: al registrarse lanza la descarga, que ya debe respetar la elección.
+      if (satCambio()) {
+        const { descargarSat } = estado
+        await servicio.fijarDescargaSat(clienteId, descargarSat)
+        guardado.descargarSat = descargarSat
       }
       for (const id of [...estado.quitados]) {
         try {

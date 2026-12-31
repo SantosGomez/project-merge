@@ -59,6 +59,23 @@ async function diasEfirmaPorRfc(usuario) {
   return new Map((await ultimasRevisiones(usuario)).map((r) => [normalizarRfc(r.rfc), aRevision(r, hoy).efirmaDias]));
 }
 
+/** Días de la e.firma registrada para cada cliente con su RFC de hoy: el motor puede tenerla sin revisarlo (rebanada 208). */
+async function diasEfirmaRegistrada() {
+  const filas = await query(
+    `SELECT s.cliente_id, DATEDIFF(MAX(s.vence_efirma), CURDATE()) AS dias
+       FROM sat_solicitudes_efirma s JOIN clientes c ON c.id = s.cliente_id AND UPPER(TRIM(c.rfc)) = s.rfc
+      WHERE s.estado = 'registrado' AND s.vence_efirma IS NOT NULL
+      GROUP BY s.cliente_id`
+  );
+  return new Map(filas.map((f) => [f.cliente_id, f.dias]));
+}
+
+/** @returns {number|null} El mayor de los que se conocen. */
+function mayorDe(...dias) {
+  const conocidos = dias.filter((d) => typeof d === 'number');
+  return conocidos.length ? Math.max(...conocidos) : null;
+}
+
 /**
  * Clientes activos de la cartera de quien consulta, con su último resultado del REPSE y lo del IMSS (rebanada 205).
  * @param {{ id: number|string, rol: string }} usuario - `req.user`.
@@ -83,10 +100,11 @@ async function listar(usuario, clienteId) {
     clienteId ? [...cartera.params, clienteId] : cartera.params
   );
   const efirmas = await diasEfirmaPorRfc(usuario);
+  const registradas = await diasEfirmaRegistrada();
   const imssDe = await buscadorPorCliente(usuario);
   return filas.map((f) => {
     const rfc = normalizarRfc(f.rfc);
-    return { ...aFila(f, efirmas.get(rfc) ?? null), imss: imssDe(f.id, rfc) };
+    return { ...aFila(f, mayorDe(efirmas.get(rfc), registradas.get(f.id))), imss: imssDe(f.id, rfc) };
   });
 }
 

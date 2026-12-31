@@ -256,6 +256,9 @@ const MATRIZ = [
   ['GET', '/sat/efirma/solicitudes', [ADMIN]],
   ['POST', '/sat/efirma/solicitudes', [ADMIN], {}],
   ['DELETE', '/sat/efirma/solicitudes/:x', [ADMIN]],
+  // 208: «¿Descargar constancia y opinión 32-D?» de un cliente
+  ['GET', '/sat/efirma/clientes/:x', [ADMIN]],
+  ['PATCH', '/sat/efirma/clientes/:x', [ADMIN], {}],
   // 206: descargas de portales; con un portal que no existe el POST da 404
   ['GET', '/sat/descargas', [ADMIN]],
   ['POST', '/sat/descargas/:x', [ADMIN], {}],
@@ -343,6 +346,8 @@ const SIN_TOKEN = [
   // 174: la PC del motor recoge la orden de descarga y reporta
   ['GET', '/sat/buzon/orden'],
   ['POST', '/sat/buzon/orden/resultado'],
+  // 208: la PC del motor pregunta a quién no le descarga la constancia ni la 32-D
+  ['GET', '/sat/buzon/sin-descarga'],
   // 206: la PC del motor recoge las descargas del REPSE y del IMSS y reporta
   ['GET', '/sat/buzon/descargas'],
   ['POST', '/sat/buzon/descargas/:tipo/resultado'],

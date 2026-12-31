@@ -380,6 +380,31 @@ describe('REPSE: e.firma del Monitoreo SAT (rebanada 197)', () => {
     assert.strictEqual((await filaDe(ajeno.id, 'otro')).efirmaDias, 45);
   });
 
+  test('cuenta la registrada para el cliente aunque el motor no lo revise, y gana la que vence después (rebanada 208)', async () => {
+    const registrar = (c, rfc, estado, dias) =>
+      query(
+        `INSERT INTO sat_solicitudes_efirma (rfc, cliente_id, nombre_cliente, estado, vence_efirma)
+         VALUES (?, ?, 'zz_test_efirma', ?, DATE_ADD(CURDATE(), INTERVAL ? DAY))`,
+        [rfc, c.id, estado, dias]
+      );
+    const casos = {};
+    for (const caso of ['sinRevision', 'reemplazada', 'rechazada', 'otroRfc']) casos[caso] = await cliente(cuentas.contador.id);
+    try {
+      await registrar(casos.sinRevision, casos.sinRevision.rfc, 'registrado', 400);
+      await revision(casos.reemplazada, casos.reemplazada.rfc, '2026-01-01 08:00:00', -5);
+      await registrar(casos.reemplazada, casos.reemplazada.rfc, 'registrado', 700);
+      await registrar(casos.rechazada, casos.rechazada.rfc, 'error', 400);
+      await registrar(casos.otroRfc, rfcNuevo(), 'registrado', 400);
+      const dias = async (caso) => (await filaDe(casos[caso].id, 'contador')).efirmaDias;
+      assert.deepStrictEqual(
+        [await dias('sinRevision'), await dias('reemplazada'), await dias('rechazada'), await dias('otroRfc')],
+        [400, 700, null, null]
+      );
+    } finally {
+      await query("DELETE FROM sat_solicitudes_efirma WHERE nombre_cliente = 'zz_test_efirma'");
+    }
+  });
+
   test('no muestra la e.firma de un RFC que el cliente ya no tiene', async () => {
     const c = await cliente(cuentas.contador.id);
     await revision(c, rfcNuevo(), '2026-01-01 08:00:00', 45);

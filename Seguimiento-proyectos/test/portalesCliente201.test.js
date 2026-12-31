@@ -21,7 +21,7 @@ const SESION = { permisos: { sat: { repse: 'edicion', efirma: 'edicion' } } }
 const archivo = (bytes) => ({ arrayBuffer: async () => new Uint8Array(bytes).buffer })
 const cerDePrueba = () => archivo(Buffer.from(CER_PRUEBA, 'base64'))
 
-const crearServicio = ({ repse, imss = null, accesos = [], fallar = {} } = {}) => {
+const crearServicio = ({ repse, imss = null, sat = true, accesos = [], fallar = {} } = {}) => {
   const llamadas = []
   const metodo =
     (nombre, respuesta) =>
@@ -40,6 +40,8 @@ const crearServicio = ({ repse, imss = null, accesos = [], fallar = {} } = {}) =
     fijarRequiereRepse: metodo('fijarRequiere', {}),
     obtenerDescargaImss: metodo('obtenerImss', { requiere: imss }),
     fijarDescargaImss: metodo('fijarImss', {}),
+    obtenerDescargaSat: metodo('obtenerSat', { descargar: sat }),
+    fijarDescargaSat: metodo('fijarSat', {}),
     listarAccesos: metodo('listarAccesos', accesos),
     capturarAcceso: metodo('capturarAcceso', { id: 9 }),
     quitarAcceso: metodo('quitarAcceso', {}),
@@ -186,6 +188,59 @@ describe('¿Descargar opinión del IMSS?', () => {
     assert.equal(caido.portales.estado.errorCarga, 'x')
     await caido.portales.guardar(7)
     assert.deepEqual(caido.servicio.escrituras(), [])
+  })
+})
+
+describe('¿Descargar constancia y opinión 32-D? (rebanada 208)', () => {
+  it('se lee y se guarda antes que la e.firma, que lanza la descarga', async () => {
+    const { portales, servicio } = crear()
+    await portales.abrir(7)
+    assert.equal(portales.estado.descargarSat, true)
+    assert.equal(portales.hayCambios.value, false)
+    portales.estado.descargarSat = false
+    llenarEfirma(portales, 'sat')
+    assert.equal(portales.hayCambios.value, true)
+    await portales.guardar(7)
+    const escrituras = servicio.escrituras()
+    assert.deepEqual(escrituras[0], ['fijarSat', 7, false])
+    assert.deepEqual(
+      escrituras.map(([n]) => n),
+      ['fijarSat', 'crearSolicitud'],
+    )
+    assert.equal(portales.hayCambios.value, false)
+  })
+
+  it('en un alta nace en «Sí» y solo se manda si se elige «No»', async () => {
+    const { portales, servicio } = crear()
+    await portales.abrir(null)
+    assert.equal(portales.estado.descargarSat, true)
+    assert.equal(portales.satCargado.value, true)
+    portales.estado.descargarSat = false
+    await portales.guardar(3)
+    assert.deepEqual(servicio.escrituras(), [['fijarSat', 3, false]])
+  })
+
+  it('si no se pudo leer no se muestra ni se sobrescribe; si falla al guardar, la e.firma no sale', async () => {
+    const caido = crear({ fallar: { obtenerSat: () => ({ mensaje: 'x' }) } })
+    await caido.portales.abrir(7)
+    assert.equal(caido.portales.satCargado.value, false)
+    assert.equal(caido.portales.estado.errorCarga, 'x')
+    await caido.portales.guardar(7)
+    assert.deepEqual(caido.servicio.escrituras(), [])
+
+    const { portales, servicio } = crear({ fallar: { fijarSat: () => ({ mensaje: 'y' }) } })
+    await portales.abrir(7)
+    portales.estado.descargarSat = false
+    llenarEfirma(portales, 'sat')
+    await assert.rejects(portales.guardar(7))
+    assert.deepEqual(servicio.escrituras(), [])
+    assert.equal(portales.hayCambios.value, true)
+  })
+
+  it('no la pide quien no edita la e.firma', async () => {
+    const { portales, servicio } = crear({}, { permisos: { sat: { repse: 'edicion' } } })
+    await portales.abrir(7)
+    assert.ok(!servicio.llamadas.some(([n]) => n === 'obtenerSat'))
   })
 })
 

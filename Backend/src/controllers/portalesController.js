@@ -56,6 +56,31 @@ async function obtenerRepse(req, res) {
   return res.json({ requiere: cliente.requiere, efirma_sat: efirmaSat });
 }
 
+/** GET /sat/efirma/clientes/:clienteId — «¿Descargar constancia y opinión 32-D?» (rebanada 208). */
+async function obtenerDescargaSat(req, res) {
+  const clienteId = await clientePermitido(req, res);
+  if (clienteId === null) return undefined;
+  return res.json({ descargar: await PortalesModel.descargaSat(clienteId) });
+}
+
+/** PATCH /sat/efirma/clientes/:clienteId — `{ descargar: true|false }` */
+async function cambiarDescargaSat(req, res) {
+  const descargar = req.body?.descargar;
+  if (typeof descargar !== 'boolean') {
+    return res.status(400).json(buildError('Dato inválido', '«¿Descargar constancia y opinión 32-D?»', 'Elige «Sí» o «No»'));
+  }
+  const clienteId = await clientePermitido(req, res);
+  if (clienteId === null) return undefined;
+  await PortalesModel.guardarDescargaSat(clienteId, descargar);
+  bitacora.registrar('sat_descarga_marcada', req, { clienteId, descargar });
+  return res.json({ descargar });
+}
+
+/** GET /sat/buzon/sin-descarga — A quién no le descarga el motor la constancia ni la 32-D. */
+async function sinDescargaParaMotor(req, res) {
+  return res.json({ rfcs: await PortalesModel.rfcsSinDescargaSat() });
+}
+
 /** GET /sat/accesos/:clienteId */
 async function listarAccesos(req, res) {
   const clienteId = await clientePermitido(req, res);
@@ -213,6 +238,9 @@ async function resultadoDeAcceso(req, res) {
 }
 
 module.exports = {
+  obtenerDescargaSat,
+  cambiarDescargaSat,
+  sinDescargaParaMotor,
   obtenerRepse,
   listarAccesos,
   capturarAcceso,

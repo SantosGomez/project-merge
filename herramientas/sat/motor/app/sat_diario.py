@@ -642,7 +642,8 @@ def main(argv=None):
 
 
 def _corrida(args, cfg, salida, log, fecha, visible, R):
-    clientes = [c for c in comun.cargar_clientes() if c.get("activo", True)]
+    # Archivar no entra al SAT: guarda lo que alguien dejó a mano aunque el cliente tenga la descarga en «No».
+    clientes = [c for c in comun.cargar_clientes() if c.get("activo", True)] if args.archivar else comun.clientes_por_descargar()
     if args.solo:
         solo = {x.strip().upper() for x in args.solo.split(",") if x.strip()}
         clientes = [c for c in clientes if c["rfc"].upper() in solo]

@@ -1029,6 +1029,29 @@ describe('rebanada 56e: consolidar clientes repetidos', () => {
       }
     });
 
+    test('la elección de no descargar la constancia y la 32-D pasa al conservado, que gana si las dos están definidas', async () => {
+      for (const [etiqueta, propia, ajena, queda, avisa] of [
+        ['SAT HEREDA', undefined, 0, 0, true], // sin fila es «Sí»: el cambio se avisa
+        ['SAT SI', 1, 0, 1, true],
+        ['SAT PROPIA', 0, undefined, 0, false],
+      ]) {
+        const par = await crearPar(etiqueta, {}, {});
+        for (const [clienteId, descargar] of [[par.conservar, propia], [par.fusionar, ajena]]) {
+          if (descargar !== undefined) await query('INSERT INTO sat_clientes (cliente_id, descargar) VALUES (?, ?)', [clienteId, descargar]);
+        }
+        const lineas = [];
+        const restaurar = configurarSalida((linea) => lineas.push(String(linea)));
+        try {
+          await fusionarPar(par);
+        } finally {
+          restaurar();
+        }
+        const filas = await query('SELECT cliente_id, descargar FROM sat_clientes WHERE cliente_id IN (?, ?)', [par.conservar, par.fusionar]);
+        assert.deepStrictEqual(filas.map((f) => [f.cliente_id, f.descargar]), [[par.conservar, queda]], etiqueta);
+        assert.strictEqual(lineas.some((linea) => linea.includes('descarga_sat')), avisa, etiqueta);
+      }
+    });
+
     test('las fechas límite automáticas quedan como las del cliente fusionado; las capturadas a mano no se mueven', async () => {
       const contador = await crearUsuarioDePrueba('contador');
       const obligaciones = await query("SELECT id, nombre, dia_limite FROM cumplimiento_obligaciones WHERE nombre IN ('Pagos Definitivos de IVA', 'DIOT') ORDER BY id");

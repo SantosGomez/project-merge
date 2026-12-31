@@ -281,7 +281,7 @@ async function recibirResultado(req, res) {
   }
   bitacora.registrar('sat_efirma_procesada', req, { solicitud_id: id, rfc: solicitud.rfc, ok, reintentar: seReintenta });
   // Rebanada 174: la e.firma recién registrada se descarga sola.
-  if (ok) await pedirPorEfirma(solicitud.usuario_id, req);
+  if (ok) await pedirPorEfirma(solicitud, req);
   return res.json({ mensaje: 'Resultado guardado' });
 }
 

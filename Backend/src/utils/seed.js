@@ -1143,6 +1143,14 @@ async function migrarSat() {
       CONSTRAINT fk_imss_clientes_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
   `);
+  // Rebanada 208: «¿Descargar constancia y opinión 32-D?». Sin fila es «Sí».
+  await query(`
+    CREATE TABLE IF NOT EXISTS sat_clientes (
+      cliente_id INT NOT NULL PRIMARY KEY,
+      descargar TINYINT(1) NOT NULL,
+      CONSTRAINT fk_sat_clientes_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+  `);
   // Rebanada 189: último resultado del padrón REPSE y «¿Requiere REPSE?» (NULL: por definir), una fila por cliente.
   await query(`
     CREATE TABLE IF NOT EXISTS repse_registros (

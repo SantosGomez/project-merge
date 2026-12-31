@@ -2,7 +2,7 @@ const assert = require('node:assert');
 const crypto = require('node:crypto');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { describe, test, before, beforeEach, after } = require('node:test');
+const { describe, test, before, beforeEach, after, afterEach } = require('node:test');
 const {
   prepararBaseDeDatos,
   crearUsuarioDePrueba,
@@ -110,6 +110,51 @@ after(async () => {
 
 beforeEach(async () => {
   await limpiarPortales();
+});
+
+describe('Constancia y opinión 32-D: descargarlas o no (rebanada 208)', () => {
+  const marca = (token, id) => pedir('GET', `/sat/efirma/clientes/${id}`, token);
+  const marcar = (token, id, descargar) => pedir('PATCH', `/sat/efirma/clientes/${id}`, token, { descargar });
+  const sinDescarga = async () => (await pedir('GET', '/sat/buzon/sin-descarga', null, undefined, conClave)).body.rfcs;
+  afterEach(() => query('DELETE FROM sat_clientes WHERE cliente_id IN (?, ?)', [cliente.id, ajeno.id]));
+
+  test('sin elegir es «Sí»; se guarda «No» y se puede regresar a «Sí»', async () => {
+    assert.deepStrictEqual((await marca(tokenConta, cliente.id)).body, { descargar: true });
+    assert.ok(!(await sinDescarga()).includes(RFC_CLIENTE));
+    const { r, eventos } = await capturarBitacora(() => marcar(tokenConta, cliente.id, false));
+    assert.deepStrictEqual([r.statusCode, r.body], [200, { descargar: false }]);
+    assert.ok(eventos.some((e) => e.evento === 'sat_descarga_marcada' && e.clienteId === cliente.id && e.descargar === false));
+    assert.deepStrictEqual((await marca(tokenConta, cliente.id)).body, { descargar: false });
+    assert.ok((await sinDescarga()).includes(RFC_CLIENTE));
+    await marcar(tokenConta, cliente.id, true);
+    assert.deepStrictEqual((await marca(tokenAdmin, cliente.id)).body, { descargar: true });
+    assert.ok(!(await sinDescarga()).includes(RFC_CLIENTE));
+  });
+
+  test('rechaza valores que no son Sí o No, clientes ajenos, inexistentes y a quien no edita la e.firma', async () => {
+    for (const malo of [null, undefined, 1, 'false']) assert.strictEqual((await marcar(tokenConta, cliente.id, malo)).statusCode, 400);
+    assert.strictEqual((await marcar(tokenConta, ajeno.id, false)).statusCode, 403);
+    assert.strictEqual((await marca(tokenConta, ajeno.id)).statusCode, 403);
+    assert.strictEqual((await marcar(tokenAdmin, 99999999, false)).statusCode, 404);
+    assert.strictEqual((await marcar(tokenAuxiliar, cliente.id, false)).statusCode, 403);
+    assert.strictEqual((await query('SELECT * FROM sat_clientes WHERE cliente_id IN (?, ?)', [cliente.id, ajeno.id])).length, 0);
+    assert.strictEqual((await pedir('GET', '/sat/buzon/sin-descarga', tokenAdmin)).statusCode, 401);
+  });
+
+  test('dar de baja al cliente no reactiva la descarga; otro cliente activo con el mismo RFC en «Sí» sí la pide', async () => {
+    await marcar(tokenConta, cliente.id, false);
+    try {
+      await query('UPDATE clientes SET activo = 0 WHERE id = ?', [cliente.id]);
+      assert.ok((await sinDescarga()).includes(RFC_CLIENTE));
+      await query('UPDATE clientes SET rfc = ? WHERE id = ?', [RFC_CLIENTE.toLowerCase(), ajeno.id]);
+      assert.ok(!(await sinDescarga()).includes(RFC_CLIENTE));
+      await query('UPDATE clientes SET activo = 0 WHERE id = ?', [ajeno.id]);
+      assert.ok((await sinDescarga()).includes(RFC_CLIENTE));
+    } finally {
+      await query('UPDATE clientes SET activo = 1 WHERE id IN (?, ?)', [cliente.id, ajeno.id]);
+      await query('UPDATE clientes SET rfc = NULL WHERE id = ?', [ajeno.id]);
+    }
+  });
 });
 
 describe('REPSE: si lo requiere y su e.firma en Monitoreo SAT', () => {
