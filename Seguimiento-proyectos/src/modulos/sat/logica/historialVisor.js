@@ -85,6 +85,21 @@ export const unirClientes = (delSat, delImss) => {
   ].sort(porNombre)
 }
 
+/**
+ * Opciones del visor para `SelectorClienteDialogo`: el valor es el RFC y `etiquetas` dice qué documentos hay.
+ * @param {Array<Object>} clientes - Lista de `unirClientes`.
+ */
+export const opcionesDelVisor = (clientes) =>
+  clientes.map((c) => {
+    const nombre = c.nombre || c.rfc
+    const etiquetas = [
+      c.tieneConstancia && 'CSF',
+      c.tieneOpinion && '32-D',
+      c.tieneImss && 'IMSS',
+    ].filter(Boolean)
+    return { value: c.rfc, label: nombre, razonSocial: nombre, rfc: c.rfc, etiquetas }
+  })
+
 const FALLAS_IMSS = {
   rechazada:
     'el IMSS rechazó la e.firma. La descarga diaria no la vuelve a usar hasta que se registre otra.',

@@ -213,9 +213,11 @@
             <div v-if="filtradas.length === 0" class="text-body2 text-grey-8 q-pa-md text-center">
               <slot name="sin-resultados" :termino="termino">
                 {{
-                  ocultarRfc
-                    ? 'Ningún cliente coincide con esa clave o razón social.'
-                    : 'Ningún cliente coincide con esa clave, razón social o RFC.'
+                  sinClave
+                    ? 'Ningún cliente coincide con esa razón social o RFC.'
+                    : ocultarRfc
+                      ? 'Ningún cliente coincide con esa clave o razón social.'
+                      : 'Ningún cliente coincide con esa clave, razón social o RFC.'
                 }}
               </slot>
             </div>
@@ -234,13 +236,23 @@
                   @click="elegir(cliente.value)"
                 >
                   <div class="row items-center no-wrap">
-                    <span class="clave-cliente">{{ cliente.clave || 'Sin clave' }}</span>
+                    <span class="clave-cliente">{{
+                      sinClave ? cliente.rfc : cliente.clave || 'Sin clave'
+                    }}</span>
                     <q-space />
                     <span v-if="cliente.value === seleccionado" class="text-caption text-primary">
                       <q-icon name="check_circle" size="16px" /> Elegido
                     </span>
                   </div>
                   <div class="razon-social text-body2 text-grey-9">{{ cliente.razonSocial }}</div>
+                  <div v-if="cliente.etiquetas?.length" class="row q-gutter-x-xs">
+                    <q-badge
+                      v-for="etiqueta in cliente.etiquetas"
+                      :key="etiqueta"
+                      color="dg-acento"
+                      :label="etiqueta"
+                    />
+                  </div>
                   <div v-if="!ocultarRfc" class="text-caption text-grey-8">
                     RFC: {{ textoRfc(cliente.rfc) }}
                   </div>
@@ -284,8 +296,8 @@ const props = defineProps({
   modelValue: { type: Boolean, default: false },
   // Opciones de `opcionesDeClientes`: { value, label, clave, razonSocial, rfc }.
   clientes: { type: Array, default: () => [] },
-  // Id del cliente ya elegido, para marcar su tarjeta.
-  seleccionado: { type: Number, default: null },
+  // Valor del cliente ya elegido (id, o RFC en el visor de PDFs), para marcar su tarjeta.
+  seleccionado: { type: [Number, String], default: null },
   // Grupos activos con empresas: { value, label, empresas: opciones de cliente }.
   grupos: { type: Array, default: () => [] },
   // Grupo ya elegido en el formulario: { grupoId, modoGrupo, clientesGrupo, cliente }.
@@ -297,6 +309,8 @@ const props = defineProps({
   agregarCliente: { type: Function, default: null },
   // Oculta la línea del RFC de las tarjetas cuando quien la usa no tiene el RFC (cartera por rol). Apagado por omisión.
   ocultarRfc: { type: Boolean, default: false },
+  // Para listas sin clave (visor de PDFs): el RFC encabeza la tarjeta. Se usa junto con `ocultarRfc`.
+  sinClave: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update:modelValue', 'elegir', 'elegir-grupo'])
@@ -312,6 +326,7 @@ const subtitulo = computed(() => {
   if (grupoAbierto.value) return 'Indica cómo se registra la entrega del grupo.'
   if (pestana.value === 'grupos')
     return 'Elige el grupo cuando el patrón entrega varias empresas juntas.'
+  if (props.sinClave) return 'Busca por razón social o RFC y elige la tarjeta del cliente.'
   if (props.ocultarRfc)
     return 'Busca por clave o razón social y haz clic en la tarjeta del cliente.'
   return 'Busca por clave, razón social o RFC y haz clic en la tarjeta del cliente.'

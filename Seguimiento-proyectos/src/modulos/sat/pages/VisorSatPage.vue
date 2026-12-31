@@ -84,23 +84,40 @@
           <!-- Selector de cliente en celular/tablet -->
           <div class="lt-md full-width">
             <label for="visor-sat-cliente" class="visor-sat__etiqueta">Cliente</label>
-            <q-select
+            <q-input
               for="visor-sat-cliente"
-              :model-value="rfcSeleccionado"
-              :options="opcionesClientesMovil"
-              emit-value
-              map-options
+              :model-value="clienteActual?.nombre || rfcSeleccionado"
+              :hint="clienteActual?.nombre ? clienteActual.rfc : undefined"
+              placeholder="Elige un cliente"
+              readonly
               outlined
               dense
-              use-input
-              hide-selected
-              fill-input
-              input-debounce="0"
-              :placeholder="rfcSeleccionado ? '' : 'Elige un cliente'"
-              transition-show="jump-down"
-              transition-hide="jump-up"
-              @filter="filtrarMovil"
-              @update:model-value="seleccionarCliente"
+              class="input-moderno visor-sat__cliente"
+              @click="eligiendoCliente = true"
+              @keydown.enter.prevent="eligiendoCliente = true"
+              @keydown.space.prevent="eligiendoCliente = true"
+            >
+              <template #prepend><q-icon name="business" aria-hidden="true" /></template>
+              <template #append>
+                <q-btn
+                  flat
+                  dense
+                  no-caps
+                  color="dg-acento"
+                  :label="rfcSeleccionado ? 'Cambiar' : 'Elegir'"
+                  :aria-label="rfcSeleccionado ? 'Cambiar el cliente' : 'Elegir el cliente'"
+                  class="control-touch boton-presionable"
+                  @click.stop="eligiendoCliente = true"
+                />
+              </template>
+            </q-input>
+            <SelectorClienteDialogo
+              v-model="eligiendoCliente"
+              :clientes="opcionesClientes"
+              :seleccionado="rfcSeleccionado"
+              sin-clave
+              ocultar-rfc
+              @elegir="seleccionarCliente"
             />
           </div>
 
@@ -274,6 +291,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 
 import ErrorState from '../../../components/ErrorState.vue'
+import SelectorClienteDialogo from '../../documentos/components/SelectorClienteDialogo.vue'
 import HistorialSat from '../components/HistorialSat.vue'
 import {
   TIPOS_PDF,
@@ -285,7 +303,12 @@ import {
   obtenerPdfImss,
   obtenerResumen,
 } from '../../../services/satService.js'
-import { historialConCambios, textoFallaImss, unirClientes } from '../logica/historialVisor.js'
+import {
+  historialConCambios,
+  opcionesDelVisor,
+  textoFallaImss,
+  unirClientes,
+} from '../logica/historialVisor.js'
 
 // Los documentos del visor. `tiene` es la marca que llevan el cliente y las filas de su historial.
 const TIPOS = {
@@ -324,7 +347,7 @@ const clientes = ref([])
 const cargandoClientes = ref(true)
 const errorResumen = ref(null)
 const busqueda = ref('')
-const filtroMovil = ref('')
+const eligiendoCliente = ref(false)
 
 const rfcSeleccionado = ref('')
 const tipoSeleccionado = ref('constancia')
@@ -362,23 +385,7 @@ const clientesFiltrados = computed(() => {
   )
 })
 
-const opcionesClientesMovil = computed(() => {
-  const q = (filtroMovil.value || '').trim().toLowerCase()
-  return clientes.value
-    .filter(
-      (c) => !q || (c.nombre || '').toLowerCase().includes(q) || c.rfc.toLowerCase().includes(q),
-    )
-    .map((c) => ({
-      label: c.nombre ? `${c.nombre} (${c.rfc})` : c.rfc,
-      value: c.rfc,
-    }))
-})
-
-const filtrarMovil = (val, update) => {
-  update(() => {
-    filtroMovil.value = val
-  })
-}
+const opcionesClientes = computed(() => opcionesDelVisor(clientes.value))
 
 const esImss = computed(() => tipoSeleccionado.value === 'imss')
 const tipoActual = computed(() => TIPOS[tipoSeleccionado.value])
@@ -688,6 +695,11 @@ onBeforeUnmount(liberarPdfUrl)
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--dg-texto);
+}
+
+.visor-sat__cliente :deep(.q-field__native) {
+  cursor: pointer;
+  text-overflow: ellipsis;
 }
 
 .visor-sat__controles {

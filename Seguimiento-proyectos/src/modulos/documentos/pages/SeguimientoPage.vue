@@ -211,7 +211,7 @@
                     Acuses
                   </div>
                   <q-list v-if="exp.acuses.length">
-                    <q-item v-for="acuse in exp.acuses" :key="acuse.id">
+                    <q-item v-for="acuse in exp.acuses" :key="acuse.id" class="acuse">
                       <q-item-section avatar>
                         <q-icon name="verified" color="primary" size="28px" />
                       </q-item-section>
@@ -221,7 +221,7 @@
                           {{ formatearFechaHora(acuse.fecha) }}
                         </q-item-label>
                       </q-item-section>
-                      <q-item-section side v-if="acuse.disponible">
+                      <q-item-section side v-if="acuse.disponible" class="acuse__acciones">
                         <q-btn
                           flat
                           dense
@@ -232,8 +232,6 @@
                           class="accion-tonal accion-tonal--info control-touch boton-presionable"
                           @click="abrirAcuse(exp, acuse)"
                         />
-                      </q-item-section>
-                      <q-item-section side v-if="acuse.disponible">
                         <q-btn
                           flat
                           dense
@@ -529,6 +527,29 @@ onMounted(() => {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   margin-right: 6px;
+}
+
+.acuse__acciones {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+/* En celular los botones del acuse van debajo, a todo el ancho: al lado dejaban el nombre en 60 px. */
+@media (max-width: 599.98px) {
+  .acuse {
+    flex-wrap: wrap;
+    row-gap: 12px;
+  }
+
+  .acuse__acciones {
+    flex: 1 0 100%;
+    padding-left: 0;
+  }
+
+  .acuse__acciones > * {
+    flex: 1 1 0;
+  }
 }
 
 /* Los resultados entran con un fundido corto, en vez de aparecer de golpe */
