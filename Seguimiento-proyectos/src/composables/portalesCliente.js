@@ -7,6 +7,7 @@ import { computed, reactive } from 'vue'
 import * as satService from '../services/satService.js'
 import { aBase64, cifrarPaquete, hayCifradoDisponible } from '../modulos/sat/logica/cifrarEfirma.js'
 import { rfcDeCertificado } from '../modulos/sat/logica/rfcDeCertificado.js'
+import { fechaParaFormulario } from '../utils/fechasCaso.js'
 import { nivelEn } from '../utils/permisos.js'
 
 export const ETIQUETA_ESTADO_ACCESO = Object.freeze({
@@ -14,6 +15,11 @@ export const ETIQUETA_ESTADO_ACCESO = Object.freeze({
   guardado: 'Guardado en el equipo del motor',
   error: 'No se pudo guardar: vuelve a capturarlo',
 })
+
+/** En el orden en que se muestran. */
+const PORTALES = Object.freeze(['sat', 'imss', 'repse', 'infonavit', 'idse'])
+/** «2030-05-01…» como 01-05-2030. */
+export const fechaDePortal = (texto) => fechaParaFormulario(String(texto).slice(0, 10))
 
 const REGISTRO_PATRONAL = /^[A-Z0-9]\d{10}$/
 const CORREO = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/
@@ -41,6 +47,8 @@ const estadoInicial = () => ({
   registros: [],
   efirmas: { sat: efirmaVacia(), repse: efirmaVacia(), idse: efirmaVacia() },
   errores: {},
+  /** Portal que el servidor rechazó en el último guardado. */
+  fallo: null,
   errorCarga: '',
   avisoLlave: '',
   llave: '',
@@ -120,6 +128,92 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
       estado.registros.some(escrito) ||
       efirmasPorGuardar().length > 0,
   )
+
+  const activos = (portal) =>
+    estado.accesos.filter((a) => a.portal === portal && !estado.quitados.includes(a.id))
+
+  /** La e.firma de Monitoreo SAT, que también usan el IMSS y el REPSE; null si no se tiene permiso para saberlo. */
+  const situacionEfirma = () => {
+    if (efirmaEscrita(estado.efirmas.sat)) return 'escrita'
+    if (!leeRepse.value) return null
+    if (!estado.efirmaSat) return 'falta'
+    return estado.efirmaSat.vigente ? 'vigente' : 'vencida'
+  }
+  const SIN_EFIRMA = {
+    falta: { etiqueta: 'Falta e.firma', tono: 'aviso' },
+    vencida: { etiqueta: 'e.firma vencida', tono: 'error' },
+  }
+
+  const resumenDeAccesos = (portal) => {
+    const accesos = activos(portal)
+    if (accesos.length === 0) return { etiqueta: 'Sin capturar', tono: 'neutro' }
+    return accesos.some((a) => a.estado === 'error')
+      ? { etiqueta: 'No se guardó', tono: 'error' }
+      : { etiqueta: 'Capturado', tono: 'exito' }
+  }
+
+  const RESUMENES = {
+    sat: () => {
+      const { descargarSat, efirmaSat } = estado
+      const detalle = efirmaSat
+        ? `${efirmaSat.vigente ? 'e.firma vigente hasta el' : 'La e.firma venció el'} ${fechaDePortal(efirmaSat.vence)}`
+        : 'Constancia y opinión 32-D'
+      if (!descargarSat) return { etiqueta: 'No se descarga', tono: 'neutro', detalle }
+      return {
+        ...(SIN_EFIRMA[situacionEfirma()] ?? { etiqueta: 'Se descarga', tono: 'exito' }),
+        detalle,
+      }
+    },
+    imss: () => {
+      const detalle = 'Usa la e.firma de Monitoreo SAT'
+      if (estado.descargarImss === null) return { etiqueta: 'Por definir', tono: 'aviso', detalle }
+      if (!estado.descargarImss) return { etiqueta: 'No se descarga', tono: 'neutro', detalle }
+      return {
+        ...(SIN_EFIRMA[situacionEfirma()] ?? { etiqueta: 'Se descarga', tono: 'exito' }),
+        detalle,
+      }
+    },
+    repse: () => {
+      const propia = activos('repse').length > 0 || efirmaEscrita(estado.efirmas.repse)
+      const detalle = propia ? 'Usa su propia e.firma' : 'Usa la e.firma de Monitoreo SAT'
+      if (estado.requiere === null) return { etiqueta: 'Por definir', tono: 'aviso', detalle }
+      if (!estado.requiere) return { etiqueta: 'No requiere', tono: 'neutro', detalle }
+      if (activos('repse').length > 0 && resumenDeAccesos('repse').tono === 'error')
+        return { ...resumenDeAccesos('repse'), detalle }
+      return {
+        ...((!propia && SIN_EFIRMA[situacionEfirma()]) || { etiqueta: 'Requiere', tono: 'exito' }),
+        detalle,
+      }
+    },
+    infonavit: () => {
+      const total = activos('infonavit').length
+      return {
+        ...resumenDeAccesos('infonavit'),
+        detalle:
+          total === 0
+            ? 'Registros patronales'
+            : `${total} ${total === 1 ? 'registro patronal' : 'registros patronales'}`,
+      }
+    },
+    idse: () => ({ ...resumenDeAccesos('idse'), detalle: 'e.firma del representante legal' }),
+  }
+  /** Lo que dice el renglón de un portal sin abrirlo: `{ etiqueta, tono, detalle }`. */
+  const resumenDe = (portal) => RESUMENES[portal]()
+
+  const CAMBIO_DE = { sat: satCambio, imss: imssCambio, repse: repseCambio }
+  const sinGuardar = (portal) =>
+    Boolean(CAMBIO_DE[portal]?.()) ||
+    efirmasPorGuardar().includes(portal) ||
+    estado.accesos.some((a) => a.portal === portal && estado.quitados.includes(a.id)) ||
+    (portal === 'infonavit' && estado.registros.some(escrito))
+
+  /** El primer portal con un campo por corregir o, si no hay, el que el servidor rechazó. */
+  const portalConFallo = computed(() => {
+    const conError = Object.keys(estado.errores).map((campo) => campo.split('-')[0])
+    return (
+      PORTALES.find((p) => conError.includes(p === 'infonavit' ? 'registro' : p)) ?? estado.fallo
+    )
+  })
 
   const limpiar = () => {
     apertura += 1
@@ -316,24 +410,30 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
   const guardar = async (clienteId) => {
     if (!hayCambios.value) return
     let huboAccesos = false
+    let enCurso = null
+    estado.fallo = null
     try {
       if (repseCambio()) {
+        enCurso = 'repse'
         const { requiere } = estado
         await servicio.fijarRequiereRepse(clienteId, requiere)
         guardado.requiere = requiere
       }
       if (imssCambio()) {
+        enCurso = 'imss'
         const { descargarImss } = estado
         await servicio.fijarDescargaImss(clienteId, descargarImss)
         guardado.descargarImss = descargarImss
       }
       // Antes que la e.firma: al registrarse lanza la descarga, que ya debe respetar la elección.
       if (satCambio()) {
+        enCurso = 'sat'
         const { descargarSat } = estado
         await servicio.fijarDescargaSat(clienteId, descargarSat)
         guardado.descargarSat = descargarSat
       }
       for (const id of [...estado.quitados]) {
+        enCurso = estado.accesos.find((a) => a.id === id)?.portal ?? null
         try {
           await servicio.quitarAcceso(clienteId, id)
         } catch (error) {
@@ -345,19 +445,28 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
         estado.accesos = estado.accesos.filter((a) => a.id !== id)
       }
       const efirmas = efirmasPorGuardar()
-      if (efirmas.includes('sat')) await guardarEfirma(clienteId, 'sat')
+      if (efirmas.includes('sat')) {
+        enCurso = 'sat'
+        await guardarEfirma(clienteId, 'sat')
+      }
       if (efirmas.includes('repse')) {
+        enCurso = 'repse'
         await guardarEfirma(clienteId, 'repse')
         huboAccesos = true
       }
       for (const registro of estado.registros.filter(escrito)) {
+        enCurso = 'infonavit'
         await guardarRegistro(clienteId, registro)
         huboAccesos = true
       }
       if (efirmas.includes('idse')) {
+        enCurso = 'idse'
         await guardarEfirma(clienteId, 'idse')
         huboAccesos = true
       }
+    } catch (error) {
+      estado.fallo = enCurso
+      throw error
     } finally {
       // Para que lo ya guardado se vea; un fallo al releer no es un fallo del guardado.
       if (huboAccesos) {
@@ -381,6 +490,9 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
     imssCargado,
     satCargado,
     pideEfirma,
+    resumenDe,
+    sinGuardar,
+    portalConFallo,
     efirmaEscrita: (portal) => efirmaEscrita(estado.efirmas[portal]),
     abrir,
     limpiar,
