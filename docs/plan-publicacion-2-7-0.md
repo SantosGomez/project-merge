@@ -1,6 +1,6 @@
 # Plan de publicación de la versión 2.7.0
 
-Escrito el 30-12-2026. **Etapa 1 hecha el 31-12-2026; no se ha publicado.** Producción está en la 2.6.2 (`7c508c9`).
+Escrito el 30-12-2026. **Publicada el 31-12-2026 a las 09:25, sin anuncio** (commit `3b69c28`); antes estaba la 2.6.2 (`7c508c9`). El anuncio sale el lunes 4 de enero: `git revert 3b69c28`, ajustar la fecha, rehacer la imagen del frontend y publicar solo esa. La etapa 3 no ha empezado.
 
 ## Qué entra
 
