@@ -927,6 +927,17 @@
                         class="boton-tonal control-touch boton-presionable"
                       >
                       </q-btn>
+                      <!-- En celular el de arriba queda a unas 3 pantallas: aquí se guarda sin subir -->
+                      <q-btn
+                        label="Guardar borrador"
+                        icon="save"
+                        no-caps
+                        flat
+                        :disable="formularioBloqueado || guardando || !claveDelFormulario(form)"
+                        :loading="guardandoBorrador"
+                        class="boton-tonal control-touch boton-presionable lt-sm"
+                        @click="guardarBorrador"
+                      />
                       <q-btn
                         v-if="!soloBorrador"
                         unelevated

@@ -57,7 +57,7 @@
           />
 
           <!-- Tarjetas: se calculan con los mismos pendientes de la tabla -->
-          <div class="row q-col-gutter-md q-mb-lg">
+          <div class="row q-col-gutter-md q-mb-lg direccionamiento__cifras">
             <div class="col-12 col-sm-6 col-md-4">
               <q-card class="shadow-1 rounded-borders bg-white border-left-info">
                 <q-card-section class="row items-center justify-between no-wrap">
@@ -1617,6 +1617,39 @@ onMounted(() => {
 }
 .border-left-info {
   border-left: 5px solid $info;
+}
+
+/* En celular las tres cifras van en una fila, sin icono: la lista entra en la primera pantalla. */
+@media (max-width: 599px) {
+  .direccionamiento__cifras {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0 0 16px;
+  }
+
+  .direccionamiento__cifras > div {
+    width: auto;
+    max-width: none;
+    padding: 0;
+  }
+
+  .direccionamiento__cifras .q-card {
+    height: 100%;
+  }
+
+  .direccionamiento__cifras .q-card__section {
+    padding: 8px 10px;
+  }
+
+  .direccionamiento__cifras .q-avatar {
+    display: none;
+  }
+
+  .direccionamiento__cifras .text-h4 {
+    font-size: 1.4rem;
+    line-height: 1.3;
+  }
 }
 
 /* Diálogos: las medidas van en clase, no en estilo en línea */

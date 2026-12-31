@@ -276,9 +276,10 @@
 
     <q-table
       v-if="!errorCarga"
+      ref="tabla"
       flat
       bordered
-      :rows="filasVisibles"
+      :rows="$q.screen.lt.sm ? paginaCelular.filas : filasVisibles"
       :columns="columnas"
       row-key="rfc"
       :grid="$q.screen.width < ANCHO_MINIMO_TABLA"
@@ -442,6 +443,23 @@
       </template>
     </q-table>
 
+    <!-- En celular, 10 clientes por página: con todos juntos la lista medía unas 15 pantallas. -->
+    <div
+      v-if="$q.screen.lt.sm && !errorCarga && paginaCelular.total > 1"
+      class="monitoreo-sat__paginas"
+    >
+      <p class="monitoreo-sat__conteo" role="status">{{ paginaCelular.texto }}</p>
+      <q-pagination
+        :model-value="paginaCelular.pagina"
+        :max="paginaCelular.total"
+        :max-pages="5"
+        direction-links
+        color="primary"
+        aria-label="Páginas de clientes"
+        @update:model-value="cambiarPagina"
+      />
+    </div>
+
     <SolicitudEfirmaDialog
       v-if="puedeRegistrarEfirma"
       v-model="mostrarSolicitudDialog"
@@ -470,7 +488,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 import ErrorState from '../../../components/ErrorState.vue'
@@ -501,6 +519,7 @@ import {
   ubicarArchivos,
 } from '../logica/leerCarpeta.js'
 import { conEspera } from '../logica/reintentarPorLimite.js'
+import { paginaDe } from '../logica/paginasSat.js'
 import {
   FILTROS_SAT_INICIALES,
   esMismoFiltro,
@@ -736,6 +755,18 @@ const tarjetas = computed(() => {
 const filasVisibles = computed(() =>
   ordenarPorUrgencia(filtrarClientesSat(filas.value, filtros.value, busqueda.value)),
 )
+
+const tabla = ref(null)
+const pagina = ref(1)
+const paginaCelular = computed(() => paginaDe(filasVisibles.value, pagina.value))
+// Al cambiar lo que se ve se vuelve a la primera página.
+watch([filtros, busqueda], () => (pagina.value = 1), { deep: true })
+/** Cambia de página y sube al inicio de la lista: el control está al final. */
+const cambiarPagina = async (nueva) => {
+  pagina.value = nueva
+  await nextTick()
+  tabla.value?.$el.scrollIntoView({ block: 'start' })
+}
 
 const mensajeSinFilas = computed(() =>
   filas.value.length > 0
@@ -1416,6 +1447,52 @@ onBeforeUnmount(() => {
 
 .monitoreo-sat__etiqueta {
   color: var(--dg-texto-secundario);
+}
+
+.monitoreo-sat__paginas {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.monitoreo-sat__conteo {
+  margin: 0;
+  color: var(--dg-texto-secundario);
+  font-variant-numeric: tabular-nums;
+}
+
+/* En celular, cifra y etiqueta en el mismo renglón: el buscador y los filtros entran en la primera pantalla. */
+@media (max-width: 599px) {
+  .monitoreo-sat__tarjetas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .monitoreo-sat__tarjeta:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .monitoreo-sat__tarjeta-cuerpo {
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    padding: 8px 12px;
+  }
+
+  .monitoreo-sat__cifra {
+    font-size: 1.25rem;
+  }
+
+  .monitoreo-sat__tarjeta-accion {
+    flex-basis: 100%;
+    margin-top: 0;
+  }
+
+  /* La barra superior es fija: al cambiar de página, la lista no queda debajo de ella. */
+  .monitoreo-sat__tabla {
+    scroll-margin-top: 72px;
+  }
 }
 
 .monitoreo-sat__barra {
