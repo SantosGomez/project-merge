@@ -33,7 +33,7 @@ La revisión independiente pidió cuatro cambios, ya hechos con su prueba: el RE
 
 Comprobado en navegador con respuestas simuladas: administrador en 1440, 768, 375 y 320 (sin desborde), confirmar, cancelar, estados y recarga; el contador no ve los botones.
 
-**Sin comprobar:** una descarga real pedida con los botones y las tareas «a pedido» en Windows.
+Comprobado en producción el 31 dic: una descarga real del IMSS pedida con el botón (1 cliente, 154 s), otra del REPSE (1 cliente, 11 s, con su periodo de renovación) y las dos tareas «a pedido».
 
 **Cuidado en local:** guardar un archivo del backend durante una descarga reinicia el servidor y la corta. En REPSE, el cliente que estaba entrando queda como rechazado en esta PC, también para producción, hasta usar `repse_diario.bat --solo RFC`.
 
