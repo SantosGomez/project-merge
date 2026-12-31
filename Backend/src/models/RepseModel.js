@@ -1,5 +1,6 @@
 const { query } = require('../config/db');
 const { aRevision, condicionDeCartera, ultimasRevisiones } = require('./SatModel');
+const { buscadorPorCliente } = require('./ImssModel');
 
 /** REPSE (rebanada 189): `repse_registros`, una fila por cliente. «Por vencer» y «Vencido» los calcula quien lee. */
 
@@ -59,7 +60,7 @@ async function diasEfirmaPorRfc(usuario) {
 }
 
 /**
- * Clientes activos de la cartera de quien consulta, con su último resultado.
+ * Clientes activos de la cartera de quien consulta, con su último resultado del REPSE y lo del IMSS (rebanada 205).
  * @param {{ id: number|string, rol: string }} usuario - `req.user`.
  * @param {number} [clienteId] - Para uno solo.
  */
@@ -82,7 +83,11 @@ async function listar(usuario, clienteId) {
     clienteId ? [...cartera.params, clienteId] : cartera.params
   );
   const efirmas = await diasEfirmaPorRfc(usuario);
-  return filas.map((f) => aFila(f, efirmas.get(normalizarRfc(f.rfc)) ?? null));
+  const imssDe = await buscadorPorCliente(usuario);
+  return filas.map((f) => {
+    const rfc = normalizarRfc(f.rfc);
+    return { ...aFila(f, efirmas.get(rfc) ?? null), imss: imssDe(f.id, rfc) };
+  });
 }
 
 /** @returns {Promise<Object|null>} La fila del cliente si está activo y en la cartera del usuario. */

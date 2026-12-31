@@ -1,23 +1,23 @@
 <template>
   <q-page class="repse">
     <header>
-      <h2 class="repse__titulo">Registro de servicios especializados</h2>
+      <h2 class="repse__titulo">Registro REPSE y opinión del IMSS</h2>
       <p class="repse__lead">
-        Vigencia del registro REPSE de los clientes marcados con «Sí» en «¿Requiere REPSE?». Se
-        renueva en los tres meses completos antes del mes en que vence: verde el primero, amarillo
-        el segundo y rojo el último. Después, el portal cierra la renovación.
+        El REPSE se renueva en los tres meses completos antes del mes en que vence: verde el
+        primero, amarillo el segundo y rojo el último. Después, el portal cierra la renovación. La
+        opinión del IMSS es la última descargada y vale solo el día de su fecha.
       </p>
     </header>
 
     <ErrorState
       v-if="errorCarga"
-      :detail="errorCarga.mensaje ?? 'la lista del REPSE.'"
+      :detail="errorCarga.mensaje ?? 'la lista de clientes.'"
       @retry="cargar"
     />
     <q-inner-loading :showing="cargando && !errorCarga" label="Cargando los clientes…" />
 
     <template v-if="!errorCarga">
-      <section class="repse__tarjetas" aria-label="Resumen del REPSE">
+      <section class="repse__tarjetas" aria-label="Resumen por situación">
         <q-card
           v-for="tarjeta in tarjetas"
           :key="tarjeta.clave"
@@ -80,23 +80,14 @@
             </div>
           </q-td>
         </template>
-        <template #body-cell-estado="props">
+        <template #body-cell-repse="props">
           <q-td :props="props" class="repse__celda-ajustable">
-            <q-chip dense square :class="claseRepse(props.row)">
-              {{ etiquetaRepse(props.row) }}
-            </q-chip>
+            <CeldaRepse :cliente="props.row" />
           </q-td>
         </template>
-        <template #body-cell-periodo="props">
-          <q-td :props="props" class="repse__celda-ajustable tabular-nums">
-            <template v-if="periodoRepse(props.row)">
-              <div>Del {{ fechaRepse(periodoRepse(props.row).inicio) }}</div>
-              <div>al {{ fechaRepse(periodoRepse(props.row).fin) }}</div>
-              <div v-if="periodoEstimado(props.row)" class="text-caption text-dg-texto-secundario">
-                Estimada
-              </div>
-            </template>
-            <template v-else>{{ vigenciaRepse(props.row) }}</template>
+        <template #body-cell-imss="props">
+          <q-td :props="props" class="repse__celda-ajustable">
+            <CeldaImss :cliente="props.row" />
           </q-td>
         </template>
         <template #body-cell-efirma="props">
@@ -104,25 +95,25 @@
             <span class="repse__efirma tabular-nums" :class="claseEfirma(props.row.efirmaDias)">
               {{ textoEfirma(props.row.efirmaDias) }}
             </span>
-            <div v-if="avisoEfirma(props.row)" class="text-caption text-dg-error">
-              {{ avisoEfirma(props.row) }}
+            <div v-if="avisoDe(props.row)" class="text-caption text-dg-error">
+              {{ avisoDe(props.row) }}
             </div>
           </q-td>
         </template>
         <template #body-cell-acciones="props">
           <q-td :props="props">
             <q-btn
-              v-if="puedeEditar && props.row.consultable"
+              v-if="puedeConsultar(props.row)"
               flat
               round
               color="primary"
               icon="sync"
               :loading="consultando.has(props.row.clienteId)"
-              :aria-label="`Consultar en el padrón: ${props.row.nombre}`"
+              :aria-label="`Consultar en el padrón del REPSE: ${props.row.nombre}`"
               class="control-touch boton-presionable"
               @click="consultar(props.row)"
             >
-              <q-tooltip>Consultar en el padrón</q-tooltip>
+              <q-tooltip>Consultar en el padrón del REPSE</q-tooltip>
             </q-btn>
             <q-btn
               flat
@@ -147,22 +138,15 @@
                 <div class="text-caption text-dg-texto-secundario">
                   {{ props.row.rfc || 'Sin RFC' }}
                 </div>
-                <q-chip dense square :class="claseRepse(props.row)" class="q-ml-none">
-                  {{ etiquetaRepse(props.row) }}
-                </q-chip>
-                <div class="text-body2">
-                  Renovación:
-                  <template v-if="periodoRepse(props.row)">
-                    <span class="repse__fecha"
-                      >del {{ fechaRepse(periodoRepse(props.row).inicio) }}</span
-                    >
-                    {{ ' ' }}
-                    <span class="repse__fecha"
-                      >al {{ fechaRepse(periodoRepse(props.row).fin) }}</span
-                    >
-                    <template v-if="periodoEstimado(props.row)"> (estimada)</template>
-                  </template>
-                  <template v-else>{{ vigenciaRepse(props.row) }}</template>
+                <div class="repse__documentos">
+                  <div>
+                    <div class="repse__documento">REPSE</div>
+                    <CeldaRepse :cliente="props.row" />
+                  </div>
+                  <div>
+                    <div class="repse__documento">Opinión IMSS</div>
+                    <CeldaImss :cliente="props.row" />
+                  </div>
                 </div>
                 <div class="text-body2">
                   e.firma:
@@ -173,21 +157,18 @@
                     {{ textoEfirma(props.row.efirmaDias) }}
                   </span>
                 </div>
-                <div v-if="avisoEfirma(props.row)" class="text-body2 text-dg-error">
-                  {{ avisoEfirma(props.row) }}
-                </div>
-                <div class="text-body2">
-                  Última consulta: {{ fechaRepse(props.row.consultadoEn) }}
+                <div v-if="avisoDe(props.row)" class="text-body2 text-dg-error">
+                  {{ avisoDe(props.row) }}
                 </div>
               </q-card-section>
               <q-card-actions>
                 <q-btn
-                  v-if="puedeEditar && props.row.consultable"
+                  v-if="puedeConsultar(props.row)"
                   flat
                   no-caps
                   color="primary"
                   icon="sync"
-                  label="Consultar"
+                  label="Consultar REPSE"
                   :loading="consultando.has(props.row.clienteId)"
                   class="control-touch boton-presionable"
                   @click="consultar(props.row)"
@@ -221,11 +202,7 @@
       </div>
     </template>
 
-    <RepseDetalleDialog
-      v-model="mostrarDetalle"
-      :cliente="clienteDetalle"
-      :clase-estado="clienteDetalle ? claseRepse(clienteDetalle) : ''"
-    />
+    <RepseDetalleDialog v-model="mostrarDetalle" :cliente="clienteDetalle" />
   </q-page>
 </template>
 
@@ -233,28 +210,27 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import ErrorState from '../../../components/ErrorState.vue'
+import CeldaImss from '../components/CeldaImss.vue'
+import CeldaRepse from '../components/CeldaRepse.vue'
 import RepseDetalleDialog from '../components/RepseDetalleDialog.vue'
+import { avisoEfirma } from '../logica/estadoRepse.js'
 import {
-  avisoEfirma,
-  claseRepse,
-  etiquetaRepse,
-  fechaRepse,
-  filtrarRepse,
-  periodoEstimado,
-  periodoRepse,
-  soloRequeridos,
-  tarjetasRepse,
-  vigenciaRepse,
-} from '../logica/estadoRepse.js'
+  conDocumentos,
+  filtrarCumplimiento,
+  tarjetasCumplimiento,
+} from '../logica/tablaCumplimiento.js'
 import { claseEfirma, textoEfirma } from '../logica/urgenciaSat.js'
 import { consultarRepse, obtenerRepse } from '../../../services/satService.js'
 import { useSessionStore } from '../../../stores/session.js'
 import { nivelEn } from '../../../utils/permisos.js'
 
-/* «REPSE»: solo consulta, de los clientes de la cartera marcados «Sí». La respuesta se cambia en el cliente. */
+/* «REPSE e IMSS» (rebanada 205): solo consulta, una columna por documento. A quién se le revisa se cambia en el cliente. */
 const $q = useQuasar()
 const session = useSessionStore()
 const puedeEditar = computed(() => nivelEn(session, 'sat', 'repse') === 'edicion')
+const puedeConsultar = (fila) => puedeEditar.value && fila.requiere === true && fila.consultable
+// El aviso habla de la renovación del REPSE: sin REPSE no aplica.
+const avisoDe = (fila) => (fila.requiere === true ? avisoEfirma(fila) : null)
 
 // Debajo de este ancho de ventana la tabla se muestra como tarjetas.
 const ANCHO_MINIMO_TABLA = 1280
@@ -262,26 +238,12 @@ const ANCHO_MINIMO_TABLA = 1280
 const ancho = (valor) => ({ style: `width: ${valor}`, headerStyle: `width: ${valor}` })
 const columnas = [
   { name: 'nombre', label: 'Cliente', field: 'nombre', align: 'left', sortable: true },
-  { name: 'estado', label: 'Estado', field: 'resultado', align: 'center', ...ancho('180px') },
-  {
-    name: 'periodo',
-    label: 'Renovación',
-    field: vigenciaRepse,
-    align: 'center',
-    ...ancho('130px'),
-  },
+  { name: 'repse', label: 'REPSE', field: 'resultado', align: 'left', ...ancho('250px') },
+  { name: 'imss', label: 'Opinión IMSS', field: 'imss', align: 'left', ...ancho('190px') },
   {
     name: 'efirma',
     label: 'e.firma vence',
     field: 'efirmaDias',
-    align: 'center',
-    ...ancho('140px'),
-  },
-  {
-    name: 'consulta',
-    label: 'Última consulta',
-    field: 'consultadoEn',
-    format: fechaRepse,
     align: 'center',
     ...ancho('140px'),
   },
@@ -294,13 +256,15 @@ const errorCarga = ref(null)
 const busqueda = ref('')
 const filtro = ref(null)
 
-const requeridos = computed(() => soloRequeridos(filas.value))
-const tarjetas = computed(() => tarjetasRepse(requeridos.value))
-const filasVisibles = computed(() => filtrarRepse(requeridos.value, filtro.value, busqueda.value))
+const clientes = computed(() => conDocumentos(filas.value))
+const tarjetas = computed(() => tarjetasCumplimiento(clientes.value))
+const filasVisibles = computed(() =>
+  filtrarCumplimiento(clientes.value, filtro.value, busqueda.value),
+)
 const mensajeSinFilas = computed(() =>
-  requeridos.value.length > 0
+  clientes.value.length > 0
     ? 'Ningún cliente coincide con la búsqueda o la tarjeta elegida.'
-    : 'Ningún cliente de tu cartera tiene «Sí» en «¿Requiere REPSE?». Se marca al editar el cliente, en la pestaña «Portales».',
+    : 'Ningún cliente de tu cartera tiene REPSE u opinión del IMSS por revisar. Se marca al editar el cliente, en la pestaña «Portales».',
 )
 
 const cargar = async ({ silencioso = false } = {}) => {
@@ -473,8 +437,17 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', alVolverA
   overflow-wrap: anywhere;
 }
 
-.repse__fecha {
-  white-space: nowrap;
+.repse__documentos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 8px 0;
+}
+
+.repse__documento {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--dg-texto-secundario);
 }
 
 .repse__efirma {

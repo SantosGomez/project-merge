@@ -6,14 +6,11 @@ import {
   estadoRepse,
   etiquetaRepse,
   fechaRepse,
-  filtrarRepse,
   origenPeriodo,
-  soloRequeridos,
   periodoEstimado,
   periodoRepse,
   textoErrorPortal,
   requiereAtencion,
-  tarjetasRepse,
   vencimientoRepse,
   vigenciaRepse,
 } from '../src/modulos/sat/logica/estadoRepse.js'
@@ -150,14 +147,6 @@ test('no estima si falta el registro o si al consultar esa fecha ya había pasad
   assert.equal(etiquetaRepse(pasado, HOY), 'Vencido')
 })
 
-test('la vista solo muestra a los marcados «Sí», los mismos que lee el motor', () => {
-  const filas = [fila('a', { requiere: true }), fila('b', { requiere: false }), fila('c')]
-  assert.deepEqual(
-    soloRequeridos(filas).map((f) => f.nombre),
-    ['a'],
-  )
-})
-
 test('requieren atención los que no están vigentes o ya no se pueden renovar', () => {
   for (const resultado of ['sin_vigencia', 'no_aparece']) {
     assert.equal(requiereAtencion(fila('x', { resultado }), HOY), true, resultado)
@@ -167,42 +156,6 @@ test('requieren atención los que no están vigentes o ya no se pueden renovar',
   // Con el periodo cerrado ya no se puede renovar: cuenta igual que un vencido.
   assert.equal(requiereAtencion(vigente('2026-12-31'), HOY), true)
   assert.equal(requiereAtencion(fila('x'), HOY), false)
-})
-
-const lista = [
-  fila('Árbol Verde', {
-    rfc: 'ARV010101AAA',
-    resultado: 'vigente',
-    fechaVencimiento: '2028-01-01',
-  }),
-  fila('Beta', { resultado: 'vigente', fechaVencimiento: '2027-01-15' }),
-  fila('Gama', { resultado: 'no_aparece' }),
-  fila('Delta'),
-  fila('Zeta periodo cerrado', { resultado: 'vigente', fechaVencimiento: '2026-12-31' }),
-]
-
-test('las tarjetas cuentan y filtran lo mismo', () => {
-  const tarjetas = tarjetasRepse(lista, HOY)
-  assert.deepEqual(
-    tarjetas.map((t) => [t.clave, t.etiqueta, t.valor]),
-    [
-      ['vigente', 'Vigentes', 1],
-      ['por_vencer', 'Por vencer', 1],
-      ['atencion', 'Requieren atención', 2],
-    ],
-  )
-  for (const t of tarjetas) assert.equal(filtrarRepse(lista, t.clave, '', HOY).length, t.valor)
-})
-
-test('busca por cliente o RFC sin acentos, y sin filtro ni búsqueda muestra todos', () => {
-  const nombres = (busqueda) => filtrarRepse(lista, null, busqueda, HOY).map((f) => f.nombre)
-  assert.deepEqual(nombres('arbol'), ['Árbol Verde'])
-  assert.deepEqual(nombres('arv01'), ['Árbol Verde'])
-  assert.deepEqual(
-    nombres('  '),
-    lista.map((f) => f.nombre),
-  )
-  assert.deepEqual(filtrarRepse(lista, null, null, HOY).length, lista.length)
 })
 
 test('las fechas se muestran como DD-MM-AAAA sin desplazar el día', () => {
@@ -325,6 +278,6 @@ test('la pantalla es de consulta: no cambia «¿Requiere REPSE?» ni selecciona 
     'utf8',
   )
   assert.doesNotMatch(pantalla, /q-select|q-checkbox|fijarRequiere/)
-  assert.match(pantalla, /soloRequeridos\(/)
+  assert.match(pantalla, /conDocumentos\(/)
   assert.match(pantalla, /@click="consultar\(props\.row\)"/)
 })

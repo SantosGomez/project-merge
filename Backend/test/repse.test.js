@@ -574,6 +574,78 @@ describe('REPSE: periodo leído en el portal (202b)', () => {
   });
 });
 
+describe('REPSE e IMSS: opinión del IMSS en la misma lista (rebanada 205)', () => {
+  const opinion = (rfc, clienteId, dia, sentido) =>
+    query(
+      `INSERT INTO imss_opiniones (rfc, cliente_id, dia, fecha_consulta, sentido, archivo) VALUES (?, ?, ?, ?, ?, 'zz_test.pdf')`,
+      [rfc, clienteId, dia, `${dia} 11:04:00`, sentido]
+    );
+  const marcar = (c, valor, { error = null, rfc = c.rfc } = {}) =>
+    query("INSERT INTO imss_clientes (cliente_id, requiere, error, rfc_intento, intento_en) VALUES (?, ?, ?, ?, '2026-12-30 17:00:00')", [
+      c.id,
+      valor,
+      error,
+      rfc,
+    ]);
+  const imssDe = async (c, quien = 'admin') => (await filaDe(c.id, quien)).imss;
+  after(() => query("DELETE FROM imss_opiniones WHERE archivo = 'zz_test.pdf'"));
+
+  test('trae la opinión más reciente; sin opinión ni marca, todo va en null', async () => {
+    const c = await cliente(cuentas.contador.id);
+    assert.deepStrictEqual(await imssDe(c), { requiere: null, opinion: null, falla: null });
+    await opinion(c.rfc, c.id, '2026-12-29', 'negativa');
+    await opinion(c.rfc, c.id, '2026-12-30', 'positiva');
+    await opinion(c.rfc, c.id, '2026-12-28', 'negativa');
+    const [{ id: ultima }] = await query("SELECT id FROM imss_opiniones WHERE rfc = ? AND dia = '2026-12-30'", [c.rfc]);
+    const { id, ...resto } = (await imssDe(c, 'contador')).opinion;
+    assert.strictEqual(id, ultima);
+    assert.deepStrictEqual(resto, { sentido: 'positiva', fecha: '2026-12-30 11:04:00' });
+  });
+
+  test('la ven el contador y su auxiliar, aunque el RFC del catálogo tenga espacios o minúsculas', async () => {
+    const c = await cliente(cuentas.auxiliar.id);
+    await opinion(c.rfc, c.id, '2026-12-30', 'negativa');
+    await marcar(c, 1, { error: 'portal' });
+    await query('UPDATE clientes SET rfc = ? WHERE id = ?', [` ${c.rfc.toLowerCase()} `, c.id]);
+    for (const quien of ['contador', 'auxiliar']) {
+      const imss = await imssDe(c, quien);
+      assert.strictEqual(imss.opinion?.sentido, 'negativa', quien);
+      assert.strictEqual(imss.falla?.motivo, 'portal', quien);
+    }
+  });
+
+  test('una opinión sin sentido legible llega con null: no se inventa', async () => {
+    const c = await cliente(cuentas.contador.id);
+    await opinion(c.rfc, c.id, '2026-12-30', '');
+    assert.strictEqual((await imssDe(c)).opinion.sentido, null);
+  });
+
+  test('la falla solo sale si sigue marcado «Sí» y es del RFC actual', async () => {
+    const [si, no, otroRfc] = [await cliente(), await cliente(), await cliente()];
+    await marcar(si, 1, { error: 'captcha' });
+    await marcar(no, 0, { error: 'captcha' });
+    await marcar(otroRfc, 1, { error: 'captcha', rfc: rfcNuevo() });
+    assert.deepStrictEqual(await imssDe(si), { requiere: true, opinion: null, falla: { motivo: 'captcha', en: '2026-12-30 17:00:00' } });
+    assert.deepStrictEqual(await imssDe(no), { requiere: false, opinion: null, falla: null });
+    assert.deepStrictEqual(await imssDe(otroRfc), { requiere: true, opinion: null, falla: null });
+  });
+
+  test('con el mismo RFC en otra cartera, el contador no recibe la opinión ajena', async () => {
+    const ajeno = await cliente(cuentas.otro.id);
+    const propio = await cliente(cuentas.contador.id, { rfc: ajeno.rfc });
+    await opinion(ajeno.rfc, ajeno.id, '2026-12-30', 'negativa');
+    assert.strictEqual((await imssDe(propio, 'contador')).opinion, null);
+    assert.strictEqual((await imssDe(ajeno, 'otro')).opinion.sentido, 'negativa');
+  });
+
+  test('consultar el padrón devuelve la fila sin perder la opinión', async () => {
+    const c = await cliente(cuentas.contador.id);
+    await opinion(c.rfc, c.id, '2026-12-30', 'positiva');
+    portal({ resultados: [] });
+    assert.strictEqual((await consultar('admin', c.id)).body.cliente.imss.opinion.sentido, 'positiva');
+  });
+});
+
 describe('REPSE: cartera y permisos', () => {
   const visibles = async (quien) => {
     const ids = new Set((await listar(quien)).map((c) => c.clienteId));

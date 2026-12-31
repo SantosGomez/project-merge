@@ -643,11 +643,11 @@ const opcionesSat = computed(() => [
     ? [
         {
           clave: 'sat-repse',
-          nombre: 'REPSE',
-          descripcion: 'Registro de servicios especializados',
+          nombre: 'REPSE e IMSS',
+          descripcion: 'Registro REPSE y opinión del IMSS',
           icono: 'assignment_turned_in',
           to: { name: 'sat-repse' },
-          ariaLabel: 'Ir a REPSE',
+          ariaLabel: 'Ir a REPSE e IMSS',
           activa: route.name === 'sat-repse',
         },
       ]

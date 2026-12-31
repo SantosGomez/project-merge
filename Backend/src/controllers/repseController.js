@@ -7,7 +7,7 @@ const bitacora = require('../utils/bitacoraSeguridad');
 
 const NO_ENCONTRADO = buildError('No se encontró el cliente', 'tu cartera', 'Actualiza la pantalla y elige otro cliente');
 
-/** GET /sat/repse — Clientes de la cartera con su último resultado. */
+/** GET /sat/repse — Clientes de la cartera con su último resultado del REPSE y del IMSS. */
 async function listarRepse(req, res) {
   return res.status(200).json({ clientes: await RepseModel.listar(req.user) });
 }

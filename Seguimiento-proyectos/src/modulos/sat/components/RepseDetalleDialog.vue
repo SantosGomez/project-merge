@@ -26,8 +26,11 @@
 
       <q-separator />
 
-      <q-card-section>
-        <q-chip dense square :class="claseEstado">{{ etiquetaRepse(cliente) }}</q-chip>
+      <q-card-section v-if="cliente.requiere === true">
+        <h3 class="repse-detalle__subtitulo repse-detalle__subtitulo--primero">REPSE</h3>
+        <q-chip dense square :class="claseRepse(cliente)" class="q-ml-none">{{
+          etiquetaRepse(cliente)
+        }}</q-chip>
         <p v-if="!cliente.consultadoEn" class="q-mt-sm q-mb-none text-dg-texto-secundario">
           {{
             cliente.consultable
@@ -59,14 +62,21 @@
           si no, revísalo en el portal del REPSE.
         </p>
         <template v-if="cliente.servicios.length">
-          <h3 class="repse-detalle__subtitulo">Servicios registrados</h3>
+          <h4 class="repse-detalle__subtitulo">Servicios registrados</h4>
           <ul class="repse-detalle__servicios">
             <li v-for="(servicio, i) in cliente.servicios" :key="i">{{ servicio }}</li>
           </ul>
         </template>
       </q-card-section>
 
-      <q-card-actions align="right">
+      <q-separator v-if="cliente.requiere === true" />
+
+      <q-card-section>
+        <h3 class="repse-detalle__subtitulo repse-detalle__subtitulo--primero">Opinión del IMSS</h3>
+        <CeldaImss :cliente="cliente" con-motivo />
+      </q-card-section>
+
+      <q-card-actions v-if="cliente.requiere === true" align="right">
         <q-btn
           flat
           no-caps
@@ -85,8 +95,10 @@
 
 <script setup>
 import { computed } from 'vue'
+import CeldaImss from './CeldaImss.vue'
 import {
   avisoEfirma,
+  claseRepse,
   estadoRepse,
   etiquetaRepse,
   fechaRepse,
@@ -104,7 +116,6 @@ const props = defineProps({
   modelValue: { type: Boolean, default: false },
   /** Fila de la tabla (la versión actual del cliente). */
   cliente: { type: Object, default: null },
-  claseEstado: { type: String, default: '' },
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -181,6 +192,10 @@ const datos = computed(() => {
   font-size: 1rem;
   font-weight: 700;
   line-height: 1.5;
+}
+
+.repse-detalle__subtitulo--primero {
+  margin-top: 0;
 }
 
 .repse-detalle__servicios {

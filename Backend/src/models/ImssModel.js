@@ -96,6 +96,38 @@ async function ultimaFalla(rfc, usuario) {
   return fila ? { motivo: fila.motivo, en: fila.en } : null;
 }
 
+/**
+ * Lo del IMSS para la tabla «REPSE e IMSS» (rebanada 205): la última opinión por RFC, con la misma cartera que su PDF, y la
+ * marca y la falla por cliente.
+ * @returns {Promise<(clienteId: number, rfc: string) => { requiere: boolean|null, opinion: Object|null, falla: Object|null }>}
+ */
+async function buscadorPorCliente(usuario) {
+  const filtro = filtroCartera(usuario);
+  const opiniones = await query(
+    `SELECT id, rfc, sentido, fecha
+       FROM (SELECT r.id, r.rfc, r.sentido, DATE_FORMAT(r.fecha_consulta, '%Y-%m-%d %H:%i:%s') AS fecha,
+                    ROW_NUMBER() OVER (PARTITION BY r.rfc ORDER BY r.dia DESC) AS lugar
+               FROM imss_opiniones r WHERE 1 = 1 ${filtro.sql}) o
+      WHERE lugar = 1`,
+    filtro.params
+  );
+  const marcas = await query(
+    `SELECT i.cliente_id, i.requiere, IF(i.requiere = 1 AND i.rfc_intento = UPPER(TRIM(c.rfc)), i.error, NULL) AS motivo,
+            DATE_FORMAT(i.intento_en, '%Y-%m-%d %H:%i:%s') AS en
+       FROM imss_clientes i JOIN clientes c ON c.id = i.cliente_id`
+  );
+  const porRfc = new Map(opiniones.map((o) => [o.rfc, { id: o.id, sentido: o.sentido || null, fecha: o.fecha }]));
+  const porCliente = new Map(marcas.map((m) => [m.cliente_id, m]));
+  return (clienteId, rfc) => {
+    const marca = porCliente.get(clienteId);
+    return {
+      requiere: marca && marca.requiere !== null ? Boolean(marca.requiere) : null,
+      opinion: porRfc.get(rfc) ?? null,
+      falla: marca?.motivo ? { motivo: marca.motivo, en: marca.en } : null,
+    };
+  };
+}
+
 /** «¿Descargar opinión del IMSS?» de un cliente activo de la cartera. @returns {Promise<{ requiere: boolean|null }|null>} */
 async function marcaDe(clienteId, usuario) {
   const cartera = condicionDeCartera(usuario);
@@ -141,6 +173,7 @@ module.exports = {
   historialDeCliente,
   pdfDeOpinion,
   ultimaFalla,
+  buscadorPorCliente,
   marcaDe,
   guardarMarca,
   listarParaMotor,

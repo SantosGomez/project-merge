@@ -145,47 +145,8 @@ export const avisoEfirma = (fila, hoy = new Date()) => {
   return isoDe(vence) < periodoRepse(fila).fin ? 'Vence antes de que termine el periodo' : null
 }
 
-/** La vista muestra a los mismos que lee el motor: los marcados «Sí» en «¿Requiere REPSE?» (rebanada 203). */
-export const soloRequeridos = (filas) => filas.filter((fila) => fila.requiere === true)
-
 export const requiereAtencion = (fila, hoy = new Date()) =>
   ['periodo_cerrado', 'vencido', 'sin_vigencia', 'no_aparece'].includes(estadoRepse(fila, hoy))
-
-const FILTROS = {
-  vigente: (fila, hoy) => estadoRepse(fila, hoy) === 'vigente',
-  por_vencer: (fila, hoy) => estadoRepse(fila, hoy) === 'por_vencer',
-  atencion: requiereAtencion,
-}
-
-const ETIQUETAS_TARJETA = {
-  vigente: 'Vigentes',
-  por_vencer: 'Por vencer',
-  atencion: 'Requieren atención',
-}
-
-export const tarjetasRepse = (filas, hoy = new Date()) =>
-  Object.entries(ETIQUETAS_TARJETA).map(([clave, etiqueta]) => ({
-    clave,
-    etiqueta,
-    valor: filas.filter((fila) => FILTROS[clave](fila, hoy)).length,
-  }))
-
-const normalizar = (texto) =>
-  String(texto ?? '')
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim()
-
-/** Clientes de la tarjeta elegida (o todos) que coinciden por nombre o RFC. */
-export const filtrarRepse = (filas, filtro, busqueda = '', hoy = new Date()) => {
-  const texto = normalizar(busqueda)
-  return filas.filter(
-    (fila) =>
-      (!filtro || FILTROS[filtro](fila, hoy)) &&
-      (!texto || normalizar(fila.nombre).includes(texto) || normalizar(fila.rfc).includes(texto)),
-  )
-}
 
 /** `DD-MM-AAAA` a partir del texto que manda el servidor (sin crear un Date). */
 export const fechaRepse = (valor) => {
