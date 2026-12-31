@@ -38,7 +38,7 @@ const estadoInicial = () => ({
   accesos: [],
   quitados: [],
   registros: [],
-  efirmas: { repse: efirmaVacia(), idse: efirmaVacia() },
+  efirmas: { sat: efirmaVacia(), repse: efirmaVacia(), idse: efirmaVacia() },
   errores: {},
   errorCarga: '',
   avisoLlave: '',
@@ -65,27 +65,34 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
   const puedeRepse = computed(() => nivelEn(sesion, 'sat', 'repse') === 'edicion')
   const puedeEfirma = computed(() => nivelEn(sesion, 'sat', 'efirma') === 'edicion')
   const puedeImss = computed(() => nivelEn(sesion, 'sat', 'monitoreo') === 'edicion')
+  // La consulta del REPSE también dice si ya hay una e.firma en Monitoreo SAT; con «lectura» basta para saberlo.
+  const leeRepse = computed(
+    () => puedeRepse.value || (puedeEfirma.value && nivelEn(sesion, 'sat', 'repse') === 'lectura'),
+  )
   const visible = computed(() => puedeRepse.value || puedeEfirma.value || puedeImss.value)
   const accesosBloqueados = computed(() => !estado.llave)
 
   // «¿Requiere REPSE?» y «¿Descargar opinión del IMSS?» guardados; undefined mientras no se sepa (no se sobrescribe lo que no se pudo leer).
-  const guardado = reactive({ requiere: undefined, descargarImss: undefined })
+  const guardado = reactive({ requiere: undefined, descargarImss: undefined, efirmaSat: false })
   let apertura = 0
   let siguienteClave = 1
 
   const repseCargado = computed(() => guardado.requiere !== undefined)
   const repseCambio = () => repseCargado.value && estado.requiere !== guardado.requiere
+  /** Los campos del SAT esperan a saber si ya hay una e.firma: lo escrito antes se perdería al llegar el dato. */
+  const satCargado = computed(() => !leeRepse.value || guardado.efirmaSat)
   const imssCargado = computed(() => guardado.descargarImss !== undefined)
   const imssCambio = () => imssCargado.value && estado.descargarImss !== guardado.descargarImss
 
   /**
-   * Si se piden los archivos de una e.firma: al reemplazarla o si no hay una guardada. La del REPSE, además, solo si lo
-   * requiere y no hay una vigente en Monitoreo SAT.
+   * Si se piden los archivos de una e.firma: al reemplazarla o si no hay una guardada. La de Monitoreo SAT también sirve
+   * para el REPSE, que solo pide la suya si lo requiere y no hay una vigente ni escrita allá.
    */
   const pideEfirma = (portal) =>
     (portal !== 'repse' || estado.requiere === true) &&
     (estado.efirmas[portal].reemplazando ||
-      (!(portal === 'repse' && estado.efirmaSat?.vigente) &&
+      (!(portal !== 'idse' && estado.efirmaSat?.vigente) &&
+        !(portal === 'repse' && efirmaEscrita(estado.efirmas.sat)) &&
         estado.accesos.every((a) => a.portal !== portal || estado.quitados.includes(a.id))))
 
   /** Portales con una e.firma escrita y a la vista: lo que se ocultó no se manda. */
@@ -107,6 +114,7 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
     apertura += 1
     guardado.requiere = undefined
     guardado.descargarImss = undefined
+    guardado.efirmaSat = false
     Object.assign(estado, estadoInicial())
   }
 
@@ -135,12 +143,15 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
     estado.errorCarga = ''
     try {
       // Al reintentar la carga, lo ya leído (y quizá cambiado) no se pisa.
-      if (puedeRepse.value && !repseCargado.value) {
+      if (leeRepse.value && !guardado.efirmaSat) {
         const repse = await servicio.obtenerRepseDeCliente(clienteId)
         if (mia !== apertura) return
-        estado.requiere = repse.requiere
+        if (puedeRepse.value) {
+          estado.requiere = repse.requiere
+          guardado.requiere = repse.requiere
+        }
         estado.efirmaSat = repse.efirma_sat
-        guardado.requiere = repse.requiere
+        guardado.efirmaSat = true
       }
       if (puedeImss.value && !imssCargado.value) {
         const { requiere } = await servicio.obtenerDescargaImss(clienteId)
@@ -166,6 +177,7 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
     if (!visible.value) return
     if (!clienteId) {
       guardado.requiere = null
+      guardado.efirmaSat = true
       if (puedeImss.value) guardado.descargarImss = null
     }
     await Promise.all([
@@ -250,7 +262,7 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
     const { cer, key, contrasena } = estado.efirmas[portal]
     const [bytesCer, bytesKey] = await Promise.all([bytesDe(cer), bytesDe(key)])
     const rfc = rfcDeCertificado(bytesCer)
-    // Que la del REPSE sea de este cliente lo comprueba el servidor, que conoce su RFC guardado.
+    // Que la del SAT o la del REPSE sea de este cliente lo comprueba el servidor, que conoce su RFC guardado.
     if (!rfc || (portal === 'idse' && !RFC_DE_PERSONA_FISICA.test(rfc))) {
       const mensaje =
         portal === 'idse'
@@ -258,6 +270,19 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
           : 'El .cer no es una e.firma válida: usa la de la empresa.'
       estado.errores = { [`${portal}-cer`]: mensaje }
       throw Object.assign(new Error(mensaje), { mensaje })
+    }
+    if (portal === 'sat') {
+      // Va al buzón de Monitoreo SAT, que lleva su propio contrato (rebanada 133).
+      const texto = JSON.stringify({ key_b64: aBase64(bytesKey), contrasena })
+      const cifrado = await cifrar({ llavePublicaPem: estado.llave, texto })
+      const solicitud = await servicio.crearSolicitudEfirma({
+        cer_b64: aBase64(bytesCer),
+        ...cifrado,
+        cliente_id: clienteId,
+      })
+      estado.efirmaSat = { vence: solicitud.vence_efirma, vigente: true }
+      descartarEfirma(portal)
+      return
     }
     const datos = { portal, identificador: rfc }
     const cifrado = await cifrarParaElMotor(datos, { contrasena, key_b64: aBase64(bytesKey) })
@@ -295,6 +320,7 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
         estado.accesos = estado.accesos.filter((a) => a.id !== id)
       }
       const efirmas = efirmasPorGuardar()
+      if (efirmas.includes('sat')) await guardarEfirma(clienteId, 'sat')
       if (efirmas.includes('repse')) {
         await guardarEfirma(clienteId, 'repse')
         huboAccesos = true
@@ -328,7 +354,9 @@ export const usarPortalesCliente = (sesion, opciones = {}) => {
     hayCambios,
     repseCargado,
     imssCargado,
+    satCargado,
     pideEfirma,
+    efirmaEscrita: (portal) => efirmaEscrita(estado.efirmas[portal]),
     abrir,
     limpiar,
     cargarDatos,

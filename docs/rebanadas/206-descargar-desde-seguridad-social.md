@@ -4,7 +4,7 @@ Pedido el 30-12-2026. Riesgo alto: entra a portales con la e.firma de los client
 
 ## Qué hace
 
-- Dos botones en la vista, «Descargar REPSE» y «Descargar opinión del IMSS», solo para quien edita Monitoreo SAT (administrador y sistemas; a otra persona solo si se le sube en «Permisos», y también descargaría todos). Piden confirmación.
+- Dos botones en la vista, «Descargar REPSE» y «Descargar opinión del IMSS», solo para quien edita Monitoreo SAT (por omisión el administrador; a otra persona, también a sistemas, solo si se le sube en «Permisos», y también descargaría todos). Piden confirmación.
 - Cada uno descarga la de **todos los clientes marcados «Sí»**. El botón «Pedir opinión de hoy» del visor se quitó (31 dic): el visor es solo de consulta. La ruta `/sat/motor/imss` del backend se conserva sin uso en pantalla.
 - Debajo se ve en qué va: en espera, descargando, cuántos se guardaron o por qué no se completó. Al terminar, la tabla se actualiza.
 
@@ -36,3 +36,15 @@ Comprobado en navegador con respuestas simuladas: administrador en 1440, 768, 37
 **Sin comprobar:** una descarga real pedida con los botones y las tareas «a pedido» en Windows.
 
 **Cuidado en local:** guardar un archivo del backend durante una descarga reinicia el servidor y la corta. En REPSE, el cliente que estaba entrando queda como rechazado en esta PC, también para producción, hasta usar `repse_diario.bat --solo RFC`.
+
+## Ajuste del 31 dic: textos de «Portales»
+
+- Se quitó el aviso que mencionaba el Escritorio Virtual, que aún no está disponible.
+- «Buzón IMSS» dice siempre que solo se descarga con «Sí» y que tener la e.firma en Monitoreo SAT no la activa. La regla no cambió: nadie nace marcado.
+
+## Ajuste del 31 dic: e.firma de Monitoreo SAT desde la ficha del cliente
+
+- «Portales» (Ajustes y «Mi cartera») tiene el bloque «Monitoreo SAT»: registra o reemplaza la e.firma por el mismo buzón cifrado de «Registrar e.firma» (`POST /sat/efirma/solicitudes` con `cliente_id`). El backend no cambió. Permiso: `efirma` en edición (administrador y contador por omisión).
+- Los campos esperan a saber si ya hay una vigente; con REPSE en lectura también se sabe. Con la del SAT vigente o escrita, el REPSE no pide otra.
+- Sin la llave pública del motor (como en local) los campos salen bloqueados con aviso: ahí se registra en «Clientes e.firma».
+- **Sin comprobar:** un registro real de punta a punta desde esta pantalla.

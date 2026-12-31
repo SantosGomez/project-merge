@@ -1,10 +1,5 @@
 <template>
   <div class="cliente-portales">
-    <p class="form-help">
-      El Escritorio Virtual y el Buzón IMSS entran con la e.firma de la empresa, que se registra en
-      Monitoreo SAT: aquí no se captura.
-    </p>
-
     <p v-if="estado.cargando" class="form-help" role="status">
       <q-spinner aria-hidden="true" /> Cargando los portales…
     </p>
@@ -46,40 +41,55 @@
     </template>
 
     <section
-      v-if="portales.imssCargado.value"
-      class="cliente-portales__bloque"
-      aria-label="Buzón IMSS"
-    >
-      <h3 class="cliente-portales__titulo">Buzón IMSS</h3>
-      <span :id="`${prefijo}-imss`" class="form-label">¿Descargar opinión del IMSS?</span>
-      <q-btn-toggle
-        v-model="estado.descargarImss"
-        :options="OPCIONES_SI_NO"
-        no-caps
-        unelevated
-        spread
-        toggle-color="primary"
-        color="dg-fondo-panel"
-        text-color="dg-texto"
-        role="group"
-        class="cliente-portales__opciones control-touch boton-presionable"
-        :aria-labelledby="`${prefijo}-imss`"
-        :disable="guardando"
-        @update:model-value="cambio"
-      />
-      <p v-if="estado.descargarImss === true" class="form-help" role="status">
-        La descarga diaria entrará a su Buzón IMSS con la e.firma de la empresa y generará una
-        opinión nueva a su nombre. Elige «Sí» solo si tienes su permiso.
-      </p>
-    </section>
-
-    <section
       v-for="bloque in bloques"
       :key="bloque.portal"
       class="cliente-portales__bloque"
       :aria-label="bloque.titulo"
     >
       <h3 class="cliente-portales__titulo">{{ bloque.titulo }}</h3>
+
+      <template v-if="bloque.portal === 'sat'">
+        <p v-if="estado.efirmaSat" class="form-help" role="status">
+          {{ estado.efirmaSat.vigente ? 'e.firma vigente hasta el' : 'La e.firma venció el' }}
+          {{ fecha(estado.efirmaSat.vence) }}.
+        </p>
+        <q-btn
+          v-if="!portales.pideEfirma('sat')"
+          flat
+          no-caps
+          color="primary"
+          label="Reemplazar e.firma"
+          class="control-touch boton-presionable self-start"
+          :disable="guardando || portales.accesosBloqueados.value"
+          @click="alReemplazar({ portal: 'sat' })"
+        />
+      </template>
+
+      <template v-if="bloque.portal === 'imss'">
+        <span :id="`${prefijo}-imss`" class="form-label">¿Descargar opinión del IMSS?</span>
+        <q-btn-toggle
+          v-model="estado.descargarImss"
+          :options="OPCIONES_SI_NO"
+          no-caps
+          unelevated
+          spread
+          toggle-color="primary"
+          color="dg-fondo-panel"
+          text-color="dg-texto"
+          role="group"
+          class="cliente-portales__opciones control-touch boton-presionable"
+          :aria-labelledby="`${prefijo}-imss`"
+          :disable="guardando"
+          @update:model-value="cambio"
+        />
+        <p class="form-help">
+          Solo se descarga si eliges «Sí». Que su e.firma esté en Monitoreo SAT no la activa.
+        </p>
+        <p v-if="estado.descargarImss === true" class="form-help" role="status">
+          Se entrará a su Buzón IMSS con la e.firma de la empresa que está en Monitoreo SAT y se
+          generará una opinión nueva a su nombre. Elige «Sí» solo si tienes su permiso.
+        </p>
+      </template>
 
       <template v-if="bloque.portal === 'repse'">
         <span :id="`${prefijo}-repse`" class="form-label">¿Requiere REPSE?</span>
@@ -277,7 +287,7 @@
       </template>
 
       <div
-        v-else-if="portales.puedeEfirma.value && portales.pideEfirma(bloque.portal)"
+        v-else-if="bloque.ayuda && portales.puedeEfirma.value && portales.pideEfirma(bloque.portal)"
         class="cliente-portales__renglon"
       >
         <p class="form-help">
@@ -342,11 +352,13 @@
           </div>
         </div>
         <q-btn
-          v-if="estado.efirmas[bloque.portal].reemplazando"
+          v-if="portales.efirmaEscrita(bloque.portal)"
           flat
           no-caps
           color="primary"
-          label="No reemplazar"
+          :label="
+            estado.efirmas[bloque.portal].reemplazando ? 'No reemplazar' : 'Descartar esta e.firma'
+          "
           class="control-touch boton-presionable"
           :disable="guardando"
           @click="alDescartarEfirma(bloque.portal)"
@@ -387,6 +399,13 @@ const OPCIONES_SI_NO = [
 ]
 const BLOQUES = [
   {
+    portal: 'sat',
+    titulo: 'Monitoreo SAT',
+    ayuda:
+      'e.firma de la empresa o persona, para descargar su constancia y su opinión 32-D. Si el cliente no tiene RFC, se toma del certificado. Al guardar se envía al equipo del motor; si no se pudo registrar, se avisa en Monitoreo SAT.',
+  },
+  { portal: 'imss', titulo: 'Buzón IMSS' },
+  {
     portal: 'repse',
     titulo: 'REPSE',
     ayuda: 'e.firma de la empresa, para entrar al portal del REPSE.',
@@ -399,11 +418,13 @@ const BLOQUES = [
   },
 ]
 const bloques = computed(() =>
-  BLOQUES.filter(({ portal }) =>
-    portal === 'repse'
-      ? props.portales.puedeRepse.value && props.portales.repseCargado.value
-      : props.portales.puedeEfirma.value,
-  ),
+  BLOQUES.filter(({ portal }) => {
+    if (portal === 'sat') return props.portales.puedeEfirma.value && props.portales.satCargado.value
+    if (portal === 'imss') return props.portales.imssCargado.value
+    if (portal === 'repse')
+      return props.portales.puedeRepse.value && props.portales.repseCargado.value
+    return props.portales.puedeEfirma.value
+  }),
 )
 const ARCHIVOS = [
   { nombre: 'cer', etiqueta: 'Certificado (.cer)', icono: 'verified_user' },

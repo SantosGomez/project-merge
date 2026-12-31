@@ -35,7 +35,7 @@ const crearServicio = ({ repse, imss = null, accesos = [], fallar = {} } = {}) =
     }
   return {
     llamadas,
-    escrituras: () => llamadas.filter(([n]) => /fijar|capturar|quitar/.test(n)),
+    escrituras: () => llamadas.filter(([n]) => /fijar|capturar|quitar|crear/.test(n)),
     obtenerRepseDeCliente: metodo('obtenerRepse', { requiere: null, efirma_sat: null, ...repse }),
     fijarRequiereRepse: metodo('fijarRequiere', {}),
     obtenerDescargaImss: metodo('obtenerImss', { requiere: imss }),
@@ -44,6 +44,7 @@ const crearServicio = ({ repse, imss = null, accesos = [], fallar = {} } = {}) =
     capturarAcceso: metodo('capturarAcceso', { id: 9 }),
     quitarAcceso: metodo('quitarAcceso', {}),
     obtenerLlavePublicaEfirma: metodo('llave', 'PEM'),
+    crearSolicitudEfirma: metodo('crearSolicitud', { id: 8, vence_efirma: '2030-05-01' }),
   }
 }
 
@@ -434,5 +435,139 @@ describe('componentes', () => {
       assert.doesNotMatch(fuente, /localStorage|sessionStorage|console\./)
       assert.doesNotMatch(fuente, /#[0-9a-fA-F]{3,8}\b/)
     }
+  })
+})
+
+describe('Textos de «Portales»', () => {
+  const vista = readFileSync(
+    new URL('../src/components/ClientePortales.vue', import.meta.url),
+    'utf8',
+  ).replace(/\s+/g, ' ')
+
+  it('no anuncia el Escritorio Virtual, que aún no está disponible', () => {
+    assert.doesNotMatch(vista, /Escritorio Virtual/)
+  })
+
+  it('dice, sin tener que elegir nada, que la e.firma del SAT no activa la descarga del IMSS', () => {
+    assert.match(
+      vista,
+      /<p class="form-help"> Solo se descarga si eliges «Sí»\. Que su e\.firma esté en Monitoreo SAT no la activa\. <\/p>/,
+    )
+  })
+})
+
+describe('e.firma de Monitoreo SAT', () => {
+  const vigente = { vence: '2036-01-01', vigente: true }
+
+  it('se pide si no hay una vigente o si se va a reemplazar, requiera o no REPSE', async () => {
+    const { portales } = crear()
+    await portales.abrir(7)
+    assert.equal(portales.pideEfirma('sat'), true)
+    assert.equal(portales.hayCambios.value, false)
+
+    const registrada = crear({ repse: { efirma_sat: vigente } })
+    await registrada.portales.abrir(7)
+    assert.equal(registrada.portales.pideEfirma('sat'), false)
+    registrada.portales.estado.efirmas.sat.reemplazando = true
+    assert.equal(registrada.portales.pideEfirma('sat'), true)
+    assert.equal(registrada.portales.validar(), false)
+    assert.ok(registrada.portales.estado.errores['sat-cer'])
+  })
+
+  it('va al buzón de Monitoreo SAT ligada al cliente, con el .key y la contraseña solo cifrados', async () => {
+    const { portales, servicio } = crear()
+    await portales.abrir(null)
+    llenarEfirma(portales, 'sat')
+    assert.equal(portales.validar(), true)
+    await portales.guardar(7)
+    const [[nombre, datos], ...resto] = servicio.escrituras()
+    assert.equal(nombre, 'crearSolicitud')
+    assert.deepEqual(resto, [])
+    assert.deepEqual(Object.keys(datos).sort(), [
+      'cer_b64',
+      'cliente_id',
+      'iv',
+      'llave_cifrada',
+      'paquete_cifrado',
+    ])
+    assert.equal(datos.cliente_id, 7)
+    assert.equal(datos.cer_b64, CER_PRUEBA)
+    assert.deepEqual(abrirPaquete(datos.paquete_cifrado), { key_b64: 'AQID', contrasena: 'otra' })
+    assert.equal(portales.hayCambios.value, false)
+    assert.equal(portales.estado.efirmas.sat.contrasena, '')
+    assert.deepEqual(portales.estado.efirmaSat, { vence: '2030-05-01', vigente: true })
+  })
+
+  it('con la del SAT escrita, el REPSE no pide la misma otra vez', async () => {
+    const { portales, servicio } = crear()
+    await portales.abrir(7)
+    portales.estado.requiere = true
+    assert.equal(portales.pideEfirma('repse'), true)
+    llenarEfirma(portales, 'sat')
+    assert.equal(portales.pideEfirma('repse'), false)
+    await portales.guardar(7)
+    assert.equal(portales.pideEfirma('repse'), false)
+    assert.deepEqual(
+      servicio.escrituras().map(([n]) => n),
+      ['fijarRequiere', 'crearSolicitud'],
+    )
+  })
+
+  it('si el servidor la rechaza, sigue capturada para corregirla', async () => {
+    const { portales } = crear({ fallar: { crearSolicitud: () => ({ mensaje: 'otro RFC' }) } })
+    await portales.abrir(7)
+    llenarEfirma(portales, 'sat')
+    await assert.rejects(portales.guardar(7), { mensaje: 'otro RFC' })
+    assert.equal(portales.hayCambios.value, true)
+    assert.equal(portales.estado.efirmas.sat.contrasena, 'otra')
+  })
+
+  it('no se captura hasta saber si ya hay una: ni con la carga pendiente ni si falló', async () => {
+    let falla = true
+    const { portales } = crear({
+      repse: { efirma_sat: vigente },
+      fallar: { obtenerRepse: () => (falla ? { mensaje: 'sin red' } : null) },
+    })
+    const carga = portales.abrir(7)
+    assert.equal(portales.satCargado.value, false)
+    await carga
+    assert.equal(portales.satCargado.value, false)
+    falla = false
+    await portales.cargarDatos(7)
+    assert.equal(portales.satCargado.value, true)
+    assert.equal(portales.pideEfirma('sat'), false)
+
+    const alta = crear()
+    await alta.portales.abrir(null)
+    assert.equal(alta.portales.satCargado.value, true)
+  })
+
+  it('con REPSE en lectura se sabe si ya hay una, sin abrir «¿Requiere REPSE?»', async () => {
+    const lectura = { permisos: { sat: { repse: 'lectura', efirma: 'edicion' } } }
+    const { portales, servicio } = crear(
+      { repse: { requiere: true, efirma_sat: vigente } },
+      lectura,
+    )
+    await portales.abrir(7)
+    assert.equal(portales.pideEfirma('sat'), false)
+    assert.equal(portales.repseCargado.value, false)
+    await portales.guardar(7)
+    assert.deepEqual(servicio.escrituras(), [])
+  })
+
+  it('sin acceso a REPSE se puede capturar y descartar', async () => {
+    const { portales } = crear({}, { permisos: { sat: { efirma: 'edicion' } } })
+    await portales.abrir(7)
+    assert.equal(portales.satCargado.value, true)
+    llenarEfirma(portales, 'sat')
+    assert.equal(portales.efirmaEscrita('sat'), true)
+    portales.descartarEfirma('sat')
+    assert.equal(portales.efirmaEscrita('sat'), false)
+    assert.equal(portales.hayCambios.value, false)
+  })
+
+  it('la ficha espera ese dato para mostrar los campos', () => {
+    const vista = leer('../src/components/ClientePortales.vue')
+    assert.match(vista, /portal === 'sat'\) return [^\n]*satCargado\.value/)
   })
 })
