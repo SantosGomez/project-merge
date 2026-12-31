@@ -63,3 +63,13 @@ Para detenerlas: `programar_pedidas.ps1 -Quitar` y deshabilitar las dos tareas d
 ## Anuncio
 
 El texto está en `Seguimiento-proyectos/src/utils/novedades.js` (2.7.0, «Seguridad social en un solo lugar»). «Proyectos especiales» no se anuncia.
+
+### Agregar al anuncio: 208, 209 y 210
+
+Publicadas el 31-12-2026 a las 12:25 sin aviso, con la misma versión 2.7.0 (commit `d000fff`). El usuario pidió incluirlas en el anuncio del lunes. Texto **aprobado por el usuario el 31-12-2026**; se agrega a `novedades.js` después del `git revert 3b69c28`:
+
+- **Elige si se descargan la constancia y la 32-D** (Clientes, «Portales»): «En «Portales», marca «No» si la e.firma del cliente es solo para REPSE o la opinión del IMSS».
+- **«Portales», más corto** (Clientes): «Cada portal es un renglón con su estado; ábrelo para ver o cambiar sus datos».
+- **«Sin descarga» en Monitoreo SAT**: «Los clientes que no se descargan ya no cuentan como faltantes».
+
+Vuelta atrás de esta publicación: imágenes `:antes-208-210-20261231` y respaldo `antes-208-210-20261231`. La tabla `sat_clientes` puede quedarse.
